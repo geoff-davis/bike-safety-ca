@@ -143,6 +143,12 @@ def main() -> None:
             crash_table.cyclists(nearby), sites.geometry, names, ways, outline
         ).index
         shown = nearby[nearby.geometry.within(outline) | nearby.merged_id.isin(at_edge)]
+        view, view_label = None, "whole area"
+        if config.map_margin_m is not None:
+            if limit is None:
+                parser.error("map_margin_m in the config needs a city limit to measure from")
+            view = read_shapes(limit).to_crs(config.crs).union_all().buffer(config.map_margin_m)
+            view_label = f"within {config.map_margin_m:g} m of {config.city}"
         written = movement.build(
             shown,
             parties[movement.PARTY_COLUMNS],
@@ -154,6 +160,8 @@ def main() -> None:
             offline=args.offline,
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
+            view=view,
+            view_label=view_label,
         )
         logging.info("wrote %s", written)
         if top is not None and args.pdf:
