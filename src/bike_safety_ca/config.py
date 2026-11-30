@@ -93,6 +93,10 @@ class Config:
     synthetic: bool = False
     # Optional framings of the crash map to print with ``report map --pdf``.
     prints: tuple[Print, ...] = ()
+    # Optional: draw the crash map's streets and crashes only within this many metres
+    # of the city limit, not across the whole area. The model and rankings still use
+    # the whole area. Keeps the map of a city with a wide study area to the city.
+    map_margin_m: float | None = None
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
@@ -278,11 +282,12 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
             f"{path}: ccrs_county_code: must be the county's number in CCRS, a whole number "
             f"from {COUNTIES[0]} to {COUNTIES[1]}, not {raw['ccrs_county_code']!r}"
         )
-    buffer = raw.get("area_buffer_m")
-    if not (buffer is None or (_number(buffer) and math.isfinite(buffer) and buffer >= 0)):
-        raise ValueError(
-            f"{path}: area_buffer_m: must be a distance in metres, 0 or more, not {buffer!r}"
-        )
+    for key in ("area_buffer_m", "map_margin_m"):
+        buffer = raw.get(key)
+        if not (buffer is None or (_number(buffer) and math.isfinite(buffer) and buffer >= 0)):
+            raise ValueError(
+                f"{path}: {key}: must be a distance in metres, 0 or more, not {buffer!r}"
+            )
     if not isinstance(raw.get("synthetic", False), bool):
         raise ValueError(
             f"{path}: synthetic: must be true or false, without quotes, not {raw['synthetic']!r}"

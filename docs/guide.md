@@ -626,6 +626,17 @@ names it (click its circle to see the name); the command stops, before
 printing anything, if no intersection or more than one has that name. A
 `centre` is latitude then longitude. `view: risk` prints the predicted-risk
 view at that framing.
+
+A city fitted with its neighbours (Los Altos with five others) would
+otherwise get a map of every street and crash in all of them. `map_margin_m:
+300` in its config keeps the map to the city limit and 300 m around it:
+streets are cut at that edge and crashes beyond it are left off (even one
+whose report names the city: its place on record is what the map can show),
+and the
+area menu's second choice reads "within 300 m of Los Altos" instead of
+"whole area". The model, the rankings and the summaries still use the whole
+area. It needs a city limit.
+
 Add `--offline` to build the map library (Leaflet,
 BSD licence, in `src/bike_safety_ca/report/vendor/`) into the page, so the
 single file opens and works with no internet connection. The optional

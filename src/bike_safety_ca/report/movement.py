@@ -562,6 +562,12 @@ def basemap(
     return lines, [entry for _, entry in labels.values()]
 
 
+def clipped(streets: gpd.GeoDataFrame, view: BaseGeometry) -> gpd.GeoDataFrame:
+    """The parts of ``streets`` inside ``view``, as single lines, for drawing."""
+    inside = streets.clip(gpd.GeoSeries([view], crs=streets.crs)).explode(index_parts=False)
+    return inside[inside.geom_type == "LineString"]
+
+
 def page(
     rows: list[dict[str, Any]],
     lines: dict[str, list[Any]],
@@ -572,12 +578,13 @@ def page(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    view_label: str = "whole area",
 ) -> str:
     """Fill the page template.
 
     ``offline`` builds the map library into the page instead of loading it
     from the internet.  Only the demo city has a banner, saying its crashes
-    are made up.
+    are made up.  ``view_label`` is the area menu's name for everything shown.
     """
 
     def compact(value: Any) -> str:
@@ -607,6 +614,7 @@ def page(
         "/*MOVE*/": compact(codes.MOVES),
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
         "/*CITY*/": html.escape(config.city),
+        "/*AREA*/": html.escape(view_label),
         "/*CHILD*/": html.escape(f"{config.child_max_age} or under"),
     }
     # One pass, so a mark inside a street name or record is not filled in turn.
@@ -645,6 +653,8 @@ def build(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    view: BaseGeometry | None = None,
+    view_label: str = "whole area",
 ) -> Path:
     """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
 
@@ -652,7 +662,14 @@ def build(
     collision diagrams when zoomed in; ``streets`` then needs the columns
     ``junctions.build_junctions`` reads.  Without it every crash is drawn
     where it was recorded.
+
+    With ``view`` (in the streets' coordinates), only the crashes inside it are
+    shown and only the streets inside it drawn; ``view_label`` names it in the
+    map's area menu.  Intersections and street names still come from all of
+    ``streets``, so a crash at the edge keeps its corner.
     """
+    if view is not None:
+        crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
     at: pd.Series | None = None
     sites: list[dict[str, Any]] = []
@@ -663,7 +680,8 @@ def build(
     # With no cyclist crash to show, the map is the streets alone.
     extent = bike if len(bike) else streets
     west, south, east, north = (float(v) for v in extent.total_bounds)
-    lines, labels = basemap(streets, (west, south, east, north))
+    drawn = streets if view is None else clipped(streets, view)
+    lines, labels = basemap(drawn, (west, south, east, north))
     middle = (centre_on if centre_on is not None else extent.geometry).to_crs(CRS_WGS84).union_all()
     html = page(
         rows,
@@ -675,6 +693,7 @@ def build(
         offline=offline,
         ranked=ranked,
         circles=circles,
+        view_label=view_label,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

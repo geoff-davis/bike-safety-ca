@@ -236,6 +236,38 @@ def test_page_is_filled_and_carries_the_credits(crashes: gpd.GeoDataFrame, tmp_p
     assert '<option value="la">Los Altos</option>' in html and "Main Street" in html
 
 
+def _inline(html: str, name: str) -> object:
+    """One of the page's inline data values, ``const NAME=...`` or ``,NAME=...``."""
+    start = html.index(f"{name}=", html.index("const DATA=") if name == "DATA" else 0)
+    return json.JSONDecoder().raw_decode(html, start + len(name) + 1)[0]
+
+
+def test_a_view_keeps_the_map_to_the_streets_and_crashes_inside_it(
+    crashes: gpd.GeoDataFrame, tmp_path: Path
+) -> None:
+    view = box(*_at(-200, -60), *_at(200, 60))  # holds crash a, not crash b at (0, 150)
+    whole = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "a.html").read_text()
+    kept = movement.build(
+        crashes, PARTIES, STREETS, CONFIG, tmp_path / "b.html", view=view, view_label="near town"
+    ).read_text()
+    assert len(_inline(whole, "DATA")) == 2 and len(_inline(kept, "DATA")) == 1  # type: ignore[arg-type]
+    assert '<option value="all">near town</option>' in kept
+    assert '<option value="all">whole area</option>' in whole
+    west, south, east, north = gpd.GeoSeries([view], crs=CRS).to_crs(4326).total_bounds
+    lines = _inline(kept, "STREETS")
+    points = [p for key in "MTLSP" for line in lines[key] for p in line]  # type: ignore[index]
+    assert points and all(
+        south - 1e-4 <= lat <= north + 1e-4 and west - 1e-4 <= lon <= east + 1e-4
+        for lat, lon in points
+    )
+    # Every street that crosses the view is still drawn, cut at its edge.
+    assert {key for key in "MTLSP" if lines[key]} == {  # type: ignore[index]
+        key
+        for key in "MTLSP"
+        if _inline(whole, "STREETS")[key]  # type: ignore[index]
+    }
+
+
 def test_the_summer_break_comes_from_the_config() -> None:
     from dataclasses import replace
 
