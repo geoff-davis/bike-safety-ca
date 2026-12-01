@@ -260,15 +260,21 @@ def _split(table: pd.DataFrame, what: str) -> pd.DataFrame:
     return part
 
 
-def _people(residents: Path) -> pd.Series:
+def _residents(folder: Path, county: str | None, by_sex: bool = False) -> pd.DataFrame:
+    """Residents of ``county``, or of all California when None."""
+    everyone = population.residents(folder, by_sex=by_sex)
+    return everyone if county is None else everyone[everyone.county == county]
+
+
+def _people(residents: Path, county: str | None = None) -> pd.Series:
     """Resident-years in 2023–2024, by age group."""
-    everyone = population.residents(residents)
+    everyone = _residents(residents, county)
     return everyone[everyone.year.between(*STATE_YEARS)].groupby("age_group").residents.sum()
 
 
-def rates_by_age(folder: Path, residents: Path) -> pd.DataFrame:
+def rates_by_age(folder: Path, residents: Path, county: str | None = None) -> pd.DataFrame:
     """All riders: see ``_rates``.  Unique visits, any sex recorded or none."""
-    people = _people(residents)
+    people = _people(residents, county)
     found = {}
     for outcome in OUTCOMES:
         counted = cells(folder, f"{outcome}_state_total_age_groups")
@@ -277,9 +283,11 @@ def rates_by_age(folder: Path, residents: Path) -> pd.DataFrame:
     return _rates(found, lambda age: age, lambda age: people.sum() if age == ALL else people[age])
 
 
-def rates_by_age_sex(folder: Path, residents: Path) -> dict[str, pd.DataFrame]:
+def rates_by_age_sex(
+    folder: Path, residents: Path, county: str | None = None
+) -> dict[str, pd.DataFrame]:
     """By sex (female or male): see ``_rates``."""
-    everyone = population.residents(residents, by_sex=True)
+    everyone = _residents(residents, county, by_sex=True)
     recent = everyone[everyone.year.between(*STATE_YEARS)]
     people = recent.groupby(["age_group", "sex"]).residents.sum()
     found = {}
@@ -377,12 +385,12 @@ def _sum(rows: list[pd.Series]) -> pd.Series:
     return sum(rows[1:], rows[0][["low", "high", "hidden", "cells"]])
 
 
-def ebike_reach(folder: Path, residents: Path) -> dict[str, pd.Series]:
+def ebike_reach(folder: Path, residents: Path, county: str | None = None) -> dict[str, pd.Series]:
     """For ages 10–19 ("teens") and 25–64 ("adults"): e-bike injuries treated per 100,000 a
     year ("<group>_rate") and the group's share of all e-bike injuries treated
     ("<group>_share")."""
     kinds = _treated(folder, "state_bike_cause_mech_age", ["age", "ebike"])
-    people = _people(residents)
+    people = _people(residents, county)
     found = {}
     for name, ages in (("teens", TEENS), ("adults", ADULTS)):
         mine = _sum([_row(kinds, (age, True)) for age in ages])
@@ -392,10 +400,10 @@ def ebike_reach(folder: Path, residents: Path) -> dict[str, pd.Series]:
     return found
 
 
-def ebike_rates(folder: Path, residents: Path) -> pd.DataFrame:
+def ebike_rates(folder: Path, residents: Path, county: str | None = None) -> pd.DataFrame:
     """E-bike injuries treated per 100,000 a year, rows by age."""
     kinds = _treated(folder, "state_bike_cause_mech_age", ["age", "ebike"])
-    people = _people(residents)
+    people = _people(residents, county)
     return _frame({_ages(age): rate_of(_row(kinds, (age, True)), people[age]) for age in AGES})
 
 
@@ -520,9 +528,11 @@ def key_points(
     }
 
 
-def trend_rates(folder: Path, residents: Path) -> dict[str, dict[str, pd.DataFrame]]:
+def trend_rates(
+    folder: Path, residents: Path, county: str | None = None
+) -> dict[str, dict[str, pd.DataFrame]]:
     """Visits and admissions per 100,000 a year, by year, for four broad age groups."""
-    everyone = population.residents(residents)
+    everyone = _residents(residents, county)
     everyone = everyone.assign(broad=everyone.age_group.map(BROAD))
     people = everyone.groupby(["year", "broad"]).residents.sum()
     years = range(TREND_YEARS[0], TREND_YEARS[1] + 1)
@@ -748,11 +758,13 @@ def trend_points(
     }
 
 
-def trend_section(folder: Path, residents: Path) -> tuple[list[str], list[str], dict[str, str]]:
+def trend_section(
+    folder: Path, residents: Path, county: str | None = None
+) -> tuple[list[str], list[str], dict[str, str]]:
     """The trends' Markdown (body and appendix tables) and charts."""
     from bike_safety_ca.hospital import charts as draw
 
-    trends = trend_rates(folder, residents)
+    trends = trend_rates(folder, residents, county)
     vehicle_years, ebike_years = trend_kinds(folder)
     points = trend_points(trends, vehicle_years, ebike_counts(folder))
     keys = list(dict.fromkeys(BROAD.values()))
@@ -818,19 +830,22 @@ def trend_section(folder: Path, residents: Path) -> tuple[list[str], list[str], 
     return body, tables, drawn
 
 
-def markdown(folder: Path, residents: Path) -> tuple[str, dict[str, str]]:
+def markdown(
+    folder: Path, residents: Path, county: str | None = None
+) -> tuple[str, dict[str, str]]:
     """The report's Markdown and its charts (SVG), for ``pdf.write``.
 
     Each section is a chart; the figures behind the charts are tables in the appendix.
     """
-    er.check_source(folder, None, STATE_YEARS, STATE_YEARS, required=TABLES)
+    # A county's profile tables carry the state tables' names: check they are that county's.
+    er.check_source(folder, None, STATE_YEARS, STATE_YEARS, required=TABLES, state_county=county)
     # The trends come from two later tables; until they are pulled the report leaves them out.
     saved = json.loads((folder / er.MANIFEST).read_text())["files"]
     has_trends = all(f"{name}.csv" in saved for name in TREND_TABLES)
     first, last = STATE_YEARS
     span = f"{first}–{last}"
-    everyone = rates_by_age(folder, residents)
-    rates = rates_by_age_sex(folder, residents)
+    everyone = rates_by_age(folder, residents, county)
+    rates = rates_by_age_sex(folder, residents, county)
     vehicle = vehicle_by_age(folder)
     by_age, by_sex = ebike_figures(folder, "age"), ebike_figures(folder, "sex")
     serious = admitted(folder)
@@ -840,14 +855,14 @@ def markdown(folder: Path, residents: Path) -> tuple[str, dict[str, str]]:
         rates,
         vehicle,
         by_age,
-        ebike_reach(folder, residents),
-        ebike_rates(folder, residents),
+        ebike_reach(folder, residents, county),
+        ebike_rates(folder, residents, county),
         admission_ratio(folder),
     )
     trend_body: list[str] = []
     trend_tables: list[str] = []
     if has_trends:
-        trend_body, trend_tables, trend_charts = trend_section(folder, residents)
+        trend_body, trend_tables, trend_charts = trend_section(folder, residents, county)
         drawn |= trend_charts
     ebike_keys = ["share", "ebike", "other"]
     ebike_head = (
@@ -855,8 +870,10 @@ def markdown(folder: Path, residents: Path) -> tuple[str, dict[str, str]]:
         "Motor vehicle involved, other bicycles |"
     )
     women, men = (_share_text(_at(by_sex["share"], s)) for s in ("Female", "Male"))
+    place = f"{county} County" if county else "California"
+    who = f"residents of {place}" if county else "all California residents"
     lines = [
-        f"# Bicycle injuries treated in hospital: California, {span}",
+        f"# Bicycle injuries treated in hospital: {place}, {span}",
         "",
         f"**{SHARING}**",
         "",
@@ -864,7 +881,7 @@ def markdown(folder: Path, residents: Path) -> tuple[str, dict[str, str]]:
         "treated in hospital, on what kind of bicycle, and how often a motor vehicle was involved.",
         "",
         "**Source.** California Department of Public Health, EpiCenter – California Injury Data "
-        f"Online: unintentional injuries to pedal cyclists, all California residents, {span}"
+        f"Online: unintentional injuries to pedal cyclists, {who}, {span}"
         + (f" (trends {TREND_YEARS[0]}–{TREND_YEARS[1]}). " if has_trends else ". ")
         + "Residents: U.S. Census Bureau, Population Estimates Program. Each chart's figures "
         "are tables in the appendix.",
@@ -1049,16 +1066,22 @@ def markdown(folder: Path, residents: Path) -> tuple[str, dict[str, str]]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        description="Bicycle injuries treated in hospital, California."
+        description="Bicycle injuries treated in hospital, California or one county."
+    )
+    parser.add_argument(
+        "--county",
+        choices=population.NAMES,
+        metavar="COUNTY",
+        help="one county (its tables from the EpiCenter download's --profile); else the state",
     )
     parser.add_argument("--tables", type=Path, required=True, help="an EpiCenter folder")
     parser.add_argument("--residents", type=Path, required=True, help="the Census PEP folder")
     parser.add_argument("--out", type=Path, required=True, help="folder for the report")
     parser.add_argument("--pdf", action="store_true", help="also print a PDF (needs Chrome)")
     args = parser.parse_args(argv)
-    text, drawn = markdown(args.tables, args.residents)
+    text, drawn = markdown(args.tables, args.residents, args.county)
     args.out.mkdir(parents=True, exist_ok=True)
-    stem = "hospital_profile_california"
+    stem = "hospital_profile_" + (args.county or "california").lower().replace(" ", "_")
     (args.out / f"{stem}.md").write_text(text)
     print(f"wrote {args.out / f'{stem}.md'}")
     if args.pdf:

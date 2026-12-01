@@ -262,3 +262,17 @@ def test_statewide_tables_are_pulled_statewide_and_county_ones_for_the_county():
                 assert span == (
                     epicenter.STATEWIDE_YEARS if state and not trend else epicenter.YEARS
                 )
+
+
+def test_the_profile_plan_pulls_the_state_tables_for_the_county_alone():
+    names = {n for n in epicenter.REPORT_TABLES if "_state_" in n}
+    steps = epicenter.plan("Alder", names=names, profile=True)
+    pulled = {
+        f"{outcome}_{query[0]}"
+        for outcome, scoped in steps
+        for _where, _span, queries in scoped
+        for query in queries
+    }
+    assert pulled == names  # the same names the statewide profile reads
+    # Every scope is filtered to the county; none is statewide.
+    assert {where for _o, scoped in steps for where, _s, _q in scoped} == {"Alder"}
