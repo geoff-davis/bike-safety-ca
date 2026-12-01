@@ -301,6 +301,14 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
     return raw
 
 
+def prints_of(path: str | Path) -> tuple[Print, ...]:
+    """Only the map framings a city config lists, checked as ``load`` checks them."""
+    raw = yaml.safe_load(Path(path).read_text())
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: a config is a mapping of keys")
+    return _prints(raw.get("prints"), path)
+
+
 def load(path: str | Path) -> Config:
     """Read and check a city config; unknown or missing keys are errors.
 
