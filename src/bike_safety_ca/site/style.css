@@ -25,3 +25,4 @@ ul.cities li { margin: .6rem 0; }
 .draft { font-size: .75rem; background: #fff3d6; border-radius: 3px; padding: 0 .35rem; }
 .credit, footer { color: var(--muted); font-size: .8rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
+nav.sections { font-size: .9rem; color: var(--muted); margin: .4rem 0 1rem; }

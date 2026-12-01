@@ -148,6 +148,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     credits = (out / "credits" / "index.html").read_text()
     assert "Exampleton: Exampleton schools</h2><ul><li>Exampleton Public Works" in credits
     assert site.CRASH_CREDIT in city
+    # Links to the page's sections, each to a heading that is there.
+    for section in ("crashes", "routes", "hospital"):
+        assert f'href="#{section}"' in city and f'id="{section}"' in city
     # The config's framings, in its order, labelled from it.
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
     assert "Ranked corner 1: Elm Street / Oak Avenue (map)" in city

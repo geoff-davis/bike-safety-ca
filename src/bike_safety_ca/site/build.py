@@ -231,10 +231,15 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
         lines.append(f"Highest predicted risk: <b>{e(top[0]['n'])}</b>.")
     if lines:
         parts.append('<div class="glance">' + "<br>".join(lines) + "</div>")
+    parts.append(
+        '<nav class="sections">On this page: <a href="#crashes">Crash map</a>'
+        ' · <a href="#routes">Getting to school and around town</a>'
+        ' · <a href="#hospital">Hospital injuries</a></nav>'
+    )
 
     thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
     parts.append(
-        "<h2>Where crashes happened</h2>"
+        '<h2 id="crashes">Where crashes happened</h2>'
         "<p>Every police-recorded bike crash, with filters for age, year, time of day and how"
         " the crash happened. Zoom in for collision diagrams at each intersection. Police"
         " reports miss most falls and many crashes with no car involved.</p>"
@@ -255,7 +260,7 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
             '<p><a href="crash-map.html?view=risk">All ranked corners on the map</a></p>'
         )
 
-    parts.append("<h2>Getting to school and around town</h2>")
+    parts.append('<h2 id="routes">Getting to school and around town</h2>')
     if studies:
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
@@ -281,7 +286,7 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
         parts.append("<p>Not yet mapped for this city.</p>")
 
     parts.append(
-        "<h2>Hospital injuries</h2>"
+        '<h2 id="hospital">Hospital injuries</h2>'
         "<p>Hospital figures are published by county, not by city.</p><ul>"
         + (
             f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a>: emergency'

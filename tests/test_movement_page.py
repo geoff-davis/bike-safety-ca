@@ -440,3 +440,12 @@ def test_the_risk_view_keeps_a_framing_given_in_the_address(hashed: bool) -> Non
         assert seen == {"opened": 0, "printed": False, "zoom": 17}
     else:
         assert seen == {"opened": 1, "printed": True, "zoom": 11}
+
+
+def test_the_tiles_option_mentions_a_web_server_only_on_a_page_opened_from_disk() -> None:
+    # Served (as on the site) the tiles load; from file:// OpenStreetMap refuses them.
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    choice = (
+        '[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm'
+    )
+    assert choice in template and "OpenStreetMap tiles (need" not in template
