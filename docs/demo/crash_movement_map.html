@@ -1018,7 +1018,7 @@ const lines=Object.keys(SW).map(k=>[k,L_.polyline(STREETS[k],{renderer:cv,color:
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).addTo(map);
 map.attributionControl.addAttribution("Streets &copy; OpenStreetMap contributors | crashes: made up by bike_safety_ca.demo, not real records");
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
-L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need a web server)":osm},null,{position:"topright",collapsed:false}).addTo(map);
+L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:false}).addTo(map);
 L_.control.scale({position:"bottomleft"}).addTo(map);
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
   for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
