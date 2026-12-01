@@ -715,6 +715,40 @@ default it pulls only the twenty tables the three reports read; `--all` pulls th
 full set (81 tables, much slower), and `--only` names tables to pull
 again, such as `--only ed_total_age_groups`.
 
+The pull needs Playwright, which is not a project dependency, and a browser it
+can drive. Without `--with playwright` it stops with "No module named
+'playwright'". Playwright then looks for its own Chromium; on a machine
+without it, either point the downloader at an installed Chrome or install
+Playwright's browser once (about 150 MB):
+
+```bash
+# use the Chrome already installed (find it with: command -v google-chrome)
+EPICENTER_CHROMIUM=/usr/bin/google-chrome uv run --with playwright \
+    python -m bike_safety_ca.hospital.epicenter --county "Santa Clara" \
+    --out data/raw/epicenter/santa_clara
+# or, once per machine, Playwright's own Chromium
+uv run --with playwright playwright install chromium
+```
+
+### A county's profile
+
+The statewide profile also runs for one county. `--profile` pulls the
+profile's tables for that county alone, under the same file names, so they
+need a folder of their own; `--county` then uses that county's residents and
+names it in the title and the file (`hospital_profile_santa_clara.md`). The
+profile refuses tables pulled for a different place, so statewide counts are
+never divided by one county's residents. County counts are small, and more of
+them are hidden.
+
+```bash
+EPICENTER_CHROMIUM=/usr/bin/google-chrome uv run --with playwright \
+    python -m bike_safety_ca.hospital.epicenter --county "Santa Clara" \
+    --profile --out data/raw/epicenter/santa_clara_profile
+uv run python -m bike_safety_ca.hospital.profile --county "Santa Clara" \
+    --tables data/raw/epicenter/santa_clara_profile \
+    --residents data/raw/census/pep --out output/hospital --pdf
+```
+
 A hidden count is never worked out from totals or other cells. It enters
 every calculation as "a whole number from 1 to 10", and the result is given
 as a range. The one exception is a total stated as exact, such as the yearly
