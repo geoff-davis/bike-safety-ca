@@ -260,3 +260,19 @@ def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, lab
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert f">{label}</a>" in (out / "exampleton" / "index.html").read_text()
+
+
+def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
+    # The export puts every walking place before any cycling one.
+    entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]
+    entries += [{"where": f"Bike {i}", "why": "b", "mode": "bike"} for i in range(7)]
+    found = site._priorities(entries)
+    assert [heading for heading, _ in found] == [
+        "Where routes meet risk, walking",
+        "Where routes meet risk, cycling",
+    ]
+    walking, cycling = (items for _, items in found)
+    assert "Walk 0" in walking and f"Walk {site.TOP - 1}" in walking
+    assert f"Walk {site.TOP}" not in walking and "Bike" not in walking
+    assert "Bike 0" in cycling and f"Bike {site.TOP}" not in cycling
+    assert site._priorities([]) == []
