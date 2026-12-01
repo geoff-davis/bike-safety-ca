@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
 from importlib import resources
@@ -42,6 +43,23 @@ CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 TOP = 5  # corners listed on a city page
+PREVIEW = 3  # of them shown before "Why these intersections?"
+
+
+def _brief(why: str) -> str:
+    """A corner's recorded and estimated bike crashes from the model's note, briefly."""
+    seen = re.search(r"(\d+) bike crash(?:es)?", why)
+    expected = re.search(r"about ([\d.]+) bike crashes", why)
+    parts = [f"{seen.group(1)} recorded"] if seen else []
+    parts += [f"about {expected.group(1)} expected"] if expected else []
+    return f" · {', '.join(parts)} bike crashes" if parts else ""
+
+
+def _plain(why: str) -> str:
+    """A routes study's reasons without its scoring points, such as " (+2)"."""
+    return re.sub(r" \(\+\d+\)", "", why)
+
+
 # A routes study's priority places by mode, in this order; others follow by name.
 MODES = {"walk": "Walking", "bike": "Cycling"}
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -138,8 +156,8 @@ class Glance:
     child_label: str = ""
 
 
-def _priorities(entries: list[dict]) -> list[tuple[str, str]]:
-    """Each mode's first ``TOP`` priority places as (heading, list items).
+def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
+    """Each mode's first ``TOP`` priority places as (mode name, list items, how many).
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
@@ -151,12 +169,12 @@ def _priorities(entries: list[dict]) -> list[tuple[str, str]]:
     )
     found = []
     for mode in modes:
+        chosen = [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
         items = "".join(
-            f"<li><b>{e(str(p.get('where', '')))}</b>: {e(str(p.get('why', '')))}</li>"
-            for p in [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
+            f"<li><b>{e(str(p.get('where', '')))}</b>: {e(_plain(str(p.get('why', ''))))}</li>"
+            for p in chosen
         )
-        name = MODES.get(mode, mode.capitalize() or "Other")
-        found.append((f"Where routes meet risk, {name.lower()}", items))
+        found.append((MODES.get(mode, mode.capitalize() or "Other"), items, len(chosen)))
     return found
 
 
@@ -187,6 +205,15 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
+
+
+def ranked_years(city: City) -> tuple[int, int] | None:
+    """The years of crashes the city's ranking was built from, if it records them.
+
+    Not the crash summary's years: a ranking may stop earlier than the latest records.
+    """
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    return ranking.period(path, None) if path.exists() else None
 
 
 def route_studies(city: City) -> list[dict[str, Any]]:
@@ -228,88 +255,91 @@ def shell(site: Site, title: str, body: str, depth: int) -> str:
     )
 
 
-def city_page(site: Site, city: City, has_thumb: bool) -> str:
+def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[str] = ()) -> str:
     county = site.counties[city.county]
     look = glance(city)
     top = corners(city)
     studies = route_studies(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
+    dates = (f"Crash data {period} · " if period else "") + f"built {e(site.built)}"
     parts = [
         f"<h1>{e(city.name)}</h1>",
-        f'<p class="sub">{e(county.name)}'
-        + (f" · police-recorded crashes {period}" if period else "")
-        + f" · updated {e(site.built)}</p>",
+        f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
+        " model flags, and how people walk and bike to school and around town.</p>",
+        f'<p class="sub">{e(county.name)} · {dates}</p>',
+        '<nav class="actions"><a class="primary" href="#crashes">Recorded crashes</a>'
+        + ('<a href="#model">Model-ranked intersections</a>' if top else "")
+        + '<a href="#routes">Walking and cycling routes</a>'
+        '<a href="#hospital">Hospital injuries</a></nav>',
     ]
-    lines = []
-    if look.years:
-        lines.append(
-            f"<b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
-            + (
-                f", {look.child:,} of them involving a cyclist {e(look.child_label)}"
-                if look.child
-                else ""
-            )
-            + "."
-        )
-    if top:
-        lines.append(f"Highest predicted risk: <b>{e(top[0]['n'])}</b>.")
-    if lines:
-        parts.append('<div class="glance">' + "<br>".join(lines) + "</div>")
-    parts.append(
-        '<nav class="sections">On this page: <a href="#crashes">Crash map</a>'
-        ' · <a href="#routes">Getting to school and around town</a>'
-        ' · <a href="#hospital">Hospital injuries</a></nav>'
-    )
 
     thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
+    count = (
+        f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
+        + (f", {look.child:,} involving a cyclist {e(look.child_label)}" if look.child else "")
+        + ". Police reports miss most falls and many crashes with no car involved.</p>"
+        if look.years
+        else ""
+    )
     parts.append(
-        '<h2 id="crashes">Where crashes happened</h2>'
-        "<p>Every police-recorded bike crash, with filters for age, year, time of day and how"
-        " the crash happened. Zoom in for collision diagrams at each intersection. Police"
-        " reports miss most falls and many crashes with no car involved.</p>"
-        f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
+        '<h2 id="crashes">Recorded crashes</h2>'
+        + count
+        + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
+        '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
+        " and how the crash happened; zoom in for collision diagrams.</p>"
     )
     if top:
+        preview = "".join(f"<li><b>{e(c['n'])}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
         rows = "".join(
             f"<tr><td class='n'>{c['c']}</td><td>{e(c['n'])}</td><td>{e(c['w'])}</td></tr>"
             for c in top
         )
         parts.append(
-            "<h2>Where risk is highest</h2>"
-            "<p>The intersections the crash model ranks highest. A rank is a place worth a"
-            " closer look, not a finding: what to change at a corner is for an engineer who"
-            " has looked at it.</p>"
+            '<h2 id="model">Model-ranked intersections</h2>'
+            "<p>Places worth a closer look, not verdicts: what to change at a corner is for"
+            f" an engineer who has looked at it. {_estimates(ranked_years(city))}</p>"
+            f'<ol class="corners">{preview}</ol>'
+            "<details><summary>Why these intersections?</summary>"
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
-            f"</tr>{rows}</table>"
-            '<p><a href="crash-map.html?view=risk">All ranked corners on the map</a></p>'
+            f"</tr>{rows}</table></details>"
+            '<p><a href="crash-map.html?view=risk">See the ranked intersections on the map</a></p>'
         )
 
-    parts.append('<h2 id="routes">Getting to school and around town</h2>')
+    parts.append('<h2 id="routes">Walking and cycling routes</h2>')
     if studies:
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
             lists = "".join(
-                f"<p>{e(heading)}:</p><ul>{items}</ul>"
-                for heading, items in _priorities(list(study.get("priority", [])))
+                f"<details><summary>{e(name)} priorities ({n})</summary><ul>{items}</ul></details>"
+                for name, items, n in _priorities(list(study.get("priority", [])))
             )
             sources = "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
+            slug = e(_slug(study["study"]))
             parts.append(
-                f"<h3>{e(study['study'])}{label}</h3>"
+                f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
+                + (
+                    f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
+                    f'map.png" alt="The routes map for {e(study["study"])}"></a></p>'
+                    if _slug(study["study"]) in route_thumbs
+                    else ""
+                )
+                + f'<p><a href="routes-{slug}/map.html">Open the routes map</a></p>'
                 + lists
-                + f'<p><a href="routes-{e(_slug(study["study"]))}/map.html">Open the routes map</a></p>'
                 + (
                     "<details><summary>Sources for this study</summary>"
                     f'<ul class="credit">{sources}</ul></details>'
                     if sources
                     else ""
                 )
+                + "</section>"
             )
     else:
         parts.append("<p>Not yet mapped for this city.</p>")
 
     parts.append(
         '<h2 id="hospital">Hospital injuries</h2>'
-        "<p>Hospital figures are published by county, not by city.</p><ul>"
+        "<p>Counted by county of residence, so not a city total, and not to be added to the"
+        " police counts above.</p><ul>"
         + (
             f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a>: emergency'
             " visits and admissions for bicycle injuries</li>"
@@ -321,11 +351,20 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
     downloads = pdfs(city)
     if downloads:
         links = "".join(
-            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a></li>' for name in downloads
+            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a> (PDF)</li>' for name in downloads
         )
-        parts.append(f"<h2>Print versions</h2><ul>{links}</ul>")
+        parts.append(
+            '<details class="prints"><summary>Printable maps and lists (PDF, for meetings)'
+            f"</summary><ul>{links}</ul></details>"
+        )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     return shell(site, city.name, "".join(parts), depth=1)
+
+
+def _estimates(years: tuple[int, int] | None) -> str:
+    if years is None:
+        return "Estimates cover the years of crashes the model was built from."
+    return f"Estimates cover crashes in {years[0]}–{years[1]}."
 
 
 def _slug(text: str) -> str:
@@ -382,11 +421,15 @@ def _pdf_label(published: str, city: City) -> str:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)
     risk = ", predicted risk" if framing and framing.view == "risk" else ""
-    where = f": {framing.at}" if framing and framing.at else ""
     if name == "city":
         return f"Opening view (map{risk})" if risk else "Crash map"
     if CORNER.fullmatch(f"{name}.pdf"):
-        return f"Ranked corner {name.removeprefix('corner-')}{where} (map{risk})"
+        # A saved framing, not the current rank: named by place.
+        return (
+            f"{framing.at} (map{risk})"
+            if framing and framing.at
+            else (f"Corner view {name.removeprefix('corner-')} (map{risk})")
+        )
     if framing and framing.at:
         return f"{framing.at} (map{risk})"
     return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
@@ -503,8 +546,10 @@ def report_page(stem: Path, depth: int) -> str:
 # --- building and checking --------------------------------------------------
 
 
-def thumbnail(page: Path, target: Path) -> bool:
-    """A screenshot of a map's opening view; False when no browser is installed."""
+def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+    """A screenshot of a map, at ``view`` ("#lat,lon,zoom" for the crash map) or its
+    opening view, in a ``size`` ("width,height") window; False when no browser is
+    installed."""
     browser = next((found for b in pdf.BROWSERS if (found := shutil.which(b))), None)
     if browser is None:
         return False
@@ -516,11 +561,11 @@ def thumbnail(page: Path, target: Path) -> bool:
                 "--disable-gpu",
                 "--no-first-run",
                 f"--user-data-dir={profile}",
-                "--window-size=1000,640",
+                f"--window-size={size}",
                 "--hide-scrollbars",
                 "--virtual-time-budget=8000",
                 f"--screenshot={target}",
-                page.resolve().as_uri(),
+                page.resolve().as_uri() + view,
             ],
             check=True,
             capture_output=True,
@@ -577,10 +622,29 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 if key in files:
                     name = Path(files[key]).name  # never a path out of the export folder
                     _copy(folder / name, target / ("map.html" if key == "map" else "report.html"))
-        thumb = thumbnails and thumbnail(
-            out / city.id / "crash-map.html", out / city.id / "crash-map.png"
+        # The city's own framing when its config has one: the opening view can be the
+        # whole area the model was fitted on, well beyond the city.
+        framing = next(
+            (p for p in city.prints or () if p.name == "city" and p.centre and p.zoom), None
         )
-        page(f"{city.id}/index.html", city_page(site, city, thumb))
+        centre = framing.centre if framing else None
+        view = f"#{centre[0]},{centre[1]},{framing.zoom}" if framing and centre else ""
+        thumb = thumbnails and thumbnail(
+            out / city.id / "crash-map.html", out / city.id / "crash-map.png", view
+        )
+        routes = {
+            slug
+            for slug in (_slug(s["study"]) for s in route_studies(city))
+            if thumbnails
+            and thumbnail(
+                out / city.id / f"routes-{slug}" / "map.html",
+                out / city.id / f"routes-{slug}" / "map.png",
+                # Tall enough that the map, not the study's header and credits, fills
+                # most of the picture; the page shows its middle.
+                size="1400,1500",
+            )
+        }
+        page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(f"county/{county.id}/index.html", report_page(county.hospital, depth=2))
