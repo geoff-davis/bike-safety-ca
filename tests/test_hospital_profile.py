@@ -363,3 +363,87 @@ def test_a_profile_refuses_tables_pulled_for_another_place(
     _residents(tmp_path / "pep", monkeypatch)
     with pytest.raises(ValueError, match="is not "):
         profile.markdown(tmp_path / "tables", tmp_path / "pep", asked_for)
+
+
+def test_too_many_hidden_counts_leave_out_the_e_bike_admission_comparison(tmp_path, monkeypatch):
+    # Ages 85+ with ordinary-bike ED visits hidden (1 to 10 each): their ordinary share
+    # admitted can be near 1, so the pairing of hidden-count ends no longer bounds the ratio.
+    _tables(tmp_path / "state")
+    name = "ed_state_bike_cause_mech_age"
+    table = pd.read_csv(tmp_path / "state" / f"{name}.csv")
+    ordinary = ~table[profile.CAUSE].str.startswith("Electric")
+    table.loc[ordinary & table["Age, Summary Groups"].eq("85+"), "Count"] = None
+    _save(tmp_path / "state", name, table.to_dict("records"))
+    _residents(tmp_path / "pep", monkeypatch)
+    assert profile.admission_ratio(tmp_path / "state") is None
+    text, _ = profile.markdown(tmp_path / "state", tmp_path / "pep")
+    assert "**Too few e-bike injuries were counted here to tell" in text
+    assert "times as often" not in text
+
+
+def test_a_county_profile_joins_the_youngest_and_oldest_ages_and_drops_one_chart(
+    tmp_path, monkeypatch
+):
+    _tables(tmp_path / "alder")
+    _for_county(tmp_path / "alder", "Alder")
+    _residents(tmp_path / "pep", monkeypatch)
+    text, drawn = profile.markdown(tmp_path / "alder", tmp_path / "pep", "Alder")
+    assert "| 0–9 |" in text and "| 65+ |" in text
+    assert not any(f"| {g} |" in text for g in ("0–4", "5–9", "65–84", "85+"))
+    assert "admitted" not in drawn and "<!-- chart: admitted -->" not in text
+    _tables(tmp_path / "state")
+    state_text, state_drawn = profile.markdown(tmp_path / "state", tmp_path / "pep")
+    assert "admitted" in state_drawn and "| 85+ |" in state_text  # outside a county, as before
+    with profile.joined_ages():
+        joined = profile.rates_by_age(tmp_path / "alder", tmp_path / "pep")
+    assert list(joined.index[:2]) == ["0–9", "10–14"] and "65+" in joined.index
+
+
+def test_a_group_is_named_alone_only_when_its_range_clears_the_others():
+    def frame(**ranges):
+        return pd.DataFrame(ranges, index=["low", "high"]).T
+
+    def text(row):
+        return f"{row['low']:g}-{row['high']:g}"
+
+    assert profile._pick(frame(a=(10, 12), b=(5, 9), c=(1, 2)), True, text) == ("a", "10-12")
+    assert profile._pick(frame(a=(10, 12), b=(5, 9), c=(1, 2)), False, text) == ("c", "1-2")
+    tied = profile._pick(frame(a=(10, 12), b=(4, 30), c=(1, 2)), True, text)
+    assert tied == ("b or a (too close to tell apart)", "4-30 and 10-12")
+    assert profile._names(tied) == ["b", "a"]
+    assert profile._pick(frame(a=(1, 9), b=(1, 9), c=(1, 9), d=(1, 9)), True, text) is None
+    # C's top (6) is under A's bottom (10): C cannot be highest, though B overlaps both.
+    overlapping = profile._pick(frame(a=(10, 12), b=(4, 30), c=(5, 6)), True, text)
+    assert overlapping is not None and profile._names(overlapping) == ["b", "a"]
+    # Four could be highest though E is clearly lowest: the highest is unknown, not every age.
+    leaders = frame(a=(10, 20), b=(11, 19), c=(12, 18), d=(13, 17), e=(1, 2))
+    assert profile._pick(leaders, True, text) is None
+    assert profile._pick(leaders, False, text) == ("e", "1-2")
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_one_clear_end_is_named_when_the_other_is_not(flip):
+    # Four could be highest, E is clearly lowest; flipped, four could be lowest, E is highest.
+    ranges = {"a": (0.10, 0.20), "b": (0.11, 0.19), "c": (0.12, 0.18), "d": (0.13, 0.17)}
+    ranges["e"] = (0.01, 0.02)
+    if flip:
+        ranges = {g: (1 - high, 1 - low) for g, (low, high) in ranges.items()}
+    frame = pd.DataFrame(ranges, index=["low", "high"]).T
+    admitted = profile._admitted_line(frame, "ALL")
+    vehicle = profile._vehicle_line(frame)
+    if flip:
+        assert admitted.startswith("- **The share admitted was highest at ages e:** 98 to 99%")
+        assert admitted.endswith("no age group clearly had the lowest.")
+        assert vehicle.startswith("- **A motor vehicle was involved most often at ages e**")
+        assert vehicle.endswith("no age group clearly had one involved least often.")
+    else:
+        assert admitted.startswith("- **The share admitted was lowest at ages e:** 1 to 2%")
+        assert admitted.endswith("no age group clearly had the highest.")
+        assert vehicle.startswith("- **A motor vehicle was involved least often at ages e**")
+        assert vehicle.endswith("no age group clearly had one involved most often.")
+    # Both ends clear, and neither.
+    clear = pd.DataFrame({"x": (0.1, 0.2), "y": (0.5, 0.6)}, index=["low", "high"]).T
+    assert "lowest at ages x and highest at y" in profile._admitted_line(clear, "ALL")
+    blur = pd.DataFrame(dict.fromkeys("abcde", (0.1, 0.9)), index=["low", "high"]).T
+    assert profile._admitted_line(blur, "ALL").startswith("- **No age group clearly had")
+    assert profile._vehicle_line(blur).startswith("- **No age group clearly had")
