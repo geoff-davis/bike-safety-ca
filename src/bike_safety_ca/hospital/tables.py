@@ -55,6 +55,7 @@ def check_source(
     years: tuple[int, int],
     state_years: tuple[int, int] = epicenter.STATEWIDE_YEARS,
     required: tuple[str, ...] = (),
+    state_county: str | None = None,
 ) -> None:
     """Stop unless every saved table is the county and years a report assumes.
 
@@ -64,7 +65,9 @@ def check_source(
     a county table) the county, with nothing else.  ``required`` names tables
     (without ".csv") that must have a manifest entry.  A table without a
     checksum, or changed since its manifest entry was written, is refused too.  With ``county`` None only the
-    statewide tables are checked, for a statewide report.
+    statewide tables are checked, for a statewide report.  ``state_county`` is
+    the county the profile's tables (named ``*_state_*``) were filtered to, as
+    the downloader's ``--profile`` pulls them; None means all of California.
     """
     folder = Path(folder)
     manifest = _manifest(folder)
@@ -83,14 +86,13 @@ def check_source(
         first, last = (
             epicenter.YEARS if "_state_trend_" in name else state_years if state else years
         )
-        if found.get("County of Residence") != (None if state else county) or (
-            f"from {first} to {last} " not in text
-        ):
-            where = "all of California" if state else f"{county} County"
+        place = state_county if state else county
+        if found.get("County of Residence") != place or (f"from {first} to {last} " not in text):
+            where = f"{place} County" if place else "all of California"
             raise ValueError(f"{name} is not {where} {first}–{last}: {text[:120]}")
         wanted = {"Injury Intent": "Unintentional", "Injury Mechanism": ", ".join(epicenter.BIKE)}
-        if not state:
-            wanted["County of Residence"] = str(county)
+        if place is not None:
+            wanted["County of Residence"] = str(place)
         ages = _ages().get(name)
         if found != wanted or ages is None or f"aged {ages[0]} to {ages[1]} " not in text:
             raise ValueError(f"{name} is not the table of that name: {text[:200]}")

@@ -232,8 +232,15 @@ REPORT_TABLES = frozenset(
 AGREEMENT_MS = 15 * 60_000
 
 
-def scopes(county: str, years: tuple[int, int] = YEARS) -> list[Scope]:
-    """County of residence (None = all of California), years and queries, in pull order."""
+def scopes(county: str, years: tuple[int, int] = YEARS, profile: bool = False) -> list[Scope]:
+    """County of residence (None = all of California), years and queries, in pull order.
+
+    With ``profile``, only the statewide profile's queries, filtered to ``county``:
+    saved under the same names, so the profile reads a county's folder as it reads
+    the state's.
+    """
+    if profile:
+        return [(county, STATEWIDE_YEARS, STATEWIDE_QUERIES), (county, YEARS, TREND_QUERIES)]
     return [
         (county, years, QUERIES),
         (None, STATEWIDE_YEARS, STATEWIDE_QUERIES),
@@ -242,7 +249,10 @@ def scopes(county: str, years: tuple[int, int] = YEARS) -> list[Scope]:
 
 
 def plan(
-    county: str, years: tuple[int, int] = YEARS, names: Collection[str] | None = None
+    county: str,
+    years: tuple[int, int] = YEARS,
+    names: Collection[str] | None = None,
+    profile: bool = False,
 ) -> list[tuple[str, list[Scope]]]:
     """Each outcome tab with the scopes and queries to pull there, in pull order.
 
@@ -252,7 +262,7 @@ def plan(
     steps = []
     for outcome in OUTCOMES:
         scoped: list[Scope] = []
-        for where, span, queries in scopes(county, years):
+        for where, span, queries in scopes(county, years, profile):
             chosen = [
                 q
                 for q in queries
@@ -445,6 +455,7 @@ def download(
     out: Path,
     years: tuple[int, int] = YEARS,
     names: Collection[str] | None = REPORT_TABLES,
+    profile: bool = False,
 ) -> dict:
     """Pull the named tables (None = every table) for ``county`` into ``out``.
 
@@ -490,7 +501,7 @@ def download(
         page.goto(URL, wait_until="domcontentloaded", timeout=120_000)
         await_agreement(page)
         page.wait_for_timeout(1500)
-        for outcome, scoped in plan(county, years, names):
+        for outcome, scoped in plan(county, years, names, profile):
             ids = OUTCOMES[outcome]
             page.click(f'a[data-value="{ids["tab"]}"]')
             page.wait_for_timeout(3000)
@@ -538,6 +549,12 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog=NOTICE)
     parser.add_argument("--county", required=True, choices=NAMES, metavar="COUNTY")
     parser.add_argument("--out", type=Path, required=True, help="this county's folder")
+    parser.add_argument(
+        "--profile",
+        action="store_true",
+        help="the statewide profile's tables for this county alone, under the same names:"
+        " give it a folder of its own",
+    )
     which = parser.add_mutually_exclusive_group()
     which.add_argument(
         "--all", action="store_true", help="every table, not just the six the reports read"
@@ -547,12 +564,14 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     names = None if args.all else set(args.only) if args.only else REPORT_TABLES
+    if args.profile and names is not None:
+        names = {n for n in names if "_state_" in n}
     unknown = sorted(set(names or ()) - set(table_names()))
     if unknown:
         parser.error(f"no such tables: {', '.join(unknown)}")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     log.info("%s", NOTICE)
-    download(args.county, args.out, names=names)
+    download(args.county, args.out, names=names, profile=args.profile)
 
 
 if __name__ == "__main__":
