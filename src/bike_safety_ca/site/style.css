@@ -26,3 +26,20 @@ ul.cities li { margin: .6rem 0; }
 .credit, footer { color: var(--muted); font-size: .8rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: .9rem; color: var(--muted); margin: .4rem 0 1rem; }
+p.lead { font-size: 1.1rem; margin: .2rem 0 .4rem; }
+nav.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
+nav.actions a { padding: .55rem .9rem; border: 1px solid var(--accent, #1d6b57); border-radius: 6px; text-decoration: none; }
+nav.actions a.primary { background: var(--accent, #1d6b57); color: #fff; }
+a.map img { max-height: 320px; width: 100%; object-fit: cover; object-position: center; }
+ol.corners { padding-left: 1.4rem; }
+section.study { border: 1px solid #d8dedb; border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
+details { margin: .4rem 0; }
+details > summary { cursor: pointer; font-weight: 600; }
+a:focus-visible, summary:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+@media (max-width: 640px) {
+  nav.actions a { flex: 1 1 100%; text-align: center; }
+  table, tbody, tr, td, th { display: block; }
+  tr:first-child { display: none; }
+  td.n::before { content: "Rank "; }
+}
+a.map.routes img { object-position: 38% 55%; }

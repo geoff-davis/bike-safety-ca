@@ -139,10 +139,14 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert len(built) == 7
     city = (out / "exampleton" / "index.html").read_text()
     assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
-    assert "3 of them involving a cyclist 18 or under" in city
+    assert "3 involving a cyclist 18 or under" in city
     # Corners in the ranking's order, numbered as the city's own ranks.
     assert city.index("Oak Avenue / Main Street") < city.index("Elm Street / Main Street")
-    assert "Highest predicted risk: <b>Oak Avenue / Main Street</b>" in city
+    # The top corner leads the model section, not the summary; full reasons are folded.
+    assert "Highest predicted risk" not in city
+    assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in city
+    assert "<summary>Why these intersections?</summary>" in city
+    assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
     credits = (out / "credits" / "index.html").read_text()
@@ -153,7 +157,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         assert f'href="#{section}"' in city and f'id="{section}"' in city
     # The config's framings, in its order, labelled from it.
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
-    assert "Ranked corner 1: Elm Street / Oak Avenue (map)" in city
+    assert ">Elm Street / Oak Avenue (map)</a> (PDF)" in city  # named by place, not rank
     assert "Old town (map)" in city and "Night (map, predicted risk)" in city
     plain = (out / "plainville" / "index.html").read_text()
     assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
@@ -267,12 +271,30 @@ def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
     entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]
     entries += [{"where": f"Bike {i}", "why": "b", "mode": "bike"} for i in range(7)]
     found = site._priorities(entries)
-    assert [heading for heading, _ in found] == [
-        "Where routes meet risk, walking",
-        "Where routes meet risk, cycling",
-    ]
-    walking, cycling = (items for _, items in found)
+    assert [(name, n) for name, _, n in found] == [("Walking", site.TOP), ("Cycling", site.TOP)]
+    walking, cycling = (items for _, items, _ in found)
     assert "Walk 0" in walking and f"Walk {site.TOP - 1}" in walking
     assert f"Walk {site.TOP}" not in walking and "Bike" not in walking
     assert "Bike 0" in cycling and f"Bike {site.TOP}" not in cycling
     assert site._priorities([]) == []
+
+
+def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    # A ranking that records no years: no dates claimed for it.
+    assert "Estimates cover the years of crashes the model was built from." in city
+
+    # The summary runs 2020–2021; a ranking built on 2019–2020 is dated by its own years.
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked).assign(first_year=2019, last_year=2020)
+    table.to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "Crash data 2020–2021" in city
+    assert "Estimates cover crashes in 2019–2020." in city
+    assert "Estimates cover crashes in 2020–2021" not in city
