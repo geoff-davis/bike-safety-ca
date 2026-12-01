@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import geopandas as gpd
@@ -242,6 +245,69 @@ def _inline(html: str, name: str) -> object:
     return json.JSONDecoder().raw_decode(html, start + len(name) + 1)[0]
 
 
+def _decode(lines: list[list[int]]) -> list[list[tuple[float, float]]]:
+    """Street lines as the page's ``streetLines`` reads them."""
+    y = x = 0
+    out = []
+    for numbers in lines:
+        points = []
+        for dy, dx in zip(numbers[0::2], numbers[1::2], strict=True):
+            y, x = y + dy, x + dx
+            points.append((y / movement.STEP, x / movement.STEP))
+        out.append(points)
+    return out
+
+
+# Two made-up street lines; in the first, the third point rounds onto the second.
+TWO_LINES = [
+    (
+        [37.386762, 37.386591, 37.386588, 37.38648],
+        [-122.047031, -122.046842, -122.046838, -122.04666],
+    ),
+    ([37.38650, 37.38700], [-122.04670, -122.04600]),
+]
+
+
+def test_street_lines_are_steps_to_the_metre_carried_from_line_to_line() -> None:
+    encoded = movement.encode_lines(TWO_LINES)
+    # The second line starts from where the first ended: (2, -4) from it.
+    assert encoded == [[3738676, -12204703, -17, 19, -11, 18], [2, -4, 50, 70]]
+    assert _decode(encoded) == [
+        [(37.38676, -122.04703), (37.38659, -122.04684), (37.38648, -122.04666)],
+        [(37.3865, -122.0467), (37.387, -122.046)],
+    ]
+    # Steps sum back without drift, however long the line.
+    long_lat = [37.0 + i * 0.0000137 for i in range(2000)]
+    long_lon = [-122.0 - i * 0.0000071 for i in range(2000)]
+    last = _decode(movement.encode_lines([(long_lat, long_lon)] * 2))[1][-1]
+    assert last == (round(long_lat[-1], 5), round(long_lon[-1], 5))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the page's code")
+def test_the_page_reads_street_lines_back_as_python_does() -> None:
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    reader = re.search(r"const streetLines=.*?;\n", template)
+    assert reader is not None
+    encoded = movement.encode_lines(TWO_LINES)
+    script = f"{reader.group(0)}console.log(JSON.stringify(streetLines({json.dumps(encoded)})));"
+    shown = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert [[tuple(p) for p in line] for line in json.loads(shown.stdout)] == _decode(encoded)
+
+
+def test_streets_meeting_end_to_end_are_drawn_as_one_line() -> None:
+    ways = gpd.GeoDataFrame(
+        {"highway": ["residential"] * 3, "name": ["Elm Street"] * 3},
+        geometry=[
+            LineString([_at(0, 0), _at(100, 0)]),
+            LineString([_at(100, 0), _at(200, 0)]),  # carries on from the first
+            LineString([_at(0, 50), _at(100, 50)]),  # apart from both
+        ],
+        crs=CRS,
+    )
+    lines, _ = movement.basemap(ways, tuple(float(v) for v in ways.total_bounds))  # type: ignore[arg-type]
+    assert len(lines["L"]) == 2 and not any(lines[key] for key in "MTSP")
+
+
 def test_a_view_keeps_the_map_to_the_streets_and_crashes_inside_it(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
@@ -255,7 +321,7 @@ def test_a_view_keeps_the_map_to_the_streets_and_crashes_inside_it(
     assert '<option value="all">whole area</option>' in whole
     west, south, east, north = gpd.GeoSeries([view], crs=CRS).to_crs(4326).total_bounds
     lines = _inline(kept, "STREETS")
-    points = [p for key in "MTLSP" for line in lines[key] for p in line]  # type: ignore[index]
+    points = [p for key in "MTLSP" for line in _decode(lines[key]) for p in line]  # type: ignore[index]
     assert points and all(
         south - 1e-4 <= lat <= north + 1e-4 and west - 1e-4 <= lon <= east + 1e-4
         for lat, lon in points
