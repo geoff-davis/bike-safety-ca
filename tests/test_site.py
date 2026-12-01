@@ -1,0 +1,204 @@
+"""The public site's build, on made-up outputs (no real records)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from bike_safety_ca.hospital import pdf
+from bike_safety_ca.site import build as site
+
+CONFIG = """
+title: Bike safety in Exampleton
+intro: Made-up figures for a test.
+state_reports: [out/hospital/hospital_profile_california]
+counties:
+  - {id: example, name: Example County, hospital: out/hospital/hospital_example}
+  - {id: other, name: Other County}
+cities:
+  - {id: exampleton, name: Exampleton, county: example, folder: out/exampleton,
+     files: exampleton, summary: exampleton, routes: [routes/exampleton/site]}
+  - {id: plainville, name: Plainville, county: other, folder: out/plainville,
+     files: plainville, summary: plainville}
+"""
+
+ROUTES = {
+    "version": 1,
+    "study": "Exampleton schools",
+    "city": "Exampleton",
+    "draft": True,
+    "synthetic": False,
+    "priority": [
+        {"where": "Elm Street / Oak Avenue", "why": "busy crossing", "people": 120, "mode": "walk"}
+    ],
+    "credits": ["Exampleton Public Works, sidewalks"],
+    "files": {"map": "map.html"},
+}
+
+
+def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
+    """Made-up output folders for two cities, a county report and a state report."""
+    for city in ("exampleton", "plainville"):
+        folder = root / "out" / city
+        (folder / "summary").mkdir(parents=True)
+        if city == "exampleton":  # files renamed with the city's prefix
+            (folder / f"{city}-crash-map.html").write_text("<html>map</html>")
+            (folder / f"{city}-city.pdf").write_bytes(b"%PDF-1.4")
+        else:  # files as `report map --pdf` names them
+            (folder / "crash_movement_map.html").write_text("<html>map</html>")
+            for name in ("city", "predicted_risk", "corner-1", "corner-12"):
+                (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
+            (folder / "top_corners.html").write_text("not for the site")
+        (folder / "model.log").write_text("not for the site")
+        pd.DataFrame(
+            {
+                "year": ["2020", "2021", "All years"],
+                "Cyclist 18 or under": [1, 2, 3],
+                "Cyclist over 18": [4, 5, 9],
+                "Cyclist, age not recorded": [0, 1, 1],
+                "Motor vehicles only": [10, 10, 20],
+            }
+        ).to_csv(folder / "summary" / f"{city}_crashes_by_year.csv", index=False)
+    ranked = root / "out" / "exampleton" / "ranking"
+    ranked.mkdir()
+    pd.DataFrame(
+        {
+            "rank": [3, 1],
+            "streets": ["Elm Street / Main Street", "Oak Avenue / Main Street"],
+            "latitude": [37.0, 37.001],
+            "longitude": [-122.0, -122.001],
+            "in_city": [True, True],
+            "major": ["Arterial", "Arterial"],
+            "minor": ["Local", "Collector"],
+            "observed_bike_crashes": [2, 3],
+            "car_crashes": [5, 6],
+            "expected_bike_crashes": [1.5, 2.5],
+        }
+    ).to_csv(ranked / "intersection_ranking.csv", index=False)
+    hospital = root / "out" / "hospital"
+    hospital.mkdir()
+    (hospital / "hospital_example.md").write_text("# Example County\n\n<!-- chart: yearly -->\n")
+    (hospital / "hospital_example.pdf").write_bytes(b"%PDF-1.4")
+    (hospital / "hospital_profile_california.html").write_text(
+        pdf.page("# California profile\n", {})
+    )
+    (hospital / "hospital_profile_california.md").write_text("# California profile\n")
+    (hospital / "hospital_profile_california.pdf").write_bytes(b"%PDF-1.4")
+    export = root / "routes" / "exampleton" / "site"
+    export.mkdir(parents=True)
+    (export / "site.json").write_text(json.dumps(routes or ROUTES))
+    (export / "map.html").write_text("<html>routes</html>")
+    (export / "homes.parquet").write_bytes(b"never copied")
+    config = root / "cities.yaml"
+    config.write_text(CONFIG)
+    return config
+
+
+def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    built = site.build(site.load(config, tmp_path), out, thumbnails=False)
+    files = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
+    assert files == {
+        ".bike-safety-site",
+        "style.css",
+        "index.html",
+        "credits/index.html",
+        "state/index.html",
+        "state/hospital_profile_california.html",
+        "state/hospital_profile_california.pdf",
+        "county/example/index.html",
+        "county/example/report.pdf",
+        "exampleton/index.html",
+        "exampleton/crash-map.html",
+        "exampleton/exampleton-city.pdf",
+        "exampleton/routes-exampleton-schools/map.html",
+        "plainville/index.html",
+        "plainville/crash-map.html",
+        "plainville/plainville-city.pdf",
+        "plainville/plainville-predicted-risk.pdf",
+        "plainville/plainville-corner-1.pdf",
+        "plainville/plainville-corner-12.pdf",
+    }  # no logs, tables or parquet files
+    assert len(built) == 7
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
+    assert "3 of them involving a cyclist 18 or under" in city
+    # Corners in the ranking's order, numbered as the city's own ranks.
+    assert city.index("Oak Avenue / Main Street") < city.index("Elm Street / Main Street")
+    assert "Highest predicted risk: <b>Oak Avenue / Main Street</b>" in city
+    assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
+    assert "Exampleton Public Works, sidewalks" in city
+    assert site.CRASH_CREDIT in city
+    plain = (out / "plainville" / "index.html").read_text()
+    assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
+    # Corner sheets in number order, under the names the site publishes.
+    assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
+    assert "Predicted risk map" in plain
+    assert "county/other" not in plain  # a county with no hospital report gets no link
+    home = (out / "index.html").read_text()
+    assert home.index("Example County") < home.index("Other County")
+    assert "<span class='badge'>routes</span>" in home
+    # A report with only its Markdown points to its PDF for the chart.
+    county = (out / "county" / "example" / "index.html").read_text()
+    assert "report.pdf" in county and "← All cities" in county and pdf.CREDIT in county
+
+
+def test_a_rebuild_replaces_only_a_folder_the_build_made(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    loaded = site.load(config, tmp_path)
+    out = tmp_path / "site"
+    site.build(loaded, out, thumbnails=False)
+    site.build(loaded, out, thumbnails=False)  # its own folder: replaced
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    (other / "keep.txt").write_text("mine")
+    with pytest.raises(ValueError, match="did not make"):
+        site.build(loaded, other, thumbnails=False)
+    assert (other / "keep.txt").read_text() == "mine"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"version": 2}, "format version 2"),
+        ({"synthetic": True}, "made-up data"),
+        ({"files": {}}, "names no map"),
+    ],
+)
+def test_a_routes_export_the_build_cannot_trust_stops_it(
+    tmp_path: Path, change: dict[str, object], message: str
+) -> None:
+    config = _outputs(tmp_path, {**ROUTES, **change})
+    with pytest.raises(ValueError, match=message):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_the_check_finds_broken_links_and_missing_credits(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    loaded = site.load(config, tmp_path)
+    out = tmp_path / "site"
+    pages = site.build(loaded, out, thumbnails=False)
+    city = out / "exampleton" / "index.html"
+    text = city.read_text().replace(site.CRASH_CREDIT, "")
+    text = text.replace("crash-map.html", "missing.html", 1)
+    # A file that exists, but outside the site, and a link in single quotes.
+    text += "<a href=\"../../cities.yaml\">x</a><img src='nowhere.png'>"
+    city.write_text(text)
+    (out / "county" / "example" / "index.html").write_text("<p>no credit</p>")
+    problems = site.check(out, pages, loaded)
+    assert any("missing file: missing.html" in p for p in problems)
+    assert any("links outside the site: ../../cities.yaml" in p for p in problems)
+    assert any("missing file: nowhere.png" in p for p in problems)
+    assert any("exampleton/index.html shows crash figures" in p for p in problems)
+    assert any("county/example/index.html shows hospital figures" in p for p in problems)
+
+
+def test_a_city_in_an_unlisted_county_is_refused(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("county: other", "county: nowhere"))
+    with pytest.raises(ValueError, match="county 'nowhere' is not listed"):
+        site.load(config, tmp_path)

@@ -1,0 +1,582 @@
+"""Build the public site from the outputs already made (``python -m bike_safety_ca.site``).
+
+``site/cities.yaml`` names the cities, their counties and the output folders
+each page is made from.  The build copies only the files it knows by name (a
+city's crash map and PDFs, the hospital reports' pages and PDFs, and the files
+a walkbike-routes export lists), never whole folders, so no table or log from
+``output/`` reaches the site.  It then checks the result: every link on the
+pages it wrote leads to a file in the site, no file is over Cloudflare Pages'
+25 MB limit, and each page carries the credits for the data it shows.
+
+Every link is relative, so the site works from any address, including a
+preview URL or a folder opened from disk.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from datetime import date
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import yaml
+
+from bike_safety_ca.hospital import pdf
+from bike_safety_ca.report import ranking
+from bike_safety_ca.report.movement import REAL_CREDIT
+
+MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
+MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
+ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
+CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
+OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
+HOSPITAL_CREDIT = pdf.CREDIT + "."
+TOP = 5  # corners listed on a city page
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
+
+
+@dataclass(frozen=True)
+class County:
+    id: str
+    name: str
+    hospital: Path | None  # report stem: <stem>.html and <stem>.pdf
+
+
+@dataclass(frozen=True)
+class City:
+    id: str
+    name: str
+    county: str
+    folder: Path  # a bike-safety-ca output folder
+    files: str  # the prefix of its map and PDFs, e.g. los-altos
+    summary: str  # the prefix of its summary tables, e.g. los_altos
+    routes: tuple[Path, ...] = ()  # walkbike-routes exports, each a folder with site.json
+
+
+@dataclass(frozen=True)
+class Site:
+    title: str
+    intro: str
+    state_reports: tuple[Path, ...]
+    counties: dict[str, County]
+    cities: tuple[City, ...]
+    contact: str = ""
+    built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
+
+
+def load(path: Path, root: Path) -> Site:
+    """Read ``cities.yaml``; output paths in it are relative to ``root``."""
+    raw = yaml.safe_load(path.read_text())
+    counties = {
+        c["id"]: County(c["id"], c["name"], root / c["hospital"] if c.get("hospital") else None)
+        for c in raw.get("counties", [])
+    }
+    cities = tuple(
+        City(
+            id=c["id"],
+            name=c["name"],
+            county=c["county"],
+            folder=root / c["folder"],
+            files=c["files"],
+            summary=c["summary"],
+            routes=tuple(root / r for r in c.get("routes", [])),
+        )
+        for c in raw["cities"]
+    )
+    for item_id in [*counties, *(c.id for c in cities)]:
+        if not SLUG.fullmatch(item_id):
+            raise ValueError(
+                f"{path}: id must be lower-case letters, digits and -, not {item_id!r}"
+            )
+    if len({c.id for c in cities}) != len(cities):
+        raise ValueError(f"{path}: two cities share an id")
+    for city in cities:
+        if city.county not in counties:
+            raise ValueError(f"{path}: {city.name}: county {city.county!r} is not listed")
+        if not city.folder.is_dir():
+            raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
+    return Site(
+        title=raw["title"],
+        intro=raw["intro"],
+        state_reports=tuple(root / r for r in raw.get("state_reports", [])),
+        counties=counties,
+        cities=cities,
+        contact=raw.get("contact", ""),
+    )
+
+
+# --- what a city page shows -------------------------------------------------
+
+
+@dataclass
+class Glance:
+    years: tuple[int, int] | None = None
+    cyclist: int = 0
+    child: int = 0
+    child_label: str = ""
+
+
+def glance(city: City) -> Glance:
+    """Police-recorded cyclist crashes in the city, from its ``summary`` table."""
+    table = city.folder / "summary" / f"{city.summary}_crashes_by_year.csv"
+    if not table.exists():
+        return Glance()
+    found = pd.read_csv(table)
+    years = pd.to_numeric(found.year, errors="coerce").dropna().astype(int)
+    totals = found[found.year.astype(str) == "All years"]
+    if totals.empty or years.empty:
+        return Glance()
+    cyclist_cols = [c for c in found.columns if str(c).startswith("Cyclist")]
+    child_col = next((c for c in cyclist_cols if "or under" in str(c)), None)
+    row = totals.iloc[0]
+    return Glance(
+        years=(int(years.min()), int(years.max())),
+        cyclist=int(sum(int(row[c]) for c in cyclist_cols)),
+        child=int(row[child_col]) if child_col else 0,
+        child_label=str(child_col).removeprefix("Cyclist ") if child_col else "",
+    )
+
+
+def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
+    """The city's top corners as the crash map lists them, if it has a ranking."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return []
+    return ranking.markers(ranking.top(path, n), ranking.period(path, None))
+
+
+def route_studies(city: City) -> list[dict[str, Any]]:
+    """The walkbike-routes exports for the city that may be published."""
+    found = []
+    for folder in city.routes:
+        meta = json.loads((folder / "site.json").read_text())
+        if meta.get("version") != ROUTES_VERSION:
+            raise ValueError(
+                f"{folder}/site.json: format version {meta.get('version')!r}; this build reads"
+                f" version {ROUTES_VERSION}"
+            )
+        if meta.get("synthetic"):
+            raise ValueError(f"{folder}/site.json: a study of made-up data is not published")
+        found.append({**meta, "_folder": folder})
+    return found
+
+
+# --- page pieces ------------------------------------------------------------
+
+e = html.escape
+
+
+def shell(site: Site, title: str, body: str, depth: int) -> str:
+    """A whole page; ``depth`` is how many folders below the site root it sits."""
+    up = "../" * depth
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{e(title)}</title>"
+        f'<link rel="stylesheet" href="{up}style.css"></head><body>'
+        f'<header><a class="home" href="{up}index.html">{e(site.title)}</a>'
+        f'<nav><a href="{up}credits/index.html">Credits</a></nav></header>'
+        f"<main>{body}</main>"
+        f"<footer>Built {e(site.built)} from public records. "
+        f'<a href="{up}credits/index.html">Sources and credits</a>.'
+        f"{' ' + e(site.contact) if site.contact else ''}</footer>"
+        "</body></html>"
+    )
+
+
+def city_page(site: Site, city: City, has_thumb: bool) -> str:
+    county = site.counties[city.county]
+    look = glance(city)
+    top = corners(city)
+    studies = route_studies(city)
+    period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
+    parts = [
+        f"<h1>{e(city.name)}</h1>",
+        f'<p class="sub">{e(county.name)}'
+        + (f" · police-recorded crashes {period}" if period else "")
+        + f" · updated {e(site.built)}</p>",
+    ]
+    lines = []
+    if look.years:
+        lines.append(
+            f"<b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
+            + (
+                f", {look.child:,} of them involving a cyclist {e(look.child_label)}"
+                if look.child
+                else ""
+            )
+            + "."
+        )
+    if top:
+        lines.append(f"Highest predicted risk: <b>{e(top[0]['n'])}</b>.")
+    if lines:
+        parts.append('<div class="glance">' + "<br>".join(lines) + "</div>")
+
+    thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
+    parts.append(
+        "<h2>Where crashes happened</h2>"
+        "<p>Every police-recorded bike crash, with filters for age, year, time of day and how"
+        " the crash happened. Zoom in for collision diagrams at each intersection. Police"
+        " reports miss most falls and many crashes with no car involved.</p>"
+        f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
+    )
+    if top:
+        rows = "".join(
+            f"<tr><td class='n'>{c['c']}</td><td>{e(c['n'])}</td><td>{e(c['w'])}</td></tr>"
+            for c in top
+        )
+        parts.append(
+            "<h2>Where risk is highest</h2>"
+            "<p>The intersections the crash model ranks highest. A rank is a place worth a"
+            " closer look, not a finding: what to change at a corner is for an engineer who"
+            " has looked at it.</p>"
+            "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
+            f"</tr>{rows}</table>"
+            '<p><a href="crash-map.html?view=risk">All ranked corners on the map</a></p>'
+        )
+
+    parts.append("<h2>Getting to school and around town</h2>")
+    if studies:
+        for study in studies:
+            label = " <span class='draft'>draft</span>" if study.get("draft") else ""
+            entries = list(study.get("priority", []))[:TOP]
+            items = "".join(
+                f"<li><b>{e(str(p.get('where', '')))}</b> ({e(str(p.get('mode', '')))}):"
+                f" {e(str(p.get('why', '')))}</li>"
+                for p in entries
+            )
+            parts.append(
+                f"<h3>{e(study['study'])}{label}</h3>"
+                + (f"<p>Where routes meet risk:</p><ul>{items}</ul>" if items else "")
+                + f'<p><a href="routes-{e(_slug(study["study"]))}/map.html">Open the routes map</a></p>'
+            )
+    else:
+        parts.append("<p>Not yet mapped for this city.</p>")
+
+    parts.append(
+        "<h2>Hospital injuries</h2>"
+        "<p>Hospital figures are published by county, not by city.</p><ul>"
+        + (
+            f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a>: emergency'
+            " visits and admissions for bicycle injuries</li>"
+            if county.hospital
+            else ""
+        )
+        + '<li><a href="../state/index.html">California</a>: statewide figures and e-bikes</li></ul>'
+    )
+    downloads = pdfs(city)
+    if downloads:
+        links = "".join(
+            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a></li>' for name in downloads
+        )
+        parts.append(f"<h2>Print versions</h2><ul>{links}</ul>")
+    credits = [CRASH_CREDIT, OSM_CREDIT]
+    for study in studies:
+        credits += [str(c) for c in study.get("credits", [])]
+    parts.append('<p class="credit">' + " ".join(e(c) for c in dict.fromkeys(credits)) + "</p>")
+    return shell(site, city.name, "".join(parts), depth=1)
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+# A city's files as ``report map`` names them, by the name the site publishes them under
+# (after the city's prefix).  A folder may also hold them already prefixed, as in
+# ``los-altos-crash-map.html``; either is found.
+NATIVE = {
+    "crash-map.html": "crash_movement_map.html",
+    "city.pdf": "city.pdf",
+    "predicted-risk.pdf": "predicted_risk.pdf",
+    "top-corners.pdf": "top_corners.pdf",
+}
+CORNER = re.compile(r"corner-(\d+)\.pdf")
+
+
+def found(city: City, name: str) -> Path | None:
+    """The file in the city's folder published as ``<files>-<name>``, if there is one."""
+    for candidate in (city.folder / f"{city.files}-{name}", city.folder / NATIVE.get(name, name)):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def pdfs(city: City) -> dict[str, Path]:
+    """The city's print versions: the name each is published under, and its file."""
+    names = ["city.pdf", "predicted-risk.pdf", "top-corners.pdf"]
+    corners = set()
+    for path in city.folder.glob("*corner-*.pdf"):
+        match = CORNER.fullmatch(path.name.removeprefix(f"{city.files}-"))
+        if match:
+            corners.add(int(match.group(1)))
+    names += [f"corner-{n}.pdf" for n in sorted(corners)]
+    return {
+        f"{city.files}-{name}": source
+        for name in names
+        if (source := found(city, name)) is not None
+    }
+
+
+def _pdf_label(published: str, city: City) -> str:
+    name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
+    if name.startswith("corner-"):
+        return f"Ranked corner {name.removeprefix('corner-')} (map)"
+    return {
+        "city": "Crash map",
+        "predicted-risk": "Predicted risk map",
+        "top-corners": "Top corners list",
+    }[name]
+
+
+def home_page(site: Site) -> str:
+    parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
+    for county in site.counties.values():
+        members = [c for c in site.cities if c.county == county.id]
+        if not members:
+            continue
+        link = (
+            f' <a class="aside" href="county/{county.id}/index.html">hospital figures</a>'
+            if county.hospital
+            else ""
+        )
+        items = []
+        for city in members:
+            badges = ["crash map"]
+            if (city.folder / "ranking" / "intersection_ranking.csv").exists():
+                badges.append("predicted risk")
+            if city.routes:
+                badges.append("routes")
+            look = glance(city)
+            line = (
+                f"{look.cyclist:,} cyclist crashes recorded, {look.years[0]}–{look.years[1]}"
+                if look.years
+                else ""
+            )
+            items.append(
+                f'<li><a href="{city.id}/index.html">{e(city.name)}</a> '
+                + "".join(f"<span class='badge'>{b}</span>" for b in badges)
+                + (f"<br><span class='sub'>{line}</span>" if line else "")
+                + "</li>"
+            )
+        parts.append(f"<h2>{e(county.name)}{link}</h2><ul class='cities'>{''.join(items)}</ul>")
+    parts.append(
+        '<h2>California</h2><p><a href="state/index.html">Statewide hospital figures</a>:'
+        " emergency visits and admissions for bicycle injuries, by age and sex, e-bikes and"
+        " trends.</p>"
+    )
+    return shell(site, site.title, "".join(parts), depth=0)
+
+
+def state_page(site: Site) -> str:
+    items = "".join(
+        f'<li><a href="{p.name}.html">{e(_title(p))}</a> (<a href="{p.name}.pdf">PDF</a>)</li>'
+        for p in site.state_reports
+    )
+    body = (
+        "<h1>California</h1><p>Bicycle injuries treated in emergency departments and admitted"
+        f" to hospital, statewide.</p><ul>{items}</ul><p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
+    )
+    return shell(site, "California", body, depth=1)
+
+
+def _title(stem: Path) -> str:
+    """A report's first heading."""
+    text = stem.with_suffix(".md").read_text() if stem.with_suffix(".md").exists() else ""
+    found = re.search(r"^# (.+)$", text, re.M)
+    return found.group(1) if found else stem.name.replace("_", " ")
+
+
+def credits_page(site: Site) -> str:
+    extra = []
+    for city in site.cities:
+        for study in route_studies(city):
+            extra += [str(c) for c in study.get("credits", [])]
+    items = [
+        CRASH_CREDIT,
+        OSM_CREDIT,
+        HOSPITAL_CREDIT,
+        *dict.fromkeys(extra),
+        "Map library: Leaflet (BSD licence).",
+    ]
+    body = (
+        "<h1>Sources and credits</h1><ul>"
+        + "".join(f"<li>{e(i)}</li>" for i in items)
+        + "</ul><p>All data are used as provided by their sources, without warranty. The"
+        ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
+        "github.com/geoff-davis/bike-safety-ca</a>.</p>"
+    )
+    return shell(site, "Sources and credits", body, depth=1)
+
+
+SCREEN = (
+    "<style>@media screen{body{max-width:46rem;margin:0 auto;padding:1rem}"
+    ".site-nav{font:10pt sans-serif;margin-bottom:1rem}}@media print{.site-nav{display:none}}</style>"
+)
+
+
+def report_page(stem: Path, depth: int) -> str:
+    """A hospital report's own page, with a way back to the site.
+
+    A report printed before ``pdf.write`` kept its page has only its Markdown:
+    the page is then made from that, with a pointer to the PDF for each chart.
+    """
+    if stem.with_suffix(".html").exists():
+        text = stem.with_suffix(".html").read_text()
+    else:
+        note = f"*This chart is in the [PDF]({'report' if depth == 2 else stem.name}.pdf).*"
+        text = pdf.page(
+            re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
+        )
+    nav = f'<nav class="site-nav"><a href="{"../" * depth}index.html">← All cities</a></nav>'
+    if "</style>" not in text:
+        raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
+    return text.replace("</style>", "</style>" + SCREEN + nav, 1)
+
+
+# --- building and checking --------------------------------------------------
+
+
+def thumbnail(page: Path, target: Path) -> bool:
+    """A screenshot of a map's opening view; False when no browser is installed."""
+    browser = next((found for b in pdf.BROWSERS if (found := shutil.which(b))), None)
+    if browser is None:
+        return False
+    with tempfile.TemporaryDirectory() as profile:
+        subprocess.run(
+            [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-first-run",
+                f"--user-data-dir={profile}",
+                "--window-size=1000,640",
+                "--hide-scrollbars",
+                "--virtual-time-budget=8000",
+                f"--screenshot={target}",
+                page.resolve().as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            timeout=300,
+        )
+    return target.exists()
+
+
+def _copy(source: Path, target: Path) -> None:
+    if not source.is_file():
+        raise ValueError(f"missing file for the site: {source}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+
+def _fresh(out: Path) -> None:
+    """Empty ``out`` for a new build, refusing a folder this build did not make."""
+    if out.exists() and any(out.iterdir()):
+        if not (out / MARKER).exists():
+            raise ValueError(f"{out} has files the site build did not make; choose an empty folder")
+        shutil.rmtree(out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / MARKER).write_text("made by python -m bike_safety_ca.site\n")
+
+
+def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
+    """Write the site to ``out`` and check it; returns the pages written."""
+    _fresh(out)
+    written: list[Path] = []
+
+    def page(path: str, text: str) -> None:
+        target = out / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        written.append(target)
+
+    _copy(
+        Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))), out / "style.css"
+    )
+    for city in site.cities:
+        crash_map = found(city, "crash-map.html")
+        if crash_map is None:
+            raise ValueError(f"{city.name}: no crash map in {city.folder}")
+        _copy(crash_map, out / city.id / "crash-map.html")
+        for name, source in pdfs(city).items():
+            _copy(source, out / city.id / name)
+        for study in route_studies(city):
+            folder, target = study["_folder"], out / city.id / f"routes-{_slug(study['study'])}"
+            files = study.get("files", {})
+            if "map" not in files:
+                raise ValueError(f"{folder}/site.json: names no map")
+            for key in ("map", "report"):
+                if key in files:
+                    name = Path(files[key]).name  # never a path out of the export folder
+                    _copy(folder / name, target / ("map.html" if key == "map" else "report.html"))
+        thumb = thumbnails and thumbnail(
+            out / city.id / "crash-map.html", out / city.id / "crash-map.png"
+        )
+        page(f"{city.id}/index.html", city_page(site, city, thumb))
+    for county in site.counties.values():
+        if county.hospital and any(c.county == county.id for c in site.cities):
+            page(f"county/{county.id}/index.html", report_page(county.hospital, depth=2))
+            _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
+    for stem in site.state_reports:
+        page(f"state/{stem.name}.html", report_page(stem, depth=1))
+        _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
+    page("state/index.html", state_page(site))
+    page("credits/index.html", credits_page(site))
+    page("index.html", home_page(site))
+    problems = check(out, written, site)
+    if problems:
+        raise ValueError("the site failed its checks:\n" + "\n".join(problems))
+    return written
+
+
+LINK = re.compile(r"""(?:href|src)\s*=\s*(["'])([^"'#?]*)[^"']*\1""")
+
+
+def check(out: Path, pages: list[Path], site: Site) -> list[str]:
+    """What is wrong with the built site, if anything."""
+    problems = []
+    root = out.resolve()
+    for path in out.rglob("*"):
+        if path.is_file() and path.stat().st_size > MAX_BYTES:
+            problems.append(f"{path.relative_to(out)} is over 25 MB")
+    for path in pages:
+        text = path.read_text()
+        for _, target in LINK.findall(text):
+            if not target or re.match(r"[a-z]+:", target):
+                continue
+            resolved = (path.parent / html.unescape(target)).resolve()
+            if not resolved.is_relative_to(root):
+                problems.append(f"{path.relative_to(out)} links outside the site: {target}")
+            elif not resolved.is_file():
+                problems.append(f"{path.relative_to(out)} links to a missing file: {target}")
+        rel = path.relative_to(out).as_posix()
+        if (
+            rel.split("/")[0] in {c.id for c in site.cities}
+            and html.escape(CRASH_CREDIT) not in text
+        ):
+            problems.append(f"{rel} shows crash figures without the TIMS and CCRS credit")
+        if rel.startswith(("county/", "state/")) and pdf.CREDIT not in text:
+            problems.append(f"{rel} shows hospital figures without the CDPH credit")
+    return problems
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=Path("site/cities.yaml"))
+    parser.add_argument("--root", type=Path, default=Path("."), help="where output/ paths start")
+    parser.add_argument("--out", type=Path, default=Path("output/site"))
+    parser.add_argument("--no-thumbnails", action="store_true", help="skip the map screenshots")
+    args = parser.parse_args(argv)
+    site = load(args.config, args.root)
+    pages = build(site, args.out, thumbnails=not args.no_thumbnails)
+    print(f"wrote {len(pages)} pages to {args.out}")

@@ -725,6 +725,31 @@ Every table and chart the reports print carries the credit: *Source:
 California Department of Public Health, EpiCenter – California Injury Data
 Online. Residents: U.S. Census Bureau, Population Estimates Program.*
 
+## The public site
+
+`site/cities.yaml` lists the cities the public site shows, each with its
+county and the output folder its page is made from, plus the county and
+state hospital reports. Build it into `output/site/` with:
+
+```bash
+uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site
+```
+
+It writes a home page (cities by county), a page per city (crash counts,
+the crash map with a screenshot, the model's top five corners, routes from
+walkbike-routes where an export exists, links to the hospital pages, the
+PDFs), a page per county with a hospital report, a state page and a credits
+page. Files are copied by name only (a city's crash map and PDFs, the
+hospital reports' pages and PDFs, and the map a walkbike-routes `site.json`
+names), never whole folders. The build then fails if a page links to a file
+the site lacks, a file is over 25 MB (Cloudflare Pages' limit), or a page
+lacks its data credits. It replaces `output/site/` only if it made it.
+`--no-thumbnails` skips the map screenshots, which need Chrome.
+
+The hospital reports keep the page they print as `<name>.html` beside the
+PDF; the site shows it. A report printed before that has only its Markdown,
+and the site page made from it points to the PDF for its charts.
+
 ## Crash records
 
 This repository holds no crash, party or victim record tables, and its tests
