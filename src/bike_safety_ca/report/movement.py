@@ -29,8 +29,9 @@ import numpy as np
 import pandas as pd
 import shapely
 from pyproj import Transformer
-from shapely.geometry import Point, box
+from shapely.geometry import LineString, MultiLineString, Point, box
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import linemerge
 from shapely.strtree import STRtree
 
 from bike_safety_ca import ADULT, CHILD, links
@@ -527,10 +528,38 @@ def place(
     return hits.site.astype("int64"), entries
 
 
+STEP = 100_000  # street points are kept to 1/100,000 of a degree, about a metre
+
+
+def encode_lines(lines: list[tuple[Any, Any]]) -> list[list[int]]:
+    """Street lines, each given as (latitudes, longitudes), as lists of whole numbers.
+
+    Every point is written as the step from the point before it, in 1/``STEP``
+    of a degree, and a line's first point as the step from where the line
+    before it ended (the first line's from 0, 0).  So most numbers are small.
+    Inside a line, a point that rounds onto the one before it is dropped.  The
+    page reads the lines back with ``streetLines``.
+    """
+    encoded: list[list[int]] = []
+    last = np.zeros(2, dtype=np.int64)
+    for lat, lon in lines:
+        grid = np.column_stack([np.round(np.asarray(lat) * STEP), np.round(np.asarray(lon) * STEP)])
+        grid = grid.astype(np.int64)
+        steps = np.diff(grid, axis=0)
+        steps = steps[(steps != 0).any(axis=1)]
+        encoded.append([int(v) for v in np.vstack([grid[:1] - last, steps]).ravel()])
+        last = grid[-1]
+    return encoded
+
+
 def basemap(
     streets: gpd.GeoDataFrame, bounds: tuple[float, float, float, float]
 ) -> tuple[dict[str, list[Any]], list[list[Any]]]:
-    """Street lines by class and street-name labels, in latitude and longitude."""
+    """Street lines by class (as ``encode_lines`` writes them) and street-name labels.
+
+    Lines of one class that meet end to end, with no other line at the join,
+    are drawn as one line: the same picture in fewer lines.
+    """
     west, south, east, north = bounds
     streets = streets[streets.intersects(box(west - 400, south - 400, east + 400, north + 400))]
     to_degrees = Transformer.from_crs(streets.crs, CRS_WGS84, always_xy=True)
@@ -538,14 +567,10 @@ def basemap(
     kind = pd.Series("P", index=streets.index)
     for key, pattern in reversed(list(STREET_CLASSES.items())):
         kind[highway.str.contains(pattern)] = key
-    lines: dict[str, list[Any]] = {key: [] for key in "MTLSP"}
+    pieces: dict[str, list[LineString]] = {key: [] for key in "MTLSP"}
     labels: dict[tuple[str, int, int], tuple[float, list[Any]]] = {}
     for line, name, key in zip(streets.geometry.simplify(1.5), streets.name, kind, strict=True):
-        xy = np.asarray(line.coords)
-        lon, lat = to_degrees.transform(xy[:, 0], xy[:, 1])
-        lines[key].append(
-            [[round(float(a), 5), round(float(b), 5)] for a, b in zip(lat, lon, strict=True)]
-        )
+        pieces[key].append(cast(LineString, line))
         if not (isinstance(name, str) and name and key != "P" and line.length > 40):
             continue
         middle = line.interpolate(0.5, normalized=True)
@@ -559,6 +584,15 @@ def basemap(
             line.length,
             [name, round(mid_lat, 5), round(mid_lon, 5), round(float(angle), 1), key],
         )
+    lines: dict[str, list[Any]] = {}
+    for key, found in pieces.items():
+        joined = linemerge(MultiLineString(found)) if found else MultiLineString()
+        degrees = []
+        for line in getattr(joined, "geoms", [joined]):
+            xy = np.asarray(line.coords)
+            lon, lat = to_degrees.transform(xy[:, 0], xy[:, 1])
+            degrees.append((lat, lon))
+        lines[key] = encode_lines(degrees)
     return lines, [entry for _, entry in labels.values()]
 
 
