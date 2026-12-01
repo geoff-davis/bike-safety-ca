@@ -14,7 +14,7 @@ state_reports:
   - output/hospital/hospital_ebike_california
 
 counties:
-  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_santa_clara}
+  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_profile_santa_clara}
   - {id: san-francisco, name: San Francisco}
 
 cities:
