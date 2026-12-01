@@ -42,6 +42,8 @@ CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 TOP = 5  # corners listed on a city page
+# A routes study's priority places by mode, in this order; others follow by name.
+MODES = {"walk": "Walking", "bike": "Cycling"}
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -134,6 +136,28 @@ class Glance:
     cyclist: int = 0
     child: int = 0
     child_label: str = ""
+
+
+def _priorities(entries: list[dict]) -> list[tuple[str, str]]:
+    """Each mode's first ``TOP`` priority places as (heading, list items).
+
+    The export orders one list by mode, worst first within each.  Walking and
+    cycling are scored on different factors, so each mode is listed apart and
+    never ranked against the other.
+    """
+    modes = sorted(
+        {str(p.get("mode", "")) for p in entries},
+        key=lambda m: (list(MODES).index(m) if m in MODES else len(MODES), m),
+    )
+    found = []
+    for mode in modes:
+        items = "".join(
+            f"<li><b>{e(str(p.get('where', '')))}</b>: {e(str(p.get('why', '')))}</li>"
+            for p in [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
+        )
+        name = MODES.get(mode, mode.capitalize() or "Other")
+        found.append((f"Where routes meet risk, {name.lower()}", items))
+    return found
 
 
 def glance(city: City) -> Glance:
@@ -264,16 +288,14 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
     if studies:
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
-            entries = list(study.get("priority", []))[:TOP]
-            items = "".join(
-                f"<li><b>{e(str(p.get('where', '')))}</b> ({e(str(p.get('mode', '')))}):"
-                f" {e(str(p.get('why', '')))}</li>"
-                for p in entries
+            lists = "".join(
+                f"<p>{e(heading)}:</p><ul>{items}</ul>"
+                for heading, items in _priorities(list(study.get("priority", [])))
             )
             sources = "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
             parts.append(
                 f"<h3>{e(study['study'])}{label}</h3>"
-                + (f"<p>Where routes meet risk:</p><ul>{items}</ul>" if items else "")
+                + lists
                 + f'<p><a href="routes-{e(_slug(study["study"]))}/map.html">Open the routes map</a></p>'
                 + (
                     "<details><summary>Sources for this study</summary>"

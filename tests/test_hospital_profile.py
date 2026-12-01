@@ -321,3 +321,45 @@ def test_trend_leads_claim_growth_only_where_rates_clearly_rose(trend_years):
     ranged = _trend(A=(100, 100, (90, 150)), B=(100, 100, 110))
     assert "the highest change in emergency visits was for ages a:**" in ranged[0]
     assert "no age group" not in ranged[0] and "grew" not in ranged[0]
+
+
+def _for_county(folder: Path, county: str) -> None:
+    """Make the saved tables one county's, as ``epicenter --profile`` saves them."""
+    record = folder / tables.MANIFEST
+    manifest = json.loads(record.read_text())
+    for entry in manifest["files"].values():
+        head, rest = entry["site_filter_text"].split("filtered by:\n", 1)
+        entry["site_filter_text"] = f"{head}filtered by:\nCounty of Residence: {county}\n{rest}"
+    record.write_text(json.dumps(manifest))
+
+
+def test_a_county_profile_counts_only_that_countys_residents(tmp_path, monkeypatch):
+    # The same counts over half the residents (one county of two alike) double each rate.
+    _tables(tmp_path / "state")
+    _tables(tmp_path / "alder")
+    _for_county(tmp_path / "alder", "Alder")
+    _residents(tmp_path / "pep", monkeypatch)
+    state = profile.rates_by_age(tmp_path / "state", tmp_path / "pep")
+    county = profile.rates_by_age(tmp_path / "alder", tmp_path / "pep", "Alder")
+    rate = next(c for c in state.columns if pd.api.types.is_float_dtype(state[c]))
+    assert state[rate].notna().any()
+    assert (county[rate] / state[rate]).dropna().round(9).eq(2).all()
+    common = ["--tables", str(tmp_path / "alder"), "--residents", str(tmp_path / "pep")]
+    profile.main([*common, "--county", "Alder", "--out", str(tmp_path / "out")])
+    text = (tmp_path / "out" / "hospital_profile_alder.md").read_text()
+    assert "hospital: Alder County, " in text and "residents of Alder County" in text
+
+
+@pytest.mark.parametrize(
+    ("pulled_for", "asked_for"), [(None, "Alder"), ("Birch", "Alder"), ("Alder", None)]
+)
+def test_a_profile_refuses_tables_pulled_for_another_place(
+    tmp_path, monkeypatch, pulled_for, asked_for
+):
+    # Statewide counts over one county's residents, or the reverse, would be wrong rates.
+    _tables(tmp_path / "tables")
+    if pulled_for:
+        _for_county(tmp_path / "tables", pulled_for)
+    _residents(tmp_path / "pep", monkeypatch)
+    with pytest.raises(ValueError, match="is not "):
+        profile.markdown(tmp_path / "tables", tmp_path / "pep", asked_for)
