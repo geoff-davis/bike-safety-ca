@@ -20,7 +20,8 @@ counties:
   - {id: other, name: Other County}
 cities:
   - {id: exampleton, name: Exampleton, county: example, folder: out/exampleton,
-     files: exampleton, summary: exampleton, routes: [routes/exampleton/site]}
+     files: exampleton, summary: exampleton, routes: [routes/exampleton/site],
+     config: exampleton.yaml}
   - {id: plainville, name: Plainville, county: other, folder: out/plainville,
      files: plainville, summary: plainville}
 """
@@ -46,7 +47,8 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
         (folder / "summary").mkdir(parents=True)
         if city == "exampleton":  # files renamed with the city's prefix
             (folder / f"{city}-crash-map.html").write_text("<html>map</html>")
-            (folder / f"{city}-city.pdf").write_bytes(b"%PDF-1.4")
+            for name in ("city", "corner-1", "old_town", "night", "corner-9"):
+                (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
             (folder / "crash_movement_map.html").write_text("<html>map</html>")
             for name in ("city", "predicted_risk", "corner-1", "corner-12"):
@@ -92,6 +94,14 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
     (export / "site.json").write_text(json.dumps(routes or ROUTES))
     (export / "map.html").write_text("<html>routes</html>")
     (export / "homes.parquet").write_bytes(b"never copied")
+    # Only the framings are read from a city's config; corner-9 is not listed, so not
+    # published.
+    (root / "exampleton.yaml").write_text(
+        "city: Exampleton\nprints:\n  - name: city\n"
+        "  - {name: corner-1, at: Elm Street / Oak Avenue, zoom: 18}\n"
+        "  - {name: old_town, centre: [37.0, -122.0], zoom: 15}\n"
+        "  - {name: night, view: risk}\n"
+    )
     config = root / "cities.yaml"
     config.write_text(CONFIG)
     return config
@@ -115,6 +125,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "exampleton/index.html",
         "exampleton/crash-map.html",
         "exampleton/exampleton-city.pdf",
+        "exampleton/exampleton-corner-1.pdf",
+        "exampleton/exampleton-old_town.pdf",
+        "exampleton/exampleton-night.pdf",
         "exampleton/routes-exampleton-schools/map.html",
         "plainville/index.html",
         "plainville/crash-map.html",
@@ -131,8 +144,14 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert city.index("Oak Avenue / Main Street") < city.index("Elm Street / Main Street")
     assert "Highest predicted risk: <b>Oak Avenue / Main Street</b>" in city
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
-    assert "Exampleton Public Works, sidewalks" in city
+    assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
+    credits = (out / "credits" / "index.html").read_text()
+    assert "Exampleton: Exampleton schools</h2><ul><li>Exampleton Public Works" in credits
     assert site.CRASH_CREDIT in city
+    # The config's framings, in its order, labelled from it.
+    assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
+    assert "Ranked corner 1: Elm Street / Oak Avenue (map)" in city
+    assert "Old town (map)" in city and "Night (map, predicted risk)" in city
     plain = (out / "plainville" / "index.html").read_text()
     assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
@@ -188,6 +207,10 @@ def test_the_check_finds_broken_links_and_missing_credits(tmp_path: Path) -> Non
     # A file that exists, but outside the site, and a link in single quotes.
     text += "<a href=\"../../cities.yaml\">x</a><img src='nowhere.png'>"
     city.write_text(text)
+    text = (out / "exampleton" / "index.html").read_text()
+    (out / "exampleton" / "index.html").write_text(
+        text.replace("Exampleton Public Works, sidewalks", "")
+    )
     (out / "county" / "example" / "index.html").write_text("<p>no credit</p>")
     problems = site.check(out, pages, loaded)
     assert any("missing file: missing.html" in p for p in problems)
@@ -195,6 +218,7 @@ def test_the_check_finds_broken_links_and_missing_credits(tmp_path: Path) -> Non
     assert any("missing file: nowhere.png" in p for p in problems)
     assert any("exampleton/index.html shows crash figures" in p for p in problems)
     assert any("county/example/index.html shows hospital figures" in p for p in problems)
+    assert any("lacks a routes study credit: Exampleton Public Works" in p for p in problems)
 
 
 def test_a_city_in_an_unlisted_county_is_refused(tmp_path: Path) -> None:
@@ -202,3 +226,34 @@ def test_a_city_in_an_unlisted_county_is_refused(tmp_path: Path) -> None:
     config.write_text(CONFIG.replace("county: other", "county: nowhere"))
     with pytest.raises(ValueError, match="county 'nowhere' is not listed"):
         site.load(config, tmp_path)
+
+
+def test_a_framing_named_like_the_risk_map_is_refused(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text("prints:\n  - name: top-corners\n")
+    with pytest.raises(ValueError, match="framing 'top-corners'"):
+        site.load(config, tmp_path)
+
+
+@pytest.mark.parametrize("framings", ["prints: []\n", "city: Exampleton\n"])
+def test_a_config_without_framings_publishes_none_of_the_leftovers(
+    tmp_path: Path, framings: str
+) -> None:
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text(framings)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # The folder still holds city, corner and other framings; the config lists none.
+    assert not list((out / "exampleton").glob("*.pdf"))
+    assert "Print versions" not in (out / "exampleton" / "index.html").read_text()
+
+
+@pytest.mark.parametrize(
+    ("view", "label"), [("crashes", "Crash map"), ("risk", "Opening view (map, predicted risk)")]
+)
+def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, label: str) -> None:
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text(f"prints:\n  - {{name: city, view: {view}}}\n")
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert f">{label}</a>" in (out / "exampleton" / "index.html").read_text()

@@ -729,7 +729,10 @@ Online. Residents: U.S. Census Bureau, Population Estimates Program.*
 
 `site/cities.yaml` lists the cities the public site shows, each with its
 county and the output folder its page is made from, plus the county and
-state hospital reports. Build it into `output/site/` with:
+state hospital reports. A city's `config:` names its city config: the page
+then offers each framing in its `prints:` as a PDF, in that order, labelled
+by the intersection a framing names (without one, the opening view and any
+`corner-N`). Build it into `output/site/` with:
 
 ```bash
 uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site

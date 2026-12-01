@@ -30,6 +30,7 @@ from typing import Any
 import pandas as pd
 import yaml
 
+from bike_safety_ca.config import Print, prints_of
 from bike_safety_ca.hospital import pdf
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
@@ -60,6 +61,8 @@ class City:
     files: str  # the prefix of its map and PDFs, e.g. los-altos
     summary: str  # the prefix of its summary tables, e.g. los_altos
     routes: tuple[Path, ...] = ()  # walkbike-routes exports, each a folder with site.json
+    # The map framings its config lists; None when it names no config (then found by name).
+    prints: tuple[Print, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,8 @@ def load(path: Path, root: Path) -> Site:
             files=c["files"],
             summary=c["summary"],
             routes=tuple(root / r for r in c.get("routes", [])),
+            # The city config is in this repository: relative to cities.yaml, not --root.
+            prints=prints_of(path.parent / c["config"]) if c.get("config") else None,
         )
         for c in raw["cities"]
     )
@@ -104,6 +109,12 @@ def load(path: Path, root: Path) -> Site:
             raise ValueError(f"{path}: {city.name}: county {city.county!r} is not listed")
         if not city.folder.is_dir():
             raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
+        for framing in city.prints or ():
+            if framing.name in {"predicted-risk", "top-corners"}:
+                raise ValueError(
+                    f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
+                    " the site gives the risk map or the corner list"
+                )
     return Site(
         title=raw["title"],
         intro=raw["intro"],
@@ -254,10 +265,17 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
                 f" {e(str(p.get('why', '')))}</li>"
                 for p in entries
             )
+            sources = "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
             parts.append(
                 f"<h3>{e(study['study'])}{label}</h3>"
                 + (f"<p>Where routes meet risk:</p><ul>{items}</ul>" if items else "")
                 + f'<p><a href="routes-{e(_slug(study["study"]))}/map.html">Open the routes map</a></p>'
+                + (
+                    "<details><summary>Sources for this study</summary>"
+                    f'<ul class="credit">{sources}</ul></details>'
+                    if sources
+                    else ""
+                )
             )
     else:
         parts.append("<p>Not yet mapped for this city.</p>")
@@ -279,10 +297,7 @@ def city_page(site: Site, city: City, has_thumb: bool) -> str:
             f'<li><a href="{name}">{e(_pdf_label(name, city))}</a></li>' for name in downloads
         )
         parts.append(f"<h2>Print versions</h2><ul>{links}</ul>")
-    credits = [CRASH_CREDIT, OSM_CREDIT]
-    for study in studies:
-        credits += [str(c) for c in study.get("credits", [])]
-    parts.append('<p class="credit">' + " ".join(e(c) for c in dict.fromkeys(credits)) + "</p>")
+    parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     return shell(site, city.name, "".join(parts), depth=1)
 
 
@@ -311,14 +326,21 @@ def found(city: City, name: str) -> Path | None:
 
 
 def pdfs(city: City) -> dict[str, Path]:
-    """The city's print versions: the name each is published under, and its file."""
-    names = ["city.pdf", "predicted-risk.pdf", "top-corners.pdf"]
-    corners = set()
-    for path in city.folder.glob("*corner-*.pdf"):
-        match = CORNER.fullmatch(path.name.removeprefix(f"{city.files}-"))
-        if match:
-            corners.add(int(match.group(1)))
-    names += [f"corner-{n}.pdf" for n in sorted(corners)]
+    """The city's print versions: the name each is published under, and its file.
+
+    With the city's config, its framings in the order it lists them; without, the
+    opening view and any ``corner-N``.  Then the risk map and the top-corners list.
+    """
+    if city.prints is not None:
+        framings = [f"{p.name}.pdf" for p in city.prints]
+    else:
+        corners = set()
+        for path in city.folder.glob("*corner-*.pdf"):
+            match = CORNER.fullmatch(path.name.removeprefix(f"{city.files}-"))
+            if match:
+                corners.add(int(match.group(1)))
+        framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
+    names = [*framings, "predicted-risk.pdf", "top-corners.pdf"]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -328,13 +350,19 @@ def pdfs(city: City) -> dict[str, Path]:
 
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
-    if name.startswith("corner-"):
-        return f"Ranked corner {name.removeprefix('corner-')} (map)"
-    return {
-        "city": "Crash map",
-        "predicted-risk": "Predicted risk map",
-        "top-corners": "Top corners list",
-    }[name]
+    fixed = {"predicted-risk": "Predicted risk map", "top-corners": "Top corners list"}
+    if name in fixed:
+        return fixed[name]
+    framing = next((p for p in city.prints or () if p.name == name), None)
+    risk = ", predicted risk" if framing and framing.view == "risk" else ""
+    where = f": {framing.at}" if framing and framing.at else ""
+    if name == "city":
+        return f"Opening view (map{risk})" if risk else "Crash map"
+    if CORNER.fullmatch(f"{name}.pdf"):
+        return f"Ranked corner {name.removeprefix('corner-')}{where} (map{risk})"
+    if framing and framing.at:
+        return f"{framing.at} (map{risk})"
+    return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
 
 
 def home_page(site: Site) -> str:
@@ -396,21 +424,24 @@ def _title(stem: Path) -> str:
 
 
 def credits_page(site: Site) -> str:
-    extra = []
-    for city in site.cities:
-        for study in route_studies(city):
-            extra += [str(c) for c in study.get("credits", [])]
-    items = [
-        CRASH_CREDIT,
-        OSM_CREDIT,
-        HOSPITAL_CREDIT,
-        *dict.fromkeys(extra),
-        "Map library: Leaflet (BSD licence).",
-    ]
+    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
+    studies = "".join(
+        f"<h2>{e(city.name)}: {e(str(study['study']))}</h2><ul>"
+        + "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
+        + "</ul>"
+        for city in site.cities
+        for study in route_studies(city)
+    )
     body = (
         "<h1>Sources and credits</h1><ul>"
         + "".join(f"<li>{e(i)}</li>" for i in items)
-        + "</ul><p>All data are used as provided by their sources, without warranty. The"
+        + "</ul>"
+        + (
+            f"<p>Each walking and biking routes study lists its own sources:</p>{studies}"
+            if studies
+            else ""
+        )
+        + "<p>All data are used as provided by their sources, without warranty. The"
         ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
         "github.com/geoff-davis/bike-safety-ca</a>.</p>"
     )
@@ -567,6 +598,14 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
             problems.append(f"{rel} shows crash figures without the TIMS and CCRS credit")
         if rel.startswith(("county/", "state/")) and pdf.CREDIT not in text:
             problems.append(f"{rel} shows hospital figures without the CDPH credit")
+        # A city page shows each routes study's sources in full.
+        for city in site.cities:
+            if rel != f"{city.id}/index.html":
+                continue
+            for study in route_studies(city):
+                for credit in study.get("credits", []):
+                    if html.escape(str(credit)) not in text:
+                        problems.append(f"{rel} lacks a routes study credit: {credit}")
     return problems
 
 
