@@ -1,0 +1,42 @@
+# The public site: which cities it shows and the output folders each page is
+# made from. Build with `python -m bike_safety_ca.site` (see docs/guide.md).
+# Paths are relative to --root, the main checkout, where output/ lives.
+title: Bike safety in the SF Bay Area
+intro: >-
+  Where people on bikes are being hurt, where a crash model expects trouble, and
+  how many bicycle injuries reach hospital. Made from public records, for city
+  staff, Safe Routes to School teams and advocates.
+
+state_reports:
+  - output/hospital/hospital_profile_california
+  - output/hospital/hospital_ebike_california
+
+counties:
+  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_santa_clara}
+  - {id: san-francisco, name: San Francisco}
+
+cities:
+  - id: los-altos
+    name: Los Altos
+    county: santa-clara
+    folder: output/los_altos_2026-11-26
+    files: los-altos
+    summary: los_altos
+  - id: mountain-view
+    name: Mountain View
+    county: santa-clara
+    folder: output/mountain_view_2026-11-26
+    files: mountain-view
+    summary: mountain_view
+  - id: palo-alto
+    name: Palo Alto
+    county: santa-clara
+    folder: output/palo_alto_2026-11-26
+    files: palo-alto
+    summary: palo_alto
+  - id: san-francisco
+    name: San Francisco
+    county: san-francisco
+    folder: output/san_francisco_2026-11-26
+    files: san-francisco
+    summary: san_francisco

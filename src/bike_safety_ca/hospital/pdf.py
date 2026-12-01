@@ -112,12 +112,13 @@ def page(text: str, charts: dict[str, str]) -> str:
 
 
 def write(name: str, text: str, charts: dict[str, str], out: Path) -> Path:
+    """Print the report to ``<name>.pdf`` in ``out``, keeping the page it printed beside it
+    as ``<name>.html``: the public site shows that page."""
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"{name}.pdf"
-    with tempfile.TemporaryDirectory() as folder:
-        source = Path(folder) / f"{name}.html"
-        source.write_text(page(text, charts))
-        print_url(source.as_uri(), target)
+    source = out / f"{name}.html"
+    source.write_text(page(text, charts))
+    print_url(source.resolve().as_uri(), target)
     return target
 
 
