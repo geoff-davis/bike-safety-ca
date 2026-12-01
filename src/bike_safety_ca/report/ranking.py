@@ -35,15 +35,19 @@ CREDIT = (
 
 
 def top(path: Path, n: int = 20) -> pd.DataFrame:
-    """The ``n`` highest-ranked intersections: in the city when the ranking has a city
-    limit (none, if no corner lies inside it), otherwise in the whole area."""
+    """The ``n`` highest-ranked intersections: in the city or on its line when the ranking
+    has a city limit (none, if no corner is), otherwise in the whole area."""
     return _in_city(pd.read_csv(path)).head(n).reset_index(drop=True)
 
 
 def _in_city(table: pd.DataFrame) -> pd.DataFrame:
     # The model writes ``in_city`` empty when there is no city limit.
+    # A corner on the city line counts for the city whichever side it falls.
     if "in_city" in table and table.in_city.notna().any():
-        table = table[table.in_city.astype(str).str.lower().eq("true")]
+        keep = table.in_city.astype(str).str.lower().eq("true")
+        if "on_city_line" in table:
+            keep |= table.on_city_line.astype(str).str.lower().eq("true")
+        table = table[keep]
     return table.sort_values("rank")
 
 
@@ -118,7 +122,17 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
         seen += f" Model estimate for the same years: about {expected:.1f} bike crashes."
-    return f"{roads[0].upper()}{roads[1:]}. {seen}"
+    return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row)}"
+
+
+def _line(row: pd.Series) -> str:
+    """A note for a corner on the city line, naming the city across it if known."""
+    if str(row.get("on_city_line", "")).lower() != "true":
+        return ""
+    shared = row.get("shared_with")
+    if isinstance(shared, str) and shared:
+        return f" On the city line with {shared.replace('; ', ' and ')}."
+    return " On the city limit."
 
 
 def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[dict[str, Any]]:

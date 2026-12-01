@@ -22,9 +22,16 @@ from bike_safety_ca.io import CRS_WGS84, crs_tag, read_shapes
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.area import chosen as chosen_outlines
+from bike_safety_ca.network.area import incorporated
 from bike_safety_ca.network.streets import path as street_path
 
 STEM = "intersection_ranking"
+# A corner this close to the city limit is on the city line.  A boundary street's
+# corners fall either side of the Census's simplified limit by chance (El Camino Real
+# between Los Altos and Mountain View runs 8 to 32 m inside Los Altos's), so such a
+# corner counts for the city whichever side it falls.  The neighbour's own ranking
+# lists it only if its area reaches across the line.
+LINE_M = 30.0
 COLUMNS = [
     "rank",
     "intersection",
@@ -33,6 +40,8 @@ COLUMNS = [
     "major",
     "minor",
     "in_city",
+    "on_city_line",
+    "shared_with",
     "score",
     "expected_bike_crashes",
     "observed_bike_crashes",
@@ -88,6 +97,16 @@ def inputs(
     }
 
 
+def neighbours(sites: gpd.GeoDataFrame, places: Path, city: str) -> pd.Series:
+    """For each corner, the other cities within ``LINE_M`` of it, as "A; B"; absent if none."""
+    assert sites.crs is not None
+    cities = incorporated(gpd.read_file(places)).to_crs(sites.crs)
+    other = ~cities.NAME.str.upper().eq(city.upper())
+    reach = gpd.GeoDataFrame(geometry=sites.geometry.buffer(LINE_M), crs=sites.crs)
+    near = gpd.sjoin(reach, cities.loc[other, ["NAME", "geometry"]], predicate="intersects")
+    return near.groupby(level=0).NAME.agg(lambda names: "; ".join(sorted(set(names))))
+
+
 def rank(
     config: Config,
     crash_folder: Path,
@@ -96,6 +115,7 @@ def rank(
     city_limit: Path | None = None,
     children: bool = False,
     force: bool = False,
+    places: Path | None = None,
 ) -> tuple[gpd.GeoDataFrame, dict[str, Any]]:
     """Every intersection in ``area``, best rank first, and how the ranking was made.
 
@@ -108,7 +128,9 @@ def rank(
     (``first_year`` to ``last_year``, the same in every row), not a rate per
     year or a forecast.  It is empty when the hand-built blend was used, whose
     score only orders intersections.
-    ``in_city`` is empty without a city limit.
+    ``in_city`` is empty without a city limit.  ``on_city_line`` marks a corner within
+    ``LINE_M`` of the limit, inside or out, and ``shared_with`` names the other cities
+    within ``LINE_M`` of it, from the Census ``places`` outlines (empty without them).
 
     With ``children`` the ranking is built from child cyclist crashes only.
     Under ``crash_history.MIN_CRASHES`` of them (the number below which
@@ -141,9 +163,15 @@ def rank(
     fit = ranked["fit"]
     points = sites.geometry.to_crs(CRS_WGS84)
     inside: pd.Series = pd.Series(pd.NA, index=sites.index, dtype="boolean")
+    on_line: pd.Series = pd.Series(pd.NA, index=sites.index, dtype="boolean")
+    shared: pd.Series = pd.Series("", index=sites.index, dtype="string")
     if city_limit is not None:
         limit = read_shapes(city_limit).to_crs(config.crs).union_all()
         inside = sites.geometry.within(limit).astype("boolean")
+        on_line = (sites.geometry.distance(limit.boundary) <= LINE_M).astype("boolean")
+        if places is not None:
+            near = neighbours(sites[on_line.to_numpy(dtype=bool)], places, config.city)
+            shared = near.reindex(sites.index).fillna("").astype("string")
     table = pd.DataFrame(
         {
             "intersection": sites.index,
@@ -152,6 +180,8 @@ def rank(
             "major": sites.major,
             "minor": sites.minor,
             "in_city": inside,
+            "on_city_line": on_line,
+            "shared_with": shared,
             "score": ranked["score"],
             "expected_bike_crashes": fit["sites"].eb if fit is not None else float("nan"),
             "observed_bike_crashes": bike,

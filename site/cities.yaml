@@ -29,7 +29,7 @@ cities:
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
       - ../walkbike-routes-reports/los_altos_schools_2026-11-30p/schools/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-11-30q/downtown/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-01/downtown/site
   - id: mountain-view
     name: Mountain View
     county: santa-clara

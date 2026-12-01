@@ -14,6 +14,7 @@ import argparse
 from pathlib import Path
 
 from bike_safety_ca import config as settings
+from bike_safety_ca.download import census
 from bike_safety_ca.model import crash_history, ranking
 
 
@@ -23,6 +24,12 @@ def main() -> None:
     parser.add_argument("--crashes", type=Path, default=Path("data/processed/crashes"))
     parser.add_argument("--processed", type=Path, default=Path("data/processed"))
     parser.add_argument("--area", type=Path, help="your own outline of the area")
+    parser.add_argument(
+        "--boundaries",
+        type=Path,
+        default=Path("data/raw/boundaries"),
+        help="the Census place outlines, to name the city across the line at a boundary corner",
+    )
     parser.add_argument("--out", type=Path, default=Path("output/ranking"))
     parser.add_argument(
         "--children",
@@ -37,6 +44,9 @@ def main() -> None:
     if args.top is not None and args.top < 1:
         parser.error("--top must be 1 or more")
     config = settings.load(args.config)
+    places = args.boundaries / f"{census.names()['places']}.zip"
+    if not places.exists():
+        print(f"note: no {places}: corners on the city line are not given a neighbour's name")
     try:
         found = ranking.inputs(config, args.crashes, args.processed, args.area)
         assert found["ways"] is not None and found["area"] is not None
@@ -48,6 +58,7 @@ def main() -> None:
             found["city_limit"],
             args.children,
             args.force,
+            places if places.exists() else None,
         )
     except ranking.RankingError as error:
         raise SystemExit(f"error: {error}") from None
