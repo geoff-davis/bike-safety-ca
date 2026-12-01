@@ -353,8 +353,10 @@ const hv=location.hash.slice(1).split(",").map(Number),map=L_.map("map").setView
 const HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
 map.on("moveend",()=>{const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());});
 const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
+// Street lines are whole numbers: each point is the step from the one before, in 1/100000 of a degree, carried on from line to line.
+const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
 const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M:[5,"#fde9a8"]},cv=L_.svg({padding:.4});
-const lines=Object.keys(SW).map(k=>[k,L_.polyline(STREETS[k],{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
+const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).addTo(map);
 map.attributionControl.addAttribution('Streets &copy; OpenStreetMap contributors | /*CREDIT*/ | made with <a href="/*REPO*/" target="_blank" rel="noopener">bike-safety-ca</a>');
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
