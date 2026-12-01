@@ -67,6 +67,8 @@ def test_the_command_writes_the_ranking_as_a_table_and_a_map_file(
     assert table.streets.str.contains(" / ").any() and table.in_city.any()
     assert table.street_keys.str.contains("; ").mean() > 0.5  # most corners join two streets
     assert not table.in_city.all()
+    # Corners within LINE_M of the city limit, on either side of it.
+    assert table.on_city_line.any() and not table.on_city_line.all()
 
     points = gpd.read_file(tmp_path / "intersection_ranking.geojson")
     assert len(points) == len(table) and set(points.geom_type) == {"Point"}
@@ -373,3 +375,24 @@ def test_the_command_runs_as_a_script(monkeypatch: pytest.MonkeyPatch, tmp_path:
     with pytest.raises(SystemExit) as stopped:
         runpy.run_path(command.__file__, run_name="__main__")
     assert "street table not found: x/network" in str(stopped.value.code)
+
+
+def test_a_corner_on_the_line_is_shared_with_the_city_across_it(tmp_path: Path) -> None:
+    # Two made-up cities side by side, 1 km squares meeting at x = 1000, and a
+    # census-designated place (not a city) beyond the first.
+    places = gpd.GeoDataFrame(
+        {
+            "NAME": ["Hereville", "Thereton", "Nowhere"],
+            "STATEFP": ["06", "06", "06"],
+            "LSAD": ["25", "25", "57"],
+        },
+        geometry=[box(0, 0, 1000, 1000), box(1000, 0, 2000, 1000), box(-1000, 0, 0, 1000)],
+        crs=26910,
+    )
+    path = tmp_path / "places.geojson"
+    places.to_file(path)
+    sites = gpd.GeoDataFrame(
+        geometry=gpd.points_from_xy([990.0, 1020.0, 500.0, 10.0], [500.0] * 4), crs=26910
+    )
+    found = ranking.neighbours(sites, path, "Hereville")
+    assert found.to_dict() == {0: "Thereton", 1: "Thereton"}  # either side of the line

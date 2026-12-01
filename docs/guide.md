@@ -447,6 +447,8 @@ rank first.
 | `street_keys` | Every street that meets there, under the short name used to match streets |
 | `major`, `minor` | The class of the largest road there and of the next largest |
 | `in_city` | Whether it lies inside the city limit; empty when there is no city-limit outline |
+| `on_city_line` | Whether it lies within 30 m of the city limit, either side; empty when there is no city-limit outline |
+| `shared_with` | The other cities within 30 m of it, as `A; B`; empty if none or without the place outlines |
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
@@ -466,7 +468,14 @@ rank first.
   outline are, as for the hold-out check.
 
 The ranking covers the whole area the crash tables cover; filter on `in_city`
-for the city alone. The files give crash counts for single corners. Read
+for the city alone. A corner within 30 m of the city limit is on the city
+line (`on_city_line`): the Census limit is simplified, so a boundary street's
+corners fall either side of it by chance. Such a corner counts for the city
+whichever side it falls, and `shared_with` names the city across the line,
+from the Census place outlines in `--boundaries` (default
+`data/raw/boundaries`); the crash map, the top-corners list and the site say
+so. The neighbour's own ranking has the corner only if its area reaches across
+the line. The files give crash counts for single corners. Read
 "Crash records" below before passing them on.
 
 ## Corridors
