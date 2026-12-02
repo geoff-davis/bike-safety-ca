@@ -154,7 +154,7 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     """The one-page list of the top corners."""
     method = str(table.method.iloc[0]) if len(table) else "street-length model"
     lines = [
-        f"# Where the crash model ranks highest: {city}",
+        f"# Risky intersections: {city}",
         "",
         f"The {len(table)} intersections in {city} that the crash model ranks highest, from "
         f"police-recorded injury crashes in {_period(years)} ({method}). A model estimate is "

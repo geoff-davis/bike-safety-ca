@@ -605,7 +605,7 @@ credits and the panel's tables below the map.
 
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
-crashes and predicted risk. The risk view draws a circle at each corner in
+crashes and risky intersections. The risk view draws a circle at each corner in
 the city where the model's estimate is at least half a bike crash, sized by
 the estimate, and lists the model's top corners (`--top`, 20 by default)
 with what it saw at each; clicking a row finds the corner on the map. An
@@ -616,7 +616,7 @@ count per year or a forecast of a later period. The
 command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
 prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
 (this needs Google Chrome or Chromium). Opening the map with `?view=risk` after
-its file name starts it on predicted risk, framed on those corners.
+its file name starts it on risky intersections, framed on those corners.
 
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a

@@ -43,3 +43,11 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #f2a900; outline-off
   td.n::before { content: "Rank "; }
 }
 a.map.routes img { object-position: 38% 55%; }
+nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+a.badge { text-decoration: none; }
+a.badge:hover { background: var(--accent); color: #fff; }
+@media print {
+  header nav, nav.actions { display: none; }
+}
+p.county { margin: .1rem 0 .7rem; }
+div.indent { margin-left: 1.25rem; }

@@ -91,7 +91,7 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     top = ranking.top(_ranking(tmp_path / "r.csv"), 3)
     (written,) = ranking.write(top, "Example", (2015, 2024), tmp_path / "out", pdf=False)
     text = written.read_text()
-    assert text.startswith("# Where the crash model ranks highest: Example")
+    assert text.startswith("# Risky intersections: Example")
     # Numbered 1 to 3 in the city, with the area's ranks 1, 3 and 4 beside them.
     assert "| 1 | 1 | Elm Street / Oak Avenue |" in text and "| 3 | 4 | B / C |" in text
     assert "| Rank | Rank in area |" in text
