@@ -37,6 +37,8 @@ cities:
     files: mountain-view
     summary: mountain_view
     config: ../config/mountain_view.yaml
+    routes:
+      - ../walkbike-routes-reports/mountain_view_schools_2026-12-01b/schools/site
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
@@ -44,6 +46,8 @@ cities:
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
+    routes:
+      - ../walkbike-routes-reports/palo_alto_schools_2026-12-01b/schools/site
   - id: san-francisco
     name: San Francisco
     county: san-francisco
