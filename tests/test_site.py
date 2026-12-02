@@ -146,6 +146,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Highest predicted risk" not in city
     assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in city
     assert "<summary>Why these intersections?</summary>" in city
+    assert '<h2 id="model">Risky intersections</h2>' in city and "predicted risk" not in city
+    # The short hospital section comes first, then the crash map.
+    assert city.index('<h2 id="hospital">') < city.index('<h2 id="crashes">')
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
@@ -158,18 +161,41 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # The config's framings, in its order, labelled from it.
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
     assert ">Elm Street / Oak Avenue (map)</a> (PDF)" in city  # named by place, not rank
-    assert "Old town (map)" in city and "Night (map, predicted risk)" in city
+    assert "Old town (map)" in city and "Night (map, risky intersections)" in city
     plain = (out / "plainville" / "index.html").read_text()
     assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
-    assert "Predicted risk map" in plain
+    assert "Risky intersections map" in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
-    assert home.index("Example County") < home.index("Other County")
-    assert "<span class='badge'>routes</span>" in home
-    # A report with only its Markdown points to its PDF for the chart.
     county = (out / "county" / "example" / "index.html").read_text()
+    assert home.index("Example County") < home.index("Other County")
+    # Badges open the matching part of the city's page.
+    assert '<a class="badge" href="exampleton/index.html#routes">' in home
+    assert '<a class="badge" href="exampleton/index.html#model">risky intersections</a>' in home
+    assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
+    # Hospital figures on their own lines, county and state titled alike; code linked.
+    # Each county's hospital link sits in its own section; the state's after them.
+    assert (
+        home.index("<h3>Example County</h3>")
+        < home.index('<a href="county/example/index.html">Bike injuries treated in hospital</a>')
+        < home.index("exampleton/index.html")
+    )
+    assert home.index("<h3>Other County</h3>") < home.index('<h3 id="hospital">California</h3>')
+    assert (
+        "Cities and counties</h2>" in home and "<h3>Example County</h3><div class='indent'>" in home
+    )
+    assert '<a href="state/index.html">Bike injuries treated in hospital</a>' in home
+    state = (out / "state" / "index.html").read_text()
+    assert "<h1>Bike injuries treated in hospital, California</h1>" in state
+    assert "county/other" not in home
+    assert "https://github.com/geoff-davis/walkbike-routes" in home
+    # Every page carries the site navigation; it is left off printouts.
+    for page in (home, city, county):
+        assert '<nav class="site' in page and 'state/index.html">Statewide injuries' in page
+    assert "header nav, nav.actions { display: none; }" in (out / "style.css").read_text()
+    # A report with only its Markdown points to its PDF for the chart.
     assert "report.pdf" in county and "← All cities" in county and pdf.CREDIT in county
 
 
@@ -256,7 +282,8 @@ def test_a_config_without_framings_publishes_none_of_the_leftovers(
 
 
 @pytest.mark.parametrize(
-    ("view", "label"), [("crashes", "Crash map"), ("risk", "Opening view (map, predicted risk)")]
+    ("view", "label"),
+    [("crashes", "Crash map"), ("risk", "Opening view (map, risky intersections)")],
 )
 def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, label: str) -> None:
     config = _outputs(tmp_path)

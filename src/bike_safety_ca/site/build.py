@@ -42,6 +42,8 @@ ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
+CODE = "https://github.com/geoff-davis/bike-safety-ca"
+ROUTES_CODE = "https://github.com/geoff-davis/walkbike-routes"
 TOP = 5  # corners listed on a city page
 PREVIEW = 3  # of them shown before "Why these intersections?"
 
@@ -237,6 +239,16 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
+def _links(up: str) -> str:
+    """The site's navigation links, the same on every page."""
+    return (
+        f'<a href="{up}index.html#cities">Cities</a>'
+        f'<a href="{up}state/index.html">Statewide injuries</a>'
+        f'<a href="{up}credits/index.html">Credits</a>'
+        f'<a href="{CODE}">Code</a>'
+    )
+
+
 def shell(site: Site, title: str, body: str, depth: int) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits."""
     up = "../" * depth
@@ -246,7 +258,7 @@ def shell(site: Site, title: str, body: str, depth: int) -> str:
         f"<title>{e(title)}</title>"
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
         f'<header><a class="home" href="{up}index.html">{e(site.title)}</a>'
-        f'<nav><a href="{up}credits/index.html">Credits</a></nav></header>'
+        f'<nav class="site">{_links(up)}</nav></header>'
         f"<main>{body}</main>"
         f"<footer>Built {e(site.built)} from public records. "
         f'<a href="{up}credits/index.html">Sources and credits</a>.'
@@ -267,12 +279,24 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
         " model flags, and how people walk and bike to school and around town.</p>",
         f'<p class="sub">{e(county.name)} · {dates}</p>',
-        '<nav class="actions"><a class="primary" href="#crashes">Recorded crashes</a>'
-        + ('<a href="#model">Model-ranked intersections</a>' if top else "")
-        + '<a href="#routes">Walking and cycling routes</a>'
-        '<a href="#hospital">Hospital injuries</a></nav>',
+        '<nav class="actions"><a href="#hospital">Bike injuries treated in hospital</a>'
+        '<a class="primary" href="#crashes">Crash map</a>'
+        + ('<a href="#model">Risky intersections</a>' if top else "")
+        + '<a href="#routes">Walking and cycling routes</a></nav>',
     ]
 
+    parts.append(
+        '<h2 id="hospital">Bike injuries treated in hospital</h2>'
+        "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
+        " patients live, so these are by county and statewide: not a city total, and not to be"
+        " added to the police counts below.</p><ul>"
+        + (
+            f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a></li>'
+            if county.hospital
+            else ""
+        )
+        + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
+    )
     thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
     count = (
         f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
@@ -282,7 +306,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         else ""
     )
     parts.append(
-        '<h2 id="crashes">Recorded crashes</h2>'
+        '<h2 id="crashes">Crash map</h2>'
         + count
         + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
         '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
@@ -295,14 +319,15 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             for c in top
         )
         parts.append(
-            '<h2 id="model">Model-ranked intersections</h2>'
-            "<p>Places worth a closer look, not verdicts: what to change at a corner is for"
+            '<h2 id="model">Risky intersections</h2>'
+            "<p>Ranked by the crash model's estimate of bike crashes at each corner."
+            " Places worth a closer look, not verdicts: what to change at a corner is for"
             f" an engineer who has looked at it. {_estimates(ranked_years(city))}</p>"
             f'<ol class="corners">{preview}</ol>'
             "<details><summary>Why these intersections?</summary>"
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
             f"</tr>{rows}</table></details>"
-            '<p><a href="crash-map.html?view=risk">See the ranked intersections on the map</a></p>'
+            '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
         )
 
     parts.append('<h2 id="routes">Walking and cycling routes</h2>')
@@ -336,18 +361,6 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
     else:
         parts.append("<p>Not yet mapped for this city.</p>")
 
-    parts.append(
-        '<h2 id="hospital">Hospital injuries</h2>'
-        "<p>Counted by county of residence, so not a city total, and not to be added to the"
-        " police counts above.</p><ul>"
-        + (
-            f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a>: emergency'
-            " visits and admissions for bicycle injuries</li>"
-            if county.hospital
-            else ""
-        )
-        + '<li><a href="../state/index.html">California</a>: statewide figures and e-bikes</li></ul>'
-    )
     downloads = pdfs(city)
     if downloads:
         links = "".join(
@@ -416,11 +429,11 @@ def pdfs(city: City) -> dict[str, Path]:
 
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
-    fixed = {"predicted-risk": "Predicted risk map", "top-corners": "Top corners list"}
+    fixed = {"predicted-risk": "Risky intersections map", "top-corners": "Risky intersections list"}
     if name in fixed:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)
-    risk = ", predicted risk" if framing and framing.view == "risk" else ""
+    risk = ", risky intersections" if framing and framing.view == "risk" else ""
     if name == "city":
         return f"Opening view (map{risk})" if risk else "Crash map"
     if CORNER.fullmatch(f"{name}.pdf"):
@@ -437,22 +450,19 @@ def _pdf_label(published: str, city: City) -> str:
 
 def home_page(site: Site) -> str:
     parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
+    cities: list[str] = []
     for county in site.counties.values():
         members = [c for c in site.cities if c.county == county.id]
         if not members:
             continue
-        link = (
-            f' <a class="aside" href="county/{county.id}/index.html">hospital figures</a>'
-            if county.hospital
-            else ""
-        )
         items = []
         for city in members:
-            badges = ["crash map"]
+            # Each badge opens that part of the city's page.
+            badges = [("crash map", "crashes")]
             if (city.folder / "ranking" / "intersection_ranking.csv").exists():
-                badges.append("predicted risk")
+                badges.append(("risky intersections", "model"))
             if city.routes:
-                badges.append("routes")
+                badges.append(("walking and cycling routes", "routes"))
             look = glance(city)
             line = (
                 f"{look.cyclist:,} cyclist crashes recorded, {look.years[0]}–{look.years[1]}"
@@ -461,17 +471,43 @@ def home_page(site: Site) -> str:
             )
             items.append(
                 f'<li><a href="{city.id}/index.html">{e(city.name)}</a> '
-                + "".join(f"<span class='badge'>{b}</span>" for b in badges)
+                + "".join(
+                    f'<a class="badge" href="{city.id}/index.html#{anchor}">{label}</a>'
+                    for label, anchor in badges
+                )
                 + (f"<br><span class='sub'>{line}</span>" if line else "")
                 + "</li>"
             )
-        parts.append(f"<h2>{e(county.name)}{link}</h2><ul class='cities'>{''.join(items)}</ul>")
+        injuries = (
+            f'<p class="county"><a href="county/{county.id}/index.html">Bike injuries treated in'
+            f" hospital</a>: {e(county.name)} residents' emergency visits and admissions</p>"
+            if county.hospital
+            else ""
+        )
+        cities.append(
+            f"<h3>{e(county.name)}</h3><div class='indent'>{injuries}"
+            f"<ul class='cities'>{''.join(items)}</ul></div>"
+        )
+    parts.append('<h2 id="cities">Cities and counties</h2>' + "".join(cities))
     parts.append(
-        '<h2>California</h2><p><a href="state/index.html">Statewide hospital figures</a>:'
-        " emergency visits and admissions for bicycle injuries, by age and sex, e-bikes and"
-        " trends.</p>"
+        '<h3 id="hospital">California</h3><div class="indent"><p class="county">'
+        '<a href="state/index.html">Bike'
+        " injuries treated in hospital</a>: statewide, by age and sex, with e-bikes and trends."
+        " Hospitals report by where patients live, so their figures are by county and statewide,"
+        " not by city.</p></div>"
+    )
+    parts.append(
+        '<h2 id="about">About</h2><p>Made from public records. The code is open:'
+        f' <a href="{CODE}">bike-safety-ca</a> (crash maps, the crash model and the hospital'
+        f' reports) and <a href="{ROUTES_CODE}">walkbike-routes</a> (walking and cycling'
+        ' routes). <a href="credits/index.html">Sources and credits</a>.</p>'
     )
     return shell(site, site.title, "".join(parts), depth=0)
+
+
+def _injuries(place: str) -> str:
+    """The title for a place's hospital figures, county or state alike."""
+    return f"Bike injuries treated in hospital, {place}"
 
 
 def state_page(site: Site) -> str:
@@ -480,10 +516,11 @@ def state_page(site: Site) -> str:
         for p in site.state_reports
     )
     body = (
-        "<h1>California</h1><p>Bicycle injuries treated in emergency departments and admitted"
+        f"<h1>{e(_injuries('California'))}</h1><p>Bicycle injuries treated in emergency"
+        " departments and admitted"
         f" to hospital, statewide.</p><ul>{items}</ul><p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     )
-    return shell(site, "California", body, depth=1)
+    return shell(site, _injuries("California"), body, depth=1)
 
 
 def _title(stem: Path) -> str:
@@ -520,7 +557,7 @@ def credits_page(site: Site) -> str:
 
 SCREEN = (
     "<style>@media screen{body{max-width:46rem;margin:0 auto;padding:1rem}"
-    ".site-nav{font:10pt sans-serif;margin-bottom:1rem}}@media print{.site-nav{display:none}}</style>"
+    ".site-nav{font:10pt sans-serif;margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:.3rem 1rem}}@media print{.site-nav{display:none}}</style>"
 )
 
 
@@ -537,7 +574,8 @@ def report_page(stem: Path, depth: int) -> str:
         text = pdf.page(
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
-    nav = f'<nav class="site-nav"><a href="{"../" * depth}index.html">← All cities</a></nav>'
+    up = "../" * depth
+    nav = f'<nav class="site site-nav"><a href="{up}index.html">← All cities</a>{_links(up)}</nav>'
     if "</style>" not in text:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
     return text.replace("</style>", "</style>" + SCREEN + nav, 1)

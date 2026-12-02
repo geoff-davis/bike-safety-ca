@@ -81,7 +81,7 @@ a.go{color:#1a5fb4;text-decoration:underline;cursor:pointer}body.printing a.go{c
 <label><span data-term="other">Other party</span> <select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></label>
 <label><span data-term="wrong">Wrong side</span> <select id="ws"><option value="">any</option><option value="coded">riding, coded for the cyclist</option><option value="inf">riding, suggested by movements only</option><option value="either">riding, coded or suggested</option><option value="unclear">cited, party unclear</option></select></label>
 <label><input type="checkbox" id="dk"> <span data-term="dark">after dark</span> only</label>
-<label id="rkw" hidden>Show <select id="view"><option value="crashes">recorded crashes</option><option value="risk">predicted risk</option></select></label>
+<label id="rkw" hidden>Show <select id="view"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label>
 <button id="print" type="button">Print this view</button>
 <span id="count"></span>
 </header>
@@ -395,7 +395,7 @@ for(const [la,lo,e,n] of [...CIRCLES.c].sort((a,b)=>b[2]-a[2])){const k=rankAt.g
 for(const k of RANKED)if(!circleOf.has(k.c))circleOf.set(k.c,L_.circleMarker([k.lat,k.lon],{radius:6,color:"#222",weight:2,fill:false}).bindPopup(riskPop(k.n,0,k)).addTo(rkLayer));
 const byId=id=>document.getElementById(id); // $ is defined further down
 if(RANKED.length)byId("rkw").hidden=false;
-// Recorded crashes or predicted risk: one layer on the map at a time.
+// Recorded crashes or risky intersections: one layer on the map at a time.
 const risk=()=>byId("view").value==="risk";
 // A row of the ranked list finds its corner on the map.
 // A listed intersection opens its own popup at the site. The list holds the intersections in view, so the
@@ -404,7 +404,7 @@ byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.cl
   const i=tr.dataset.si,s=SITE[i],rs=listed[i];if(!s||!rs)return;L_.popup({maxWidth:380,autoPan:false}).setLatLng([s.lat,s.lon]).setContent(sitePopup(s,rs)).openOn(map);});
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();});
 byId("view").addEventListener("change",()=>{if(risk()){layer.remove();rkLayer.addTo(map);}else{rkLayer.remove();layer.addTo(map);}legend();draw();});
-const rankTable=()=>`<h2>${tip(`Predicted risk: the model's top ${RANKED.length} corners`,TIPS.ranked)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<table><tr><th class="n">Rank</th>${GAPS?`<th class="n">Rank in area</th>`:""}<th>Intersection</th><th>What the model saw</th></tr>${RANKED.map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}</td>${GAPS?`<td class="n">${k.r}</td>`:""}<td><a href="#" class="go">${esc(k.n)}</a></td><td>${esc(k.w)}</td></tr>`).join("")}</table>`;
+const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<table><tr><th class="n">Rank</th>${GAPS?`<th class="n">Rank in area</th>`:""}<th>Intersection</th><th>What the model saw</th></tr>${RANKED.map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}</td>${GAPS?`<td class="n">${k.r}</td>`:""}<td><a href="#" class="go">${esc(k.n)}</a></td><td>${esc(k.w)}</td></tr>`).join("")}</table>`;
 const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.getElementById(id);
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 function fit(r){ // how the diagram fits the movements (see plan): stored on each crash by diagram.fit, worked out here only if missing
@@ -517,7 +517,7 @@ function filters(){const t=[`${$("y0").value}–${$("y1").value}`,$("who").selec
   return t.join(" · ")+` · ${LEVEL[level()]} view, zoom ${map.getZoom()} · background: ${map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"} · printed ${new Date().toLocaleDateString()}`;}
 let saved=null;
 function toPrint(){if(saved)return;saved=[map.getCenter(),map.getZoom()];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:lg.getContainer().querySelector(".kb").innerHTML;
-  $("ptitleh").textContent=(risk()?"Predicted risk: the model's top corners, ":"Cyclist crashes, ")+CITY;
+  $("ptitleh").textContent=(risk()?"Risky intersections: the model's top corners, ":"Cyclist crashes, ")+CITY;
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
   if(refit())fitRanked();else map.setView(saved[0],saved[1],{animate:false});draw();}
 function fromPrint(){if(!saved)return;inPrint=false;document.body.classList.remove("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});saved=null;draw();}
@@ -560,7 +560,7 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a tall screen; on a small one the key would cover the map, so it starts closed.
   d.innerHTML=`<details${innerHeight>=800?" open":""}><summary>Key</summary><div class="kb"></div></details><div class="k1"></div>`;
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);return d;};
-// ?view=risk opens the page on predicted risk, as for printing that view.
+// ?view=risk opens the page on risky intersections, as for printing that view.
 const fitRanked=()=>{const snap=map.options.zoomSnap;map.options.zoomSnap=.25;map.fitBounds(RANKED.map(k=>[k.lat,k.lon]),{padding:[24,24],animate:false});map.options.zoomSnap=snap;}; // quarter steps: whole ones leave the corners crowded
 const fitRisk=RANKED.length>0&&new URLSearchParams(location.search).get("view")==="risk"; // printed: framed on the ranked corners
 // Framed on the ranked corners unless the address gave a framing (#lat,lon,zoom), as a configured print does.

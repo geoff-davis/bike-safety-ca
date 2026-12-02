@@ -15,7 +15,7 @@ state_reports:
 
 counties:
   - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_profile_santa_clara}
-  - {id: san-francisco, name: San Francisco, hospital: output/hospital/hospital_profile_san_francisco}
+  - {id: san-francisco, name: San Francisco County, hospital: output/hospital/hospital_profile_san_francisco}
 
 cities:
   - id: los-altos

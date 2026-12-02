@@ -41,7 +41,7 @@ class Print:
 
     ``at`` names an intersection as the map names it; ``centre`` is (latitude, longitude).
     Either needs a ``zoom``; with neither, the map's opening view is printed.  ``view`` is
-    ``crashes`` (recorded crashes) or ``risk`` (predicted risk).
+    ``crashes`` (recorded crashes) or ``risk`` (risky intersections).
     """
 
     name: str
