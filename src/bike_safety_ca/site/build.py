@@ -27,7 +27,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from importlib import resources
@@ -83,6 +83,24 @@ ICONS_BY_SECTION = {
         ' fill="currentColor" stroke-width="1.6"/>'
     ),
 }
+# A county with more cities than this lists them in two columns on the home page, with
+# pictures alone on their links and no line of crash counts.
+MANY_CITIES = 6
+# The small pictures of a city's maps on the home page, by the section of the city's
+# page they open: the file's size in pixels (twice the size it is shown at) and the
+# browser window the map is photographed in.
+SMALL_MAP = (144, 108)
+SMALL_WINDOW = "600,450"
+SMALL_NAMES = {"crashes": "Crash map", "routes": "Walking and cycling routes"}
+# Hides everything on a map page but the map, for its small picture. The crash map and
+# the routes maps both draw with Leaflet, which gives the map and its buttons these
+# classes.
+MAP_ALONE = (
+    "<style>.leaflet-container{position:fixed!important;inset:0!important;"
+    "width:100vw!important;height:100vh!important;z-index:2147483647!important}"
+    ".leaflet-control-container{display:none!important}</style>"
+)
+HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
@@ -560,13 +578,43 @@ def _pdf_label(published: str, city: City) -> str:
     return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
 
 
-def home_page(site: Site) -> str:
+def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many: bool) -> str:
+    """The small pictures beside a city on the home page, each a link to that part of
+    the city's page. A city without one of the county's ``slots`` keeps the slot empty,
+    so that each kind of picture stays in its own column."""
+    if not slots:
+        return ""
+    width, height = (56, 42) if many else (72, 54)
+    cells = [
+        f'<a href="{city.id}/index.html#{kind}"><img src="{found[kind]}" width="{width}"'
+        f' height="{height}" alt="{SMALL_NAMES[kind]}, {e(city.name)}" loading="lazy"></a>'
+        if kind in found
+        else "<span></span>"
+        for kind in slots
+    ]
+    return f'<span class="maps">{"".join(cells)}</span>'
+
+
+def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = None) -> str:
+    """The list of counties and their cities. ``pictures`` gives, for each city's id, the
+    small pictures the build made of its maps: the section of the city's page ("crashes",
+    "routes") and the picture's file."""
+    pictures = pictures or {}
     parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
     cities: list[str] = []
+    key = False
     for county in site.counties.values():
         members = [c for c in site.cities if c.county == county.id]
         if not members:
             continue
+        # A long county: two columns, pictures alone on the links, no crash counts.
+        many = len(members) > MANY_CITIES
+        key = key or many
+        slots = [
+            kind
+            for kind in SMALL_NAMES
+            if any(kind in pictures.get(city.id, {}) for city in members)
+        ]
         items = []
         for city in members:
             # Each badge opens that part of the city's page.
@@ -581,14 +629,25 @@ def home_page(site: Site) -> str:
                 if look.years
                 else ""
             )
+            links = "".join(
+                f'<a class="badge only" href="{city.id}/index.html#{anchor}" title="{label}"'
+                f' aria-label="{label}">{_icon(anchor, 13)}</a>'
+                if many
+                else f'<a class="badge" href="{city.id}/index.html#{anchor}">'
+                f"{_icon(anchor, 13)}{label}</a>"
+                for label, anchor in badges
+            )
+            name = f'<a href="{city.id}/index.html">{e(city.name)}</a>'
             items.append(
-                f'<li><a href="{city.id}/index.html">{e(city.name)}</a> '
-                + "".join(
-                    f'<a class="badge" href="{city.id}/index.html#{anchor}">'
-                    f"{_icon(anchor, 13)}{label}</a>"
-                    for label, anchor in badges
+                '<li><div class="who">'
+                + (
+                    f"{name}<br>{links}"
+                    if many
+                    else f"{name} {links}"
+                    + (f"<br><span class='sub'>{line}</span>" if line else "")
                 )
-                + (f"<br><span class='sub'>{line}</span>" if line else "")
+                + "</div>"
+                + _small_maps(city, pictures.get(city.id, {}), slots, many)
                 + "</li>"
             )
         injuries = (
@@ -600,9 +659,24 @@ def home_page(site: Site) -> str:
         )
         cities.append(
             f"<h3>{e(county.name)}</h3><div class='indent'>{injuries}"
-            f"<ul class='cities'>{''.join(items)}</ul></div>"
+            f"<ul class='cities{' many' if many else ''}'>{''.join(items)}</ul></div>"
         )
-    parts.append('<h2 id="cities">Cities and counties</h2>' + "".join(cities))
+    # What the pictures on a long county's links stand for, said once.
+    legend = (
+        '<p class="sub key">'
+        + " · ".join(
+            f"{_icon(anchor, 13)}{label}"
+            for label, anchor in (
+                ("crash map", "crashes"),
+                ("risky intersections", "model"),
+                ("walking and cycling routes", "routes"),
+            )
+        )
+        + "</p>"
+        if key
+        else ""
+    )
+    parts.append('<h2 id="cities">Cities and counties</h2>' + legend + "".join(cities))
     parts.append(
         '<h3 id="hospital">California</h3><div class="indent"><p class="county">'
         f'{_icon("hospital")}<a href="state/index.html">Bike'
@@ -893,6 +967,38 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
     return target.exists()
 
 
+def small_map(page: Path, target: Path, view: str = "") -> bool:
+    """A small picture of the map on ``page`` with nothing else of the page in it (no
+    controls, lists or credits), for the home page; False when no browser is installed
+    or the text is not a page (no ``<head>`` and no ``<html>`` tag).
+
+    The browser photographs a copy of the page in which all but the map is hidden; the
+    copy sits beside the page, so that anything the page loads from its folder is
+    found, and is removed afterwards."""
+    from PIL import Image
+
+    text = page.read_text()
+    # At the end of the head, or else straight after the opening tag of the page.
+    head, opening = HEAD_END.search(text), HTML.search(text)
+    if head is None and opening is None:
+        return False
+    at = head.start() if head else opening.end() if opening else 0
+    alone = page.with_name(f".{page.stem}-alone.html")
+    try:
+        alone.write_text(text[:at] + MAP_ALONE + text[at:])
+        with tempfile.TemporaryDirectory() as folder:
+            shot = Path(folder) / "map.png"
+            if not thumbnail(alone, shot, view, size=SMALL_WINDOW):
+                return False
+            with Image.open(shot) as picture:
+                picture.convert("RGB").resize(SMALL_MAP, Image.Resampling.LANCZOS).save(
+                    target, "WEBP", quality=75
+                )
+    finally:
+        alone.unlink(missing_ok=True)
+    return True
+
+
 # The site's bar on a map page it copies, kept off printouts. The map pages are a
 # column layout whose map fills what is left, so a bar at the top takes its own height.
 BAR_STYLE = (
@@ -1032,6 +1138,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
     for name in ("style.css", *ICONS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
+    # For the home page: each city's small map pictures, by the section they open.
+    pictures: dict[str, dict[str, str]] = {}
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:
@@ -1060,6 +1168,20 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         thumb = thumbnails and thumbnail(
             out / city.id / "crash-map.html", out / city.id / "crash-map.png", view
         )
+        # The small pictures for the home page: the crash map, and the first routes
+        # study that has a map.
+        small: dict[str, str] = {}
+        if thumbnails and small_map(
+            out / city.id / "crash-map.html", out / city.id / "crash-map-small.webp", view
+        ):
+            small["crashes"] = f"{city.id}/crash-map-small.webp"
+        for slug in (_slug(s["study"]) for s in route_studies(city)):
+            study_out = out / city.id / f"routes-{slug}"
+            if thumbnails and small_map(study_out / "map.html", study_out / "map-small.webp"):
+                small["routes"] = f"{city.id}/routes-{slug}/map-small.webp"
+                break
+        if small:
+            pictures[city.id] = small
         routes = {
             slug
             for slug in (_slug(s["study"]) for s in route_studies(city))
@@ -1117,7 +1239,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("methods/index.html", methods_index(site))
     for name in methods(site):
         page(f"methods/{name}.html", method_page(site, name))
-    page("index.html", home_page(site))
+    page("index.html", home_page(site, pictures))
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
