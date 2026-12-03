@@ -6,6 +6,13 @@ preview` and `make publish` upload it (see "The public site" in
 `docs/guide.md`), and the build keeps the site out of search results until
 `cities.yaml` says `public: true`.
 
+Deployed as a preview, 2026-12-03: the Pages project `bike-safety-ca` exists
+(production branch `main`) and the site is at
+`preview.bike-safety-ca.pages.dev`, unlinked and served with `noindex`.
+Nothing is at the main address, `bike-safety-ca.pages.dev`, yet. Checked on
+the preview: pages, maps and PDFs load, every response carries `noindex`,
+and an unknown address gets the "page not found" page with status 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates

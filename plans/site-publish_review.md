@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete (accepted, round 1)
-- Next action: commit when the user asks
-- Base commit: `51d8205`; snapshot: `/tmp/bsc-review/site-publish-r1/`
+- Status: complete (both loops accepted in round 1)
+- Next action: commit the second loop's change when the user asks
+- Base commit: `1a92a1c`; snapshot: `/tmp/bsc-review/site-publish-ignore-r1/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -80,4 +80,38 @@
 - Findings: none. The default/private header, boolean validation, public rebuild cleanup, root-based 404 links, and link-check adjustment match the stated acceptance criteria. The Make recipes gate deployment on the rebuild and explicitly select preview/main.
 - Validation: snapshot `tests/test_site.py`: **19 passed**. `make preview` without PROJECT refused with exit 2. A publish dry run showed the rebuild followed by the explicitly named main deployment. With the recursive build replaced by `false` and deployment by an echo stub, preview stopped at the failed build and never reached deployment. No upload or real-output access performed.
 - Review confined to `/tmp/bsc-review/site-publish-r1/` and this handoff. Hosted Cloudflare behavior was not independently exercised; those documentation checks remain the implementer's reported verification.
+- Acceptance does not authorize a commit, push, merge or deployment.
+
+## Second loop: `site-publish-2`, round 1 of at most 3
+
+- Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p1`, worktree `/home/geoff/Projects/personal/bike-safety-ca-site-publish`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-03T16:21:32Z` (sent `2026-12-03T15:21:32Z`)
+- Base commit: `1a92a1c` (the first loop's change, committed and pushed at the
+  user's request); snapshot: `/tmp/bsc-review/site-publish-ignore-r1/`
+
+### Handoff
+
+- Tier: Small
+- Intended behavior and acceptance criteria: `.gitignore` gains `.wrangler/`,
+  the cache folder `wrangler pages deploy` leaves in the directory it is run
+  from, so `make preview` and `make publish` leave the checkout clean.
+- Changed areas: `.gitignore` (the only file needing review). `docs/guide.md`
+  and `plans/site.md` also change (exempt): the project is created with
+  `--force`, and the first preview upload is recorded.
+- Verification: after a real `wrangler pages deploy` from the main checkout,
+  `git status` showed `?? .wrangler/` and nothing else; with the new line,
+  `git check-ignore .wrangler/` in the worktree names the rule. No Python
+  changed, so `make check` was not rerun.
+- Settled decisions (do not re-report): the user chose classic Pages over
+  Workers and asked for the project and the preview upload; both were done.
+- Known limitations and out of scope: the marker file `.bike-safety-site` is
+  served by the host (it holds one line naming the build command).
+
+### Reviewer verdict: second loop `site-publish-2`, round 1
+
+- Verdict: **accepted, round 1 of site-publish-2**.
+- Findings: none. The `.wrangler/` directory rule matches the stated cache-ignore purpose.
+- Validation: used the snapshot's `.gitignore` in a temporary synthetic Git repository; `git check-ignore` confirmed root and nested `.wrangler` cache files are ignored, while `.wrangler.toml` remains visible. No Python tests needed for this ignore-only change.
+- Review scope was `.gitignore`; exempt documentation was not substantively reviewed. No real records or generated site outputs inspected.
 - Acceptance does not authorize a commit, push, merge or deployment.

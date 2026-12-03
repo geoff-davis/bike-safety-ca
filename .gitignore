@@ -13,3 +13,5 @@ __marimo__/
 .coverage
 .coverage.*
 htmlcov/
+# Cloudflare's upload tool keeps its cache here (make preview, make publish).
+.wrangler/

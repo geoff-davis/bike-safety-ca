@@ -817,8 +817,14 @@ records are not in the repository. Once, signed in to Cloudflare:
 
 ```bash
 npx wrangler login
-npx wrangler pages project create <name> --production-branch main
+npx wrangler pages project create <name> --production-branch main --force
 ```
+
+`--force` is needed since wrangler 4.170 (December 2026): without it the
+command hands a new project to Cloudflare Workers and fails for want of a
+Workers configuration. Workers would serve the same folder, but it accepts a
+custom domain only when the domain's DNS is at Cloudflare; Pages accepts a
+CNAME from another DNS host. The flag is for creating the project only.
 
 Then, from the checkout that holds `output/`:
 
@@ -832,6 +838,11 @@ name the branch themselves: left to itself, wrangler takes the git branch
 checked out, and an upload from any branch but the project's production branch
 is a preview. Cloudflare sends `noindex` with every preview address whatever
 the build says.
+
+A new project's addresses refuse connections for a minute or two after the
+first upload, until their certificate is issued. Cloudflare redirects
+`page.html` to `page` and `folder/index.html` to `folder/`; the site's
+links, which name the files, follow those redirects.
 
 The hospital reports keep the page they print as `<name>.html` beside the
 PDF; the site shows it. A report printed before that has only its Markdown,
