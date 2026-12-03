@@ -114,6 +114,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     files = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
     assert files == {
         ".bike-safety-site",
+        "_headers",  # the site is not public unless cities.yaml says so
+        "404.html",
         "style.css",
         "index.html",
         "credits/index.html",
@@ -136,7 +138,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 7
+    assert len(built) == 8  # the seven pages above and 404.html
     city = (out / "exampleton" / "index.html").read_text()
     assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
     assert "3 involving a cyclist 18 or under" in city
@@ -212,6 +214,34 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
     assert "report.pdf" in county and "Example County injuries" in county and pdf.CREDIT in county
+
+
+def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    assert not site.load(config, tmp_path).public
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # One rule for every path, in the form Cloudflare Pages reads.
+    assert (out / "_headers").read_text() == "/*\n  X-Robots-Tag: noindex\n"
+    config.write_text(CONFIG + "public: true\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not (out / "_headers").exists()
+    config.write_text(CONFIG + "public: soon\n")
+    with pytest.raises(ValueError, match="public must be true or false, not 'soon'"):
+        site.load(config, tmp_path)
+
+
+def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    built = site.build(site.load(config, tmp_path), out, thumbnails=False)
+    missing = (out / "404.html").read_text()
+    assert out / "404.html" in built  # so its links are checked with the others
+    # Served at any address: <base>, before any link, starts them all at the root.
+    assert missing.index('<base href="/">') < missing.index("href=", missing.index("<base") + 6)
+    assert '<link rel="stylesheet" href="style.css">' in missing
+    assert '<a href="index.html">list of cities</a>' in missing
+    assert "<h1>Page not found</h1>" in missing and "<b>Page not found</b>" in missing
 
 
 def test_a_rebuild_replaces_only_a_folder_the_build_made(tmp_path: Path) -> None:

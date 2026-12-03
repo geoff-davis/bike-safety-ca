@@ -785,6 +785,8 @@ by the intersection a framing names (without one, the opening view and any
 uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site
 ```
 
+`make site` runs the same command.
+
 It writes a home page (cities by county), a page per city (crash counts,
 the crash map with a screenshot, the model's top five corners, routes from
 walkbike-routes where an export exists, links to the hospital pages, the
@@ -795,6 +797,41 @@ names), never whole folders. The build then fails if a page links to a file
 the site lacks, a file is over 25 MB (Cloudflare Pages' limit), or a page
 lacks its data credits. It replaces `output/site/` only if it made it.
 `--no-thumbnails` skips the map screenshots, which need Chrome.
+
+The build also writes `404.html`, the page shown for an address the site
+lacks. Without one, Cloudflare Pages answers every unknown address with the
+home page.
+
+### Keeping it out of search results
+
+Until `site/cities.yaml` says `public: true`, the build adds a `_headers`
+file. Cloudflare Pages reads it and sends `X-Robots-Tag: noindex` with every
+file, the copied maps and PDFs included, so search engines list none of the
+site. That does not stop anyone who has the address from reading it; for that
+see "Private preview" in `plans/site.md`. Other hosts ignore the file.
+
+### Uploading it to Cloudflare Pages
+
+The site is built and uploaded from a laptop, never in CI, because the crash
+records are not in the repository. Once, signed in to Cloudflare:
+
+```bash
+npx wrangler login
+npx wrangler pages project create <name> --production-branch main
+```
+
+Then, from the checkout that holds `output/`:
+
+```bash
+make preview PROJECT=<name>   # rebuild, check, upload to preview.<name>.pages.dev
+make publish PROJECT=<name>   # rebuild, check, upload to <name>.pages.dev
+```
+
+Both rebuild first, so a site that fails its checks is never uploaded. They
+name the branch themselves: left to itself, wrangler takes the git branch
+checked out, and an upload from any branch but the project's production branch
+is a preview. Cloudflare sends `noindex` with every preview address whatever
+the build says.
 
 The hospital reports keep the page they print as `<name>.html` beside the
 PDF; the site shows it. A report printed before that has only its Markdown,

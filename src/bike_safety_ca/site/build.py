@@ -9,7 +9,13 @@ pages it wrote leads to a file in the site, no file is over Cloudflare Pages'
 25 MB limit, and each page carries the credits for the data it shows.
 
 Every link is relative, so the site works from any address, including a
-preview URL or a folder opened from disk.
+preview URL or a folder opened from disk.  The one exception is the "page not
+found" page, which a host serves at whatever address was asked for: its links
+start from the site's root.
+
+Until ``cities.yaml`` says ``public: true`` the site carries a ``_headers``
+file (read by Cloudflare Pages) that tells search engines to index none of it,
+the copied maps and PDFs included.
 """
 
 from __future__ import annotations
@@ -38,6 +44,12 @@ from bike_safety_ca.report.movement import REAL_CREDIT
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
+# Cloudflare Pages reads this file and sends the header with every file, so a site
+# shown to a few people before launch stays out of search results.  Crawling is
+# not blocked (no robots.txt): a crawler has to fetch a page to see the header.
+ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
+HEADERS = "_headers"
+NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
@@ -95,6 +107,7 @@ class Site:
     counties: dict[str, County]
     cities: tuple[City, ...]
     contact: str = ""
+    public: bool = False  # False: the build tells search engines to index nothing
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -119,6 +132,8 @@ def load(path: Path, root: Path) -> Site:
         )
         for c in raw["cities"]
     )
+    if not isinstance(raw.get("public", False), bool):
+        raise ValueError(f"{path}: public must be true or false, not {raw['public']!r}")
     for item_id in [*counties, *(c.id for c in cities)]:
         if not SLUG.fullmatch(item_id):
             raise ValueError(
@@ -144,6 +159,7 @@ def load(path: Path, root: Path) -> Site:
         counties=counties,
         cities=cities,
         contact=raw.get("contact", ""),
+        public=raw.get("public", False),
     )
 
 
@@ -516,6 +532,21 @@ def home_page(site: Site) -> str:
     return shell(site, site.title, "".join(parts), depth=0)
 
 
+def missing_page(site: Site) -> str:
+    """The page a host shows for an address the site lacks.
+
+    It is served at the address asked for, at any depth, so ``<base>`` starts
+    its links from the site's root rather than from that address.
+    """
+    body = (
+        "<h1>Page not found</h1>"
+        "<p>Nothing is at this address. A map or report may have moved when the site was"
+        ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
+    )
+    text = shell(site, f"Page not found: {site.title}", body, 0, [("Page not found", None)])
+    return text.replace("<head>", "<head>" + ROOT_BASE, 1)
+
+
 def _injuries(place: str) -> str:
     """The title for a place's hospital figures, county or state alike."""
     return f"Bike injuries treated in hospital, {place}"
@@ -822,6 +853,9 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("state/index.html", state_page(site))
     page("credits/index.html", credits_page(site))
     page("index.html", home_page(site))
+    page("404.html", missing_page(site))
+    if not site.public:
+        (out / HEADERS).write_text(NO_INDEX)
     problems = check(out, written, site)
     if problems:
         raise ValueError("the site failed its checks:\n" + "\n".join(problems))
@@ -840,10 +874,11 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
             problems.append(f"{path.relative_to(out)} is over 25 MB")
     for path in pages:
         text = path.read_text()
-        for _, target in LINK.findall(text):
+        start = root if ROOT_BASE in text else path.parent
+        for _, target in LINK.findall(text.replace(ROOT_BASE, "")):
             if not target or re.match(r"[a-z]+:", target):
                 continue
-            resolved = (path.parent / html.unescape(target)).resolve()
+            resolved = (start / html.unescape(target)).resolve()
             if not resolved.is_relative_to(root):
                 problems.append(f"{path.relative_to(out)} links outside the site: {target}")
             elif not resolved.is_file():
@@ -877,3 +912,5 @@ def main(argv: list[str] | None = None) -> None:
     site = load(args.config, args.root)
     pages = build(site, args.out, thumbnails=not args.no_thumbnails)
     print(f"wrote {len(pages)} pages to {args.out}")
+    if not site.public:
+        print(f"not public: search engines are told not to index it ({HEADERS})")

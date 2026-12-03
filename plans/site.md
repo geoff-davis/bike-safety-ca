@@ -1,7 +1,10 @@
 # Plan: a public site for the maps and reports
 
 Status: first build, 2026-11-30. `python -m bike_safety_ca.site` builds the pages
-locally from `site/cities.yaml`; not deployed yet.
+locally from `site/cities.yaml`; not deployed yet. Since 2026-12-03 `make
+preview` and `make publish` upload it (see "The public site" in
+`docs/guide.md`), and the build keeps the site out of search results until
+`cities.yaml` says `public: true`.
 
 ## Goal
 
@@ -160,6 +163,18 @@ Before a deploy, the build fails if:
 Until launch, deploy to the Pages project behind Cloudflare Access (an email
 list), or use only preview URLs, which are not linked anywhere. Useful for
 showing a city its page before it is public.
+
+As Cloudflare's documentation reads in December 2026:
+
+- "Enable access policy" in the project's settings protects the preview
+  addresses only, not `<name>.pages.dev` or a custom domain. Protecting
+  those takes an Access application of its own; the steps are under "Known
+  issues" in the Pages documentation.
+- Every preview address is served with `X-Robots-Tag: noindex`. The main
+  address is not, which is why the build adds its own `_headers` until
+  `public: true`.
+- With no `404.html`, an unknown address returns the home page. The build
+  writes one.
 
 ## Changes needed in the two projects
 
