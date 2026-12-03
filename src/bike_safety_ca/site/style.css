@@ -52,5 +52,10 @@ p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
 nav.crumbs b { font-weight: 700; }
 svg.ic { color: var(--accent); vertical-align: -.17em; margin-right: .4em; }
-a.badge svg.ic { margin-right: .25em; }
+/* A city's links: the picture and the words are centred on each other by the box, not
+   by the font's baseline, and the left padding is smaller because a picture has
+   empty space of its own around its lines. */
+a.badge { display: inline-flex; align-items: center; gap: .3em; line-height: 1;
+          padding: .3em .6em .3em .45em; vertical-align: middle; }
+a.badge svg.ic { margin: 0; vertical-align: 0; }
 a.badge:hover svg.ic { color: #fff; }
