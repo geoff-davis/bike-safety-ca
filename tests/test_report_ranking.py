@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from bike_safety_ca import links
+from bike_safety_ca.hospital import pdf
 from bike_safety_ca.report import movement, ranking
 
 
@@ -63,12 +64,19 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
 
 def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     top = ranking.top(_ranking(tmp_path / "r.csv"), 3)
-    # Wording changed on purpose: the counts and the estimate both name their years,
-    # and the estimate is not called an expectation, which read as a forecast.
+    # Wording changed on purpose (Geoff, 2026-12-02): the estimate is a rate per 10
+    # years at a corner like this, which reads as one and not as a forecast; earlier
+    # it was dated by the ranking's years and not called an expectation at all.
+    # 2015–2024 is ten years, so the estimate is shown as the model gives it.
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
         "A major arterial meets an arterial. Recorded in 2015–2024: 1 bike crash and "
-        "16 car-only crashes. Model estimate for the same years: about 4.2 bike crashes."
+        "16 car-only crashes. Expected at a corner like this: about 4.2 bike crashes "
+        "per 10 years."
     )
+    # Five years of records: the estimate over them is doubled to make ten.
+    assert ranking.why(top.iloc[0], (2020, 2024)).endswith("about 8.5 bike crashes per 10 years.")
+    # Years unknown: nothing to scale by, so the estimate is over the years used.
+    assert ranking.why(top.iloc[0]).endswith("about 4.2 bike crashes over the years used.")
     # No estimate (the blend) and no second road class: none is made up.
     assert ranking.why(top.iloc[1], (2015, 2024)) == (
         "Collectors meet. Recorded in 2015–2024: 2 bike crashes and 1 car-only crash."
@@ -97,8 +105,9 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert "| Rank | Rank in area |" in text
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
-    # The estimate's period and meaning are stated, on the page and in each row.
-    assert "not a count per year or a forecast" in text
+    # The estimate's period and meaning, and how the order was tested, are stated.
+    assert "expected per 10 years at a corner with its traffic" in text
+    assert "not a forecast" in text and ranking.TESTED in text
     assert text.count("Recorded in 2015–2024:") == 3
     # The reader can find how the model works, and the project that made the page.
     assert f"]({links.MODEL_DOC})" in text and f"]({links.REPO})" in text
@@ -130,10 +139,19 @@ def test_risk_circles_are_the_citys_corners_expecting_half_a_crash_or_more(tmp_p
     # Rank 2 is outside the city, rank 3 has no expected count, rank 4 expects 1.0.
     assert found == {
         "y": "2015–2024",
+        "u": "per 10 years",
         "c": [[34.05, -118.05, 4.25, "Elm Street / Oak Avenue"], [34.03, -118.03, 1.0, "B / C"]],
     }
     assert ranking.circles(path, (2015, 2024), floor=2)["c"] == [
         [34.05, -118.05, 4.25, "Elm Street / Oak Avenue"]
+    ]
+    # Over twenty years the estimates halve, and B / C (0.5 per 10 years) is at the floor.
+    assert ranking.circles(path, (2005, 2024))["c"] == [
+        [34.05, -118.05, 2.12, "Elm Street / Oak Avenue"],
+        [34.03, -118.03, 0.5, "B / C"],
+    ]
+    assert ranking.circles(path, (2005, 2024), floor=0.6)["c"] == [
+        [34.05, -118.05, 2.12, "Elm Street / Oak Avenue"]
     ]
 
 
@@ -151,6 +169,31 @@ def test_the_period_is_the_rankings_own_where_it_records_one(tmp_path: Path) -> 
 
 def test_the_risk_key_names_the_period_and_does_not_promise_a_forecast() -> None:
     template = Path(movement.__file__).with_name("movement_map.html").read_text()
-    assert "Estimated bike crashes, ${esc(CIRCLES.y)}" in template
-    assert "Model estimate for ${esc(CIRCLES.y)}" in template
-    assert "model expects" not in template
+    # A rate per 10 years, said to be one, with how the order was tested.
+    assert "Expected bike crashes ${esc(PER)}" in template
+    assert "about ${e.toFixed(1)} bike crashes ${esc(PER)}" in template
+    assert "a rate for comparing corners, not a forecast" in template
+    assert "Tested on later years" in template
+
+
+def test_the_printed_list_credits_the_crash_records_at_the_foot_of_each_page() -> None:
+    # The list borrows the hospital reports' printer, whose footer named the hospital
+    # data on a page of police crash records.
+    page = pdf.page("# Risky intersections\n", {}, ranking.FOOTER)
+    assert f'content: "{ranking.FOOTER}"' in page and "EpiCenter" not in page
+    assert "EpiCenter" in pdf.page("# A hospital report\n", {})
+
+
+def test_a_ranking_without_its_years_is_not_dated_by_the_crash_table(tmp_path: Path) -> None:
+    # SN-1 (Codex, site-nav round 1): the report command filled a ranking's missing
+    # years with the crash table's, which the 10-year scale turned into a made-up
+    # rate (4.25 shown as 8.5 per 10 years with a 2020–2024 crash table).
+    path = _ranking(tmp_path / "r.csv")  # records no years
+    years = ranking.ranked_years(path, (2020, 2024))
+    assert years is None
+    assert ranking.circles(path, years)["c"][0][2] == 4.25
+    assert ranking.circles(path, years)["u"] == "over the years used"
+    pd.read_csv(path).assign(first_year=2020, last_year=2024).to_csv(path, index=False)
+    assert ranking.ranked_years(path, (2015, 2024)) == (2020, 2024)
+    # No ranking: the crash table's years date the map.
+    assert ranking.ranked_years(None, (2015, 2024)) == (2015, 2024)

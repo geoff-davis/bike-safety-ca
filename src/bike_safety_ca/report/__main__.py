@@ -131,7 +131,7 @@ def main() -> None:
     # None with no crashes to date them: the map is then the streets alone.
     years = (int(crashes.year.min()), int(crashes.year.max())) if len(crashes) else None
     # The ranking's own years, where it records them: its counts and estimates are for those.
-    ranked_years = ranking.period(args.ranking, years) if args.ranking else years
+    ranked_years = ranking.ranked_years(args.ranking, years)
     if "map" in steps:
         ways = gpd.read_parquet(street_table.path(args.processed / "network", config.crs))
         limit = chosen["city_limit"]

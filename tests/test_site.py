@@ -46,11 +46,11 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
         folder = root / "out" / city
         (folder / "summary").mkdir(parents=True)
         if city == "exampleton":  # files renamed with the city's prefix
-            (folder / f"{city}-crash-map.html").write_text("<html>map</html>")
+            (folder / f"{city}-crash-map.html").write_text("<html><body>map</body></html>")
             for name in ("city", "corner-1", "old_town", "night", "corner-9"):
                 (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
-            (folder / "crash_movement_map.html").write_text("<html>map</html>")
+            (folder / "crash_movement_map.html").write_text("<html><body>map</body></html>")
             for name in ("city", "predicted_risk", "corner-1", "corner-12"):
                 (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
             (folder / "top_corners.html").write_text("not for the site")
@@ -193,10 +193,25 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "https://github.com/geoff-davis/walkbike-routes" in home
     # Every page carries the site navigation; it is left off printouts.
     for page in (home, city, county):
-        assert '<nav class="site' in page and 'state/index.html">Statewide injuries' in page
-    assert "header nav, nav.actions { display: none; }" in (out / "style.css").read_text()
+        assert (
+            'Credits</a><a href="https://github.com/geoff-davis/bike-safety-ca">Source code' in page
+        )
+    # Breadcrumbs: Home, then where the page sits, the last step unlinked.
+    assert '<nav class="crumbs" aria-label="Breadcrumb"><b>Home</b></nav>' in home
+    assert '<a href="../index.html">Home</a> › <b>Exampleton</b>' in city
+    assert '<a href="../../index.html">Home</a> › <b>Example County injuries</b>' in county
+    # The crash map gets the bar at the top of its page, off printouts, the map kept.
+    crash = (out / "exampleton" / "crash-map.html").read_text()
+    assert crash.startswith('<html><body><div id="site-bar"><style>#site-bar{')
+    assert crash.endswith("</nav></div>map</body></html>")
+    assert (
+        '<a href="../index.html">Home</a> › <a href="index.html">Exampleton</a> › <b>Crash map</b>'
+        in crash
+    )
+    assert "@media print{#site-bar{display:none}}" in crash and "Source code</a>" in crash
+    assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
-    assert "report.pdf" in county and "← All cities" in county and pdf.CREDIT in county
+    assert "report.pdf" in county and "Example County injuries" in county and pdf.CREDIT in county
 
 
 def test_a_rebuild_replaces_only_a_folder_the_build_made(tmp_path: Path) -> None:
@@ -227,6 +242,59 @@ def test_a_routes_export_the_build_cannot_trust_stops_it(
     config = _outputs(tmp_path, {**ROUTES, **change})
     with pytest.raises(ValueError, match=message):
         site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_a_study_links_each_destination_s_own_map(tmp_path: Path) -> None:
+    routes = {
+        **ROUTES,
+        "destinations": [
+            {"id": "elm", "name": "Elm Elementary", "kind": "school"},
+            {"id": "oak", "name": "Oak Middle", "kind": "school"},
+            {"id": "pine", "name": "Pine High", "kind": "school"},  # no map of its own
+        ],
+        # A path is cut to its file name, so nothing outside the export is copied.
+        "files": {"map": "map.html", "destinations": {"elm": "elm.html", "oak": "../oak.html"}},
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "elm.html").write_text('<html><body><div id="site-bar"></div>elm</body></html>')
+    (export / "oak.html").write_text("<html><body>oak</body></html>")  # written before the slot
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    folder = out / "exampleton" / "routes-exampleton-schools"
+    # The bar fills a map's slot; a map without one is copied unchanged.
+    elm = (folder / "elm.html").read_text()
+    assert elm.startswith('<html><body><div id="site-bar"><style>') and elm.count('site-bar"') == 1
+    assert (
+        '<a href="../../index.html">Home</a> › <a href="../index.html">Exampleton</a> › '
+        '<a href="map.html">Routes to all schools</a> › <b>Elm Elementary</b>'
+    ) in elm
+    assert (folder / "oak.html").read_text() == "<html><body>oak</body></html>"
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<a href="routes-exampleton-schools/map.html">Routes to all schools</a>' in city
+    assert "Routes to each of the schools (2)" in city
+    assert city.index("Elm Elementary") < city.index("Oak Middle")
+    assert '<a href="routes-exampleton-schools/oak.html">Oak Middle</a>' in city
+    assert "Pine High" not in city
+
+
+def test_a_study_of_one_destination_links_only_its_map() -> None:
+    study = {
+        **ROUTES,
+        "destinations": [{"id": "downtown", "name": "Downtown", "kind": "downtown"}],
+        "files": {"map": "map.html", "destinations": {"downtown": "downtown.html"}},
+    }
+    assert site.destination_maps(study) == []
+
+
+def test_a_map_page_without_one_body_tag_is_refused(tmp_path: Path) -> None:
+    page = tmp_path / "map.html"
+    page.write_text("<html>map</html>")
+    with pytest.raises(ValueError, match="no single <body>"):
+        site.add_bar(page, "../", [("Crash map", None)], insert=True)
+    page.write_text('<body><div id="site-bar"></div><div id="site-bar"></div></body>')
+    with pytest.raises(ValueError, match="more than one slot"):
+        site.add_bar(page, "../", [("Crash map", None)])
 
 
 def test_the_check_finds_broken_links_and_missing_credits(tmp_path: Path) -> None:
@@ -314,7 +382,7 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     # A ranking that records no years: no dates claimed for it.
-    assert "Estimates cover the years of crashes the model was built from." in city
+    assert "expected over the years used at a corner" in city and "at the rate of" not in city
 
     # The summary runs 2020–2021; a ranking built on 2019–2020 is dated by its own years.
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -323,5 +391,5 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "Crash data 2020–2021" in city
-    assert "Estimates cover crashes in 2019–2020." in city
-    assert "Estimates cover crashes in 2020–2021" not in city
+    assert "expected per 10 years at a corner with its traffic" in city
+    assert "at the rate of 2019–2020:" in city and "at the rate of 2020–2021" not in city

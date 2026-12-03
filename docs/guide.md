@@ -606,13 +606,17 @@ credits and the panel's tables below the map.
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
 crashes and risky intersections. The risk view draws a circle at each corner in
-the city where the model's estimate is at least half a bike crash, sized by
-the estimate, and lists the model's top corners (`--top`, 20 by default)
-with what it saw at each; clicking a row finds the corner on the map. An
-estimate is of the bike crashes recorded at the corner over all the years the
-ranking was built from (the ranking file gives them as `first_year` and
-`last_year`), beside the count on record for the same years. It is not a
-count per year or a forecast of a later period. The
+the city expected to have at least half a bike crash per 10 years, sized by
+that, and lists the model's top corners (`--top`, 20 by default)
+with what it saw at each; clicking a row finds the corner on the map. The
+model's estimate is of the bike crashes recorded at the corner over all the
+years the ranking was built from (the ranking file gives them as `first_year`
+and `last_year`); the map, the list and the site show it per 10 years (the
+estimate times 10 over the number of calendar years, a part year counted
+whole), beside the count on record for those years. It is a rate for
+comparing corners at a corner like this, not a forecast: tested on later
+years the model's order held up, but its level did not (see section 4.5 of
+`docs/forecasting_model.md`). The
 command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
 prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
 (this needs Google Chrome or Chromium). Opening the map with `?view=risk` after

@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from importlib import resources
@@ -240,16 +240,24 @@ e = html.escape
 
 
 def _links(up: str) -> str:
-    """The site's navigation links, the same on every page."""
-    return (
-        f'<a href="{up}index.html#cities">Cities</a>'
-        f'<a href="{up}state/index.html">Statewide injuries</a>'
-        f'<a href="{up}credits/index.html">Credits</a>'
-        f'<a href="{CODE}">Code</a>'
-    )
+    """The links on the right of every page's bar."""
+    return f'<a href="{up}credits/index.html">Credits</a><a href="{CODE}">Source code</a>'
 
 
-def shell(site: Site, title: str, body: str, depth: int) -> str:
+Trail = Sequence[tuple[str, str | None]]
+
+
+def _crumbs(up: str, trail: Trail = ()) -> str:
+    """Where a page sits: Home, then each step (label, link from this page), the last unlinked."""
+    steps = [("Home", f"{up}index.html"), *trail]
+    items = [
+        f'<a href="{href}">{e(label)}</a>' if href and i < len(steps) - 1 else f"<b>{e(label)}</b>"
+        for i, (label, href) in enumerate(steps)
+    ]
+    return '<nav class="crumbs" aria-label="Breadcrumb">' + " › ".join(items) + "</nav>"
+
+
+def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits."""
     up = "../" * depth
     return (
@@ -257,8 +265,7 @@ def shell(site: Site, title: str, body: str, depth: int) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(title)}</title>"
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header><a class="home" href="{up}index.html">{e(site.title)}</a>'
-        f'<nav class="site">{_links(up)}</nav></header>'
+        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></header>'
         f"<main>{body}</main>"
         f"<footer>Built {e(site.built)} from public records. "
         f'<a href="{up}credits/index.html">Sources and credits</a>.'
@@ -280,7 +287,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         " model flags, and how people walk and bike to school and around town.</p>",
         f'<p class="sub">{e(county.name)} · {dates}</p>',
         '<nav class="actions"><a href="#hospital">Bike injuries treated in hospital</a>'
-        '<a class="primary" href="#crashes">Crash map</a>'
+        '<a href="#crashes">Crash map</a>'
         + ('<a href="#model">Risky intersections</a>' if top else "")
         + '<a href="#routes">Walking and cycling routes</a></nav>',
     ]
@@ -320,9 +327,9 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         )
         parts.append(
             '<h2 id="model">Risky intersections</h2>'
-            "<p>Ranked by the crash model's estimate of bike crashes at each corner."
-            " Places worth a closer look, not verdicts: what to change at a corner is for"
-            f" an engineer who has looked at it. {_estimates(ranked_years(city))}</p>"
+            f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
+            " look, not verdicts: what to change at a corner is for an engineer who has"
+            " looked at it.</p>"
             f'<ol class="corners">{preview}</ol>'
             "<details><summary>Why these intersections?</summary>"
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
@@ -348,7 +355,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
-                + f'<p><a href="routes-{slug}/map.html">Open the routes map</a></p>'
+                + _route_links(study, slug)
                 + lists
                 + (
                     "<details><summary>Sources for this study</summary>"
@@ -371,13 +378,17 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             f"</summary><ul>{links}</ul></details>"
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
-    return shell(site, city.name, "".join(parts), depth=1)
+    return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
 
 
 def _estimates(years: tuple[int, int] | None) -> str:
-    if years is None:
-        return "Estimates cover the years of crashes the model was built from."
-    return f"Estimates cover crashes in {years[0]}–{years[1]}."
+    """How the model scores corners, with the years its rate comes from."""
+    rate = f", at the rate of {years[0]}–{years[1]}" if years else ""
+    return (
+        "The crash model scores every corner by the bike crashes expected"
+        f" {ranking.unit(years)} at a corner with its traffic, street design and crash"
+        f" history{rate}: a rate for comparing corners, not a forecast."
+    )
 
 
 def _slug(text: str) -> str:
@@ -520,7 +531,9 @@ def state_page(site: Site) -> str:
         " departments and admitted"
         f" to hospital, statewide.</p><ul>{items}</ul><p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     )
-    return shell(site, _injuries("California"), body, depth=1)
+    return shell(
+        site, _injuries("California"), body, depth=1, trail=[("California injuries", None)]
+    )
 
 
 def _title(stem: Path) -> str:
@@ -552,16 +565,26 @@ def credits_page(site: Site) -> str:
         ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
         "github.com/geoff-davis/bike-safety-ca</a>.</p>"
     )
-    return shell(site, "Sources and credits", body, depth=1)
+    return shell(site, "Sources and credits", body, depth=1, trail=[("Sources and credits", None)])
 
 
+# On screen a report takes the site's type and header rule (style.css); printed, it
+# keeps its own, so the PDF and a printout of the page match.
 SCREEN = (
-    "<style>@media screen{body{max-width:46rem;margin:0 auto;padding:1rem}"
-    ".site-nav{font:10pt sans-serif;margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:.3rem 1rem}}@media print{.site-nav{display:none}}</style>"
+    "<style>@media screen{"
+    'body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;max-width:50rem;margin:0 auto;'
+    "padding:0 1rem 2rem}"
+    ".site-nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;"
+    "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
+    ".site-nav nav.site{display:flex;gap:1rem}a{color:#0a6657}"
+    "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
+    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
+    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}}"
+    "@media print{.site-nav{display:none}}</style>"
 )
 
 
-def report_page(stem: Path, depth: int) -> str:
+def report_page(stem: Path, depth: int, trail: Trail = ()) -> str:
     """A hospital report's own page, with a way back to the site.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
@@ -575,7 +598,7 @@ def report_page(stem: Path, depth: int) -> str:
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
     up = "../" * depth
-    nav = f'<nav class="site site-nav"><a href="{up}index.html">← All cities</a>{_links(up)}</nav>'
+    nav = f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></div>'
     if "</style>" not in text:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
     return text.replace("</style>", "</style>" + SCREEN + nav, 1)
@@ -611,6 +634,85 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
             timeout=300,
         )
     return target.exists()
+
+
+# The site's bar on a map page it copies, kept off printouts. The map pages are a
+# column layout whose map fills what is left, so a bar at the top takes its own height.
+BAR_STYLE = (
+    "<style>#site-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;"
+    'padding:5px 16px;font:14px/1.4 "Helvetica Neue",Arial,sans-serif;background:#fff;'
+    "border-bottom:3px solid #0a6657}#site-bar a{color:#0a6657}#site-bar nav.site{display:flex;"
+    "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}</style>"
+)
+
+
+SLOT = '<div id="site-bar"></div>'
+
+
+def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
+    """Put the site's bar (breadcrumbs, then Credits and Source code) at the top of a map page.
+
+    A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
+    lays out around it; the bar goes inside. A page without one gets the bar after
+    ``<body>`` only when ``insert`` says its layout makes room (the crash map does);
+    otherwise, like an export written before the slot, it is left as it is.
+    """
+    text = page.read_text()
+    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav>'
+    if text.count(SLOT) == 1:
+        text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
+    elif SLOT in text:
+        raise ValueError(f"{page}: more than one slot for the site's bar")
+    elif insert:
+        if text.count("<body>") != 1:
+            raise ValueError(f"{page}: no single <body> tag to put the site's bar after")
+        text = text.replace("<body>", f'<body><div id="site-bar">{inner}</div>', 1)
+    else:
+        return
+    page.write_text(text)
+
+
+def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """Each destination's own map in a routes export: (name, file in the export, file on the site).
+
+    The export lists them as ``files.destinations``, destination id to file; only ids
+    it also names under ``destinations`` are shown, in that order. A study of one
+    destination has none: its joint map is already that destination's.
+    """
+    files = study.get("files", {}).get("destinations") or {}
+    if len(study.get("destinations", [])) < 2:
+        return []
+    return [
+        (
+            str(d.get("name") or d["id"]),
+            Path(str(files[d["id"]])).name,
+            f"{_slug(str(d['id']))}.html",
+        )
+        for d in study.get("destinations", [])
+        if d.get("id") in files
+    ]
+
+
+def _noun(study: dict[str, Any]) -> str:
+    """What a study's destinations are, for its links: schools, or destinations."""
+    kinds = {d.get("kind") for d in study.get("destinations", [])}
+    return "schools" if kinds == {"school"} else "destinations"
+
+
+def _route_links(study: dict[str, Any], slug: str) -> str:
+    """The study's map link, then its destinations' own maps when it has them."""
+    maps = destination_maps(study)
+    if not maps:
+        return f'<p><a href="routes-{slug}/map.html">Open the routes map</a></p>'
+    noun = _noun(study)
+    items = "".join(
+        f'<li><a href="routes-{slug}/{page}">{e(name)}</a></li>' for name, _, page in maps
+    )
+    return (
+        f'<p><a href="routes-{slug}/map.html">Routes to all {noun}</a></p>'
+        f"<details><summary>Routes to each of the {noun} ({len(maps)})</summary>"
+        f'<ul class="places">{items}</ul></details>'
+    )
 
 
 def _copy(source: Path, target: Path) -> None:
@@ -660,6 +762,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 if key in files:
                     name = Path(files[key]).name  # never a path out of the export folder
                     _copy(folder / name, target / ("map.html" if key == "map" else "report.html"))
+            for _, name, page_name in destination_maps(study):
+                _copy(folder / name, target / page_name)
         # The city's own framing when its config has one: the opening view can be the
         # whole area the model was fitted on, well beyond the city.
         framing = next(
@@ -682,13 +786,38 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 size="1400,1500",
             )
         }
+        # After the previews, so they show the map alone.
+        add_bar(
+            out / city.id / "crash-map.html",
+            "../",
+            [(city.name, "index.html"), ("Crash map", None)],
+            insert=True,
+        )
+        for study in route_studies(city):
+            folder = out / city.id / f"routes-{_slug(study['study'])}"
+            home = (city.name, "../index.html")
+            maps = destination_maps(study)
+            joint = f"Routes to all {_noun(study)}" if maps else str(study["study"])
+            add_bar(folder / "map.html", "../../", [home, (joint, None)])
+            for name, _, page_name in maps:
+                add_bar(folder / page_name, "../../", [home, (joint, "map.html"), (name, None)])
         page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
-            page(f"county/{county.id}/index.html", report_page(county.hospital, depth=2))
+            page(
+                f"county/{county.id}/index.html",
+                report_page(county.hospital, depth=2, trail=[(f"{county.name} injuries", None)]),
+            )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
     for stem in site.state_reports:
-        page(f"state/{stem.name}.html", report_page(stem, depth=1))
+        page(
+            f"state/{stem.name}.html",
+            report_page(
+                stem,
+                depth=1,
+                trail=[("California injuries", "index.html"), (_title(stem), None)],
+            ),
+        )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
     page("state/index.html", state_page(site))
     page("credits/index.html", credits_page(site))

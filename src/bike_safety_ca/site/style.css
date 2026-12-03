@@ -29,7 +29,6 @@ nav.sections { font-size: .9rem; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 1.1rem; margin: .2rem 0 .4rem; }
 nav.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
 nav.actions a { padding: .55rem .9rem; border: 1px solid var(--accent, #1d6b57); border-radius: 6px; text-decoration: none; }
-nav.actions a.primary { background: var(--accent, #1d6b57); color: #fff; }
 a.map img { max-height: 320px; width: 100%; object-fit: cover; object-position: center; }
 ol.corners { padding-left: 1.4rem; }
 section.study { border: 1px solid #d8dedb; border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
@@ -47,7 +46,8 @@ nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
-  header nav, nav.actions { display: none; }
+  header, nav.actions { display: none; }
 }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
+nav.crumbs b { font-weight: 700; }
