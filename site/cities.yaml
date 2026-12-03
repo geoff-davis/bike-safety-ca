@@ -4,6 +4,10 @@
 # (the city's config, whose map framings the page offers as PDFs) is relative
 # to this file.
 title: Bike safety in the SF Bay Area
+# Until this is true the build adds a _headers file telling search engines to
+# index nothing, so the site can be shown to a few people first. Set it to true
+# at launch, and tell CDPH then (see plans/site.md, "Credits and obligations").
+public: false
 intro: >-
   Where people on bikes are being hurt, where a crash model expects trouble, and
   how many bicycle injuries reach hospital. Made from public records, for city
