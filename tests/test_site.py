@@ -233,6 +233,74 @@ def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) ->
         site.load(config, tmp_path)
 
 
+def test_each_page_names_its_address_under_the_site_s_own(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not any("canonical" in p.read_text() for p in out.rglob("*.html"))  # no url: none
+
+    config.write_text(CONFIG + "url: https://example.org\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+    def link(path: str) -> str:
+        return f'<link rel="canonical" href="https://example.org/{path}">'
+
+    # As Cloudflare Pages serves them: a folder for its index.html, and no ".html".
+    assert link("") in (out / "index.html").read_text()
+    assert link("exampleton/") in (out / "exampleton" / "index.html").read_text()
+    assert link("methods/") in (out / "methods" / "index.html").read_text()
+    # A copied map with no <head> tag: straight after <html>, so still in the head.
+    crash_map = (out / "exampleton" / "crash-map.html").read_text()
+    assert crash_map.startswith("<html>" + link("exampleton/crash-map") + "<body>")
+    assert (
+        (out / "exampleton" / "routes-exampleton-schools" / "map.html")
+        .read_text()
+        .startswith("<html>" + link("exampleton/routes-exampleton-schools/map"))
+    )
+    # A hospital report page, which also leaves the head's tags out.
+    report = (out / "state" / "hospital_profile_california.html").read_text()
+    assert report.index(link("state/hospital_profile_california")) < report.index("<style")
+    # The page for a missing address is served at every address: it names none.
+    assert "canonical" not in (out / "404.html").read_text()
+    for page in out.rglob("*.html"):
+        if page.name != "404.html":
+            assert page.read_text().count('rel="canonical"') == 1, page
+
+    # A page that already names an address would end with two, which is read as none.
+    (tmp_path / "out" / "exampleton" / "exampleton-crash-map.html").write_text(
+        '<html><head><link rel="canonical" href="https://elsewhere.example/"></head>'
+        "<body>map</body></html>"
+    )
+    with pytest.raises(ValueError, match="crash-map.html already names a canonical address"):
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/",
+        "https://example.org/bikes",
+        "http://example.org",
+        "example.org",
+        "true",
+    ],
+)
+def test_a_site_address_with_a_path_or_without_https_is_refused(tmp_path: Path, url: str) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + f"url: {url}\n")
+    with pytest.raises(ValueError, match="url must be the site's address"):
+        site.load(config, tmp_path)
+
+
+def test_a_page_s_address_is_the_one_cloudflare_serves_it_at() -> None:
+    assert site.address("https://example.org", "index.html") == "https://example.org/"
+    assert site.address("https://example.org", "a/index.html") == "https://example.org/a/"
+    assert site.address("https://example.org", "a/b.html") == "https://example.org/a/b"
+    # Only a file named index.html is its folder's page.
+    assert site.address("https://example.org", "a/reindex.html") == "https://example.org/a/reindex"
+    assert site.address("https://example.org", "a/b c.html") == "https://example.org/a/b%20c"
+
+
 def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"

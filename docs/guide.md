@@ -810,6 +810,21 @@ file, the copied maps and PDFs included, so search engines list none of the
 site. That does not stop anyone who has the address from reading it; for that
 see "Private preview" in `plans/site.md`. Other hosts ignore the file.
 
+### One address for each page
+
+The same files are served at more than one name: the site's own domain, its
+`www` name, and the `pages.dev` address Cloudflare gives the project. Once
+search engines may index the site, they would list those as separate copies.
+
+With `url:` set in `site/cities.yaml` (the address with no path, such as
+`https://example.org`), the build adds a canonical link to the head of every
+page, the copied maps and reports included, naming that page's address under
+`url`. Search engines then list that one address. The addresses are the ones
+Cloudflare Pages serves: `los-altos/index.html` is `/los-altos/`, and
+`los-altos/crash-map.html` is `/los-altos/crash-map`. The "page not found"
+page gets no link, because it is served at any address. A page that already
+has a canonical link stops the build.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash

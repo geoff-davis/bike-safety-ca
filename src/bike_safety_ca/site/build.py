@@ -33,6 +33,7 @@ from datetime import date
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import markdown as md
 import pandas as pd
@@ -51,6 +52,10 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
+ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
+HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
+HTML = re.compile(r"<html(\s[^>]*)?>", re.IGNORECASE)
+CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
@@ -109,6 +114,10 @@ class Site:
     cities: tuple[City, ...]
     contact: str = ""
     public: bool = False  # False: the build tells search engines to index nothing
+    # The address the site is published at, such as ``https://example.org``. With one,
+    # every page names its own address there, so the copies of the site at other
+    # names (``www``, ``pages.dev``) are not listed as separate pages.
+    url: str = ""
     # The folder of method pages (``site/methods/*.md``), if there is one.
     methods: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
@@ -137,6 +146,12 @@ def load(path: Path, root: Path) -> Site:
     )
     if not isinstance(raw.get("public", False), bool):
         raise ValueError(f"{path}: public must be true or false, not {raw['public']!r}")
+    url = raw.get("url", "")
+    if not isinstance(url, str) or (url and not ADDRESS.fullmatch(url)):
+        raise ValueError(
+            f"{path}: url must be the site's address, like https://example.org with no"
+            f" path or closing /, not {url!r}"
+        )
     for item_id in [*counties, *(c.id for c in cities)]:
         if not SLUG.fullmatch(item_id):
             raise ValueError(
@@ -163,6 +178,7 @@ def load(path: Path, root: Path) -> Site:
         cities=cities,
         contact=raw.get("contact", ""),
         public=raw.get("public", False),
+        url=url,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
     )
 
@@ -905,6 +921,36 @@ def _copy(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
+def address(url: str, rel: str) -> str:
+    """Where Cloudflare Pages serves the file ``rel``: it drops ``.html``, and serves a
+    folder's ``index.html`` at the folder (asking for either name redirects there)."""
+    path = rel.removesuffix(".html")
+    if path == "index" or path.endswith("/index"):
+        path = path.removesuffix("index")
+    return f"{url}/{quote(path)}"
+
+
+def add_addresses(out: Path, url: str) -> None:
+    """Give every page a ``<link rel="canonical">`` naming its address under ``url``.
+
+    The link goes first in the page's head, or straight after ``<html>`` on a page
+    that leaves the head's tags out, where a browser still reads it as part of the
+    head.  The page for a missing address is served at any address, so it gets none.
+    """
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        if rel == "404.html":
+            continue
+        text = page.read_text()
+        if CANONICAL.search(text):
+            raise ValueError(f"{rel} already names a canonical address")
+        tag = HEAD.search(text) or HTML.search(text)
+        if tag is None:
+            raise ValueError(f"{rel} has no <head> or <html> tag to put its address after")
+        link = f'<link rel="canonical" href="{e(address(url, rel))}">'
+        page.write_text(text[: tag.end()] + link + text[tag.end() :])
+
+
 def _fresh(out: Path) -> None:
     """Empty ``out`` for a new build, refusing a folder this build did not make."""
     if out.exists() and any(out.iterdir()):
@@ -1018,6 +1064,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
+    if site.url:  # last, so that the copied maps and reports are in place
+        add_addresses(out, site.url)
     problems = check(out, written, site)
     if problems:
         raise ValueError("the site failed its checks:\n" + "\n".join(problems))
