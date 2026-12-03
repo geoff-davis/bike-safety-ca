@@ -1252,6 +1252,49 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
 
 LINK = re.compile(r"""(?:href|src)\s*=\s*(["'])([^"'#?]*)[^"']*\1""")
+# Where a crash map page keeps its table of crashes (report/movement_map.html).
+MAP_DATA = re.compile(r"\b(?:const|let|var)\s+DATA\s*=\s*")
+# How far a crash map's count of its city's cyclist crashes may be from the city's
+# summary before the build stops: this many crashes, or this share of the summary's
+# count if that is more. The map also holds the few crashes recorded just outside the
+# city's outline at an intersection inside it, which the summary leaves out.
+MAP_SLACK = (10, 0.05)
+
+
+def map_count(text: str) -> int | None:
+    """The cyclist crashes a crash map page marks as in its city; None when the page
+    holds no table of crashes that can be read (a page from some other source)."""
+    found = MAP_DATA.search(text)
+    if found is None:
+        return None
+    try:
+        rows, _ = json.JSONDecoder().raw_decode(text, found.end())
+    except ValueError:
+        return None
+    if not isinstance(rows, list):
+        return None
+    return sum(1 for row in rows if isinstance(row, dict) and row.get("la"))
+
+
+def map_matches(city: City, text: str) -> str | None:
+    """What is wrong when a city's crash map and its summary count different crashes.
+
+    A map built from another area's tables still names the city and still opens: it
+    happens when ``report map`` is run without the city's own ``--processed`` and
+    ``--crashes``. Its count of the city's crashes then differs from the summary's."""
+    look, count = glance(city), map_count(text)
+    if count is None or not look.years:
+        return None
+    crashes, share = MAP_SLACK
+    if abs(count - look.cyclist) <= max(crashes, share * look.cyclist) and (
+        count or not look.cyclist
+    ):
+        return None
+    return (
+        f"{city.id}/crash-map.html holds {count:,} cyclist crashes in {city.name} but the"
+        f" city's summary counts {look.cyclist:,}: was the map built from the city's own"
+        " tables (report map --processed ... --crashes ...)?"
+    )
 
 
 def check(out: Path, pages: list[Path], site: Site) -> list[str]:
@@ -1261,6 +1304,11 @@ def check(out: Path, pages: list[Path], site: Site) -> list[str]:
     for path in out.rglob("*"):
         if path.is_file() and path.stat().st_size > MAX_BYTES:
             problems.append(f"{path.relative_to(out)} is over 25 MB")
+    for city in site.cities:
+        crash_map = out / city.id / "crash-map.html"
+        mismatch = map_matches(city, crash_map.read_text()) if crash_map.is_file() else None
+        if mismatch:
+            problems.append(mismatch)
     for path in pages:
         text = path.read_text()
         start = root if ROOT_BASE in text else path.parent

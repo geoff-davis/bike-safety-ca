@@ -233,6 +233,13 @@ def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
 def test_page_is_filled_and_carries_the_credits(crashes: gpd.GeoDataFrame, tmp_path: Path) -> None:
     out = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html")
     html = out.read_text()
+    # The site's build reads the page's count of the city's cyclist crashes, to compare
+    # it with the city's summary; this keeps that reading in step with the page.
+    from bike_safety_ca.site import build as site
+
+    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    inside = sum(1 for row in rows if row["la"])
+    assert 0 < inside < len(rows) and site.map_count(html) == inside
     assert "/*" not in html.replace("/*!", "")
     assert '<div class="warn">' not in html  # real records get no banner
     assert movement.REAL_CREDIT in html

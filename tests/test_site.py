@@ -781,3 +781,57 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     assert "Crash data 2020–2021" in city
     assert "expected per 10 years at a corner with its traffic" in city
     assert "at the rate of 2019–2020:" in city and "at the rate of 2020–2021" not in city
+
+
+def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    source = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+
+    def crash_map(inside: int, outside: int = 2) -> None:
+        """A map page holding ``inside`` crashes in the city and ``outside`` beyond it."""
+        rows = [{"la": True}] * inside + [{"la": False}] * outside
+        source.write_text(
+            f"<html><body><script>const DATA={json.dumps(rows)};</script></body></html>"
+        )
+
+    def problem() -> str:
+        with pytest.raises(ValueError) as stopped:
+            site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return str(stopped.value)
+
+    # The made-up summary counts 13 cyclist crashes in Exampleton (3 + 9 + 1).
+    assert site.glance(site.load(config, tmp_path).cities[0]).cyclist == 13
+    # The same count, or a few more or fewer (crashes at the outline's edge): built.
+    for close in (13, 16, 5, 23):
+        crash_map(close)
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # Another area's crashes: none of them in the city, or far too many.
+    crash_map(0, outside=40)
+    assert (
+        "exampleton/crash-map.html holds 0 cyclist crashes in Exampleton but the city's"
+        " summary counts 13: was the map built from the city's own tables" in problem()
+    )
+    crash_map(24)
+    assert "holds 24 cyclist crashes in Exampleton but the city's summary counts 13" in problem()
+    # For a larger city the allowance is a twentieth of the summary's count.
+    summary = tmp_path / "out" / "exampleton" / "summary" / "exampleton_crashes_by_year.csv"
+    table = pd.read_csv(summary)
+    table.loc[table.year == "All years", "Cyclist over 18"] = 996  # 1,000 in all
+    table.to_csv(summary, index=False)
+    for close in (950, 1050):
+        crash_map(close)
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+    crash_map(949)
+    assert (
+        "holds 949 cyclist crashes in Exampleton but the city's summary counts 1,000" in problem()
+    )
+    # A page with no table of crashes to read, or no summary to compare with: not judged.
+    assert site.map_count("<html><body>map</body></html>") is None
+    assert site.map_count("<script>const DATA={broken</script>") is None
+    assert site.map_count("<script>const DATA={};</script>") is None
+    summary.unlink()
+    crash_map(0)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
