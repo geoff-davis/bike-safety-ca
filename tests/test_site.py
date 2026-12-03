@@ -187,11 +187,19 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # Badges open the matching part of the city's page.
-    assert '<a class="badge" href="exampleton/index.html#routes">' in home
+    # Badges open the matching part of the city's page, and say what it is on hover.
     assert (
-        f'<a class="badge" href="exampleton/index.html#model">{site._icon("model", 13)}'
+        '<a class="badge" href="exampleton/index.html#routes" title="Likely walking and'
+        ' cycling routes to schools and other places, and where they meet traffic">'
+    ) in home
+    assert (
+        '<a class="badge" href="exampleton/index.html#model" title="The corners where the'
+        f' crash model expects the most bike crashes">{site._icon("model", 13)}'
         "risky intersections</a>"
+    ) in home
+    assert (
+        '<a class="badge" href="exampleton/index.html#crashes" title="Every police-recorded'
+        ' cyclist crash in Exampleton, 2020–2021, on a map you can filter">'
     ) in home
     assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
     # Hospital figures on their own lines, county and state titled alike; code linked.
@@ -332,11 +340,16 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
     }
     for section, name in names.items():
         # On the button that jumps to the section, and on the section's heading.
-        assert f'<a href="#{section}">{site._icon(section)}{name}</a>' in city
+        assert re.search(
+            rf'<a href="#{section}" title="[^"<>]+">{re.escape(site._icon(section) + name)}</a>',
+            city,
+        )
         assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
     home = (out / "index.html").read_text()
     for section in ("crashes", "model", "routes"):
-        assert f'index.html#{section}">{site._icon(section, 13)}' in home
+        assert re.search(
+            rf'index\.html#{section}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home
+        )
     # Before the link, not in it: the link's words stay as they were.
     assert f'{site._icon("hospital")}<a href="county/example/index.html">Bike injuries' in home
     assert f'{site._icon("hospital")}<a href="state/index.html">Bike injuries' in home
@@ -409,9 +422,19 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
     site.build(site.load(config, tmp_path), out)
     home = (out / "index.html").read_text()
 
+    # What each picture says on hover; the crash map's names its own city.
+    hints = {
+        "crashes": "Every police-recorded cyclist crash in {name}, 2020–2021, on a map"
+        " you can filter",
+        "routes": "Likely walking and cycling routes to schools and other places, and where"
+        " they meet traffic",
+    }
+
     def picture(city: str, section: str, file: str, alt: str) -> str:
         return (
-            f'<a href="{city}/index.html#{section}"><img src="{city}/{file}" width="72"'
+            f'<a href="{city}/index.html#{section}"'
+            f' title="{hints[section].format(name=alt.split(", ")[1])}">'
+            f'<img src="{city}/{file}" width="72"'
             f' height="54" alt="{alt}" loading="lazy"></a>'
         )
 
@@ -466,13 +489,17 @@ def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None
     # Up to six: one city to a line, links in words, the crash count under them.
     assert "<ul class='cities'>" in few and "class='cities many'" not in few
     assert "cyclist crashes recorded" in few and 'class="sub key"' not in few
-    assert f'href="city-0/index.html#model">{site._icon("model", 13)}risky intersections</a>' in few
+    hint = "The corners where the crash model expects the most bike crashes"
+    assert (
+        f'href="city-0/index.html#model" title="{hint}">{site._icon("model", 13)}'
+        "risky intersections</a>"
+    ) in few
     assert 'width="72" height="54"' in few
     # More: columns, each link its picture alone with its name for a screen reader and
     # on hover, no crash counts, smaller pictures, and one key to the pictures.
     assert "<ul class='cities many'>" in many and "cyclist crashes recorded" not in many
     assert (
-        '<a class="badge only" href="city-0/index.html#model" title="risky intersections"'
+        f'<a class="badge only" href="city-0/index.html#model" title="Risky intersections: {hint}"'
         f' aria-label="risky intersections">{site._icon("model", 13)}</a>'
     ) in many
     assert 'width="56" height="42"' in many and 'width="72"' not in many

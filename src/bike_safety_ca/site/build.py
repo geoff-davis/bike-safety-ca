@@ -360,6 +360,24 @@ def _icon(section: str, size: int = 18) -> str:
     )
 
 
+def _hint(section: str, city: City) -> str:
+    """A sentence on what a kind of content is, shown when the pointer rests on its link
+    or picture; ready to go in a ``title``. It adds to the link's name and never stands
+    in for it: a touch screen does not show it."""
+    look = glance(city)
+    years = f", {look.years[0]}–{look.years[1]}" if look.years else ""
+    hints = {
+        "hospital": "Emergency visits and admissions for bicycle injuries, by where the"
+        " patient lives",
+        "crashes": f"Every police-recorded cyclist crash in {city.name}{years}, on a map"
+        " you can filter",
+        "model": "The corners where the crash model expects the most bike crashes",
+        "routes": "Likely walking and cycling routes to schools and other places, and where"
+        " they meet traffic",
+    }
+    return e(hints[section])
+
+
 def _contact(contact: str) -> str:
     """The footer's last words: an email address becomes a link to write to it."""
     if not contact:
@@ -399,10 +417,18 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
         " model flags, and how people walk and bike to school and around town.</p>",
         f'<p class="sub">{e(county.name)} · {dates}</p>',
-        f'<nav class="actions"><a href="#hospital">{_icon("hospital")}Bike injuries treated in'
-        f' hospital</a><a href="#crashes">{_icon("crashes")}Crash map</a>'
-        + (f'<a href="#model">{_icon("model")}Risky intersections</a>' if top else "")
-        + f'<a href="#routes">{_icon("routes")}Walking and cycling routes</a></nav>',
+        '<nav class="actions">'
+        + "".join(
+            f'<a href="#{section}" title="{_hint(section, city)}">{_icon(section)}{name}</a>'
+            for section, name in (
+                ("hospital", "Bike injuries treated in hospital"),
+                ("crashes", "Crash map"),
+                ("model", "Risky intersections"),
+                ("routes", "Walking and cycling routes"),
+            )
+            if section != "model" or top
+        )
+        + "</nav>",
     ]
 
     parts.append(
@@ -586,7 +612,8 @@ def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many
         return ""
     width, height = (56, 42) if many else (72, 54)
     cells = [
-        f'<a href="{city.id}/index.html#{kind}"><img src="{found[kind]}" width="{width}"'
+        f'<a href="{city.id}/index.html#{kind}" title="{_hint(kind, city)}">'
+        f'<img src="{found[kind]}" width="{width}"'
         f' height="{height}" alt="{SMALL_NAMES[kind]}, {e(city.name)}" loading="lazy"></a>'
         if kind in found
         else "<span></span>"
@@ -630,10 +657,12 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
                 else ""
             )
             links = "".join(
-                f'<a class="badge only" href="{city.id}/index.html#{anchor}" title="{label}"'
+                f'<a class="badge only" href="{city.id}/index.html#{anchor}"'
+                f' title="{label.capitalize()}: {_hint(anchor, city)}"'
                 f' aria-label="{label}">{_icon(anchor, 13)}</a>'
                 if many
-                else f'<a class="badge" href="{city.id}/index.html#{anchor}">'
+                else f'<a class="badge" href="{city.id}/index.html#{anchor}"'
+                f' title="{_hint(anchor, city)}">'
                 f"{_icon(anchor, 13)}{label}</a>"
                 for label, anchor in badges
             )
