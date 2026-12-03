@@ -16,6 +16,8 @@ intro: >-
   Where people on bikes are being hurt, where a crash model expects trouble, and
   how many bicycle injuries reach hospital. Made from public records, for city
   staff, Safe Routes to School teams and advocates.
+# Shown at the foot of every page, as a link to write to.
+contact: info@bikesafetyca.org
 
 state_reports:
   - output/hospital/hospital_profile_california

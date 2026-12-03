@@ -56,6 +56,11 @@ ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: 
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 HTML = re.compile(r"<html(\s[^>]*)?>", re.IGNORECASE)
 CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
+# The site's mark and its renderings, copied to the site's root. Browsers ask for
+# /favicon.ico and phones for /apple-touch-icon.png by themselves, so the copied
+# maps and reports, which the build does not rewrite, show the icon too.
+ICONS = ("logo.svg", "favicon.ico", "apple-touch-icon.png")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
@@ -287,13 +292,32 @@ Trail = Sequence[tuple[str, str | None]]
 
 
 def _crumbs(up: str, trail: Trail = ()) -> str:
-    """Where a page sits: Home, then each step (label, link from this page), the last unlinked."""
+    """Where a page sits: Home, then each step (label, link from this page), the last unlinked.
+
+    Home carries the site's mark. Its size and place are set here and not in a
+    stylesheet, because the bar is also put into pages that have their own styles.
+    """
     steps = [("Home", f"{up}index.html"), *trail]
+    mark = (
+        f'<img src="{up}logo.svg" alt="" width="20" height="20"'
+        ' style="vertical-align:-4px;margin-right:.35rem">'
+    )
     items = [
-        f'<a href="{href}">{e(label)}</a>' if href and i < len(steps) - 1 else f"<b>{e(label)}</b>"
+        f'<a href="{href}">{mark if i == 0 else ""}{e(label)}</a>'
+        if href and i < len(steps) - 1
+        else f"<b>{mark if i == 0 else ''}{e(label)}</b>"
         for i, (label, href) in enumerate(steps)
     ]
     return '<nav class="crumbs" aria-label="Breadcrumb">' + " › ".join(items) + "</nav>"
+
+
+def _contact(contact: str) -> str:
+    """The footer's last words: an email address becomes a link to write to it."""
+    if not contact:
+        return ""
+    if EMAIL.fullmatch(contact):
+        return f' Questions or corrections: <a href="mailto:{e(contact)}">{e(contact)}</a>.'
+    return " " + e(contact)
 
 
 def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
@@ -303,12 +327,13 @@ def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> s
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(title)}</title>"
+        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
         f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></header>'
         f"<main>{body}</main>"
         f"<footer>Built {e(site.built)} from public records. "
         f'<a href="{up}credits/index.html">Sources and credits</a>.'
-        f"{' ' + e(site.contact) if site.contact else ''}</footer>"
+        f"{_contact(site.contact)}</footer>"
         "</body></html>"
     )
 
@@ -972,9 +997,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         target.write_text(text)
         written.append(target)
 
-    _copy(
-        Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))), out / "style.css"
-    )
+    for name in ("style.css", *ICONS):
+        _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:

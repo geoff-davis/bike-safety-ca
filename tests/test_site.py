@@ -41,6 +41,14 @@ ROUTES = {
 }
 
 
+def _home(up: str) -> str:
+    """The Home step of a page's bar, with the site's mark, from a page ``up`` below the root."""
+    return (
+        f'<img src="{up}logo.svg" alt="" width="20" height="20"'
+        ' style="vertical-align:-4px;margin-right:.35rem">Home'
+    )
+
+
 def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
     """Made-up output folders for two cities, a county report and a state report."""
     for city in ("exampleton", "plainville"):
@@ -118,6 +126,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "_headers",  # the site is not public unless cities.yaml says so
         "404.html",
         "style.css",
+        "logo.svg",  # the site's mark, and its two renderings for browsers and phones
+        "favicon.ico",
+        "apple-touch-icon.png",
         "index.html",
         "credits/index.html",
         "methods/index.html",
@@ -201,16 +212,19 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
             'Methods</a><a href="https://github.com/geoff-davis/bike-safety-ca">Source code' in page
         )
     # Breadcrumbs: Home, then where the page sits, the last step unlinked.
-    assert '<nav class="crumbs" aria-label="Breadcrumb"><b>Home</b></nav>' in home
-    assert '<a href="../index.html">Home</a> › <b>Exampleton</b>' in city
-    assert '<a href="../../index.html">Home</a> › <b>Example County injuries</b>' in county
+    assert f'<nav class="crumbs" aria-label="Breadcrumb"><b>{_home("")}</b></nav>' in home
+    assert f'<a href="../index.html">{_home("../")}</a> › <b>Exampleton</b>' in city
+    assert (
+        f'<a href="../../index.html">{_home("../../")}</a> › <b>Example County injuries</b>'
+        in county
+    )
     # The crash map gets the bar at the top of its page, off printouts, the map kept.
     crash = (out / "exampleton" / "crash-map.html").read_text()
     assert crash.startswith('<html><body><div id="site-bar"><style>#site-bar{')
     assert crash.endswith("</nav></div>map</body></html>")
     assert (
-        '<a href="../index.html">Home</a> › <a href="index.html">Exampleton</a> › <b>Crash map</b>'
-        in crash
+        f'<a href="../index.html">{_home("../")}</a> › <a href="index.html">Exampleton</a>'
+        " › <b>Crash map</b>" in crash
     )
     assert "@media print{#site-bar{display:none}}" in crash and "Source code</a>" in crash
     assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
@@ -301,6 +315,32 @@ def test_a_page_s_address_is_the_one_cloudflare_serves_it_at() -> None:
     assert site.address("https://example.org", "a/b c.html") == "https://example.org/a/b%20c"
 
 
+def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<link rel="icon" href="../logo.svg" type="image/svg+xml">' in city
+    assert "mailto:" not in city and city.count("</footer>") == 1  # no contact: none shown
+    # At the root, where a browser looks for an icon on a page that names none.
+    assert (out / "logo.svg").read_text().startswith("<svg ")
+    assert (out / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+    assert (out / "apple-touch-icon.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+    config.write_text(CONFIG + "contact: info@example.org\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    for page in ("index.html", "exampleton/index.html", "credits/index.html"):
+        assert (
+            ' Questions or corrections: <a href="mailto:info@example.org">info@example.org</a>.'
+            "</footer>"
+        ) in (out / page).read_text()
+    # Anything else is shown as the words it is.
+    config.write_text(CONFIG + "contact: Made by A & B, of Exampleton\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    assert " Made by A &amp; B, of Exampleton</footer>" in home and "mailto:" not in home
+
+
 def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -366,7 +406,7 @@ def test_a_study_links_each_destination_s_own_map(tmp_path: Path) -> None:
     elm = (folder / "elm.html").read_text()
     assert elm.startswith('<html><body><div id="site-bar"><style>') and elm.count('site-bar"') == 1
     assert (
-        '<a href="../../index.html">Home</a> › <a href="../index.html">Exampleton</a> › '
+        f'<a href="../../index.html">{_home("../../")}</a> › <a href="../index.html">Exampleton</a> › '
         '<a href="map.html">Routes to all schools</a> › <b>Elm Elementary</b>'
     ) in elm
     assert (folder / "oak.html").read_text() == "<html><body>oak</body></html>"

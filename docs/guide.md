@@ -802,6 +802,20 @@ The build also writes `404.html`, the page shown for an address the site
 lacks. Without one, Cloudflare Pages answers every unknown address with the
 home page.
 
+### The site's mark and contact address
+
+The mark is `src/bike_safety_ca/site/logo.svg`. Every page's bar shows it
+beside "Home", and the pages the build writes name it as their icon. Two
+renderings of it sit beside it and are copied to the site's root:
+`favicon.ico` (16, 32 and 48 pixels), which a browser asks for on a page that
+names no icon, such as a copied map, and `apple-touch-icon.png` (180 pixels,
+on white), which a phone uses for a home-screen shortcut. After changing the
+mark, render both again from it.
+
+`contact:` in `site/cities.yaml` is shown at the foot of every page the build
+writes. An email address becomes a link to write to it, after "Questions or
+corrections:"; any other text is shown as it is.
+
 ### Keeping it out of search results
 
 Until `site/cities.yaml` says `public: true`, the build adds a `_headers`
