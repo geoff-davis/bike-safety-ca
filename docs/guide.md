@@ -833,6 +833,11 @@ each link is its picture alone, the line of crash counts is left out, the map
 pictures are smaller, and one key above the counties says what the pictures
 stand for.
 
+The links and map pictures on the home page, and the buttons at the top of a
+city's page, each carry a sentence on what they open, shown when the pointer
+rests on them (`_hint` in `site/build.py`). A touch screen does not show it,
+so it only adds to the link's name and never holds anything a reader needs.
+
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.
