@@ -34,6 +34,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+import markdown as md
 import pandas as pd
 import yaml
 
@@ -108,6 +109,8 @@ class Site:
     cities: tuple[City, ...]
     contact: str = ""
     public: bool = False  # False: the build tells search engines to index nothing
+    # The folder of method pages (``site/methods/*.md``), if there is one.
+    methods: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -160,6 +163,7 @@ def load(path: Path, root: Path) -> Site:
         cities=cities,
         contact=raw.get("contact", ""),
         public=raw.get("public", False),
+        methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
     )
 
 
@@ -257,7 +261,10 @@ e = html.escape
 
 def _links(up: str) -> str:
     """The links on the right of every page's bar."""
-    return f'<a href="{up}credits/index.html">Credits</a><a href="{CODE}">Source code</a>'
+    return (
+        f'<a href="{up}credits/index.html">Credits</a>'
+        f'<a href="{up}methods/index.html">Methods</a><a href="{CODE}">Source code</a>'
+    )
 
 
 Trail = Sequence[tuple[str, str | None]]
@@ -319,6 +326,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             else ""
         )
         + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
+        + _how(site, "hospital", "How these figures are made", "../")
     )
     thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
     count = (
@@ -334,6 +342,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
         '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"
+        + _how(site, "crashes", "How the crash map is made", "../")
     )
     if top:
         preview = "".join(f"<li><b>{e(c['n'])}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
@@ -346,14 +355,18 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
             " look, not verdicts: what to change at a corner is for an engineer who has"
             " looked at it.</p>"
-            f'<ol class="corners">{preview}</ol>'
+            + _how(site, "risky-intersections", "How the risky intersections are found", "../")
+            + f'<ol class="corners">{preview}</ol>'
             "<details><summary>Why these intersections?</summary>"
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
             f"</tr>{rows}</table></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
         )
 
-    parts.append('<h2 id="routes">Walking and cycling routes</h2>')
+    parts.append(
+        '<h2 id="routes">Walking and cycling routes</h2>'
+        + _how(site, "routes", "How the route maps are made", "../")
+    )
     if studies:
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
@@ -527,7 +540,8 @@ def home_page(site: Site) -> str:
         '<h2 id="about">About</h2><p>Made from public records. The code is open:'
         f' <a href="{CODE}">bike-safety-ca</a> (crash maps, the crash model and the hospital'
         f' reports) and <a href="{ROUTES_CODE}">walkbike-routes</a> (walking and cycling'
-        ' routes). <a href="credits/index.html">Sources and credits</a>.</p>'
+        ' routes). <a href="methods/index.html">How it is all made</a>.'
+        ' <a href="credits/index.html">Sources and credits</a>.</p>'
     )
     return shell(site, site.title, "".join(parts), depth=0)
 
@@ -562,6 +576,7 @@ def state_page(site: Site) -> str:
         " departments and admitted"
         f" to hospital, statewide.</p><ul>{items}</ul><p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     )
+    body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
         site, _injuries("California"), body, depth=1, trail=[("California injuries", None)]
     )
@@ -572,6 +587,138 @@ def _title(stem: Path) -> str:
     text = stem.with_suffix(".md").read_text() if stem.with_suffix(".md").exists() else ""
     found = re.search(r"^# (.+)$", text, re.M)
     return found.group(1) if found else stem.name.replace("_", " ")
+
+
+# --- method pages -----------------------------------------------------------
+
+
+def _anchor(value: str) -> str:
+    """A heading's id as GitHub makes it: lower case, punctuation dropped, spaces to
+    hyphens."""
+    return re.sub(r"[^\w\- ]", "", value.strip().lower()).replace(" ", "-")
+
+
+def _ids(body: str) -> str:
+    """Give each heading GitHub's id, so a link to a section of a page's GitHub copy
+    finds the same section here. A repeated id takes -1, -2 and so on, skipping any
+    already used, even by a heading whose own text ends that way (as github-slugger
+    does)."""
+    used: dict[str, int] = {}
+
+    def heading(found: re.Match[str]) -> str:
+        text = html.unescape(re.sub(r"<[^>]+>", "", found.group(2)))
+        base = result = _anchor(text)
+        while result in used:
+            used[base] += 1
+            result = f"{base}-{used[base]}"
+        used[result] = 0
+        return f'<h{found.group(1)} id="{e(result)}">{found.group(2)}</h{found.group(1)}>'
+
+    return re.sub(r"<h([1-6])>(.*?)</h\1>", heading, body, flags=re.S)
+
+
+def _render(text: str) -> str:
+    """Markdown as HTML, with any raw HTML in it shown as text, not run, and each
+    heading given its GitHub id."""
+    converter = md.Markdown(extensions=["tables", "sane_lists"])
+    converter.preprocessors.deregister("html_block")
+    converter.inlinePatterns.deregister("html")
+    return _ids(converter.convert(text))
+
+
+def _heading(text: str, otherwise: str) -> str:
+    """A Markdown page's ``#`` title."""
+    found = re.search(r"^# (.+)$", text, re.M)
+    return found.group(1).strip() if found else otherwise
+
+
+# walkbike-routes links its method pages to each other on GitHub; on the site they
+# go to the copies here.
+ROUTES_DOC = re.compile(
+    r"https://github\.com/geoff-davis/walkbike-routes/blob/[^/]+/docs/methods/([\w-]+)\.md"
+)
+
+
+def _routes_page(stem: str) -> str:
+    return "routes.html" if stem == "index" else f"routes-{_slug(stem)}.html"
+
+
+def route_methods(site: Site) -> list[tuple[str, str, Path]]:
+    """walkbike-routes' method pages, from the newest export that has them:
+    (page on the site, title, Markdown file)."""
+    studies = [
+        s for c in site.cities for s in route_studies(c) if s.get("files", {}).get("methods")
+    ]
+    if not studies:
+        return []
+    newest = max(studies, key=lambda s: str(s.get("built", "")))
+    found = []
+    for key, item in newest["files"]["methods"].items():
+        source = Path(str(item["file"]))
+        if source.is_absolute() or ".." in source.parts or source.suffix != ".md":
+            raise ValueError(
+                f"{newest['_folder']}/site.json: method page {key!r} is not a page in the export"
+            )
+        found.append(
+            (_routes_page(source.stem), str(item.get("title") or key), newest["_folder"] / source)
+        )
+    # The overview first.
+    return sorted(found, key=lambda f: f[0] != "routes.html")
+
+
+def methods(site: Site) -> dict[str, tuple[str, str]]:
+    """Every method page: name (its file without ``.html``) to (title, Markdown)."""
+    found: dict[str, tuple[str, str]] = {}
+    if site.methods:
+        for source in sorted(site.methods.glob("*.md")):
+            text = source.read_text()
+            found[source.stem] = (_heading(text, source.stem), text)
+    pages = route_methods(site)
+    local = {Path(str(f)).stem for _, _, f in pages}
+    for page_name, title, source in pages:
+        text = ROUTES_DOC.sub(
+            lambda m: _routes_page(m.group(1)) if m.group(1) in local else m.group(0),
+            source.read_text(),
+        )
+        found[page_name.removesuffix(".html")] = (title, text)
+    return found
+
+
+def _how(site: Site, name: str, label: str, up: str) -> str:
+    """A link to a method page, when the site has it."""
+    return (
+        f'<p class="how"><a href="{up}methods/{name}.html">{e(label)}</a></p>'
+        if name in methods(site)
+        else ""
+    )
+
+
+def methods_index(site: Site) -> str:
+    pages = methods(site)
+    ours: list[str] = [n for n in ("crashes", "risky-intersections", "hospital") if n in pages]
+    ours += [n for n in pages if n not in ours and not n.startswith("routes")]
+    routes = [n for n in pages if n.startswith("routes")]
+    items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in ours)
+    body = (
+        "<h1>Methods</h1><p>How each part of the site is made, step by step, with a worked"
+        " example. Each page ends with links to the full technical write-up.</p>"
+        + (f"<ul>{items}</ul>" if items else "<p>None written yet.</p>")
+    )
+    if routes:
+        items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes)
+        body += (
+            "<h2>Walking and cycling routes</h2><p>Written by the"
+            f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
+            f"<ul>{items}</ul>"
+        )
+    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)])
+
+
+def method_page(site: Site, name: str) -> str:
+    title, text = methods(site)[name]
+    return shell(
+        site, title, _render(text), depth=1, trail=[("Methods", "index.html"), (title, None)]
+    )
 
 
 def credits_page(site: Site) -> str:
@@ -611,11 +758,11 @@ SCREEN = (
     "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
     "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
     "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}}"
-    "@media print{.site-nav{display:none}}</style>"
+    "@media print{.site-nav,.site-nav-how{display:none}}</style>"
 )
 
 
-def report_page(stem: Path, depth: int, trail: Trail = ()) -> str:
+def report_page(stem: Path, depth: int, trail: Trail = (), how: bool = False) -> str:
     """A hospital report's own page, with a way back to the site.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
@@ -630,6 +777,11 @@ def report_page(stem: Path, depth: int, trail: Trail = ()) -> str:
         )
     up = "../" * depth
     nav = f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></div>'
+    if how:  # the site's method page, not part of the printed report
+        nav += (
+            f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
+            " are made</a></p>"
+        )
     if "</style>" not in text:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
     return text.replace("</style>", "</style>" + SCREEN + nav, 1)
@@ -837,7 +989,12 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
                 f"county/{county.id}/index.html",
-                report_page(county.hospital, depth=2, trail=[(f"{county.name} injuries", None)]),
+                report_page(
+                    county.hospital,
+                    depth=2,
+                    trail=[(f"{county.name} injuries", None)],
+                    how="hospital" in methods(site),
+                ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
     for stem in site.state_reports:
@@ -847,11 +1004,16 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 stem,
                 depth=1,
                 trail=[("California injuries", "index.html"), (_title(stem), None)],
+                how="hospital" in methods(site),
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
     page("state/index.html", state_page(site))
     page("credits/index.html", credits_page(site))
+    # Always written: every page's bar links it.
+    page("methods/index.html", methods_index(site))
+    for name in methods(site):
+        page(f"methods/{name}.html", method_page(site, name))
     page("index.html", home_page(site))
     page("404.html", missing_page(site))
     if not site.public:

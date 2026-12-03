@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete (both loops accepted in round 1)
-- Next action: commit the second loop's change when the user asks
-- Base commit: `1a92a1c`; snapshot: `/tmp/bsc-review/site-publish-ignore-r1/`
+- Status: complete (all three loops accepted in round 1)
+- Next action: none; merging the pull request waits for the user
+- Base commit: `933fe0c`, merging `549b961`; snapshot: `/tmp/bsc-review/site-publish-merge-r1/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -114,4 +114,44 @@
 - Findings: none. The `.wrangler/` directory rule matches the stated cache-ignore purpose.
 - Validation: used the snapshot's `.gitignore` in a temporary synthetic Git repository; `git check-ignore` confirmed root and nested `.wrangler` cache files are ignored, while `.wrangler.toml` remains visible. No Python tests needed for this ignore-only change.
 - Review scope was `.gitignore`; exempt documentation was not substantively reviewed. No real records or generated site outputs inspected.
+- Acceptance does not authorize a commit, push, merge or deployment.
+
+## Third loop: `site-publish-3`, round 1 of at most 3
+
+- Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p1`, worktree `/home/geoff/Projects/personal/bike-safety-ca-site-publish`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-03T16:37:10Z` (sent `2026-12-03T15:37:10Z`)
+- Base: branch head `933fe0c`, with `origin/main` at `549b961` (#59 and #60)
+  merged in and not yet committed. Snapshot:
+  `/tmp/bsc-review/site-publish-merge-r1/`. `staged.diff` is the staged tree
+  against `origin/main`, so it shows this branch's whole change as it will
+  land; `branch-side.diff` is the two conflicted files against the branch
+  head `933fe0c`, so it shows what main brings into them.
+
+### Handoff
+
+- Tier: Small
+- Intended behavior and acceptance criteria: the merge keeps both sides.
+  - `Site` has both `public` (this branch) and `methods` (#60), and `load`
+    passes both.
+  - `build` writes the methods pages (#60), then `404.html` and, when not
+    public, `_headers` (this branch).
+  - In `test_the_site_has_a_page_per_city_and_copies_only_named_files` the
+    page count is 9: main's 8 (the methods index joined the seven) plus
+    `404.html`. Both sides had written 8 for different reasons.
+- Changed areas: the three conflict hunks in `src/bike_safety_ca/site/build.py`
+  and `tests/test_site.py`. Everything else merged without conflict.
+- Verification: `make check` on the merged tree: 772 passed, lint and mypy
+  clean. The "page not found" page goes through `shell`, which since #60
+  links the methods index; the build's link check covers that link in every
+  test build.
+- Settled decisions (do not re-report): as in the first two loops.
+- Known limitations and out of scope: no upload was made from the merged tree.
+
+### Reviewer verdict: third loop `site-publish-3`, round 1
+
+- Verdict: **accepted, round 1 of site-publish-3**.
+- Findings: none. Reviewed both `staged.diff` against main and `branch-side.diff` against the branch head. The resolved tree retains both `public` and `methods` in `Site` and `load`, builds the methods index/pages alongside 404 and conditional headers, and correctly expects nine fixture pages. No conflict markers remain in the two resolved files.
+- Validation: merged snapshot `tests/test_site.py`: **21 passed**, including methods rendering/links, private/public headers and 404 handling. The build's link checks also cover the 404 page's Methods link.
+- Review confined to `/tmp/bsc-review/site-publish-merge-r1/` and this handoff. No real records or generated site outputs inspected; no upload performed.
 - Acceptance does not authorize a commit, push, merge or deployment.
