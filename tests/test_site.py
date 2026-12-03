@@ -350,6 +350,142 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
     assert "svg.ic { color: var(--accent);" in (out / "style.css").read_text()
 
 
+def _browser(monkeypatch: pytest.MonkeyPatch, seen: list[tuple[str, str, str, str]]) -> None:
+    """Stands in for the browser: a plain picture of the window's size, and a note of the
+    page it was shown (name and text), the view and the window."""
+    from PIL import Image
+
+    def shot(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+        seen.append((page.name, page.read_text(), view, size))
+        width, height = (int(n) for n in size.split(","))
+        Image.new("RGB", (width, height), "white").save(target)
+        return True
+
+    monkeypatch.setattr(site, "thumbnail", shot)
+
+
+def test_a_small_picture_is_of_the_map_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PIL import Image
+
+    seen: list[tuple[str, str, str, str]] = []
+    _browser(monkeypatch, seen)
+    page = tmp_path / "map.html"
+    text = "<html><head><title>t</title></head><body>map</body></html>"
+    page.write_text(text)
+    small = tmp_path / "small.webp"
+    assert site.small_map(page, small, "#1,2,3")
+    with Image.open(small) as picture:
+        assert (picture.format, picture.size) == ("WEBP", (144, 108))  # shown at half that
+    # The browser saw a copy beside the page with all but the map hidden, at the view
+    # asked for, in a window of the picture's shape; the page itself is as it was.
+    name, shown, view, window = seen[0]
+    assert (name, view, window) == (".map-alone.html", "#1,2,3", "600,450")
+    assert shown == text.replace("</head>", site.MAP_ALONE + "</head>")
+    assert ".leaflet-control-container{display:none!important}" in site.MAP_ALONE
+    assert page.read_text() == text and not (tmp_path / name).exists()
+    # A page with no head: the style goes straight after its opening tag.
+    page.write_text("<html lang='en'>routes</html>")
+    assert site.small_map(page, small)
+    assert seen[1][1] == "<html lang='en'>" + site.MAP_ALONE + "routes</html>"
+    # Not a page at all, or no browser: no picture, and nothing left behind.
+    small.unlink()
+    page.write_text("just text")
+    assert not site.small_map(page, small) and len(seen) == 2
+    page.write_text(text)
+    monkeypatch.setattr(site, "thumbnail", lambda *_, **__: False)
+    assert not site.small_map(page, small)
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["map.html"]
+
+
+def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    seen: list[tuple[str, str, str, str]] = []
+    _browser(monkeypatch, seen)
+    site.build(site.load(config, tmp_path), out)
+    home = (out / "index.html").read_text()
+
+    def picture(city: str, section: str, file: str, alt: str) -> str:
+        return (
+            f'<a href="{city}/index.html#{section}"><img src="{city}/{file}" width="72"'
+            f' height="54" alt="{alt}" loading="lazy"></a>'
+        )
+
+    # After the city's links: the crash map, then the routes map, each opening that
+    # part of the city's page. A city with no routes has the crash map alone.
+    crash = picture("exampleton", "crashes", "crash-map-small.webp", "Crash map, Exampleton")
+    routes = picture(
+        "exampleton",
+        "routes",
+        "routes-exampleton-schools/map-small.webp",
+        "Walking and cycling routes, Exampleton",
+    )
+    assert f'</div><span class="maps">{crash}{routes}</span></li>' in home
+    plain = picture("plainville", "crashes", "crash-map-small.webp", "Crash map, Plainville")
+    assert f'</div><span class="maps">{plain}</span></li>' in home
+    for file in ("exampleton/crash-map-small.webp", "plainville/crash-map-small.webp"):
+        assert (out / file).is_file()
+    assert (out / "exampleton" / "routes-exampleton-schools" / "map-small.webp").is_file()
+    # Photographed before the site's bar goes on the map, and the copies are gone.
+    alone = [text for name, text, _, _ in seen if name.endswith("-alone.html")]
+    assert len(alone) == 3 and all("site-bar" not in text for text in alone)
+    assert "site-bar" in (out / "exampleton" / "crash-map.html").read_text()
+    assert not list(out.rglob(".*-alone.html"))
+    # With no browser there are no pictures, and the list is the links alone.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert 'class="maps"' not in (out / "index.html").read_text()
+    assert not list(out.rglob("*-small.webp"))
+
+
+def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None:
+    import dataclasses
+
+    loaded = site.load(_outputs(tmp_path), tmp_path)
+    first = loaded.cities[0]
+    assert first.id == "exampleton"
+
+    def county(count: int) -> str:
+        """The home page with ``count`` cities like Exampleton in its county; all have a
+        crash map picture, and all but the second a routes picture."""
+        cities = [
+            dataclasses.replace(first, id=f"city-{n}", name=f"City {n}") for n in range(count)
+        ]
+        pictures = {
+            c.id: {"crashes": f"{c.id}/c.webp"} | ({"routes": f"{c.id}/r.webp"} if n != 1 else {})
+            for n, c in enumerate(cities)
+        }
+        return site.home_page(
+            dataclasses.replace(loaded, cities=type(loaded.cities)(cities)), pictures
+        )
+
+    few, many = county(site.MANY_CITIES), county(site.MANY_CITIES + 1)
+    # Up to six: one city to a line, links in words, the crash count under them.
+    assert "<ul class='cities'>" in few and "class='cities many'" not in few
+    assert "cyclist crashes recorded" in few and 'class="sub key"' not in few
+    assert f'href="city-0/index.html#model">{site._icon("model", 13)}risky intersections</a>' in few
+    assert 'width="72" height="54"' in few
+    # More: columns, each link its picture alone with its name for a screen reader and
+    # on hover, no crash counts, smaller pictures, and one key to the pictures.
+    assert "<ul class='cities many'>" in many and "cyclist crashes recorded" not in many
+    assert (
+        '<a class="badge only" href="city-0/index.html#model" title="risky intersections"'
+        f' aria-label="risky intersections">{site._icon("model", 13)}</a>'
+    ) in many
+    assert 'width="56" height="42"' in many and 'width="72"' not in many
+    assert many.count('<p class="sub key">') == 1
+    assert many.index('<p class="sub key">') < many.index("<h3>")
+    # The city with no routes picture keeps the slot, so the crash maps stay in a column.
+    for page in (few, many):
+        assert page.count("<span></span>") == 1
+        assert 'city-1/c.webp"' in page and "city-1/r.webp" not in page
+        gap = page.index("<span></span>")
+        assert page.rindex("city-1/c.webp", 0, gap) > page.rindex("city-0/r.webp", 0, gap)
+
+
 def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"

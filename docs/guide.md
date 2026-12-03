@@ -820,6 +820,19 @@ sections and beside each section's heading; the home page shows them on each
 city's links and beside the hospital reports. The cross takes the site's
 green: a red cross on white is the Red Cross's emblem and is not used.
 
+The home page also shows small pictures of each city's maps at the right of
+its line: the crash map, then the map of its first walking and cycling routes
+study, each a link to that part of the city's page. The build photographs
+each map with everything else on its page hidden (`small_map` in
+`site/build.py`) and saves it as `crash-map-small.webp` or `map-small.webp`,
+144 by 108 pixels and a few kilobytes. With no browser installed, or with
+`--no-thumbnails`, the home page has the links alone.
+
+A county with more than six cities (`MANY_CITIES`) lists them in two columns:
+each link is its picture alone, the line of crash counts is left out, the map
+pictures are smaller, and one key above the counties says what the pictures
+stand for.
+
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.

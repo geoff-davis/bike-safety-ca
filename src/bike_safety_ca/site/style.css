@@ -20,6 +20,20 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color:
 .n { text-align: right; width: 3rem; }
 ul.cities { list-style: none; padding: 0; }
 ul.cities li { margin: .6rem 0; }
+/* A city on the home page: its name and links, then small pictures of its maps at the
+   right. The pictures drop below the links where the page is narrow. */
+ul.cities li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+               gap: .3rem .8rem; }
+ul.cities .who { flex: 1 1 14rem; }
+ul.cities .maps { display: grid; grid-auto-flow: column; grid-auto-columns: 74px; gap: .35rem; }
+ul.cities .maps img { display: block; box-sizing: content-box; border: 1px solid var(--line);
+                      border-radius: 4px; }
+/* A county with many cities: two columns where there is room, and smaller pictures. */
+ul.cities.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+                 gap: 0 2rem; }
+ul.cities.many li { margin: .35rem 0; flex-wrap: nowrap; }
+ul.cities.many .who { flex: 1 1 auto; }
+ul.cities.many .maps { grid-auto-columns: 58px; }
 .badge { display: inline-block; font-size: .72rem; color: var(--accent); border: 1px solid var(--accent);
          border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; }
 .draft { font-size: .75rem; background: #fff3d6; border-radius: 3px; padding: 0 .35rem; }
@@ -58,4 +72,7 @@ svg.ic { color: var(--accent); vertical-align: -.17em; margin-right: .4em; }
 a.badge { display: inline-flex; align-items: center; gap: .3em; line-height: 1;
           padding: .3em .6em .3em .45em; vertical-align: middle; }
 a.badge svg.ic { margin: 0; vertical-align: 0; }
+/* A link that is its picture alone, in a long county; the key above the list names them. */
+a.badge.only { padding: .25em .5em; margin: .2rem .3rem 0 0; }
+p.key svg.ic { margin-right: .25em; }
 a.badge:hover svg.ic { color: #fff; }
