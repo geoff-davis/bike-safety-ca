@@ -8,6 +8,10 @@ title: Bike safety in the SF Bay Area
 # index nothing, so the site can be shown to a few people first. Set it to true
 # at launch, and tell CDPH then (see plans/site.md, "Credits and obligations").
 public: false
+# The address the site is published at. Every page names its own address under
+# it (a canonical link), so search engines list one copy of each page and not
+# also the copies at www.bikesafetyca.org and bike-safety-ca.pages.dev.
+url: https://bikesafetyca.org
 intro: >-
   Where people on bikes are being hurt, where a crash model expects trouble, and
   how many bicycle injuries reach hospital. Made from public records, for city
