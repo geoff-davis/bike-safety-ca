@@ -9,9 +9,18 @@ preview` and `make publish` upload it (see "The public site" in
 Deployed as a preview, 2026-12-03: the Pages project `bike-safety-ca` exists
 (production branch `main`) and the site is at
 `preview.bike-safety-ca.pages.dev`, unlinked and served with `noindex`.
-Nothing is at the main address, `bike-safety-ca.pages.dev`, yet. Checked on
-the preview: pages, maps and PDFs load, every response carries `noindex`,
-and an unknown address gets the "page not found" page with status 404.
+Checked on the preview: pages, maps and PDFs load, every response carries
+`noindex`, and an unknown address gets the "page not found" page with status
+404.
+
+Published to the main address, `bike-safety-ca.pages.dev`, on 2026-12-03
+with `make publish`, from `main` at `9eb633b`. It is open to anyone with the
+address and still served with `noindex`; `public` stays false. The same
+checks passed there.
+
+`bikesafetyca.org` and `www.bikesafetyca.org` were attached to the project
+the same day and both serve the site over HTTPS. `www` serves a second copy
+and does not redirect to the bare domain.
 
 ## Goal
 
@@ -58,8 +67,17 @@ small.
 The site cannot be built in CI, because the crash records in `data/` are not
 committed. Every build and deploy runs locally.
 
-Domain: a subdomain of geoffdavis.net (DNS at Porkbun), pointed at the
-Pages project with a CNAME. The DNS can stay at Porkbun.
+Domain: `bikesafetyca.org`, registered at Porkbun on 2026-12-03, with its
+nameservers pointed at Cloudflare (the registration stays at Porkbun). Pages
+serves a bare domain only when the domain is a zone on the same Cloudflare
+account; a `www` subdomain alone could have used a CNAME with the DNS left at
+Porkbun. Both `bikesafetyca.org` and `www.bikesafetyca.org` are added under
+the project's Custom domains, which creates their proxied CNAME records to
+`bike-safety-ca.pages.dev`. No records are added by hand. The first idea, a
+subdomain of geoffdavis.net, was dropped.
+
+The site is open, not behind a login, from its first publication; `public:
+false` keeps it out of search results until launch.
 
 ## Where the code lives
 
@@ -228,7 +246,13 @@ As Cloudflare's documentation reads in December 2026:
 - City of Los Altos layers may be published with credits: no licence is
   stated, and County of Santa Clara v. Superior Court (2009) holds that
   public-record GIS data cannot be restricted by copyright or licence.
-  VTA's own terms for its bikeways data are to be checked first.
+  VTA's terms for its bikeways data were checked on 2026-12-03: the ArcGIS
+  item "Santa Clara County Bikeways 2023" (owner SCVTA.GIS, public) gives
+  its licence as "Credit to VTA." and states no other condition. VTA's
+  data portal (data.vta.org) could not be read by an automated fetch, so
+  any terms shown only there are unchecked; vta.org has no terms-of-use
+  page and carries a general "all rights reserved" notice that does not
+  mention the data. The routes maps credit VTA by name.
 - Crash maps for the site: `map_margin_m` keeps a pooled city's map to the
   city (#43), and streets are written compactly (#44).
 - Still to do: shared code and CSS split out of the maps (data and code in
