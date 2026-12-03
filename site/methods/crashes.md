@@ -1,0 +1,117 @@
+# How the crash map is made
+
+## The method in brief
+
+1. Take police reports of injury crashes from two public sources, and remove reports that look like the same crash filed twice.
+2. Put each crash on the map: use the point the record gives, or work one out from the street names on the report.
+3. Count a crash at an intersection if it lies close to one, or if the report names two streets that meet there; otherwise it is a crash between intersections.
+4. Read each party's direction and movement, and sort the crash by what the other party was doing and by whether the cyclist may have been riding on the wrong side.
+5. Draw every cyclist crash on an interactive map with filters, and total the same records for the city page.
+
+## Where the records come from
+
+There are two sources.
+
+- **TIMS**, the Transportation Injury Mapping System, from the Safe Transportation Research and Education Center (SafeTREC) at the University of California, Berkeley. It is built from the state's crash records, holds injury crashes only, and SafeTREC adds map points where it can. Records are read from 2015 (TIMS no longer offers 2014) up to the date of the export. TIMS runs months behind.
+- **CCRS**, the California Crash Reporting System, published by the California Highway Patrol (CHP) on [data.ca.gov](https://data.ca.gov/dataset/ccrs). Records are read from 2016. CCRS is updated monthly, and later reports and corrections keep arriving.
+
+TIMS is the main source. CCRS adds what TIMS lacks: crashes after the TIMS export, the few injury crashes TIMS does not have, and map points where TIMS has none. CCRS replaced the state's older records system and now feeds TIMS; local police departments moved to it at different times. The map carries both sources' credits.
+
+## What is in the records, and what is not
+
+Each record is a crash a police officer reported, with the date and hour, the streets, the lighting, the worst injury and the officer's judgement of the main cause. Each person or vehicle involved is a "party", with the kind of road user, the direction of travel, the movement just before the crash, the age, and whether the officer judged that party most at fault.
+
+What is missing:
+
+- **Crashes nobody reported to the police.** Most falls are among them.
+- **Crashes with no injury.** TIMS holds injury crashes only. CCRS also holds property-damage-only crashes, but the counts here use injury crashes so that the two sources are compared like for like.
+- **Lanes.** Reports give a compass direction and a movement, not which lane anyone was in.
+- **Some ages.** Records found only in CCRS often lack the cyclist's age.
+
+When two reports describe one crash, for example from two agencies, they are flagged as possible duplicates and left out of every count. Nothing is deleted; the pairs are kept for checking.
+
+## How a crash is placed
+
+**The point.** Across the 28 California cities studied, about 92% of injury crashes take their point from TIMS, 3% from CCRS and 2% from the street names on the report; about 3% have no usable point. A crash with no point, or with a CCRS point more than 1 km from both streets its report names, is placed where the two named streets cross in the report's city (using OpenStreetMap or a county road layer), then moved any stated distance and direction along the named road ("150 feet north of Oak"). A report with a distance but no direction stays at the corner, and its pop-up says so.
+
+**The intersection.** Intersections are places where three or more streets meet; corners within 25 m of each other count as one. A crash counts at an intersection if:
+
+- it lies within 35 m of it; or
+- the report says it happened at the intersection of two streets that both meet there, and it lies within 100 m.
+
+Nearness does not count when the report names two streets and neither meets at that intersection; that points to somewhere else, such as a freeway above a surface street, or a wrong point. A crash recorded up to 100 m outside the city's outline can count at an intersection inside it. Other crashes are "away from an intersection": about a quarter of located bike crashes in the median city.
+
+## The filters and terms on the map
+
+Every filter applies to cyclist crashes. The count at the top right says how many match.
+
+| Filter | What it does |
+|---|---|
+| **Cyclists** | All ages, 18 or under, or adult. A crash with no cyclist age recorded appears under "all ages" only. |
+| **Area** | The city itself, or the wider area around it. A city studied with its neighbours shows only the city and a margin around it, such as "within 300 m". |
+| **Years** | The first and last year to show. |
+| **School commute hours only** | Weekdays outside the summer break, with the crash between 7:00 and 8:59 am or 2:00 and 4:59 pm. A rough flag: the summer break is set per city (by default 8 June to 14 August) and other school holidays are not known. |
+| **Other party** | What the other vehicle or person was doing just before the crash: turning, going straight, stopped or parked, or no other party (a cyclist alone on the report). |
+| **Wrong side** | Coded for the cyclist; suggested by movements only; coded or suggested; or cited, party unclear. See the next section. |
+| **After dark only** | Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn do not count. |
+| **Show** | Appears when the city has a ranking. Switches between recorded crashes and "risky intersections", the crash model's estimate for each corner (explained on the model's own page). |
+| **Print this view** | Prints what is on screen on a landscape page, with the filters, the key, a scale bar, the data credits and the side panel's tables. |
+
+**What the map shows at each zoom.** Zoomed out, each intersection is a circle sized by its crash count and coloured by its worst injury. In the middle range each crash is a dot; a crash with a cyclist 18 or under has an outlined dot. Zoomed in to a corner, the crashes become a **collision diagram**: a sketch of each crash drawn from each party's reported direction and movement, not a reconstruction. Each road user is drawn keeping right (a cyclist near the kerb), and the crash is placed where their paths first meet. A ring marks a crash after dark, and a dot on the tail of an arrow marks the party at fault.
+
+**Terms, as the map's tooltips define them:**
+
+- **Worst injury**: the worst injury anyone in the crash suffered, as the officer recorded it: fatal (died within 30 days), a suspected serious injury (such as broken bones, severe cuts or burns, or loss of consciousness), a visible injury that is not serious (such as bruises or minor cuts), or no visible injury but pain reported.
+- **At fault**: the party the officer judged most at fault; the officer's view at the scene, not a court finding.
+- **Cause coded**: the primary collision factor, the officer's judgement of the main cause, as a category of California Vehicle Code violation.
+- **Pattern**: what the parties were doing just before the crash, such as a car turning left and a cyclist going straight. The side panel lists **repeated patterns**, those in more than one crash in view; click one to pick out its crashes.
+
+## Movement and wrong-side categories
+
+**Movement.** Each party's arrow shows its recorded movement: going straight, turning left or right, turning with the side not recorded, stopped or parked, backing, or movement not stated. The direction is the officer's north, south, east or west, turned to the nearest street. A pattern is relative ("same direction", "opposite direction", "from the cyclist's left or right"), so the same conflict from any approach counts once.
+
+**Wrong-side riding** is riding against the flow of traffic. A crash falls into one of three categories at most:
+
+- **Coded**: the report has the cyclist "travelling wrong way", or the cause is wrong side of road and the cyclist is the party at fault.
+- **Cited, party unclear**: the cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.
+- **Suggested by movements**: the report does not say so, but the movements point to it. For a crash between one cyclist and one motor vehicle, with both directions recorded, four patterns count: a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right; a car turning right meeting an oncoming cyclist; a car turning left meeting a cyclist going the same way. Also, where the reported movements meet only if the cyclist was on the other side, the cyclist is drawn there with a dotted line: probably riding against traffic, on the sidewalk or in the crosswalk; the report does not say which.
+
+"Coded" is what the officer wrote; "suggested" is an inference from the directions, and could be wrong. A party that "crossed into the opposing lane" is drawn across the centre line and is not counted as wrong-side riding. Where the movements do not meet at all, no meeting point is made up: each party is drawn beside the corner, and the pop-up says a direction or movement on the report may be wrong.
+
+## How the counts on the city page are made
+
+The city page's counts come from the same crash tables as the map. The summary tables give injury crashes by year and group, cyclist crashes by coded cause and by time of day, and cyclists by age band. Possible duplicate reports are left out. A cyclist crash with no age recorded counts toward all cyclists but not toward the child figures, which cover known ages only.
+
+"In the city" means the city named on the report for these totals. The intersection ranking uses the city outline instead, so the two counts can differ.
+
+## Limits
+
+- **Under-reporting.** These are police records, not all crashes. Crashes never reported, most falls among them, are not seen.
+- **Reporting changes by department and year.** A fall in reports looks like a fall in crashes. Departments change records systems, stop filing some kinds of report, or file under another agency's code, most likely around the move to CCRS. Over 2015 to 2025, in 19 of the 28 cities checked at least one agency's yearly count settled at a new level (26 agencies in all), most often a fall in "complaint of pain" crashes, the least serious grade. CCRS's newer injury grades mean counts by severity are not comparable across an agency's change of system.
+- **The latest year is partial.** It is unfinished, TIMS lags CCRS, and later reports keep arriving. In 2026 so far, 43% of injury crashes in the studied cities are in CCRS only, and those often lack the cyclist's age, so child counts are low.
+- **Coding errors.** The records are not an official record. They are corrected after the fact, points can be wrong (some early CCRS points are tens of kilometres off), and a direction or movement can be wrong. Nothing here checks a crash against the original report.
+- **Not an engineering judgement.** The map points to places worth a closer look; deciding what to change is for a qualified engineer who has looked.
+
+## A worked example
+
+*This crash is made up for illustration. It is not a real record.*
+
+**The record.** A weekday in October, in the 3 pm hour, at "Elm St" and "Oak Ave". Daylight. Worst injury: a visible injury. Collision type: broadside. Party 1 is a car, northbound, making a right turn, marked at fault. Party 2 is a bicycle ridden by a 12-year-old, southbound, going straight. The cause is a turning violation, not wrong side of road. The TIMS point lies 20 m from the corner of Elm Street and Oak Avenue.
+
+**Placement.** The point is within 35 m of the intersection, so the crash counts there.
+
+**Movement and wrong side.** The headings are opposite, so the pattern is the cyclist going straight and a car turning right from the opposite direction. Wrong side is neither coded nor cited: the cyclist is not "travelling wrong way" and the cause is not wrong side of road. But one cyclist and one motor vehicle, both directions recorded, with a car turning right meeting an oncoming cyclist, puts it under **suggested by movements**.
+
+**Filters it passes.** Cyclists: all ages and 18 or under, not adult. Area: the city. School commute hours: yes, a weekday outside the summer break between 2:00 and 4:59 pm. Other party: turning. Wrong side: "suggested by movements only" and "coded or suggested", not "coded" or "cited, party unclear". After dark: no.
+
+**On the map.** Zoomed out, it adds one to the Elm and Oak circle, whose colour is the worst injury among all its crashes. In the middle range it is a dot in the visible-injury colour, outlined because the cyclist is 18 or under. Zoomed in, the collision diagram shows a red cyclist arrow and a blue car arrow turning right, with a dot on the car's tail for fault, meeting at an injury dot. The cyclist is drawn on the far side of the road, and the pop-up says "Possible wrong-side or sidewalk riding (not coded): car turning right met an oncoming cyclist", with "(school commute hours)" beside the date. There is no after-dark ring.
+
+## Full technical detail
+
+- [Guide: building the crash tables](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#building-the-crash-tables)
+- [Guide: checking for changes in police reporting](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#check-for-changes-in-police-reporting-first)
+- [Guide: crash summaries and the crash movement map](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#crash-summaries-and-the-crash-movement-map)
+- [Guide: crash records, their sources and terms](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#crash-records)
+- [Forecasting model, section 7: the crash records](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#7-the-crash-records), including how crashes are placed (section 7.5).
+- [Forecasting model, section 8: limits](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#8-limits)
+- [Ranking intersections from crash history alone](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/crash_history_method.md), an earlier note
