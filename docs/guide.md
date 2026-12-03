@@ -812,6 +812,14 @@ names no icon, such as a copied map, and `apple-touch-icon.png` (180 pixels,
 on white), which a phone uses for a home-screen shortcut. After changing the
 mark, render both again from it.
 
+Each kind of content has a small picture, drawn in `ICONS_BY_SECTION` in
+`site/build.py`: hospital injuries (a solid cross), the crash map (a pin),
+risky intersections (a crossroads) and walking and cycling routes (a path
+between two points). A city page shows them on the buttons that jump to its
+sections and beside each section's heading; the home page shows them on each
+city's links and beside the hospital reports. The cross takes the site's
+green: a red cross on white is the Red Cross's emblem and is not used.
+
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.

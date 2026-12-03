@@ -51,3 +51,6 @@ a.badge:hover { background: var(--accent); color: #fff; }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
 nav.crumbs b { font-weight: 700; }
+svg.ic { color: var(--accent); vertical-align: -.17em; margin-right: .4em; }
+a.badge svg.ic { margin-right: .25em; }
+a.badge:hover svg.ic { color: #fff; }
