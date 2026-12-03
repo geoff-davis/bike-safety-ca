@@ -161,7 +161,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Highest predicted risk" not in city
     assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in city
     assert "<summary>Why these intersections?</summary>" in city
-    assert '<h2 id="model">Risky intersections</h2>' in city and "predicted risk" not in city
+    assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
+    assert "predicted risk" not in city
     # The short hospital section comes first, then the crash map.
     assert city.index('<h2 id="hospital">') < city.index('<h2 id="crashes">')
     assert "Ranked corner" not in city  # saved framings are named by place
@@ -188,7 +189,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert home.index("Example County") < home.index("Other County")
     # Badges open the matching part of the city's page.
     assert '<a class="badge" href="exampleton/index.html#routes">' in home
-    assert '<a class="badge" href="exampleton/index.html#model">risky intersections</a>' in home
+    assert (
+        f'<a class="badge" href="exampleton/index.html#model">{site._icon("model", 13)}'
+        "risky intersections</a>"
+    ) in home
     assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
     # Hospital figures on their own lines, county and state titled alike; code linked.
     # Each county's hospital link sits in its own section; the state's after them.
@@ -313,6 +317,37 @@ def test_a_page_s_address_is_the_one_cloudflare_serves_it_at() -> None:
     # Only a file named index.html is its folder's page.
     assert site.address("https://example.org", "a/reindex.html") == "https://example.org/a/reindex"
     assert site.address("https://example.org", "a/b c.html") == "https://example.org/a/b%20c"
+
+
+def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    names = {
+        "hospital": "Bike injuries treated in hospital",
+        "crashes": "Crash map",
+        "model": "Risky intersections",
+        "routes": "Walking and cycling routes",
+    }
+    for section, name in names.items():
+        # On the button that jumps to the section, and on the section's heading.
+        assert f'<a href="#{section}">{site._icon(section)}{name}</a>' in city
+        assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
+    home = (out / "index.html").read_text()
+    for section in ("crashes", "model", "routes"):
+        assert f'index.html#{section}">{site._icon(section, 13)}' in home
+    # Before the link, not in it: the link's words stay as they were.
+    assert f'{site._icon("hospital")}<a href="county/example/index.html">Bike injuries' in home
+    assert f'{site._icon("hospital")}<a href="state/index.html">Bike injuries' in home
+    # A picture beside its own name: hidden from a screen reader, in the page's colour.
+    for section in names:
+        icon = site._icon(section)
+        assert icon.startswith('<svg class="ic" width="18" height="18" ') and "aria-hidden" in icon
+        assert "red" not in icon and "#" not in icon
+    # The hospital cross is solid, so it is not read as a plus sign.
+    assert 'fill="currentColor"' in site.ICONS_BY_SECTION["hospital"]
+    assert "svg.ic { color: var(--accent);" in (out / "style.css").read_text()
 
 
 def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> None:

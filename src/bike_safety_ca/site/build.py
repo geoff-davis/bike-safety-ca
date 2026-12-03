@@ -61,6 +61,28 @@ CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
 # maps and reports, which the build does not rewrite, show the icon too.
 ICONS = ("logo.svg", "favicon.ico", "apple-touch-icon.png")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+# A small picture for each kind of content, keyed by the id of its section on a city
+# page. Drawn on a 24-unit square in the line style of the mark's bicycle; the
+# hospital cross is solid, so that it reads as a cross and not as a plus sign, and
+# takes the site's colour (a red cross on white is the Red Cross's own emblem).
+ICONS_BY_SECTION = {
+    "crashes": (
+        '<path d="M12 21.5s-6.5-5.6-6.5-10.7a6.5 6.5 0 1 1 13 0c0 5.1-6.5 10.7-6.5 10.7z"/>'
+        '<circle cx="12" cy="10.6" r="2.2"/>'
+    ),
+    "model": (
+        '<path d="M9 2.5V9H2.5M15 2.5V9h6.5M9 21.5V15H2.5M15 21.5V15h6.5"/>'
+        '<circle cx="12" cy="12" r="1.3" fill="currentColor"/>'
+    ),
+    "routes": (
+        '<circle cx="5.5" cy="18.5" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/>'
+        '<path d="M8 18.5h6.5a3.25 3.25 0 0 0 0-6.5h-5a3.25 3.25 0 0 1 0-6.5H16"/>'
+    ),
+    "hospital": (
+        '<path d="M9.2 3.6h5.6v5.6h5.6v5.6h-5.6v5.6H9.2v-5.6H3.6V9.2h5.6z"'
+        ' fill="currentColor" stroke-width="1.6"/>'
+    ),
+}
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
@@ -311,6 +333,15 @@ def _crumbs(up: str, trail: Trail = ()) -> str:
     return '<nav class="crumbs" aria-label="Breadcrumb">' + " › ".join(items) + "</nav>"
 
 
+def _icon(section: str, size: int = 18) -> str:
+    """The picture for a kind of content, to go before its name; it says nothing aloud."""
+    return (
+        f'<svg class="ic" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none"'
+        ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+        f' stroke-linejoin="round" aria-hidden="true">{ICONS_BY_SECTION[section]}</svg>'
+    )
+
+
 def _contact(contact: str) -> str:
     """The footer's last words: an email address becomes a link to write to it."""
     if not contact:
@@ -350,14 +381,14 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
         " model flags, and how people walk and bike to school and around town.</p>",
         f'<p class="sub">{e(county.name)} · {dates}</p>',
-        '<nav class="actions"><a href="#hospital">Bike injuries treated in hospital</a>'
-        '<a href="#crashes">Crash map</a>'
-        + ('<a href="#model">Risky intersections</a>' if top else "")
-        + '<a href="#routes">Walking and cycling routes</a></nav>',
+        f'<nav class="actions"><a href="#hospital">{_icon("hospital")}Bike injuries treated in'
+        f' hospital</a><a href="#crashes">{_icon("crashes")}Crash map</a>'
+        + (f'<a href="#model">{_icon("model")}Risky intersections</a>' if top else "")
+        + f'<a href="#routes">{_icon("routes")}Walking and cycling routes</a></nav>',
     ]
 
     parts.append(
-        '<h2 id="hospital">Bike injuries treated in hospital</h2>'
+        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
         "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
         " patients live, so these are by county and statewide: not a city total, and not to be"
         " added to the police counts below.</p><ul>"
@@ -378,7 +409,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         else ""
     )
     parts.append(
-        '<h2 id="crashes">Crash map</h2>'
+        f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + count
         + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
         '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
@@ -392,7 +423,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             for c in top
         )
         parts.append(
-            '<h2 id="model">Risky intersections</h2>'
+            f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
             f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
             " look, not verdicts: what to change at a corner is for an engineer who has"
             " looked at it.</p>"
@@ -405,7 +436,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         )
 
     parts.append(
-        '<h2 id="routes">Walking and cycling routes</h2>'
+        f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
         + _how(site, "routes", "How the route maps are made", "../")
     )
     if studies:
@@ -553,14 +584,16 @@ def home_page(site: Site) -> str:
             items.append(
                 f'<li><a href="{city.id}/index.html">{e(city.name)}</a> '
                 + "".join(
-                    f'<a class="badge" href="{city.id}/index.html#{anchor}">{label}</a>'
+                    f'<a class="badge" href="{city.id}/index.html#{anchor}">'
+                    f"{_icon(anchor, 13)}{label}</a>"
                     for label, anchor in badges
                 )
                 + (f"<br><span class='sub'>{line}</span>" if line else "")
                 + "</li>"
             )
         injuries = (
-            f'<p class="county"><a href="county/{county.id}/index.html">Bike injuries treated in'
+            f'<p class="county">{_icon("hospital")}'
+            f'<a href="county/{county.id}/index.html">Bike injuries treated in'
             f" hospital</a>: {e(county.name)} residents' emergency visits and admissions</p>"
             if county.hospital
             else ""
@@ -572,7 +605,7 @@ def home_page(site: Site) -> str:
     parts.append('<h2 id="cities">Cities and counties</h2>' + "".join(cities))
     parts.append(
         '<h3 id="hospital">California</h3><div class="indent"><p class="county">'
-        '<a href="state/index.html">Bike'
+        f'{_icon("hospital")}<a href="state/index.html">Bike'
         " injuries treated in hospital</a>: statewide, by age and sex, with e-bikes and trends."
         " Hospitals report by where patients live, so their figures are by county and statewide,"
         " not by city.</p></div>"
