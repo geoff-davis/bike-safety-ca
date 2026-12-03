@@ -374,7 +374,7 @@ const dots=L_.svg({pane:"crashes",padding:.3}),layer=L_.layerGroup().addTo(map);
 const rkLayer=L_.layerGroup(),CITY="/*CITY*/";
 // Numbers are the city's own ranks, 1 to n; the area's rank is shown too where it differs.
 const GAPS=RANKED.some((k,i)=>k.r!==i+1);
-// Risk circles: area follows the model's estimate of bike crashes at the corner, over the years of the ranking.
+// Risk circles: area follows the bike crashes the model expects at the corner per 10 years (CIRCLES.u), from the years of the ranking.
 // Scaled to the city's highest estimate, so a small city's top corners show as clearly.
 const rr=e=>Math.max(2,16*Math.sqrt(e/(CMAX||1))),CMAX=CIRCLES.c.reduce((m,c)=>Math.max(m,c[2]),0);
 // Colour follows the same scale as size, from yellow (a low estimate) to dark red (the city's most).
@@ -384,11 +384,12 @@ const riskCol=e=>{const t=riskT(e)*(RAMP.length-1),i=Math.min(RAMP.length-2,Math
 const dot=v=>`<svg width="${2*rr(v)+2}" height="${2*rr(v)+2}" style="vertical-align:middle"><circle cx="${rr(v)+1}" cy="${rr(v)+1}" r="${rr(v)}" fill="${riskCol(v)}" fill-opacity=".75" stroke="${riskCol(v)}"/></svg>`;
 // Reference sizes for the keys: half a crash (yellow), then up to three within the city's range.
 const riskSizes=()=>[...new Set([.5,...[1,2,5,10,20,50,100].filter(v=>v<=CMAX&&v>=CMAX/10).slice(-3)])];
-const circleKey=()=>CIRCLES.c.length?`<div class="note">Circles: the model's estimate of the bike crashes recorded at each corner over the whole of ${esc(CIRCLES.y)}, shown from half a crash up; bigger and redder is more. It is not a count per year or a forecast. ${riskSizes().map(v=>`${dot(v)} ${v}`).join(" &nbsp;")}</div>`:"";
+const PER=CIRCLES.u||"over the years used";
+const circleKey=()=>CIRCLES.c.length?`<div class="note">Circles: bike crashes expected ${esc(PER)} at a corner like each one, at the rate of ${esc(CIRCLES.y)}, shown from half a crash up; bigger and redder is more. A rate for comparing corners, not a forecast. ${riskSizes().map(v=>`${dot(v)} ${v}`).join(" &nbsp;")}</div>`:"";
 const RISKKEY=`<div>The table lists the city's intersections the crash model ranks highest, from crashes recorded in ${esc(CIRCLES.y)}; 1 is highest.${GAPS?" It also gives each corner's rank in the wider area the model was fitted on.":""} Ranked corners have a dark outline. How the model works: github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md</div>`+circleKey();
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
 const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map(RANKED.map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
-const riskPop=(n,e,k)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Model estimate for ${esc(CIRCLES.y)}: about ${e.toFixed(1)} bike crashes.`}`;
+const riskPop=(n,e,k)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}`;
 // Biggest first, so a small circle is never hidden under a larger neighbour.
 for(const [la,lo,e,n] of [...CIRCLES.c].sort((a,b)=>b[2]-a[2])){const k=rankAt.get(at(la,lo)),c=L_.circleMarker([la,lo],{radius:rr(e),color:k?"#222":riskCol(e),weight:k?2:1,fillColor:riskCol(e),fillOpacity:.75}).bindPopup(riskPop(n,e,k)).addTo(rkLayer);if(k)circleOf.set(k.c,c);}
 // A ranked corner with no circle (the blend gives no estimate) still gets an outline.
@@ -551,8 +552,8 @@ function legend(){const lv=risk()?"risk":level();if(lv===legendLevel)return;lege
 // The predicted-risk view's key: what the circles' size, colour and outline mean.
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" fill-opacity=".75" stroke="#222" stroke-width="2"/></svg>`;
-  return `<b>Estimated bike crashes, ${esc(CIRCLES.y)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join("")+
-    `<div style='color:#5d646c'>Each circle is the model's estimate of the police-recorded bike injury crashes at the corner over the whole period, not a count per year or a forecast. Bigger and redder is more. Corners under half a crash are not drawn.</div>`:"")+
+  return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join("")+
+    `<div style='color:#5d646c'>Each circle is the police-recorded bike injury crashes the model expects at a corner like this one ${esc(PER)}, at the rate of ${esc(CIRCLES.y)}: a rate for comparing corners, not a forecast. Tested on later years, the model's order picked out the corners that went on to have crashes better than past crash counts alone. Bigger and redder is more. Corners under half a crash are not drawn.</div>`:"")+
     (RANKED.length?`<div>${ring}one of the city's top ${RANKED.length}, listed in the panel</div>`:"")+
     `<div style='color:#5d646c'>Click a circle for the corner's streets and its estimate. Switch "Show" back to recorded crashes for the crash key.</div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}

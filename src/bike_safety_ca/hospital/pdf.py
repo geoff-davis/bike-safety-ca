@@ -85,8 +85,15 @@ KEPT = re.compile(
 )
 
 
-def page(text: str, charts: dict[str, str]) -> str:
-    """A report's Markdown as one HTML page, with its charts in place."""
+def page(text: str, charts: dict[str, str], credit: str = CREDIT) -> str:
+    """A report's Markdown as one HTML page, with its charts in place.
+
+    ``credit`` is the source line at the foot of each printed page: the hospital
+    data's unless the report is drawn from something else.
+    """
+    if '"' in credit or "\\" in credit:
+        raise ValueError("a footer credit cannot hold a quote or a backslash")
+    style = STYLE.replace(f'content: "{CREDIT}"', f'content: "{credit}"', 1)
     body = md.markdown(text, extensions=["tables", "sane_lists"])
     for name, svg in charts.items():
         marker = f"<!-- chart: {name} -->"
@@ -107,17 +114,17 @@ def page(text: str, charts: dict[str, str]) -> str:
     ):
         body = body.replace(marker, tag)
     return (
-        f'<!doctype html><html lang="en"><meta charset="utf-8"><style>{STYLE}</style>{body}</html>'
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><style>{style}</style>{body}</html>'
     )
 
 
-def write(name: str, text: str, charts: dict[str, str], out: Path) -> Path:
+def write(name: str, text: str, charts: dict[str, str], out: Path, credit: str = CREDIT) -> Path:
     """Print the report to ``<name>.pdf`` in ``out``, keeping the page it printed beside it
     as ``<name>.html``: the public site shows that page."""
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"{name}.pdf"
     source = out / f"{name}.html"
-    source.write_text(page(text, charts))
+    source.write_text(page(text, charts, credit))
     print_url(source.resolve().as_uri(), target)
     return target
 

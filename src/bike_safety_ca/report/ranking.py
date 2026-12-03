@@ -6,9 +6,15 @@ the city limit, or in the whole area when the ranking has no city limit.
 Each corner's line says, in plain words, what the model saw there: the
 roads that meet, the crashes recorded and the model's estimate.
 
-The estimate is of police-recorded bike crashes over the whole period the
-ranking was built from, the same years as the recorded counts beside it.  It
-is not a rate per year and not a forecast of a later period.
+The model's estimate is of police-recorded bike crashes over the whole period
+the ranking was built from.  Shown, it is scaled to ``PER`` years (the
+estimate times ``PER`` over the number of calendar years, the last one counted
+whole even when it is not over): bike crashes expected per 10 years at a
+corner like this one, at that period's rate, beside the crashes recorded in
+the period.  It is a rate for comparing corners, not a forecast: tested on
+later years, the model's order held up but its level did not (recorded crashes
+fell), so no forecast of the level is offered (``docs/forecasting_model.md``,
+section 4.5).
 """
 
 from __future__ import annotations
@@ -22,15 +28,31 @@ import pandas as pd
 
 from bike_safety_ca import links
 
-# Corners with an estimate under this many bike crashes, over the years used, get no circle:
+# Estimates are shown per this many years.
+PER = 10
+
+# Corners expected to have under this many bike crashes per ``PER`` years get no circle:
 # most of a city's intersections, and too small to see.
 FLOOR = 0.5
+
+# How the model's order was tested, said wherever its estimates are explained.
+TESTED = (
+    "Tested on later years, this order picked out the corners that went on to have crashes "
+    "better than past crash counts alone."
+)
 
 CREDIT = (
     "*Data: crash records from the Transportation Injury Mapping System (TIMS), Safe "
     "Transportation Research and Education Center, University of California, Berkeley, and "
     "the California Crash Reporting System (CCRS), California Highway Patrol, via "
     "data.ca.gov. Streets © OpenStreetMap contributors (ODbL).*"
+)
+
+
+# The source line at the foot of each page of the printed list.
+FOOTER = (
+    "Source: crash records from TIMS (SafeTREC, UC Berkeley) and CCRS (California Highway "
+    "Patrol); streets © OpenStreetMap contributors"
 )
 
 
@@ -64,12 +86,34 @@ def period(path: Path, otherwise: tuple[int, int] | None) -> tuple[int, int] | N
     return otherwise
 
 
+def ranked_years(path: Path | None, crash_years: tuple[int, int] | None) -> tuple[int, int] | None:
+    """The years for a map's ranked counts and estimates.
+
+    With a ranking, only the years it records: a ranking written before it recorded
+    them has unknown years, never the crash table's, which it need not share, and
+    which would turn its estimates into a made-up rate per ``PER`` years. Without a
+    ranking, the crash table's years.
+    """
+    return period(path, None) if path is not None else crash_years
+
+
+def scale(years: tuple[int, int] | None) -> float:
+    """What turns an estimate over ``years`` into one per ``PER`` years; 1 when the years
+    are not known, and the estimate is then shown over the years used."""
+    return PER / (years[1] - years[0] + 1) if years else 1.0
+
+
+def unit(years: tuple[int, int] | None) -> str:
+    """The period an estimate is shown over."""
+    return f"per {PER} years" if years else "over the years used"
+
+
 def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> dict[str, Any]:
-    """The city's intersections where the model's estimate is at least ``floor`` bike
-    crashes over ``years``, as [lat, lon, estimate, streets] for the risk circles; none
-    when the blend was used."""
+    """The city's intersections expected to have at least ``floor`` bike crashes per
+    ``PER`` years, as [lat, lon, expected, streets] for the risk circles; none when the
+    blend was used."""
     table = _in_city(pd.read_csv(path))
-    expected = pd.to_numeric(table.expected_bike_crashes, errors="coerce")
+    expected = pd.to_numeric(table.expected_bike_crashes, errors="coerce") * scale(years)
     keep = expected >= floor
     rows = zip(
         table.latitude[keep].astype(float).tolist(),
@@ -80,6 +124,7 @@ def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> 
     )
     return {
         "y": _period(years),
+        "u": unit(years),
         "c": [[round(la, 6), round(lo, 6), round(e, 2), n] for la, lo, e, n in rows],
     }
 
@@ -106,8 +151,8 @@ def _a(word: str) -> str:
 def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """What the model saw at a corner, in plain words.
 
-    The recorded counts and the model's estimate are both for ``years``.  A
-    corner ranked by the blend has no estimate, and none is given.
+    The recorded counts are for ``years``; the model's estimate is per ``PER`` years.
+    A corner ranked by the blend has no estimate, and none is given.
     """
     major, minor = str(row.major).lower(), str(row.minor).lower()
     if isinstance(row.minor, str) and minor != major:
@@ -121,7 +166,10 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     )
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
-        seen += f" Model estimate for the same years: about {expected:.1f} bike crashes."
+        seen += (
+            f" Expected at a corner like this: about {expected * scale(years):.1f}"
+            f" bike crashes {unit(years)}."
+        )
     return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row)}"
 
 
@@ -157,9 +205,10 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
         f"# Risky intersections: {city}",
         "",
         f"The {len(table)} intersections in {city} that the crash model ranks highest, from "
-        f"police-recorded injury crashes in {_period(years)} ({method}). A model estimate is "
-        "of the bike crashes recorded at the corner over those same years; it is not a count "
-        "per year or a forecast. A rank "
+        f"police-recorded injury crashes in {_period(years)} ({method}). The model scores "
+        f"each corner by the bike crashes expected {unit(years)} at a corner with its traffic, "
+        f"street design and crash history, at the rate of those years. {TESTED} It is a rate "
+        "for comparing corners, not a forecast of how many crashes will happen. A rank "
         "is a place worth a closer look, not a finding: deciding what is wrong at a corner, "
         "and what to change, is for an engineer who has looked at it.",
         "",
@@ -207,5 +256,5 @@ def write(
     if pdf:
         from bike_safety_ca.hospital import pdf as printer
 
-        written.append(printer.write("top_corners", text, {}, out))
+        written.append(printer.write("top_corners", text, {}, out, credit=FOOTER))
     return written
