@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -117,6 +118,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "style.css",
         "index.html",
         "credits/index.html",
+        "methods/index.html",
         "state/index.html",
         "state/hospital_profile_california.html",
         "state/hospital_profile_california.pdf",
@@ -136,7 +138,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 7
+    assert len(built) == 8  # the methods index too, linked from every page
     city = (out / "exampleton" / "index.html").read_text()
     assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
     assert "3 involving a cyclist 18 or under" in city
@@ -194,7 +196,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # Every page carries the site navigation; it is left off printouts.
     for page in (home, city, county):
         assert (
-            'Credits</a><a href="https://github.com/geoff-davis/bike-safety-ca">Source code' in page
+            'Methods</a><a href="https://github.com/geoff-davis/bike-safety-ca">Source code' in page
         )
     # Breadcrumbs: Home, then where the page sits, the last step unlinked.
     assert '<nav class="crumbs" aria-label="Breadcrumb"><b>Home</b></nav>' in home
@@ -285,6 +287,83 @@ def test_a_study_of_one_destination_links_only_its_map() -> None:
         "files": {"map": "map.html", "destinations": {"downtown": "downtown.html"}},
     }
     assert site.destination_maps(study) == []
+
+
+def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path) -> None:
+    gh = "https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods"
+    routes = {
+        **ROUTES,
+        "built": "2026-12-02",
+        "files": {
+            "map": "map.html",
+            "methods": {
+                "index": {"file": "methods/index.md", "title": "How the route maps are made"},
+                "risk": {"file": "methods/risk.md", "title": "Where routes meet risk"},
+            },
+        },
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "methods").mkdir()
+    (export / "methods" / "index.md").write_text(
+        f"# How the route maps are made\n\nSee [risk]({gh}/risk.md#points) and"
+        f" [setup]({gh}/adapting.md), and [again]({gh}/risk.md#points-2).\n"
+    )
+    (export / "methods" / "risk.md").write_text(
+        "# Where routes meet risk\n\n## Points\n\nPoints.\n\n## Watch, and why (2026)\n\n"
+        "## Points-1\n\n## Points\n\n## Points\n"
+    )
+    (tmp_path / "methods").mkdir()
+    (tmp_path / "methods" / "hospital.md").write_text("# How the hospital figures are made\n")
+    (tmp_path / "methods" / "crashes.md").write_text(
+        "# How the crash map is made\n\n1. Step one.\n\n<script>alert(1)</script>\n\n"
+        "| a | b |\n|---|---|\n| 1 | 2 |\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "methods" / "crashes.html").read_text()
+    assert (
+        '<h1 id="how-the-crash-map-is-made">How the crash map is made</h1>' in page
+        and "<table>" in page
+    )
+    assert "<script>alert" not in page and "&lt;script&gt;" in page
+    assert '<a href="index.html">Methods</a> › <b>How the crash map is made</b>' in page
+    # walkbike's pages: the overview at routes.html, links between them made local,
+    # a link to a page not shipped left on GitHub.
+    overview = (out / "methods" / "routes.html").read_text()
+    assert 'href="routes-risk.html#points-2"' in overview
+    assert 'href="routes-risk.html#points"' in overview and f'href="{gh}/adapting.md"' in overview
+    # M-1 (Codex, methods round 1): the anchor must exist on the page it points to.
+    # Headings get GitHub's ids, so a section link from GitHub lands here too.
+    risk = (out / "methods" / "routes-risk.html").read_text()
+    assert '<h2 id="points">Points</h2>' in risk
+    assert 'id="watch-and-why-2026"' in risk
+    # Repeats numbered as GitHub numbers them, skipping an id a heading already took.
+    ids = re.findall(r'<h2 id="([^"]+)">', risk)
+    assert ids == ["points", "watch-and-why-2026", "points-1", "points-2", "points-3"]
+    # Every rewritten link's target is on the page it points to.
+    for page_name, anchor in re.findall(r'href="(routes[\w-]*\.html)#([^"]+)"', overview):
+        assert f'id="{anchor}"' in (out / "methods" / page_name).read_text()
+    index = (out / "methods" / "index.html").read_text()
+    assert index.index("crashes.html") < index.index("routes.html") < index.index("routes-risk")
+    # Linked from the bar, the city page's sections that have a page, and the front page.
+    city = (out / "exampleton" / "index.html").read_text()
+    assert 'href="../methods/index.html">Methods</a>' in city
+    assert '<a href="../methods/crashes.html">How the crash map is made</a>' in city
+    assert '<a href="../methods/routes.html">How the route maps are made</a>' in city
+    # The injury pages link their method page; the link is left off printouts.
+    county = (out / "county" / "example" / "index.html").read_text()
+    assert '<a href="../../methods/hospital.html">How these figures are made</a>' in county
+    assert ".site-nav,.site-nav-how{display:none}" in county
+    assert 'href="../methods/hospital.html"' in (out / "state" / "index.html").read_text()
+    assert 'href="methods/index.html">How it is all made' in (out / "index.html").read_text()
+
+
+def test_a_method_page_outside_the_export_is_refused(tmp_path: Path) -> None:
+    routes = {**ROUTES, "files": {"map": "map.html", "methods": {"x": {"file": "../x.md"}}}}
+    config = _outputs(tmp_path, routes)
+    with pytest.raises(ValueError, match="not a page in the export"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
 
 
 def test_a_map_page_without_one_body_tag_is_refused(tmp_path: Path) -> None:
