@@ -26,7 +26,11 @@ def _city(seed: int = 11, effect_spread: float = 0.8) -> dict:
     side = 30
     sites = pd.RangeIndex(side * side)
     streets = {site: {f"R{site // side}", f"C{site % side}"} for site in sites}
-    effect = {name: rng.normal(0, effect_spread) for names in streets.values() for name in names}
+    # One draw per street, in name order.  Walking the sites' sets of names instead
+    # would follow Python's string hashing, which differs from one process to the
+    # next, and so would make a different city in every test run.
+    names = sorted({name for pair in streets.values() for name in pair})
+    effect = {name: rng.normal(0, effect_spread) for name in names}
     major = pd.Series(np.where(sites % side % 5 == 0, "Arterial", "Local"), index=sites)
     minor = pd.Series("Local", index=sites)
     car = pd.Series(rng.poisson(np.where(major.eq("Arterial"), 6.0, 1.5)), index=sites)
