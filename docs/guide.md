@@ -837,6 +837,18 @@ stand for.
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.
 
+### The check on each crash map
+
+The build stops when a city's crash map and its summary count different
+cyclist crashes in the city. A map made without the city's own tables
+(`report map` with no `--processed` and `--crashes`) still names the city and
+still opens, but holds another area's crashes; this is how it is caught. The
+two counts may differ by ten crashes, or by a twentieth of the summary's count
+if that is more: the map also holds the few crashes recorded just outside the
+city's outline at an intersection inside it. A map with none of the city's
+crashes always stops the build. A count that is wrong by less than the
+allowance is not caught.
+
 ### Keeping it out of search results
 
 Until `site/cities.yaml` says `public: true`, the build adds a `_headers`
