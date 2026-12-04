@@ -856,6 +856,86 @@ development cities, whose later years had already been used to test the
 ranking, and the windows overlap, so some later years are counted more than
 once. It shows that an excess persists, not that it is hazard per rider.
 
+**The held-out test.** The tests above were followed by one written down
+before it was run, in `plans/unusual-validation.md` (committed with its code
+in 3f0ddf2, PR #107, and run once, on 4 December 2026). It used the 42
+final-test cities of section 2.1, not used to build the model or this rule
+(their later years had already been scored for the ranking, section 2.6): the
+model fitted on crashes to 2020, the rule applied, the bike crashes of 2021
+to 2024 scored. Corners are those inside each city's outline. Five cities
+(Corona, Culver City, Simi Valley, Tustin, West Sacramento) had fewer than 100
+bike crashes at intersections and were left out, as the plan says, leaving
+37 with 6,160 training and 3,790 later crashes. Figures are scaled as above
+and pooled as ratios of sums; intervals are the 5th and 95th percentiles over
+10,000 redraws of whole police agencies, as in section 1.
+
+| Corners chosen to 2020 | Corners | Recorded 2021–2024 | From the background | From the estimate |
+|---|---|---|---|---|
+| Listed: $y_i \ge 2$ and $q_i \ge 0.90$ | 200 | 84 | 27 | 86 |
+| $y_i = 1$ and $q_i \ge 0.90$ | 242 | 9 | 2 | 24 |
+| $y_i \ge 2$ and $q_i < 0.90$ | 812 | 524 | 410 | 507 |
+
+The criteria, fixed in the plan, and the results:
+
+| Criterion | Result (5th–95th percentile) | Verdict |
+|---|---|---|
+| A1: listed, recorded ÷ background, 5th percentile above 1.5 | 3.10 (2.48–3.76) | Pass |
+| A2: listed, recorded ÷ estimate, between 0.67 and 1.5 | 0.98 (0.78–1.18) | Pass |
+| A3: of cities with listed corners and a background of 2 or more later crashes there, at least two thirds above it; at least 5 such cities | 4 cities, all 4 above | Not scorable |
+| B1: repeated patterns beyond the city's mix, pooled difference and its 5th percentile above 0 | 0.216 (0.108–0.331) | Pass |
+| C1: serious injury or death only (codes 1 and 2), recorded ÷ background, 5th percentile above 1.0 | 1.78 (0.53–3.18) | Fail |
+
+- *A, persistence.* The listed corners recorded 3.1 times their background
+  and what the estimate gave. The plan counts an unscorable criterion as not
+  passed, so A did not formally pass: only 4 cities had a background of two
+  or more later crashes at their listed corners, against the 5 the plan
+  asked for. We read A as passed on A1 and A2, a reading decided after the
+  result was seen. Of the 30 cities with any listed corner, 19 recorded more
+  than the background there; in 26 of them the background was under two crashes.
+- *B, repeated patterns.* A usable crash has two parties, one a cyclist,
+  both directions of travel recorded and both movements among codes A to Q
+  (5,364 crashes to 2020, 3,261 after). Of the later usable crashes at
+  listed corners with a usable early crash, 28 of 68 (41%) repeated an early
+  pattern, against 13.3 (20%) when later patterns were shuffled 1,000 times
+  among the city's usable later crashes. At the other corners with two or
+  more crashes the difference was 0.069 (0.040–0.099): 95 of 460 against
+  63.2. As in San Francisco, the listed corners repeat their patterns more,
+  which a fault at the corner would produce and riders mostly going one way
+  would too.
+- *C, serious crashes.* 6 recorded against 3.4 from the background: too few
+  to pass the bar. The test does not show whether the list holds for serious
+  crashes alone.
+- *Corners with one crash* recorded 4.8 times their background (2.5–7.6) but
+  0.37 times the estimate (0.19–0.59), as in the development cities. The
+  other corners with two or more crashes recorded 1.28 times their
+  background (1.16–1.40) and 1.03 times the estimate (0.94–1.13).
+- *D, the model's own draws.* Drawing each listed corner's later count from
+  its posterior rate (gamma, then Poisson, 10,000 draws) gives a total with
+  median 85 (5th–95th percentile 70–102) against 84 recorded; drawing from
+  the prior gamma, the background before the corner's own crashes, then
+  Poisson gives a median of 27 (18–37). The share of listed corners recording more than their background
+  later was 25.5%, against 30.9% in the model's draws and 11.0% in the
+  background's: three quarters of the listed corners recorded no more than their background in four years, and the
+  excess comes from fewer corners than the model expects.
+
+Every corner grouped by $\hat\lambda_i/\mu_i$ to 2020, as in the table above:
+
+| $\hat\lambda_i/\mu_i$ | Recorded 2021–2024 | From the background | From the estimate |
+|---|---|---|---|
+| Below 0.8 | 458 | 532 | 409 |
+| 0.8 to 1.0 | 2,038 | 2,313 | 2,080 |
+| 1.0 to 1.25 | 712 | 606 | 660 |
+| 1.25 to 2 | 408 | 266 | 396 |
+| 2 to 4 | 131 | 59 | 154 |
+| Over 4 | 43 | 13 | 90 |
+
+Later crashes again follow the estimate rather than the background up to
+four times the background. Above that, the corners together recorded about
+half of what was estimated for them (43 against 90), a wider gap than in the
+development cities (408 against 597). These are pooled totals for the band;
+they do not show by how much any one corner's estimate is off. The listed
+corners together match the estimate.
+
 ## 6. Cities with less data: the fallback
 
 ### 6.1 When the code falls back
