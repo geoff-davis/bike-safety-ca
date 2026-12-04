@@ -1,23 +1,48 @@
 :root { --fg: #16222a; --muted: #566772; --line: #c3ced4; --accent: #0a6657; --soft: #eef4f2; }
 body { font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; color: var(--fg); margin: 0; }
 header, main, footer { max-width: 50rem; margin: 0 auto; padding: 0 1rem; }
-header { display: flex; justify-content: space-between; align-items: baseline;
+header { display: flex; justify-content: space-between; align-items: baseline; gap: .3rem 1.5rem;
          border-bottom: 3px solid var(--accent); padding-top: .8rem; padding-bottom: .5rem; }
 header .home { font-weight: 700; color: var(--fg); text-decoration: none; }
+/* The part of the site this page is in. */
+nav.site a[aria-current] { color: var(--fg); font-weight: 700; text-decoration: none; }
+/* A long page's sections, listed under its title; two columns where there is room. */
+nav.contents { border: 1px solid var(--line); border-radius: 4px; padding: .6rem 1rem; margin: 1rem 0; }
+nav.contents .label { margin: 0 0 .3rem; font-weight: 700; font-size: .9rem; }
+nav.contents ul { margin: 0; padding-left: 1.1rem; columns: 2 16rem; font-size: .95rem; }
+nav.contents li { margin: 0 0 .3rem; break-inside: avoid; }
+/* A picture that opens its own file keeps to the column, as one in a paragraph does. */
+a.enlarge > img { max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line);
+  border-radius: 4px; }
+/* At the foot of one part of a method: the overview, and the parts either side. */
+nav.steps { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; border-top: 1px solid var(--line);
+  margin-top: 2rem; padding-top: .8rem; }
 a { color: var(--accent); }
 h1 { font-size: 1.9rem; margin: 1.2rem 0 .2rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; }
 h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+h1, h2, h3 { line-height: 1.2; }
+/* Running text keeps to about 80 characters a line; tables and pictures use the column. */
+main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;
+  box-sizing: border-box; }
+/* A paragraph or a list that holds a picture (a guide's screenshot, a city's map) keeps
+   the column. The rule above is in :where(), which weighs nothing, so this one wins. */
+main :is(p, ul, ol):has(img) { max-width: none; }
+/* A file path or an address breaks where it must, so it cannot widen a phone's page. */
+code { overflow-wrap: anywhere; }
 /* A picture in a page written in Markdown (the guide, the method pages). */
-main p > img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+main p > img { max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; }
 .sub, .aside { color: var(--muted); font-size: .9rem; font-weight: 400; }
 .aside { margin-left: .6rem; }
 .glance { background: var(--soft); border-left: 4px solid var(--accent); padding: .8rem 1rem;
           margin: 1rem 0; }
-.map img { width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+.map img { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { border-bottom: 1px solid var(--line); padding: .35rem .5rem; text-align: left;
          vertical-align: top; }
+/* A table keeps its columns and their headings at every width. One too wide for the
+   screen scrolls sideways inside its own box, so the page itself never does. */
+.wide { overflow-x: auto; }
 th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .n { text-align: right; width: 3rem; }
 ul.cities { list-style: none; padding: 0; }
@@ -50,15 +75,15 @@ ol.corners { padding-left: 1.4rem; }
 section.study { border: 1px solid #d8dedb; border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
 details { margin: .4rem 0; }
 details > summary { cursor: pointer; font-weight: 600; }
-a:focus-visible, summary:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 @media (max-width: 640px) {
   nav.actions a { flex: 1 1 100%; text-align: center; }
-  table, tbody, tr, td, th { display: block; }
-  /* The row of headings only: a table from Markdown has it in a thead, and its
-     first row of figures is the first row of its tbody. */
-  thead, tbody:first-child > tr:first-child { display: none; }
-  td.n::before { content: "Rank "; }
+  /* The breadcrumb takes a line of its own, above the site's links. */
+  header { flex-wrap: wrap; }
+  nav.crumbs { flex: 1 1 100%; }
 }
+/* With room to spare the site's links stay on one line, however long the breadcrumb. */
+@media (min-width: 641px) { nav.site { flex: 0 0 auto; flex-wrap: nowrap; } }
 a.map.routes img { object-position: 38% 55%; }
 nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 a.badge { text-decoration: none; }
@@ -80,3 +105,10 @@ a.badge svg.ic { margin: 0; vertical-align: 0; }
 a.badge.only { padding: .25em .5em; margin: .2rem .3rem 0 0; }
 p.key svg.ic { margin-right: .25em; }
 a.badge:hover svg.ic { color: #fff; }
+/* Room for a finger on a phone: the links beside a city, and its pictures on a line of
+   their own. Last in the file, so the rules for a badge above do not undo it. */
+@media (max-width: 640px) {
+  a.badge, a.badge.only { font-size: .8rem; padding: .7em .75em; margin: .35rem .15rem 0 0; }
+  ul.cities li, ul.cities.many li { flex-wrap: wrap; }
+  ul.cities .maps { flex-basis: 100%; }
+}

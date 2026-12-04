@@ -2,13 +2,13 @@
 
 This site is for people who want walking and cycling to be safer where they live: advocates, Safe Routes to School volunteers, parents and city staff. It shows where cyclists have been hurt, which corners a crash model flags, and where walking and cycling routes meet traffic.
 
-It answers three questions:
+Pick what you came to do:
 
-- **What has happened here?** The crash map shows every recorded crash on a street or at a corner, and how each one happened.
-- **Where should we look first?** Two lists of corners for each city, and the route maps' lists of streets and crossings.
-- **How big is the problem?** The county's hospital figures.
-
-This page says what each kind of page shows, and how to get from a school or a street you care about to the places worth a closer look.
+- **[Check a street or intersection](#check-a-street-or-intersection):** what has happened there, crash by crash.
+- **[Look at routes to a school](#look-at-routes-to-a-school):** which streets the trips to a school share, and where they meet traffic.
+- **[Find intersections to investigate](#find-intersections-to-investigate):** the corners in a city worth a closer look.
+- **[Find bicycle injury figures](#find-bicycle-injury-figures):** how many people are hurt, from hospital records.
+- **[Taking it to a meeting](#taking-it-to-a-meeting):** prints, links and sources.
 
 The pictures are of a demo city. Its streets are real, but every crash, count and rank in them is made up.
 
@@ -27,23 +27,11 @@ Start from the [list of cities](../index.html). Each city has one page, with up 
 
 Not every city has every part. The route maps are drafts, and so far only some cities have them.
 
-## Start from a school
+## Check a street or intersection
 
-The route maps show which streets the trips to a school would share, and where those streets are hard to walk or cycle. The crash map then shows what has happened on them.
+**Start from:** a city's page, then **Crash map**.
 
-The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
-
-1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools".
-2. The map opens with **Trips** ticked: a thicker line is a street that more routes share. Choose walking or cycling with **Getting there by**. The boxes a map offers depend on that choice.
-3. Tick **Where routes meet risk**. It marks the streets and crossings to look at first, each with its reasons, such as "no marked crosswalk on the map" or "35 mph or faster". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
-4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
-5. Then open the city's crash map, choose **18 or under** and tick **school commute hours only**, and look at the same streets.
-
-The lines on a route map are potential trips: where trips would go if people took the routes that research says people prefer. They are not counts of people.
-
-## Start from a street or a corner
-
-The crash map is the record: what police wrote down, crash by crash. Start there, then see how the place compares with others.
+The crash map is the record: what police wrote down, crash by crash. It shows the police-reported injury crashes involving a cyclist that could be placed on the map; crashes with no usable location are left out. The latest year is only partly recorded, so it looks low. Start there, then see how the place compares with others.
 
 ![The crash map of the demo city, with a circle at each corner that has crashes](../images/how-to/crash-map.png)
 
@@ -57,7 +45,7 @@ The crash map is the record: what police wrote down, crash by crash. Start there
 
     Zoomed in, each crash is drawn with a line for each party, up to where they met: red for the cyclist, blue for a car or truck. In the picture, five of the six crashes look the same. A cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, five times, is something to show an engineer.
 
-2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side.
+2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known.
 3. Change **Show** from **recorded crashes** to **risky intersections** to see how the crash model rates the corners nearby.
 
     ![The crash map's controls, with the Show menu boxed](../images/how-to/show-controls.png)
@@ -76,11 +64,33 @@ The crash map is the record: what police wrote down, crash by crash. Start there
 
 4. If the city has route maps, open one and look at the same place under **Where routes meet risk**.
 
-## Start from a whole city
+**Takeaway:** the same kind of collision from the same direction, again and again, is what to show an engineer. A street with no crash on the map is not shown to be safe.
+
+## Look at routes to a school
+
+**Start from:** a city's page, under **Walking and cycling routes**. Not every city has route maps yet.
+
+The route maps show which streets the trips to a school would share, and where those streets are hard to walk or cycle. The crash map then shows what has happened on them.
+
+The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
+
+1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools".
+2. The map opens with **Trips** ticked: a thicker line is a street that more routes share. Choose walking or cycling with **Getting there by**. The boxes a map offers depend on that choice.
+3. Tick **Where routes meet risk**. It marks the streets and crossings to look at first, each with its reasons, such as "no marked crosswalk on the map" or "35 mph or faster". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
+4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
+5. Then open the city's crash map, choose **18 or under** and tick **school commute hours only**, and look at the same streets.
+
+The lines on a route map are potential trips: where trips would go if people took the routes that research says people prefer. They are not counts of people.
+
+**Takeaway:** the streets and crossings that many routes share and that rank as priorities are where a change helps the most children. The route maps' own guide goes through every layer.
+
+## Find intersections to investigate
+
+**Start from:** a city's page, under **Risky intersections**.
 
 A city's page has two lists of corners, and they answer different questions.
 
-- **Risky intersections** asks where the most bike crashes are expected. Busy corners lead it, because more people ride and drive through them.
+- **Risky intersections** asks where the most bike crashes are expected: the model's estimate, given as bike crashes per 10 years at a corner like this. Busy corners lead it, because more people ride and drive through them.
 - **Corners with unusually many crashes** asks where there are more crashes than a corner like it would usually have. A busy corner with five crashes may be ordinary. A quiet one with three is not.
 
 A corner on the second list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
@@ -94,7 +104,20 @@ In the picture, Miramar Avenue / North Mills Avenue is third on the second list:
 3. Read **Corners with unusually many crashes**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than a corner like them would usually have, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner. Where two or more of a corner's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those corners on the map. Click a corner for its record, then **See this corner's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.
 5. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them.
-6. Use the county's hospital figures to say how large the problem is. They count residents of the county, so they are not a total for one city.
+
+The city page's count of crashes and the crash map's can differ by a few: the map also shows crashes at corners on the city's edge.
+
+**Takeaway:** a high estimate says a corner sees many crashes; a high count against the usual says a corner sees more than its traffic explains. The second is often where a change does the most good.
+
+## Find bicycle injury figures
+
+**Start from:** a city's page, under **Bike injuries treated in hospital**, or the [California figures](../state/index.html).
+
+1. The county's page gives emergency visits and hospital admissions for bicycle injuries, year by year, and the rate per 100,000 residents.
+2. The figures are by **county of residence**: they count people by where they live, not where they were hurt. They are not a total for one city, and a visitor hurt in the county is counted in their home county.
+3. Compare the county with the state's figures on the California page.
+
+**Takeaway:** hospital figures show how many people are hurt, including in the falls and crashes that police reports miss. They measure something different from the crash map, so the two are never added together.
 
 ## What the site can and cannot tell you
 
