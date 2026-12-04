@@ -94,6 +94,13 @@ sources. "Which figures are current" lists them.
   state's move from SWITRS to CCRS, and changes in how departments report,
   move counts by more than safety does. A reporting check is run before any
   comparison of years or cities (section 7).
+- **Corners with unusually many crashes.** The ranking is led by busy
+  corners. A second list names the corners whose own record is well above
+  their background: two or more bike crashes and a chance of at least 90%
+  that the corner's rate is above it (section 11.10). On the development
+  cities such corners went on to record 2.8 times what their backgrounds
+  would give (section 5.6). The model is the same; this is a second reading
+  of its fit.
 - **What the evaluation does not show.** It covers one pair of periods,
   larger California cities and police-recorded injury crashes. The later
   years had already happened when the test was run; a ranking frozen now
@@ -727,6 +734,91 @@ the 54 windows (21 cities) where both came from a fitted model, it loses
 0.011 and 0.010, and is worse in 53 and 51 of them. Minor crashes help find
 where later serious ones happen, and the ranking keeps them.
 
+### 5.6 Corners with unusually many crashes
+
+The ranking orders corners by the estimate $\hat\lambda_i$, the background
+blended with the corner's own count, and the background dominates: the top
+of a city's list is its busy corners. A different question is which corners
+have more crashes than their background, whatever its size. Section 11.10
+defines the chance $q_i$ that a corner's rate is above its background, and
+the rule for listing a corner: $q_i \ge 0.90$ and $y_i \ge 2$.
+
+**The test.** For 23 development cities with a fitted model, and each of the
+three windows of section 4.1, the model was fitted on the early years and
+the rule applied. The bike crashes recorded later at the chosen corners were
+compared with two figures: the corners' share of the background times the
+area's later total, and the same with the estimates $\hat\lambda_i$. The
+scaling takes out the change in the level of crashes (section 4.5). Sums
+over cities and windows:
+
+| Corners chosen from the early years | Corner-periods | Recorded later | From the background | From the estimate |
+|---|---|---|---|---|
+| Listed: $y_i \ge 2$ and $q_i \ge 0.90$ | 1,661 | 1,167 | 418 | 1,118 |
+| $y_i = 1$ and $q_i \ge 0.90$ | 901 | 32 | 8 | 98 |
+| $y_i \ge 2$ and $q_i < 0.90$ | 5,519 | 4,016 | 3,304 | 4,020 |
+
+- The listed corners went on to record 2.8 times their background and 1.04
+  times the estimate. They were above their background in 22 of the 23
+  cities (Redwood City: none recorded against 0.4). In the 16 smaller
+  cities together the ratio was 3.2 (267 against 83).
+- Corners with one crash on record and a high chance recorded a third of
+  the estimate. They are quiet corners, where the fixed weight on a corner's
+  own count (section 12.2) gives one crash too much say. The rule therefore
+  asks for two.
+- Corners with two or more crashes that fail the rule recorded 1.2 times
+  their background, and what the estimate gave.
+
+**The order of the list.** The listed corners are ordered by the extra
+crashes expected, $\hat\lambda_i - \mu_i$. Taking the first ten listed
+corners of each city and window under four orders, the later crashes beyond
+the background were 373 by extra crashes (538 recorded against 165), 364 by
+the recorded count, 277 by the chance $q_i$ and 156 by the ratio
+$\hat\lambda_i/\mu_i$. The chance and the ratio put quiet corners first.
+So the chance decides whether a corner is listed, and the extra crashes
+decide its place.
+
+**Is the estimate right about a corner's excess?** Grouping every corner by
+$\hat\lambda_i/\mu_i$ in the early years, later crashes followed the
+estimate and not the background:
+
+| $\hat\lambda_i/\mu_i$ | Recorded later | From the background | From the estimate |
+|---|---|---|---|
+| Below 0.8 | 2,973 | 4,151 | 2,755 |
+| 0.8 to 1.0 | 7,406 | 8,686 | 7,521 |
+| 1.0 to 1.25 | 3,053 | 2,689 | 2,976 |
+| 1.25 to 2 | 2,953 | 1,896 | 2,857 |
+| 2 to 4 | 1,236 | 510 | 1,323 |
+| Over 4 | 408 | 97 | 597 |
+
+The last row is the quiet corners with one or two crashes again.
+
+**Riders or the corner?** An excess over the background can come from the
+corner or from more riders than its streets' records imply; no exposure is
+measured (section 8). Two checks bear on it.
+
+- *Modelled school bike trips*, joined to the corners of Los Altos, Mountain
+  View and Palo Alto (3,123 corners, 869 bike crashes). Corners in the top
+  tenth by school trips recorded 1.6 times their background (215 against
+  134), the lower half 0.82 times; for cyclists 18 or under the two figures
+  were 1.97 and 0.49. But with the trips added to the background as a
+  further term, 35 of the 38 listed corners stayed listed, and the spread
+  $\alpha$ fell by 3%. This agrees with section 12.7: the term does not earn
+  a place in the model.
+- *Repeated collision patterns.* A pattern is the cyclist's movement and
+  the other party's, relative to each other, as on the crash map. In San
+  Francisco 10.4% of the pairs of crashes at a listed corner shared a
+  pattern, against 6.3% at other corners with two or more crashes and 3.8%
+  when patterns were shuffled among the city's corner crashes; the gap held
+  at every size of corner. In the three smaller cities the figures were
+  12.1%, 10.5% and 6.5%, too close to separate on 19 matching pairs. A
+  repeated pattern is what a fault at a corner would produce, though riders
+  mostly going one way would produce it too.
+
+**Limits of this test.** It was not written down in advance. The cities are
+development cities, whose later years had already been used to test the
+ranking, and the windows overlap, so some later years are counted more than
+once. It shows that an excess persists, not that it is hazard per rider.
+
 ## 6. Cities with less data: the fallback
 
 ### 6.1 When the code falls back
@@ -1329,6 +1421,10 @@ street is under-ranked. This has not been examined.
   slightly worse on average, and in San Francisco, Long Beach and San Diego
   the counts fit clearly worse, so expected counts at their busiest corners
   should be read with more caution than the ranks.
+- **An excess is not a hazard.** A corner listed as having unusually many
+  crashes has more than its background. Whether that is the corner or its
+  riders the records cannot say, and the test of the list was not written
+  down in advance (section 5.6).
 - **Figures not rerun.** Section 12 and parts of sections 4 and 5 rest on
   one-off runs from before the fixes of 15 to 21 November 2026 (section 9).
 
@@ -1356,6 +1452,7 @@ everything else there predates that rule:
 | 12.2 | Spread power 1 against the fitted power, all cities | `python -m bike_safety_ca.checks.candidates --configs config --out <folder>` |
 | 4.3 | Los Altos rank scores, fitted with its neighbours, by window, top 25/50/100 | `python -m bike_safety_ca.checks.holdout --config config/los_altos.yaml --out <file>` |
 | 5.1, 5.5, 6.3, 6.4, 7.3 (level steps) | City table, severity sensitivity, pooled table, child table, level-step counts and table | `python -m bike_safety_ca.checks.cities --configs config --pool 'pool_*' los_altos --out <folder>` (about six minutes) |
+| 5.6 (first table) | Listed corners followed into later years, 23 cities, at revision `dd11464` | `python -m bike_safety_ca.checks.unusual --config config/<city>.yaml`, per city, summed |
 | 5.4 (companion table) | Simulated against real rank scores, nine cities | `python -m bike_safety_ca.checks.attainable --config config/<city>.yaml`, per city |
 | 7.3, 7.4 (yearly flags) | Falls and rises, counts of marks | `python -m bike_safety_ca.checks.reporting --config config/<city>.yaml`, per city |
 
@@ -1368,6 +1465,11 @@ repository's own functions and prints totals only):
   `fit_street_model` and `forecast` on the hold-out's inputs for the study
   area.
 - 5.2, 5.3: `rank_intersections` and `rank_score` per city and window.
+- 5.6 (the order of the list, the table by $\hat\lambda_i/\mu_i$, school
+  trips and repeated patterns): `rank_intersections` and
+  `chance_above` per city and window; the school trips from the
+  walkbike-routes studies of 2 December 2026; the patterns from
+  `report.movement.crash_rows`.
 - 7.2, 7.3 (severity shares), 7.5 (point sources): tables of the merged
   crash files and `reporting.report_format`, all 28 cities pooled.
 - 7.5 (share at an intersection): `build_junctions` and `assign_crashes` per
@@ -1660,6 +1762,48 @@ power widens it again; it is not an estimate of how crashes grow with bike
 traffic. The car power, about a third, is not the $a$ of a traffic model
 either: the two powers describe how the two crash records predict bike
 crashes together (appendix A.6).
+
+### 11.10 The chance of being above the background
+
+Given its count, a corner's rate has a gamma distribution (appendix A.2):
+
+$$
+\lambda_i \mid y_i \sim \text{Gamma}\left(\text{shape } s_i + y_i,\;
+\text{rate } \frac{s_i}{\mu_i} + 1\right),
+$$
+
+whose mean is the estimate $\hat\lambda_i$ of section 11.6. The chance that
+the corner's rate is above its background is the share of that distribution
+above $\mu_i$:
+
+$$
+q_i = P(\lambda_i > \mu_i \mid y_i).
+$$
+
+With $p = 1$ the shape is $\mu_i/\alpha + y_i$ and the rate
+$(1 + \alpha)/\alpha$. A corner with no crash on record has $q_i$ below one
+half. For a background of 0.5 and $u = 0.4$ ($\alpha = 2/3$), two crashes
+on record give $q_i = 0.83$ and three give $q_i = 0.95$.
+
+A corner has **unusually many crashes** when $q_i \ge 0.90$ and
+$y_i \ge 2$ (`crash_history.unusual`). Such corners are listed in order of
+the extra crashes expected,
+
+$$
+\hat\lambda_i - \mu_i = u\,(y_i - \mu_i) \quad (p = 1),
+$$
+
+which is the excess expected crash frequency used to screen sites in road
+safety (Hauer 1997; Highway Safety Manual), and with $p = 1$ the same
+order as the recorded count less the background. In the example, three crashes give
+$0.4 \times 2.5 = 1.0$ extra crash. Section 5.6 gives the test of the rule
+and the reason for the order.
+
+Like the estimate, $q_i$ is a plug-in figure: $\mu_i$ and $\alpha$ are
+treated as known (assumption 11), so it is somewhat too sure, most of all at
+quiet corners. The ranking file gives $\mu_i$ as `background_bike_crashes`
+and $q_i$ as `chance_above_background`; both are empty for the hand-built
+blend, which has no background.
 
 ## 12. Why each choice was made
 

@@ -106,7 +106,7 @@ The ranking puts first the corners where the most bike crashes are expected, and
 - **One crash is not enough.** Quiet corners with a single crash often have a high chance, but they went on to record a third of what the model estimated. That is why the list asks for two.
 - **The rule separates corners.** Corners with two or more crashes that the rule leaves out went on to record 1.2 times their background.
 
-This was not a test written down in advance. The cities are development cities, their later years had already been used to test the ranking, and the three windows overlap, so the sums count some years more than once.
+The full account is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-corners-with-unusually-many-crashes). This was not a test written down in advance. The cities are development cities, their later years had already been used to test the ranking, and the three windows overlap, so the sums count some years more than once.
 
 **What the list cannot say.** A corner can have more crashes than its background because something about it leads to crashes, or because more people ride through it than its streets' records suggest. The records cannot tell the two apart. Two further checks bear on it:
 
