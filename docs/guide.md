@@ -606,7 +606,11 @@ other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
-such as a cyclist going straight and a car turning right the same way. Patterns
+such as a cyclist going straight and a car turning right the same way. On a
+screen narrower than 760 pixels, such as a phone's, the panel is under the map
+and the page scrolls as a whole: the controls, the map, then the panel at its
+full length; a row that leads to a place on the map brings the map back into
+view. Patterns
 are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
