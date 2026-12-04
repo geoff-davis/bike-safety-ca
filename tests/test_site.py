@@ -1214,3 +1214,20 @@ def test_two_destinations_published_under_one_name_stop_the_build(ids: tuple[str
     }
     with pytest.raises(ValueError, match="would both be published as"):
         site.destination_maps(study)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "noun"),
+    [
+        (["school", "school"], "schools"),
+        (["station", "station"], "stations"),
+        (["station", "school"], "destinations"),
+        (["library", "library"], "destinations"),
+        ([None, None], "destinations"),
+    ],
+)
+def test_a_study_s_links_name_its_destinations_by_their_kind(
+    kinds: list[str | None], noun: str
+) -> None:
+    study = {**ROUTES, "destinations": [{"id": f"d{i}", "kind": k} for i, k in enumerate(kinds)]}
+    assert site._noun(study) == noun
