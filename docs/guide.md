@@ -839,7 +839,7 @@ uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site
 `make site` runs the same command.
 
 It writes a home page (cities by county), a page per city (crash counts,
-the crash map with a screenshot, the model's top five corners, routes from
+the crash map with a picture of it, the model's top five corners, routes from
 walkbike-routes where an export exists, links to the hospital pages, the
 PDFs), a page per county with a hospital report, a state page and a credits
 page. Files are copied by name only (a city's crash map and PDFs, the
@@ -877,8 +877,10 @@ its line: the crash map, then the map of its first walking and cycling routes
 study, each a link to that part of the city's page. The build photographs
 each map with everything else on its page hidden (`small_map` in
 `site/build.py`) and saves it as `crash-map-small.webp` or `map-small.webp`,
-144 by 108 pixels and a few kilobytes. With no browser installed, or with
-`--no-thumbnails`, the home page has the links alone.
+144 by 108 pixels and a few kilobytes. The pictures on a city's page are made
+the same way, 900 by 600 pixels (`crash-map.webp`, and `map.webp` for each
+routes study): the map alone, as it opens, in tens of kilobytes. With no
+browser installed, or with `--no-thumbnails`, the pages have the links alone.
 
 A county with more than six cities (`MANY_CITIES`) lists them in two columns:
 each link is its picture alone, the line of crash counts is left out, the map
