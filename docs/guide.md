@@ -478,6 +478,8 @@ rank first.
 | `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
 | `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site among the corners with unusually many crashes. Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
+| `unusual` | Whether the site lists it among the corners with unusually many crashes: two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
+| `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
 | `fallback_reason` | Why the blend was used; empty for the model |
