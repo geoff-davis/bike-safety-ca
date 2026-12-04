@@ -122,3 +122,39 @@ Loop `reading-pages-1`. Verdict for round 2 **Accepted**.
 - **RP-5 resolved.** Unbroken text, ordinary prose and text containing HTML entities all stay within the 160-character limit, including the ellipsis when present.
 
 I also checked the routes-method breadcrumb and previous, next and overview links with synthetic inputs.
+
+## Second loop: the merge with main
+
+- Loop ID and round: `reading-pages-merge-1`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p1`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Sent (UTC): `2026-12-04T20:28:46Z`; expires 60 minutes later
+- Snapshot: `/tmp/bsc-review/reading-pages-merge-r1/`; `staged.diff` is the staged
+  tree against `origin/main` (`b123122`), that is, this branch's change as it will
+  land.
+
+## Handoff, merge loop, round 1
+
+- Tier: Small
+- What this is: `main` gained #92, #93, #94 and #96 since this branch was accepted,
+  and the branch must be up to date to merge. Bringing `main` in gave one conflict,
+  in `src/bike_safety_ca/site/build.py` just above `shell`: this branch added
+  `_described` and a new signature and docstring for `shell` where #94 added
+  `_foot`. Both are kept: `_described`, then `_foot`, then this branch's `shell`,
+  whose footer line is #94's (`_foot(site, up)`). Everything else merged without
+  conflict.
+- To check: nothing of either side is lost or doubled. In particular #94's
+  `report_page` calls `_links(up, ...)`, whose signature this branch extended with
+  defaults, and builds its own title; this branch's `shell` serves every other page.
+- Verification: `make check` on the merged tree: lint clean, mypy clean, 830
+  passed. The real site built from it: titles, contents lists, the current-part
+  mark and the footer read from six pages (home, a city, a hospital report, the
+  guide, a method page, the credits); 394 internal links and anchors, none broken.
+
+## Review, merge loop, round 1 of 3
+
+Loop `reading-pages-merge-1`. Verdict for round 1 **Accepted**.
+
+The merge retains `_described`, the extended `shell` and main’s shared `_foot`. I rendered a synthetic guide and hospital report and verified one footer in each, with the correct relative Sources and credits link and the contact link. The guide also retains its description, contents links and current navigation mark. The hospital and copied-map headers still use `_links` with its default arguments and render their guide links without a current navigation mark. The report keeps its own title and PDF link.
+
+In Chrome a synthetic guide with a linked screenshot, a long code value and a wide table fit the viewport at 320, 390 and 1280px. At phone widths the screenshot stayed in the column and the table scrolled within its box.
