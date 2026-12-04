@@ -888,6 +888,21 @@ walkbike-routes' `docs/using-the-maps.md`; the two are written the same way
 (the idea first, then a picture, then the steps and what the picture shows;
 every control in bold), and a change of style in one needs the other.
 
+When a routes export ships that guide (`files.guide` in its `site.json`),
+the build publishes it from the newest such export as `how-to/maps.html`,
+under the site's own guide, with its pictures beside it at the addresses it
+names (`how-to/images/guide/...`). The city page's routes section links it.
+Wherever walkbike-routes links its methods pages or this guide on GitHub (in
+its methods pages, in its guide, in `site/how-to.md`, and in each copied
+map's "How to use this map" and method links, `docs` in the map's data
+block) the link goes to the site's copy instead, when the site has one.
+Each map's Destination menu (`pages` in its data block) is pointed at the
+names the site gives the study's maps; a menu entry for a map the site lacks
+stops the build, as do two destinations whose ids would publish under one
+file name. A map that keeps its crash layers (`crash_layers` in
+`site.json`) is copied as exported; their credits are among the study's
+credits on the credits page.
+
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.

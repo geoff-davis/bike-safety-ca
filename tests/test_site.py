@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -976,3 +977,173 @@ def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> N
     guide.write_text("# Guide\n\n![Another](../images/how-to/missing.png)\n")
     with pytest.raises(ValueError, match="missing.png"):
         site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+WB = "https://github.com/geoff-davis/walkbike-routes/blob/main/docs"
+
+
+def _route_map(data: dict[str, object]) -> str:
+    """A route map page as walkbike-routes writes it: the bar's slot, then the data block."""
+    return (
+        f'<html><body>{site.SLOT}<script id="map-data">\nconst D={json.dumps(data)};'
+        'const CREDITS=["Streets: OpenStreetMap"];const CREDIT_LINE="OSM";\n</script>'
+        '<script id="map-code">show(D)</script></body></html>'
+    )
+
+
+def _map_data(page: Path) -> dict[str, Any]:
+    text = page.read_text()
+    start = text.index("const D=") + len("const D=")
+    data, _ = json.JSONDecoder().raw_decode(text, start)
+    return data
+
+
+def _guide_study(tmp_path: Path) -> Path:
+    """An export with the guide, a method page and two destinations with their own maps."""
+    routes = {
+        **ROUTES,
+        "built": "2026-12-03",
+        "destinations": [
+            {"id": "Elm_School", "name": "Elm Elementary", "kind": "school"},
+            {"id": "map", "name": "Map Middle", "kind": "school"},
+        ],
+        "files": {
+            "map": "map.html",
+            "destinations": {"Elm_School": "Elm_School.html", "map": "destination.map.html"},
+            "methods": {"risk": {"file": "methods/risk.md", "title": "Where routes meet risk"}},
+            "guide": {
+                "file": "using-the-maps.md",
+                "title": "How to use the route maps",
+                "images": ["images/guide/barriers.png"],
+            },
+        },
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "methods").mkdir()
+    (export / "methods" / "risk.md").write_text("# Where routes meet risk\n\n## Points\n")
+    (export / "images" / "guide").mkdir(parents=True)
+    (export / "images" / "guide" / "barriers.png").write_bytes(b"a picture")
+    (export / "using-the-maps.md").write_text(
+        "# How to use the route maps\n\n![The barrier list](images/guide/barriers.png)\n\n"
+        f"See [points]({WB}/methods/risk.md#points) and [setup]({WB}/adapting.md).\n"
+    )
+    menu = [
+        {"name": "All schools", "href": "map.html"},
+        {"name": "Elm Elementary", "href": "Elm_School.html"},
+        {"name": "Map Middle", "href": "destination.map.html"},
+    ]
+    docs = {
+        "guide": f"{WB}/using-the-maps.md",
+        "risk": f"{WB}/methods/risk.md#points",
+        "forecast": "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/x.md",
+    }
+    for name, current in (
+        ("map.html", "map.html"),
+        ("Elm_School.html", "Elm_School.html"),
+        ("destination.map.html", "destination.map.html"),
+    ):
+        pages = [{**m, "href": None if m["href"] == current else m["href"]} for m in menu]
+        note = "Ends </script> here" if name == "map.html" else "plain"
+        (export / name).write_text(_route_map({"docs": docs, "pages": pages, "note": note}))
+    return config
+
+
+def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> None:
+    config = _guide_study(tmp_path)
+    (tmp_path / "how-to.md").write_text(
+        f"# Finding your way\n\nThe maps have [their own guide]({WB}/using-the-maps.md).\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # The guide: rendered under the site's own, its picture beside it at the address
+    # it names, its link to a shipped method page made local, others left on GitHub.
+    guide = (out / "how-to" / "maps.html").read_text()
+    assert "<b>How to use the route maps</b>" in guide
+    assert '<a href="index.html">Finding your way</a> › ' in guide
+    assert 'src="images/guide/barriers.png"' in guide
+    assert (out / "how-to" / "images" / "guide" / "barriers.png").read_bytes() == b"a picture"
+    assert 'href="../methods/routes-risk.html#points"' in guide
+    assert f'href="{WB}/adapting.md"' in guide
+    # The site's own guide and the city page link it.
+    assert 'href="maps.html">their own guide' in (out / "how-to" / "index.html").read_text()
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<a href="../how-to/maps.html">How to use the route maps</a>' in city
+    # Each map's links: the guide and method pages at the site's copies, from the map's
+    # folder; a link to something the site lacks left as it is.
+    folder = out / "exampleton" / "routes-exampleton-schools"
+    joint = _map_data(folder / "map.html")
+    assert joint["docs"] == {
+        "guide": "../../how-to/maps.html",
+        "risk": "../../methods/routes-risk.html#points",
+        "forecast": "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/x.md",
+    }
+    # The Destination menu opens the names the site gives the maps; an id that would
+    # take the joint map's name gets its own.
+    assert [p["href"] for p in joint["pages"]] == [
+        None,
+        "elm-school.html",
+        "destination-map.html",
+    ]
+    elm = _map_data(folder / "elm-school.html")
+    assert [p["href"] for p in elm["pages"]] == [
+        "map.html",
+        None,
+        "destination-map.html",
+    ]
+    assert (folder / "destination-map.html").is_file()
+    # Written back so that no string can end the script block; the bar is untouched.
+    text = (folder / "map.html").read_text()
+    assert "Ends <\\/script> here" in text and text.count("</script>") == 2
+    assert text.count('<div id="site-bar"><style>') == 1
+
+
+def test_a_destination_menu_link_the_site_lacks_stops_the_build(tmp_path: Path) -> None:
+    config = _guide_study(tmp_path)
+    page = tmp_path / "routes" / "exampleton" / "site" / "map.html"
+    page.write_text(_route_map({"pages": [{"name": "Gone", "href": "gone.html"}]}))
+    with pytest.raises(ValueError, match="gone.html"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+@pytest.mark.parametrize("change", [{"file": "../using-the-maps.md"}, {"images": ["/etc/x.png"]}])
+def test_a_guide_outside_the_export_is_refused(tmp_path: Path, change: dict[str, object]) -> None:
+    config = _guide_study(tmp_path)
+    folder = tmp_path / "routes" / "exampleton" / "site"
+    study = json.loads((folder / "site.json").read_text())
+    study["files"]["guide"].update(change)
+    (folder / "site.json").write_text(json.dumps(study))
+    with pytest.raises(ValueError, match="not a page in the export"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_a_map_with_crash_layers_is_published_with_their_credits(tmp_path: Path) -> None:
+    credit = "Recorded crashes: bike crashes in police reports (California SWITRS)"
+    routes = {
+        **ROUTES,
+        "crash_layers": ["forecast", "recorded"],
+        "credits": ["Exampleton Public Works, sidewalks", credit],
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "map.html").write_text(_route_map({"crashes": [[37.0, -122.0, 2024]]}))
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    published = out / "exampleton" / "routes-exampleton-schools" / "map.html"
+    assert _map_data(published) == {"crashes": [[37.0, -122.0, 2024]]}
+    assert f"<li>{credit}</li>" in (out / "credits" / "index.html").read_text()
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [("map", "destination-map"), ("index", "destination-index"), ("Elm_School", "elm-school")],
+)
+def test_two_destinations_published_under_one_name_stop_the_build(ids: tuple[str, str]) -> None:
+    """RG-1 (Codex, route-guide round 1): one map must never be copied over another."""
+    study = {
+        **ROUTES,
+        "destinations": [{"id": i, "name": i.upper(), "kind": "school"} for i in ids],
+        "files": {"map": "map.html", "destinations": {i: f"{i}.html" for i in ids}},
+    }
+    with pytest.raises(ValueError, match="would both be published as"):
+        site.destination_maps(study)

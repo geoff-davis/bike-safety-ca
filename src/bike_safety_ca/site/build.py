@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -563,6 +564,11 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
     parts.append(
         f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
         + _how(site, "routes", "How the route maps are made", "../")
+        + (
+            f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
+            if route_guide(site)
+            else ""
+        )
     )
     if studies:
         for study in studies:
@@ -896,11 +902,17 @@ def _heading(text: str, otherwise: str) -> str:
     return found.group(1).strip() if found else otherwise
 
 
-# walkbike-routes links its method pages to each other on GitHub; on the site they
-# go to the copies here.
+# walkbike-routes links its method pages and its guide to using the maps on GitHub;
+# on the site they go to the copies here.
 ROUTES_DOC = re.compile(
     r"https://github\.com/geoff-davis/walkbike-routes/blob/[^/]+/docs/methods/([\w-]+)\.md"
 )
+ROUTES_GUIDE = re.compile(
+    r"https://github\.com/geoff-davis/walkbike-routes/blob/[^/]+/docs/using-the-maps\.md"
+)
+# Where the site publishes walkbike-routes' guide to using the maps; its pictures sit
+# beside it at the addresses the guide names (``images/guide/...``).
+MAPS_GUIDE = "how-to/maps.html"
 
 
 def _routes_page(stem: str) -> str:
@@ -918,16 +930,58 @@ def route_methods(site: Site) -> list[tuple[str, str, Path]]:
     newest = max(studies, key=lambda s: str(s.get("built", "")))
     found = []
     for key, item in newest["files"]["methods"].items():
-        source = Path(str(item["file"]))
-        if source.is_absolute() or ".." in source.parts or source.suffix != ".md":
-            raise ValueError(
-                f"{newest['_folder']}/site.json: method page {key!r} is not a page in the export"
-            )
+        source = _export_file(newest, str(item["file"]), f"method page {key!r}", {".md"})
         found.append(
             (_routes_page(source.stem), str(item.get("title") or key), newest["_folder"] / source)
         )
     # The overview first.
     return sorted(found, key=lambda f: f[0] != "routes.html")
+
+
+def _export_file(study: dict[str, Any], name: str, what: str, kinds: Collection[str]) -> Path:
+    """A file an export names, refused unless it is inside the export and of a kind
+    the site publishes."""
+    source = Path(name)
+    if source.is_absolute() or ".." in source.parts or source.suffix.lower() not in kinds:
+        raise ValueError(f"{study['_folder']}/site.json: {what} is not a page in the export")
+    return source
+
+
+def route_guide(site: Site) -> tuple[str, Path, list[Path]] | None:
+    """walkbike-routes' guide to using the maps, from the newest export that has it:
+    (title, Markdown file, its pictures, relative to the export)."""
+    studies = [s for c in site.cities for s in route_studies(c) if s.get("files", {}).get("guide")]
+    if not studies:
+        return None
+    newest = max(studies, key=lambda s: str(s.get("built", "")))
+    item = newest["files"]["guide"]
+    source = _export_file(newest, str(item["file"]), "the guide", {".md"})
+    images = [
+        _export_file(newest, str(i), f"the guide's picture {i!r}", PICTURES)
+        for i in item.get("images", [])
+    ]
+    title = str(item.get("title") or "How to use the route maps")
+    return title, newest["_folder"] / source, [newest["_folder"] / i for i in images]
+
+
+def localise(site: Site, text: str, here: str) -> str:
+    """Point walkbike-routes' links to its method pages and its guide at the site's
+    copies, when the site has them, written from the folder ``here`` (relative to the
+    site's root); links to anything else stay on GitHub."""
+    local = {Path(str(f)).stem for _, _, f in route_methods(site)}
+
+    def page(target: str) -> str:
+        return posixpath.relpath(target, here or ".")
+
+    text = ROUTES_DOC.sub(
+        lambda m: (
+            page(f"methods/{_routes_page(m.group(1))}") if m.group(1) in local else m.group(0)
+        ),
+        text,
+    )
+    if route_guide(site):
+        text = ROUTES_GUIDE.sub(lambda m: page(MAPS_GUIDE), text)
+    return text
 
 
 def methods(site: Site) -> dict[str, tuple[str, str]]:
@@ -937,14 +991,11 @@ def methods(site: Site) -> dict[str, tuple[str, str]]:
         for source in sorted(site.methods.glob("*.md")):
             text = source.read_text()
             found[source.stem] = (_heading(text, source.stem), text)
-    pages = route_methods(site)
-    local = {Path(str(f)).stem for _, _, f in pages}
-    for page_name, title, source in pages:
-        text = ROUTES_DOC.sub(
-            lambda m: _routes_page(m.group(1)) if m.group(1) in local else m.group(0),
-            source.read_text(),
+    for page_name, title, source in route_methods(site):
+        found[page_name.removesuffix(".html")] = (
+            title,
+            localise(site, source.read_text(), "methods"),
         )
-        found[page_name.removesuffix(".html")] = (title, text)
     return found
 
 
@@ -988,9 +1039,27 @@ def method_page(site: Site, name: str) -> str:
 def guide_page(site: Site) -> str:
     """The guide to using the site, from ``site/how-to.md``."""
     assert site.guide is not None
-    text = site.guide.read_text()
+    text = localise(site, site.guide.read_text(), "how-to")
     title = _heading(text, "How to use this site")
     return shell(site, title, _render(text), depth=1, trail=[(title, None)])
+
+
+def maps_guide_page(site: Site) -> str:
+    """walkbike-routes' guide to using the route maps, under the site's own guide when
+    there is one."""
+    found = route_guide(site)
+    assert found is not None
+    title, source, _ = found
+    trail: list[tuple[str, str | None]] = [(title, None)]
+    if site.guide:
+        own = _heading(site.guide.read_text(), "How to use this site")
+        trail.insert(0, (own, "index.html"))
+    body = (
+        _render(localise(site, source.read_text(), "how-to"))
+        + '<p class="how">Written by the'
+        + f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
+    )
+    return shell(site, title, body, depth=1, trail=trail)
 
 
 def credits_page(site: Site) -> str:
@@ -1166,6 +1235,41 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool
     page.write_text(text)
 
 
+MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
+
+
+def retarget_map(site: Site, page: Path, here: str, names: Mapping[str, str]) -> None:
+    """Point a copied route map's own links at the site: its guide and method links
+    (``docs`` in its data block) at the site's copies, and its Destination menu
+    (``pages[].href``) at the names the site gives the study's maps. ``names`` is
+    the export's file name to the site's, for every map of the study published.
+
+    A map without a data block, written before it had one, is left as it is.
+    """
+    text = page.read_text()
+    found = MAP_DATA_BLOCK.search(text)
+    if found is None:
+        return
+    data, end = json.JSONDecoder().raw_decode(text, found.end())
+    if not isinstance(data, dict):
+        raise ValueError(f"{page}: the map's data block is not an object")
+    docs = data.get("docs")
+    if isinstance(docs, dict):
+        data["docs"] = {
+            k: localise(site, v, here) if isinstance(v, str) else v for k, v in docs.items()
+        }
+    for entry in data.get("pages") or []:
+        href = entry.get("href")
+        if href is None:  # the page itself
+            continue
+        if href not in names:
+            raise ValueError(f"{page}: its Destination menu opens {href!r}, which the site lacks")
+        entry["href"] = names[href]
+    # As in any script: "</" written so that no string in it can end the block.
+    block = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    page.write_text(text[: found.end()] + block + text[end:])
+
+
 def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     """Each destination's own map in a routes export: (name, file in the export, file on the site).
 
@@ -1176,15 +1280,28 @@ def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     files = study.get("files", {}).get("destinations") or {}
     if len(study.get("destinations", [])) < 2:
         return []
-    return [
-        (
-            str(d.get("name") or d["id"]),
-            Path(str(files[d["id"]])).name,
-            f"{_slug(str(d['id']))}.html",
-        )
+
+    def site_name(id_: str) -> str:
+        # Never the joint map's name or a folder's index page.
+        slug = _slug(id_)
+        return f"destination-{slug}.html" if slug in ("map", "index") else f"{slug}.html"
+
+    maps = [
+        (str(d.get("name") or d["id"]), Path(str(files[d["id"]])).name, site_name(str(d["id"])))
         for d in study.get("destinations", [])
         if d.get("id") in files
     ]
+    # Two ids that come to one name (Elm_School and elm-school, or map and
+    # destination-map) would have one map copied over the other.
+    taken: dict[str, str] = {}
+    for name, _, page_name in maps:
+        if page_name in taken:
+            raise ValueError(
+                f"{study.get('_folder', 'a routes export')}/site.json: {taken[page_name]!r} and"
+                f" {name!r} would both be published as {page_name}"
+            )
+        taken[page_name] = name
+    return maps
 
 
 def _noun(study: dict[str, Any]) -> str:
@@ -1350,6 +1467,10 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                     [home, (joint, "map.html"), (name, None)],
                     guide=bool(site.guide),
                 )
+            names = {Path(study["files"]["map"]).name: "map.html"}
+            names.update({source: page_name for _, source, page_name in maps})
+            for page_name in names.values():
+                retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
         page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
@@ -1380,6 +1501,12 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("credits/index.html", credits_page(site))
     if site.guide:
         page(GUIDE_PAGE, guide_page(site))
+    found_guide = route_guide(site)
+    if found_guide:
+        _, source, images = found_guide
+        page(MAPS_GUIDE, maps_guide_page(site))
+        for image in images:
+            _copy(image, out / posixpath.dirname(MAPS_GUIDE) / image.relative_to(source.parent))
     # Always written: every page's bar links it.
     page("methods/index.html", methods_index(site))
     for name in methods(site):
