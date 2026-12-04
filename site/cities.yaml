@@ -38,7 +38,7 @@ cities:
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
-      - ../walkbike-routes-reports/los_altos_schools_2026-12-03/site
+      - ../walkbike-routes-reports/los_altos_schools_2026-12-04b/site
       - ../walkbike-routes-reports/los_altos_downtown_2026-12-04/site
   - id: mountain-view
     name: Mountain View

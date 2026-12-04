@@ -31,6 +31,7 @@ import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -1662,6 +1663,69 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool
     page.write_text(text)
 
 
+class _Head(HTMLParser):
+    """A page's head, read as a browser reads it: where it ends (``end``, the place of
+    its ``</head>`` in the text, or ``None`` for a page with none) and whether it names
+    an icon (``icon``: a ``<link>`` whose ``rel`` has the word ``icon``, as in "icon" or
+    "shortcut icon").
+
+    A pattern over the text would take a ``</head>`` written in one of the head's
+    scripts for its end, and a link in a comment or a script, or the word in another
+    attribute or in a name such as ``stylesheet`` or ``apple-touch-icon``, for an icon.
+    """
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.end: int | None = None
+        self.icon = False
+        self._lines = [0]
+        for line in text.split("\n")[:-1]:
+            self._lines.append(self._lines[-1] + len(line) + 1)
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if (
+            self.end is None
+            and tag == "link"
+            and "icon" in (dict(attrs).get("rel") or "").lower().split()
+        ):
+            self.icon = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head" and self.end is None:
+            line, column = self.getpos()
+            self.end = self._lines[line - 1] + column
+
+
+# What makes a copied route map look and behave as part of the site. Its links take
+# the site's colour, where the page leaves them the browser's blue and purple; the
+# map's own buttons and tabs, which the page colours itself, keep theirs. A link the
+# page opens in a new tab stays in this one when it leads to a page of the site (the
+# guide, the methods), so that Back returns to the map; one that leaves the site still
+# opens its own tab. The page draws its links as it goes, so the tab is settled at
+# the click, not once on loading.
+MAP_DRESS = (
+    "<style>a,.leaflet-container .leaflet-control-attribution a,"
+    ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>"
+    '<script>document.addEventListener("click",function(e){'
+    'var a=e.target&&e.target.closest?e.target.closest("a[target=_blank]"):null;'
+    'if(a&&a.origin===location.origin)a.removeAttribute("target");},true);</script>'
+)
+
+
+def dress_map(page: Path, up: str) -> None:
+    """Make a copied route map look and behave as part of the site (``MAP_DRESS``), and
+    give it the site's icon if it names none. They go at the end of the page's head,
+    after its own styles; a page with no head is left as it is."""
+    text = page.read_text()
+    head = _Head(text)
+    if head.end is None:
+        return
+    icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+    page.write_text(text[: head.end] + icon + MAP_DRESS + text[head.end :])
+
+
 MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
 
 
@@ -1909,6 +1973,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             names.update({source: page_name for _, source, page_name in maps})
             for page_name in names.values():
                 retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
+                dress_map(folder / page_name, "../../")
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
         page(
