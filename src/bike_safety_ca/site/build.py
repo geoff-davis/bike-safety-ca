@@ -383,8 +383,8 @@ def _unusual(city: City) -> str:
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
     items = "".join(
-        f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
-        + e(pattern(number, str(row.streets)))
+        f"<li><b>{e(ranking.named(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        + e(pattern(number, ranking.named(row.streets)))
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
         for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1)
