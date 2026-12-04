@@ -87,6 +87,16 @@ def _in_city(table: pd.DataFrame) -> pd.DataFrame:
     return table.sort_values("rank")
 
 
+def named(streets: Any) -> str:
+    """A corner's streets as readers see them.
+
+    A corner of streets with no name on the map has none in the ranking, which a table
+    read back from the file holds as a missing value: "unnamed", as the crash map calls
+    an intersection without a name, and never "nan".
+    """
+    return str(streets) if pd.notna(streets) and str(streets).strip() else "unnamed"
+
+
 def unusual(path: Path) -> pd.DataFrame | None:
     """The city's corners with unusually many bike crashes, the most extra crashes first.
 
@@ -149,7 +159,7 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
             {
                 "c": place + 1,
                 "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
-                "n": str(row.streets),
+                "n": named(row.streets),
                 "lat": round(float(row.latitude), 6),
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
@@ -207,7 +217,7 @@ def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> 
         table.latitude[keep].astype(float).tolist(),
         table.longitude[keep].astype(float).tolist(),
         expected[keep].astype(float).tolist(),
-        table.streets[keep].astype(str).tolist(),
+        [named(streets) for streets in table.streets[keep]],
         strict=True,
     )
     return {
@@ -277,7 +287,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
         {
             "r": int(row["rank"]),
             "c": place + 1,
-            "n": str(row.streets),
+            "n": named(row.streets),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "w": why(row, years),
@@ -310,7 +320,7 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
-        lines.append(f"| {place} |{area} {html.escape(str(row.streets))} | {why(row, years)} |")
+        lines.append(f"| {place} |{area} {html.escape(named(row.streets))} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
         "which reaches beyond the city. "

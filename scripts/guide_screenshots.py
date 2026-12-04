@@ -74,9 +74,14 @@ const d=map.distance(l.getLatLng(),[%(lat)s,%(lon)s]);if(d<far){far=d;best=l;}}}
 if(best)best.openPopup();
 """
 # The crash map with only the map under its bars, for a close look at one corner.
+# A window this narrow gets the page's narrow layout, where the map is part of a screen
+# tall and the page scrolls: the map is given the rest of the window instead.
 CLOSE = (
     'document.querySelector("header").style.display="none";'
-    'document.getElementById("panel").style.display="none";map.invalidateSize();'
+    'document.getElementById("panel").style.display="none";'
+    'const m_=document.getElementById("map");'
+    # In the window's own unit: Chrome lays the page out again, taller, for the picture.
+    'm_.style.height="calc(100vh - "+m_.getBoundingClientRect().top+"px)";map.invalidateSize();'
 )
 # The crash map: a box round the "Show" menu.
 BOX = (
@@ -182,7 +187,8 @@ def main() -> None:
         shot(
             crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE
         )
-        shot(crash_map, "show-controls", (WIDE, BARS), "?view=risk", BOX)
+        # The controls as they are before the change: the two other views put the filters away.
+        shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
         shot(crash_map, "risk", (WIDE, 800), "?view=risk")
         # The corner's number in the list is its number on the map (``unOf`` in the page).
         opened = f"unOf.get({int(corner.name) + 1}).openPopup();"

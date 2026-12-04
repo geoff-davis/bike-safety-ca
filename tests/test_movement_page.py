@@ -48,14 +48,14 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.dataset.k=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","map"])T_.ids[id]=T_.el(id);
+for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","map","filters"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),
   querySelectorAll(){return [];},addEventListener(){}, // the tooltip script; hover is not run here
   getElementById(id){if(T_.ids[id])return T_.ids[id]; // anything else is inside the panel
     const p=T_.ids.panel;return p._h.includes('id="'+id+'"')?p.querySelector("#"+id):null;}};
 globalThis.getComputedStyle=()=>({getPropertyValue:n=>n}); // a colour is its variable's name
-globalThis.location={hash:""};globalThis.history={replaceState(){}};globalThis.innerHeight=900;globalThis.addEventListener=()=>{};
+globalThis.location={hash:""};globalThis.history={replaceState(){}};globalThis.innerHeight=900;globalThis.innerWidth=1200;globalThis.addEventListener=()=>{};
 T_.mark=(kind,at,o)=>({kind,at,o:o||{},bindPopup(f){this.popup=f;return this;},addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
 T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},
   setView(c,z){if(z!==undefined)this._z=z;return this;},
@@ -443,6 +443,30 @@ def test_the_risk_view_keeps_a_framing_given_in_the_address(hashed: bool) -> Non
         assert seen == {"opened": 1, "printed": True, "zoom": 11}
 
 
+@pytest.mark.parametrize(
+    ("width", "height", "is_open"),
+    [(1200, 900, True), (390, 900, False), (1200, 700, False)],
+    ids=["tall and wide", "narrow", "short"],
+)
+def test_the_key_starts_closed_where_it_would_cover_the_map(
+    width: int, height: int, is_open: bool
+) -> None:
+    # On a narrow screen (a phone held upright) the map is only as wide as the screen,
+    # and on a short one it is not tall: an open key would hide most of it.
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    size = f"globalThis.innerWidth={width};globalThis.innerHeight={height};"
+    scenario = "console.log(JSON.stringify(lg.getContainer().innerHTML))"
+    out = subprocess.run(
+        [NODE or "node", "-e", "\n".join([BROWSER, size, script, scenario])],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert json.loads(out.stdout).startswith("<details open>" if is_open else "<details>")
+
+
 def _unusual_page(asked: str = "") -> Any:
     """The page with two corners with unusually many crashes, read back once it has
     opened (``asked`` is the address's query) and again with that view chosen."""
@@ -482,18 +506,36 @@ def _unusual_page(asked: str = "") -> Any:
     script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
     setup = (
         f'location.search="{asked}";T_.map.options={{zoomSnap:1}};'
-        "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push(o.maxZoom||0);return this;};"
-        "T_.map.invalidateSize=function(){return this;};T_.map.closePopup=function(){};"
+        # The map is framed, and told to measure itself again, with the header as it then
+        # is; as in Leaflet, a map that finds its size changed says that it has moved.
+        "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push(o.maxZoom||0);"
+        "this.framed=[!T_.ids.filters.hidden,T_.sized.length];return this;};"
+        "T_.sized=[];T_.map.invalidateSize=function(){"
+        "T_.sized.push([!T_.ids.filters.hidden,T_.count()]);this.fire('moveend');return this;};"
+        "T_.map.closePopup=function(){};"
         "const g_=window.L.layerGroup;"
         "window.L.layerGroup=()=>Object.assign(g_(),{on:1,remove(){this.on=0;return this;},"
         "addTo(){this.on=1;return this;}});"
     )
     scenario = (
-        "const opened={view:T_.ids.view.value,fits:T_.map.fits.slice(),"
+        "const opened={view:T_.ids.view.value,fits:T_.map.fits.slice(),framed:T_.map.framed,"
         "menu:T_.ids.view.innerHTML,shown:!T_.ids.rkw.hidden};"
+        # The filters and the line beside them, in each view in turn; and what a print of
+        # a view says of the filters.
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        "const bar={};for(const v of ['crashes','risk','unusual','crashes']){T_.set('view',v);"
+        "(bar[v]=bar[v]||[]).push([!T_.ids.filters.hidden,T_.count(),filters(),T_.sized.at(-1)]);}"
         'T_.set("view","unusual");'
         "const circles=unLayer._items.map(c=>[c.at,c.o.radius,c.o.fillColor,T_.text(c.popup())]);"
-        "console.log(JSON.stringify({opened,panel:T_.panel(),key:T_.key(),circles,"
+        # A click on the first row of the list, with the map in sight and then scrolled
+        # away above the list, as it can be on a narrow screen.
+        "const rows=[];unLayer._items.forEach(c=>{c.getLatLng=()=>c.at;c.openPopup=()=>{};});"
+        "T_.ids.map.scrollIntoView=()=>{T_.ids.map.back=1;};"
+        "for(const top of [120,-300]){T_.ids.map.back=0;T_.ids.map.getBoundingClientRect=()=>({top});"
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        'target:{closest:q=>q==="tr[data-un]"?{dataset:{un:"1"}}:null}}));'
+        "rows.push([T_.ids.map.back,T_.map.getZoom()]);}"
+        "console.log(JSON.stringify({opened,panel:T_.panel(),key:T_.key(),circles,rows,bar,"
         "layers:[layer.on,rkLayer.on,unLayer.on],printed:refitOdd()}))"
     )
     out = subprocess.run(
@@ -538,6 +580,85 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert f"3 of its 3 cyclist crashes on this map: {HOOK}." in seen["panel"]
     assert "very likely more than chance" in seen["key"] and "not a finding" in seen["key"]
     assert not seen["printed"]
+    # A row of the list goes to its corner, close enough to see it.  On a narrow screen
+    # the list is under the map: if the map has been scrolled out of sight above, it is
+    # brought back, and otherwise the page stays where it is.
+    assert seen["rows"] == [[0, 16], [1, 16]]
+
+
+def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() -> None:
+    # The filters choose among the recorded crashes.  The risky intersections and the
+    # corners with unusually many crashes are the model's, and no filter changes them:
+    # a filter left in sight there would look as if it did.
+    bar = _unusual_page()["bar"]
+    (shown, count, printed, sized), again = bar["crashes"]
+    assert shown and count.startswith("5 cyclist crashes match the filters")
+    assert "cyclists of all ages" in printed and "city view, zoom" in printed
+    # Back on the recorded crashes they return, and the line counts crashes again.
+    assert again == [shown, count, printed, sized]
+    # The header is shorter without the filters and the map taller.  The map is told to
+    # measure itself once the header has its new form, before anything is drawn in it.
+    # (The stand-in map then says it has moved, as Leaflet does: were that to start a
+    # second drawing inside the first, this page would not have run to its end.)
+    assert sized == [shown, count]
+    note = " · the crash filters do not apply to this view"
+    for view, line in (
+        ("risk", "the model's top 1 corner listed"),
+        ("unusual", "2 corners with unusually many crashes"),
+    ):
+        [(shown, count, printed, sized)] = bar[view]
+        assert not shown and count == line + note and sized == [shown, count]
+        # A print of the view names no filter either: none had a part in it.
+        assert printed.startswith("zoom ") and "cyclists" not in printed
+        assert " · background: " in printed and " · printed " in printed
+
+
+def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> None:
+    left = "cyclist left turn; car or truck going straight"
+    rows = (
+        [_crash(si=7, pk=HOOK) for _ in range(3)]
+        + [_crash(si=7, pk=left), _crash(si=7, pk=ALONE), _crash(si=7, pk=ALONE)]
+        + [_crash(si=8, pk=HOOK), _crash(si=8, pk=left), _crash(si=None, pk=HOOK)]
+        + [_crash(si=9, pk=left), _crash(si=9, pk=HOOK), _crash(si=9, pk=left)]
+        + [_crash(si=9, pk=HOOK), _crash(si=5, pk=ALONE), _crash(si=5, pk=ALONE)]
+    )
+    # Three of the six at the first corner are right hooks; the two crashes of a cyclist
+    # alone count among the six but are nothing the corner's crashes share.
+    assert movement.shared(rows, 7) == [3, 6, HOOK]
+    # No two alike; two alike, but each a cyclist alone; no crash there at all.
+    assert movement.shared(rows, 8) is None and movement.shared(rows, 5) is None
+    assert movement.shared(rows, 4) is None
+    # A tie goes to the pattern first by name, whatever the order of the records.
+    assert movement.shared(rows, 9) == [2, 4, min(HOOK, left)]
+    assert movement.shared(list(reversed(rows)), 9) == [2, 4, min(HOOK, left)]
+    # A corner whose intersection is not known is not given the crashes away from one.
+    assert movement.shared(rows, None) is None
+
+    # The page holds it with each corner, for the pop-up, the list and the city's page
+    # on the site; a corner with nothing shared holds nothing.
+    corners = {
+        "y": "2019–2024",
+        "c": [{"c": 1, "si": 7, "n": "A / B"}, {"c": 2, "si": 8, "n": "C / D"}],
+    }
+    page = movement.page(
+        rows, {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [], unusual=corners
+    )
+    held = page[page.index("const UNUSUAL=") + len("const UNUSUAL=") :]
+    found, _ = json.JSONDecoder().raw_decode(held)
+    assert found["c"] == [
+        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, HOOK]},
+        {"c": 2, "si": 8, "n": "C / D"},
+    ]
+    assert "p" not in corners["c"][0]  # the caller's corners are left as they were
+
+
+def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once() -> None:
+    # On paper the key under the map says what the circles are; the same words at the head
+    # of the list are for the screen, where the key may be closed.
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert '$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`' in template
+    assert '<div class="note screen">${UNNOTE}</div><table>' in template
+    assert template.count('<div class="note">${UNNOTE}</div>') == 0
 
 
 def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
@@ -545,6 +666,10 @@ def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes
     seen = _unusual_page("?view=unusual")
     assert seen["opened"]["view"] == "unusual" and seen["opened"]["fits"] == [16]
     assert seen["layers"] == [0, 0, 1] and seen["printed"]
+    # The map was framed after the filters were put away and the map had measured itself
+    # again: framed while they still took their rows, it would be framed for a shorter map.
+    filters_shown, measured = seen["opened"]["framed"]
+    assert not filters_shown and measured >= 1
 
 
 def test_the_tiles_option_mentions_a_web_server_only_on_a_page_opened_from_disk() -> None:

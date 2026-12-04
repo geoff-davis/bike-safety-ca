@@ -61,7 +61,7 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
                 (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
             (folder / "crash_movement_map.html").write_text("<html><body>map</body></html>")
-            for name in ("city", "predicted_risk", "corner-1", "corner-12"):
+            for name in ("city", "predicted_risk", "unusual_corners", "corner-1", "corner-12"):
                 (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
             (folder / "top_corners.html").write_text("not for the site")
         (folder / "model.log").write_text("not for the site")
@@ -149,6 +149,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/crash-map.html",
         "plainville/plainville-city.pdf",
         "plainville/plainville-predicted-risk.pdf",
+        "plainville/plainville-unusual-corners.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
@@ -184,6 +185,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
+    assert (
+        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a> (PDF)'
+    ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
@@ -902,6 +906,47 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         assert (link in (out / "exampleton" / "index.html").read_text()) is linked
+
+    # A map that holds what a corner's crashes share gives the corner's line the pattern,
+    # in the map's own count, between its record and its place among the top corners.
+    def with_corner(corner: dict[str, object]) -> str:
+        held = json.dumps({"y": "2019–2020", "c": [corner]})
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
+    hook = "cyclist going straight; car or truck right turn, same direction"
+    said = (
+        " Very likely more than chance. On the crash map, 2 of its 3 cyclist crashes share a"
+        f" pattern: {hook}. Also among the risky intersections above.</li>"
+    )
+    assert said in with_corner(elm | {"p": [2, 3, hook]})
+    # Nothing is said for a corner whose crashes share nothing, for a map made from
+    # another ranking (the corner's number or its streets differ), or for a map whose
+    # entry is not of the expected form.
+    plain = " Very likely more than chance. Also among the risky intersections above.</li>"
+    for corner in (
+        elm,
+        elm | {"c": 2, "p": [2, 3, hook]},
+        elm | {"n": "Oak Avenue / Main Street", "p": [2, 3, hook]},
+        elm | {"p": [2, hook]},
+        elm | {"p": ["2", 3, hook]},
+        elm | {"p": [2, 3, None]},
+    ):
+        page = with_corner(corner)
+        assert plain in page and "share a pattern" not in page
+    # A pattern is text from a record's codes; it is escaped like any other on the page.
+    assert "share a pattern: a &lt;b&gt; &amp; c." in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+    # A corner of streets without names is "unnamed" in the page's short list of risky
+    # intersections, in their full table and among these corners, as it is on the map,
+    # so it still finds its pattern there; it is never "nan".
+    names: list[str | None] = [None, "Oak Avenue / Main Street"]
+    table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
+    page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
+    assert "<li><b>unnamed</b> · 2 bike crashes recorded" in page and said in page
+    assert "<li><b>unnamed</b> · 2 recorded" in page and "<td>unnamed</td>" in page
+    assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)

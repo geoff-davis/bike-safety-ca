@@ -222,10 +222,11 @@ def load(path: Path, root: Path) -> Site:
         if not city.folder.is_dir():
             raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
         for framing in city.prints or ():
-            if framing.name in {"predicted-risk", "top-corners"}:
+            if framing.name in {"predicted-risk", "top-corners", "unusual-corners"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
-                    " the site gives the risk map or the corner list"
+                    " the site gives the risk map, the corner list or the map of the corners"
+                    " with unusually many crashes"
                 )
     return Site(
         title=raw["title"],
@@ -316,6 +317,44 @@ def unusual(city: City) -> pd.DataFrame | None:
 MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*"c"\s*:\s*\[\s*\{')
 
 
+MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+
+
+def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
+    """What the crashes at each corner with unusually many crashes share, as the city's
+    crash map holds it: by the corner's number in the list and its streets, how many of
+    its cyclist crashes on the map share a pattern, how many it has there, and the pattern.
+
+    Nothing for a map made before it held this, a page that cannot be read, or a corner
+    whose crashes share nothing.  The number and the streets together are the key, so a
+    map made from another ranking than the page's gives a corner nothing, not another's.
+    """
+    page = found(city, "crash-map.html")
+    at = MAP_CORNERS.search(text := page.read_text()) if page is not None else None
+    if at is None:
+        return {}
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return {}
+    corners = held.get("c") if isinstance(held, dict) else None
+    out: dict[tuple[int, str], tuple[int, int, str]] = {}
+    for corner in corners if isinstance(corners, list) else []:
+        common = corner.get("p") if isinstance(corner, dict) else None
+        if not (isinstance(common, list) and len(common) == 3):
+            continue
+        count, of, pattern = common
+        number, streets = corner.get("c"), corner.get("n")
+        if (
+            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
+            and isinstance(pattern, str)
+            and isinstance(number, int)
+            and isinstance(streets, str)
+        ):
+            out[(number, streets)] = (count, of, pattern)
+    return out
+
+
 def shows_unusual(city: City) -> bool:
     """Whether the city's crash map can show its corners with unusually many crashes."""
     page = found(city, "crash-map.html")
@@ -326,19 +365,30 @@ def _unusual(city: City) -> str:
     """The city page's list of corners with unusually many crashes, if the ranking has one.
 
     The first ``TOP`` are listed, each with its record against its background, and a
-    corner that is also among the page's top corners says so.  A link leads to all of
-    them on the crash map, if the map was made with that view.
+    corner that is also among the page's top corners says so.  A corner whose crashes on
+    the crash map share a pattern says which, in the map's own count (``map_shared``):
+    what to look for there.  A link leads to all of them on the crash map, if the map
+    was made with that view.
     """
     corners = unusual(city)
     if corners is None:
         return ""
+    common = map_shared(city)
+
+    def pattern(number: int, streets: str) -> str:
+        if (number, streets) not in common:
+            return ""
+        count, of, name = common[(number, streets)]
+        return f" On the crash map, {count} of its {of} cyclist crashes share a pattern: {name}."
+
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
     items = "".join(
-        f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        f"<li><b>{e(ranking.named(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        + e(pattern(number, ranking.named(row.streets)))
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
-        for _, row in corners.head(TOP).iterrows()
+        for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1)
     )
     listed = (
         f'<ol class="corners">{items}</ol>'
@@ -635,6 +685,7 @@ NATIVE = {
     "city.pdf": "city.pdf",
     "predicted-risk.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
+    "unusual-corners.pdf": "unusual_corners.pdf",
 }
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
@@ -651,7 +702,8 @@ def pdfs(city: City) -> dict[str, Path]:
     """The city's print versions: the name each is published under, and its file.
 
     With the city's config, its framings in the order it lists them; without, the
-    opening view and any ``corner-N``.  Then the risk map and the top-corners list.
+    opening view and any ``corner-N``.  Then the risk map, the top-corners list and the
+    map of the corners with unusually many crashes.
     """
     if city.prints is not None:
         framings = [f"{p.name}.pdf" for p in city.prints]
@@ -662,7 +714,7 @@ def pdfs(city: City) -> dict[str, Path]:
             if match:
                 corners.add(int(match.group(1)))
         framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
-    names = [*framings, "predicted-risk.pdf", "top-corners.pdf"]
+    names = [*framings, "predicted-risk.pdf", "top-corners.pdf", "unusual-corners.pdf"]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -672,7 +724,11 @@ def pdfs(city: City) -> dict[str, Path]:
 
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
-    fixed = {"predicted-risk": "Risky intersections map", "top-corners": "Risky intersections list"}
+    fixed = {
+        "predicted-risk": "Risky intersections map",
+        "top-corners": "Risky intersections list",
+        "unusual-corners": "Corners with unusually many crashes map",
+    }
     if name in fixed:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)

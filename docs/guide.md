@@ -606,7 +606,11 @@ other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
-such as a cyclist going straight and a car turning right the same way. Patterns
+such as a cyclist going straight and a car turning right the same way. On a
+screen narrower than 760 pixels, such as a phone's, the panel is under the map
+and the page scrolls as a whole: the controls, the map, then the panel at its
+full length; a row that leads to a place on the map brings the map back into
+view. Patterns
 are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
@@ -618,7 +622,10 @@ credits and the panel's tables below the map.
 
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
-crashes and risky intersections. The risk view draws a circle at each corner in
+crashes and risky intersections. The filters choose among recorded crashes
+only, so the page hides them in the other views (and leaves them out of a
+print of one) and shows them again, as they were left, with the recorded
+crashes. The risk view draws a circle at each corner in
 the city expected to have at least half a bike crash per 10 years, sized by
 that, and lists the model's top corners (`--top`, 20 by default)
 with what it saw at each; clicking a row finds the corner on the map. The
@@ -631,8 +638,11 @@ comparing corners at a corner like this, not a forecast: tested on later
 years the model's order held up, but its level did not (see section 4.5 of
 `docs/forecasting_model.md`). The
 command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
-prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
-(this needs Google Chrome or Chromium). Opening the map with `?view=risk` after
+prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
+and, if the city has corners with unusually many crashes,
+`unusual_corners.pdf` (that view with its list); this needs Google Chrome or
+Chromium. The site publishes the last as "Corners with unusually many crashes
+map". Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
@@ -643,6 +653,10 @@ chance, with the list in the panel. A corner's pop-up gives its record, the
 collision pattern that two or more of its crashes on the map share, and a
 link to its crashes. `?view=unusual` starts the map on that view, and a
 city's page on the site links to it when the city's map was made with it.
+The shared pattern is worked out when the map is made (`movement.shared`)
+and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
+from there for the city page's list, so the page and the map say the same;
+a corner is matched by its number in the list and its streets.
 
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a

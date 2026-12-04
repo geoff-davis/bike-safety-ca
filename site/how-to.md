@@ -70,6 +70,8 @@ The crash map is the record: what police wrote down, crash by crash. Start there
 
     ![The crash map showing corners with unusually many crashes, with one corner's pop-up open](../images/how-to/unusual.png)
 
+    In these two views the filters are put away, because they choose among recorded crashes and do not change the model's corners. They come back as you left them when you return to **recorded crashes**.
+
     In the picture, a bigger circle is a corner with more extra crashes, and a darker one is a corner where the excess is surer. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. **See this corner's crashes** in the pop-up goes to the collision diagrams.
 
 4. If the city has route maps, open one and look at the same place under **Where routes meet risk**.
@@ -89,7 +91,7 @@ In the picture, Miramar Avenue / North Mills Avenue is third on the second list:
 
 1. Read **Risky intersections** on the city's page. It names the top corners, with the bike crashes recorded at each and the number the model expects at a corner like it. "Why these intersections?" gives the reasons for each.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
-3. Read **Corners with unusually many crashes**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than a corner like them would usually have, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner.
+3. Read **Corners with unusually many crashes**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than a corner like them would usually have, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner. Where two or more of a corner's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those corners on the map. Click a corner for its record, then **See this corner's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.
 5. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them.
 6. Use the county's hospital figures to say how large the problem is. They count residents of the county, so they are not a total for one city.

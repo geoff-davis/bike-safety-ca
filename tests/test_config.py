@@ -110,6 +110,7 @@ def test_the_made_up_config_loads(tmp_path: Path) -> None:
         ("prints", [{"name": "a", "centre": [34, -118], "zoom": 25}], "from 1 to 20"),
         ("prints", [{"name": "a", "view": "map"}], "crashes or risk"),
         ("prints", [{"name": "predicted_risk"}], "made by --pdf"),  # would overwrite it
+        ("prints", [{"name": "unusual_corners"}], "made by --pdf"),
         ("prints", [{"name": "top_corners"}], "made by --pdf"),
     ],
 )
