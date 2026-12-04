@@ -100,6 +100,10 @@ MANY_CITIES = 6
 # browser window the map is photographed in.
 SMALL_MAP = (144, 108)
 SMALL_WINDOW = "600,450"
+# The picture of a map on a city's page: the map alone, three wide to two high, the
+# same shape on a phone and on a desktop, so nothing is cropped on either.
+CITY_MAP = (900, 600)
+CITY_WINDOW = "900,600"
 SMALL_NAMES = {"crashes": "Crash map", "routes": "Walking and cycling routes"}
 # Hides everything on a map page but the map, for its small picture. The crash map and
 # the routes maps both draw with Leaflet, which gives the map and its buttons these
@@ -696,7 +700,8 @@ def city_page(
         + _how(site, "hospital", "How these figures are made", "../")
     )
     thumb = (
-        '<img src="crash-map.png" alt="The crash map" loading="lazy">'
+        f'<img src="crash-map.webp" width="{CITY_MAP[0]}" height="{CITY_MAP[1]}"'
+        ' alt="The crash map" loading="lazy">'
         if has_thumb
         else "Open the crash map"
     )
@@ -769,7 +774,8 @@ def city_page(
                 f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
                 + (
                     f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
-                    f'map.png" alt="The routes map for {e(study["study"])}" loading="lazy"></a></p>'
+                    f'map.webp" width="{CITY_MAP[0]}" height="{CITY_MAP[1]}"'
+                    f' alt="The routes map for {e(study["study"])}" loading="lazy"></a></p>'
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
@@ -1578,10 +1584,18 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
     return target.exists()
 
 
-def small_map(page: Path, target: Path, view: str = "") -> bool:
-    """A small picture of the map on ``page`` with nothing else of the page in it (no
-    controls, lists or credits), for the home page; False when no browser is installed
-    or the text is not a page (no ``<head>`` and no ``<html>`` tag).
+def small_map(
+    page: Path,
+    target: Path,
+    view: str = "",
+    window: str = SMALL_WINDOW,
+    size: tuple[int, int] = SMALL_MAP,
+) -> bool:
+    """A picture of the map on ``page`` with nothing else of the page in it (no
+    controls, lists or credits): a small one for the home page, or with ``window`` and
+    ``size`` (``CITY_WINDOW``, ``CITY_MAP``) the one on a city's page. A WebP file, a
+    small part of the size of a screenshot. False when no browser is installed or the
+    text is not a page (no ``<head>`` and no ``<html>`` tag).
 
     The browser photographs a copy of the page in which all but the map is hidden; the
     copy sits beside the page, so that anything the page loads from its folder is
@@ -1599,10 +1613,10 @@ def small_map(page: Path, target: Path, view: str = "") -> bool:
         alone.write_text(text[:at] + MAP_ALONE + text[at:])
         with tempfile.TemporaryDirectory() as folder:
             shot = Path(folder) / "map.png"
-            if not thumbnail(alone, shot, view, size=SMALL_WINDOW):
+            if not thumbnail(alone, shot, view, size=window):
                 return False
             with Image.open(shot) as picture:
-                picture.convert("RGB").resize(SMALL_MAP, Image.Resampling.LANCZOS).save(
+                picture.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(
                     target, "WEBP", quality=75
                 )
     finally:
@@ -1900,8 +1914,14 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         )
         centre = framing.centre if framing else None
         view = f"#{centre[0]},{centre[1]},{framing.zoom}" if framing and centre else ""
-        thumb = thumbnails and thumbnail(
-            out / city.id / "crash-map.html", out / city.id / "crash-map.png", view
+        # The pictures on the city's page show the map alone, like the small ones. The
+        # crash map's is what the map opens on: all the city's crashes, whatever the
+        # shape of the window, where a framing chosen for another shape could cut some.
+        thumb = thumbnails and small_map(
+            out / city.id / "crash-map.html",
+            out / city.id / "crash-map.webp",
+            window=CITY_WINDOW,
+            size=CITY_MAP,
         )
         # The small pictures for the home page: the crash map, and the first routes
         # study that has a map.
@@ -1921,12 +1941,11 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             slug
             for slug in (_slug(s["study"]) for s in route_studies(city))
             if thumbnails
-            and thumbnail(
+            and small_map(
                 out / city.id / f"routes-{slug}" / "map.html",
-                out / city.id / f"routes-{slug}" / "map.png",
-                # Tall enough that the map, not the study's header and credits, fills
-                # most of the picture; the page shows its middle.
-                size="1400,1500",
+                out / city.id / f"routes-{slug}" / "map.webp",
+                window=CITY_WINDOW,
+                size=CITY_MAP,
             )
         }
         # After the previews, so they show the map alone.

@@ -48,6 +48,8 @@ COLUMNS = [
     "chance_above_background",
     "observed_bike_crashes",
     "car_crashes",
+    "unusual",
+    "unusual_very_likely",
     "method",
     "spread_power",
     "fallback_reason",
@@ -219,6 +221,7 @@ def rank(
         }
     )
     table.insert(0, "rank", range(1, len(table) + 1))
+    table["unusual"], table["unusual_very_likely"] = flags(table)
     summary = {
         "method": ranked["method"],
         "reason": ranked["reason"],
@@ -233,6 +236,30 @@ def rank(
         crs=CRS_WGS84,
     )
     return ranking, summary
+
+
+def flags(table: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """Whether each corner is one the city page and crash map list as having unusually
+    many crashes, and whether it is very likely above its background.
+
+    ``crash_history.unusual``'s rule, read from the rounded chance the file records, so
+    a reader of the file gets the same corners as ``report.ranking.unusual``.  With a
+    city limit, only the city's corners and those on its line can be listed.  Both are
+    empty (``NA``) for the blend, which has no background.
+    """
+    chance = pd.to_numeric(table.chance_above_background, errors="coerce")
+    seen = pd.to_numeric(table.observed_bike_crashes, errors="coerce")
+    listed = crash_history.unusual(seen, chance)
+    if table.in_city.notna().any():
+        listed &= table.in_city.fillna(False).astype(bool) | table.on_city_line.fillna(
+            False
+        ).astype(bool)
+    listed = listed.astype("boolean")
+    sure = (listed & chance.ge(crash_history.VERY_LIKELY)).astype("boolean")
+    if chance.isna().all():
+        empty = pd.Series(pd.NA, index=table.index, dtype="boolean")
+        return empty, empty.copy()
+    return listed, sure
 
 
 def describe(summary: dict[str, Any]) -> str:

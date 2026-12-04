@@ -192,7 +192,9 @@ def test_the_risk_key_names_the_period_and_does_not_promise_a_forecast() -> None
     # A rate per 10 years, said to be one, with how the order was tested.
     assert "Expected bike crashes ${esc(PER)}" in template
     assert "about ${e.toFixed(1)} bike crashes ${esc(PER)}" in template
-    assert "a rate for comparing corners, not a forecast" in template
+    # (Said once now, at the head of the list, where it starts a sentence: it used to be
+    # in the key as well, after a colon.)
+    assert "A rate for comparing corners, not a forecast" in template
     assert "Tested on later years" in template
 
 

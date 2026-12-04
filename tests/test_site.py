@@ -498,15 +498,66 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
     for file in ("exampleton/crash-map-small.webp", "plainville/crash-map-small.webp"):
         assert (out / file).is_file()
     assert (out / "exampleton" / "routes-exampleton-schools" / "map-small.webp").is_file()
-    # Photographed before the site's bar goes on the map, and the copies are gone.
+    # Photographed before the site's bar goes on the map, and the copies are gone. Six
+    # pictures: three small ones, and the three on the cities' pages, which are now of
+    # the map alone as well.
     alone = [text for name, text, _, _ in seen if name.endswith("-alone.html")]
-    assert len(alone) == 3 and all("site-bar" not in text for text in alone)
+    assert len(alone) == 6 and all("site-bar" not in text for text in alone)
+    assert len(seen) == 6  # nothing is photographed with the rest of its page
     assert "site-bar" in (out / "exampleton" / "crash-map.html").read_text()
     assert not list(out.rglob(".*-alone.html"))
     # With no browser there are no pictures, and the list is the links alone.
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert 'class="maps"' not in (out / "index.html").read_text()
     assert not list(out.rglob("*-small.webp"))
+
+
+def test_a_city_page_shows_its_maps_alone_in_small_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pictures on a city's page are of the map and nothing else of its page (no
+    controls that look live, no lists), three wide to two high on any screen, and WebP
+    files with their size given, so the page does not jump as they load."""
+    from PIL import Image
+
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    seen: list[tuple[str, str, str, str]] = []
+    _browser(monkeypatch, seen)
+    site.build(site.load(config, tmp_path), out)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert (
+        '<a class="map" href="crash-map.html"><img src="crash-map.webp" width="900"'
+        ' height="600" alt="The crash map" loading="lazy"></a>'
+    ) in city
+    assert (
+        '<a class="map routes" href="routes-exampleton-schools/map.html">'
+        '<img src="routes-exampleton-schools/map.webp" width="900" height="600"'
+        ' alt="The routes map for Exampleton schools" loading="lazy"></a>'
+    ) in city
+    for file in ("crash-map.webp", "routes-exampleton-schools/map.webp"):
+        with Image.open(out / "exampleton" / file) as picture:
+            assert picture.format == "WEBP" and picture.size == (900, 600)
+    # No screenshot of a whole page is left beside either map.
+    assert not list((out / "exampleton").rglob("*.png"))
+    # Each is the map alone in a window of the picture's shape. The crash map's is what
+    # the map opens on, with no framing chosen for a window of another shape.
+    large = [(name, text, view) for name, text, view, size in seen if size == "900,600"]
+    assert sorted(name for name, _, _ in large) == [
+        ".crash-map-alone.html",
+        ".crash-map-alone.html",
+        ".map-alone.html",
+    ]
+    assert all(site.MAP_ALONE in text and view == "" for _, text, view in large)
+    # The page shows the whole picture: the old crop to 320 pixels high is gone.
+    style = (out / "style.css").read_text()
+    assert "a.map img { width: 100%; max-width: 36rem; height: auto; }" in style
+    assert "max-height: 320px" not in style and "object-position" not in style
+    # With no browser the page links the map in words, and there is no picture.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    plain = (out / "exampleton" / "index.html").read_text()
+    assert '<a class="map" href="crash-map.html">Open the crash map</a>' in plain
+    assert "map.webp" not in plain and not list(out.rglob("*.webp"))
 
 
 def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None:
