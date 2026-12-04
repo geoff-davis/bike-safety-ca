@@ -18,9 +18,11 @@ a.enlarge > img { max-width: 100%; height: auto; box-sizing: border-box; border:
 nav.steps { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; border-top: 1px solid var(--line);
   margin-top: 2rem; padding-top: .8rem; }
 a { color: var(--accent); }
+/* A link that leaves the site carries an arrow, read out as words: away() in build.py. */
+a[href^="http"]:not([href="https://bikesafetyca.org"]):not([href^="https://bikesafetyca.org/"]):not([href^="https://bikesafetyca.org?"]):not([href^="https://bikesafetyca.org#"]):not([href="https://www.bikesafetyca.org"]):not([href^="https://www.bikesafetyca.org/"]):not([href^="https://www.bikesafetyca.org?"]):not([href^="https://www.bikesafetyca.org#"]):not([href="http://bikesafetyca.org"]):not([href^="http://bikesafetyca.org/"]):not([href^="http://bikesafetyca.org?"]):not([href^="http://bikesafetyca.org#"]):not([href="http://www.bikesafetyca.org"]):not([href^="http://www.bikesafetyca.org/"]):not([href^="http://www.bikesafetyca.org?"]):not([href^="http://www.bikesafetyca.org#"])::after{content:"\2009\2197";content:"\2009\2197" / " (another site)";font-size:.85em}
 h1 { font-size: 1.9rem; margin: 1.2rem 0 .2rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; }
-h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+h3 { font-size: 1.15rem; margin: 1.4rem 0 .3rem; }
 h1, h2, h3 { line-height: 1.2; }
 /* Running text keeps to about 80 characters a line; tables and pictures use the column. */
 main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;

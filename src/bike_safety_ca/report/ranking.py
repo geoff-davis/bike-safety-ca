@@ -44,7 +44,7 @@ TESTED = (
 
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
 # "very likely" more crashes than chance would give; the others "likely".
-VERY_LIKELY = 0.95
+VERY_LIKELY = crash_history.VERY_LIKELY
 UNUSUAL = "Corners with unusually many crashes"
 UNUSUAL_HINT = (
     "Corners with more bike crashes on record than a corner like them would usually have, "
