@@ -41,6 +41,7 @@ import yaml
 
 from bike_safety_ca.config import Print, prints_of
 from bike_safety_ca.hospital import pdf
+from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
 
@@ -51,6 +52,12 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 # not blocked (no robots.txt): a crawler has to fetch a page to see the header.
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
+# The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
+GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
+# The folder of pictures the guide and the method pages show (``site/images``), copied
+# to the same place in the site; a page one folder down names one ``../images/...``.
+IMAGES = "images"
+PICTURES = {".png", ".jpg", ".jpeg", ".svg", ".webp"}
 NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
@@ -165,6 +172,10 @@ class Site:
     url: str = ""
     # The folder of method pages (``site/methods/*.md``), if there is one.
     methods: Path | None = None
+    # The guide to using the site (``site/how-to.md``), if there is one.
+    guide: Path | None = None
+    # The folder of pictures those pages show (``site/images``), if there is one.
+    images: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -225,6 +236,8 @@ def load(path: Path, root: Path) -> Site:
         public=raw.get("public", False),
         url=url,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
+        guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
+        images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
     )
 
 
@@ -290,6 +303,54 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
 
 
+def unusual(city: City) -> pd.DataFrame | None:
+    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    return ranking.unusual(path) if path.exists() else None
+
+
+def _unusual(city: City) -> str:
+    """The city page's list of corners with unusually many crashes, if the ranking has one.
+
+    The first ``TOP`` are listed, each with its record against its background, and a
+    corner that is also among the page's top corners says so.
+    """
+    found = unusual(city)
+    if found is None:
+        return ""
+    years = ranked_years(city)
+    period = f", {years[0]}–{years[1]}," if years else ""
+    items = "".join(
+        f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        + (" Also among the risky intersections above." if row.place <= TOP else "")
+        + "</li>"
+        for _, row in found.head(TOP).iterrows()
+    )
+    listed = (
+        f'<ol class="corners">{items}</ol>'
+        if len(found)
+        else "<p>No corner in the city stands out this way.</p>"
+    )
+    more = (
+        f" The {TOP} with the most extra crashes are listed, of {len(found)}."
+        if len(found) > TOP
+        else ""
+    )
+    return (
+        f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
+        f"<p>These corners have more bike crashes on record{period} than a corner like them"
+        " would usually have, judged from their car crashes and from the bike crashes along"
+        f" their streets. {ranking.UNUSUAL_TESTED}</p>"
+        "<p>A corner can be here because something about it leads to crashes, or because more"
+        " people ride through it than its streets suggest. Either way it is a place to look"
+        " first, not a finding that the corner is unsafe.</p>"
+        + listed
+        + f'<p class="sub">Listed: corners with {crash_history.UNUSUAL_CRASHES} or more bike'
+        f" crashes on record and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of being"
+        f" above what a corner like them would usually have.{more}</p>"
+    )
+
+
 def ranked_years(city: City) -> tuple[int, int] | None:
     """The years of crashes the city's ranking was built from, if it records them.
 
@@ -320,10 +381,12 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
-def _links(up: str) -> str:
-    """The links on the right of every page's bar."""
+def _links(up: str, guide: bool = False) -> str:
+    """The links on the right of every page's bar; ``guide`` when the site has a guide
+    to using it."""
     return (
-        f'<a href="{up}credits/index.html">Credits</a>'
+        (f'<a href="{up}{GUIDE_PAGE}">How to use</a>' if guide else "")
+        + f'<a href="{up}credits/index.html">Credits</a>'
         f'<a href="{up}methods/index.html">Methods</a><a href="{CODE}">Source code</a>'
     )
 
@@ -396,7 +459,8 @@ def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> s
         f"<title>{e(title)}</title>"
         f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></header>'
+        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up, bool(site.guide))}</nav>'
+        "</header>"
         f"<main>{body}</main>"
         f"<footer>Built {e(site.built)} from public records. "
         f'<a href="{up}credits/index.html">Sources and credits</a>.'
@@ -477,6 +541,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
             f"</tr>{rows}</table></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
+            + _unusual(city)
         )
 
     parts.append(
@@ -628,6 +693,12 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
     "routes") and the picture's file."""
     pictures = pictures or {}
     parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
+    if site.guide:
+        parts.append(
+            f'<p class="how">New here? <a href="{GUIDE_PAGE}">How to use this site</a>: what'
+            " each page shows, and how to get from a school or a street you care about to the"
+            " places worth a closer look.</p>"
+        )
     cities: list[str] = []
     key = False
     for county in site.counties.values():
@@ -898,6 +969,14 @@ def method_page(site: Site, name: str) -> str:
     )
 
 
+def guide_page(site: Site) -> str:
+    """The guide to using the site, from ``site/how-to.md``."""
+    assert site.guide is not None
+    text = site.guide.read_text()
+    title = _heading(text, "How to use this site")
+    return shell(site, title, _render(text), depth=1, trail=[(title, None)])
+
+
 def credits_page(site: Site) -> str:
     items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
     studies = "".join(
@@ -939,8 +1018,11 @@ SCREEN = (
 )
 
 
-def report_page(stem: Path, depth: int, trail: Trail = (), how: bool = False) -> str:
-    """A hospital report's own page, with a way back to the site.
+def report_page(
+    stem: Path, depth: int, trail: Trail = (), how: bool = False, guide: bool = False
+) -> str:
+    """A hospital report's own page, with a way back to the site; ``guide`` when the site
+    has a guide to using it, for the bar's link.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
     the page is then made from that, with a pointer to the PDF for each chart.
@@ -953,7 +1035,10 @@ def report_page(stem: Path, depth: int, trail: Trail = (), how: bool = False) ->
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
     up = "../" * depth
-    nav = f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></div>'
+    nav = (
+        f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
+        "</div>"
+    )
     if how:  # the site's method page, not part of the printed report
         nav += (
             f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
@@ -1041,8 +1126,9 @@ BAR_STYLE = (
 SLOT = '<div id="site-bar"></div>'
 
 
-def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
-    """Put the site's bar (breadcrumbs, then Credits and Source code) at the top of a map page.
+def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool = False) -> None:
+    """Put the site's bar (breadcrumbs, then the site's links) at the top of a map page;
+    ``guide`` when the site has a guide to using it.
 
     A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
     lays out around it; the bar goes inside. A page without one gets the bar after
@@ -1050,7 +1136,7 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
     otherwise, like an export written before the slot, it is left as it is.
     """
     text = page.read_text()
-    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav>'
+    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
     elif SLOT in text:
@@ -1167,6 +1253,10 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
     for name in ("style.css", *ICONS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
+    if site.images:
+        for source in sorted(site.images.rglob("*")):
+            if source.is_file() and source.suffix.lower() in PICTURES:
+                _copy(source, out / IMAGES / source.relative_to(site.images))
     # For the home page: each city's small map pictures, by the section they open.
     pictures: dict[str, dict[str, str]] = {}
     for city in site.cities:
@@ -1229,15 +1319,21 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             "../",
             [(city.name, "index.html"), ("Crash map", None)],
             insert=True,
+            guide=bool(site.guide),
         )
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
             maps = destination_maps(study)
             joint = f"Routes to all {_noun(study)}" if maps else str(study["study"])
-            add_bar(folder / "map.html", "../../", [home, (joint, None)])
+            add_bar(folder / "map.html", "../../", [home, (joint, None)], guide=bool(site.guide))
             for name, _, page_name in maps:
-                add_bar(folder / page_name, "../../", [home, (joint, "map.html"), (name, None)])
+                add_bar(
+                    folder / page_name,
+                    "../../",
+                    [home, (joint, "map.html"), (name, None)],
+                    guide=bool(site.guide),
+                )
         page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
@@ -1248,6 +1344,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                     depth=2,
                     trail=[(f"{county.name} injuries", None)],
                     how="hospital" in methods(site),
+                    guide=bool(site.guide),
                 ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
@@ -1259,11 +1356,14 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 depth=1,
                 trail=[("California injuries", "index.html"), (_title(stem), None)],
                 how="hospital" in methods(site),
+                guide=bool(site.guide),
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
     page("state/index.html", state_page(site))
     page("credits/index.html", credits_page(site))
+    if site.guide:
+        page(GUIDE_PAGE, guide_page(site))
     # Always written: every page's bar links it.
     page("methods/index.html", methods_index(site))
     for name in methods(site):

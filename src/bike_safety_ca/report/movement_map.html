@@ -439,10 +439,12 @@ function layout(rows){ // collision diagrams: each crash at its crash point (see
     if(r.si!==null&&SITE[r.si]){
       const bike=r.p.find(p=>p.k==="bicycle"),b=bike&&bike.b!==null?bike.b:null;
       if(b===null){const n=queue[r.si]=(queue[r.si]||0)+1;const a=(n-1)*1.1;r.ox=Math.round(22*Math.cos(a)+Math.floor((n-1)/6)*14*Math.cos(a));r.oy=Math.round(22*Math.sin(a)+Math.floor((n-1)/6)*14*Math.sin(a));continue;}
-      // At its crash point; repeats at about the same point fan out around it.
+      // At its crash point; repeats at about the same point fan out around it, each about a
+      // diagram's width from the others however many there are (a sunflower's spacing: the
+      // distance grows with the square root of the count), so that each can be told apart.
       r.plan=fit(r)==="nomeet"?{nomeet:true}:plan(r,scale(),fit(r)==="against");
       if(r.plan&&r.plan.nomeet){r.plan=null;r.nomeet=true;const n=queue[r.si]=(queue[r.si]||0)+1;const a=(n-1)*1.1;r.ox=Math.round(22*Math.cos(a)+Math.floor((n-1)/6)*14*Math.cos(a));r.oy=Math.round(22*Math.sin(a)+Math.floor((n-1)/6)*14*Math.sin(a));continue;}
-      const key=r.si+":"+Math.round(r.plan.x/10)+","+Math.round(r.plan.y/10),m=arms[key]=(arms[key]||0)+1,a=(m-1)*2.4,sp=m>1?10+3*m:0;
+      const key=r.si+":"+Math.round(r.plan.x/10)+","+Math.round(r.plan.y/10),m=arms[key]=(arms[key]||0)+1,a=(m-1)*2.4,sp=m>1?22*Math.sqrt(m):0;
       r.ox=Math.round(r.plan.x+sp*Math.cos(a));r.oy=Math.round(r.plan.y+sp*Math.sin(a));continue;}
     r.plan=fit(r)==="nomeet"?{nomeet:true}:fit(r)===null?null:plan(r,scale(),fit(r)==="against"); // away from an intersection: drawn at the recorded point, lanes as at a corner
     if(r.plan&&r.plan.nomeet){r.plan=null;r.nomeet=true;}

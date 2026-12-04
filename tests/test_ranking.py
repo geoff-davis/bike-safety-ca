@@ -63,6 +63,14 @@ def test_the_command_writes_the_ranking_as_a_table_and_a_map_file(
     assert set(table.spread_power) == {1.0}  # the rankings' setting, written beside the method
     # The model's score is its expected count, given beside the count on record.
     assert (table.expected_bike_crashes == table.score).all()
+    # The background is the estimate before the corner's own count is used: a corner
+    # with no bike crash on record is estimated below it, and is unlikely to be above it.
+    none = table.observed_bike_crashes.eq(0)
+    assert table.background_bike_crashes.gt(0).all()
+    assert (table.expected_bike_crashes[none] < table.background_bike_crashes[none]).all()
+    assert table.chance_above_background.between(0, 1).all()
+    assert table.chance_above_background[none].lt(0.5).all()
+    assert table.chance_above_background[table.observed_bike_crashes.ge(3)].gt(0.5).any()
     assert table.observed_bike_crashes.sum() > 100 and table.car_crashes.sum() > 100
     assert table.streets.str.contains(" / ").any() and table.in_city.any()
     assert table.street_keys.str.contains("; ").mean() > 0.5  # most corners join two streets
@@ -129,6 +137,9 @@ def test_too_few_child_crashes_are_refused_unless_forced(
     assert set(table.fallback_reason) == {f"{crashes} bike crashes, fewer than 100"}
     assert table.spread_power.isna().all()
     assert table.expected_bike_crashes.isna().all() and table.score.is_monotonic_decreasing
+    # The blend fits nothing, so it has no background to be above.
+    assert table.background_bike_crashes.isna().all()
+    assert table.chance_above_background.isna().all()
     said = capsys.readouterr().out
     assert f"Method: hand-built blend ({crashes} bike crashes, fewer than 100)" in said
     assert "fitted on" not in said

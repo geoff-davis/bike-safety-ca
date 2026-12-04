@@ -1,0 +1,194 @@
+"""Retake the pictures in site/how-to.md from the demo city: real streets, made-up crashes.
+
+    uv run --locked python scripts/guide_screenshots.py
+
+Needs Chrome or Chromium. It builds the demo city's tables, its ranking, its crash
+map and a one-city site in a temporary folder, and photographs them into
+``site/images/how-to/``. No crash record is read: the demo invents every crash, the
+map says so in a band across its top, and the pictures of the city's page carry the
+same words. Run it again after the city page or the crash map changes, look at the
+pictures, check the corner and the figures the guide quotes from them (printed at
+the end), and commit them.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+from PIL import Image, ImageChops
+
+from bike_safety_ca.report import ranking
+from bike_safety_ca.site import build as site
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "config" / "demo_claremont.yaml"
+IMAGES = ROOT / "site" / "images" / "how-to"
+
+# The one-city site the pictures are taken from. Its summary tables carry the name of
+# the demo's real street map; the page is headed "Demo city".
+SITE = """\
+title: Bike safety in a demo city
+intro: A demo city with real streets and made-up crashes.
+counties:
+  - {id: demo-county, name: Demo County}
+cities:
+  - {id: demo, name: Demo city, county: demo-county, folder: out, files: demo, summary: claremont}
+"""
+# Said in the pictures of the city's page; the crash map has its own band.
+MADE_UP = "Demo city: real streets, made-up crashes. No crash, count or rank here is real."
+# What the demo's crash map says of itself. Without it nothing is photographed.
+SYNTHETIC = "Synthetic data"
+
+# Window widths: the crash map, and a page of the site (its column is 50rem wide).
+WIDE, PAGE = 1100, 860
+# How much of the crash map's window its bars take at that width: the site's bar, the
+# band saying the crashes are made up, and the two rows of controls.
+BARS = 172
+
+# Runs once the page has drawn.
+RUN = "window.addEventListener('load',()=>setTimeout(()=>{%s},1500));"
+# A pop-up is photographed whole, not part-way through fading in.
+STILL = ".leaflet-popup{opacity:1!important;transition:none!important}"
+# A page of the site with only the parts of <main> from one heading to another, under
+# the words that its crashes are made up.
+PART = """
+const main=document.querySelector("main"),kids=[...main.children];
+const at=id=>kids.findIndex(k=>k.id===id),first=%(first)s,last=%(last)s;
+kids.forEach((k,i)=>{if(i<first||i>=last)k.remove();});
+document.querySelector("footer").remove();
+const note=document.createElement("p");note.textContent=%(words)s;
+note.style.cssText="background:#fdf0c4;padding:.4rem .8rem;font-weight:700;font-size:.9rem";
+main.prepend(note);
+"""
+# The crash map: open the pop-up of the corner (an outlined circle) nearest a place.
+POPUP = """
+let best=null,far=1e9;
+map.eachLayer(l=>{if(l.getLatLng&&l.getPopup&&l.getPopup()&&l.options.fillOpacity===0){
+const d=map.distance(l.getLatLng(),[%(lat)s,%(lon)s]);if(d<far){far=d;best=l;}}});
+if(best)best.openPopup();
+"""
+# The crash map with only the map under its bars, for a close look at one corner.
+CLOSE = (
+    'document.querySelector("header").style.display="none";'
+    'document.getElementById("panel").style.display="none";map.invalidateSize();'
+)
+# The crash map: a box round the "Show" menu.
+BOX = (
+    'document.getElementById("rkw").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
+)
+
+
+def run(module: str, *args: object) -> None:
+    """One of the package's commands, as the command line runs it."""
+    subprocess.run(
+        [sys.executable, "-m", f"bike_safety_ca.{module}", *(str(a) for a in args)],
+        check=True,
+        cwd=ROOT,
+        capture_output=True,
+    )
+
+
+def part(first: str, last: str) -> str:
+    return PART % {"first": first, "last": last, "words": json.dumps(MADE_UP)}
+
+
+def shot(
+    page: Path,
+    name: str,
+    size: tuple[int, int],
+    view: str = "",
+    script: str = "",
+    trim: bool = False,
+) -> None:
+    """Photograph ``page`` at ``view`` after ``script`` has run in it; ``trim`` cuts the
+    white below the last thing on a page."""
+    copy = page.with_name(f".{page.stem}-shot.html")  # beside the page, so its files are found
+    before, end, after = page.read_text().rpartition("</body>")
+    copy.write_text(f"{before}<style>{STILL}</style><script>{RUN % script}</script>{end}{after}")
+    target = IMAGES / f"{name}.png"
+    try:
+        if not site.thumbnail(copy, target, view, f"{size[0]},{size[1]}"):
+            raise SystemExit("no Chrome or Chromium found")
+    finally:
+        copy.unlink()
+    picture = Image.open(target).convert("RGB")
+    if trim:
+        white = Image.new("RGB", picture.size, "white")
+        box = ImageChops.difference(picture, white).getbbox()
+        if box:
+            picture = picture.crop((0, 0, picture.width, min(picture.height, box[3] + 16)))
+    picture.quantize(256).save(target, optimize=True)
+    print(f"wrote {target.relative_to(ROOT)} ({picture.width}x{picture.height})")
+
+
+def example(table: Path, crash_map: str) -> tuple[pd.Series, str, int]:
+    """The guide's corner: of the corners with unusually many crashes that the city's
+    page lists, the one where the most crashes share a collision pattern; with that
+    pattern and how many crashes share it."""
+    listed = ranking.unusual(table)
+    found = site.MAP_DATA.search(crash_map)
+    if listed is None or listed.empty or found is None:
+        raise SystemExit("the demo city has no corner with unusually many crashes to show")
+    rows, _ = json.JSONDecoder().raw_decode(crash_map, found.end())
+    best: tuple[pd.Series, str, int] | None = None
+    for _, corner in listed.head(site.TOP).iterrows():
+        patterns = Counter(r["pk"] for r in rows if r.get("si") == int(corner.intersection))
+        if patterns:
+            pattern, count = patterns.most_common(1)[0]
+            if best is None or count > best[2]:
+                best = (corner, pattern, count)
+    if best is None:
+        raise SystemExit("none of the listed corners has a crash on the map")
+    return best
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        tables, out = work / "data" / "processed", work / "out"
+        table = out / "ranking" / "intersection_ranking.csv"
+        places = ("--config", CONFIG, "--crashes", tables / "crashes", "--processed", tables)
+        run("demo", "--config", CONFIG, "--out", work / "data")
+        run("model", *places, "--out", out / "ranking")
+        run("report", *places, "--out", out, "--ranking", table)
+        (work / "cities.yaml").write_text(SITE)
+        # A stand-in guide, so that the pages' bar has its "How to use" link.
+        (work / "how-to.md").write_text("# How to use this site\n")
+        www = work / "www"
+        site.build(site.load(work / "cities.yaml", work), www, thumbnails=False)
+
+        city, crash_map = www / "demo" / "index.html", www / "demo" / "crash-map.html"
+        text = crash_map.read_text()
+        if SYNTHETIC not in text:
+            raise SystemExit("the crash map does not say its crashes are made up")
+        corner, pattern, count = example(table, text)
+        lat, lon = float(corner.latitude), float(corner.longitude)
+
+        IMAGES.mkdir(parents=True, exist_ok=True)
+        shot(city, "city-page", (PAGE, 1200), script=part("0", 'at("hospital")'), trim=True)
+        shot(city, "two-lists", (PAGE, 2000), script=part('at("model")', 'at("routes")'), trim=True)
+        shot(crash_map, "crash-map", (WIDE, 800))
+        # The corner sits below the middle, so that its pop-up is all in the picture.
+        popup = POPUP % {"lat": lat, "lon": lon}
+        shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
+        # Narrower than the guide's column, so the diagrams are shown at their full size;
+        # the corner sits clear of the map's own boxes at the top and the bottom.
+        shot(
+            crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE
+        )
+        shot(crash_map, "show-controls", (WIDE, BARS), "?view=risk", BOX)
+        shot(crash_map, "risk", (WIDE, 800), "?view=risk")
+
+    print(f"\nThe guide's corner: {corner.streets}")
+    print(f"  on the page: {ranking.stands_out(corner)}")
+    print(f"  on the map: {count} of its crashes are: {pattern}")
+
+
+if __name__ == "__main__":
+    main()

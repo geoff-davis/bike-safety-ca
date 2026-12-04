@@ -197,3 +197,40 @@ def test_a_ranking_without_its_years_is_not_dated_by_the_crash_table(tmp_path: P
     assert ranking.ranked_years(path, (2015, 2024)) == (2020, 2024)
     # No ranking: the crash table's years date the map.
     assert ranking.ranked_years(None, (2015, 2024)) == (2015, 2024)
+
+
+def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
+    tmp_path: Path,
+) -> None:
+    path = _ranking(tmp_path / "r.csv")
+    # A ranking with no background (the blend, or one written before the column): no list.
+    assert ranking.unusual(path) is None
+    table = pd.read_csv(path)
+    table.assign(background_bike_crashes=None, chance_above_background=None).to_csv(
+        path, index=False
+    )
+    assert ranking.unusual(path) is None
+
+    table = pd.concat([table, table.tail(1).assign(rank=5, streets="D / E")], ignore_index=True)
+    table["observed_bike_crashes"] = [6, 5, 2, 1, 3]
+    table["expected_bike_crashes"] = [4.25, 3.0, 0.6, 1.0, 1.4]
+    table["background_bike_crashes"] = [3.6, 1.0, 0.04, 0.1, 0.5]
+    table["chance_above_background"] = [0.91, 0.99, 0.97, 0.99, 0.85]
+    table.to_csv(path, index=False)
+    found = ranking.unusual(path)
+    assert found is not None
+    # Rank 2 is outside the city, rank 4 has one crash on record, rank 5 is not sure
+    # enough.  Of the two left, the first has 0.65 extra crashes and the other 0.56.
+    assert found["rank"].tolist() == [1, 3] and found.place.tolist() == [1, 2]
+    assert ranking.stands_out(found.iloc[0]) == (
+        "6 bike crashes recorded, where a corner like it would usually have about 3.6. "
+        "Likely more than chance."
+    )
+    assert ranking.stands_out(found.iloc[1]) == (
+        "2 bike crashes recorded, where a corner like it would usually have under 0.1. "
+        "Very likely more than chance."
+    )
+    # None stands out: an empty list, which is not the same as no background.
+    table.assign(chance_above_background=0.5).to_csv(path, index=False)
+    empty = ranking.unusual(path)
+    assert empty is not None and empty.empty

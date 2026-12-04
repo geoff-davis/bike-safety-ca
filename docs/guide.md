@@ -365,7 +365,18 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-Two things in the table guard against reading too much into few crashes:
+A second check follows the corners with unusually many crashes into the later
+years. For each window it picks them from the early years by the site's rule and
+compares the bike crashes recorded at them afterwards with what their
+backgrounds and the model's estimates would each give. It takes the same
+options, and its output is sums over groups of corners:
+
+```bash
+uv run python -m bike_safety_ca.checks.unusual --config config/davis.yaml \
+    --processed data/processed/davis --crashes data/processed/davis/crashes
+```
+
+Two things in the hold-out table guard against reading too much into few crashes:
 
 - A window with fewer than 30 later crashes shows the count, as `too few
   (18)`, in place of a score, and the mean covers the scored windows only.
@@ -451,6 +462,8 @@ rank first.
 | `shared_with` | The other cities within 30 m of it, as `A; B`; empty if none or without the place outlines |
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
+| `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site among the corners with unusually many crashes. Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
@@ -793,7 +806,8 @@ walkbike-routes where an export exists, links to the hospital pages, the
 PDFs), a page per county with a hospital report, a state page and a credits
 page. Files are copied by name only (a city's crash map and PDFs, the
 hospital reports' pages and PDFs, and the map a walkbike-routes `site.json`
-names), never whole folders. The build then fails if a page links to a file
+names), never whole folders; the one folder copied is the repository's own
+`site/images/`, pictures only. The build then fails if a page links to a file
 the site lacks, a file is over 25 MB (Cloudflare Pages' limit), or a page
 lacks its data credits. It replaces `output/site/` only if it made it.
 `--no-thumbnails` skips the map screenshots, which need Chrome.
@@ -837,6 +851,33 @@ The links and map pictures on the home page, and the buttons at the top of a
 city's page, each carry a sentence on what they open, shown when the pointer
 rests on them (`_hint` in `site/build.py`). A touch screen does not show it,
 so it only adds to the link's name and never holds anything a reader needs.
+
+`site/how-to.md` is the guide to using the site, written for the people who
+use it and not for people who build it. When the file is there the build
+renders it as `how-to/index.html`, every page's bar links it ("How to use"),
+the maps and hospital reports included, and the home page points to it under
+its opening words. It names the maps' controls as they are labelled, so a
+change to a label on a map needs a look at the guide.
+
+The guide's pictures are in `site/images/how-to/`. The build copies the
+pictures under `site/images/` (`.png`, `.jpg`, `.jpeg`, `.svg` and `.webp`
+files, nothing else) to `images/` in the site, and a page one folder down,
+such as the guide or a methods page, names one as `../images/...`. The
+pictures are of the demo city, so their streets are real and every crash,
+count and rank in them is made up; each picture says so. Retake them after
+the city page or the crash map changes:
+
+```bash
+uv run --locked python scripts/guide_screenshots.py
+```
+
+It needs Chrome or Chromium. It builds the demo city's tables, ranking, crash
+map and a one-city site in a temporary folder, photographs them, and prints
+the corner and the figures the guide quotes from the pictures, to check
+against the guide's words. The route maps' own guide, with its pictures, is
+walkbike-routes' `docs/using-the-maps.md`; the two are written the same way
+(the idea first, then a picture, then the steps and what the picture shows;
+every control in bold), and a change of style in one needs the other.
 
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or

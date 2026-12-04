@@ -44,6 +44,8 @@ COLUMNS = [
     "shared_with",
     "score",
     "expected_bike_crashes",
+    "background_bike_crashes",
+    "chance_above_background",
     "observed_bike_crashes",
     "car_crashes",
     "method",
@@ -128,6 +130,10 @@ def rank(
     (``first_year`` to ``last_year``, the same in every row), not a rate per
     year or a forecast.  It is empty when the hand-built blend was used, whose
     score only orders intersections.
+    ``background_bike_crashes`` is the model's figure before the corner's own bike
+    crashes are used: what its streets' bike record and its car crashes give, over the
+    same years.  ``chance_above_background`` is the chance that the corner's own rate is
+    above that (``crash_history.chance_above``).  Both are empty for the blend.
     ``in_city`` is empty without a city limit.  ``on_city_line`` marks a corner within
     ``LINE_M`` of the limit, inside or out, and ``shared_with`` names the other cities
     within ``LINE_M`` of it, from the Census ``places`` outlines (empty without them).
@@ -184,6 +190,12 @@ def rank(
             "shared_with": shared,
             "score": ranked["score"],
             "expected_bike_crashes": fit["sites"].eb if fit is not None else float("nan"),
+            "background_bike_crashes": (
+                fit["sites"].predicted if fit is not None else float("nan")
+            ),
+            "chance_above_background": (
+                crash_history.chance_above(fit["sites"]) if fit is not None else float("nan")
+            ),
             "observed_bike_crashes": bike,
             "car_crashes": car,
             "method": ranked["method"],
@@ -198,7 +210,14 @@ def rank(
     )
     # Sort first, round after: rounding must not reorder close scores.
     table = table.sort_values("score", ascending=False, kind="stable")
-    table = table.round({"score": 4, "expected_bike_crashes": 4})
+    table = table.round(
+        {
+            "score": 4,
+            "expected_bike_crashes": 4,
+            "background_bike_crashes": 4,
+            "chance_above_background": 4,
+        }
+    )
     table.insert(0, "rank", range(1, len(table) + 1))
     summary = {
         "method": ranked["method"],
