@@ -41,6 +41,7 @@ import yaml
 
 from bike_safety_ca.config import Print, prints_of
 from bike_safety_ca.hospital import pdf
+from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
 
@@ -290,6 +291,54 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
 
 
+def unusual(city: City) -> pd.DataFrame | None:
+    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    return ranking.unusual(path) if path.exists() else None
+
+
+def _unusual(city: City) -> str:
+    """The city page's list of corners with unusually many crashes, if the ranking has one.
+
+    The first ``TOP`` are listed, each with its record against its background, and a
+    corner that is also among the page's top corners says so.
+    """
+    found = unusual(city)
+    if found is None:
+        return ""
+    years = ranked_years(city)
+    period = f", {years[0]}–{years[1]}," if years else ""
+    items = "".join(
+        f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        + (" Also among the risky intersections above." if row.place <= TOP else "")
+        + "</li>"
+        for _, row in found.head(TOP).iterrows()
+    )
+    listed = (
+        f'<ol class="corners">{items}</ol>'
+        if len(found)
+        else "<p>No corner in the city stands out this way.</p>"
+    )
+    more = (
+        f" The {TOP} with the most extra crashes are listed, of {len(found)}."
+        if len(found) > TOP
+        else ""
+    )
+    return (
+        f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
+        f"<p>These corners have more bike crashes on record{period} than a corner like them"
+        " would usually have, judged from their car crashes and from the bike crashes along"
+        f" their streets. {ranking.UNUSUAL_TESTED}</p>"
+        "<p>A corner can be here because something about it leads to crashes, or because more"
+        " people ride through it than its streets suggest. Either way it is a place to look"
+        " first, not a finding that the corner is unsafe.</p>"
+        + listed
+        + f'<p class="sub">Listed: corners with {crash_history.UNUSUAL_CRASHES} or more bike'
+        f" crashes on record and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of being"
+        f" above what a corner like them would usually have.{more}</p>"
+    )
+
+
 def ranked_years(city: City) -> tuple[int, int] | None:
     """The years of crashes the city's ranking was built from, if it records them.
 
@@ -477,6 +526,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
             f"</tr>{rows}</table></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
+            + _unusual(city)
         )
 
     parts.append(

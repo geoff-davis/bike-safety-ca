@@ -862,3 +862,38 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
     summary.unlink()
     crash_map(0)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # A ranking with no background has no such list.
+    assert "unusually many" not in (out / "exampleton" / "index.html").read_text()
+
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    )
+    table.to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
+    assert ">Corners with unusually many crashes</h3>" in city
+    assert "more bike crashes on record, 2019–2020, than a corner like them" in city
+    # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
+    assert (
+        '<ol class="corners"><li><b>Elm Street / Main Street</b> · 2 bike crashes recorded, where'
+        " a corner like it would usually have about 0.2. Very likely more than chance."
+        " Also among the risky intersections above.</li></ol>"
+    ) in city
+    assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
+    assert "are listed, of" not in city
+
+    table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "No corner in the city stands out this way." in city

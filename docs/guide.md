@@ -365,7 +365,18 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-Two things in the table guard against reading too much into few crashes:
+A second check follows the corners with unusually many crashes into the later
+years. For each window it picks them from the early years by the site's rule and
+compares the bike crashes recorded at them afterwards with what their
+backgrounds and the model's estimates would each give. It takes the same
+options, and its output is sums over groups of corners:
+
+```bash
+uv run python -m bike_safety_ca.checks.unusual --config config/davis.yaml \
+    --processed data/processed/davis --crashes data/processed/davis/crashes
+```
+
+Two things in the hold-out table guard against reading too much into few crashes:
 
 - A window with fewer than 30 later crashes shows the count, as `too few
   (18)`, in place of a score, and the mean covers the scored windows only.
@@ -451,6 +462,8 @@ rank first.
 | `shared_with` | The other cities within 30 m of it, as `A; B`; empty if none or without the place outlines |
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
+| `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site among the corners with unusually many crashes. Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |

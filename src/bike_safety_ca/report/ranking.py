@@ -27,6 +27,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca import links
+from bike_safety_ca.model import crash_history
 
 # Estimates are shown per this many years.
 PER = 10
@@ -39,6 +40,19 @@ FLOOR = 0.5
 TESTED = (
     "Tested on later years, this order picked out the corners that went on to have crashes "
     "better than past crash counts alone."
+)
+
+# An unusual corner (``crash_history.unusual``) this sure to be above its background has
+# "very likely" more crashes than chance would give; the others "likely".
+VERY_LIKELY = 0.95
+UNUSUAL = "Corners with unusually many crashes"
+UNUSUAL_HINT = (
+    "Corners with more bike crashes on record than a corner like them would usually have, "
+    "judged from their car crashes and from the bike crashes along their streets."
+)
+UNUSUAL_TESTED = (
+    "Tested on later years in 23 cities, corners picked this way went on to record "
+    "about three times as many bike crashes as corners like them."
 )
 
 CREDIT = (
@@ -71,6 +85,49 @@ def _in_city(table: pd.DataFrame) -> pd.DataFrame:
             keep |= table.on_city_line.astype(str).str.lower().eq("true")
         table = table[keep]
     return table.sort_values("rank")
+
+
+def unusual(path: Path) -> pd.DataFrame | None:
+    """The city's corners with unusually many bike crashes, the most extra crashes first.
+
+    Which corners is ``crash_history.unusual``'s rule: enough bike crashes on record and
+    a high enough chance of being above the background.  They are in
+    order of the crashes the model expects there beyond the background: how much is at
+    stake, where the chance says only how sure the excess is.  ``place`` is each
+    corner's place in the city's ranking.  ``None`` when the ranking has no background:
+    the blend has none, and a ranking written before the column was added records none.
+    An empty table means no corner in the city stands out.
+    """
+    table = _in_city(pd.read_csv(path)).reset_index(drop=True)
+    table["place"] = range(1, len(table) + 1)
+    if not {"background_bike_crashes", "chance_above_background"} <= set(table.columns):
+        return None
+    chance = pd.to_numeric(table.chance_above_background, errors="coerce")
+    if chance.isna().all():
+        return None
+    seen = pd.to_numeric(table.observed_bike_crashes, errors="coerce")
+    table["extra"] = pd.to_numeric(table.expected_bike_crashes, errors="coerce") - pd.to_numeric(
+        table.background_bike_crashes, errors="coerce"
+    )
+    return (
+        table[crash_history.unusual(seen, chance)]
+        .sort_values("extra", ascending=False, kind="stable")
+        .reset_index(drop=True)
+    )
+
+
+def stands_out(row: pd.Series) -> str:
+    """How an unusual corner's record compares with its background, in plain words.
+
+    Both figures are for the ranking's years, so they compare directly.
+    """
+    background = float(row.background_bike_crashes)
+    usual = "under 0.1" if background < 0.05 else f"about {background:.1f}"
+    sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
+    return (
+        f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded, where a "
+        f"corner like it would usually have {usual}. {sure.capitalize()} more than chance."
+    )
 
 
 def period(path: Path, otherwise: tuple[int, int] | None) -> tuple[int, int] | None:
