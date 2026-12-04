@@ -622,7 +622,10 @@ credits and the panel's tables below the map.
 
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
-crashes and risky intersections. The risk view draws a circle at each corner in
+crashes and risky intersections. The filters choose among recorded crashes
+only, so the page hides them in the other views (and leaves them out of a
+print of one) and shows them again, as they were left, with the recorded
+crashes. The risk view draws a circle at each corner in
 the city expected to have at least half a bike crash per 10 years, sized by
 that, and lists the model's top corners (`--top`, 20 by default)
 with what it saw at each; clicking a row finds the corner on the map. The
