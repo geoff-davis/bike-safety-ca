@@ -4,6 +4,19 @@ header, main, footer { max-width: 50rem; margin: 0 auto; padding: 0 1rem; }
 header { display: flex; justify-content: space-between; align-items: baseline; gap: .3rem 1.5rem;
          border-bottom: 3px solid var(--accent); padding-top: .8rem; padding-bottom: .5rem; }
 header .home { font-weight: 700; color: var(--fg); text-decoration: none; }
+/* The part of the site this page is in. */
+nav.site a[aria-current] { color: var(--fg); font-weight: 700; text-decoration: none; }
+/* A long page's sections, listed under its title; two columns where there is room. */
+nav.contents { border: 1px solid var(--line); border-radius: 4px; padding: .6rem 1rem; margin: 1rem 0; }
+nav.contents .label { margin: 0 0 .3rem; font-weight: 700; font-size: .9rem; }
+nav.contents ul { margin: 0; padding-left: 1.1rem; columns: 2 16rem; font-size: .95rem; }
+nav.contents li { margin: 0 0 .3rem; break-inside: avoid; }
+/* A picture that opens its own file keeps to the column, as one in a paragraph does. */
+a.enlarge > img { max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line);
+  border-radius: 4px; }
+/* At the foot of one part of a method: the overview, and the parts either side. */
+nav.steps { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; border-top: 1px solid var(--line);
+  margin-top: 2rem; padding-top: .8rem; }
 a { color: var(--accent); }
 h1 { font-size: 1.9rem; margin: 1.2rem 0 .2rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; }
