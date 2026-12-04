@@ -663,8 +663,8 @@ def city_page(
             + _how(site, "risky-intersections", "How the risky intersections are found", "../")
             + f'<ol class="corners">{preview}</ol>'
             "<details><summary>Why these intersections?</summary>"
-            "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
-            f"</tr>{rows}</table></details>"
+            "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
+            f"<th>What the model saw</th></tr>{rows}</table></div></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
             + _unusual(city)
         )
@@ -1010,12 +1010,18 @@ def _ids(body: str) -> str:
 
 
 def _render(text: str) -> str:
-    """Markdown as HTML, with any raw HTML in it shown as text, not run, and each
-    heading given its GitHub id."""
+    """Markdown as HTML, with any raw HTML in it shown as text, not run, each heading
+    given its GitHub id, and each table in a box of its own (``wide`` in the
+    stylesheet), so one too wide for a phone scrolls sideways without the page."""
     converter = md.Markdown(extensions=["tables", "sane_lists"])
     converter.preprocessors.deregister("html_block")
     converter.inlinePatterns.deregister("html")
-    return _ids(converter.convert(text))
+    body = converter.convert(text)
+    # Raw HTML is escaped above, so these tags are the tables extension's own.
+    body = body.replace("<table>", '<div class="wide"><table>').replace(
+        "</table>", "</table></div>"
+    )
+    return _ids(body)
 
 
 def _heading(text: str, otherwise: str) -> str:
@@ -1426,10 +1432,16 @@ def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     return maps
 
 
+# What a study's links call its destinations when they are all of one kind.
+PLURALS = {"school": "schools", "station": "stations"}
+
+
 def _noun(study: dict[str, Any]) -> str:
-    """What a study's destinations are, for its links: schools, or destinations."""
+    """What a study's destinations are, for its links: schools, stations, or
+    destinations when they are of several kinds or another kind."""
     kinds = {d.get("kind") for d in study.get("destinations", [])}
-    return "schools" if kinds == {"school"} else "destinations"
+    only = kinds.pop() if len(kinds) == 1 else None
+    return PLURALS.get(str(only), "destinations")
 
 
 def _route_links(study: dict[str, Any], slug: str) -> str:

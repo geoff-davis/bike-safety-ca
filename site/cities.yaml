@@ -65,3 +65,5 @@ cities:
     files: san-francisco
     summary: san_francisco
     config: ../config/san_francisco.yaml
+    routes:
+      - ../walkbike-routes-reports/sf_stations_2026-12-04b/site

@@ -1002,14 +1002,36 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     assert home.index("New here?") < home.index("<h2")
 
 
-def test_a_narrow_screen_hides_a_table_s_headings_and_not_its_first_row() -> None:
-    """A table written in Markdown has its headings in a ``thead``, so the first row of
-    its ``tbody`` is figures; the city page's own table has no ``thead``, and its first
-    row is the headings."""
+def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box() -> None:
+    """Stacking the cells hid the row of headings, so a row of figures said nothing
+    about what each one was. A table keeps its columns and scrolls sideways itself."""
     style = (Path(site.__file__).parent / "style.css").read_text()
+    assert ".wide { overflow-x: auto; }" in style
     narrow = style[style.index("@media (max-width: 640px)") :]
-    assert "thead, tbody:first-child > tr:first-child { display: none; }" in narrow
-    assert "  tr:first-child { display: none; }" not in style
+    assert "display: none" not in narrow[: narrow.index("@media print")]
+    assert "td, th { display: block; }" not in style
+    assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
+        '<div class="wide"><table>'
+    )
+    assert site._render("`<table>`") == "<p><code>&lt;table&gt;</code></p>"
+
+
+def test_running_text_is_narrower_than_the_column_and_a_path_can_break() -> None:
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    # In :where(), which weighs nothing, so that the rule for a paragraph or list with a
+    # picture, below, outweighs it: those keep the column.
+    cap = "main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;"
+    assert cap in style
+    assert "main :is(p, ul, ol):has(img) { max-width: none; }" in style
+    assert "code { overflow-wrap: anywhere; }" in style
+
+
+def test_on_a_phone_a_city_s_pictures_go_under_its_links_in_every_county() -> None:
+    """Also in a county with many cities, whose rows do not wrap on a wide screen."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    last = style[style.rindex("@media (max-width: 640px)") :]
+    assert "ul.cities li, ul.cities.many li { flex-wrap: wrap; }" in last
+    assert "ul.cities .maps { flex-basis: 100%; }" in last and ":not(.many)" not in style
 
 
 def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path) -> None:
@@ -1258,3 +1280,20 @@ def test_two_destinations_published_under_one_name_stop_the_build(ids: tuple[str
     }
     with pytest.raises(ValueError, match="would both be published as"):
         site.destination_maps(study)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "noun"),
+    [
+        (["school", "school"], "schools"),
+        (["station", "station"], "stations"),
+        (["station", "school"], "destinations"),
+        (["library", "library"], "destinations"),
+        ([None, None], "destinations"),
+    ],
+)
+def test_a_study_s_links_name_its_destinations_by_their_kind(
+    kinds: list[str | None], noun: str
+) -> None:
+    study = {**ROUTES, "destinations": [{"id": f"d{i}", "kind": k} for i, k in enumerate(kinds)]}
+    assert site._noun(study) == noun
