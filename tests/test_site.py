@@ -892,6 +892,15 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     ) in city
     assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
     assert "are listed, of" not in city
+    # A crash map made before it could show these corners is not linked for them, nor is
+    # one that holds none; one that holds them is.
+    link = '<a href="crash-map.html?view=unusual">See these corners on the map</a>'
+    assert link not in city
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    for held, linked in (('{"y":"","c":[]}', False), ('{"y":"2019–2020","c":[{"c":1}]}', True)):
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        assert (link in (out / "exampleton" / "index.html").read_text()) is linked
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)

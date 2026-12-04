@@ -109,6 +109,8 @@ Take two made-up corners with 5 bike crashes each. The first is on busy streets,
 
 **How a corner gets on the list.** The background (step 2 of the method) is worked out before the corner's own bike crashes are used. From the background and the corner's count, the model gives the chance that the corner's own rate is above its background. A corner is listed when that chance is at least 90% and it has two or more bike crashes on record. The listed corners are in order of the extra crashes the model expects there: its estimate less the background. So the chance decides whether a corner is listed, and the extra crashes decide its place.
 
+**Where to see them.** The city's page lists the first five. The crash map shows all of them: choose **corners with unusually many crashes** under **Show**. A bigger circle is a corner with more extra crashes, and a darker one a corner where the excess is surer.
+
 **What the page shows.** For each corner, the bike crashes on record beside the background, both for the years of the ranking: "5 bike crashes recorded, where a corner like it would usually have about 0.2". A corner with a chance of 95% or more is described as "very likely more than chance", and the others as "likely more than chance".
 
 **How it was tested.** In 23 of the development cities, and in each of the three windows above, the model was fitted on the early years and corners were picked by the same rule. The bike crashes recorded at them in the later years were then compared with what their backgrounds alone would give, and with the model's estimates, each scaled to the area's later total.

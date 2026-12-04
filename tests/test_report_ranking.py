@@ -230,7 +230,27 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
         "2 bike crashes recorded, where a corner like it would usually have under 0.1. "
         "Very likely more than chance."
     )
+    # As the crash map draws them: in the list's order, numbered, with the extra crashes
+    # (the circle's size), how sure (its colour) and the page's words.  This ranking
+    # does not record its intersections, so the map cannot say what their crashes share.
+    drawn = ranking.standouts(path, (2019, 2024))
+    assert drawn["y"] == "2019–2024"
+    assert [(k["c"], k["n"], k["x"], k["v"], k["si"]) for k in drawn["c"]] == [
+        (1, "Elm Street / Oak Avenue", 0.65, False, None),
+        (2, "Ash Lane", 0.56, True, None),
+    ]
+    assert (drawn["c"][0]["lat"], drawn["c"][0]["lon"]) == (34.05, -118.05)
+    assert drawn["c"][1]["w"] == ranking.stands_out(found.iloc[1])
+    table.assign(intersection=[11, 12, 13, 14, 15]).to_csv(path, index=False)
+    assert [k["si"] for k in ranking.standouts(path, None)["c"]] == [11, 13]
+    assert ranking.standouts(path, None)["y"] == "the years used"
     # None stands out: an empty list, which is not the same as no background.
     table.assign(chance_above_background=0.5).to_csv(path, index=False)
     empty = ranking.unusual(path)
     assert empty is not None and empty.empty
+    assert ranking.standouts(path, (2019, 2024)) == {"y": "2019–2024", "c": []}
+    # No background at all: the map has no such corners either.
+    table.drop(columns=["background_bike_crashes", "chance_above_background"]).to_csv(
+        path, index=False
+    )
+    assert ranking.standouts(path, None)["c"] == []

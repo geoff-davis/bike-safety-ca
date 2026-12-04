@@ -635,6 +635,15 @@ prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
 (this needs Google Chrome or Chromium). Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
+With a ranking that has a background (the fitted model's), the map's **Show**
+menu has a third choice, corners with unusually many crashes: a circle for
+each corner of the city's list (`ranking.unusual`), the bigger for the more
+extra crashes and the darker where the excess is very likely more than
+chance, with the list in the panel. A corner's pop-up gives its record, the
+collision pattern that two or more of its crashes on the map share, and a
+link to its crashes. `?view=unusual` starts the map on that view, and a
+city's page on the site links to it when the city's map was made with it.
+
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a
 ranking:

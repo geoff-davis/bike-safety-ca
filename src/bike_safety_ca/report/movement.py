@@ -612,6 +612,7 @@ def page(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    unusual: dict[str, Any] | None = None,
     view_label: str = "whole area",
 ) -> str:
     """Fill the page template.
@@ -639,6 +640,7 @@ def page(
         "/*SITES*/": compact(sites or []),
         "/*RANKED*/": compact(ranked or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
+        "/*UNUSUAL*/": compact(unusual or {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
         "/*LIGHT*/": compact(codes.LIGHTING),
         "/*DARK*/": compact(list(codes.DARK)),
@@ -687,6 +689,7 @@ def build(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    unusual: dict[str, Any] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
 ) -> Path:
@@ -726,6 +729,7 @@ def build(
         sites,
         offline=offline,
         ranked=ranked,
+        unusual=unusual,
         circles=circles,
         view_label=view_label,
     )
