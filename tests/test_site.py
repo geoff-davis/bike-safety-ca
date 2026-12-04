@@ -1287,6 +1287,103 @@ def test_a_page_s_title_names_the_site_and_its_description_is_its_first_paragrap
     assert "<title>Bike safety in Exampleton: methods | Bike safety in Exampleton</title>" in part
 
 
+def test_a_route_map_is_dressed_as_the_site(tmp_path: Path) -> None:
+    """A route map copied from walkbike-routes takes the site's icon and link colour, and
+    its links to the site's own pages stay in the same tab."""
+    page = tmp_path / "map.html"
+    own = "<style>a.tab{color:#333}</style>"
+    page.write_text(f"<html><head><title>Routes</title>{own}</head><body>map</body></html>")
+    site.dress_map(page, "../../")
+    text = page.read_text()
+    icon = '<link rel="icon" href="../../logo.svg" type="image/svg+xml">'
+    # At the end of the head, after the page's own styles, and nowhere else.
+    assert text == (
+        f"<html><head><title>Routes</title>{own}{icon}{site.MAP_DRESS}</head>"
+        "<body>map</body></html>"
+    )
+    # Links take the site's colour, in the page, the map's credit and its pop-ups; the
+    # map's zoom buttons, which Leaflet draws as links, are not among them.
+    assert "<style>a,.leaflet-container .leaflet-control-attribution a," in site.MAP_DRESS
+    assert ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>" in site.MAP_DRESS
+    assert ".leaflet-bar" not in site.MAP_DRESS and ".leaflet-container a{" not in site.MAP_DRESS
+    # A link the page opens in a new tab stays in this one only when it leads to the
+    # site's own pages, decided at the click, since the page draws its links as it goes.
+    assert 'closest("a[target=_blank]")' in site.MAP_DRESS
+    assert 'if(a&&a.origin===location.origin)a.removeAttribute("target")' in site.MAP_DRESS
+    assert 'addEventListener("click",' in site.MAP_DRESS and ",true);</script>" in site.MAP_DRESS
+
+    # A page that names an icon of its own keeps it and gets no second one.
+    for named in (
+        '<link rel="icon" href="x.svg">',
+        "<link href=x.ico rel='shortcut icon'>",
+        '<LINK REL="ICON" href="x.png">',
+        "<link rel=icon href=x.svg>",
+    ):
+        page.write_text(f"<html><head>{named}</head><body>map</body></html>")
+        site.dress_map(page, "../../")
+        assert page.read_text() == (
+            f"<html><head>{named}{site.MAP_DRESS}</head><body>map</body></html>"
+        )
+    # Not an icon: the word in another attribute, quoted or not, or inside another
+    # name; a link in a comment or in a script; and one in the body does not count.
+    for other in (
+        '<link rel="stylesheet" href="icon.css">',
+        "<link rel=stylesheet href=icon.css>",
+        "<link rel=stylesheet href=a.css title=icon>",
+        '<link rel="apple-touch-icon" href="x.png">',
+        '<link rel="mask-icon" href="x.svg">',
+        '<!-- <link rel="icon" href="x.svg"> -->',
+        """<script>const tag = '<link rel="icon" href="x.svg">';</script>""",
+        "<link rel>",
+    ):
+        page.write_text(
+            f'<html><head>{other}</head><body><link rel="icon" href="x.svg"></body></html>'
+        )
+        site.dress_map(page, "../")
+        assert (
+            f'{other}<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>a,'
+            in page.read_text()
+        ), other
+    # The head's end is the tag that ends it, not the same letters in one of its
+    # scripts, styles or comments, on whatever line: put there, the dressing would cut
+    # the script in two and stop the map from starting.
+    for inside in (
+        """<script>const end = "</head>";\nstart();</script>""",
+        "<script>\n// </head>\n</script>\n<title>Routes</title>",
+        "<!-- </head> -->\n<style>a::after{content:'</head>'}</style>",
+        "<title>Routes</title>",
+    ):
+        for close in ("</head>", "</HEAD >", "</head\n>"):
+            start = f"<!doctype html>\n<html><head>\n{inside}\n  "
+            rest = f"{close}<body>map</body></html>"
+            page.write_text(start + rest)
+            site.dress_map(page, "../../")
+            assert page.read_text() == start + icon + site.MAP_DRESS + rest, (inside, close)
+    # A page with no head, or whose only "</head>" is inside a script, is left as it is.
+    for bare in ("<html><body>map</body></html>", "<html><script>'</head>'</script></html>"):
+        page.write_text(bare)
+        site.dress_map(page, "../../")
+        assert page.read_text() == bare
+
+
+def test_every_map_of_a_route_study_is_dressed(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    assert (export / "map.html").is_file()
+    (export / "map.html").write_text(
+        "<html><head><title>Routes</title></head>"
+        '<body><div id="site-bar"></div>routes</body></html>'
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    text = (out / "exampleton" / "routes-exampleton-schools" / "map.html").read_text()
+    assert text.count(site.MAP_DRESS) == 1 and text.index(site.MAP_DRESS) < text.index("</head>")
+    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in text
+    assert (out / "logo.svg").is_file() and '<div id="site-bar"><style>' in text
+    # The crash map has its own link colour and opens nothing in a new tab: not dressed.
+    assert site.MAP_DRESS not in (out / "exampleton" / "crash-map.html").read_text()
+
+
 def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
     made = site.Site("Bike safety in Exampleton", "", (), {}, ())
     index = site.shell(made, "Methods", "", 1, [("Methods", None)], part="methods")
