@@ -652,6 +652,15 @@ def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> 
     assert "p" not in corners["c"][0]  # the caller's corners are left as they were
 
 
+def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once() -> None:
+    # On paper the key under the map says what the circles are; the same words at the head
+    # of the list are for the screen, where the key may be closed.
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert '$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`' in template
+    assert '<div class="note screen">${UNNOTE}</div><table>' in template
+    assert template.count('<div class="note">${UNNOTE}</div>') == 0
+
+
 def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
     # ?view=unusual opens on them, framed on them and no closer than the neighbourhood.
     seen = _unusual_page("?view=unusual")

@@ -1329,6 +1329,10 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     )
 
     assert (out / "predicted_risk.pdf").exists() and (out / "top_corners.pdf").exists()
+    # This ranking has no background, so no corner can be above one: the page has no view
+    # of corners with unusually many crashes, and none is printed.
+    assert not (out / "unusual_corners.pdf").exists()
+    assert not any(c[-1].endswith("?view=unusual") for c in printed)
     risk = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=risk"))
     assert "--virtual-time-budget=15000" in risk  # the map draws itself before printing
     profiles = [a for c in printed for a in c if a.startswith("--user-data-dir=")]
@@ -1383,6 +1387,37 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
             out,
         )
     assert printed == []
+
+    # A ranking whose corner has unusually many crashes: that view is printed too, and
+    # like the risk view it is given time to draw itself.
+    table = pd.read_csv(ranked)
+    table.assign(
+        observed_bike_crashes=3, background_bike_crashes=0.4, chance_above_background=0.97
+    ).to_csv(ranked, index=False)
+    printed.clear()
+    _run(
+        monkeypatch,
+        report_command.main,
+        "map",
+        *arguments,
+        "--ranking",
+        ranked,
+        "--pdf",
+        "--out",
+        out,
+    )
+    assert (out / "unusual_corners.pdf").exists()
+    odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
+    assert "--virtual-time-budget=15000" in odd
+    # Without --pdf the map still has the view, and nothing is printed.
+    (out / "unusual_corners.pdf").unlink()
+    printed.clear()
+    _run(monkeypatch, report_command.main, "map", *arguments, "--ranking", ranked, "--out", out)
+    assert printed == [] and not (out / "unusual_corners.pdf").exists()
+    assert (
+        '"c":[{"c":1,' in (out / "crash_movement_map.html").read_text().split("const UNUSUAL=")[1]
+    )
+    table.to_csv(ranked, index=False)
 
     # With no ranked corner in the city the page has no risk view, so none is printed.
     printed.clear()

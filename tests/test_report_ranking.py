@@ -244,6 +244,10 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     table.assign(intersection=[11, 12, 13, 14, 15]).to_csv(path, index=False)
     assert [k["si"] for k in ranking.standouts(path, None)["c"]] == [11, 13]
     assert ranking.standouts(path, None)["y"] == "the years used"
+    # A corner of streets without names has none in the ranking: it is "unnamed" on the
+    # map, as an intersection without a name is in the map's other lists, not "nan".
+    table.assign(streets=None).to_csv(path, index=False)
+    assert [k["n"] for k in ranking.standouts(path, None)["c"]] == ["unnamed", "unnamed"]
     # None stands out: an empty list, which is not the same as no background.
     table.assign(chance_above_background=0.5).to_csv(path, index=False)
     empty = ranking.unusual(path)

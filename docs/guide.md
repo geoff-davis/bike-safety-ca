@@ -638,8 +638,11 @@ comparing corners at a corner like this, not a forecast: tested on later
 years the model's order held up, but its level did not (see section 4.5 of
 `docs/forecasting_model.md`). The
 command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
-prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
-(this needs Google Chrome or Chromium). Opening the map with `?view=risk` after
+prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
+and, if the city has corners with unusually many crashes,
+`unusual_corners.pdf` (that view with its list); this needs Google Chrome or
+Chromium. The site publishes the last as "Corners with unusually many crashes
+map". Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
