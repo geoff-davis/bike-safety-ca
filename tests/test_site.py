@@ -60,7 +60,7 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
                 (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
             (folder / "crash_movement_map.html").write_text("<html><body>map</body></html>")
-            for name in ("city", "predicted_risk", "corner-1", "corner-12"):
+            for name in ("city", "predicted_risk", "unusual_corners", "corner-1", "corner-12"):
                 (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
             (folder / "top_corners.html").write_text("not for the site")
         (folder / "model.log").write_text("not for the site")
@@ -148,6 +148,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/crash-map.html",
         "plainville/plainville-city.pdf",
         "plainville/plainville-predicted-risk.pdf",
+        "plainville/plainville-unusual-corners.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
@@ -183,6 +184,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
+    assert (
+        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a> (PDF)'
+    ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()

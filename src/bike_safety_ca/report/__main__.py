@@ -90,8 +90,9 @@ def main() -> None:
         "--pdf",
         action="store_true",
         help="print the config's map framings (prints:) when the map is made; with --ranking,"
-        " also top_corners.pdf, and predicted_risk.pdf (the map's risk view with its list of"
-        " corners)",
+        " also top_corners.pdf, predicted_risk.pdf (the map's risk view with its list of"
+        " corners) and, if the city has any, unusual_corners.pdf (its view of the corners with"
+        " unusually many crashes, with their list)",
     )
     parser.add_argument(
         "--offline",
@@ -149,6 +150,7 @@ def main() -> None:
                 parser.error("map_margin_m in the config needs a city limit to measure from")
             view = read_shapes(limit).to_crs(config.crs).union_all().buffer(config.map_margin_m)
             view_label = f"within {config.map_margin_m:g} m of {config.city}"
+        standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
         written = movement.build(
             shown,
             parties[movement.PARTY_COLUMNS],
@@ -160,7 +162,7 @@ def main() -> None:
             offline=args.offline,
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
-            unusual=ranking.standouts(args.ranking, ranked_years) if args.ranking else None,
+            unusual=standouts,
             view=view,
             view_label=view_label,
         )
@@ -174,6 +176,14 @@ def main() -> None:
                 risk = written.parent / "predicted_risk.pdf"
                 printer.print_url(written.resolve().as_uri() + "?view=risk", risk, wait_ms=15000)
                 logging.info("wrote %s", risk)
+        # The page has that view only if the ranking names such a corner (one from the
+        # hand-built blend has no background to be above, and a small city may have none).
+        if standouts is not None and standouts["c"] and args.pdf:
+            from bike_safety_ca.hospital import pdf as printer
+
+            odd = written.parent / "unusual_corners.pdf"
+            printer.print_url(written.resolve().as_uri() + "?view=unusual", odd, wait_ms=15000)
+            logging.info("wrote %s", odd)
         if args.pdf and config.prints:
             ranked = top is not None and not top.empty
             for target in print_framings(config.prints, written, args.out, ranked):

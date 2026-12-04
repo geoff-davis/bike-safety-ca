@@ -221,10 +221,11 @@ def load(path: Path, root: Path) -> Site:
         if not city.folder.is_dir():
             raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
         for framing in city.prints or ():
-            if framing.name in {"predicted-risk", "top-corners"}:
+            if framing.name in {"predicted-risk", "top-corners", "unusual-corners"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
-                    " the site gives the risk map or the corner list"
+                    " the site gives the risk map, the corner list or the map of the corners"
+                    " with unusually many crashes"
                 )
     return Site(
         title=raw["title"],
@@ -678,6 +679,7 @@ NATIVE = {
     "city.pdf": "city.pdf",
     "predicted-risk.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
+    "unusual-corners.pdf": "unusual_corners.pdf",
 }
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
@@ -694,7 +696,8 @@ def pdfs(city: City) -> dict[str, Path]:
     """The city's print versions: the name each is published under, and its file.
 
     With the city's config, its framings in the order it lists them; without, the
-    opening view and any ``corner-N``.  Then the risk map and the top-corners list.
+    opening view and any ``corner-N``.  Then the risk map, the top-corners list and the
+    map of the corners with unusually many crashes.
     """
     if city.prints is not None:
         framings = [f"{p.name}.pdf" for p in city.prints]
@@ -705,7 +708,7 @@ def pdfs(city: City) -> dict[str, Path]:
             if match:
                 corners.add(int(match.group(1)))
         framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
-    names = [*framings, "predicted-risk.pdf", "top-corners.pdf"]
+    names = [*framings, "predicted-risk.pdf", "top-corners.pdf", "unusual-corners.pdf"]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -715,7 +718,11 @@ def pdfs(city: City) -> dict[str, Path]:
 
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
-    fixed = {"predicted-risk": "Risky intersections map", "top-corners": "Risky intersections list"}
+    fixed = {
+        "predicted-risk": "Risky intersections map",
+        "top-corners": "Risky intersections list",
+        "unusual-corners": "Corners with unusually many crashes map",
+    }
     if name in fixed:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)

@@ -149,7 +149,8 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
             {
                 "c": place + 1,
                 "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
-                "n": str(row.streets),
+                # A corner of streets with no name on the map has none in the ranking.
+                "n": str(row.streets) if pd.notna(row.streets) else "unnamed",
                 "lat": round(float(row.latitude), 6),
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
