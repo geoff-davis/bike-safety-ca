@@ -1360,10 +1360,16 @@ def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     return maps
 
 
+# What a study's links call its destinations when they are all of one kind.
+PLURALS = {"school": "schools", "station": "stations"}
+
+
 def _noun(study: dict[str, Any]) -> str:
-    """What a study's destinations are, for its links: schools, or destinations."""
+    """What a study's destinations are, for its links: schools, stations, or
+    destinations when they are of several kinds or another kind."""
     kinds = {d.get("kind") for d in study.get("destinations", [])}
-    return "schools" if kinds == {"school"} else "destinations"
+    only = kinds.pop() if len(kinds) == 1 else None
+    return PLURALS.get(str(only), "destinations")
 
 
 def _route_links(study: dict[str, Any], slug: str) -> str:
