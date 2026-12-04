@@ -72,7 +72,7 @@ nav.sections { font-size: .9rem; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 1.1rem; margin: .2rem 0 .4rem; }
 nav.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
 nav.actions a { padding: .55rem .9rem; border: 1px solid var(--accent, #1d6b57); border-radius: 6px; text-decoration: none; }
-a.map img { max-height: 320px; width: 100%; object-fit: cover; object-position: center; }
+a.map img { width: 100%; max-width: 36rem; height: auto; }
 ol.corners { padding-left: 1.4rem; }
 section.study { border: 1px solid #d8dedb; border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
 details { margin: .4rem 0; }
@@ -86,7 +86,6 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-off
 }
 /* With room to spare the site's links stay on one line, however long the breadcrumb. */
 @media (min-width: 641px) { nav.site { flex: 0 0 auto; flex-wrap: nowrap; } }
-a.map.routes img { object-position: 38% 55%; }
 nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
