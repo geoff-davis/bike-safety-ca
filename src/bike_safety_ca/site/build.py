@@ -1005,11 +1005,21 @@ def _export_file(study: dict[str, Any], name: str, what: str, kinds: Collection[
 
 def route_guide(site: Site) -> tuple[str, Path, list[Path]] | None:
     """walkbike-routes' guide to using the maps, from the newest export that has it:
-    (title, Markdown file, its pictures, relative to the export)."""
+    (title, Markdown file, its pictures, relative to the export).
+
+    An export says only the day it was built. Of several built the same day, the one
+    written last is the newest, by its ``site.json``'s time on disk; otherwise a guide
+    of the morning would be shown though an export of the afternoon brought a later one.
+    """
     studies = [s for c in site.cities for s in route_studies(c) if s.get("files", {}).get("guide")]
     if not studies:
         return None
-    newest = max(studies, key=lambda s: str(s.get("built", "")))
+
+    def age(study: dict[str, Any]) -> tuple[str, float]:
+        written = study["_folder"] / "site.json"
+        return str(study.get("built", "")), written.stat().st_mtime if written.exists() else 0.0
+
+    newest = max(studies, key=age)
     item = newest["files"]["guide"]
     source = _export_file(newest, str(item["file"]), "the guide", {".md"})
     images = [
