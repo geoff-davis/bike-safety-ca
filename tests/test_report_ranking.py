@@ -133,6 +133,26 @@ def test_the_map_carries_the_corners_and_a_switch_only_when_given() -> None:
         assert "/*REPO*/" not in page and "/*MODEL_DOC*/" not in page
 
 
+def test_a_corner_of_streets_without_names_is_unnamed_wherever_it_is_listed(
+    tmp_path: Path,
+) -> None:
+    # A ranking's corner of streets with no name on the map has no streets; read back
+    # from the file that is a missing value, which as text would be "nan".
+    path = _ranking(tmp_path / "r.csv")
+    names: list[str | None] = [None, "Far Road / Main Street", "Ash Lane", None]
+    pd.read_csv(path).assign(streets=pd.Series(names, dtype=object)).to_csv(path, index=False)
+    top = ranking.top(path, 3)
+    assert [k["n"] for k in ranking.markers(top)] == ["unnamed", "Ash Lane", "unnamed"]
+    assert [row[3] for row in ranking.circles(path, (2015, 2024))["c"]] == ["unnamed", "unnamed"]
+    (written,) = ranking.write(top, "Example", (2015, 2024), tmp_path / "out", pdf=False)
+    text = written.read_text()
+    assert "| 1 | 1 | unnamed |" in text and "| 3 | 4 | unnamed |" in text
+    assert "nan" not in text.split("| Rank |")[1].split("Recorded")[0]
+    # Text is kept as it is; an empty name is no name.
+    assert ranking.named("Elm Street / Oak Avenue") == "Elm Street / Oak Avenue"
+    assert ranking.named("  ") == "unnamed" and ranking.named(float("nan")) == "unnamed"
+
+
 def test_risk_circles_are_the_citys_corners_expecting_half_a_crash_or_more(tmp_path: Path) -> None:
     path = _ranking(tmp_path / "r.csv")
     found = ranking.circles(path, (2015, 2024))

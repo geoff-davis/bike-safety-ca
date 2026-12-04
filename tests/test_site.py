@@ -937,6 +937,15 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         assert plain in page and "share a pattern" not in page
     # A pattern is text from a record's codes; it is escaped like any other on the page.
     assert "share a pattern: a &lt;b&gt; &amp; c." in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+    # A corner of streets without names is "unnamed" in the page's short list of risky
+    # intersections, in their full table and among these corners, as it is on the map,
+    # so it still finds its pattern there; it is never "nan".
+    names: list[str | None] = [None, "Oak Avenue / Main Street"]
+    table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
+    page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
+    assert "<li><b>unnamed</b> · 2 bike crashes recorded" in page and said in page
+    assert "<li><b>unnamed</b> · 2 recorded" in page and "<td>unnamed</td>" in page
+    assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
