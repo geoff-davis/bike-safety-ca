@@ -174,19 +174,30 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Exampleton: Exampleton schools</h2><ul><li>Exampleton Public Works" in credits
     assert site.CRASH_CREDIT in city
     # Links to the page's sections, each to a heading that is there.
-    for section in ("crashes", "routes", "hospital"):
+    for section in ("crashes", "routes", "hospital", "prints"):
         assert f'href="#{section}"' in city and f'id="{section}"' in city
+    # What "draft" means is said once, where the studies start.
+    assert city.count("A study marked <span class='draft'>draft</span> is not final") == 1
     # The config's framings, in its order, labelled from it.
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
-    assert ">Elm Street / Oak Avenue (map)</a> (PDF)" in city  # named by place, not rank
+    # Named by place, not rank, and with its size, under a heading of its own.
+    assert re.search(
+        r'>Elm Street / Oak Avenue \(map\)</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
+    )
+    assert '<h2 id="prints">Printable maps and lists</h2>' in city and "<details class" not in city
     assert "Old town (map)" in city and "Night (map, risky intersections)" in city
     plain = (out / "plainville" / "index.html").read_text()
-    assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
+    # A city with no route study has no routes section, button or clause in its lead.
+    assert "Not yet mapped" not in plain and 'id="routes"' not in plain
+    assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
+    assert "walk and bike to school and around town.</p>" in city
+    assert "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
     assert (
-        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a> (PDF)'
+        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a>'
+        ' <span class="sub">PDF, '
     ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
@@ -1021,6 +1032,61 @@ def test_on_a_phone_a_city_s_pictures_go_under_its_links_in_every_county() -> No
     last = style[style.rindex("@media (max-width: 640px)") :]
     assert "ul.cities li, ul.cities.many li { flex-wrap: wrap; }" in last
     assert "ul.cities .maps { flex-basis: 100%; }" in last and ":not(.many)" not in style
+
+
+def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path) -> None:
+    """The summary counts the crashes inside the city's outline; the map also shows
+    those recorded in the city at a corner on its line, and marks them. The page gives
+    that reason only when the marked crashes account for the whole difference; the
+    map's higher total is given either way."""
+    city = site.City("exampleton", "Exampleton", "x", tmp_path, "exampleton", "exampleton")
+    look = site.Glance(years=(2015, 2026), cyclist=484)
+    assert site._on_map(city, look, 489, 5) == (
+        " The map shows 489: it adds 5 recorded in Exampleton at intersections on the city"
+        " line, placed just outside it."
+    )
+    assert "it adds 1 recorded in Exampleton at an intersection on" in site._on_map(
+        city, look, 485, 1
+    )
+    # Nothing when the map's count is not known, agrees, or is lower.
+    assert site._on_map(city, look, None, None) == "" and site._on_map(city, look, 484, 0) == ""
+    assert site._on_map(city, look, 480, 5) == ""
+    # The map's total alone when it is higher and the map marks no crash outside the
+    # outline: a map written before crashes were marked, or one made from newer tables
+    # than the summary, with two more crashes mid-block.
+    assert site._on_map(city, look, 489, None) == " The map shows 489."
+    assert site._on_map(city, look, 486, 0) == " The map shows 486."
+    # Three more and one of them at the edge: the total, and only what is counted.
+    assert site._on_map(city, look, 487, 1) == (
+        " The map shows 487, 1 of them recorded in Exampleton at an intersection on the city"
+        " line, placed just outside it."
+    )
+
+
+def test_the_site_counts_the_crashes_a_map_marks_as_outside_the_outline() -> None:
+    def page(rows: list[dict[str, Any]]) -> str:
+        return f"<script>const DATA = {json.dumps(rows)};</script>"
+
+    marked = [
+        {"la": True, "eg": False},
+        {"la": True, "eg": True},
+        {"la": False, "eg": True},  # outside, and recorded in another city: not the city's
+        {"la": True, "eg": True},
+    ]
+    assert site.map_count(page(marked)) == 3 and site.map_at_edge(page(marked)) == 2
+    assert site.map_at_edge(page([{"la": True, "eg": False}])) == 0
+    # A map written before crashes were marked, or a page with no table: not known.
+    assert site.map_at_edge(page([{"la": True}, {"la": False}])) is None
+    assert site.map_at_edge("<p>no table</p>") is None and site.map_count("<p>none</p>") is None
+
+
+def test_a_download_s_size_is_given_in_kb_or_mb(tmp_path: Path) -> None:
+    small, large = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    small.write_bytes(b"x" * 60_400)
+    large.write_bytes(b"x" * 5_340_000)
+    assert site._size(small) == "60 KB" and site._size(large) == "5.3 MB"
+    (tmp_path / "c.pdf").write_bytes(b"x")
+    assert site._size(tmp_path / "c.pdf") == "1 KB"
 
 
 def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> None:

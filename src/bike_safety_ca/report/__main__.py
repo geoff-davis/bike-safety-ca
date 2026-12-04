@@ -143,7 +143,10 @@ def main() -> None:
         at_edge = junctions.assign_in_area(
             crash_table.cyclists(nearby), sites.geometry, names, ways, outline
         ).index
-        shown = nearby[nearby.geometry.within(outline) | nearby.merged_id.isin(at_edge)]
+        inside = nearby.geometry.within(outline)
+        # ``at_edge`` marks the ones outside the outline, for the page and the site,
+        # whose summary counts only the crashes inside.
+        shown = nearby[inside | nearby.merged_id.isin(at_edge)].assign(at_edge=~inside)
         view, view_label = None, "whole area"
         if config.map_margin_m is not None:
             if limit is None:
