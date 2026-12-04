@@ -70,6 +70,8 @@ The crash map is the record: what police wrote down, crash by crash. Start there
 
     ![The crash map showing corners with unusually many crashes, with one corner's pop-up open](../images/how-to/unusual.png)
 
+    In these two views the filters are put away, because they choose among recorded crashes and do not change the model's corners. They come back as you left them when you return to **recorded crashes**.
+
     In the picture, a bigger circle is a corner with more extra crashes, and a darker one is a corner where the excess is surer. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. **See this corner's crashes** in the pop-up goes to the collision diagrams.
 
 4. If the city has route maps, open one and look at the same place under **Where routes meet risk**.
