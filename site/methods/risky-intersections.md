@@ -1,5 +1,20 @@
 # How the risky intersections are found
 
+## The idea
+
+A count of past crashes is a poor guide to where the next ones will be. A corner with three bike crashes on record may be dangerous, or busy, or unlucky. A corner with none may be safe, or its crash may just not have happened yet: in the cities tested, about half of later bike crashes were at corners with none on record.
+
+So the model asks a different question of each corner: how many bike crashes would a corner like this one have? It looks first at what goes on around the corner, which is its car crashes and the bike crashes along its streets. That gives a background. Then it looks at the corner's own bike crashes and moves the background towards them, but only part of the way, because a few crashes are partly chance.
+
+Two lists come out of this, and they answer different questions:
+
+- **Risky intersections:** the corners where the most bike crashes are expected. These are mostly busy corners.
+- **Corners with unusually many crashes:** the corners with more on record than a corner like them would usually have, busy or not.
+
+![The Risky intersections part of a city's page, with both lists of corners](../images/how-to/two-lists.png)
+
+The picture is of a demo city: its streets are real, but every crash, count and rank in it is made up. The rest of this page says how each list is made, what its numbers mean and how far it has been tested.
+
 ## The method in brief
 
 1. Every police-recorded injury crash involving a bicycle, and every injury crash between motor vehicles only, is placed at the intersection where it happened, if it happened at one.
@@ -89,6 +104,8 @@ The gain is mostly below the very top of the list. In five cities past bike cras
 ## Corners with unusually many crashes
 
 The ranking puts first the corners where the most bike crashes are expected, and those are mostly busy corners. A second list on each city's page answers a different question: which corners have more bike crashes on record than a corner like them would usually have?
+
+Take two made-up corners with 5 bike crashes each. The first is on busy streets, and a corner like it would usually have about 4: five is ordinary there. The second is on quiet streets, and a corner like it would usually have about 0.5: five is ten times the usual, and very unlikely to be chance. Only the second is on this list.
 
 **How a corner gets on the list.** The background (step 2 of the method) is worked out before the corner's own bike crashes are used. From the background and the corner's count, the model gives the chance that the corner's own rate is above its background. A corner is listed when that chance is at least 90% and it has two or more bike crashes on record. The listed corners are in order of the extra crashes the model expects there: its estimate less the background. So the chance decides whether a corner is listed, and the extra crashes decide its place.
 

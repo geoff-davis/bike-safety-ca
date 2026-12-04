@@ -73,6 +73,11 @@ map.eachLayer(l=>{if(l.getLatLng&&l.getPopup&&l.getPopup()&&l.options.fillOpacit
 const d=map.distance(l.getLatLng(),[%(lat)s,%(lon)s]);if(d<far){far=d;best=l;}}});
 if(best)best.openPopup();
 """
+# The crash map with only the map under its bars, for a close look at one corner.
+CLOSE = (
+    'document.querySelector("header").style.display="none";'
+    'document.getElementById("panel").style.display="none";map.invalidateSize();'
+)
 # The crash map: a box round the "Show" menu.
 BOX = (
     'document.getElementById("rkw").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
@@ -172,7 +177,11 @@ def main() -> None:
         # The corner sits below the middle, so that its pop-up is all in the picture.
         popup = POPUP % {"lat": lat, "lon": lon}
         shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
-        shot(crash_map, "diagrams", (WIDE, 640), f"#{lat:.5f},{lon:.5f},19")
+        # Narrower than the guide's column, so the diagrams are shown at their full size;
+        # the corner sits clear of the map's own boxes at the top and the bottom.
+        shot(
+            crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE
+        )
         shot(crash_map, "show-controls", (WIDE, BARS), "?view=risk", BOX)
         shot(crash_map, "risk", (WIDE, 800), "?view=risk")
 

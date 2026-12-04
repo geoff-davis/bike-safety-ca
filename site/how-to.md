@@ -55,7 +55,7 @@ The crash map is the record: what police wrote down, crash by crash. Start there
 
     ![The crash map zoomed to one corner, with a diagram of each collision](../images/how-to/diagrams.png)
 
-    Zoomed in, each crash is drawn with a line for each party. Under **Repeated patterns**, the panel says all five of those crashes were northbound: the same collision from the same direction, five times.
+    Zoomed in, each crash is drawn with a line for each party, up to where they met: red for the cyclist, blue for a car or truck. In the picture, five of the six crashes look the same. A cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, five times, is something to show an engineer.
 
 2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side.
 3. Change **Show** from **recorded crashes** to **risky intersections** to see how the crash model rates the corners nearby.

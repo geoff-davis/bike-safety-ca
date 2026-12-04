@@ -28,6 +28,7 @@ sources. "Which figures are current" lists them.
 
 ## Contents
 
+- [The idea](#the-idea)
 - [Summary](#summary)
 - [1. How well it performs](#1-how-well-it-performs)
 - [2. How it was evaluated](#2-how-it-was-evaluated)
@@ -44,6 +45,42 @@ sources. "Which figures are current" lists them.
 - [Appendix: derivations](#appendix-derivations)
 - [References](#references)
 - [Data credits](#data-credits)
+
+## The idea
+
+A count of past bike crashes is a poor guide to where the next ones will be.
+Most corners have none on record, and yet about half of later crashes
+happen at such corners (53% at the median of the test windows, section
+5.2). A corner with three may be dangerous, or busy, or unlucky.
+
+The model asks of each corner: how many bike crashes would be recorded at a
+corner like this one? It answers in two steps.
+
+1. **A background.** Riders and drivers come along streets. So a corner's
+   car crashes, and the bike crashes at the other corners of the streets
+   that meet there, say how much is going on at it before its own bike
+   crashes are looked at. From them the model works out what a corner like
+   this would usually have.
+2. **The corner's own record.** The background is then moved towards the
+   corner's own count, but only part of the way, because a few crashes are
+   partly chance. How far is fitted from the data: between a fifth and a
+   half of the way in the four cities on the site.
+
+The result is the estimate the corners are ranked by, and two lists are
+read from it. The **ranking** puts first the corners with the highest
+estimates, which are mostly the busy ones. The list of **corners with
+unusually many crashes** names those whose own record is well above their
+background, busy or not.
+
+An example with made-up numbers: a corner whose streets and car crashes
+give a background of 1.5 bike crashes, with 2 on record and a fifth of the
+weight on its own count, is estimated at 0.8 × 1.5 + 0.2 × 2 = 1.6. A
+corner on the same streets with none on record gets 1.2, not zero.
+
+Everything after this is evidence for that procedure, or detail of it: how
+well it finds later crashes (sections 1, 2, 4 and 5), what happens with too
+few crashes (6), what the records can and cannot support (7 and 8), and the
+formulas and the reason for each choice (11, 12 and the appendix).
 
 ## Summary
 
@@ -1557,6 +1594,13 @@ show where each is used.
 
 ## 11. The model
 
+In brief: sections 11.2 to 11.5 build each corner's background from its
+streets and its car crashes. Section 11.6 moves the background towards the
+corner's own count, which gives the estimate that is ranked, and 11.7
+carries it to a later period. Section 11.8 sets the three blends side by
+side, 11.9 gives the fitted values, and 11.10 reads from the same fit the
+chance that a corner is above its background.
+
 The code is `fit_street_model` in `src/bike_safety_ca/model/crash_history.py`,
 called through `rank_intersections`, which falls back to the blend of
 section 6 when there are too few crashes. The steps below follow the code.
@@ -1764,6 +1808,14 @@ either: the two powers describe how the two crash records predict bike
 crashes together (appendix A.6).
 
 ### 11.10 The chance of being above the background
+
+The estimate of section 11.6 says how many crashes to expect at a corner. A
+different question is whether the corner has more than a corner like it
+would usually have. A count above the background does not settle it: at a
+corner with a background of 0.5, one crash is twice the background, yet one
+crash is what chance often produces there. What is wanted is how sure the
+model is that the corner's own rate is higher than its background, and that
+grows with each crash beyond it.
 
 Given its count, a corner's rate has a gamma distribution (appendix A.2):
 
