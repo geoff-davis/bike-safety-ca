@@ -9,7 +9,9 @@ missing.
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import replace
@@ -39,20 +41,22 @@ const T_={groups:[],ids:{}};
 T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},listeners:{},style:{},dataset:{},
   classList:{_on:{},add(c){this._on[c]=true;},remove(c){delete this._on[c];},toggle(c,on){if(on)this.add(c);else this.remove(c);},contains(c){return !!this._on[c];}},
   offsetWidth:0,offsetHeight:0,rect:null, // a test gives an element its place on the screen
+  attrs:{},setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return k in this.attrs?this.attrs[k]:null;},
+  inside:null,contains(e){return !!e&&e.inside===this;},focus(){T_.focused=this;}, // the one element with the focus: document.activeElement
   getBoundingClientRect(){return this.rect||{left:0,top:0,right:0,bottom:0,width:0,height:0};},
   get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f);},
   insertAdjacentHTML(where,h){this._h+=h;},
   fire(t){(this.listeners[t]||[]).slice().forEach(f=>f({}));},
-  querySelector(sel){return this._kids[sel]=this._kids[sel]||T_.el(sel);},
-  querySelectorAll(sel){ // table rows of one class, with their data-k
-    if(!this._rows[sel]){const out=[],re=new RegExp('<tr class="'+sel.slice(1)+'[^"]*" data-k="([^"]*)"',"g");let m;
-      while((m=re.exec(this._h))){const e=T_.el(sel);e.dataset.k=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
+  querySelector(sel){return this._kids[sel]=this._kids[sel]||Object.assign(T_.el(sel),{inside:this});},
+  querySelectorAll(sel){ // table rows of one class, with their data-k; or ("[data-f]") whatever has a key to be found again by, with its data-f
+    if(!this._rows[sel]){const out=[],keyed=sel==="[data-f]",re=keyed?/ data-f="([^"]*)"/g:new RegExp('<tr class="'+sel.slice(1)+'[^"]*" data-k="([^"]*)"',"g");let m;
+      while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters"])T_.ids[id]=T_.el(id);
+for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
-globalThis.document={documentElement:{},body:T_.el("body"),
+globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];},addEventListener(){}, // the tooltip script; hover is not run here
   getElementById(id){if(T_.ids[id])return T_.ids[id]; // anything else is inside the panel
     const p=T_.ids.panel;return p._h.includes('id="'+id+'"')?p.querySelector("#"+id):null;}};
@@ -77,6 +81,7 @@ T_.mark=(kind,at,o)=>({kind,at,o:o||{},
   bindPopup(f,po){if(f&&f.isPop){Object.assign(f.options,po||{});f.source=this;this._pop=f;}else{this.popup=f;this._pop=T_.pop(f,po);this._pop.source=this;}return this;},
   unbindPopup(){this._pop=null;return this;},getPopup(){return this._pop;},isPopupOpen(){return !!this._pop&&this._pop.open;},
   openPopup(){const p=this._pop;p.source=this;p.at=this.at;p.openOn(T_.map);return this;},getLatLng(){return this.at;},on(){return this;},
+  getElement(){return this._e=this._e||T_.el(kind);}, // what Tab reaches, for a mark that takes the focus
   addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
 T_.credits=T_.el("credits");
 T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_popup:null,options:{zoomSnap:1},
@@ -91,6 +96,7 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
   latLngToContainerPoint(ll){const [la,lo]=Array.isArray(ll)?ll:[ll.lat,ll.lng],b=this._b,z=this._size;
     const pt=(x,y)=>({x,y,add:([dx,dy])=>pt(x+(dx||0),y+(dy||0))});
     return pt((lo-b.w)/(b.e-b.w)*z.x,(b.n-la)/(b.n-b.s)*z.y);},
+  containerPointToLatLng(p){const b=this._b,z=this._size;return {lat:b.n-p.y/z.y*(b.n-b.s),lng:b.w+p.x/z.x*(b.e-b.w)};},
   attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(){return true;},invalidateSize(){}};
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
 globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>({}),divIcon:o=>o,
@@ -607,7 +613,10 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert "more bike crashes on record in 2019–2024 than a corner like it" in seen["panel"]
     assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
     assert f"3 of its 3 cyclist crashes on this map: {HOOK}." in seen["panel"]
-    assert "very likely more than chance" in seen["key"] and "not a finding" in seen["key"]
+    # What a circle is, with its caution, is said once, at the head of the list; it used
+    # to be in the key as well, so the key was expected to hold "not a finding".
+    assert "very likely more than chance" in seen["key"] and "not a finding" not in seen["key"]
+    assert seen["panel"].count("A place to look first, not a finding") == 1
     assert not seen["printed"]
     # A row of the list goes to its corner, close enough to see it.  On a narrow screen
     # the list is under the map: if the map has been scrolled out of sight above, it is
@@ -964,6 +973,16 @@ def test_a_long_filter_does_not_make_a_narrow_page_scroll_sideways() -> None:
     template = (Path(movement.__file__).parent / "movement_map.html").read_text()
     assert "select{min-width:0;max-width:100%}" in template
     assert "font-size:13px;max-width:100%}" in template
+    # On a phone the open filters are a row of the header in their own right.  Left to
+    # its own least width, that row was as wide as its widest filter with the menu at
+    # full width (414 pixels: the label, the definition's button and the wrong-side menu),
+    # and the page scrolled sideways while the filters were open.  The row may be as
+    # narrow as the header, a filter with a definition no wider than the row, and its
+    # menu shrinks while its label keeps its words on one line.
+    row = re.search(r"#filters\.open\{[^}]*\}", PHONE)
+    assert row and "flex-basis:100%;min-width:0;" in row.group()
+    assert ".f{display:inline-flex;gap:5px;align-items:center;max-width:100%;" in template
+    assert ".f label{flex:none}.f select{flex:0 1 auto}" in PHONE
 
 
 @pytest.mark.parametrize(("view", "row"), [("risk", "rk"), ("unusual", "un")])
@@ -1089,3 +1108,484 @@ def test_a_print_leaves_the_view_and_the_address_as_it_found_them(start: str) ->
         assert found["fits"] == 2 and found["during"][0] == 11
     else:
         assert found["fits"] == (start == "framed") and found["during"][0] == zoom
+
+
+# What follows is the crash map on phones and by keyboard.
+TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
+# The styles of a screen up to 760 pixels wide.
+PHONE = TEMPLATE.partition("@media (max-width:760px){")[2].partition("body.printing #credits")[0]
+LAYERS = (
+    "const g_=window.L.layerGroup;"
+    "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});"
+)
+RANKED = [{"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"}]
+ODD = {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
+UNUSUAL = {"y": "2019–2024", "c": [ODD | {"w": "3 bike crashes recorded."}]}
+# A click on a row of a list, by a pointer (detail 1) or by Enter or Space on its button (0).
+ROW = (
+    "const row=(kind,id,detail)=>T_.ids.panel.listeners.click.forEach(f=>f({detail,"
+    "preventDefault(){},target:{closest:q=>q==='tr[data-'+kind+']'?{dataset:{[kind]:String(id)}}:null}}));"
+    "const keyed=k=>T_.ids.panel.querySelectorAll('[data-f]').find(e=>e.dataset.f===k);"
+)
+
+
+def test_on_a_phone_the_filters_wait_behind_a_button() -> None:
+    # The filters and the site's bar took 411 of a phone's 844 pixels before the map.
+    # Up to 760 pixels wide they are behind a "Filters" button, closed as the page opens;
+    # what is shown and the count of crashes stay in sight.
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED),
+        "const f=T_.ids.filters,b=T_.ids.ftog,is=()=>[f.classList.contains('open'),"
+        "b.attrs['aria-expanded']||'false',b.textContent,b.hidden,f.hidden];const out=[is()];"
+        "b.fire('click');out.push(is());T_.set('dk',true);T_.set('who','adult');out.push(is());"
+        "b.fire('click');out.push(is());T_.set('view','risk');out.push(is());"
+        "console.log(JSON.stringify(out));",
+    )
+    opened, shown, two_set, closed, risk = found
+    assert opened == [False, "false", "Filters", False, False]
+    assert shown == [True, "true", "Filters", False, False]
+    # Closed, the button says how many filters are set: they are out of sight.
+    assert two_set[2] == "Filters (2 set)" and closed == [
+        False,
+        "false",
+        "Filters (2 set)",
+        *[False] * 2,
+    ]
+    # No filter bears on the model's corners: there the button is put away with them.
+    assert risk[3:] == [True, True]
+    button = '<button id="ftog" type="button" aria-expanded="false" aria-controls="filters">'
+    assert button in TEMPLATE
+    assert "#ftog{display:inline-block}#filters:not(.open){display:none}" in PHONE
+    assert "#ftog,#credits,.cs{display:none}" in TEMPLATE.replace(PHONE, "")  # not on a wide screen
+    # The Show control and the count are outside what the button puts away.
+    bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
+    put_away = bar[bar.index('<span id="filters">') : bar.index('</span>\n<button id="print"')]
+    assert 'id="who"' in put_away and 'id="reset"' in put_away
+    assert (
+        'id="view"' not in put_away and 'id="count"' not in put_away and 'id="ftog"' not in put_away
+    )
+
+
+def test_a_phone_s_map_has_one_line_of_credits_and_the_whole_under_the_lists() -> None:
+    # The credits wrapped to five lines on a phone's map, over the scale bar.
+    page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    short = '<span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>'
+    assert short in page and ".cw{display:none}.cs{display:inline}" in PHONE
+    assert ".leaflet-control-attribution{white-space:nowrap}" in PHONE
+    whole = page[page.index('<footer id="credits"') : page.index("</footer>")]
+    assert (
+        "OpenStreetMap contributors (ODbL)" in whole and html.escape(movement.REAL_CREDIT) in whole
+    )
+    assert "#credits{display:block" in PHONE and "body.printing #credits{display:none}" in TEMPLATE
+
+
+YEARS = [_crash(y=year) for year in (2020, 2021, 2022, 2023, 2024)]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "reason", "faulty"),
+    [
+        (2024, 2020, "From year 2024 is after To year 2020, so no crash can match.", "both"),
+        (
+            2030,
+            2031,
+            "From year 2030 is after the records. To year 2031 is after the records.",
+            "both",
+        ),
+        (2019, 2024, "From year 2019 is before the records.", "first"),
+        (2020, 2025, "To year 2025 is after the records.", "last"),
+        ("", 2024, "Give a From year.", "first"),
+        (2021, "", "Give a To year.", "last"),
+        ("abc", 2024, "Give a From year.", "first"),
+        ("2020.5", 2024, "From year 2020.5 is not a whole year.", "first"),
+    ],
+    ids=["reversed", "both outside", "before", "after", "no first", "no last", "no number", "part"],
+)
+def test_years_that_the_fields_would_not_pass_say_why(
+    first: Any, last: Any, reason: str, faulty: str
+) -> None:
+    # Reversed years gave "0 cyclist crashes match the filters" and a panel reading "0 of
+    # the 0 crashes" over empty tables, as a search that found nothing would.  And a year
+    # outside the records' (the fields' least and greatest, so the browser marks it
+    # invalid) gave a count as if nothing were wrong.  Each such state says why, marks
+    # the field at fault, and shows no crash: years at fault are not applied.
+    found = _node(
+        _page_script(YEARS),
+        "const wrong=i=>T_.ids[i].attrs['aria-invalid'];"
+        "const is=()=>[T_.count(),T_.panel(),[wrong('y0'),wrong('y1')],T_.crashes().length];"
+        f"const out=[is()];T_.set('y0',{json.dumps(first)});T_.set('y1',{json.dumps(last)});"
+        "out.push(is());T_.set('y0',2021);T_.set('y1',2023);out.push(is());"
+        "console.log(JSON.stringify(out));",
+    )
+    opened, wrong, right = found
+    assert opened[0].startswith("5 cyclist crashes match") and opened[2:] == [["false", "false"], 5]
+    count, panel, invalid, drawn = wrong
+    assert count == f"{reason} The records run from 2020 to 2024."
+    assert panel == f'No crashes to show {count} "Reset filters" puts every filter back.'
+    assert invalid == [str(faulty != "last").lower(), str(faulty != "first").lower()]
+    assert drawn == 0
+    assert right[0].startswith("3 cyclist crashes match") and right[2:] == [["false", "false"], 3]
+    assert "In view 3 of the 3 crashes" in right[1]
+    # Each year field has a name of its own.
+    assert '<label>From year <input type="number" id="y0"></label>' in TEMPLATE
+    assert '<label>To year <input type="number" id="y1"></label>' in TEMPLATE
+
+
+def test_reset_filters_puts_every_filter_back() -> None:
+    rows = [*YEARS, _crash(pk="other")]
+    found = _node(
+        _page_script(rows),
+        "const ids=['who','area','y0','y1','mv','ws'],is=()=>[ids.map(i=>String(T_.ids[i].value)),"
+        "[T_.ids.com.checked,T_.ids.dk.checked],T_.count(),T_.ids.ftog.textContent,"
+        "T_.crashes().filter(x=>x.o.fillOpacity<.5).length,hi];const out=[is()];T_.view(15);"
+        f"T_.pick({json.dumps(HOOK)});out.push(is());T_.ids.reset.fire('click');out.push(is());"
+        "T_.set('who','adult');T_.set('area','la');T_.set('y0',2021);T_.set('y1',2023);"
+        "T_.set('mv','turn');T_.set('ws','either');T_.set('com',true);T_.set('dk',true);"
+        "T_.set('dk',false);out.push(is());"
+        "T_.ids.reset.fire('click');out.push(is());console.log(JSON.stringify(out));",
+    )
+    opened, picked, let_go, changed, back = found
+    # A picked pattern is let go as well.
+    assert picked[4:] == [1, HOOK] and let_go[4:] == [0, ""]
+    assert opened[:2] == [["all", "all", "2020", "2024", "", ""], [False, False]]
+    assert changed[:2] == [["adult", "la", "2021", "2023", "turn", "either"], [True, False]]
+    assert changed[3] == "Filters (7 set)"
+    # Every filter as the page opened with it, and all six crashes drawn.
+    assert back[:2] == opened[:2] and back[3:] == ["Filters", 0, ""]
+    assert back[2].startswith("6 cyclist crashes match")
+    assert '<button id="reset" type="button">Reset filters</button>' in TEMPLATE
+
+
+def test_each_row_of_a_list_holds_a_button() -> None:
+    # Pattern rows and the rows of "Crashes in view" could not be reached by Tab, and the
+    # other lists' rows held links, which Space does not work.  Each row now holds a
+    # button, with a key by which the focus finds it again.
+    found = _node(
+        LAYERS,
+        _page_script(
+            [*AT_CORNER, _crash(si=7), AWAY], sites=[CORNER], ranked=RANKED, unusual=UNUSUAL
+        ),
+        "const out={city:T_.ids.panel.innerHTML};T_.view(15);"
+        f"T_.pick({json.dumps(HOOK)});out.near=T_.ids.panel.innerHTML;"
+        "T_.set('view','risk');out.risk=T_.ids.panel.innerHTML;"
+        "T_.set('view','unusual');out.unusual=T_.ids.panel.innerHTML;console.log(JSON.stringify(out));",
+    )
+    hook = html.escape(HOOK)
+    button = '<button type="button" class="rb'
+    assert f'{button}" data-f="k:{hook}" aria-pressed="false">{hook}' in found["city"]
+    assert (
+        f'<tr data-si="7"><td class="n">3</td><td>{button} go" data-f="si:7">A / B<'
+        in found["city"]
+    )
+    assert f'{button}" data-f="k:{hook}" aria-pressed="true">' in found["near"]  # the one picked
+    assert (
+        f'<tr data-cr="3"><td>Mar 2022, 8 am</td><td>{button} go" data-f="cr:3">Main Street<'
+        in found["near"]
+    )
+    assert found["near"].count("<tr data-cr=") == 4
+    assert (
+        f'<tr data-rk="1" style="cursor:pointer"><td class="n">1</td><td>{button} go" data-f="rk:1">C / D<'
+        in found["risk"]
+    )
+    assert f'<td class="n">1</td><td>{button} go" data-f="un:1">A / B<' in found["unusual"]
+    for panel in found.values():
+        assert '<a href="#"' not in panel
+
+
+@pytest.mark.parametrize("zoom", [15, 18], ids=["dot", "diagram"])
+def test_a_row_of_crashes_in_view_opens_its_crash_without_moving_the_map(zoom: int) -> None:
+    # The rows were plain text.  One opens its crash's pop-up where the crash is drawn,
+    # as a row of the list of intersections does: a moved map would change the list.
+    found = _node(
+        _page_script([_crash(34.0504, -118.0503, si=7), AWAY], sites=[CORNER]),
+        ROW,
+        "let moved=0;for(const f of ['setView','fitBounds'])T_.map[f]=()=>{moved++;return T_.map;};"
+        f"T_.view({zoom});row('cr',0,1);const p=T_.map._popup,one=DATA[0];"
+        "console.log(JSON.stringify({open:p.open,said:T_.text(p.said),at:p.at,pans:p.pans,moved,"
+        "drawn:T_.map.containerPointToLatLng(T_.map.latLngToContainerPoint([34.05,-118.05])"
+        ".add([one.ox,one.oy-6]))}));",
+    )
+    assert found["open"] and found["said"].startswith("Main Street Mar 2022, 8 am")
+    assert found["moved"] == 0 and found["pans"] == 0
+    if zoom == 15:  # its own dot, where it was recorded
+        assert found["at"] == [34.0504, -118.0503]
+    else:  # the crash point of its diagram at the corner
+        assert found["at"] == pytest.approx([found["drawn"]["lat"], found["drawn"]["lng"]])
+
+
+def test_the_focus_stays_with_its_row_when_the_list_is_rebuilt() -> None:
+    # The list is rebuilt at every drawing, and the focus was left at the top of the page.
+    found = _node(
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER]),
+        ROW,
+        "const out={},here=()=>T_.focused===T_.ids.panel?'the list':T_.focused.dataset.f||T_.focused.id;"
+        "const first=keyed('si:7');first.focus();T_.view(14,{s:34.01,w:-118.09,n:34.11,e:-117.99});"
+        "out.kept=[here(),T_.focused!==first,T_.focused.inside===T_.ids.panel];"
+        # The corner leaves the window, and its row the list.
+        "T_.view(14,{s:34.2,w:-118.1,n:34.3,e:-118.0});out.gone=[here(),T_.ids.panel.tabIndex];"
+        # A focus that is not in the list is left where it is.
+        "T_.ids.who.focus();T_.view(14,{s:34.01,w:-118.09,n:34.11,e:-117.99});out.outside=here();"
+        # A picked pattern is let go by its own button, which then goes: back to the pattern's row.
+        f"T_.pick({json.dumps(HOOK)});document.getElementById('unpick').fire('click');"
+        "out.unpicked=here();console.log(JSON.stringify(out));",
+    )
+    assert found["kept"] == ["si:7", True, True]
+    assert found["gone"] == ["the list", -1]
+    assert found["outside"] == "who"
+    assert found["unpicked"] == f"k:{HOOK}"
+
+
+@pytest.mark.parametrize(("view", "kind"), [("crashes", "si"), ("risk", "rk"), ("unusual", "un")])
+def test_a_pop_up_chosen_by_keyboard_is_read_and_escape_goes_back_to_its_row(
+    view: str, kind: str
+) -> None:
+    # Chosen with Enter or Space, a row's pop-up takes the focus, so that a screen reader
+    # reads it; Escape closes it and goes back to the row.  A pointer leaves the focus be.
+    number = 7 if kind == "si" else 1
+    found = _node(
+        LAYERS,
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
+        ROW,
+        f"T_.set('view','{view}');const out={{}};T_.ids.who.focus();row('{kind}',{number},1);"
+        "out.pointer=T_.focused.id;"
+        f"row('{kind}',{number},0);const p=T_.map._popup,box=p.getElement();"
+        "out.read=[T_.focused===box.querySelector('.leaflet-popup-content'),T_.focused.tabIndex,p.open];"
+        "box.onkeydown({key:'Enter',stopPropagation(){}});out.other=p.open;"
+        "box.onkeydown({key:'Escape',stopPropagation(){}});"
+        "out.back=[p.open,T_.focused.dataset.f,T_.focused.inside===T_.ids.panel];"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["pointer"] == "who"
+    assert found["read"] == [True, -1, True] and found["other"]
+    assert found["back"] == [False, f"{kind}:{number}", True]
+
+
+@pytest.mark.parametrize(("view", "kind"), [("crashes", "si"), ("risk", "rk"), ("unusual", "un")])
+def test_a_pop_up_chosen_by_keyboard_keeps_the_focus_when_the_map_changes_size(
+    view: str, kind: str
+) -> None:
+    # A list's pop-up is placed afresh when the map changes size: a new pop-up, which
+    # had neither the focus nor Escape, so the focus fell to the top of the page and
+    # Escape did nothing.  The pop-up that takes its place has both.
+    number = 7 if kind == "si" else 1
+    found = _node(
+        LAYERS,
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
+        ROW,
+        "const resize=x=>{T_.map._size={x,y:600};T_.map.fire('resize');return T_.map._popup;};"
+        "const words=p=>p.getElement().querySelector('.leaflet-popup-content');"
+        f"T_.set('view','{view}');row('{kind}',{number},0);const first=T_.map._popup,p=resize(780);"
+        "const out={open:p.open,fresh:p!==first,read:T_.focused===words(p)};"
+        "p.getElement().onkeydown({key:'Escape',stopPropagation(){}});"
+        "out.back=[p.open,T_.focused.dataset.f];"
+        # Chosen by keyboard and then left for a filter: it does not take the focus back.
+        f"row('{kind}',{number},0);T_.ids.who.focus();const left=resize(700);"
+        "out.left=[T_.focused.id,typeof left.getElement().onkeydown];"
+        # Its cross goes back to the row as Escape does.
+        f"row('{kind}',{number},0);"
+        "T_.map._popup.getElement().querySelector('.leaflet-popup-close-button').onclick();"
+        "out.cross=T_.focused.dataset.f;console.log(JSON.stringify(out));",
+    )
+    # (Only the list of intersections' pop-up is a new one: a model corner's is its circle's.)
+    assert found["open"] and found["read"] and found["fresh"] == (kind == "si")
+    assert found["back"] == [False, f"{kind}:{number}"]
+    assert found["left"] == ["who", "function"]
+    assert found["cross"] == f"{kind}:{number}"
+
+
+def test_a_change_of_size_leaves_the_focus_where_a_pointer_s_pop_up_left_it() -> None:
+    found = _node(
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER]),
+        ROW,
+        "T_.ids.who.focus();row('si',7,1);T_.map._size={x:780,y:600};T_.map.fire('resize');"
+        "const p=T_.map._popup;"
+        "console.log(JSON.stringify([p.open,T_.focused.id,p.getElement().onkeydown===undefined]));",
+    )
+    assert found == [True, "who", True]
+
+
+def test_a_keyboard_pop_up_closed_by_a_change_of_size_gives_the_focus_to_its_row() -> None:
+    # A window made shorter can put the pop-up's corner off the map, and the pop-up
+    # closes: with the focus in it, the focus fell to the top of the page.  It goes to the
+    # pop-up's row, and when the list is drawn again without that row, to the list.
+    rows = [_crash(s["lat"], s["lon"], si=s["i"]) for s in EDGES]
+    found = _node(
+        _page_script(rows, sites=EDGES),
+        ROW,
+        "row('si',1,0);const p=T_.map._popup,out={read:T_.focused.inside===p.getElement()};"
+        "const b=T_.map._b,lat=p.at[0];T_.map._b={...b,n:lat-(lat-b.s)/2};"
+        "T_.map._size={x:1000,y:300};T_.map.fire('resize');"
+        "out.closed=!p.open;out.row=T_.focused.dataset.f;"
+        "T_.map.fire('moveend');out.list=[T_.focused===T_.ids.panel,T_.ids.panel.tabIndex];"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["read"] and found["closed"] and found["row"] == "si:1"
+    assert found["list"] == [True, -1]
+
+
+def test_a_collision_diagram_is_reached_by_tab_and_keeps_the_focus() -> None:
+    # Leaflet lets a marker be reached by Tab and opened by Enter; the diagrams had that
+    # turned off.  (Circles and dots are drawn shapes, which Leaflet gives no such way:
+    # the lists are the way to those.)
+    found = _node(
+        _page_script([_crash(34.0504, -118.0503, si=7), AWAY], sites=[CORNER]),
+        "T_.view(18);const of=m=>m.of===DATA[0],one=layer.getLayers().find(of);"
+        "const out={marks:T_.crashes().map(m=>[m.kind,m.o.keyboard!==false,m.o.title])};"
+        "one.getElement().focus();T_.view(18,{s:34.01,w:-118.09,n:34.11,e:-117.99});"
+        "const next=layer.getLayers().find(of);out.kept=[next!==one,T_.focused===next.getElement()];"
+        "T_.set('y0',2023);out.gone=T_.focused===T_.ids.map;console.log(JSON.stringify(out));",
+    )
+    assert found["marks"] == [["marker", True, "Main Street, Mar 2022"]] * 2
+    # The focus goes to the crash's new diagram; with the crash filtered out, to the map.
+    assert found["kept"] == [True, True] and found["gone"]
+    # A street's name on the map was a stop for Tab as well, with nothing to open.
+    assert (
+        'L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl"'
+        in TEMPLATE
+    )
+
+
+def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> None:
+    # The underlined terms were inside their filters' labels, so a tap on "school commute
+    # hours" to read what it means ticked the box, and one on "Other party" went to the menu.
+    bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
+    labels = re.findall(r"<label[^>]*>.*?</label>", bar, re.S)
+    assert len(labels) == 9 and not any("data-term" in label for label in labels)
+    terms = re.findall(
+        r'<(\w+) type="button" class="def" data-term="(\w+)" aria-label="([^"]+)">', bar
+    )
+    assert [(tag, term) for tag, term, _ in terms] == [
+        ("button", "commute"),
+        ("button", "other"),
+        ("button", "wrong"),
+        ("button", "dark"),
+    ]
+    assert bar.count("data-term") == 4
+    # The filter is still named by its words, and the button by the term it explains.
+    assert '<label><input type="checkbox" id="com"> school commute hours only</label>' in bar
+    assert '<label for="mv">Other party</label>' in bar and '<select id="mv">' in bar
+    assert terms[0][2] == "What school commute hours means"
+    # A tap or a click shows the meaning, as hover and focus do: a touch screen has no hover.
+    script = TEMPLATE[TEMPLATE.rindex("(function(){var t=document.getElementById") :]
+    assert 'document.addEventListener("click",function(e){var el=e.target.closest' in script
+
+
+def test_a_phone_s_controls_are_big_enough_to_tap() -> None:
+    # Dropdowns were 26 pixels high and checkboxes 13, and the fields' 14-pixel text makes
+    # an iPhone zoom in on them.  (Measured in a browser as well: see the change's report.)
+    assert "select,input[type=number],button{font-size:16px;min-height:44px}" in PHONE
+    assert "label,.f{min-height:44px;" in PHONE
+    assert "input[type=checkbox],.leaflet-control-layers-selector{width:22px;height:22px;" in PHONE
+    assert ".def{width:44px;height:44px;" in PHONE
+    assert ".leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;" in PHONE
+    # The key's "Key" line, a pop-up's cross and its "See this corner's crashes" keep their
+    # size, with 44 pixels to tap: a taller pop-up would not fit a phone's map.
+    assert (
+        '.leaflet-popup-content a[data-see]::after{content:"";position:absolute;inset:-14px 0}'
+        in PHONE
+    )
+    assert '.legend summary::after{content:"";position:absolute;inset:-13px -8px}' in PHONE
+    assert 'a.leaflet-popup-close-button::after{content:"";position:absolute;inset:-10px}' in PHONE
+    # The choice of background is a button there, which opens it.
+    assert "collapsed:innerWidth<=760}" in TEMPLATE
+
+
+def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
+    # The lists are numbered and the heading's tip says "The number is the rank", but the
+    # circles had no number.  Only the corners in a list are numbered: the first 50 of
+    # the corners with unusually many crashes.  (The stand-in's map is 1000 by 600 pixels
+    # for a tenth of a degree each way: 0.002 of latitude is 12 pixels.)
+    many = [ODD | {"c": i + 1, "lat": 34.0 + i * 0.0019, "x": 60 - i, "w": "."} for i in range(52)]
+    circles = {"y": "2019–2023", "u": "per 10 years", "c": [[34.06, -118.04, 4.0, "C / D"]]}
+    ranked = [
+        *RANKED,
+        {"r": 2, "c": 2, "n": "E / F", "lat": 34.07, "lon": -118.03, "w": "why"},
+        {"r": 3, "c": 3, "n": "G / H", "lat": 34.0605, "lon": -118.0403, "w": "why"},
+    ]
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=ranked, circles=circles, unusual={"y": "", "c": many}),
+        "const nums=g=>g._items.map(m=>[m.kind,m.at,m.o.icon.html,m.o.interactive,m.o.icon.iconAnchor]);"
+        "const out={crashes:[rkNums._items.length,unNums._items.length]};"
+        "T_.set('view','risk');out.risk=nums(rkNums);"
+        "T_.view(17,{s:34.055,w:-118.045,n:34.065,e:-118.035});out.close=nums(rkNums);"
+        "T_.set('view','unusual');T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});out.odd=nums(unNums);"
+        "out.circles=[rkLayer._items.length,unLayer._items.length];console.log(JSON.stringify(out));",
+    )
+    assert found["crashes"] == [0, 0]
+    # On the circle where it is big enough to hold it, beside it otherwise; a number takes
+    # no click.  Corners 1 and 3 are three pixels apart: one label for the two, at the
+    # first, where the third's number would have covered the first's.
+    assert found["risk"] == [
+        ["marker", [34.06, -118.04], "1, 3", False, [30, 6]],
+        ["marker", [34.07, -118.03], "2", False, [-8, 6]],
+    ]
+    # Closer in they are 30 pixels apart, and each has its own.
+    assert found["close"] == [
+        ["marker", [34.06, -118.04], "1", False, [12, 6]],
+        ["marker", [34.07, -118.03], "2", False, [-8, 6]],
+        ["marker", [34.0605, -118.0403], "3", False, [-8, 6]],
+    ]
+    assert [n[2] for n in found["odd"]] == [str(i) for i in range(1, 51)]
+    assert found["circles"] == [3, 52]  # the circles themselves, as before
+    # The numbers are within each view's own layer, so they come and go with it.
+    assert "rkNums=L_.layerGroup().addTo(rkLayer)" in TEMPLATE
+    assert "unNums=L_.layerGroup().addTo(unLayer)" in TEMPLATE
+
+
+def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
+    # All four maps were titled "Crash Movement Map", whatever the city or the view.
+    script = _page_script([AWAY], ranked=RANKED, unusual=UNUSUAL)
+    found = _node(
+        LAYERS,
+        script,
+        "const out=[];for(const v of ['crashes','risk','unusual','crashes']){T_.set('view',v);"
+        "out.push([document.title,T_.ids.title.textContent]);}"
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        "T_.set('view','risk');toPrint();out.push(T_.ids.ptitleh.textContent);"
+        "console.log(JSON.stringify(out));",
+    )
+    titles = [
+        "Cyclist crashes, Los Altos",
+        "Risky intersections: the model's top corners, Los Altos",
+        "Corners with unusually many bike crashes, Los Altos",
+    ]
+    assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
+    assert found[4] == titles[1]  # the printed heading says the same
+    page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    assert "<title>Cyclist crashes, Los Altos</title>" in page
+    assert '<h1 id="title">Cyclist crashes, Los Altos</h1>' in page
+    assert "Crash Movement Map" not in page and "Crash movement map" not in page
+
+
+def test_the_page_has_one_link_colour_and_headings_of_readable_size() -> None:
+    styles = TEMPLATE[: TEMPLATE.index("</style>")]
+    assert "--link:#1a5fb4}" in styles and TEMPLATE.count("1a5fb4") == 1
+    # Links in the page and on the map (Leaflet has a blue of its own), and the lists' buttons.
+    assert "a,.leaflet-container a{color:var(--link)}" in styles
+    assert "#panel button.go{color:var(--link);text-decoration:underline}" in styles
+    # On paper the "Streets in view" headings are the size they were, 11.5 pixels: the
+    # 12 are the screen's.
+    paper = "#panel table.st th{font-size:11.5px}"
+    printed = f"body.printing {paper}@media print{{{paper}}}"
+    assert printed in styles
+    screen = styles.replace(printed, "")
+    sizes = [float(size) for size in re.findall(r"#panel[^{}]*th\{font-size:([\d.]+)px", screen)]
+    assert sizes == [12]
+
+
+def test_the_risk_view_says_what_its_circles_are_once() -> None:
+    # The key and the head of the list both explained the circles.  The list's words
+    # stay (they are printed too, and the key may be closed); the key keeps the sizes.
+    circles = {"y": "2019–2023", "u": "per 10 years", "c": [[34.06, -118.04, 4.0, "C / D"]]}
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=RANKED, circles=circles),
+        "T_.set('view','risk');console.log(JSON.stringify([T_.key(),T_.panel()]));",
+    )
+    key, panel = found
+    assert "Expected bike crashes per 10 years" in key and "numbered as in the list" in key
+    assert "comparing corners" not in key and "Each circle" not in key
+    assert panel.count("A rate for comparing corners, not a forecast.") == 1
+    assert panel.count("Tested on later years, the model's order picked out") == 1
