@@ -613,6 +613,45 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
         assert " · background: " in printed and " · printed " in printed
 
 
+def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> None:
+    left = "cyclist left turn; car or truck going straight"
+    rows = (
+        [_crash(si=7, pk=HOOK) for _ in range(3)]
+        + [_crash(si=7, pk=left), _crash(si=7, pk=ALONE), _crash(si=7, pk=ALONE)]
+        + [_crash(si=8, pk=HOOK), _crash(si=8, pk=left), _crash(si=None, pk=HOOK)]
+        + [_crash(si=9, pk=left), _crash(si=9, pk=HOOK), _crash(si=9, pk=left)]
+        + [_crash(si=9, pk=HOOK), _crash(si=5, pk=ALONE), _crash(si=5, pk=ALONE)]
+    )
+    # Three of the six at the first corner are right hooks; the two crashes of a cyclist
+    # alone count among the six but are nothing the corner's crashes share.
+    assert movement.shared(rows, 7) == [3, 6, HOOK]
+    # No two alike; two alike, but each a cyclist alone; no crash there at all.
+    assert movement.shared(rows, 8) is None and movement.shared(rows, 5) is None
+    assert movement.shared(rows, 4) is None
+    # A tie goes to the pattern first by name, whatever the order of the records.
+    assert movement.shared(rows, 9) == [2, 4, min(HOOK, left)]
+    assert movement.shared(list(reversed(rows)), 9) == [2, 4, min(HOOK, left)]
+    # A corner whose intersection is not known is not given the crashes away from one.
+    assert movement.shared(rows, None) is None
+
+    # The page holds it with each corner, for the pop-up, the list and the city's page
+    # on the site; a corner with nothing shared holds nothing.
+    corners = {
+        "y": "2019–2024",
+        "c": [{"c": 1, "si": 7, "n": "A / B"}, {"c": 2, "si": 8, "n": "C / D"}],
+    }
+    page = movement.page(
+        rows, {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [], unusual=corners
+    )
+    held = page[page.index("const UNUSUAL=") + len("const UNUSUAL=") :]
+    found, _ = json.JSONDecoder().raw_decode(held)
+    assert found["c"] == [
+        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, HOOK]},
+        {"c": 2, "si": 8, "n": "C / D"},
+    ]
+    assert "p" not in corners["c"][0]  # the caller's corners are left as they were
+
+
 def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
     # ?view=unusual opens on them, framed on them and no closer than the neighbourhood.
     seen = _unusual_page("?view=unusual")
