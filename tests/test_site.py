@@ -172,7 +172,12 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
     credits = (out / "credits" / "index.html").read_text()
-    assert "Exampleton: Exampleton schools</h2><ul><li>Exampleton Public Works" in credits
+    assert (
+        "<summary>Exampleton: Exampleton schools (1 source)</summary><ul>"
+        "<li>Exampleton Public Works, sidewalks</li>" in credits
+    )
+    # The site's own sources link to where they are published.
+    assert '<a href="https://data.ca.gov/dataset/ccrs">CCRS</a>' in credits
     assert site.CRASH_CREDIT in city
     # Links to the page's sections, each to a heading that is there.
     for section in ("crashes", "routes", "hospital", "prints"):
@@ -263,6 +268,19 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         " › <b>Crash map</b>" in crash
     )
     assert "@media print{#site-bar{display:none}}" in crash and "Source code</a>" in crash
+    # Every page marks a link that leaves the site, its own stylesheet or not.
+    assert site.away("").strip() in (out / "style.css").read_text()
+    assert site.away("#site-bar") in crash and site.away("") in county
+    # The site's own address is matched from the start, not anywhere in the link.
+    rule = site.away("")
+    assert "*=" not in rule
+    for start in (
+        "https://bikesafetyca.org",
+        "https://www.bikesafetyca.org",
+        "http://bikesafetyca.org",
+    ):
+        assert f':not([href="{start}"])' in rule
+        assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
     assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
     assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
@@ -628,7 +646,7 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         < report.index('</main><footer class="site-foot">Built ')
     )
     assert (
-        '<a href="../credits/index.html">Sources and credits</a>. Questions or corrections:'
+        '<a href="../credits/index.html">Credits</a>. Questions or corrections:'
         ' <a href="mailto:info@example.org">info@example.org</a>.</footer></body></html>'
     ) in report
     # The PDF beside the page is linked under the heading; the notice on reuse and the
@@ -1558,3 +1576,52 @@ def test_a_study_s_links_name_its_destinations_by_their_kind(
 ) -> None:
     study = {**ROUTES, "destinations": [{"id": f"d{i}", "kind": k} for i, k in enumerate(kinds)]}
     assert site._noun(study) == noun
+
+
+def test_the_credits_page_lists_sources_the_studies_share_once(tmp_path: Path) -> None:
+    shared, local = "Streets: OpenStreetMap", "Exampleton Public Works, sidewalks"
+    # The first study names the shared source twice; it is still listed once.
+    config = _outputs(tmp_path, {**ROUTES, "credits": [shared, local, shared]})
+    second = tmp_path / "routes" / "exampleton" / "stations"
+    second.mkdir(parents=True)
+    stations = {**ROUTES, "study": "Exampleton stations", "credits": [shared, "Rail map"]}
+    (second / "site.json").write_text(json.dumps(stations))
+    (second / "map.html").write_text("<html>routes</html>")
+    text = config.read_text()
+    assert text.count("routes: [routes/exampleton/site]") == 1
+    config.write_text(
+        text.replace(
+            "routes: [routes/exampleton/site]",
+            "routes: [routes/exampleton/site, routes/exampleton/stations]",
+        )
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    credits = (out / "credits" / "index.html").read_text()
+    assert credits.count(f"<li>{shared}</li>") == 1
+    assert "Every routes study uses these:</p><ul><li>Streets: OpenStreetMap</li></ul>" in credits
+    assert f"Exampleton schools (1 source)</summary><ul><li>{local}</li>" in credits
+    assert "Exampleton stations (1 source)</summary><ul><li>Rail map</li>" in credits
+    # A city's page still lists each study's sources in full.
+    city = (out / "exampleton" / "index.html").read_text()
+    assert city.count(shared) >= 2 and local in city and "Rail map" in city
+
+
+def test_studies_with_the_same_sources_have_no_list_of_their_own(tmp_path: Path) -> None:
+    config = _outputs(tmp_path, {**ROUTES, "credits": ["Streets: OpenStreetMap"]})
+    second = tmp_path / "routes" / "exampleton" / "stations"
+    second.mkdir(parents=True)
+    stations = {**ROUTES, "study": "Exampleton stations", "credits": ["Streets: OpenStreetMap"]}
+    (second / "site.json").write_text(json.dumps(stations))
+    (second / "map.html").write_text("<html>routes</html>")
+    config.write_text(
+        config.read_text().replace(
+            "routes: [routes/exampleton/site]",
+            "routes: [routes/exampleton/site, routes/exampleton/stations]",
+        )
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    credits = (out / "credits" / "index.html").read_text()
+    assert "Every routes study uses these:" in credits
+    assert "uses its own" not in credits and "<details>" not in credits

@@ -114,6 +114,24 @@ CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"
+
+
+def away(scope: str) -> str:
+    """The CSS rule that marks each link under ``scope`` that leaves the site with an
+    arrow, read out as words. CSS cannot read a link's host, so the site's own address
+    is matched from the start of the link. style.css carries the same rule; this one
+    is for the pages that do not load it: the reports and the maps with the site's bar."""
+    # The address alone, or followed by a path, a query or a fragment.
+    own = "".join(
+        f':not([href="{site}"])' + "".join(f':not([href^="{site}{c}"])' for c in "/?#")
+        for site in (f"{s}://{h}bikesafetyca.org" for s in ("https", "http") for h in ("", "www."))
+    )
+    return (
+        f'{scope} a[href^="http"]{own}::after{{content:"\\2009\\2197";'
+        'content:"\\2009\\2197" / " (another site)";font-size:.85em}'
+    )
+
+
 ROUTES_CODE = "https://github.com/geoff-davis/walkbike-routes"
 TOP = 5  # corners listed on a city page
 PREVIEW = 3  # of them shown before "Why these intersections?"
@@ -549,7 +567,7 @@ def _foot(site: Site, up: str) -> str:
     """The words at the foot of every page: when it was built, and where its sources are."""
     return (
         f"Built {e(site.built)} from public records. "
-        f'<a href="{up}credits/index.html">Sources and credits</a>.'
+        f'<a href="{up}credits/index.html">Credits</a>.'
         f"{_contact(site.contact)}"
     )
 
@@ -984,7 +1002,7 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
         f' <a href="{CODE}">bike-safety-ca</a> (crash maps, the crash model and the hospital'
         f' reports) and <a href="{ROUTES_CODE}">walkbike-routes</a> (walking and cycling'
         ' routes). <a href="methods/index.html">How it is all made</a>.'
-        ' <a href="credits/index.html">Sources and credits</a>.</p>'
+        ' <a href="credits/index.html">Credits</a>.</p>'
     )
     return shell(site, site.title, "".join(parts), depth=0)
 
@@ -1325,34 +1343,74 @@ def maps_guide_page(site: Site) -> str:
     return shell(site, title, body, depth=1, trail=trail, part="guide")
 
 
+# Where to find each of the site's own sources, shown beside its credit.
+SOURCE_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
+    CRASH_CREDIT: (
+        ("TIMS", "https://tims.berkeley.edu/"),
+        ("CCRS", "https://data.ca.gov/dataset/ccrs"),
+    ),
+    OSM_CREDIT: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
+    HOSPITAL_CREDIT: (("EpiCenter", "https://skylab4.cdph.ca.gov/epicenter/"),),
+    "Map library: Leaflet (BSD licence).": (("Leaflet", "https://leafletjs.com/"),),
+}
+
+
+def _credit(text: str) -> str:
+    """One credit as a list item, with links to the source where the site knows them."""
+    links = ", ".join(f'<a href="{e(u)}">{e(n)}</a>' for n, u in SOURCE_LINKS.get(text, ()))
+    return f"<li>{e(text)}{f' ({links})' if links else ''}</li>"
+
+
 def credits_page(site: Site) -> str:
-    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
-    studies = "".join(
-        f"<h2>{e(city.name)}: {e(str(study['study']))}</h2><ul>"
-        + "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
-        + "</ul>"
-        for city in site.cities
-        for study in route_studies(city)
+    """The site's sources: its own, the sources every routes study shares, then each
+    study's own, folded away. A city's page lists its studies' sources in full."""
+    studies = [(city, study) for city in site.cities for study in route_studies(city)]
+    lists = [[str(c) for c in study.get("credits", [])] for _, study in studies]
+    # With one study there is nothing to share: its sources are all its own.
+    shared = (
+        [c for c in dict.fromkeys(lists[0]) if all(c in rest for rest in lists[1:])]
+        if lists[1:]
+        else []
     )
-    body = (
-        "<h1>Sources and credits</h1><ul>"
-        + "".join(f"<li>{e(i)}</li>" for i in items)
-        + "</ul>"
-        + (
-            f"<p>Each walking and biking routes study lists its own sources:</p>{studies}"
-            if studies
-            else ""
+    own = "".join(
+        f"<details><summary>{e(city.name)}: {e(str(study['study']))}"
+        f" ({len(extra)} source{'s' if len(extra) > 1 else ''})</summary><ul>{''.join(_credit(c) for c in extra)}</ul></details>"
+        for (city, study), credits in zip(studies, lists, strict=True)
+        if (extra := [c for c in dict.fromkeys(credits) if c not in shared])
+    )
+    routes = (
+        (
+            "<h2>Walking and cycling routes</h2>"
+            + (
+                "<p>Every routes study uses these:</p><ul>"
+                + "".join(_credit(c) for c in shared)
+                + "</ul>"
+                + ("<p>Each study also uses its own:</p>" if own else "")
+                if shared
+                else "<p>Each study's sources:</p>"
+            )
+            + own
         )
+        if studies
+        else ""
+    )
+    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
+    body = (
+        "<h1>Credits</h1><p>Where the site's records, maps and code come from.</p>"
+        "<h2>Crash maps, the crash model and the hospital figures</h2><ul>"
+        + "".join(_credit(i) for i in items)
+        + "</ul>"
+        + routes
         + "<p>All data are used as provided by their sources, without warranty. The"
-        ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
-        "github.com/geoff-davis/bike-safety-ca</a>.</p>"
+        f' code is at <a href="{CODE}">github.com/geoff-davis/bike-safety-ca</a> and'
+        f' <a href="{ROUTES_CODE}">github.com/geoff-davis/walkbike-routes</a>.</p>'
     )
     return shell(
         site,
-        "Sources and credits",
+        "Credits",
         body,
         depth=1,
-        trail=[("Sources and credits", None)],
+        trail=[("Credits", None)],
         part="credits",
     )
 
@@ -1377,7 +1435,7 @@ SCREEN = (
     "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
     ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:.3rem 1rem}a{color:#0a6657}"
     "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
-    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
+    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.15rem;margin:1.4rem 0 .3rem}"
     "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}"
     ".pdf-link{margin:.5rem 0 1rem}"
     "figure{margin:1rem 0}figure svg{width:100%}"
@@ -1388,7 +1446,7 @@ SCREEN = (
     "radial-gradient(farthest-side at 100% 50%,#0003,#0000) 100% 0/.8rem 100% no-repeat scroll}"
     ".panels p{color:#566772;font-size:.8rem;margin:0 0 .5rem}"
     ".site-foot{color:#566772;font-size:.8rem;border-top:1px solid #c3ced4;margin-top:3rem;"
-    "padding-top:.8rem}}"
+    "padding-top:.8rem}" + away("") + "}"
     "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
     ".panels{display:block}.panels svg{margin-bottom:1rem}"
     ".wide td{white-space:nowrap}}"
@@ -1547,7 +1605,9 @@ BAR_STYLE = (
     "<style>#site-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;"
     'padding:5px 16px;font:14px/1.4 "Helvetica Neue",Arial,sans-serif;background:#fff;'
     "border-bottom:3px solid #0a6657}#site-bar a{color:#0a6657}#site-bar nav.site{display:flex;"
-    "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}</style>"
+    "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}"
+    + away("#site-bar")
+    + "</style>"
 )
 
 
