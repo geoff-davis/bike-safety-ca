@@ -90,6 +90,10 @@ def page(text: str, charts: dict[str, str], credit: str = CREDIT) -> str:
 
     ``credit`` is the source line at the foot of each printed page: the hospital
     data's unless the report is drawn from something else.
+
+    The page has a head, for when it is opened and not printed: its first heading
+    as its title, and a viewport so that a phone lays it out at the phone's own
+    width. Neither changes the printed pages.
     """
     if '"' in credit or "\\" in credit:
         raise ValueError("a footer credit cannot hold a quote or a backslash")
@@ -113,8 +117,12 @@ def page(text: str, charts: dict[str, str], credit: str = CREDIT) -> str:
         ("<!-- appendix -->", '<div class="appendix"></div>'),
     ):
         body = body.replace(marker, tag)
+    heading = re.search(r"<h1>(.*?)</h1>", body, re.S)
+    title = re.sub(r"<[^>]+>", "", heading.group(1)).strip() if heading else "Report"
     return (
-        f'<!doctype html><html lang="en"><meta charset="utf-8"><style>{style}</style>{body}</html>'
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{title}</title><style>{style}</style></head><body>{body}</body></html>"
     )
 
 
