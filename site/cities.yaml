@@ -39,7 +39,7 @@ cities:
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
       - ../walkbike-routes-reports/los_altos_schools_2026-12-03/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-12-03/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-04/site
   - id: mountain-view
     name: Mountain View
     county: santa-clara
@@ -48,7 +48,7 @@ cities:
     summary: mountain_view
     config: ../config/mountain_view.yaml
     routes:
-      - ../walkbike-routes-reports/mountain_view_schools_2026-12-03/site
+      - ../walkbike-routes-reports/mountain_view_schools_2026-12-04/site
   - id: palo-alto
     name: Palo Alto
     county: santa-clara

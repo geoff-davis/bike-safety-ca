@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import types
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -1459,6 +1461,32 @@ def _guide_study(tmp_path: Path) -> Path:
         note = "Ends </script> here" if name == "map.html" else "plain"
         (export / name).write_text(_route_map({"docs": docs, "pages": pages, "note": note}))
     return config
+
+
+def test_the_guide_comes_from_the_export_written_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An export gives the day it was built and no time.  Two built the same day tied,
+    # and the first listed won: the site kept the morning's guide after an export of
+    # the afternoon brought a later one.  The one written last now wins a tie.
+    def export(name: str, built: str, written: int) -> dict[str, Any]:
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "using-the-maps.md").write_text(f"# The guide of {name}\n")
+        (folder / "site.json").write_text("{}")
+        os.utime(folder / "site.json", (written, written))
+        guide = {"file": "using-the-maps.md", "title": name}
+        return {"_folder": folder, "built": built, "files": {"guide": guide}}
+
+    morning = export("morning", "2026-12-04", 1_000)
+    afternoon = export("afternoon", "2026-12-04", 2_000)
+    yesterday = export("yesterday", "2026-12-03", 3_000)  # copied since, so written last
+    made = types.SimpleNamespace(cities=[object()])
+    for studies in ([morning, afternoon, yesterday], [yesterday, afternoon, morning]):
+        monkeypatch.setattr(site, "route_studies", lambda city, found=studies: found)
+        guide = site.route_guide(made)  # type: ignore[arg-type]
+        assert guide is not None and guide[0] == "afternoon"
+        assert guide[1] == tmp_path / "afternoon" / "using-the-maps.md"
 
 
 def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> None:

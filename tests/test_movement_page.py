@@ -37,7 +37,9 @@ ALONE = "cyclist going straight" + movement.NO_OTHER
 BROWSER = r"""
 const T_={groups:[],ids:{}};
 T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},listeners:{},style:{},dataset:{},
-  classList:{add(){},remove(){}},
+  classList:{_on:{},add(c){this._on[c]=true;},remove(c){delete this._on[c];},toggle(c,on){if(on)this.add(c);else this.remove(c);},contains(c){return !!this._on[c];}},
+  offsetWidth:0,offsetHeight:0,rect:null, // a test gives an element its place on the screen
+  getBoundingClientRect(){return this.rect||{left:0,top:0,right:0,bottom:0,width:0,height:0};},
   get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f);},
   insertAdjacentHTML(where,h){this._h+=h;},
@@ -48,7 +50,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.dataset.k=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","map","filters"])T_.ids[id]=T_.el(id);
+for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),
   querySelectorAll(){return [];},addEventListener(){}, // the tooltip script; hover is not run here
@@ -56,9 +58,31 @@ globalThis.document={documentElement:{},body:T_.el("body"),
     const p=T_.ids.panel;return p._h.includes('id="'+id+'"')?p.querySelector("#"+id):null;}};
 globalThis.getComputedStyle=()=>({getPropertyValue:n=>n}); // a colour is its variable's name
 globalThis.location={hash:""};globalThis.history={replaceState(){}};globalThis.innerHeight=900;globalThis.innerWidth=1200;globalThis.addEventListener=()=>{};
-T_.mark=(kind,at,o)=>({kind,at,o:o||{},bindPopup(f){this.popup=f;return this;},addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
-T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},
-  setView(c,z){if(z!==undefined)this._z=z;return this;},
+// A pop-up as Leaflet keeps one: it lays itself out (update) when it opens and whenever its place or its
+// contents are set while it is open, and each time, if autoPan is on, it may move the map to fit (counted in pans).
+// The page may put a way of its own in place of one of Leaflet's (L.Popup.include): `lay` is Leaflet's own laying out.
+T_.over={};
+T_.pop=(content,o)=>({isPop:true,content,options:{autoPan:true,offset:[0,7],...(o||{})},open:false,at:null,pans:0,said:"",source:null,_el:null,
+  get _map(){return this.open?T_.map:null;},
+  setLatLng(ll){this.at=ll;if(this.open)this.fit();return this;},getLatLng(){return this.at;},
+  setContent(c){this.content=c;if(this.open)this.update();return this;},
+  getElement(){return this._el=this._el||Object.assign(T_.el("popup"),{offsetWidth:T_.popSize[0],offsetHeight:T_.popSize[1]});},
+  fit(){if(this.options.autoPan)this.pans++;},
+  lay(){this.said=typeof this.content==="function"?this.content(this.source||this):this.content;this.fit();},
+  update(){(T_.over.update||this.lay).call(this);},
+  openOn(m){if(m._popup&&m._popup!==this)m._popup.open=false;m._popup=this;this.open=true;this.update();return this;}});
+T_.popSize=[300,150]; // an open pop-up's width and height on the screen
+// A mark closes the pop-up bound to it when it leaves the map (see clearLayers), unless the pop-up was unbound first.
+T_.mark=(kind,at,o)=>({kind,at,o:o||{},
+  bindPopup(f,po){if(f&&f.isPop){Object.assign(f.options,po||{});f.source=this;this._pop=f;}else{this.popup=f;this._pop=T_.pop(f,po);this._pop.source=this;}return this;},
+  unbindPopup(){this._pop=null;return this;},getPopup(){return this._pop;},isPopupOpen(){return !!this._pop&&this._pop.open;},
+  openPopup(){const p=this._pop;p.source=this;p.at=this.at;p.openOn(T_.map);return this;},getLatLng(){return this.at;},on(){return this;},
+  addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
+T_.credits=T_.el("credits");
+T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_popup:null,options:{zoomSnap:1},
+  fitBounds(){return this;}, // a framing leaves the stand-in's window where it is, unless a test says otherwise
+  closePopup(p){p=p||this._popup;if(p)p.open=false;return this;},
+  setView(c,z){if(z!==undefined){const s=this.options.zoomSnap;this._z=s?Math.round(z/s)*s:z;}return this;}, // to the map's step of zoom, as Leaflet rounds it
   on(t,f){for(const k of t.split(" "))(this._on[k]=this._on[k]||[]).push(f);return this;},
   fire(t){(this._on[t]||[]).slice().forEach(f=>f({}));},
   getZoom(){return this._z;},getCenter(){const b=this._b;return {lat:(b.s+b.n)/2,lng:(b.w+b.e)/2};},getSize(){return this._size;},
@@ -67,13 +91,16 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},
   latLngToContainerPoint(ll){const [la,lo]=Array.isArray(ll)?ll:[ll.lat,ll.lng],b=this._b,z=this._size;
     const pt=(x,y)=>({x,y,add:([dx,dy])=>pt(x+(dx||0),y+(dy||0))});
     return pt((lo-b.w)/(b.e-b.w)*z.x,(b.n-la)/(b.n-b.s)*z.y);},
-  attributionControl:{addAttribution(){}},createPane(){return {style:{}};},hasLayer(){return true;},invalidateSize(){}};
-T_.control=()=>({addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
-globalThis.window={print(){},L:{map:()=>T_.map,svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>({}),divIcon:o=>o,
-  layerGroup(){const g={_items:[],addTo(){return this;},clearLayers(){this._items=[];}};T_.groups.push(g);return g;},
+  attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(){return true;},invalidateSize(){}};
+T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
+globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>({}),divIcon:o=>o,
+  layerGroup(){const g={_items:[],addTo(){return this;},getLayers(){return this._items;},
+    clearLayers(){for(const x of this._items)if(x._pop&&x._pop.open)x._pop.open=false;this._items=[];}};T_.groups.push(g);return g;},
+  popup:o=>T_.pop("",o),Marker:function(){},
+  Popup:{include(o){Object.assign(T_.over,o);}},DivOverlay:{prototype:{update(){this.lay();}}},
   circleMarker:(at,o)=>T_.mark("circle",at,o),marker:(at,o)=>T_.mark("marker",at,o),
   control:Object.assign(()=>T_.control(),{layers:()=>T_.control(),scale:()=>T_.control()}),
-  DomUtil:{create:()=>T_.el("legend")},DomEvent:{disableClickPropagation(){},disableScrollPropagation(){}}}};
+  DomUtil:{create:()=>T_.el("legend")},DomEvent:{disableClickPropagation(){},disableScrollPropagation(){},stopPropagation(){}}}};
 // For the scenarios: move the window, change a filter, and read the page back.
 T_.view=(z,b)=>{T_.map._z=z;if(b)T_.map._b=b;T_.map.fire("zoomend");T_.map.fire("moveend");};
 T_.set=(id,v)=>{if(typeof v==="boolean")T_.ids[id].checked=v;else T_.ids[id].value=v;T_.ids[id].fire("change");};
@@ -550,8 +577,10 @@ def _unusual_page(asked: str = "") -> Any:
 
 def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> None:
     seen = _unusual_page()
-    # The menu gains the choice; the page still opens on the recorded crashes.
-    assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == []
+    # The menu gains the choice; the page still opens on the recorded crashes.  They are
+    # framed on the city's own crashes now, no closer than the city view (zoom 14): it is
+    # the one framing made, where a framing on these corners would stop at 16 (see below).
+    assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == [14]
     assert seen["opened"]["menu"] == (
         '<option value="unusual">corners with unusually many crashes</option>'
     )
@@ -679,3 +708,384 @@ def test_the_tiles_option_mentions_a_web_server_only_on_a_page_opened_from_disk(
         '[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm'
     )
     assert choice in template and "OpenStreetMap tiles (need" not in template
+
+
+def _page_script(rows: list[dict[str, Any]], **kw: Any) -> str:
+    page = movement.page(rows, {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), **kw)
+    return page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+
+
+def _node(*parts: str) -> Any:
+    """Run the stand-in browser and ``parts`` in node; the last prints one JSON value."""
+    out = subprocess.run(
+        [NODE or "node", "-e", "\n".join([BROWSER, *parts])],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+# One corner with two crashes, and a crash away from any corner.
+CORNER = {"i": 7, "lat": 34.05, "lon": -118.05, "n": "A / B", "w": []}
+AT_CORNER = [_crash(si=7), _crash(si=7, pk="other")]
+AWAY = _crash(34.03, -118.07)
+
+
+@pytest.mark.parametrize("zoom", LEVELS.values(), ids=LEVELS.keys())
+def test_a_pop_up_stays_open_when_the_map_moves_to_fit_it(zoom: int) -> None:
+    # The map moves to bring an opened pop-up inside it, and every mark is drawn again
+    # when a move ends.  A mark that leaves the map closes its pop-up, so the pop-up
+    # used to close a moment after it opened.
+    found = _node(
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER]),
+        f"T_.view({zoom});const of=m=>m.of===DATA[2],was=layer.getLayers().find(of);"
+        "was.openPopup();const p=was.getPopup(),first=p.said,drawn=T_.crashes().length;"
+        # The move that fits it in: the window shifts a little, at the same zoom.
+        f"T_.view({zoom},{{s:34.01,w:-118.09,n:34.11,e:-117.99}});"
+        "const now=layer.getLayers().filter(of),out={open:p.open,same:now[0].getPopup()===p,"
+        "bound:p.source===now[0],old:was===now[0],marks:now.length,drawn:[drawn,T_.crashes().length],"
+        "said:[T_.text(first),T_.text(p.said)],pans:p.pans,at:p.at,auto:p.options.autoPan};"
+        # A filter that leaves the crash out takes its mark away, and the pop-up with it.
+        "T_.set('y0',2023);out.closed=!p.open;out.left=layer.getLayers().filter(of).length;"
+        "console.log(JSON.stringify(out));",
+    )
+    # The same pop-up, still open, on the crash's new mark; the old mark is gone and
+    # nothing is drawn twice.
+    assert found["open"] and found["same"] and found["bound"] and not found["old"]
+    assert found["marks"] == 1 and found["drawn"][0] == found["drawn"][1]
+    assert "Main Street" in found["said"][0] and found["said"][1] == found["said"][0]
+    assert found["at"] == [34.03, -118.07]
+    # The map was moved for it once, when it opened: the drawing does not move it again
+    # (after a reader drags the map, the pop-up may be partly out of it), and the pop-up
+    # is left able to move the map the next time it is opened.
+    assert found["pans"] == 1 and found["auto"] is True
+    assert found["closed"] and found["left"] == 0
+
+
+def test_an_open_pop_up_follows_its_crash_to_the_collision_diagram() -> None:
+    # Zoomed in, a crash at a corner is drawn as a diagram at the corner, not as a dot
+    # where it was recorded: the pop-up moves there with it.  A corner's own pop-up
+    # closes, since a corner has no mark among the diagrams.
+    found = _node(
+        _page_script([_crash(34.0504, -118.0503, si=7), AWAY], sites=[CORNER]),
+        "T_.view(15);const one=layer.getLayers().find(m=>m.of===DATA[0]);one.openPopup();"
+        "const p=one.getPopup(),from=p.at.slice();T_.view(18);"
+        "const out={open:p.open,from,to:p.at,kind:[one.kind,p.source.kind],"
+        "said:T_.text(p.said)};"
+        "T_.view(15);const its=layer.getLayers().find(m=>m.of===SITE[7]);its.openPopup();"
+        "const q=its.getPopup();out.corner=T_.text(q.said);T_.view(18);out.gone=!q.open;"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["open"] and found["kind"] == ["circle", "marker"]
+    assert found["from"] == [34.0504, -118.0503] and found["to"] == [34.05, -118.05]
+    assert found["said"].startswith("Main Street Mar 2022, 8 am")
+    assert found["corner"].startswith("A / B 1 cyclist crash, 2022") and found["gone"]
+
+
+# Corners of the list near the window's top right and bottom left, and at its middle;
+# the window is 1000 by 600 pixels and a pop-up in it 300 by 150.
+EDGES: list[dict[str, Any]] = [
+    {"i": 1, "lat": 34.098, "lon": -118.002, "n": "Top / Right", "w": []},  # at (980, 12)
+    {"i": 2, "lat": 34.004, "lon": -118.098, "n": "Bottom / Left", "w": []},  # at (20, 576)
+    {"i": 3, "lat": 34.05, "lon": -118.05, "n": "Mid / Way", "w": []},  # at (500, 300)
+]
+
+
+def test_a_pop_up_from_the_list_of_intersections_opens_inside_the_map() -> None:
+    # A row of the list opens its corner's pop-up without moving the map, which would
+    # change the list under the reader's pointer; so the pop-up was cut off by the map's
+    # edge wherever the corner was near one.  It is placed inside the map instead.
+    rows = [_crash(s["lat"], s["lon"], si=s["i"]) for s in EDGES]
+    found = _node(
+        _page_script(rows, sites=EDGES),
+        "let moved=0;for(const f of ['setView','fitBounds'])T_.map[f]=()=>{moved++;return T_.map;};"
+        "const out={};for(const i of [1,2,3]){"
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        'target:{closest:q=>q==="tr[data-si]"?{dataset:{si:String(i)}}:null}}));'
+        "const p=T_.map._popup,el=p.getElement(),[w,h]=T_.popSize,[dx,dy]=p.options.offset,"
+        "c=T_.map.latLngToContainerPoint(p.at),left=c.x+dx-w/2,bottom=c.y+dy-20;"
+        # Leaflet puts a pop-up's lower edge 20 pixels above its place less the offset.
+        "out[i]={box:[left,bottom-h,left+w,bottom].map(Math.round),under:el.classList.contains('under'),"
+        "tip:el.querySelector('.leaflet-popup-tip-container').style.marginLeft,"
+        "said:T_.text(p.said),pans:p.pans,open:p.open,high:p.options.maxHeight};}"
+        "T_.view(14);out.after=T_.map._popup.open;out.moved=moved;console.log(JSON.stringify(out));",
+    )
+    for corner in ("1", "2", "3"):
+        left, top, right, bottom = found[corner]["box"]
+        assert 0 <= left and right <= 1000 and 0 <= top and bottom <= 600, found[corner]
+        assert found[corner]["open"] and found[corner]["pans"] == 0
+    # Under the corner at the top, where there is no room above, and over the others;
+    # in from the right edge, in from the left, and where any pop-up would be.
+    assert found["1"]["box"] == [694, 25, 994, 175] and found["1"]["under"]
+    assert found["2"]["box"] == [6, 413, 306, 563] and not found["2"]["under"]
+    assert found["3"]["box"] == [350, 137, 650, 287] and not found["3"]["under"]
+    # The tip stays on the corner: 20 pixels left of the pop-up's middle is on it, and a
+    # pop-up moved sideways has its tip moved back, as far as the pop-up's width allows.
+    assert [found[c]["tip"] for c in ("1", "2", "3")] == ["106px", "-146px", "-20px"]
+    # No taller than the room on the side it opens on, so that it fits there.
+    assert [round(found[c]["high"]) for c in ("1", "2", "3")] == [528, 516, 240]
+    assert found["3"]["said"].startswith("Mid / Way 1 cyclist crash, 2022")
+    # The map was not moved, and a later drawing leaves the pop-up open.
+    assert found["moved"] == 0 and found["after"]
+
+
+def test_a_pop_up_is_no_wider_than_a_narrow_map() -> None:
+    # A full pop-up is 380 pixels of text and its frame: wider than a phone's map.
+    found = _node(
+        "T_.map._size={x:390,y:506};",
+        _page_script([AWAY]),
+        # A pop-up is sized when it is laid out, for the map as it then is: read once open.
+        "console.log(JSON.stringify(T_.crashes().map(m=>m.openPopup().getPopup().options)));",
+    )
+    assert [(o["maxWidth"], o["maxHeight"]) for o in found] == [(330, 446)]
+
+
+@pytest.mark.parametrize("hashed", [True, False], ids=["framed", "opening"])
+def test_the_recorded_crashes_open_framed_on_the_citys_crashes(hashed: bool) -> None:
+    # The map opened at one zoom about the city's middle, with most of a larger city's
+    # crashes out of view.  It is framed on the city's own crashes, each where the city
+    # view draws it (a crash at a corner, at the corner), unless the address gives a framing.
+    rows = [
+        _crash(34.02, -118.08),
+        _crash(34.0701, -118.0302, si=7),
+        _crash(34.3, -118.4, la=False),  # in the area, outside the city
+    ]
+    corner = {"i": 7, "lat": 34.07, "lon": -118.03, "n": "A / B", "w": []}
+    found = _node(
+        ('location.hash="#34.06,-118.04,17";' if hashed else "")
+        + "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push([b,o]);return this;};",
+        _page_script(rows, sites=[corner]),
+        "console.log(JSON.stringify({fits:T_.map.fits,zoom:T_.map.getZoom(),snap:T_.map.options.zoomSnap}))",
+    )
+    if hashed:
+        assert found == {"fits": [], "zoom": 17, "snap": 1}
+        return
+    [(points, options)] = found["fits"]
+    assert points == [[34.02, -118.08], [34.07, -118.03]]
+    assert options["maxZoom"] == 14 and options["animate"] is False
+    assert found["snap"] == 1  # quarter steps for the framing only
+
+
+def test_a_framing_read_from_the_address_keeps_its_quarter_step_of_zoom() -> None:
+    # The page writes its framing into the address, and a framing it made itself is in
+    # quarter steps of zoom.  Read back with the map's whole steps, 12.5 became 13, and
+    # the reloaded page showed less than the one first opened.
+    found = _node(
+        # The map takes the options it is made with, as Leaflet's does, and notes the
+        # steps of zoom in force when it is first placed.
+        'location.hash="#34.06,-118.04,12.5";'
+        "window.L.map=(id,o)=>{T_.map.options={...o};const s_=T_.map.setView;"
+        "T_.map.setView=function(c,z){T_.placed=T_.placed||[c,z,this.options.zoomSnap];"
+        "return s_.call(this,c,z);};return T_.map;};",
+        _page_script([AWAY]),
+        "console.log(JSON.stringify([T_.placed,T_.map.options.zoomSnap,T_.map.getZoom()]))",
+    )
+    placed, snap, zoom = found
+    assert placed == [[34.06, -118.04], 12.5, 0.25]
+    assert (snap, zoom) == (1, 12.5)  # whole steps from then on
+
+
+def test_a_page_with_no_crash_in_the_city_opens_where_it_was_centred() -> None:
+    found = _node(
+        "T_.map.fits=0;T_.map.fitBounds=function(){this.fits++;return this;};",
+        _page_script([_crash(la=False)]),
+        "console.log(JSON.stringify(T_.map.fits))",
+    )
+    assert found == 0
+
+
+def _rect(left: float, top: float, right: float, bottom: float) -> str:
+    box = {"left": left, "top": top, "right": right, "bottom": bottom}
+    return json.dumps({**box, "width": right - left, "height": bottom - top})
+
+
+# The map, the key and the credits as a browser lays them out, on a desktop with the key
+# open and on a phone with it closed: (left, top, right, bottom) in pixels.
+SCREENS = {
+    "desktop": ((0, 100, 880, 955), (630, 500, 870, 911), (0, 921, 880, 955), [266, 50]),
+    "phone": ((0, 300, 390, 806), (325, 678, 380, 712), (0, 722, 390, 806), [81, 100]),
+}
+
+
+@pytest.mark.parametrize("view", ["risk", "unusual", "crashes"])
+@pytest.mark.parametrize("screen", SCREENS)
+def test_a_framing_leaves_room_for_the_key_and_the_credits(screen: str, view: str) -> None:
+    # The key and the credits lie over the map's bottom right corner, and a corner of
+    # the list framed with the same margin all round could open underneath them.
+    whole, key, credits, room = SCREENS[screen]
+    marks = [{"r": 1, "c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "w": "why"}]
+    corners = {"y": "2019–2024", "c": [{**marks[0], "si": 7, "x": 1.2, "v": True}]}
+    found = _node(
+        f'location.search="?view={view}";T_.ids.map.rect={_rect(*whole)};'
+        f"T_.credits.rect={_rect(*credits)};"
+        f'window.L.DomUtil.create=()=>Object.assign(T_.el("legend"),{{rect:{_rect(*key)}}});'
+        "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push(o);return this;};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        _page_script([AWAY], ranked=marks, unusual=corners),
+        # On paper neither is on the map, and the margin is the same all round.
+        "inPrint=true;const paper=clear();inPrint=false;"
+        "console.log(JSON.stringify({fits:T_.map.fits,paper,view:shown()}))",
+    )
+    assert found["view"] == view
+    [options] = found["fits"]
+    # The open key, narrow and tall, is cleared from the right, and the closed one too;
+    # the credits, a strip along the bottom, from below: each by its size and 16 pixels,
+    # the radius of the largest circle.
+    assert options["paddingTopLeft"] == [24, 24] and options["paddingBottomRight"] == room
+    assert "padding" not in options and found["paper"] == [24, 24]
+
+
+def test_the_open_key_is_no_taller_than_the_room_the_map_has_for_it() -> None:
+    # Its height was limited by the screen's, not the map's: on a phone, where the map
+    # is part of the screen, the open key ran off the map's top with its "Key" line, and
+    # could not be closed.  It is kept between the background chooser and the credits.
+    found = _node(
+        _page_script([AWAY]),
+        "const kb=lg.getContainer().querySelector('.kb'),out=[kb.style.maxHeight];"
+        f"bg.getContainer().rect={_rect(120, 310, 380, 372)};"
+        f"for(const top of [722,400]){{T_.credits.rect={_rect(0, 0, 390, 84)};"
+        "T_.credits.rect.top=top;T_.map.fire('resize');out.push(kb.style.maxHeight);}"
+        "console.log(JSON.stringify(out));",
+    )
+    # 722 - 372 is the room; 64 of it is the key's frame, its "Key" line and a gap at
+    # each end.  The key keeps a little height however short the map.
+    assert found == ["60px", "286px", "60px"]
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert ".legend .kb{overflow-y:auto}" in template and "100vh - 260px" not in template
+
+
+def test_a_long_filter_does_not_make_a_narrow_page_scroll_sideways() -> None:
+    # The wrong-side menu's longest choice is wider than a 320 pixel screen has room
+    # for beside its label; a menu may shrink to the line it is on.  (Layout is not run
+    # here: this keeps the rule in the page.)
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert "select{min-width:0;max-width:100%}" in template
+    assert "font-size:13px;max-width:100%}" in template
+
+
+@pytest.mark.parametrize(("view", "row"), [("risk", "rk"), ("unusual", "un")])
+def test_a_model_corner_s_pop_up_fits_the_map_it_opens_in(view: str, row: str) -> None:
+    # The corners of the two model views are bound to their pop-ups once, as the page
+    # opens, and were left at Leaflet's own size: 347 pixels across, in a phone's map of
+    # 320.  Every pop-up is now laid out to fit the map as it is when it opens, however
+    # it was bound.
+    ranked = [{"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"}]
+    corner = {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
+    unusual = {"y": "2019–2024", "c": [corner | {"w": "3 bike crashes recorded."}]}
+    found = _node(
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        _page_script([AWAY], ranked=ranked, unusual=unusual),
+        # The window is made a phone's after the page has opened; then a row of the list.
+        f"T_.set('view','{view}');T_.map._size={{x:320,y:420}};"
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        f'target:{{closest:q=>q==="tr[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
+        "const p=T_.map._popup,out={open:p.open,said:T_.text(p.said),"
+        "size:[p.options.maxWidth,p.options.maxHeight]};"
+        # And every other mark with a pop-up, in whichever view it is drawn.
+        "out.all=T_.groups.flatMap(g=>g._items).filter(m=>m.getPopup&&m.getPopup())"
+        ".map(m=>{const o=m.openPopup().getPopup().options;return [o.maxWidth,o.maxHeight];});"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["open"] and ("C / D" if view == "risk" else "A / B") in found["said"]
+    # 60 pixels less than the map each way: the pop-up's frame, its tip and a little air.
+    assert found["size"] == [260, 360]
+    assert len(found["all"]) >= 2 and all(size == [260, 360] for size in found["all"])
+
+
+@pytest.mark.parametrize(("view", "row"), [("risk", "rk"), ("unusual", "un"), ("crashes", "si")])
+def test_an_open_pop_up_is_laid_out_again_when_the_map_changes_size(view: str, row: str) -> None:
+    # A pop-up takes its size from the map when it is laid out.  Opened in a wide map and
+    # left open while the window was narrowed, it kept the wide map's size: 427 pixels
+    # across in a map of 380.  The map's change of size now lays the open pop-up out again.
+    ranked = [{"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"}]
+    corner = {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
+    unusual = {"y": "2019–2024", "c": [corner | {"w": "3 bike crashes recorded."}]}
+    script = (
+        _page_script([_crash(s["lat"], s["lon"], si=s["i"]) for s in EDGES], sites=EDGES)
+        if view == "crashes"
+        else _page_script([AWAY], ranked=ranked, unusual=unusual)
+    )
+    found = _node(
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        script,
+        f"T_.set('view','{view}');"
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        f'target:{{closest:q=>q==="tr[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
+        "const wide=T_.map._popup,out={wide:wide.options.maxWidth,said:T_.text(wide.said)};"
+        "T_.map._size={x:380,y:600};T_.map.fire('resize');const p=T_.map._popup;"
+        "out.open=p.open;out.narrow=p.options.maxWidth;out.same=T_.text(p.said)===out.said;"
+        # With no pop-up open, a change of size opens none.
+        "T_.map.closePopup();T_.map._popup=null;T_.map.fire('resize');"
+        "out.none=T_.map._popup===null;console.log(JSON.stringify(out));",
+    )
+    assert found["wide"] == 380  # a full pop-up, in the map of 1000 pixels it opened in
+    assert found["open"] and found["same"] and found["none"]
+    assert found["narrow"] == 320  # 60 less than the map, as a pop-up opened in it would be
+
+
+def test_a_list_pop_up_closes_when_a_change_of_size_takes_its_corner_off_the_map() -> None:
+    # A pop-up from the list of intersections is placed afresh when the map changes
+    # size.  A window made shorter can leave its corner outside the map, and its row
+    # out of the list: placed for a corner 117 pixels above the map, the pop-up showed
+    # only its lower edge.  It closes instead.
+    rows = [_crash(s["lat"], s["lon"], si=s["i"]) for s in EDGES]
+    found = _node(
+        _page_script(rows, sites=EDGES),
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        'target:{closest:q=>q==="tr[data-si]"?{dataset:{si:"1"}}:null}}));'
+        "const p=T_.map._popup,out={opened:p.open};"
+        # The map made shorter about its middle: what it shows ends below the corner.
+        "const b=T_.map._b,lat=p.at[0];T_.map._b={...b,n:lat-(lat-b.s)/2};"
+        "T_.map._size={x:1000,y:300};T_.map.fire('resize');"
+        "out.open=p.open;out.other=T_.map._popup!==p&&!!T_.map._popup&&T_.map._popup.open;"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["opened"] and not found["open"] and not found["other"]
+
+
+@pytest.mark.parametrize("start", ["address", "framed", "risk"])
+def test_a_print_leaves_the_view_and_the_address_as_it_found_them(start: str) -> None:
+    # A framing is in quarter steps of zoom, and the map otherwise goes in whole steps.
+    # Laid out for printing and put back in whole steps, a map at 12.25 came back at 12
+    # and one at 12.5 at 13, with the address rewritten to match.
+    ranked = [{"r": 1, "c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "w": "why"}]
+    found = _node(
+        ('location.hash="#34.06,-118.04,12.25";' if start == "address" else "")
+        + ('location.search="?view=risk";' if start == "risk" else "")
+        # As in Leaflet, a framing, a placing and a change of size each end in a move; the
+        # page writes the view into the address when a move ends.  The first framing made
+        # is at 12.5 and any later one (a print's) at 11.
+        + "T_.wrote=[];history.replaceState=(a,b,h)=>{T_.wrote.push(h);location.hash=h;};"
+        "T_.map.fits=0;T_.map.fitBounds=function(){this._z=++this.fits>1?11:12.5;"
+        "this.fire('moveend');return this;};const s_=T_.map.setView;"
+        "T_.map.setView=function(c,z,o){s_.call(this,c,z,o);T_.put=[c,o];"
+        "this.fire('moveend');return this;};"
+        "T_.map.invalidateSize=function(){this.fire('moveend');return this;};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        _page_script([AWAY], ranked=ranked),
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        "const now=()=>[T_.map.getZoom(),location.hash],centre=T_.map.getCenter();"
+        "const before=now(),n=T_.wrote.length;toPrint();const during=now(),fits=T_.map.fits;"
+        "fromPrint();console.log(JSON.stringify({before,during,after:now(),fits,centre,"
+        "wrote:T_.wrote.slice(n),put:T_.put,snap:T_.map.options.zoomSnap}));",
+    )
+    zoom = 12.25 if start == "address" else 12.5
+    assert found["before"] == [zoom, f"#34.05000,-118.05000,{zoom}"]
+    assert found["after"] == found["before"]
+    # The map is put back at the centre it had, exactly (told plainly, Leaflet may stop
+    # a pixel short of a centre), and goes in whole steps of zoom again.
+    assert found["put"] == [found["centre"], {"reset": True}] and found["snap"] == 1
+    # The address keeps the screen's view all the while: a print's is never written to it.
+    assert found["during"][1] == found["before"][1]
+    assert all(written == found["before"][1] for written in found["wrote"])
+    if start == "risk":
+        # The risky intersections are framed anew for the paper, as they were before.
+        assert found["fits"] == 2 and found["during"][0] == 11
+    else:
+        assert found["fits"] == (start == "framed") and found["during"][0] == zoom
