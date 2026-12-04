@@ -376,6 +376,19 @@ uv run python -m bike_safety_ca.checks.unusual --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
+The held-out version of that check carries out `plans/unusual-validation.md`,
+written down before it was run: on the final-test cities, fitted through 2020 and
+scored on 2021 to 2024, whether the excess persists, whether the same kinds of
+crash come back, whether it holds for serious crashes alone, and how the later
+counts compare with the model's own draws. It is run once, as the plan says:
+
+```bash
+uv run python -m bike_safety_ca.checks.unusual_final \
+    --configs config/held_back/final_test \
+    --units output/model_candidates/assignment/units.csv \
+    --out output/model_candidates/unusual_final_test
+```
+
 Two things in the hold-out table guard against reading too much into few crashes:
 
 - A window with fewer than 30 later crashes shows the count, as `too few
