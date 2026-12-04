@@ -55,7 +55,7 @@ globalThis.document={documentElement:{},body:T_.el("body"),
   getElementById(id){if(T_.ids[id])return T_.ids[id]; // anything else is inside the panel
     const p=T_.ids.panel;return p._h.includes('id="'+id+'"')?p.querySelector("#"+id):null;}};
 globalThis.getComputedStyle=()=>({getPropertyValue:n=>n}); // a colour is its variable's name
-globalThis.location={hash:""};globalThis.history={replaceState(){}};globalThis.innerHeight=900;globalThis.addEventListener=()=>{};
+globalThis.location={hash:""};globalThis.history={replaceState(){}};globalThis.innerHeight=900;globalThis.innerWidth=1200;globalThis.addEventListener=()=>{};
 T_.mark=(kind,at,o)=>({kind,at,o:o||{},bindPopup(f){this.popup=f;return this;},addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
 T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},
   setView(c,z){if(z!==undefined)this._z=z;return this;},
@@ -443,6 +443,30 @@ def test_the_risk_view_keeps_a_framing_given_in_the_address(hashed: bool) -> Non
         assert seen == {"opened": 1, "printed": True, "zoom": 11}
 
 
+@pytest.mark.parametrize(
+    ("width", "height", "is_open"),
+    [(1200, 900, True), (390, 900, False), (1200, 700, False)],
+    ids=["tall and wide", "narrow", "short"],
+)
+def test_the_key_starts_closed_where_it_would_cover_the_map(
+    width: int, height: int, is_open: bool
+) -> None:
+    # On a narrow screen (a phone held upright) the map is only as wide as the screen,
+    # and on a short one it is not tall: an open key would hide most of it.
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    size = f"globalThis.innerWidth={width};globalThis.innerHeight={height};"
+    scenario = "console.log(JSON.stringify(lg.getContainer().innerHTML))"
+    out = subprocess.run(
+        [NODE or "node", "-e", "\n".join([BROWSER, size, script, scenario])],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert json.loads(out.stdout).startswith("<details open>" if is_open else "<details>")
+
+
 def _unusual_page(asked: str = "") -> Any:
     """The page with two corners with unusually many crashes, read back once it has
     opened (``asked`` is the address's query) and again with that view chosen."""
@@ -493,7 +517,15 @@ def _unusual_page(asked: str = "") -> Any:
         "menu:T_.ids.view.innerHTML,shown:!T_.ids.rkw.hidden};"
         'T_.set("view","unusual");'
         "const circles=unLayer._items.map(c=>[c.at,c.o.radius,c.o.fillColor,T_.text(c.popup())]);"
-        "console.log(JSON.stringify({opened,panel:T_.panel(),key:T_.key(),circles,"
+        # A click on the first row of the list, with the map in sight and then scrolled
+        # away above the list, as it can be on a narrow screen.
+        "const rows=[];unLayer._items.forEach(c=>{c.getLatLng=()=>c.at;c.openPopup=()=>{};});"
+        "T_.ids.map.scrollIntoView=()=>{T_.ids.map.back=1;};"
+        "for(const top of [120,-300]){T_.ids.map.back=0;T_.ids.map.getBoundingClientRect=()=>({top});"
+        "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
+        'target:{closest:q=>q==="tr[data-un]"?{dataset:{un:"1"}}:null}}));'
+        "rows.push([T_.ids.map.back,T_.map.getZoom()]);}"
+        "console.log(JSON.stringify({opened,panel:T_.panel(),key:T_.key(),circles,rows,"
         "layers:[layer.on,rkLayer.on,unLayer.on],printed:refitOdd()}))"
     )
     out = subprocess.run(
@@ -538,6 +570,10 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert f"3 of its 3 cyclist crashes on this map: {HOOK}." in seen["panel"]
     assert "very likely more than chance" in seen["key"] and "not a finding" in seen["key"]
     assert not seen["printed"]
+    # A row of the list goes to its corner, close enough to see it.  On a narrow screen
+    # the list is under the map: if the map has been scrolled out of sight above, it is
+    # brought back, and otherwise the page stays where it is.
+    assert seen["rows"] == [[0, 16], [1, 16]]
 
 
 def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
