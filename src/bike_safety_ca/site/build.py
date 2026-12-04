@@ -309,14 +309,27 @@ def unusual(city: City) -> pd.DataFrame | None:
     return ranking.unusual(path) if path.exists() else None
 
 
+# How a crash map holds the corners with unusually many crashes that it can show
+# (``UNUSUAL`` in ``report/movement_map.html``), when it holds at least one. A map
+# made before it had that view holds none.
+MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*"c"\s*:\s*\[\s*\{')
+
+
+def shows_unusual(city: City) -> bool:
+    """Whether the city's crash map can show its corners with unusually many crashes."""
+    page = found(city, "crash-map.html")
+    return page is not None and MAP_UNUSUAL.search(page.read_text()) is not None
+
+
 def _unusual(city: City) -> str:
     """The city page's list of corners with unusually many crashes, if the ranking has one.
 
     The first ``TOP`` are listed, each with its record against its background, and a
-    corner that is also among the page's top corners says so.
+    corner that is also among the page's top corners says so.  A link leads to all of
+    them on the crash map, if the map was made with that view.
     """
-    found = unusual(city)
-    if found is None:
+    corners = unusual(city)
+    if corners is None:
         return ""
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
@@ -324,16 +337,19 @@ def _unusual(city: City) -> str:
         f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
-        for _, row in found.head(TOP).iterrows()
+        for _, row in corners.head(TOP).iterrows()
     )
     listed = (
         f'<ol class="corners">{items}</ol>'
-        if len(found)
+        if len(corners)
         else "<p>No corner in the city stands out this way.</p>"
     )
+    if len(corners) and shows_unusual(city):
+        every = "all " + str(len(corners)) if len(corners) > TOP else "these corners"
+        listed += f'<p><a href="crash-map.html?view=unusual">See {every} on the map</a></p>'
     more = (
-        f" The {TOP} with the most extra crashes are listed, of {len(found)}."
-        if len(found) > TOP
+        f" The {TOP} with the most extra crashes are listed, of {len(corners)}."
+        if len(corners) > TOP
         else ""
     )
     return (

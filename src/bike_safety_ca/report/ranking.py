@@ -130,6 +130,37 @@ def stands_out(row: pd.Series) -> str:
     )
 
 
+def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
+    """The city's corners with unusually many bike crashes, as the crash map draws them.
+
+    In the list's order (``unusual``), each with its number in the list (``c``), its
+    intersection (``si``, as the map's crashes name theirs; ``None`` if the ranking
+    does not record it), its streets and place, the
+    extra crashes the list is ordered by (``x``: the circle's size), whether it is very
+    likely or likely above its background (``v``: the circle's colour) and its record
+    in the words of the city's page (``w``).  ``y`` is the ranking's years.  No corners
+    when the ranking has no background, or none stands out.
+    """
+    listed = unusual(path)
+    rows = [] if listed is None else list(listed.iterrows())
+    return {
+        "y": _period(years),
+        "c": [
+            {
+                "c": place + 1,
+                "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
+                "n": str(row.streets),
+                "lat": round(float(row.latitude), 6),
+                "lon": round(float(row.longitude), 6),
+                "x": round(float(row.extra), 2),
+                "v": bool(float(row.chance_above_background) >= VERY_LIKELY),
+                "w": stands_out(row),
+            }
+            for place, (_, row) in enumerate(rows)
+        ],
+    }
+
+
 def period(path: Path, otherwise: tuple[int, int] | None) -> tuple[int, int] | None:
     """The years of crashes the ranking was built from, as the ranking records them.
 

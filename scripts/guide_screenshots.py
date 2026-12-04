@@ -184,6 +184,16 @@ def main() -> None:
         )
         shot(crash_map, "show-controls", (WIDE, BARS), "?view=risk", BOX)
         shot(crash_map, "risk", (WIDE, 800), "?view=risk")
+        # The corner's number in the list is its number on the map (``unOf`` in the page).
+        opened = f"unOf.get({int(corner.name) + 1}).openPopup();"
+        # The corner sits below the middle, so that its pop-up is all in the picture.
+        shot(
+            crash_map,
+            "unusual",
+            (WIDE, 800),
+            f"?view=unusual#{lat - 0.004:.5f},{lon:.5f},13",
+            opened,
+        )
 
     print(f"\nThe guide's corner: {corner.streets}")
     print(f"  on the page: {ranking.stands_out(corner)}")

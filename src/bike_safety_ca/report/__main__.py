@@ -160,6 +160,7 @@ def main() -> None:
             offline=args.offline,
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
+            unusual=ranking.standouts(args.ranking, ranked_years) if args.ranking else None,
             view=view,
             view_label=view_label,
         )

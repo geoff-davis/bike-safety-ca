@@ -40,6 +40,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
   classList:{add(){},remove(){}},
   get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f);},
+  insertAdjacentHTML(where,h){this._h+=h;},
   fire(t){(this.listeners[t]||[]).slice().forEach(f=>f({}));},
   querySelector(sel){return this._kids[sel]=this._kids[sel]||T_.el(sel);},
   querySelectorAll(sel){ // table rows of one class, with their data-k
@@ -440,6 +441,110 @@ def test_the_risk_view_keeps_a_framing_given_in_the_address(hashed: bool) -> Non
         assert seen == {"opened": 0, "printed": False, "zoom": 17}
     else:
         assert seen == {"opened": 1, "printed": True, "zoom": 11}
+
+
+def _unusual_page(asked: str = "") -> Any:
+    """The page with two corners with unusually many crashes, read back once it has
+    opened (``asked`` is the address's query) and again with that view chosen."""
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
+            | {
+                "w": "3 bike crashes recorded, where a corner like it would usually have about 0.4."
+            },
+            {"c": 2, "si": 8, "n": "C / D", "lat": 34.06, "lon": -118.04, "x": 0.3, "v": False}
+            | {
+                "w": "2 bike crashes recorded, where a corner like it would usually have about 0.3."
+            },
+        ],
+    }
+    marks = [{"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"}]
+    # Three right hooks at the first corner, and two crashes that share nothing at the other.
+    rows = [_crash(si=7) for _ in range(3)] + [
+        _crash(34.06, -118.04, si=8, pk="cyclist left turn; car or truck going straight"),
+        _crash(34.06, -118.04, si=8, pk=ALONE),
+    ]
+    page = movement.page(
+        rows, {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [], ranked=marks
+    )
+    assert "const UNUSUAL=" in page and '<option value="unusual">' not in page.split("<script>")[0]
+    page = movement.page(
+        rows,
+        {key: [] for key in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        [],
+        ranked=marks,
+        unusual=corners,
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    setup = (
+        f'location.search="{asked}";T_.map.options={{zoomSnap:1}};'
+        "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push(o.maxZoom||0);return this;};"
+        "T_.map.invalidateSize=function(){return this;};T_.map.closePopup=function(){};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{on:1,remove(){this.on=0;return this;},"
+        "addTo(){this.on=1;return this;}});"
+    )
+    scenario = (
+        "const opened={view:T_.ids.view.value,fits:T_.map.fits.slice(),"
+        "menu:T_.ids.view.innerHTML,shown:!T_.ids.rkw.hidden};"
+        'T_.set("view","unusual");'
+        "const circles=unLayer._items.map(c=>[c.at,c.o.radius,c.o.fillColor,T_.text(c.popup())]);"
+        "console.log(JSON.stringify({opened,panel:T_.panel(),key:T_.key(),circles,"
+        "layers:[layer.on,rkLayer.on,unLayer.on],printed:refitOdd()}))"
+    )
+    out = subprocess.run(
+        [NODE or "node", "-e", "\n".join([BROWSER, setup, script, scenario])],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> None:
+    seen = _unusual_page()
+    # The menu gains the choice; the page still opens on the recorded crashes.
+    assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == []
+    assert seen["opened"]["menu"] == (
+        '<option value="unusual">corners with unusually many crashes</option>'
+    )
+    assert seen["opened"]["shown"]
+    # Chosen, it is the one layer on the map, with a circle for each corner: the bigger
+    # for the more extra crashes, the darker for the surer.
+    assert seen["layers"] == [0, 0, 1]
+    (first, big, dark, popup), (second, small, light, other) = seen["circles"]
+    assert (first, second) == ([34.05, -118.05], [34.06, -118.04])
+    assert big == 16 and small == 8 and dark != light
+    # A corner's pop-up gives its record in the page's words, what its crashes on the map
+    # share if two or more share a pattern with another party, and its place among the
+    # risky intersections if it has one; and it leads to the crashes themselves.
+    assert popup == (
+        "1. A / B 3 bike crashes recorded, where a corner like it would usually have about 0.4."
+        f" 3 of its 3 cyclist crashes on this map: {HOOK}. See this corner's crashes"
+    )
+    assert other == (
+        "2. C / D 2 bike crashes recorded, where a corner like it would usually have about 0.3."
+        " Also rank 1 among the risky intersections. See this corner's crashes"
+    )
+    # The panel lists them in the list's order, and the key says what the circles mean.
+    assert "Corners with unusually many crashes: 2" in seen["panel"]
+    assert "more bike crashes on record in 2019–2024 than a corner like it" in seen["panel"]
+    assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
+    assert f"3 of its 3 cyclist crashes on this map: {HOOK}." in seen["panel"]
+    assert "very likely more than chance" in seen["key"] and "not a finding" in seen["key"]
+    assert not seen["printed"]
+
+
+def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
+    # ?view=unusual opens on them, framed on them and no closer than the neighbourhood.
+    seen = _unusual_page("?view=unusual")
+    assert seen["opened"]["view"] == "unusual" and seen["opened"]["fits"] == [16]
+    assert seen["layers"] == [0, 0, 1] and seen["printed"]
 
 
 def test_the_tiles_option_mentions_a_web_server_only_on_a_page_opened_from_disk() -> None:
