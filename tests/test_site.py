@@ -555,6 +555,7 @@ def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Pat
     assert '<link rel="stylesheet" href="style.css">' in missing
     assert '<a href="index.html">list of cities</a>' in missing
     assert "<h1>Page not found</h1>" in missing and "<b>Page not found</b>" in missing
+    assert "<title>Page not found | " in missing  # titled as every other page is
 
 
 def test_a_rebuild_replaces_only_a_folder_the_build_made(tmp_path: Path) -> None:
@@ -972,7 +973,7 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     guide = (out / "how-to" / "index.html").read_text()
     # Its own heading is its title and its place in the bar; its Markdown is rendered.
-    assert "<title>Finding your way</title>" in guide and "<h1" in guide
+    assert "<title>Finding your way | " in guide and "<h1" in guide  # page, then the site
     assert "Home</a> › <b>Finding your way</b></nav>" in guide
     assert '<a href="../index.html">list of cities</a>' in guide and "<table>" in guide
     # Every page's bar links it, from wherever the page sits: the city pages, the crash
@@ -982,7 +983,14 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     assert len(pages) > 9
     for page in pages:
         up = "../" * (len(page.relative_to(out).parts) - 1)
-        assert f'<nav class="site"><a href="{up}how-to/index.html">How to use</a>' in (
+        # On the guide's pages the link is marked: as the page itself on the guide's own.
+        where = page.relative_to(out).as_posix()
+        here = ""
+        if where.startswith("how-to/"):
+            here = (
+                ' aria-current="page"' if where == "how-to/index.html" else ' aria-current="true"'
+            )
+        assert f'<nav class="site"><a href="{up}how-to/index.html"{here}>How to use</a>' in (
             page.read_text()
         ), page
     # The home page says what it is for, under its opening words.
@@ -999,6 +1007,109 @@ def test_a_narrow_screen_hides_a_table_s_headings_and_not_its_first_row() -> Non
     narrow = style[style.index("@media (max-width: 640px)") :]
     assert "thead, tbody:first-child > tr:first-child { display: none; }" in narrow
     assert "  tr:first-child { display: none; }" not in style
+
+
+def test_a_page_s_title_names_the_site_and_its_description_is_its_first_paragraph() -> None:
+    made = site.Site("Bike safety in Exampleton", "", (), {}, ())
+    page = site.shell(made, "Methods", "<h1>Methods</h1><p>How <b>each</b> part &amp; why.</p>", 1)
+    assert "<title>Methods | Bike safety in Exampleton</title>" in page
+    assert '<meta name="description" content="How each part &amp; why.">' in page
+    # The home page's title is the site's name already; a page with no paragraph has
+    # no description.
+    home = site.shell(made, made.title, "<h1>x</h1>", 0)
+    assert "<title>Bike safety in Exampleton</title>" in home and "description" not in home
+    # A long first paragraph is cut at a word.
+    long = site._described("<p>" + "word " * 60 + "</p>")
+    assert len(long) <= 160 and long.endswith("word…")
+    # Also when there is no space to cut at.
+    assert site._described("<p>" + "x" * 400 + "</p>") == "x" * 159 + "…"
+    # A page whose title only contains the site's name still names the site after it,
+    # and the page for an unknown address is titled like the others.
+    part = site.shell(made, "Bike safety in Exampleton: methods", "", 1)
+    assert "<title>Bike safety in Exampleton: methods | Bike safety in Exampleton</title>" in part
+
+
+def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
+    made = site.Site("Bike safety in Exampleton", "", (), {}, ())
+    index = site.shell(made, "Methods", "", 1, [("Methods", None)], part="methods")
+    assert '<a href="../methods/index.html" aria-current="page">Methods</a>' in index
+    inner = site.shell(
+        made, "A method", "", 1, [("Methods", "index.html"), ("A method", None)], part="methods"
+    )
+    assert '<a href="../methods/index.html" aria-current="true">Methods</a>' in inner
+    assert inner.count("aria-current") == 1
+    assert "aria-current" not in site.shell(made, "A city", "", 1, [("A city", None)])
+
+
+def test_a_long_page_lists_its_sections_and_its_pictures_open_at_full_size() -> None:
+    sections = "".join(f'<h2 id="s{n}">Part <code>{n}</code></h2><p>text</p>' for n in range(4))
+    page = site._reading(f'<h1 id="t">Title</h1><p>Lead.</p>{sections}')
+    # The list sits after the title and what introduces the page, before the first section.
+    assert (
+        page.index("<p>Lead.</p>")
+        < page.index('<nav class="contents"')
+        < page.index('<h2 id="s0">')
+    )
+    assert page.count('<li><a href="#s') == 4 and '<li><a href="#s2">Part 2</a></li>' in page
+    assert page.endswith(
+        '<p class="how"><a href="#on-this-page">Back to the list of sections</a></p>'
+    )
+    # Its label is not a paragraph, so it is never taken for the page's description.
+    assert site._described(site._reading(f'<h1 id="t">Title</h1>{sections}')) == "text"
+    # Three sections are few enough to see at a glance.
+    short = "".join(f'<h2 id="s{n}">Part {n}</h2>' for n in range(3))
+    assert "contents" not in site._reading(f"<h1>T</h1>{short}")
+    # A picture opens its own file; one already in a link is left as it is.
+    shown = site._reading('<p><img alt="A map" src="images/map.png" /></p>')
+    assert (
+        shown
+        == '<p><a class="enlarge" href="images/map.png"><img alt="A map" src="images/map.png" /></a></p>'
+    )
+    for linked in (
+        '<p><a href="x.html"><img alt="A map" src="images/map.png" /></a></p>',
+        '<p><a href="x.html">See <b>this</b> <img alt="A map" src="images/map.png" /> map</a></p>',
+    ):
+        assert site._reading(linked) == linked
+    after = '<p><a href="x.html">x</a> <img alt="A map" src="m.png" /></p>'
+    assert '</a> <a class="enlarge" href="m.png"><img' in site._reading(after)
+    # A section may itself be called "On this page": the list's own id steps aside.
+    own = '<h2 id="on-this-page">On this page</h2>' + sections
+    clash = site._reading(f"<h1>T</h1>{own}")
+    assert clash.count('id="on-this-page"') == 1 and 'id="on-this-page-list"' in clash
+    assert clash.endswith('<a href="#on-this-page-list">Back to the list of sections</a></p>')
+    # The linked picture keeps to the column on a phone.
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert "a.enlarge > img { max-width: 100%; height: auto;" in style
+
+
+def test_a_part_of_the_routes_method_leads_back_to_its_overview_and_on() -> None:
+    pages = {
+        "crashes": ("How the crash map is made", ""),
+        "routes": ("How the route maps are made", ""),
+        "routes-data": ("The data", ""),
+        "routes-risk": ("Risk points", ""),
+        "routes-barriers": ("Barriers", ""),
+    }
+    trail, steps = site._route_steps(pages, "routes-risk")
+    assert trail == [
+        ("Methods", "index.html"),
+        ("How the route maps are made", "routes.html"),
+        ("Risk points", None),
+    ]
+    assert (
+        steps.index("Overview: How the route maps are made")
+        < steps.index('<a href="routes-data.html">Previous: The data</a>')
+        < steps.index('<a href="routes-barriers.html">Next: Barriers</a>')
+    )
+    # The first part has no previous one, the last no next; the overview and a page of
+    # another method get the plain breadcrumb and no steps.
+    assert "Previous" not in site._route_steps(pages, "routes-data")[1]
+    assert "Next" not in site._route_steps(pages, "routes-barriers")[1]
+    for name in ("routes", "crashes"):
+        assert site._route_steps(pages, name) == (
+            [("Methods", "index.html"), (pages[name][0], None)],
+            "",
+        )
 
 
 def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> None:

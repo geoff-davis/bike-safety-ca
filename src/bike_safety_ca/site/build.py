@@ -448,13 +448,25 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
-def _links(up: str, guide: bool = False) -> str:
+def _links(up: str, guide: bool = False, part: str = "", at_index: bool = False) -> str:
     """The links on the right of every page's bar; ``guide`` when the site has a guide
-    to using it."""
+    to using it.
+
+    ``part`` ("guide", "credits" or "methods") is the part of the site the page is in:
+    its link is marked as the current one, as the page itself when ``at_index`` says
+    the page is the one the link opens.
+    """
+
+    def mark(name: str) -> str:
+        if name != part:
+            return ""
+        return ' aria-current="page"' if at_index else ' aria-current="true"'
+
     return (
-        (f'<a href="{up}{GUIDE_PAGE}">How to use</a>' if guide else "")
-        + f'<a href="{up}credits/index.html">Credits</a>'
-        f'<a href="{up}methods/index.html">Methods</a><a href="{CODE}">Source code</a>'
+        (f'<a href="{up}{GUIDE_PAGE}"{mark("guide")}>How to use</a>' if guide else "")
+        + f'<a href="{up}credits/index.html"{mark("credits")}>Credits</a>'
+        f'<a href="{up}methods/index.html"{mark("methods")}>Methods</a>'
+        f'<a href="{CODE}">Source code</a>'
     )
 
 
@@ -517,16 +529,48 @@ def _contact(contact: str) -> str:
     return " " + e(contact)
 
 
-def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
-    """A whole page; ``depth`` is how many folders below the site root it sits."""
+def _described(body: str, limit: int = 160) -> str:
+    """A page's description for a search result or a shared link: its first paragraph
+    as plain text, cut at a word within ``limit`` characters. Empty when the page has
+    no paragraph."""
+    found = re.search(r"<p\b[^>]*>(.*?)</p>", body, re.S)
+    if found is None:
+        return ""
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", found.group(1))).split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]  # room for the mark that says it goes on
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;:") + "…"
+
+
+def shell(
+    site: Site,
+    title: str,
+    body: str,
+    depth: int,
+    trail: Trail = (),
+    part: str = "",
+) -> str:
+    """A whole page; ``depth`` is how many folders below the site root it sits.
+
+    Its title in the browser names the site after the page, and its description is the
+    page's first paragraph. ``part`` is the part of the site it is in, for the bar (see
+    ``_links``); a page whose trail has one step is that part's own page.
+    """
     up = "../" * depth
+    named = title if title == site.title else f"{title} | {site.title}"
+    described = _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{e(title)}</title>"
-        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<title>{e(named)}</title>"
+        + (f'<meta name="description" content="{e(described)}">' if described else "")
+        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up, bool(site.guide))}</nav>'
+        f'<header>{_crumbs(up, trail)}<nav class="site">'
+        f"{_links(up, bool(site.guide), part, len(trail) == 1)}</nav>"
         "</header>"
         f"<main>{body}</main>"
         f"<footer>Built {e(site.built)} from public records. "
@@ -883,7 +927,7 @@ def missing_page(site: Site) -> str:
         "<p>Nothing is at this address. A map or report may have moved when the site was"
         ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
     )
-    text = shell(site, f"Page not found: {site.title}", body, 0, [("Page not found", None)])
+    text = shell(site, "Page not found", body, 0, [("Page not found", None)])
     return text.replace("<head>", "<head>" + ROOT_BASE, 1)
 
 
@@ -950,6 +994,62 @@ def _render(text: str) -> str:
     converter.preprocessors.deregister("html_block")
     converter.inlinePatterns.deregister("html")
     return _ids(converter.convert(text))
+
+
+# How many sections a page has before it gets a list of them at its head.
+CONTENTS_FROM = 4
+SECTION = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>', re.S)
+# A link's opening tag, its closing tag, or a picture, with the picture's address.
+LINK_OR_PICTURE = re.compile(r'<a\b[^>]*>|</a>|<img\b[^>]*\bsrc="([^"]+)"[^>]*>')
+
+
+def _enlargeable(body: str) -> str:
+    """Each picture as a link to its own file, unless it is already inside a link,
+    whatever else that link holds."""
+    inside = 0
+
+    def tag(found: re.Match[str]) -> str:
+        nonlocal inside
+        text = found.group(0)
+        if text == "</a>":
+            inside = max(0, inside - 1)
+        elif text.startswith("<a"):
+            inside += 1
+        elif not inside:
+            return f'<a class="enlarge" href="{found.group(1)}">{text}</a>'
+        return text
+
+    return LINK_OR_PICTURE.sub(tag, body)
+
+
+def _reading(body: str) -> str:
+    """A rendered Markdown page made easier to read through.
+
+    Each picture becomes a link to its own file, so a screenshot too small to read on
+    a phone can be opened and enlarged; one already in a link is left alone. A page of
+    ``CONTENTS_FROM`` sections or more gets a list of them under its title (and
+    whatever introduces it, up to the first section), and a link back to it at its foot.
+    """
+    body = _enlargeable(body)
+    sections = SECTION.findall(body)
+    if len(sections) < CONTENTS_FROM:
+        return body
+    items = "".join(
+        f'<li><a href="#{anchor}">{re.sub(r"<[^>]+>", "", name)}</a></li>'
+        for anchor, name in sections
+    )
+    # An id no heading of the page has: a section may itself be called "On this page".
+    label = "on-this-page"
+    while f'id="{label}"' in body:
+        label += "-list"
+    contents = (
+        f'<nav class="contents" aria-labelledby="{label}">'
+        f'<div id="{label}" class="label">On this page</div><ul>{items}</ul></nav>'
+    )
+    first = SECTION.search(body)
+    assert first is not None
+    back = f'<p class="how"><a href="#{label}">Back to the list of sections</a></p>'
+    return body[: first.start()] + contents + body[first.start() :] + back
 
 
 def _heading(text: str, otherwise: str) -> str:
@@ -1076,20 +1176,48 @@ def methods_index(site: Site) -> str:
         + (f"<ul>{items}</ul>" if items else "<p>None written yet.</p>")
     )
     if routes:
-        items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes)
+        # The overview, then its parts under it.
+        parts = "".join(
+            f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes if n != "routes"
+        )
+        items = (
+            f'<li><a href="routes.html">{e(pages["routes"][0])}</a>'
+            + (f"<ul>{parts}</ul>" if parts else "")
+            + "</li>"
+            if "routes" in routes
+            else parts
+        )
         body += (
             "<h2>Walking and cycling routes</h2><p>Written by the"
             f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
             f"<ul>{items}</ul>"
         )
-    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)])
+    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)], part="methods")
+
+
+def _route_steps(pages: Mapping[str, tuple[str, str]], name: str) -> tuple[Trail, str]:
+    """For a part of the routes method (``routes-…``): the breadcrumb through the
+    overview, and links at its foot to the overview and the parts before and after."""
+    title = pages[name][0]
+    trail: list[tuple[str, str | None]] = [("Methods", "index.html")]
+    parts = [n for n in pages if n.startswith("routes-")]
+    if name not in parts or "routes" not in pages:
+        return [*trail, (title, None)], ""
+    trail += [(pages["routes"][0], "routes.html"), (title, None)]
+    at = parts.index(name)
+    steps = [f'<a href="routes.html">Overview: {e(pages["routes"][0])}</a>']
+    if at > 0:
+        steps.append(f'<a href="{parts[at - 1]}.html">Previous: {e(pages[parts[at - 1]][0])}</a>')
+    if at + 1 < len(parts):
+        steps.append(f'<a href="{parts[at + 1]}.html">Next: {e(pages[parts[at + 1]][0])}</a>')
+    return trail, f'<nav class="steps" aria-label="Parts of this method">{"".join(steps)}</nav>'
 
 
 def method_page(site: Site, name: str) -> str:
-    title, text = methods(site)[name]
-    return shell(
-        site, title, _render(text), depth=1, trail=[("Methods", "index.html"), (title, None)]
-    )
+    pages = methods(site)
+    title, text = pages[name]
+    trail, steps = _route_steps(pages, name)
+    return shell(site, title, _reading(_render(text)) + steps, depth=1, trail=trail, part="methods")
 
 
 def guide_page(site: Site) -> str:
@@ -1097,7 +1225,7 @@ def guide_page(site: Site) -> str:
     assert site.guide is not None
     text = localise(site, site.guide.read_text(), "how-to")
     title = _heading(text, "How to use this site")
-    return shell(site, title, _render(text), depth=1, trail=[(title, None)])
+    return shell(site, title, _reading(_render(text)), depth=1, trail=[(title, None)], part="guide")
 
 
 def maps_guide_page(site: Site) -> str:
@@ -1111,11 +1239,11 @@ def maps_guide_page(site: Site) -> str:
         own = _heading(site.guide.read_text(), "How to use this site")
         trail.insert(0, (own, "index.html"))
     body = (
-        _render(localise(site, source.read_text(), "how-to"))
+        _reading(_render(localise(site, source.read_text(), "how-to")))
         + '<p class="how">Written by the'
         + f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
     )
-    return shell(site, title, body, depth=1, trail=trail)
+    return shell(site, title, body, depth=1, trail=trail, part="guide")
 
 
 def credits_page(site: Site) -> str:
@@ -1140,7 +1268,14 @@ def credits_page(site: Site) -> str:
         ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
         "github.com/geoff-davis/bike-safety-ca</a>.</p>"
     )
-    return shell(site, "Sources and credits", body, depth=1, trail=[("Sources and credits", None)])
+    return shell(
+        site,
+        "Sources and credits",
+        body,
+        depth=1,
+        trail=[("Sources and credits", None)],
+        part="credits",
+    )
 
 
 # On screen a report takes the site's type and header rule (style.css); printed, it
