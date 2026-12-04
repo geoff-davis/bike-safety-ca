@@ -113,19 +113,23 @@ Take two made-up corners with 5 bike crashes each. The first is on busy streets,
 
 **What the page shows.** For each corner, the bike crashes on record beside the background, both for the years of the ranking: "5 bike crashes recorded, where a corner like it would usually have about 0.2". A corner with a chance of 95% or more is described as "very likely more than chance", and the others as "likely more than chance".
 
-**How it was tested.** In 23 of the development cities, and in each of the three windows above, the model was fitted on the early years and corners were picked by the same rule. The bike crashes recorded at them in the later years were then compared with what their backgrounds alone would give, and with the model's estimates, each scaled to the area's later total.
+**How it was tested.** The test was written down before it was run, on the 42 cities held back for the model's final test. None of them was used to build the model or this rule, though their later years had already been used to score the ranking (see section 2.6 of the technical write-up). In each, the model was fitted on the crashes up to 2020 and corners were picked by the same rule. The bike crashes recorded at them from 2021 to 2024 were then compared with what their backgrounds alone would give, and with the model's estimates, each scaled to the city's later total. 37 of the cities had enough crashes to fit; the other five are left out.
 
-| Corners picked from the early years | Bike crashes recorded later | From their background | From the model's estimate |
-|---|---|---|---|
-| Unusually many: two or more on record, chance of 90% or more | 1,167 | 418 | 1,118 |
-| One on record, chance of 90% or more (not listed) | 32 | 8 | 98 |
-| Two or more on record, chance under 90% (not listed) | 4,016 | 3,304 | 4,020 |
+| Corners picked from the years up to 2020 | Corners | Bike crashes recorded 2021–2024 | From their background | From the model's estimate |
+|---|---|---|---|---|
+| Unusually many: two or more on record, chance of 90% or more | 200 | 84 | 27 | 86 |
+| One on record, chance of 90% or more (not listed) | 242 | 9 | 2 | 24 |
+| Two or more on record, chance under 90% (not listed) | 812 | 524 | 410 | 507 |
 
-- **The listed corners stayed high.** They went on to record 2.8 times what their backgrounds would give, and close to what the model estimated. They were above their background in 22 of the 23 cities, and in the 16 smaller cities taken together the figure was 3.2 times.
-- **One crash is not enough.** Quiet corners with a single crash often have a high chance, but they went on to record a third of what the model estimated. That is why the list asks for two.
-- **The rule separates corners.** Corners with two or more crashes that the rule leaves out went on to record 1.2 times their background.
+- **The listed corners stayed high.** They went on to record 3.1 times what their backgrounds would give (somewhere between 2.5 and 3.8 times, allowing for chance), and almost exactly what the model estimated. That passed both of those bars set in advance: well above the background, and close to the estimate.
+- **The same kinds of crash came back.** A crash's kind is the movements of the cyclist and the other party, and it can be read only for two-party crashes with both movements recorded. At the listed corners with such a crash up to 2020, 41% of the later crashes that could be read (28 of 68) repeated one of the corner's earlier kinds. Shuffling the kinds of the city's later crashes among its corners, keeping each corner's number of crashes, gives 20%. That is what a fault at the corner would produce, though many riders going one way would produce it too.
+- **Too few serious crashes to say.** Counting only crashes where someone was killed or badly hurt, the listed corners recorded 6 against about 3.4 from their background. That is the right direction, but too few crashes to pass the bar set in advance, so the test cannot say whether the list holds for serious crashes alone.
+- **One crash is not enough.** Quiet corners with a single crash often have a high chance, but they went on to record well under half of what the model estimated. That is why the list asks for two.
+- **The very highest estimates run high.** Taking every corner, those the model put at more than four times their background together went on to record about half of what it estimated for them, though still about three times their background. The listed corners as a whole match the model's estimates.
 
-The full account is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-corners-with-unusually-many-crashes). This was not a test written down in advance. The cities are development cities, their later years had already been used to test the ranking, and the three windows overlap, so the sums count some years more than once.
+Two parts of the test were not passed. To judge the listed corners city by city, the plan counted only cities whose listed corners' background gave at least two later crashes. Only 4 cities qualified, and the plan asked for 5. All 4 were above their background, but under the plan's rules a part that cannot be judged counts as not passed, so the persistence test did not formally pass. We read it as passed on the other two bars; that reading was decided after the result was seen. And the serious-crash bar was not passed, as above. The full account, with every figure and the plan, is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-corners-with-unusually-many-crashes).
+
+**An earlier test.** Before that, in 23 of the development cities and the three windows above, the listed corners went on to record 2.8 times what their backgrounds would give (1,167 against 418), and close to the model's estimate (1,118). That test was not written down in advance, and those cities' later years had already been used to test the ranking.
 
 **What the list cannot say.** A corner can have more crashes than its background because something about it leads to crashes, or because more people ride through it than its streets' records suggest. The records cannot tell the two apart. Two further checks bear on it:
 
