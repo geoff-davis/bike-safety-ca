@@ -536,17 +536,67 @@ def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> s
     )
 
 
-def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[str] = ()) -> str:
+def _size(path: Path) -> str:
+    """A file's size as a reader wants it before a download: 640 KB, 5.3 MB."""
+    size = path.stat().st_size
+    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{max(1, round(size / 1e3)):,} KB"
+
+
+def _on_map(city: City, look: Glance, on_map: int | None, at_edge: int | None) -> str:
+    """What the crash map counts, when it holds more of the city's crashes than the
+    summary, and as much of the reason as the map itself establishes.
+
+    The map also shows a crash the police recorded in the city at an intersection on
+    its line, when the crash itself is placed just outside the outline (``shown`` in
+    ``report``); ``at_edge`` is how many such crashes the map marks. When they account
+    for the whole difference the page says the map adds them. When they account for
+    part of it, or the map does not mark them (one written before it did, or made from
+    newer tables than the summary), the page gives the map's total and only what is
+    counted, and no reason for the rest.
+    """
+    if on_map is None or on_map <= look.cyclist:
+        return ""
+    if not at_edge:
+        return f" The map shows {on_map:,}."
+    where = (
+        f"recorded in {e(city.name)} at"
+        f" {'an intersection' if at_edge == 1 else 'intersections'} on the city line, placed"
+        " just outside it."
+    )
+    if look.cyclist + at_edge == on_map:
+        return f" The map shows {on_map:,}: it adds {at_edge:,} {where}"
+    return f" The map shows {on_map:,}, {at_edge:,} of them {where}"
+
+
+def city_page(
+    site: Site,
+    city: City,
+    has_thumb: bool,
+    route_thumbs: Collection[str] = (),
+    on_map: int | None = None,
+    at_edge: int | None = None,
+) -> str:
+    """A city's page. ``on_map`` is the number of the city's cyclist crashes its crash
+    map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
+    when they are known (``map_count``, ``map_at_edge``)."""
     county = site.counties[city.county]
     look = glance(city)
     top = corners(city)
     studies = route_studies(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     dates = (f"Crash data {period} · " if period else "") + f"built {e(site.built)}"
+    # The lead and the buttons name only what this city's page has.
+    lead = f"Where cyclists are hurt in {e(city.name)}"
+    if top and studies:
+        lead += ", which corners the crash model flags, and how people walk and bike to"
+        lead += " school and around town"
+    elif top:
+        lead += " and which corners the crash model flags"
+    elif studies:
+        lead += ", and how people walk and bike to school and around town"
     parts = [
         f"<h1>{e(city.name)}</h1>",
-        f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
-        " model flags, and how people walk and bike to school and around town.</p>",
+        f'<p class="lead">{lead}.</p>',
         f'<p class="sub">{e(county.name)} · {dates}</p>',
         '<nav class="actions">'
         + "".join(
@@ -557,7 +607,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 ("model", "Risky intersections"),
                 ("routes", "Walking and cycling routes"),
             )
-            if section != "model" or top
+            if (section != "model" or top) and (section != "routes" or studies)
         )
         + "</nav>",
     ]
@@ -575,11 +625,18 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
         + _how(site, "hospital", "How these figures are made", "../")
     )
-    thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
+    thumb = (
+        '<img src="crash-map.png" alt="The crash map" loading="lazy">'
+        if has_thumb
+        else "Open the crash map"
+    )
+    downloads = pdfs(city)
     count = (
         f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
         + (f", {look.child:,} involving a cyclist {e(look.child_label)}" if look.child else "")
-        + ". Police reports miss most falls and many crashes with no car involved.</p>"
+        + "."
+        + _on_map(city, look, on_map, at_edge)
+        + " Police reports miss most falls and many crashes with no car involved.</p>"
         if look.years
         else ""
     )
@@ -589,6 +646,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
         '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"
+        + ('<p><a href="#prints">Printable maps and lists</a> (PDF)</p>' if downloads else "")
         + _how(site, "crashes", "How the crash map is made", "../")
     )
     if top:
@@ -611,16 +669,24 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             + _unusual(city)
         )
 
-    parts.append(
-        f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
-        + _how(site, "routes", "How the route maps are made", "../")
-        + (
-            f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
-            if route_guide(site)
-            else ""
-        )
-    )
+    # A city with no route study has no routes section, button or clause in the lead.
     if studies:
+        parts.append(
+            f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
+            + _how(site, "routes", "How the route maps are made", "../")
+            + (
+                f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
+                if route_guide(site)
+                else ""
+            )
+            + (
+                "<p class='sub'>A study marked <span class='draft'>draft</span> is not final:"
+                " its maps show potential trips, not counts of people, and its lists may"
+                " change.</p>"
+                if any(study.get("draft") for study in studies)
+                else ""
+            )
+        )
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
             lists = "".join(
@@ -633,7 +699,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
                 + (
                     f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
-                    f'map.png" alt="The routes map for {e(study["study"])}"></a></p>'
+                    f'map.png" alt="The routes map for {e(study["study"])}" loading="lazy"></a></p>'
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
@@ -647,17 +713,17 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 )
                 + "</section>"
             )
-    else:
-        parts.append("<p>Not yet mapped for this city.</p>")
 
-    downloads = pdfs(city)
     if downloads:
         links = "".join(
-            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a> (PDF)</li>' for name in downloads
+            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
+            f' <span class="sub">PDF, {_size(source)}</span></li>'
+            for name, source in downloads.items()
         )
         parts.append(
-            '<details class="prints"><summary>Printable maps and lists (PDF, for meetings)'
-            f"</summary><ul>{links}</ul></details>"
+            '<h2 id="prints">Printable maps and lists</h2>'
+            "<p>PDFs to print or hand out at a meeting.</p>"
+            f'<ul class="prints">{links}</ul>'
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
@@ -1527,7 +1593,12 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             names.update({source: page_name for _, source, page_name in maps})
             for page_name in names.values():
                 retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
-        page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
+        crash_map = out / city.id / "crash-map.html"
+        map_text = crash_map.read_text() if crash_map.is_file() else ""
+        page(
+            f"{city.id}/index.html",
+            city_page(site, city, thumb, routes, map_count(map_text), map_at_edge(map_text)),
+        )
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
@@ -1589,9 +1660,9 @@ MAP_DATA = re.compile(r"\b(?:const|let|var)\s+DATA\s*=\s*")
 MAP_SLACK = (10, 0.05)
 
 
-def map_count(text: str) -> int | None:
-    """The cyclist crashes a crash map page marks as in its city; None when the page
-    holds no table of crashes that can be read (a page from some other source)."""
+def _map_rows(text: str) -> list[dict[str, Any]] | None:
+    """A crash map page's table of crashes; None when the page holds none that can be
+    read (a page from some other source)."""
     found = MAP_DATA.search(text)
     if found is None:
         return None
@@ -1601,7 +1672,24 @@ def map_count(text: str) -> int | None:
         return None
     if not isinstance(rows, list):
         return None
-    return sum(1 for row in rows if isinstance(row, dict) and row.get("la"))
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def map_count(text: str) -> int | None:
+    """The cyclist crashes a crash map page marks as in its city; None when its table
+    of crashes cannot be read."""
+    rows = _map_rows(text)
+    return None if rows is None else sum(1 for row in rows if row.get("la"))
+
+
+def map_at_edge(text: str) -> int | None:
+    """Of the crashes a crash map page marks as in its city, how many it marks as
+    outside the city's outline (``eg``: shown because their intersection is inside).
+    None when the table cannot be read or was written before crashes were marked."""
+    rows = _map_rows(text)
+    if rows is None or not any("eg" in row for row in rows):
+        return None
+    return sum(1 for row in rows if row.get("la") and row.get("eg"))
 
 
 def map_matches(city: City, text: str) -> str | None:
