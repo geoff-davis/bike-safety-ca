@@ -41,7 +41,7 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca.config import Print, prints_of
-from bike_safety_ca.hospital import pdf
+from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
@@ -517,6 +517,15 @@ def _contact(contact: str) -> str:
     return " " + e(contact)
 
 
+def _foot(site: Site, up: str) -> str:
+    """The words at the foot of every page: when it was built, and where its sources are."""
+    return (
+        f"Built {e(site.built)} from public records. "
+        f'<a href="{up}credits/index.html">Sources and credits</a>.'
+        f"{_contact(site.contact)}"
+    )
+
+
 def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits."""
     up = "../" * depth
@@ -529,9 +538,7 @@ def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> s
         f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up, bool(site.guide))}</nav>'
         "</header>"
         f"<main>{body}</main>"
-        f"<footer>Built {e(site.built)} from public records. "
-        f'<a href="{up}credits/index.html">Sources and credits</a>.'
-        f"{_contact(site.contact)}</footer>"
+        f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
     )
 
@@ -904,7 +911,7 @@ def state_page(site: Site) -> str:
     )
     body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
-        site, _injuries("California"), body, depth=1, trail=[("California injuries", None)]
+        site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
     )
 
 
@@ -1145,25 +1152,81 @@ def credits_page(site: Site) -> str:
 
 # On screen a report takes the site's type and header rule (style.css); printed, it
 # keeps its own, so the PDF and a printout of the page match.
+#
+# A report's charts are drawn 640 wide and printed at 74% of the page's width. On
+# screen they take the whole column. Where the column is too narrow to read them
+# (a screen under 36rem), a chart of two panels gives way to its panels one under
+# the other, and a chart of one panel keeps a width it can be read at and scrolls
+# sideways in its own box, as a table too wide for the column does (its figures
+# kept whole, not broken over lines): the page itself never scrolls sideways. A
+# box with more to one side has a shadow at that edge (its backgrounds: two white
+# covers that move with what is in the box, over two shadows that stay at its
+# edges).
 SCREEN = (
-    "<style>@media screen{"
+    "<style>.panels{display:none}@media screen{"
     'body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;max-width:50rem;margin:0 auto;'
     "padding:0 1rem 2rem}"
     ".site-nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;"
     "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
-    ".site-nav nav.site{display:flex;gap:1rem}a{color:#0a6657}"
+    ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:.3rem 1rem}a{color:#0a6657}"
     "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
     "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
-    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}}"
-    "@media print{.site-nav,.site-nav-how{display:none}}</style>"
+    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}"
+    ".pdf-link{margin:.5rem 0 1rem}"
+    "figure{margin:1rem 0}figure svg{width:100%}"
+    ".chart,.wide{overflow-x:auto;background:"
+    "linear-gradient(90deg,#fff 30%,#fff0) 0 0/2.5rem 100% no-repeat local,"
+    "linear-gradient(270deg,#fff 30%,#fff0) 100% 0/2.5rem 100% no-repeat local,"
+    "radial-gradient(farthest-side at 0 50%,#0003,#0000) 0 0/.8rem 100% no-repeat scroll,"
+    "radial-gradient(farthest-side at 100% 50%,#0003,#0000) 100% 0/.8rem 100% no-repeat scroll}"
+    ".panels p{color:#566772;font-size:.8rem;margin:0 0 .5rem}"
+    ".site-foot{color:#566772;font-size:.8rem;border-top:1px solid #c3ced4;margin-top:3rem;"
+    "padding-top:.8rem}}"
+    "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
+    ".panels{display:block}.panels svg{margin-bottom:1rem}"
+    ".wide td{white-space:nowrap}}"
+    "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+    ".wide+p{break-before:avoid}}</style>"
 )
+# Said over a chart's panels where they are one under the other, if the note under
+# the chart, written for the printed page, calls them the left one and the right one.
+STACKED = "On a screen this narrow the chart's panels are one under the other, the left one first."
+# A report page as ``pdf.page`` writes it: its style, then the report. One stored
+# before ``pdf.page`` wrote a head has neither ``<head>`` nor ``<body>`` tags.
+REPORT = re.compile(
+    r"<style>(.*?)</style>(?:\s*</head>\s*<body>)?(.*?)(?:</body>\s*)?</html>\s*$", re.S
+)
+CHART = re.compile(r"<figure>(<svg\b.*?</svg>)(.*?</figure>)", re.S)
+SIDES = re.compile(r"\b(?:Left|Right):|\bon the (?:left|right)\b")  # not "are left out"
+TABLE = re.compile(r"<table>.*?</table>", re.S)
 
 
-def report_page(
-    stem: Path, depth: int, trail: Trail = (), how: bool = False, guide: bool = False
-) -> str:
-    """A hospital report's own page, with a way back to the site; ``guide`` when the site
-    has a guide to using it, for the bar's link.
+def _for_screen(body: str) -> str:
+    """A report's text with each chart and table in a box of its own, which ``SCREEN``
+    lets scroll sideways, and after a chart of several panels the same chart as one
+    picture per panel (``charts.panels``), which a narrow screen shows in its place."""
+
+    def chart(found: re.Match[str]) -> str:
+        whole, rest = found.groups()
+        parts = charts.panels(whole)
+        if not parts:
+            return f'<figure><div class="chart">{whole}</div>{rest}'
+        said = f"<p>{STACKED}</p>" if SIDES.search(rest) else ""
+        return (
+            f'<figure><div class="chart split">{whole}</div>'
+            f'<div class="panels">{said}{"".join(parts)}</div>{rest}'
+        )
+
+    return TABLE.sub(r'<div class="wide">\g<0></div>', CHART.sub(chart, body))
+
+
+def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail = ()) -> str:
+    """A hospital report's own page: the page the report printed, with what the site's
+    other pages have (a title, the icon, the bar, the footer) and, under its heading, a
+    link to its PDF, which sits beside the page as ``printed``.
+
+    The page is laid out for the screen it is read on (``SCREEN``); none of what is
+    added here is printed, so a printout is still the report alone.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
     the page is then made from that, with a pointer to the PDF for each chart.
@@ -1171,23 +1234,40 @@ def report_page(
     if stem.with_suffix(".html").exists():
         text = stem.with_suffix(".html").read_text()
     else:
-        note = f"*This chart is in the [PDF]({'report' if depth == 2 else stem.name}.pdf).*"
+        note = f"*This chart is in the [PDF]({printed}).*"
         text = pdf.page(
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
-    up = "../" * depth
-    nav = (
-        f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
-        "</div>"
-    )
-    if how:  # the site's method page, not part of the printed report
-        nav += (
-            f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
-            " are made</a></p>"
-        )
-    if "</style>" not in text:
+    found = REPORT.search(text)
+    if found is None:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
-    return text.replace("</style>", "</style>" + SCREEN + nav, 1)
+    style, body = found.groups()
+    up = "../" * depth
+    heading = re.search(r"<h1>(.*?)</h1>", body, re.S)
+    name = (
+        html.unescape(re.sub(r"<[^>]+>", "", heading.group(1))).strip() if heading else _title(stem)
+    )
+    link = f'<p class="pdf-link"><a href="{e(printed)}">Download this report (PDF)</a></p>'
+    body = _for_screen(body)
+    body = body.replace("</h1>", "</h1>" + link, 1) if heading else link + body
+    how = (  # the site's method page, not part of the printed report
+        f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
+        " are made</a></p>"
+        if "hospital" in methods(site)
+        else ""
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{e(name)} | {e(site.title)}</title>"
+        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<style>{style}</style>{SCREEN}</head><body>"
+        f'<header class="site-nav">{_crumbs(up, trail)}'
+        f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
+        f"<main>{how}{body}</main>"
+        f'<footer class="site-foot">{_foot(site, up)}</footer>'
+        "</body></html>"
+    )
 
 
 # --- building and checking --------------------------------------------------
@@ -1533,11 +1613,11 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             page(
                 f"county/{county.id}/index.html",
                 report_page(
+                    site,
                     county.hospital,
                     depth=2,
-                    trail=[(f"{county.name} injuries", None)],
-                    how="hospital" in methods(site),
-                    guide=bool(site.guide),
+                    printed="report.pdf",
+                    trail=[(_injuries(county.name), None)],
                 ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
@@ -1545,11 +1625,11 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         page(
             f"state/{stem.name}.html",
             report_page(
+                site,
                 stem,
                 depth=1,
-                trail=[("California injuries", "index.html"), (_title(stem), None)],
-                how="hospital" in methods(site),
-                guide=bool(site.guide),
+                printed=f"{stem.name}.pdf",
+                trail=[(_injuries("California"), "index.html"), (_title(stem), None)],
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")

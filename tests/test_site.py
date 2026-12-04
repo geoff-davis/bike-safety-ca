@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
 
-from bike_safety_ca.hospital import pdf
+from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.site import build as site
 
 CONFIG = """
@@ -231,10 +232,17 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # Breadcrumbs: Home, then where the page sits, the last step unlinked.
     assert f'<nav class="crumbs" aria-label="Breadcrumb"><b>{_home("")}</b></nav>' in home
     assert f'<a href="../index.html">{_home("../")}</a> › <b>Exampleton</b>' in city
+    # The hospital figures have one name, on the home page's link and in the bar.
     assert (
-        f'<a href="../../index.html">{_home("../../")}</a> › <b>Example County injuries</b>'
-        in county
+        f'<a href="../../index.html">{_home("../../")}</a>'
+        " › <b>Bike injuries treated in hospital, Example County</b>" in county
     )
+    assert (
+        '<a href="index.html">Bike injuries treated in hospital, California</a>'
+        " › <b>California profile</b>"
+        in (out / "state" / "hospital_profile_california.html").read_text()
+    )
+    assert "<b>Bike injuries treated in hospital, California</b></nav>" in state
     # The crash map gets the bar at the top of its page, off printouts, the map kept.
     crash = (out / "exampleton" / "crash-map.html").read_text()
     assert crash.startswith('<html><body><div id="site-bar"><style>#site-bar{')
@@ -246,7 +254,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "@media print{#site-bar{display:none}}" in crash and "Source code</a>" in crash
     assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
-    assert "report.pdf" in county and "Example County injuries" in county and pdf.CREDIT in county
+    assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
+    assert pdf.CREDIT in county
 
 
 def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) -> None:
@@ -288,9 +297,9 @@ def test_each_page_names_its_address_under_the_site_s_own(tmp_path: Path) -> Non
         .read_text()
         .startswith("<html>" + link("exampleton/routes-exampleton-schools/map"))
     )
-    # A hospital report page, which also leaves the head's tags out.
+    # A hospital report page: first in the head the build gives it.
     report = (out / "state" / "hospital_profile_california.html").read_text()
-    assert report.index(link("state/hospital_profile_california")) < report.index("<style")
+    assert "<head>" + link("state/hospital_profile_california") + "<meta" in report
     # The page for a missing address is served at every address: it names none.
     assert "canonical" not in (out / "404.html").read_text()
     for page in out.rglob("*.html"):
@@ -542,6 +551,139 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
     assert " Made by A &amp; B, of Exampleton</footer>" in home and "mailto:" not in home
+
+
+def _stored(page: str) -> str:
+    """A report page as one stored before ``pdf.page`` wrote a head: its style, then
+    the report, with no ``<head>`` or ``<body>`` tags."""
+    found = re.search(r"(<style>.*?</style>)</head><body>(.*)</body></html>$", page, re.S)
+    assert found is not None
+    return f'<!doctype html><html lang="en"><meta charset="utf-8">{found.group(1)}{found.group(2)}</html>'
+
+
+def _report() -> str:
+    """A made-up report page: two charts of two panels, a chart of one and a table."""
+    ages = ["10-14", "65+"]
+
+    def frame(values: list[float]) -> pd.DataFrame:
+        return pd.DataFrame(
+            {"low": values, "high": values, "ci_low": values, "ci_high": values},
+            index=pd.Index(ages),
+        )
+
+    def figure(low: float, high: float) -> str:
+        return f"{low:.0f}"
+
+    one = [("all", "All riders", charts.FIRST)]
+    treated = ("Treated", {"all": frame([40.0, 90.0])}, figure, False)
+    admitted = ("Admitted", {"all": frame([4.0, 30.0])}, figure, False)
+    text = (
+        "# Bicycle injuries: California & beyond, 2023–2024\n\n"
+        "**Before you share this: tell CDPH.**\n\n## By age\n\n<!-- chart: both -->\n\n"
+        "*Left: treated. Right: admitted.*\n\n<!-- chart: again -->\n\n*The same, none left out.*\n\n"
+        "<!-- chart: one -->\n\n"
+        "| Age | Visits |\n|---|---:|\n| 10–14 | 40 to 45 |\n\n*A note.*\n"
+    )
+    both = charts.ranged([treated, admitted], one)
+    return pdf.page(text, {"both": both, "again": both, "one": charts.ranged([treated], one)})
+
+
+@pytest.mark.parametrize("kept", [_stored, str], ids=["stored without a head", "with a head"])
+def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
+    tmp_path: Path, kept: Callable[[str], str]
+) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + "contact: info@example.org\n")
+    stem = tmp_path / "out" / "hospital" / "hospital_profile_california"
+    stem.with_suffix(".html").write_text(kept(_report()))
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    report = (out / "state" / "hospital_profile_california.html").read_text()
+    # What the site's other pages have: a head a phone lays out at its own width, the
+    # report's heading and the site's name as the title, and the icon.
+    assert report.startswith(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<title>Bicycle injuries: California &amp; beyond, 2023–2024 | Bike safety in Exampleton"
+        '</title><link rel="icon" href="../logo.svg" type="image/svg+xml"><style>'
+    )
+    # The bar, then the report as the page's main part, then the site's footer.
+    assert '</head><body><header class="site-nav"><nav class="crumbs"' in report
+    assert report.count("<main>") == report.count("</main>") == 1
+    assert (
+        report.index("</header><main>")
+        < report.index("<h1>")
+        < report.index("A note.")
+        < report.index('</main><footer class="site-foot">Built ')
+    )
+    assert (
+        '<a href="../credits/index.html">Sources and credits</a>. Questions or corrections:'
+        ' <a href="mailto:info@example.org">info@example.org</a>.</footer></body></html>'
+    ) in report
+    # The PDF beside the page is linked under the heading; the notice on reuse and the
+    # source credit stay.
+    assert (
+        '</h1><p class="pdf-link"><a href="hospital_profile_california.pdf">Download this'
+        " report (PDF)</a></p>"
+    ) in report
+    assert (out / "state" / "hospital_profile_california.pdf").is_file()
+    assert "<strong>Before you share this: tell CDPH.</strong>" in report and pdf.CREDIT in report
+    # A chart of two panels is followed by one chart per panel, for a narrow screen; a
+    # chart of one panel and a table each sit in a box that can scroll sideways.
+    assert '<figure><div class="chart split"><svg viewBox="0 0 640 ' in report
+    assert f'</svg></div><div class="panels"><p>{site.STACKED}</p><svg viewBox="0 0 362 ' in report
+    assert "</svg></div><figcaption><em>Left: treated. Right: admitted.</em>" in report
+    # Only a chart whose note speaks of left and right says which panel comes first.
+    assert report.count(site.STACKED) == 1
+    assert '</svg></div><div class="panels"><svg viewBox="0 0 362 ' in report
+    assert "</svg></div><figcaption><em>The same, none left out.</em></figcaption>" in report
+    # Two whole charts with two panels each, and the chart of one panel.
+    assert report.count("<svg") == 7 and report.count('<div class="chart">') == 1
+    assert report.count(">Treated<") == 5 and report.count(">Admitted<") == 4
+    assert '<div class="wide"><table>' in report and report.count("</table></div>") == 1
+    # The same page whichever way the report was stored.
+    stem.with_suffix(".html").write_text(_report())
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert (out / "state" / "hospital_profile_california.html").read_text() == report
+    # A report with only its Markdown gets the same, with its PDF under its own name.
+    county = (out / "county" / "example" / "index.html").read_text()
+    assert "<title>Example County | Bike safety in Exampleton</title>" in county
+    assert '</h1><p class="pdf-link"><a href="report.pdf">Download this report (PDF)</a>' in county
+    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
+
+
+def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> None:
+    """The report's own style is the PDF's, so a printout of the page matches the PDF
+    only if every rule the site adds is for the screen, or hides what the site added."""
+    assert site.SCREEN.startswith("<style>") and site.SCREEN.endswith("</style>")
+    block = r"\{(?:[^{}]|\{[^{}]*\})*\}"
+    screen = re.findall(rf"@media screen[^{{]*{block}", site.SCREEN)
+    assert len(screen) == 2
+    rest = site.SCREEN
+    for rules in screen:
+        rest = rest.replace(rules, "")
+    assert rest == (
+        "<style>.panels{display:none}"
+        "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+        ".wide+p{break-before:avoid}}</style>"
+    )
+    wide, narrow = screen
+    # On screen a chart takes the column's width, not the 74% it is printed at.
+    assert "figure svg { display: block; width: 74%; height: auto; }" in pdf.STYLE
+    assert "figure svg{width:100%}" in wide and ".chart,.wide{overflow-x:auto;" in wide
+    # On a narrow screen the panels replace the chart they were taken from, and a chart
+    # of one panel keeps a width it can be read at.
+    assert narrow.startswith("@media screen and (max-width:36rem){")
+    assert ".chart.split{display:none}.panels{display:block}" in narrow
+    assert ".chart svg{min-width:34rem}" in narrow
+
+
+def test_a_page_that_is_not_a_report_is_refused(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    stem = tmp_path / "out" / "hospital" / "hospital_profile_california"
+    stem.with_suffix(".html").write_text("<html><body>not a report</body></html>")
+    with pytest.raises(ValueError, match="is not a report page as pdf.page writes it"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
 
 
 def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Path) -> None:
@@ -999,6 +1141,14 @@ def test_a_narrow_screen_hides_a_table_s_headings_and_not_its_first_row() -> Non
     narrow = style[style.index("@media (max-width: 640px)") :]
     assert "thead, tbody:first-child > tr:first-child { display: none; }" in narrow
     assert "  tr:first-child { display: none; }" not in style
+
+
+def test_a_report_s_stacked_panels_take_the_column_s_width() -> None:
+    """A cap on their width left them narrower than the column on screens between a
+    phone's width and the width at which the whole chart is shown."""
+    narrow = site.SCREEN[site.SCREEN.index("@media screen and (max-width:36rem)") :]
+    assert "figure svg{width:100%}" in site.SCREEN
+    assert ".panels svg{margin-bottom:1rem}" in narrow and "max-width:26rem" not in site.SCREEN
 
 
 def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> None:
