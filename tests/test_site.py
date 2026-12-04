@@ -944,3 +944,26 @@ def test_a_narrow_screen_hides_a_table_s_headings_and_not_its_first_row() -> Non
     narrow = style[style.index("@media (max-width: 640px)") :]
     assert "thead, tbody:first-child > tr:first-child { display: none; }" in narrow
     assert "  tr:first-child { display: none; }" not in style
+
+
+def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    pictures = tmp_path / "images" / "how-to"
+    pictures.mkdir(parents=True)
+    (pictures / "crash-map.png").write_bytes(b"a picture")
+    (pictures / "notes.txt").write_text("not a picture")
+    guide = tmp_path / "how-to.md"
+    guide.write_text("# Guide\n\n![The crash map](../images/how-to/crash-map.png)\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # The picture is at the place the guide, one folder down, names; other files stay behind.
+    assert (out / "images" / "how-to" / "crash-map.png").read_bytes() == b"a picture"
+    assert not (out / "images" / "how-to" / "notes.txt").exists()
+    page = (out / "how-to" / "index.html").read_text()
+    assert '<img alt="The crash map" src="../images/how-to/crash-map.png"' in page
+    assert "main p > img { max-width: 100%;" in (out / "style.css").read_text()
+
+    # A picture the folder lacks stops the build.
+    guide.write_text("# Guide\n\n![Another](../images/how-to/missing.png)\n")
+    with pytest.raises(ValueError, match="missing.png"):
+        site.build(site.load(config, tmp_path), out, thumbnails=False)

@@ -806,7 +806,8 @@ walkbike-routes where an export exists, links to the hospital pages, the
 PDFs), a page per county with a hospital report, a state page and a credits
 page. Files are copied by name only (a city's crash map and PDFs, the
 hospital reports' pages and PDFs, and the map a walkbike-routes `site.json`
-names), never whole folders. The build then fails if a page links to a file
+names), never whole folders; the one folder copied is the repository's own
+`site/images/`, pictures only. The build then fails if a page links to a file
 the site lacks, a file is over 25 MB (Cloudflare Pages' limit), or a page
 lacks its data credits. It replaces `output/site/` only if it made it.
 `--no-thumbnails` skips the map screenshots, which need Chrome.
@@ -857,6 +858,26 @@ renders it as `how-to/index.html`, every page's bar links it ("How to use"),
 the maps and hospital reports included, and the home page points to it under
 its opening words. It names the maps' controls as they are labelled, so a
 change to a label on a map needs a look at the guide.
+
+The guide's pictures are in `site/images/how-to/`. The build copies the
+pictures under `site/images/` (`.png`, `.jpg`, `.jpeg`, `.svg` and `.webp`
+files, nothing else) to `images/` in the site, and a page one folder down,
+such as the guide or a methods page, names one as `../images/...`. The
+pictures are of the demo city, so their streets are real and every crash,
+count and rank in them is made up; each picture says so. Retake them after
+the city page or the crash map changes:
+
+```bash
+uv run --locked python scripts/guide_screenshots.py
+```
+
+It needs Chrome or Chromium. It builds the demo city's tables, ranking, crash
+map and a one-city site in a temporary folder, photographs them, and prints
+the corner and the figures the guide quotes from the pictures, to check
+against the guide's words. The route maps' own guide, with its pictures, is
+walkbike-routes' `docs/using-the-maps.md`; the two are written the same way
+(the idea first, then a picture, then the steps and what the picture shows;
+every control in bold), and a change of style in one needs the other.
 
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or

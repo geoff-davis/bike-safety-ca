@@ -54,6 +54,10 @@ ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
 GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
+# The folder of pictures the guide and the method pages show (``site/images``), copied
+# to the same place in the site; a page one folder down names one ``../images/...``.
+IMAGES = "images"
+PICTURES = {".png", ".jpg", ".jpeg", ".svg", ".webp"}
 NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
@@ -170,6 +174,8 @@ class Site:
     methods: Path | None = None
     # The guide to using the site (``site/how-to.md``), if there is one.
     guide: Path | None = None
+    # The folder of pictures those pages show (``site/images``), if there is one.
+    images: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -231,6 +237,7 @@ def load(path: Path, root: Path) -> Site:
         url=url,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
+        images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
     )
 
 
@@ -1246,6 +1253,10 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
     for name in ("style.css", *ICONS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
+    if site.images:
+        for source in sorted(site.images.rglob("*")):
+            if source.is_file() and source.suffix.lower() in PICTURES:
+                _copy(source, out / IMAGES / source.relative_to(site.images))
     # For the home page: each city's small map pictures, by the section they open.
     pictures: dict[str, dict[str, str]] = {}
     for city in site.cities:

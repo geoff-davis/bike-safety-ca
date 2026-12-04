@@ -8,6 +8,8 @@ a { color: var(--accent); }
 h1 { font-size: 1.9rem; margin: 1.2rem 0 .2rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; }
 h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+/* A picture in a page written in Markdown (the guide, the method pages). */
+main p > img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
 .sub, .aside { color: var(--muted); font-size: .9rem; font-weight: 400; }
 .aside { margin-left: .6rem; }
 .glance { background: var(--soft); border-left: 4px solid var(--accent); padding: .8rem 1rem;
