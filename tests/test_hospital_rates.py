@@ -424,6 +424,16 @@ def test_the_page_puts_charts_where_the_text_marks_them():
     page = pdf.page(text, {"one": "<svg></svg>"})
     assert "<figure><svg></svg><figcaption><em>A note.</em></figcaption></figure>" in page
     assert "÷" in page and "$" not in page and "\\(" not in page and pdf.CREDIT in page
+    # A whole page, for when it is opened and not printed: a phone lays it out at its
+    # own width, and the tab shows the report's heading.
+    assert page.startswith(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<title>Title</title><style>"
+    )
+    assert "</style></head><body><h1>Title</h1>" in page and page.endswith("</body></html>")
+    assert "<title>A &amp; B, 2024</title>" in pdf.page("# A & *B*, 2024\n", {})
+    assert "<title>Report</title>" in pdf.page("No heading.\n", {})
     with pytest.raises(ValueError, match="no place"):
         pdf.page("# Title", {"one": "<svg></svg>"})
     with pytest.raises(ValueError, match="not supplied"):

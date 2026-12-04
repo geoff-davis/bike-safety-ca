@@ -566,3 +566,88 @@ def test_a_panel_of_zero_rates_still_draws():
     assert "nan" not in svg.lower() and "inf" not in svg.lower()
     assert "10 to 14 not shown" in svg and "15 to 19 0.0" in svg and "10 to 14 0" in svg
     assert svg.count(">1.0<") == 2  # each panel's scale runs from 0 to 1
+
+
+def _ranges(values: list[float], index: list) -> pd.DataFrame:
+    """Made-up figures for a chart: each with a range and an interval around it."""
+    return pd.DataFrame(
+        {
+            "low": values,
+            "high": [v * 1.1 for v in values],
+            "ci_low": [v * 0.8 for v in values],
+            "ci_high": [v * 1.3 for v in values],
+        },
+        index=pd.Index(index),
+    )
+
+
+def _figure(low: float, high: float) -> str:
+    return f"{low:.2f} to {high:.2f}"
+
+
+def test_a_chart_of_panels_comes_apart_into_one_chart_per_panel():
+    from bike_safety_ca.hospital import charts
+
+    ages = ["10-14", "15-19", "65+"]
+    series = [("f", "Female", charts.FIRST), ("m", "Male", charts.SECOND)]
+    women, men = _ranges([40, 90, 20], ages), _ranges([80, 200, 60], ages)
+    shares = {"f": _ranges([0.02, 0.04, 0.2], ages), "m": _ranges([0.03, 0.05, 0.3], ages)}
+    bars = charts.ranged(
+        [("Treated", {"f": women, "m": men}, _figure, False), ("Admitted", shares, _figure, True)],
+        series,
+    )
+    first, second = charts.panels(bars)
+    # Each has its own title, and with it the names of the rows and the key.
+    assert ">Treated<" in first and ">Admitted<" not in first
+    assert ">Admitted<" in second and ">Treated<" not in second
+    for part in (first, second):
+        assert all(f">{age.replace('-', '–')}<" in part for age in ages)
+        assert ">Female<" in part and ">Male<" in part
+        # As wide as the last panel with its margin, after the rows' names: 64 + 640 - 342.
+        assert part.startswith('<svg viewBox="0 0 362 ') and part.endswith("</svg>")
+    # Every bar's interval and figure is in one of them, half in each.
+    for mark in ("<path", 'font-size="9.5"'):
+        assert first.count(mark) == second.count(mark) == 6 and bars.count(mark) == 12
+    # The second is moved to where the first was drawn, beside the rows' names.
+    assert '<g transform="translate(-278.0 0)">' in second and "<g" not in first
+    # The whole chart's description is read once.
+    assert 'role="img"' in first and first.count("aria-label=") == 1
+    assert 'aria-hidden="true"' in second and "aria-label" not in second
+
+    years = [2020, 2021, 2022]
+    young, old = "Under 15", "65 and over"
+    trend = charts.lines(
+        [
+            ("Visits", {young: _ranges([10, 12, 14], years), old: _ranges([30, 28, 33], years)}),
+            ("Admissions", {young: _ranges([1, 2, 1], years), old: _ranges([5, 6, 7], years)}),
+        ],
+        {young: charts.FIRST, old: charts.SECOND},
+    )
+    visits, admissions = charts.panels(trend)
+    assert ">Visits<" in visits and ">Admissions<" not in visits and ">Admissions<" in admissions
+    for part in (visits, admissions):
+        # Its lines, its years, and the names at the ends of its lines.
+        assert part.count("<polyline") == 2 and part.count("<circle") == 6
+        assert part.count(">2021<") == 1 and part.count(f">{young}<") == 1
+        # Its own scale, written to the left of it.
+        assert part.count('text-anchor="end"') == trend.count('text-anchor="end"') / 2 > 1
+
+    rows = pd.DataFrame(
+        {"status": "published", "rate_low": [5.0, 9.0, 3.0], "rate_high": [5.0, 9.0, 3.0]},
+        index=pd.Index(ages),
+    )
+    left, right = charts.panels(charts.by_age([("Visits", rows, 1), ("Admissions", rows, 1)]))
+    assert ">Visits<" in left and ">Admissions<" in right and ">65+<" in right
+    assert left.count("<rect") == right.count("<rect") == 3
+
+    # A chart of one panel stays whole: the name at the end of a line is not a title.
+    assert (
+        charts.panels(charts.ranged([("Treated", {"f": women}, _figure, False)], series[:1])) == []
+    )
+    assert (
+        charts.panels(charts.lines([("Visits", {young: women.set_axis(years)})], {young: "#000"}))
+        == []
+    )
+    # So does a picture that is not one of these charts.
+    assert charts.panels("<svg></svg>") == []
+    assert charts.panels(bars.replace("</svg>", "<g><text>new</text></g></svg>")) == []

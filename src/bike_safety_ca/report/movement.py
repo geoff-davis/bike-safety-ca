@@ -470,6 +470,9 @@ def crash_rows(
             "adult": crash.group == ADULT,
             "com": bool(crash.commute),
             "la": bool(crash.in_city),
+            # Outside the city's outline, shown because its intersection is inside
+            # (``report map`` marks these); the city's summary leaves it out.
+            "eg": bool(getattr(crash, "at_edge", False)),
             # Placed at the corner because the report gave a distance and no direction.
             "ap": getattr(crash, "offset_direction_missing", False) is True,
             "p": entries,
