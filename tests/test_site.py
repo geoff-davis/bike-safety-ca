@@ -897,3 +897,50 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "No corner in the city stands out this way." in city
+
+
+def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    # Without the guide's file there is no page, and no link to one.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not (out / "how-to").exists()
+    assert all("how-to/" not in page.read_text() for page in out.rglob("*.html"))
+
+    # A route map as walkbike-routes writes it now, with the place for the site's bar.
+    route_map = tmp_path / "routes" / "exampleton" / "site" / "map.html"
+    route_map.write_text(f"<html><body>{site.SLOT}routes</body></html>")
+    (tmp_path / "how-to.md").write_text(
+        "# Finding your way\n\nStart from the [list of cities](../index.html).\n\n"
+        "| Part | Shows |\n| --- | --- |\n| Crash map | crashes |\n"
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    guide = (out / "how-to" / "index.html").read_text()
+    # Its own heading is its title and its place in the bar; its Markdown is rendered.
+    assert "<title>Finding your way</title>" in guide and "<h1" in guide
+    assert "Home</a> › <b>Finding your way</b></nav>" in guide
+    assert '<a href="../index.html">list of cities</a>' in guide and "<table>" in guide
+    # Every page's bar links it, from wherever the page sits: the city pages, the crash
+    # map, a route map, the hospital reports and the page for an address the site lacks.
+    assert (out / "exampleton" / "routes-exampleton-schools" / "map.html").is_file()
+    pages = sorted(out.rglob("*.html"))
+    assert len(pages) > 9
+    for page in pages:
+        up = "../" * (len(page.relative_to(out).parts) - 1)
+        assert f'<nav class="site"><a href="{up}how-to/index.html">How to use</a>' in (
+            page.read_text()
+        ), page
+    # The home page says what it is for, under its opening words.
+    home = (out / "index.html").read_text()
+    assert 'New here? <a href="how-to/index.html">How to use this site</a>' in home
+    assert home.index("New here?") < home.index("<h2")
+
+
+def test_a_narrow_screen_hides_a_table_s_headings_and_not_its_first_row() -> None:
+    """A table written in Markdown has its headings in a ``thead``, so the first row of
+    its ``tbody`` is figures; the city page's own table has no ``thead``, and its first
+    row is the headings."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    narrow = style[style.index("@media (max-width: 640px)") :]
+    assert "thead, tbody:first-child > tr:first-child { display: none; }" in narrow
+    assert "  tr:first-child { display: none; }" not in style

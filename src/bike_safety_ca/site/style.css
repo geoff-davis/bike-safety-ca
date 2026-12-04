@@ -52,7 +52,9 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #f2a900; outline-off
 @media (max-width: 640px) {
   nav.actions a { flex: 1 1 100%; text-align: center; }
   table, tbody, tr, td, th { display: block; }
-  tr:first-child { display: none; }
+  /* The row of headings only: a table from Markdown has it in a thead, and its
+     first row of figures is the first row of its tbody. */
+  thead, tbody:first-child > tr:first-child { display: none; }
   td.n::before { content: "Rank "; }
 }
 a.map.routes img { object-position: 38% 55%; }

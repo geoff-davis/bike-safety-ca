@@ -851,6 +851,13 @@ city's page, each carry a sentence on what they open, shown when the pointer
 rests on them (`_hint` in `site/build.py`). A touch screen does not show it,
 so it only adds to the link's name and never holds anything a reader needs.
 
+`site/how-to.md` is the guide to using the site, written for the people who
+use it and not for people who build it. When the file is there the build
+renders it as `how-to/index.html`, every page's bar links it ("How to use"),
+the maps and hospital reports included, and the home page points to it under
+its opening words. It names the maps' controls as they are labelled, so a
+change to a label on a map needs a look at the guide.
+
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
 corrections:"; any other text is shown as it is.
