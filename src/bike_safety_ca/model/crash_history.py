@@ -112,6 +112,8 @@ def chance_above(sites: pd.DataFrame) -> pd.Series:
 # on to have about 2.8 times their background (``checks.unusual``, 23 cities).
 UNUSUAL_CHANCE = 0.90
 UNUSUAL_CRASHES = 2
+# A listed corner with at least this chance is "very likely" above its background.
+VERY_LIKELY = 0.95
 
 
 def unusual(observed: pd.Series, chance: pd.Series) -> pd.Series:
