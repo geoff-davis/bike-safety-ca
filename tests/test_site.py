@@ -902,6 +902,38 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         assert (link in (out / "exampleton" / "index.html").read_text()) is linked
 
+    # A map that holds what a corner's crashes share gives the corner's line the pattern,
+    # in the map's own count, between its record and its place among the top corners.
+    def with_corner(corner: dict[str, object]) -> str:
+        held = json.dumps({"y": "2019–2020", "c": [corner]})
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
+    hook = "cyclist going straight; car or truck right turn, same direction"
+    said = (
+        " Very likely more than chance. On the crash map, 2 of its 3 cyclist crashes share a"
+        f" pattern: {hook}. Also among the risky intersections above.</li>"
+    )
+    assert said in with_corner(elm | {"p": [2, 3, hook]})
+    # Nothing is said for a corner whose crashes share nothing, for a map made from
+    # another ranking (the corner's number or its streets differ), or for a map whose
+    # entry is not of the expected form.
+    plain = " Very likely more than chance. Also among the risky intersections above.</li>"
+    for corner in (
+        elm,
+        elm | {"c": 2, "p": [2, 3, hook]},
+        elm | {"n": "Oak Avenue / Main Street", "p": [2, 3, hook]},
+        elm | {"p": [2, hook]},
+        elm | {"p": ["2", 3, hook]},
+        elm | {"p": [2, 3, None]},
+    ):
+        page = with_corner(corner)
+        assert plain in page and "share a pattern" not in page
+    # A pattern is text from a record's codes; it is escaped like any other on the page.
+    assert "share a pattern: a &lt;b&gt; &amp; c." in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()

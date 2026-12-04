@@ -315,6 +315,44 @@ def unusual(city: City) -> pd.DataFrame | None:
 MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*"c"\s*:\s*\[\s*\{')
 
 
+MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+
+
+def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
+    """What the crashes at each corner with unusually many crashes share, as the city's
+    crash map holds it: by the corner's number in the list and its streets, how many of
+    its cyclist crashes on the map share a pattern, how many it has there, and the pattern.
+
+    Nothing for a map made before it held this, a page that cannot be read, or a corner
+    whose crashes share nothing.  The number and the streets together are the key, so a
+    map made from another ranking than the page's gives a corner nothing, not another's.
+    """
+    page = found(city, "crash-map.html")
+    at = MAP_CORNERS.search(text := page.read_text()) if page is not None else None
+    if at is None:
+        return {}
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return {}
+    corners = held.get("c") if isinstance(held, dict) else None
+    out: dict[tuple[int, str], tuple[int, int, str]] = {}
+    for corner in corners if isinstance(corners, list) else []:
+        common = corner.get("p") if isinstance(corner, dict) else None
+        if not (isinstance(common, list) and len(common) == 3):
+            continue
+        count, of, pattern = common
+        number, streets = corner.get("c"), corner.get("n")
+        if (
+            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
+            and isinstance(pattern, str)
+            and isinstance(number, int)
+            and isinstance(streets, str)
+        ):
+            out[(number, streets)] = (count, of, pattern)
+    return out
+
+
 def shows_unusual(city: City) -> bool:
     """Whether the city's crash map can show its corners with unusually many crashes."""
     page = found(city, "crash-map.html")
@@ -325,19 +363,30 @@ def _unusual(city: City) -> str:
     """The city page's list of corners with unusually many crashes, if the ranking has one.
 
     The first ``TOP`` are listed, each with its record against its background, and a
-    corner that is also among the page's top corners says so.  A link leads to all of
-    them on the crash map, if the map was made with that view.
+    corner that is also among the page's top corners says so.  A corner whose crashes on
+    the crash map share a pattern says which, in the map's own count (``map_shared``):
+    what to look for there.  A link leads to all of them on the crash map, if the map
+    was made with that view.
     """
     corners = unusual(city)
     if corners is None:
         return ""
+    common = map_shared(city)
+
+    def pattern(number: int, streets: str) -> str:
+        if (number, streets) not in common:
+            return ""
+        count, of, name = common[(number, streets)]
+        return f" On the crash map, {count} of its {of} cyclist crashes share a pattern: {name}."
+
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
     items = "".join(
         f"<li><b>{e(str(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        + e(pattern(number, str(row.streets)))
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
-        for _, row in corners.head(TOP).iterrows()
+        for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1)
     )
     listed = (
         f'<ol class="corners">{items}</ol>'

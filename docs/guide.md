@@ -650,6 +650,10 @@ chance, with the list in the panel. A corner's pop-up gives its record, the
 collision pattern that two or more of its crashes on the map share, and a
 link to its crashes. `?view=unusual` starts the map on that view, and a
 city's page on the site links to it when the city's map was made with it.
+The shared pattern is worked out when the map is made (`movement.shared`)
+and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
+from there for the city page's list, so the page and the map say the same;
+a corner is matched by its number in the list and its streets.
 
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a
