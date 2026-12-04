@@ -69,3 +69,29 @@ Updated in place each round.
 Loop `route-exports-1`. Verdict for round 1 **Accepted**.
 
 I verified that the staged config points Los Altos downtown and Mountain View schools to the two December 4 exports and keeps the three other paths. I exercised the staged export loader and guide selector with synthetic manifests in both city orders. On the same build date, the later `site.json` wins and supplies both the Markdown and its pictures. A newer build date takes precedence over a later file timestamp, and exports without a guide are skipped. The handoff records the implementer’s checks against the real exports.
+
+## Second loop: the merge with main
+
+- Loop ID and round: `route-exports-merge-1`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p1`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Sent (UTC): `2026-12-04T20:46:04Z`; expires 60 minutes later
+- Snapshot: `/tmp/bsc-review/route-exports-merge-r1/`; `staged.diff` is the staged
+  tree against `origin/main` (`54805f7`), that is, this branch's change as it will
+  land.
+
+## Handoff, merge loop, round 1
+
+- Tier: Small
+- What this is: `main` gained #92 to #95 since this branch was accepted. Bringing
+  it in gave one conflict, in the imports of `tests/test_site.py`: this branch
+  added `import types` where `main` added `from collections.abc import Callable`.
+  Both lines are kept. Everything else merged without conflict, `route_guide` in
+  `build.py` among it.
+- Verification: `make check` on the merged tree: lint clean, mypy clean, 831 passed.
+
+## Review, merge loop, round 1 of 3
+
+Loop `route-exports-merge-1`. Verdict for round 1 **Accepted**.
+
+The resolved imports keep `os` and `types` for the export test and `Callable` for main’s hospital-page test. Each appears once, and the test module compiles. I checked the two configured export paths and exercised the merged guide selector with synthetic manifests. Build date takes precedence, the later `site.json` selects the guide and pictures on the same day, and reversing the city order gives the same selection.

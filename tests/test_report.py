@@ -216,6 +216,12 @@ def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
     assert len(rows) == 2  # the motor-vehicle-only crash is not on the map
     first, second = rows
     assert first["child"] and first["la"] and first["com"] and first["wc"]
+    # A crash outside the outline is marked only when ``report map`` says so.
+    assert not any(row["eg"] for row in rows)
+    marked = movement.crash_rows(
+        crashes.assign(at_edge=True), PARTIES, STREETS, CONFIG.child_max_age
+    )
+    assert len(marked) == 2 and all(row["eg"] is True for row in marked)
     # Streets are named as the map names them, where it has one name for the street.
     assert first["st"] == "Main Street / Oak Avenue" and first["ym"] == "Mar 2019"
     assert first["cs"] == ["Main Street"] and not first["wu"]

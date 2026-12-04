@@ -41,7 +41,7 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca.config import Print, prints_of
-from bike_safety_ca.hospital import pdf
+from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
@@ -448,13 +448,25 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
-def _links(up: str, guide: bool = False) -> str:
+def _links(up: str, guide: bool = False, part: str = "", at_index: bool = False) -> str:
     """The links on the right of every page's bar; ``guide`` when the site has a guide
-    to using it."""
+    to using it.
+
+    ``part`` ("guide", "credits" or "methods") is the part of the site the page is in:
+    its link is marked as the current one, as the page itself when ``at_index`` says
+    the page is the one the link opens.
+    """
+
+    def mark(name: str) -> str:
+        if name != part:
+            return ""
+        return ' aria-current="page"' if at_index else ' aria-current="true"'
+
     return (
-        (f'<a href="{up}{GUIDE_PAGE}">How to use</a>' if guide else "")
-        + f'<a href="{up}credits/index.html">Credits</a>'
-        f'<a href="{up}methods/index.html">Methods</a><a href="{CODE}">Source code</a>'
+        (f'<a href="{up}{GUIDE_PAGE}"{mark("guide")}>How to use</a>' if guide else "")
+        + f'<a href="{up}credits/index.html"{mark("credits")}>Credits</a>'
+        f'<a href="{up}methods/index.html"{mark("methods")}>Methods</a>'
+        f'<a href="{CODE}">Source code</a>'
     )
 
 
@@ -517,36 +529,125 @@ def _contact(contact: str) -> str:
     return " " + e(contact)
 
 
-def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
-    """A whole page; ``depth`` is how many folders below the site root it sits."""
+def _described(body: str, limit: int = 160) -> str:
+    """A page's description for a search result or a shared link: its first paragraph
+    as plain text, cut at a word within ``limit`` characters. Empty when the page has
+    no paragraph."""
+    found = re.search(r"<p\b[^>]*>(.*?)</p>", body, re.S)
+    if found is None:
+        return ""
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", found.group(1))).split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]  # room for the mark that says it goes on
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;:") + "…"
+
+
+def _foot(site: Site, up: str) -> str:
+    """The words at the foot of every page: when it was built, and where its sources are."""
+    return (
+        f"Built {e(site.built)} from public records. "
+        f'<a href="{up}credits/index.html">Sources and credits</a>.'
+        f"{_contact(site.contact)}"
+    )
+
+
+def shell(
+    site: Site,
+    title: str,
+    body: str,
+    depth: int,
+    trail: Trail = (),
+    part: str = "",
+) -> str:
+    """A whole page; ``depth`` is how many folders below the site root it sits.
+
+    Its title in the browser names the site after the page, and its description is the
+    page's first paragraph. ``part`` is the part of the site it is in, for the bar (see
+    ``_links``); a page whose trail has one step is that part's own page.
+    """
     up = "../" * depth
+    named = title if title == site.title else f"{title} | {site.title}"
+    described = _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{e(title)}</title>"
-        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<title>{e(named)}</title>"
+        + (f'<meta name="description" content="{e(described)}">' if described else "")
+        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up, bool(site.guide))}</nav>'
+        f'<header>{_crumbs(up, trail)}<nav class="site">'
+        f"{_links(up, bool(site.guide), part, len(trail) == 1)}</nav>"
         "</header>"
         f"<main>{body}</main>"
-        f"<footer>Built {e(site.built)} from public records. "
-        f'<a href="{up}credits/index.html">Sources and credits</a>.'
-        f"{_contact(site.contact)}</footer>"
+        f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
     )
 
 
-def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[str] = ()) -> str:
+def _size(path: Path) -> str:
+    """A file's size as a reader wants it before a download: 640 KB, 5.3 MB."""
+    size = path.stat().st_size
+    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{max(1, round(size / 1e3)):,} KB"
+
+
+def _on_map(city: City, look: Glance, on_map: int | None, at_edge: int | None) -> str:
+    """What the crash map counts, when it holds more of the city's crashes than the
+    summary, and as much of the reason as the map itself establishes.
+
+    The map also shows a crash the police recorded in the city at an intersection on
+    its line, when the crash itself is placed just outside the outline (``shown`` in
+    ``report``); ``at_edge`` is how many such crashes the map marks. When they account
+    for the whole difference the page says the map adds them. When they account for
+    part of it, or the map does not mark them (one written before it did, or made from
+    newer tables than the summary), the page gives the map's total and only what is
+    counted, and no reason for the rest.
+    """
+    if on_map is None or on_map <= look.cyclist:
+        return ""
+    if not at_edge:
+        return f" The map shows {on_map:,}."
+    where = (
+        f"recorded in {e(city.name)} at"
+        f" {'an intersection' if at_edge == 1 else 'intersections'} on the city line, placed"
+        " just outside it."
+    )
+    if look.cyclist + at_edge == on_map:
+        return f" The map shows {on_map:,}: it adds {at_edge:,} {where}"
+    return f" The map shows {on_map:,}, {at_edge:,} of them {where}"
+
+
+def city_page(
+    site: Site,
+    city: City,
+    has_thumb: bool,
+    route_thumbs: Collection[str] = (),
+    on_map: int | None = None,
+    at_edge: int | None = None,
+) -> str:
+    """A city's page. ``on_map`` is the number of the city's cyclist crashes its crash
+    map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
+    when they are known (``map_count``, ``map_at_edge``)."""
     county = site.counties[city.county]
     look = glance(city)
     top = corners(city)
     studies = route_studies(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     dates = (f"Crash data {period} · " if period else "") + f"built {e(site.built)}"
+    # The lead and the buttons name only what this city's page has.
+    lead = f"Where cyclists are hurt in {e(city.name)}"
+    if top and studies:
+        lead += ", which corners the crash model flags, and how people walk and bike to"
+        lead += " school and around town"
+    elif top:
+        lead += " and which corners the crash model flags"
+    elif studies:
+        lead += ", and how people walk and bike to school and around town"
     parts = [
         f"<h1>{e(city.name)}</h1>",
-        f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
-        " model flags, and how people walk and bike to school and around town.</p>",
+        f'<p class="lead">{lead}.</p>',
         f'<p class="sub">{e(county.name)} · {dates}</p>',
         '<nav class="actions">'
         + "".join(
@@ -557,7 +658,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 ("model", "Risky intersections"),
                 ("routes", "Walking and cycling routes"),
             )
-            if section != "model" or top
+            if (section != "model" or top) and (section != "routes" or studies)
         )
         + "</nav>",
     ]
@@ -575,11 +676,18 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
         + _how(site, "hospital", "How these figures are made", "../")
     )
-    thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
+    thumb = (
+        '<img src="crash-map.png" alt="The crash map" loading="lazy">'
+        if has_thumb
+        else "Open the crash map"
+    )
+    downloads = pdfs(city)
     count = (
         f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
         + (f", {look.child:,} involving a cyclist {e(look.child_label)}" if look.child else "")
-        + ". Police reports miss most falls and many crashes with no car involved.</p>"
+        + "."
+        + _on_map(city, look, on_map, at_edge)
+        + " Police reports miss most falls and many crashes with no car involved.</p>"
         if look.years
         else ""
     )
@@ -589,6 +697,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
         '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"
+        + ('<p><a href="#prints">Printable maps and lists</a> (PDF)</p>' if downloads else "")
         + _how(site, "crashes", "How the crash map is made", "../")
     )
     if top:
@@ -605,22 +714,30 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             + _how(site, "risky-intersections", "How the risky intersections are found", "../")
             + f'<ol class="corners">{preview}</ol>'
             "<details><summary>Why these intersections?</summary>"
-            "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
-            f"</tr>{rows}</table></details>"
+            "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
+            f"<th>What the model saw</th></tr>{rows}</table></div></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
             + _unusual(city)
         )
 
-    parts.append(
-        f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
-        + _how(site, "routes", "How the route maps are made", "../")
-        + (
-            f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
-            if route_guide(site)
-            else ""
-        )
-    )
+    # A city with no route study has no routes section, button or clause in the lead.
     if studies:
+        parts.append(
+            f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
+            + _how(site, "routes", "How the route maps are made", "../")
+            + (
+                f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
+                if route_guide(site)
+                else ""
+            )
+            + (
+                "<p class='sub'>A study marked <span class='draft'>draft</span> is not final:"
+                " its maps show potential trips, not counts of people, and its lists may"
+                " change.</p>"
+                if any(study.get("draft") for study in studies)
+                else ""
+            )
+        )
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
             lists = "".join(
@@ -633,7 +750,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
                 + (
                     f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
-                    f'map.png" alt="The routes map for {e(study["study"])}"></a></p>'
+                    f'map.png" alt="The routes map for {e(study["study"])}" loading="lazy"></a></p>'
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
@@ -647,17 +764,17 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 )
                 + "</section>"
             )
-    else:
-        parts.append("<p>Not yet mapped for this city.</p>")
 
-    downloads = pdfs(city)
     if downloads:
         links = "".join(
-            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a> (PDF)</li>' for name in downloads
+            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
+            f' <span class="sub">PDF, {_size(source)}</span></li>'
+            for name, source in downloads.items()
         )
         parts.append(
-            '<details class="prints"><summary>Printable maps and lists (PDF, for meetings)'
-            f"</summary><ul>{links}</ul></details>"
+            '<h2 id="prints">Printable maps and lists</h2>'
+            "<p>PDFs to print or hand out at a meeting.</p>"
+            f'<ul class="prints">{links}</ul>'
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
@@ -883,7 +1000,7 @@ def missing_page(site: Site) -> str:
         "<p>Nothing is at this address. A map or report may have moved when the site was"
         ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
     )
-    text = shell(site, f"Page not found: {site.title}", body, 0, [("Page not found", None)])
+    text = shell(site, "Page not found", body, 0, [("Page not found", None)])
     return text.replace("<head>", "<head>" + ROOT_BASE, 1)
 
 
@@ -904,7 +1021,7 @@ def state_page(site: Site) -> str:
     )
     body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
-        site, _injuries("California"), body, depth=1, trail=[("California injuries", None)]
+        site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
     )
 
 
@@ -944,12 +1061,74 @@ def _ids(body: str) -> str:
 
 
 def _render(text: str) -> str:
-    """Markdown as HTML, with any raw HTML in it shown as text, not run, and each
-    heading given its GitHub id."""
+    """Markdown as HTML, with any raw HTML in it shown as text, not run, each heading
+    given its GitHub id, and each table in a box of its own (``wide`` in the
+    stylesheet), so one too wide for a phone scrolls sideways without the page."""
     converter = md.Markdown(extensions=["tables", "sane_lists"])
     converter.preprocessors.deregister("html_block")
     converter.inlinePatterns.deregister("html")
-    return _ids(converter.convert(text))
+    body = converter.convert(text)
+    # Raw HTML is escaped above, so these tags are the tables extension's own.
+    body = body.replace("<table>", '<div class="wide"><table>').replace(
+        "</table>", "</table></div>"
+    )
+    return _ids(body)
+
+
+# How many sections a page has before it gets a list of them at its head.
+CONTENTS_FROM = 4
+SECTION = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>', re.S)
+# A link's opening tag, its closing tag, or a picture, with the picture's address.
+LINK_OR_PICTURE = re.compile(r'<a\b[^>]*>|</a>|<img\b[^>]*\bsrc="([^"]+)"[^>]*>')
+
+
+def _enlargeable(body: str) -> str:
+    """Each picture as a link to its own file, unless it is already inside a link,
+    whatever else that link holds."""
+    inside = 0
+
+    def tag(found: re.Match[str]) -> str:
+        nonlocal inside
+        text = found.group(0)
+        if text == "</a>":
+            inside = max(0, inside - 1)
+        elif text.startswith("<a"):
+            inside += 1
+        elif not inside:
+            return f'<a class="enlarge" href="{found.group(1)}">{text}</a>'
+        return text
+
+    return LINK_OR_PICTURE.sub(tag, body)
+
+
+def _reading(body: str) -> str:
+    """A rendered Markdown page made easier to read through.
+
+    Each picture becomes a link to its own file, so a screenshot too small to read on
+    a phone can be opened and enlarged; one already in a link is left alone. A page of
+    ``CONTENTS_FROM`` sections or more gets a list of them under its title (and
+    whatever introduces it, up to the first section), and a link back to it at its foot.
+    """
+    body = _enlargeable(body)
+    sections = SECTION.findall(body)
+    if len(sections) < CONTENTS_FROM:
+        return body
+    items = "".join(
+        f'<li><a href="#{anchor}">{re.sub(r"<[^>]+>", "", name)}</a></li>'
+        for anchor, name in sections
+    )
+    # An id no heading of the page has: a section may itself be called "On this page".
+    label = "on-this-page"
+    while f'id="{label}"' in body:
+        label += "-list"
+    contents = (
+        f'<nav class="contents" aria-labelledby="{label}">'
+        f'<div id="{label}" class="label">On this page</div><ul>{items}</ul></nav>'
+    )
+    first = SECTION.search(body)
+    assert first is not None
+    back = f'<p class="how"><a href="#{label}">Back to the list of sections</a></p>'
+    return body[: first.start()] + contents + body[first.start() :] + back
 
 
 def _heading(text: str, otherwise: str) -> str:
@@ -1086,20 +1265,48 @@ def methods_index(site: Site) -> str:
         + (f"<ul>{items}</ul>" if items else "<p>None written yet.</p>")
     )
     if routes:
-        items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes)
+        # The overview, then its parts under it.
+        parts = "".join(
+            f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes if n != "routes"
+        )
+        items = (
+            f'<li><a href="routes.html">{e(pages["routes"][0])}</a>'
+            + (f"<ul>{parts}</ul>" if parts else "")
+            + "</li>"
+            if "routes" in routes
+            else parts
+        )
         body += (
             "<h2>Walking and cycling routes</h2><p>Written by the"
             f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
             f"<ul>{items}</ul>"
         )
-    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)])
+    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)], part="methods")
+
+
+def _route_steps(pages: Mapping[str, tuple[str, str]], name: str) -> tuple[Trail, str]:
+    """For a part of the routes method (``routes-…``): the breadcrumb through the
+    overview, and links at its foot to the overview and the parts before and after."""
+    title = pages[name][0]
+    trail: list[tuple[str, str | None]] = [("Methods", "index.html")]
+    parts = [n for n in pages if n.startswith("routes-")]
+    if name not in parts or "routes" not in pages:
+        return [*trail, (title, None)], ""
+    trail += [(pages["routes"][0], "routes.html"), (title, None)]
+    at = parts.index(name)
+    steps = [f'<a href="routes.html">Overview: {e(pages["routes"][0])}</a>']
+    if at > 0:
+        steps.append(f'<a href="{parts[at - 1]}.html">Previous: {e(pages[parts[at - 1]][0])}</a>')
+    if at + 1 < len(parts):
+        steps.append(f'<a href="{parts[at + 1]}.html">Next: {e(pages[parts[at + 1]][0])}</a>')
+    return trail, f'<nav class="steps" aria-label="Parts of this method">{"".join(steps)}</nav>'
 
 
 def method_page(site: Site, name: str) -> str:
-    title, text = methods(site)[name]
-    return shell(
-        site, title, _render(text), depth=1, trail=[("Methods", "index.html"), (title, None)]
-    )
+    pages = methods(site)
+    title, text = pages[name]
+    trail, steps = _route_steps(pages, name)
+    return shell(site, title, _reading(_render(text)) + steps, depth=1, trail=trail, part="methods")
 
 
 def guide_page(site: Site) -> str:
@@ -1107,7 +1314,7 @@ def guide_page(site: Site) -> str:
     assert site.guide is not None
     text = localise(site, site.guide.read_text(), "how-to")
     title = _heading(text, "How to use this site")
-    return shell(site, title, _render(text), depth=1, trail=[(title, None)])
+    return shell(site, title, _reading(_render(text)), depth=1, trail=[(title, None)], part="guide")
 
 
 def maps_guide_page(site: Site) -> str:
@@ -1121,11 +1328,11 @@ def maps_guide_page(site: Site) -> str:
         own = _heading(site.guide.read_text(), "How to use this site")
         trail.insert(0, (own, "index.html"))
     body = (
-        _render(localise(site, source.read_text(), "how-to"))
+        _reading(_render(localise(site, source.read_text(), "how-to")))
         + '<p class="how">Written by the'
         + f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
     )
-    return shell(site, title, body, depth=1, trail=trail)
+    return shell(site, title, body, depth=1, trail=trail, part="guide")
 
 
 def credits_page(site: Site) -> str:
@@ -1150,30 +1357,93 @@ def credits_page(site: Site) -> str:
         ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
         "github.com/geoff-davis/bike-safety-ca</a>.</p>"
     )
-    return shell(site, "Sources and credits", body, depth=1, trail=[("Sources and credits", None)])
+    return shell(
+        site,
+        "Sources and credits",
+        body,
+        depth=1,
+        trail=[("Sources and credits", None)],
+        part="credits",
+    )
 
 
 # On screen a report takes the site's type and header rule (style.css); printed, it
 # keeps its own, so the PDF and a printout of the page match.
+#
+# A report's charts are drawn 640 wide and printed at 74% of the page's width. On
+# screen they take the whole column. Where the column is too narrow to read them
+# (a screen under 36rem), a chart of two panels gives way to its panels one under
+# the other, and a chart of one panel keeps a width it can be read at and scrolls
+# sideways in its own box, as a table too wide for the column does (its figures
+# kept whole, not broken over lines): the page itself never scrolls sideways. A
+# box with more to one side has a shadow at that edge (its backgrounds: two white
+# covers that move with what is in the box, over two shadows that stay at its
+# edges).
 SCREEN = (
-    "<style>@media screen{"
+    "<style>.panels{display:none}@media screen{"
     'body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;max-width:50rem;margin:0 auto;'
     "padding:0 1rem 2rem}"
     ".site-nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;"
     "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
-    ".site-nav nav.site{display:flex;gap:1rem}a{color:#0a6657}"
+    ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:.3rem 1rem}a{color:#0a6657}"
     "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
     "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
-    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}}"
-    "@media print{.site-nav,.site-nav-how{display:none}}</style>"
+    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}"
+    ".pdf-link{margin:.5rem 0 1rem}"
+    "figure{margin:1rem 0}figure svg{width:100%}"
+    ".chart,.wide{overflow-x:auto;background:"
+    "linear-gradient(90deg,#fff 30%,#fff0) 0 0/2.5rem 100% no-repeat local,"
+    "linear-gradient(270deg,#fff 30%,#fff0) 100% 0/2.5rem 100% no-repeat local,"
+    "radial-gradient(farthest-side at 0 50%,#0003,#0000) 0 0/.8rem 100% no-repeat scroll,"
+    "radial-gradient(farthest-side at 100% 50%,#0003,#0000) 100% 0/.8rem 100% no-repeat scroll}"
+    ".panels p{color:#566772;font-size:.8rem;margin:0 0 .5rem}"
+    ".site-foot{color:#566772;font-size:.8rem;border-top:1px solid #c3ced4;margin-top:3rem;"
+    "padding-top:.8rem}}"
+    "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
+    ".panels{display:block}.panels svg{margin-bottom:1rem}"
+    ".wide td{white-space:nowrap}}"
+    "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+    ".wide+p{break-before:avoid}}</style>"
 )
+# Said over a chart's panels where they are one under the other, if the note under
+# the chart, written for the printed page, calls them the left one and the right one.
+STACKED = "On a screen this narrow the chart's panels are one under the other, the left one first."
+# A report page as ``pdf.page`` writes it: its style, then the report. One stored
+# before ``pdf.page`` wrote a head has neither ``<head>`` nor ``<body>`` tags.
+REPORT = re.compile(
+    r"<style>(.*?)</style>(?:\s*</head>\s*<body>)?(.*?)(?:</body>\s*)?</html>\s*$", re.S
+)
+CHART = re.compile(r"<figure>(<svg\b.*?</svg>)(.*?</figure>)", re.S)
+SIDES = re.compile(r"\b(?:Left|Right):|\bon the (?:left|right)\b")  # not "are left out"
+TABLE = re.compile(r"<table>.*?</table>", re.S)
 
 
-def report_page(
-    stem: Path, depth: int, trail: Trail = (), how: bool = False, guide: bool = False
-) -> str:
-    """A hospital report's own page, with a way back to the site; ``guide`` when the site
-    has a guide to using it, for the bar's link.
+def _for_screen(body: str) -> str:
+    """A report's text with each chart and table in a box of its own, which ``SCREEN``
+    lets scroll sideways, and after a chart of several panels the same chart as one
+    picture per panel (``charts.panels``), which a narrow screen shows in its place."""
+
+    def chart(found: re.Match[str]) -> str:
+        whole, rest = found.groups()
+        parts = charts.panels(whole)
+        if not parts:
+            return f'<figure><div class="chart">{whole}</div>{rest}'
+        said = f"<p>{STACKED}</p>" if SIDES.search(rest) else ""
+        return (
+            f'<figure><div class="chart split">{whole}</div>'
+            f'<div class="panels">{said}{"".join(parts)}</div>{rest}'
+        )
+
+    return TABLE.sub(r'<div class="wide">\g<0></div>', CHART.sub(chart, body))
+
+
+def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail = ()) -> str:
+    """A hospital report's own page: the page the report printed, with what the site's
+    other pages have (a title, the icon, the bar, the footer) and, under its heading, a
+    link to its PDF, which sits beside the page as ``printed``.
+
+    The page is laid out for the screen it is read on (``SCREEN``); none of what is
+    added here is printed, so a printout is still the report alone.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
     the page is then made from that, with a pointer to the PDF for each chart.
@@ -1181,23 +1451,40 @@ def report_page(
     if stem.with_suffix(".html").exists():
         text = stem.with_suffix(".html").read_text()
     else:
-        note = f"*This chart is in the [PDF]({'report' if depth == 2 else stem.name}.pdf).*"
+        note = f"*This chart is in the [PDF]({printed}).*"
         text = pdf.page(
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
-    up = "../" * depth
-    nav = (
-        f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
-        "</div>"
-    )
-    if how:  # the site's method page, not part of the printed report
-        nav += (
-            f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
-            " are made</a></p>"
-        )
-    if "</style>" not in text:
+    found = REPORT.search(text)
+    if found is None:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
-    return text.replace("</style>", "</style>" + SCREEN + nav, 1)
+    style, body = found.groups()
+    up = "../" * depth
+    heading = re.search(r"<h1>(.*?)</h1>", body, re.S)
+    name = (
+        html.unescape(re.sub(r"<[^>]+>", "", heading.group(1))).strip() if heading else _title(stem)
+    )
+    link = f'<p class="pdf-link"><a href="{e(printed)}">Download this report (PDF)</a></p>'
+    body = _for_screen(body)
+    body = body.replace("</h1>", "</h1>" + link, 1) if heading else link + body
+    how = (  # the site's method page, not part of the printed report
+        f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
+        " are made</a></p>"
+        if "hospital" in methods(site)
+        else ""
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{e(name)} | {e(site.title)}</title>"
+        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<style>{style}</style>{SCREEN}</head><body>"
+        f'<header class="site-nav">{_crumbs(up, trail)}'
+        f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
+        f"<main>{how}{body}</main>"
+        f'<footer class="site-foot">{_foot(site, up)}</footer>'
+        "</body></html>"
+    )
 
 
 # --- building and checking --------------------------------------------------
@@ -1543,17 +1830,22 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             names.update({source: page_name for _, source, page_name in maps})
             for page_name in names.values():
                 retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
-        page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
+        crash_map = out / city.id / "crash-map.html"
+        map_text = crash_map.read_text() if crash_map.is_file() else ""
+        page(
+            f"{city.id}/index.html",
+            city_page(site, city, thumb, routes, map_count(map_text), map_at_edge(map_text)),
+        )
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
                 f"county/{county.id}/index.html",
                 report_page(
+                    site,
                     county.hospital,
                     depth=2,
-                    trail=[(f"{county.name} injuries", None)],
-                    how="hospital" in methods(site),
-                    guide=bool(site.guide),
+                    printed="report.pdf",
+                    trail=[(_injuries(county.name), None)],
                 ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
@@ -1561,11 +1853,11 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         page(
             f"state/{stem.name}.html",
             report_page(
+                site,
                 stem,
                 depth=1,
-                trail=[("California injuries", "index.html"), (_title(stem), None)],
-                how="hospital" in methods(site),
-                guide=bool(site.guide),
+                printed=f"{stem.name}.pdf",
+                trail=[(_injuries("California"), "index.html"), (_title(stem), None)],
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
@@ -1605,9 +1897,9 @@ MAP_DATA = re.compile(r"\b(?:const|let|var)\s+DATA\s*=\s*")
 MAP_SLACK = (10, 0.05)
 
 
-def map_count(text: str) -> int | None:
-    """The cyclist crashes a crash map page marks as in its city; None when the page
-    holds no table of crashes that can be read (a page from some other source)."""
+def _map_rows(text: str) -> list[dict[str, Any]] | None:
+    """A crash map page's table of crashes; None when the page holds none that can be
+    read (a page from some other source)."""
     found = MAP_DATA.search(text)
     if found is None:
         return None
@@ -1617,7 +1909,24 @@ def map_count(text: str) -> int | None:
         return None
     if not isinstance(rows, list):
         return None
-    return sum(1 for row in rows if isinstance(row, dict) and row.get("la"))
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def map_count(text: str) -> int | None:
+    """The cyclist crashes a crash map page marks as in its city; None when its table
+    of crashes cannot be read."""
+    rows = _map_rows(text)
+    return None if rows is None else sum(1 for row in rows if row.get("la"))
+
+
+def map_at_edge(text: str) -> int | None:
+    """Of the crashes a crash map page marks as in its city, how many it marks as
+    outside the city's outline (``eg``: shown because their intersection is inside).
+    None when the table cannot be read or was written before crashes were marked."""
+    rows = _map_rows(text)
+    if rows is None or not any("eg" in row for row in rows):
+        return None
+    return sum(1 for row in rows if row.get("la") and row.get("eg"))
 
 
 def map_matches(city: City, text: str) -> str | None:

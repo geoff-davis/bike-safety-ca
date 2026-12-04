@@ -992,7 +992,16 @@ links, which name the files, follow those redirects.
 
 The hospital reports keep the page they print as `<name>.html` beside the
 PDF; the site shows it. A report printed before that has only its Markdown,
-and the site page made from it points to the PDF for its charts.
+and the site page made from it points to the PDF for its charts: running the
+report again with `--pdf` writes the page, and the charts are then on the
+site.
+
+The site build gives each report page the site's bar, title, icon and footer
+and a link to its PDF under the heading, none of which is printed. On screen
+the charts take the column's width. On a phone a chart of two panels is shown
+as its panels one under the other, and a chart of one panel or a table too
+wide for the screen scrolls sideways in its own box. The stored page is not
+changed, so a report need not be made again for any of this.
 
 ## Crash records
 
