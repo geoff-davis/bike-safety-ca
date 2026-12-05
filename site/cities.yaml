@@ -28,6 +28,15 @@ counties:
   - {id: san-francisco, name: San Francisco County, hospital: output/hospital/hospital_profile_san_francisco}
 
 cities:
+  - id: cupertino
+    name: Cupertino
+    county: santa-clara
+    folder: output/cupertino_2026-12-04
+    files: cupertino
+    summary: cupertino
+    config: ../config/cupertino.yaml
+    routes:
+      - ../walkbike-routes-reports/cupertino_schools_2026-12-04/site
   - id: los-altos
     name: Los Altos
     county: santa-clara
@@ -67,3 +76,12 @@ cities:
     config: ../config/san_francisco.yaml
     routes:
       - ../walkbike-routes-reports/sf_stations_2026-12-04c/site
+  - id: sunnyvale
+    name: Sunnyvale
+    county: santa-clara
+    folder: output/sunnyvale_2026-12-04
+    files: sunnyvale
+    summary: sunnyvale
+    config: ../config/sunnyvale.yaml
+    routes:
+      - ../walkbike-routes-reports/sunnyvale_schools_2026-12-04/site
