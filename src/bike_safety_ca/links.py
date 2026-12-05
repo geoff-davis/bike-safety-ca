@@ -12,4 +12,5 @@ def doc(name: str) -> str:
 
 MODEL_DOC = doc("forecasting_model.md")
 SHOWN = REPO.removeprefix("https://")  # how the address reads on paper
-MADE_WITH = f"*Made with bike-safety-ca, free and open source: [{SHOWN}]({REPO}).*"
+# Readers do not know the project's name: the line says what the address leads to.
+MADE_WITH = f"*Source code, free and open source: [{SHOWN}]({REPO}).*"

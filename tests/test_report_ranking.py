@@ -111,6 +111,8 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert text.count("Recorded in 2015–2024:") == 3
     # The reader can find how the model works, and the project that made the page.
     assert f"]({links.MODEL_DOC})" in text and f"]({links.REPO})" in text
+    # By what the address leads to: readers do not know the project's name.
+    assert "*Source code, free and open source:" in text and "Made with" not in text
     whole = ranking.markdown(top.assign(rank=[1, 2, 3]), "Example", (2015, 2024))
     assert "in area" not in whole and "| 2 | Ash Lane |" in whole
 
