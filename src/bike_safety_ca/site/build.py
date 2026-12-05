@@ -57,6 +57,7 @@ ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
 GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
+CRASH_GUIDE = "check-a-street-or-intersection"  # the guide's section on the crash map
 # The folder of pictures the guide and the method pages show (``site/images``), copied
 # to the same place in the site; a page one folder down names one ``../images/...``.
 IMAGES = "images"
@@ -593,9 +594,11 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
-def _links(up: str, guide: bool = False, part: str = "", at_index: bool = False) -> str:
+def _links(
+    up: str, guide: bool = False, part: str = "", at_index: bool = False, section: str = ""
+) -> str:
     """The links on the right of every page's bar; ``guide`` when the site has a guide
-    to using it.
+    to using it, opened at ``section`` when one is given.
 
     ``part`` ("guide", "credits" or "methods") is the part of the site the page is in:
     its link is marked as the current one, as the page itself when ``at_index`` says
@@ -608,7 +611,12 @@ def _links(up: str, guide: bool = False, part: str = "", at_index: bool = False)
         return ' aria-current="page"' if at_index else ' aria-current="true"'
 
     return (
-        (f'<a href="{up}{GUIDE_PAGE}"{mark("guide")}>How to use</a>' if guide else "")
+        (
+            f'<a href="{up}{GUIDE_PAGE}{"#" + section if section else ""}"{mark("guide")}>'
+            "How to use</a>"
+            if guide
+            else ""
+        )
         + f'<a href="{up}credits/index.html"{mark("credits")}>Credits</a>'
         f'<a href="{up}methods/index.html"{mark("methods")}>Methods</a>'
         f'<a href="{CODE}">Source code</a>'
@@ -852,7 +860,7 @@ def city_page(
         + _how(site, "crashes", "How the crash map is made", "../")
         + _guide(
             site,
-            "check-a-street-or-intersection",
+            CRASH_GUIDE,
             "Guide: checking a street or intersection",
             "../",
         )
@@ -875,6 +883,12 @@ def city_page(
             " look, not verdicts: what to change at a corner is for an engineer who has"
             " looked at it.</p>"
             + _how(site, "risky-intersections", "How the risky intersections are found", "../")
+            + _guide(
+                site,
+                "find-intersections-to-investigate",
+                "Guide: finding intersections to investigate",
+                "../",
+            )
             + f'<ol class="corners">{preview}</ol>'
             f"<details><summary>The top {len(top)}, and why</summary>"
             "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
@@ -1438,12 +1452,17 @@ def _how(site: Site, name: str, label: str, up: str) -> str:
     )
 
 
+def _in_guide(site: Site, section: str) -> bool:
+    """Whether the site guide has ``section``: one of the heading ids its page is
+    published with, however the heading is written."""
+    return site.guide is not None and section in re.findall(
+        r'<h[1-6] id="([^"]+)"', _render(site.guide.read_text())
+    )
+
+
 def _guide(site: Site, section: str, label: str, up: str) -> str:
-    """A link to a section of the site guide, when the guide has that section: one of
-    the heading ids its page is published with, however the heading is written."""
-    if site.guide is None:
-        return ""
-    if section not in re.findall(r'<h[1-6] id="([^"]+)"', _render(site.guide.read_text())):
+    """A link to a section of the site guide, when the guide has that section."""
+    if not _in_guide(site, section):
         return ""
     return f'<p class="how"><a href="{up}{GUIDE_PAGE}#{section}">{e(label)}</a></p>'
 
@@ -1809,9 +1828,12 @@ BAR_STYLE = (
 SLOT = '<div id="site-bar"></div>'
 
 
-def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool = False) -> None:
+def add_bar(
+    page: Path, up: str, trail: Trail, insert: bool = False, guide: bool = False, section: str = ""
+) -> None:
     """Put the site's bar (breadcrumbs, then the site's links) at the top of a map page;
-    ``guide`` when the site has a guide to using it.
+    ``guide`` when the site has a guide to using it, its link opening at ``section``
+    when one is given.
 
     A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
     lays out around it; the bar goes inside. A page without one gets the bar after
@@ -1819,7 +1841,8 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool
     otherwise, like an export written before the slot, it is left as it is.
     """
     text = page.read_text()
-    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
+    links = _links(up, guide, section=section)
+    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{links}</nav>'
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
     elif SLOT in text:
@@ -2126,6 +2149,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             [(city.name, "index.html"), ("Crash map", None)],
             insert=True,
             guide=bool(site.guide),
+            # The guide's walkthrough of the crash map, when it has one.
+            section=CRASH_GUIDE if _in_guide(site, CRASH_GUIDE) else "",
         )
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
