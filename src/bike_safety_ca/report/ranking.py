@@ -278,7 +278,7 @@ def _line(row: pd.Series) -> str:
     shared = row.get("shared_with")
     if isinstance(shared, str) and shared:
         return f" On the city line with {shared.replace('; ', ' and ')}."
-    return " On the city limit."
+    return " On the city line."
 
 
 def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[dict[str, Any]]:
