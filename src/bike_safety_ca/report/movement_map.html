@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="crash-map-links" content="corner">
 <title>Cyclist crashes, /*CITY*/</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -20,6 +21,17 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 .def{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font-size:12px;line-height:1;color:var(--muted);cursor:help}
 #filters{display:contents}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+#fon{color:var(--muted);font-size:13px}#fon button{margin-left:6px}
+#find,#lk{position:relative;display:inline-flex;max-width:100%}
+#q,#linkf{font:inherit;color:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}#q{width:16em;max-width:100%}
+#fbox,#lkb{position:absolute;z-index:1500;top:100%;margin-top:4px;width:max-content;max-width:min(26em,calc(100vw - 24px))}#fbox{left:0}#lkb{right:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#fbox.on{background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#fsay{color:var(--muted);font-size:13px}#fbox.on #fsay:not(:empty){padding:6px 10px}
+#hits{list-style:none;margin:0;padding:0;max-height:min(50vh,22em);overflow-y:auto}
+#hits li{padding:4px 10px;cursor:pointer}#hits li:hover,#hits li[aria-selected=true]{background:var(--hi)}#hits small{color:var(--muted);margin-left:8px}
+#linked{background:var(--fg);color:var(--bg);border-radius:4px;font-size:13px;white-space:nowrap}#linked:not(:empty){padding:.3rem .6rem}
+#linkf{width:min(26em,calc(100vw - 24px))}
+.sl.hl span{font-size:12px;font-weight:700;color:#111;background:var(--hi);padding:0 4px;border-radius:3px;text-shadow:none}
 main{flex:1;display:flex;min-height:0}
 #map{flex:1;min-height:300px;background:#e6e3dc}
 .sl span{position:absolute;white-space:nowrap;font-size:11px;color:#4a4f55;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none}
@@ -56,8 +68,10 @@ main{flex:1;display:flex;min-height:0}
 .leaflet-popup.under .leaflet-popup-tip-container{top:-19px;transform:rotate(180deg)}
 @media (max-width:760px){html,body{height:auto}body{display:block}main{display:block}#map{height:60vh;height:60svh;min-height:300px}
   #panel{width:auto;border-left:0;border-top:1px solid var(--line);overflow:visible}
-  header{padding:6px 12px;gap:6px 10px}h1{flex-basis:100%;margin:0}#print .w{display:none}
+  header{padding:6px 12px;gap:4px 10px}h1{flex-basis:100%;margin:0}#print .w{display:none}
   #rkw{flex:1 1 7em;min-width:0}#rkw select{flex:1;min-width:0}#count{flex-basis:100%;margin-left:0}
+  #find{flex:1 1 60%;min-width:0}#q{flex:1;width:auto;min-width:0}#q::placeholder{font-size:14px}#link .w{display:none}#fon{flex-basis:100%}
+  #q,#linkf{font-size:16px;min-height:44px}#hits li{min-height:44px;display:flex;align-items:center;font-size:15px}#linked{white-space:normal}
   #ftog{display:inline-block}#filters:not(.open){display:none}
   #filters.open{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;flex-basis:100%;min-width:0;order:1;border-top:1px solid var(--line);padding-top:4px}
   select,input[type=number],button{font-size:16px;min-height:44px}label,.f{min-height:44px;font-size:15px}.f label{flex:none}.f select{flex:0 1 auto}
@@ -95,7 +109,7 @@ span[data-tip]{border-bottom:1px dotted var(--muted);cursor:help}
   #pkey b{display:block;margin-top:3px;break-after:avoid}#pkey svg{vertical-align:middle;margin-right:3px}
   #pkey .sw{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}
 }
-body.printing .screen{display:none}@media print{.screen{display:none}}
+body.printing .screen,body.printing .hl{display:none}@media print{.screen,.hl{display:none}}
 body.printing #panel table.st th{font-size:11.5px}@media print{#panel table.st th{font-size:11.5px}}
 body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#panel button.go{color:inherit;text-decoration:none}}
 </style></head><body>
@@ -117,7 +131,10 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <button id="reset" type="button">Reset filters</button>
 </span>
 <button id="print" type="button">Print<span class="w"> this view</span></button>
+<div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
+<span id="lk"><button id="link" type="button">Copy link<span class="w"> to this view</span></button><span id="lkb"><span id="linked" role="status"></span><input id="linkf" type="text" readonly hidden aria-label="Link to this view, to copy by hand"></span></span>
 <span id="count" role="status"></span>
+<span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
 <main><div id="map"></div><div id="pkey"></div><aside id="panel"></aside></main>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*/. Made with bike-safety-ca: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
@@ -312,6 +329,7 @@ function plan(r,k=scale(),side){ // the crash point, from the intersection centr
 }
 function arrow(p,pts,x0,y0,dotted=false){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped)
   const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?3:2.4,q=pts.map(([x,y])=>[x-x0,y-y0]);
+  if(q.length<2)return ""; // a path with no length (the crash point is where the party's path begins) has no way to point: nothing is drawn for it. An arrowhead was asked of it, and the error stopped the whole map's drawing, leaving it empty.
   const d="M"+q.map(([x,y])=>x.toFixed(1)+","+y.toFixed(1)).join(" L"),[a,b]=[q[q.length-2],q[q.length-1]];
   const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dash=p.m==="G"?' stroke-dasharray="4 3"':dotted?' stroke-dasharray="0.1 5" stroke-linecap="round"':"";
   const head=TURN[p.m]==="T"?`<path d="M-12,0 L-4,0 M-4,0 Q0,0 2,-7 M-4,0 Q0,0 2,7" stroke="${c}" stroke-width="${w}" fill="none" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`
@@ -386,11 +404,23 @@ function sitePopup(s,rs){
 }
 const L_=window.L;
 const hv=location.hash.slice(1).split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
+const ASK=new URLSearchParams(location.search); // what the address says is shown: the view, the filters, a pattern, a corner (see address)
 // A framing made here is in quarter steps of zoom (see fitTo), and the address is rewritten with it: read back, it keeps its quarter step. After that the zoom goes in whole steps.
 const map=L_.map("map",{zoomSnap:.25}).setView(HASHED?[hv[0],hv[1]]:/*CENTRE*/,HASHED?hv[2]:14);map.options.zoomSnap=1;
-// While the page is laid out for printing, `saved` is the view it had on the screen. The address keeps that view: the print's own is not written to it.
+// While the page is laid out for printing, `saved` is the view it had on the screen. Printing changes neither the page nor its
+// address: the screen comes back as it was. So while `saved` is set the address is not written (see address), no pop-up is closed,
+// placed afresh or given new words, and the corner come to is kept (see the change of size below, unspot and draw): paper's window
+// is not the screen's, and paper shows no pop-up. `saved` holds too what the layout for paper loses: how far the page and the lists
+// were scrolled, and the row of a list or the collision diagram that had the focus, which paper's shorter lists and smaller window may not hold.
 let saved=null;
-map.on("moveend",()=>{if(saved)return;const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());});
+// The corner whose pop-up is open (sel), as the address names it: its latitude and longitude to 5 decimals (see at). Or, among the
+// recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
+// The page has one such corner at most, as its address has: a corner's pop-up opening puts the corner come to out of mind, and the header's
+// words about it go (see head); so does that corner leaving the window (see draw). inWin: the corner is in the window.
+let sel="",spot="";
+const inWin=k=>map.getBounds().contains(k.split(",").map(Number));
+map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");if(sel&&spot){spot="";draw();}address();});
+map.on("popupclose",()=>{sel="";address();});
 // The map put exactly where it is told. Left to itself Leaflet rounds the zoom to a whole step (a framing's quarter step is lost) and may stop a pixel short of the centre.
 const place=(c,z)=>{const snap=map.options.zoomSnap;map.options.zoomSnap=0;map.setView(c,z,{reset:true});map.options.zoomSnap=snap;};
 // Every pop-up, however it is bound or opened, is laid out no wider or taller than fits inside the map as it then is: a narrow
@@ -401,12 +431,18 @@ L_.Popup.include({update(){if(this._map)Object.assign(this.options,popSize(this)
 // One opened from the list of intersections was placed by hand for the old size, so it is placed afresh (see listPopup);
 // if its corner is no longer on the map (a window made shorter), it has left the list too, and the pop-up closes.
 // A pop-up that was chosen by keyboard keeps its row's key and its Escape through this, and the focus if it had it (see hold);
-// if it closes with the focus in it, the focus goes to its row, or to the list if the row has gone: not to the top of the page.
-map.on("resize",()=>{const p=map._popup;if(!p||!p._map)return;
+// if it closes with the focus in it, the focus goes to the map (see shut): not to the top of the page.
+// Not for the change of size that printing makes (saved): the pop-up waits as it is for the screen to come back.
+map.on("resize",()=>{const p=map._popup;if(saved||!p||!p._map)return;
   const el=p.getElement(),had=!!el&&el.contains(document.activeElement),key=p.key,keyed=key!==undefined;
   if(!p.again){p.update();if(keyed)hold(p,key,had);}
   else if(map.getBounds().contains(p.getLatLng())){const q=p.again();if(keyed)hold(q,key,had);}
-  else{map.closePopup(p);if(had)refocus(key);}});
+  else shut(p);});
+// A pop-up that the page closes by itself (its corner gone from the window, a closer zoom, a filter, a change of size), not the
+// reader: if the focus was in it, the focus goes to the map, where the reader was at work and its keys still move and zoom. Not to
+// the row or the search field it was chosen in (see refocus), which the reader left: the page would scroll to the row, and a
+// phone would raise its keyboard for the field.
+const shut=p=>{const el=p.getElement(),had=!!el&&el.contains(document.activeElement);map.closePopup(p);if(had)byId("map").focus({preventScroll:true});};
 const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
 // Street lines are whole numbers: each point is the step from the one before, in 1/100000 of a degree, carried on from line to line.
 const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
@@ -453,11 +489,17 @@ const numbers=(g,ks,rad)=>{g.clearLayers();const seen=[];
 const rkNums=L_.layerGroup().addTo(rkLayer),numR=new Map(); // numR: the radius of each listed corner's circle
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
 const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map(RANKED.map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
-const riskPop=(n,e,k)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}`;
+// The cyclist crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
+const crashesAt=key=>DATA.filter(r=>{const w=where(r);return at(w[0],w[1])===key;});
+// A model corner's pop-up leads to its recorded crashes. A corner with none on this map says so, and offers no way to an empty map.
+const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},${lo}">See this corner's crashes</a>`:`<br><span style="color:#5d646c">No cyclist crash at this corner is on this map.</span>`;
+const riskPop=(n,e,k,la,lo)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}${see(la,lo)}`;
+// Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
+const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
 // Biggest first, so a small circle is never hidden under a larger neighbour.
-for(const [la,lo,e,n] of [...CIRCLES.c].sort((a,b)=>b[2]-a[2])){const k=rankAt.get(at(la,lo)),c=L_.circleMarker([la,lo],{radius:rr(e),color:k?"#222":riskCol(e),weight:k?2:1,fillColor:riskCol(e),fillOpacity:.75}).bindPopup(riskPop(n,e,k)).addTo(rkLayer);if(k){circleOf.set(k.c,c);numR.set(k.c,rr(e));}}
+for(const [la,lo,e,n] of [...CIRCLES.c].sort((a,b)=>b[2]-a[2])){const k=rankAt.get(at(la,lo)),c=cornered(L_.circleMarker([la,lo],{radius:rr(e),color:k?"#222":riskCol(e),weight:k?2:1,fillColor:riskCol(e),fillOpacity:.75}).bindPopup(()=>riskPop(n,e,k,la,lo)).addTo(rkLayer),la,lo,rkAt);if(k){circleOf.set(k.c,c);numR.set(k.c,rr(e));}}
 // A ranked corner with no circle (the blend gives no estimate) still gets an outline.
-for(const k of RANKED)if(!circleOf.has(k.c)){circleOf.set(k.c,L_.circleMarker([k.lat,k.lon],{radius:6,color:"#222",weight:2,fill:false}).bindPopup(riskPop(k.n,0,k)).addTo(rkLayer));numR.set(k.c,6);}
+for(const k of RANKED)if(!circleOf.has(k.c)){circleOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{radius:6,color:"#222",weight:2,fill:false}).bindPopup(()=>riskPop(k.n,0,k,k.lat,k.lon)).addTo(rkLayer),k.lat,k.lon,rkAt));numR.set(k.c,6);}
 const byId=id=>document.getElementById(id); // $ is defined further down
 // Corners with unusually many bike crashes (UNUSUAL.c, the most extra crashes first): a third thing to show.
 // A circle's area follows the extra crashes the list is ordered by; its colour says how sure the excess is.
@@ -466,9 +508,9 @@ const ur=x=>Math.max(4,16*Math.sqrt(Math.max(0,x)/(UMAX||1)));
 // What the corner's crashes on this map have in common: the pattern with another party that the most share, if two or more do.
 // What a corner's crashes on this map share: worked out when the page is made (movement.shared), so that the city's page on the site says the same.
 const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} cyclist crashes on this map: ${k.p[2]}.`:"";
-const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}<br><a href="#" data-see="${k.lat},${k.lon}">See this corner's crashes</a>`;};
+const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}${see(k.lat,k.lon)}`;};
 // Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
-for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,L_.circleMarker([k.lat,k.lon],{radius:ur(k.x),color:"#222",weight:1,fillColor:UCOL[+k.v],fillOpacity:.8}).bindPopup(()=>unPop(k)).addTo(unLayer));
+for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{radius:ur(k.x),color:"#222",weight:1,fillColor:UCOL[+k.v],fillOpacity:.8}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
 if(UNUSUAL.c.length)byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">corners with unusually many crashes</option>');
 if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
 // Recorded crashes, risky intersections or corners with unusually many crashes: one layer on the map at a time.
@@ -481,38 +523,67 @@ const swap=()=>{for(const [k,l] of [["crashes",layer],["risk",rkLayer],["unusual
 // map neither zooms nor pans: either would change the list under the reader's pointer. The pop-up is put where
 // it fits instead: above its corner as any pop-up is, or under it where there is more room, and far enough
 // sideways to clear the map's edges, with its tip kept on the corner (as near as the pop-up's width allows).
-function listPopup(s,html){
-  const size=map.getSize(),at=map.latLngToContainerPoint([s.lat,s.lon]),E=6; // E: pixels kept between the pop-up and the map's edge
-  const p=L_.popup({room:Math.max(at.y,size.y-at.y),autoPan:false}).setLatLng([s.lat,s.lon]).setContent(html).openOn(map);
+// Such a pop-up is a corner's (`corner`: its place, as the address names it) or one crash's (`of`). A corner's says what the crashes there
+// that match the filters are, so at each drawing it is given its words again and placed again (fitPop, in place: see draw).
+function fitPop(p,html){
+  const size=map.getSize(),at=map.latLngToContainerPoint(p.getLatLng()),E=6; // E: pixels kept between the pop-up and the map's edge
+  p.options.room=Math.max(at.y,size.y-at.y);if(html!==p.html)p.setContent(p.html=html);if(p._map)p.update();else p.openOn(map);
   const el=p.getElement(),w=el.offsetWidth,h=el.offsetHeight,under=at.y-13-h<E&&size.y-at.y>at.y; // 13: from the corner to the pop-up's near edge, the tip between
   const dx=Math.round(Math.max(E-(at.x-w/2),Math.min(0,size.x-E-(at.x+w/2)))),reach=Math.max(0,w/2-24); // dx: sideways move; reach: how far from its middle the tip can sit
   el.classList.toggle("under",under);el.querySelector(".leaflet-popup-tip-container").style.marginLeft=(Math.max(-reach,Math.min(reach,-dx))-20)+"px";
-  p.options.offset=[dx,under?h+33:7];p.again=()=>listPopup(s,html);p.update();return p;}
+  p.options.offset=[dx,under?h+33:7];p.update();return p;}
+function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of}).setLatLng([s.lat,s.lon]);p.again=()=>listPopup(s,p.html,corner,of);return fitPop(p,html);}
+// What a corner's pop-up says among the recorded crashes: its crashes that match the filters or, where none does, that none does.
+// Nothing ("") where it has no pop-up: among the collision diagrams, which show its crashes themselves; out of the window; and while
+// a year is at fault, when the header gives the reason that no crash is shown. A pop-up opens with these words, however it is opened,
+// keeps to them at each drawing and closes when there are none (see draw): so a page opened at its address says the same.
+const noneHere=n=>`<b>${esc(n)}</b><br>No cyclist crash here matches the filters.`;
+const siteAt=k=>SITES.find(s=>at(s.lat,s.lon)===k);
+const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
+  const s=siteAt(k),rs=s?DATA.filter(keep).filter(r=>r.si===s.i):[];if(rs.length)return sitePopup(s,rs);
+  const x=s||sIndex().corners.find(e=>at(e.la,e.lo)===k);return x?noneHere(x.n||"Intersection"):"";};
 // Each row of a list holds a button, reached by Tab and worked by Enter or Space, with a key (data-f) by which it is found
 // again once the list has been rebuilt. `refocus` puts the focus on the row of that key, or on the list itself if the row has gone.
-const refocus=(key,still)=>{const p=byId("panel"),el=key&&[...p.querySelectorAll("[data-f]")].find(x=>x.dataset.f===key);
+// A pop-up chosen in the search field (key "find") goes back to that field. This is for a pop-up the reader closes (Escape, its cross); one the page closes is another matter (see shut).
+const refocus=(key,still)=>{if(key==="find"){byId("q").focus({preventScroll:still});return;}
+  const p=byId("panel"),el=key&&[...p.querySelectorAll("[data-f]")].find(x=>x.dataset.f===key);
   if(el)el.focus({preventScroll:still});else{p.tabIndex=-1;p.focus({preventScroll:still});}};
 // A pop-up chosen from a list by keyboard (a click with no pointer: e.detail is 0) takes the focus, so that it is read out;
 // Escape, or its cross, closes it and goes back to its row. `hold` gives a pop-up its row's key and those ways back and,
 // with `take`, the focus: at the choosing, and again for the pop-up that takes its place when the map changes size.
+// The cross of a pop-up found in the search, taken with a pointer or a finger (e.detail), leaves the focus on the map: in the field, a phone would raise its keyboard.
 const hold=(p,key,take)=>{const el=p&&p.getElement&&p.getElement(),w=el&&el.querySelector(".leaflet-popup-content");if(!w)return;
   p.key=key;w.tabIndex=-1;if(take)w.focus({preventScroll:true});
   el.onkeydown=k=>{if(k.key!=="Escape")return;k.stopPropagation();map.closePopup(p);refocus(key);};
-  const x=el.querySelector(".leaflet-popup-close-button");if(x)x.onclick=()=>refocus(key);};
+  const x=el.querySelector(".leaflet-popup-close-button");if(x)x.onclick=e=>{if(key==="find"&&e&&e.detail)byId("map").focus({preventScroll:true});else refocus(key);};};
 const read=(e,p,key)=>{if(!e.detail)hold(p,key,true);};
 // Where a crash is drawn at this zoom: its own dot, or the crash point of its collision diagram.
 const drawnAt=r=>{if(level()<2)return {lat:r.lat,lon:r.lon};const q=map.containerPointToLatLng(map.latLngToContainerPoint(where(r)).add([r.ox||0,(r.oy||0)-6]));return {lat:q.lat,lon:q.lng};};
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-si]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
-  const i=tr.dataset.si,s=SITE[i],rs=listed[i];if(!s||!rs)return;toMap();read(e,listPopup(s,sitePopup(s,rs)),"si:"+i);});
+  const i=tr.dataset.si;if(spot){spot="";draw();} // the corner come to gives way to this one (see sel): the header is settled before the pop-up is placed
+  const s=SITE[i],says=s&&listed[i]?cornerSays(at(s.lat,s.lon)):"";if(!says)return;toMap();read(e,listPopup(s,says,at(s.lat,s.lon)),"si:"+i);});
 // A row of "Crashes in view" opens its crash's pop-up where the crash is drawn, as a row of the list of intersections does: the map stays where it is.
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-cr]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
-  const r=DATA[+tr.dataset.cr];if(!r)return;toMap();read(e,listPopup(drawnAt(r),popup(r)),"cr:"+tr.dataset.cr);});
+  const r=DATA[+tr.dataset.cr];if(!r)return;toMap();read(e,listPopup(drawnAt(r),popup(r),undefined,r),"cr:"+tr.dataset.cr);});
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
-byId("view").addEventListener("change",()=>{swap();legend();draw();});
-// A corner's pop-up leads to its crashes: the recorded crashes, close enough for the collision diagrams.
-document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();
-  byId("view").value="crashes";swap();map.closePopup();map.setView(a.dataset.see.split(",").map(Number),18);legend();draw();});
+// A view chosen with "Show" is framed as its address opens it, so that what its list names is on the map: a view of the model's
+// corners on its listed corners, each time it is chosen; the recorded crashes where they were last left, or on the city's crashes
+// if they have not been shown yet. A place given in the address (#lat,lon,zoom) is for the view the page opens on, as it opens:
+// chosen again later, that view is framed as any other. `leftAt` is where each view was when another took its place, `curView`
+// the view shown; `to` puts the view at a place instead ([centre, zoom]). The header takes the view's form and the key its contents before the framing, which
+// leaves room for both (see clear); the framing does not draw (putAt, fitTo), so the map is drawn once, at the end.
+const leftAt={};let curView="crashes";
+const putAt=p=>{const was=sizing;sizing=true;place(p[0],p[1]);sizing=was;};
+const frameView=v=>{const p=leftAt[v];if(p&&v==="crashes")putAt(p);else if(v==="risk"){if(RANKED.length)fitRanked();}else if(v==="unusual")fitOdd();else if(CITYSPOTS.length)fitCity();};
+const showView=(v,to)=>{leftAt[curView]=[map.getCenter(),map.getZoom()];byId("view").value=curView=v;swap();map.closePopup();
+  head(DATA.filter(keep).length,level());legend();if(to)putAt(to);else frameView(v);legend();draw();};
+byId("view").addEventListener("change",()=>{spot="";showView(shown());});
+// A corner's pop-up leads to its crashes: the recorded crashes at that place, close enough for the collision diagrams. The reader is
+// not to arrive at an empty map: where the Area filter would hide any of the corner's crashes, Area is widened to all the map holds.
+// The other filters stay as they were, and while any is on the header says so beside the count, with a way to every crash there (see head).
+const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";spot=key;showView("crashes",[ll,18]);};
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();seeAt(a.dataset.see.split(",").map(Number));});
 // The short credit line of a narrow map leads to the whole credits, without changing the address.
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();
   byId("credits").scrollIntoView({block:"end"});byId("credits").focus({preventScroll:true});});
@@ -530,6 +601,9 @@ $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
 const FILTERS=["who","area","y0","y1","com","mv","ws","dk"],BOXES=["com","dk"],asIs=i=>BOXES.includes(i)?$(i).checked:String($(i).value),START=FILTERS.map(i=>[i,asIs(i)]);
 $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();});
+// "Show every crash here" (see seeAt): every filter but Area as the page opens with it, and no picked pattern; the map stays where it
+// is. The button goes with the filters it put back, so the focus goes to the map: not to the top of the page.
+$("allhere").addEventListener("click",()=>{for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();byId("map").focus({preventScroll:true});});
 // On a narrow screen the filters are put away behind their button until asked for: open, they took most of the screen above the map.
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
@@ -603,14 +677,35 @@ function head(n,lv){
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
   $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").textContent="Filters"+(set?` (${set} set)`:"");
   for(const i of ["y0","y1"])$(i).setAttribute("aria-invalid",String(faulty.includes(i)));
+  // At a corner the reader came to for its crashes (see seeAt), filters still on may hide some: said beside the count, with the way to all of them. Area was seen to on the way.
+  const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed${UNFILTERED}`
     :odd()?`${UNUSUAL.c.length} corner${UNUSUAL.c.length===1?"":"s"} with unusually many crashes${UNFILTERED}`
     :bad||`${n} cyclist crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
+// The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view
+// (view=risk or view=unusual), each filter that is not as the page opens with it, under its field's name (who, area, y0, y1, mv,
+// ws; com=1 and dk=1 for the two boxes), the picked pattern (pattern=) and one corner at most (corner=lat,lon: see sel), which is in
+// the window. In a view of the model's corners it is the corner whose pop-up is open. Among the recorded crashes it is the place the
+// reader came to see, with no pop-up, unless open=1 follows it: then it is the corner whose pop-up is open, and no place come to is
+// kept. So open=1 is written only among the recorded crashes and only while that pop-up is open; one crash's pop-up is not in the
+// address. After the "#", where the map is (#lat,lon,zoom). What is as the page
+// opens with it is left out, and so is a year the page would not take back (see yearFault): a plain view has a plain address. The address is replaced, never added
+// to, so Back still leaves the page. It is written after each drawing, and never while the page is laid out for printing (saved).
+const wholeYear=v=>/^\d+$/.test(v)&&inYears(+v),spotted=()=>spot&&shown()==="crashes"&&inWin(spot)?spot:"";
+// At each drawing: a corner come to that has left the window is not come back to. The address has let it go, and a page opened there would not know of it.
+// Not while the page is laid out for printing (saved), nor for the pop-ups (see draw): paper's window is not the screen's, and printing changes neither the page nor its address.
+const unspot=()=>{if(!saved&&!spotted())spot="";};
+const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.push(["view",v]);
+  for(const [i,was] of START){const now=asIs(i);if(now===was)continue;if(BOXES.includes(i))out.push([i,"1"]);else if(i[0]!=="y"||wholeYear(now))out.push([i,now]);}
+  if(hi)out.push(["pattern",hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}return out;};
+const address=()=>{if(saved)return;const c=map.getCenter(),s=state().map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%2C/g,",")).join("&");
+  try{history.replaceState(null,"",location.pathname+(s?"?"+s:"")+"#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());}catch(e){}}; // a browser that will not (some, for a page on disk) leaves the address as it was
 // A mark with a pop-up. `of` is the crash or the corner it stands for: by it an open pop-up finds its mark again after a drawing (see draw).
 const mark=(m,of,html)=>{m.of=of;m.html=html;return m.bindPopup(html).addTo(layer);};
 function draw(){
   if(sizing)return; // the map, told its size by a drawing in hand: that drawing goes on, with the new size. Or the map being framed: it is drawn once the framing is done (see fitTo)
+  unspot();
   const lv=level(),all=DATA.filter(keep);head(all.length,lv); // first: what is in view depends on the map's size
   renumber();
   // A drawing replaces every mark, and a mark that goes closes its pop-up: so a pop-up that the map had moved to fit in
@@ -624,9 +719,11 @@ function draw(){
   const within=(r,mx,my)=>{const q=spot(r);return q.x>=-mx&&q.y>=-my&&q.x<=size.x+mx&&q.y<=size.y+my;};
   // In view is the visible window exactly, at every zoom: the panel and the printed tables count only these.
   // Drawing reaches a margin further, so a mark at the edge is whole; the margin is never counted.
-  const seen=all.filter(r=>within(r,0,0)),rows=lv===0?all:all.filter(r=>lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y));
+  // While the page is laid out for printing, the mark whose pop-up is open is drawn wherever it is (stay): out of paper's reach it would take its pop-up with it.
+  const stay=pop&&saved?old.of:null;
+  const seen=all.filter(r=>within(r,0,0)),rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
-    const sites=bySite(all),near=new Set(rows.map(r=>r.si)); // a circle carries every crash at its intersection, in view or not
+    const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=hi&&!rs.some(r=>r.pk===hi);if(!near.has(rs[0].si))continue;
       mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?"#fff":"#555",weight:lv===0?1.2:1.4,
         fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:.85):0,opacity:dim?.3:1}),s,()=>sitePopup(s,rs));
@@ -645,11 +742,21 @@ function draw(){
   if(held){const m=layer.getLayers().find(m=>m.of===held.of),el=m&&m.getElement&&m.getElement();(el||byId("map")).focus({preventScroll:true});}
   // The pop-up that was open goes to the new mark of its crash or corner, there and saying what that mark's would, and stays
   // open; the map is not moved for it a second time. With no such mark any more (a filter, another zoom level) it closes.
-  if(pop){const m=layer.getLayers().find(m=>m.of===old.of);
-    if(m){pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(m.html);pop.options.autoPan=true;
+  // A corner's pop-up (k: its place) is open only while it has something to say (see cornerSays): where no crash there matches the
+  // filters any more its circle has gone, and a pop-up in its place says so, as one opened there now would.
+  if(pop){const m=layer.getLayers().find(m=>m.of===old.of),o=old.of,k=SITE[o.i]===o?at(o.lat,o.lon):"",says=k&&!saved?cornerSays(k):"";
+    if(m&&(!k||saved||says)){pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(m.html);pop.options.autoPan=true;
       if(m instanceof L_.Marker)m.on("preclick",L_.DomEvent.stopPropagation);} // as on a diagram whose pop-up was opened by a click: the next click on it closes the pop-up
-    else map.closePopup(pop);}
+    else{shut(pop);if(says)listPopup(o,says,k);}}
   panel(lv,seen,all);
+  // A pop-up placed by hand (see listPopup) has no mark to go with. A corner's is given what it now says, where it now fits; one crash's
+  // stays while its crash matches the filters. Closed with the focus in it, it gives the focus to the map, as at a change of size (see shut).
+  // A model corner's pop-up closes when its corner leaves the window: the address names a corner only there.
+  const cp=map._popup,up=!saved&&cp&&cp._map;
+  if(up&&cp.again&&shown()==="crashes"&&(cp.options.corner||cp.options.of)){const k=cp.options.corner,says=k?cornerSays(k):keep(cp.options.of)?cp.html:"";
+    if(says){if(k)fitPop(cp,says);}else shut(cp);}
+  else if(up&&sel&&!inWin(sel))shut(cp);
+  address();
 }
 function panel(lv,rows,all=rows){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
@@ -698,11 +805,14 @@ function filters(){const end=` · background: ${map.hasLayer(osm)?"OpenStreetMap
   if($("mv").value)t.push("other party: "+$("mv").selectedOptions[0].text);if($("ws").value)t.push("wrong side: "+$("ws").selectedOptions[0].text);
   if(hi)t.push("pattern: "+hi);
   return t.join(" · ")+` · ${LEVEL[level()]} view, zoom ${map.getZoom()}`+end;}
-function toPrint(){if(saved)return;saved=[map.getCenter(),map.getZoom()];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML;
+function toPrint(){if(saved)return;const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
+  saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML;
   $("ptitleh").textContent=titled();
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
   if(refit())fitRanked();else if(refitOdd())fitOdd();else place(saved[0],saved[1]);draw();}
-function fromPrint(){if(!saved)return;inPrint=false;document.body.classList.remove("printing");map.invalidateSize({animate:false});place(saved[0],saved[1]);saved=null;draw();}
+function fromPrint(){if(!saved)return;const [c,z,[x,y,list],row,of]=saved;inPrint=false;document.body.classList.remove("printing");map.invalidateSize({animate:false});place(c,z);saved=null;want=row;draw();
+  const m=of&&layer.getLayers().find(m=>m.of===of),el=m&&m.getElement&&m.getElement();if(el)el.focus({preventScroll:true});
+  byId("panel").scrollTop=list;scrollTo(x,y);}
 $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print(),400);}); // time for the map to redraw at page size
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
 const lg=L_.control({position:"bottomright"});let legendLevel=-1;
@@ -767,24 +877,136 @@ const fitTo=(pts,o)=>{const snap=map.options.zoomSnap,was=sizing;map.options.zoo
   map.fitBounds(pts,{paddingTopLeft:[24,24],paddingBottomRight:clear(),animate:false,...o});map.options.zoomSnap=snap;sizing=was;};
 // ?view=risk opens the page on risky intersections, as for printing that view.
 const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitOdd=()=>fitTo(spots(UNUSUAL.c),{maxZoom:16}), // a city may have one such corner: no closer than the neighbourhood
-ASKED=new URLSearchParams(location.search).get("view");
+ASKED=ASK.get("view");
 // The recorded crashes open framed on the city's own crashes (those the Area filter starts with), each where the city view draws it,
 // and no closer than the city view. Before, the map opened at one zoom about the city's middle, and a larger city's crashes were mostly out of view.
 const CITYSPOTS=DATA.filter(r=>r.la).map(where),fitCity=()=>fitTo(CITYSPOTS,{maxZoom:14});
 const fitRisk=RANKED.length>0&&ASKED==="risk"; // printed: framed on the ranked corners
 // ?view=unusual opens the page on the corners with unusually many crashes, framed on them in the same way.
-const openOdd=UNUSUAL.c.length>0&&ASKED==="unusual",refitOdd=()=>openOdd&&!HASHED&&odd();
+const openOdd=UNUSUAL.c.length>0&&ASKED==="unusual",refitOdd=()=>openOdd&&!HASHED&&!CAME&&odd();
 // Framed on the ranked corners unless the address gave a framing (#lat,lon,zoom), as a configured print does.
-const refit=()=>fitRisk&&!HASHED&&risk();
+const refit=()=>fitRisk&&!HASHED&&!CAME&&risk();
 // Opened on a view of the model's corners: the header takes that view's form first, so the map is framed at its final size.
 if(fitRisk){$("view").value="risk";layer.remove();rkLayer.addTo(map);}
 if(openOdd){$("view").value="unusual";layer.remove();unLayer.addTo(map);}
+curView=shown();
+// The address's filters and pattern, where the page knows the value given. A year outside the records, a choice that a menu does
+// not offer, a pattern that no crash has: each is passed over, and the rest of the address is kept.
+for(const i of FILTERS){const v=ASK.get(i),e=$(i);if(v===null)continue;
+  if(BOXES.includes(i))e.checked=v==="1";else if(i[0]==="y"){if(wholeYear(v))e.value=v;}else if([...e.options].some(o=>o.value===v))e.value=v;}
+if(DATA.some(r=>r.pk&&r.pk===ASK.get("pattern")))hi=ASK.get("pattern");
+// The address's corner (corner=lat,lon), if the view shown has it (CAME): one of that view's circles, or among the recorded crashes
+// any corner of the model or intersection with a crash. OPEN: among the recorded crashes, the address says that the corner's pop-up
+// is open (open=1); without it the corner is the place the reader came to see, as "See this corner's crashes" leaves it (see seeAt).
+// With no place of its own in the address (#lat,lon,zoom), the map opens on the corner: with its surroundings where its pop-up is
+// to open, and otherwise close enough for the collision diagrams. A corner come to that the address's place leaves out of the window is let go (see unspot).
+const CK=(v=>v.length===2&&v.every(isFinite)?at(v[0],v[1]):"")((ASK.get("corner")||"").split(",").map(Number)),CLL=CK.split(",").map(Number),
+  CAME=!!CK&&(risk()?rkAt.has(CK):odd()?unAt.has(CK):rkAt.has(CK)||unAt.has(CK)||SITES.some(s=>at(s.lat,s.lon)===CK)),OPEN=CAME&&shown()==="crashes"&&ASK.get("open")==="1";
+if(CAME&&shown()==="crashes"&&!OPEN){spot=CK;if(!HASHED&&$("area").value==="la"&&crashesAt(CK).some(r=>!r.la))$("area").value="all";}
 head(DATA.filter(keep).length,level());
 // The key goes on the map before the map is framed, with the view's own contents: the framing leaves room for it (see clear).
 lg.addTo(map);map.on("zoomend",legend);map.on("resize",keyRoom);legend();keyRoom();
-// A framing given in the address (#lat,lon,zoom) is kept, in every view.
-if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
+// A framing given in the address (#lat,lon,zoom) is kept, in every view. But a corner whose pop-up the address has open is not
+// left out of the window (a narrower window than the address was written in): the map is put on it, as close as the address says.
+if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
 draw();
+
+// A box hung under a control of the header (the search's matches, the word on a copied link) is moved sideways, if need be, to stay on the screen.
+const onScreen=el=>{el.style.transform="";const r=el.getBoundingClientRect(),d=Math.max(8-r.left,Math.min(0,innerWidth-8-r.right));if(d)el.style.transform=`translateX(${d}px)`;};
+// "Copy link" puts the address, which says what is on the screen (see address), on the clipboard, and says so in words. Where the
+// browser will not (no permission, an old browser), the address is shown in a field, selected, to be copied by hand; Escape, or leaving the field, puts it away.
+let telling=0;
+const tell=(t,stay)=>{$("linked").textContent=t;clearTimeout(telling);if(t&&!stay)telling=setTimeout(()=>{$("linked").textContent="";},5000);onScreen($("lkb"));};
+const byHand=u=>{const f=$("linkf");f.hidden=false;f.value=u;tell("The browser did not copy the link. Copy it from this field.",true);f.focus();f.select();};
+$("link").addEventListener("click",()=>{address();const u=location.href;$("linkf").hidden=true;
+  try{navigator.clipboard.writeText(u).then(()=>tell("Link copied"),()=>byHand(u));}catch(e){byHand(u);}});
+$("linkf").addEventListener("keydown",e=>{if(e.key==="Escape")$("link").focus();});
+$("linkf").addEventListener("blur",()=>{$("linkf").hidden=true;tell("");});
+
+// Find a street or intersection, among what the map already holds: the names along its built-in streets (LABELS: every named street
+// it draws, with a crash or not, as the points its name is written at), the intersections with a cyclist crash (SITES) and the
+// model's corners (CIRCLES, RANKED, UNUSUAL). An intersection with neither a crash nor a circle is not among them; its streets are.
+// Names are compared without case, accents or punctuation, and with the common endings in one form (Street as St, Avenue as Ave).
+const SHORT={street:"st",avenue:"ave",av:"ave",road:"rd",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",place:"pl",highway:"hwy",parkway:"pkwy",expressway:"expy",terrace:"ter",circle:"cir",north:"n",south:"s",east:"e",west:"w",saint:"st",mount:"mt"};
+const sWords=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean).map(w=>SHORT[w]||w);
+const sHas=(name,asked)=>asked.every(a=>name.some(n=>n.startsWith(a))); // each word asked for begins a word of the name
+// The points one name is written at may be several streets of that name in different places: grouped where each point is within about a kilometre of another.
+const sGroups=pts=>{const gs=[];for(const p of pts){const near=gs.filter(g=>g.some(o=>Math.abs(o[0]-p[0])<.011&&Math.abs(o[1]-p[1])<.014));
+  if(!near.length)gs.push([p]);else{near[0].push(p);for(const g of near.slice(1)){near[0].push(...g);gs.splice(gs.indexOf(g),1);}}}return gs;};
+// The streets and the intersections to search, made when the search is first used. An intersection known in several ways (a crash's, a
+// circle of each view) is one entry, which remembers each: its site (si), its circle among the risky intersections (risk) and among the corners with unusually many crashes (unusual).
+let sAll=null;
+const sIndex=()=>{if(sAll)return sAll;const by=new Map(),streets=[],corners=[],seen=new Map(),circled=new Set(CIRCLES.c.map(c=>at(c[0],c[1])));
+  for(const [n,la,lo,ang] of LABELS){if(!by.has(n))by.set(n,[]);by.get(n).push([la,lo,ang]);}
+  for(const [n,pts] of by){const gs=sGroups(pts);for(const g of gs)streets.push({k:"s",n,w:sWords(n),pts:g,of:gs.length});}
+  const add=(n,la,lo,as,v)=>{if(!n)return;const w=String(n).split(" / ").map(sWords).filter(x=>x.length),key=w.map(x=>x.join(" ")).sort().join("|"),same=seen.get(key)||[];
+    let e=same.find(e=>e[as]===undefined&&Math.abs(e.la-la)<6e-4&&Math.abs(e.lo-lo)<8e-4);
+    if(!e){e={k:"x",n:String(n),la,lo,w};corners.push(e);seen.set(key,[...same,e]);}e[as]=v;};
+  for(const s of SITES)add(s.n,s.lat,s.lon,"si",s.i);
+  for(const [la,lo,,n] of CIRCLES.c)add(n,la,lo,"risk",at(la,lo));
+  for(const k of RANKED)if(!circled.has(at(k.lat,k.lon)))add(k.n,k.lat,k.lon,"risk",at(k.lat,k.lon)); // a ranked corner with no estimate has an outline for a circle
+  for(const k of UNUSUAL.c)add(k.n,k.lat,k.lon,"unusual",at(k.lat,k.lon));
+  const named=new Map();for(const e of corners)named.set(e.n,(named.get(e.n)||0)+1);for(const e of corners)e.of=named.get(e.n); // several intersections may have one name: a long street's, each with a ramp or a path of no name
+  return sAll={streets,corners};};
+// How far a street or an intersection is from the middle of the map and which way, to tell apart those of one name.
+const sAway=pts=>{const c=map.getCenter(),la=pts.reduce((t,p)=>t+p[0],0)/pts.length,lo=pts.reduce((t,p)=>t+p[1],0)/pts.length,
+  dy=(la-c.lat)*111,dx=(lo-c.lng)*111*Math.cos(c.lat*Math.PI/180),km=Math.hypot(dx,dy);
+  return km<.3?"at the middle of the map":`${km<10?km.toFixed(1):Math.round(km)} km ${["east","north-east","north","north-west","west","south-west","south","south-east"][Math.round(Math.atan2(dy,dx)/(Math.PI/4)+8)%8]} of the map's middle`;};
+// The matches for what was typed, the first SMOST of them, and a line to say with them. One name finds streets, then the intersections on
+// such a street. Two names joined by "and", "&", "/" or "at" find the intersections of two such streets; where the map knows of none, the streets.
+const SMOST=12;
+const sSearch=t=>{const {streets,corners}=sIndex(),ps=t.split(/\s+and\s+|[&\/@]|\s+at\s+/i).map(sWords).filter(w=>w.length);if(!ps.length)return {out:[],say:""};
+  const lead=x=>((x.k==="s"?x.w[0]:(x.w[0]||[])[0])||"").startsWith(ps[0][0])?0:1,order=xs=>xs.sort((a,b)=>lead(a)-lead(b)||a.n.localeCompare(b.n)); // a name that begins with what was typed comes first
+  let say="",out;
+  if(ps.length>1){out=order(corners.filter(e=>ps.length===2?e.w.some((a,i)=>sHas(a,ps[0])&&e.w.some((b,j)=>j!==i&&sHas(b,ps[1]))):ps.every(q=>e.w.some(a=>sHas(a,q)))));
+    if(!out.length){out=order(streets.filter(s=>ps.some(q=>sHas(s.w,q))));if(out.length)say="No intersection of these streets is among the map's. The streets themselves: ";}}
+  else out=[...order(streets.filter(s=>sHas(s.w,ps[0]))),...order(corners.filter(e=>e.w.some(a=>sHas(a,ps[0]))))];
+  const n=out.length;
+  say=!n?`No street or intersection on this map matches "${t}".`:say+(n>SMOST?`${SMOST} of ${n} shown: type more of the name for fewer.`:`${n} found.`);
+  return {out:out.slice(0,SMOST).map(x=>({...x,sub:(x.k==="x"?"intersection":"street")+(x.of>1?", "+sAway(x.k==="x"?[[x.la,x.lo]]:x.pts):"")})),say};};
+// A found street is framed, with its name written along it in the map's highlight colour: the map holds a street's name only at these points, not its line.
+// The names are thinned, at the framing's zoom, so that no two run into each other. They stay until another thing is found or the field is emptied.
+const sFound=L_.layerGroup().addTo(map);
+const goStreet=x=>{fitTo(x.pts.map(p=>[p[0],p[1]]),{maxZoom:17});const put=[],gap=7*x.n.length+32; // about the name's length on the screen, and a little air
+  for(const [la,lo,ang] of x.pts){const px=map.latLngToContainerPoint([la,lo]);if(put.some(o=>Math.hypot(o.x-px.x,o.y-px.y)<gap))continue;put.push(px);
+    L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl hl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(x.n)}</span>`})}).addTo(sFound);}
+  draw();};
+// A found intersection is put at the middle of the map, with its surroundings, and its pop-up is opened: among the recorded crashes its
+// crashes' (those that match the filters: see cornerSays), in a view of the model's corners its circle's. Where the view has nothing at that corner, the pop-up says so.
+// Chosen by keyboard, the pop-up takes the focus and Escape goes back to the search field, as from a row of a list (see hold).
+const goCorner=(x,keys)=>{const v=shown(),ll=[x.la,x.lo];let p;
+  if(v==="crashes"){const s=(x.si===undefined?null:SITE[x.si])||{lat:x.la,lon:x.lo},k=at(s.lat,s.lon);spot="";putAt([ll,16]);draw();
+    const says=cornerSays(k);if(says)p=listPopup(s,says,k);}
+  else{const c=(v==="risk"?rkAt:unAt).get(x[v]);putAt([c?c.getLatLng():ll,Math.max(16,map.getZoom())]);draw();
+    if(c){c.openPopup();p=c.getPopup();}else p=listPopup({lat:x.la,lon:x.lo},`<b>${esc(x.n)}</b><br>${v==="risk"?"The model shows no circle at this corner.":"Not one of the corners with unusually many crashes."}`);}
+  if(keys)hold(p,"find",true);};
+// The field is a combo box: typing lists the matches under it; the arrow keys go through them and Enter takes the one marked, or
+// the first; a click or a tap takes one. Escape puts the list away, and then empties the field. The list goes when the focus leaves.
+// The focus coming to the field does not bring the list back: it comes there without the reader, when a pop-up found here is closed
+// (see refocus), and the list would lie over the map. With what the field holds, an arrow key brings it back, or a click or a tap in the field.
+const sq=$("q"),sHits=$("hits"),sBox=$("fbox");let sGot=[],sPick=-1;
+const sList=()=>{sHits.innerHTML=sGot.map((x,i)=>`<li role="option" id="hit${i}" data-i="${i}" aria-selected="${i===sPick}">${esc(x.n)}<small>${esc(x.sub)}</small></li>`).join("");
+  if(sPick<0)sq.removeAttribute("aria-activedescendant");else{sq.setAttribute("aria-activedescendant","hit"+sPick);const li=sHits.querySelector('[aria-selected="true"]');if(li&&li.scrollIntoView)li.scrollIntoView({block:"nearest"});}};
+const sShut=()=>{sGot=[];sPick=-1;sList();sHits.hidden=true;$("fsay").textContent="";sBox.classList.remove("on");sq.setAttribute("aria-expanded","false");};
+const sOffer=()=>{const t=sq.value.trim().replace(/\s+(and|at)$/i,"");if(!t){sShut();sFound.clearLayers();return;}
+  const r=sSearch(t);sGot=r.out;sPick=-1;sList();sHits.hidden=!sGot.length;$("fsay").textContent=r.say;sBox.classList.add("on");sq.setAttribute("aria-expanded",String(sGot.length>0));onScreen(sBox);};
+const sChoose=(i,keys)=>{const x=sGot[i];if(!x)return;sq.value=x.n;sShut();sFound.clearLayers();map.closePopup();toMap();if(x.k==="s")goStreet(x);else goCorner(x,keys);if(!keys)sq.blur();};
+const sAgain=()=>{if(sq.value.trim()&&!sBox.classList.contains("on"))sOffer();};
+sq.addEventListener("input",sOffer);sq.addEventListener("click",sAgain);
+sq.addEventListener("keydown",e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp")sAgain();const n=sGot.length;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!n)return;e.preventDefault();sPick=e.key==="ArrowDown"?(sPick+1)%n:(sPick<=0?n:sPick)-1;sList();}
+  else if(e.key==="Enter"){if(n){e.preventDefault();sChoose(Math.max(0,sPick),true);}}
+  else if(e.key==="Escape"){if(sBox.classList.contains("on"))sShut();else{sq.value="";sFound.clearLayers();}}});
+sHits.addEventListener("mousedown",e=>e.preventDefault()); // the field keeps the focus while a match is taken with the pointer
+sHits.addEventListener("click",e=>{const li=e.target.closest?e.target.closest("li[data-i]"):null;if(li)sChoose(+li.dataset.i,false);});
+$("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contains(e.relatedTarget))sShut();});
+
+// The address's corner has its pop-up open (see CAME, OPEN): its circle's in a view of the model's corners; among the recorded
+// crashes, only where the address says so, what a pop-up there now says (see cornerSays). Where the address gave the map's
+// place, the pop-up is put where it fits (see listPopup), not the map moved to fit it: the page stays at its address.
+if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"",f=c&&HASHED?c.getPopup().getContent():"";
+  if(!c){if(says)listPopup(siteAt(CK)||{lat:CLL[0],lon:CLL[1]},says,CK);}
+  else if(HASHED)listPopup({lat:CLL[0],lon:CLL[1]},typeof f==="function"?f(c):f,CK);else c.openPopup();}
 
 // A term's meaning on hover or keyboard focus, as in walkbike-routes' reports, and on a tap or a click: a touch screen has no hover.
 // A filter's term has a button of its own beside the filter's label. Inside the label, a tap on the term changed the filter.
