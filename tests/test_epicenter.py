@@ -276,3 +276,183 @@ def test_the_profile_plan_pulls_the_state_tables_for_the_county_alone():
     assert pulled == names  # the same names the statewide profile reads
     # Every scope is filtered to the county; none is statewide.
     assert {where for _o, scoped in steps for where, _s, _q in scoped} == {"Alder"}
+
+
+class CountingPage(FakePage):
+    """An agreed page that serves every table it is asked for, and counts the agreements."""
+
+    def __init__(self):
+        super().__init__(agreed=True)
+        self.queried = []
+
+    def click(self, selector, **kwargs):
+        assert "shiny-modal" not in selector and "Agree" not in selector
+        self.calls.append(("click", selector))
+
+    def evaluate(self, script, *args):
+        self.calls.append(("evaluate", script))
+        return True if script == epicenter._AGREED else None
+
+
+def _serve_tables(monkeypatch, page):
+    """Answer each query with a one-row table for the county the page is set to."""
+
+    def query(page_, outcome, ids, ages, groups, county, years):
+        page.queried.append(county)
+        return {"columns": ["Select", *groups, "Count"], "rows": [["", 1, 12]], "filter": county}
+
+    monkeypatch.setattr(epicenter, "_query", query)
+
+
+def _profile_names():
+    return {n for n in epicenter.REPORT_TABLES if "_state_" in n}
+
+
+def test_several_counties_are_pulled_after_a_single_agreement(tmp_path, monkeypatch):
+    page = CountingPage()
+    _fake_playwright(monkeypatch, page, {})
+    _serve_tables(monkeypatch, page)
+    names = _profile_names()
+    pulls = [(c, tmp_path / epicenter.folder_name(c, True)) for c in ("Alder", "Birch Hill")]
+    manifests = epicenter.download_many(pulls, names=names, profile=True)
+    # One page, one wait for the agreement, then both counties.
+    assert [c for c in page.calls if c[0] == "goto"] == [("goto", epicenter.URL)]
+    assert page.calls.count(("evaluate", epicenter._AGREED)) == 1
+    assert (tmp_path / "birch_hill_profile").is_dir()
+    per_county = len(names)
+    assert page.queried == ["Alder"] * per_county + ["Birch Hill"] * per_county
+    for county, out in pulls:
+        assert manifests[county]["county_of_residence"] == county
+        assert {f"{n}.csv" for n in names} <= {p.name for p in out.iterdir()}
+        files = manifests[county]["files"].values()
+        assert {f["county_of_residence"] for f in files} == {county}
+        assert epicenter.complete(county, out, names=names, profile=True)
+
+
+def test_a_complete_county_is_skipped_and_the_rest_pulled(tmp_path, monkeypatch):
+    page = CountingPage()
+    _fake_playwright(monkeypatch, page, {})
+    _serve_tables(monkeypatch, page)
+    names = _profile_names()
+    alder, birch = tmp_path / "alder_profile", tmp_path / "birch_profile"
+    epicenter.download_many([("Alder", alder)], names=names, profile=True)
+    (birch).mkdir()
+    page.calls.clear()
+    pulled = epicenter.download_many(
+        [("Alder", alder), ("Birch", birch)], names=names, profile=True, skip_complete=True
+    )
+    assert list(pulled) == ["Birch"]
+    # A complete county with a table missing on disk is pulled again.
+    next(alder.glob("*.csv")).unlink()
+    assert not epicenter.complete("Alder", alder, names=names, profile=True)
+    # Nothing to do opens no browser at all.
+    page.calls.clear()
+    assert (
+        epicenter.download_many([("Birch", birch)], names=names, profile=True, skip_complete=True)
+        == {}
+    )
+    assert page.calls == []
+
+
+def test_another_countys_folder_is_refused_before_the_browser_opens(tmp_path, monkeypatch):
+    page = CountingPage()
+    _fake_playwright(monkeypatch, page, {})
+    _serve_tables(monkeypatch, page)
+    names = _profile_names()
+    epicenter.download_many([("Alder", tmp_path / "a")], names=names, profile=True)
+    page.calls.clear()
+    with pytest.raises(ValueError, match="another county"):
+        epicenter.download_many(
+            [("Birch", tmp_path / "b"), ("Cedar", tmp_path / "a")], names=names, profile=True
+        )
+    assert page.calls == []
+    with pytest.raises(ValueError, match="folder of its own"):
+        epicenter.download_many([("Birch", tmp_path / "c"), ("Cedar", tmp_path / "c")])
+
+
+def test_the_command_line_gives_each_county_its_own_folder(tmp_path, monkeypatch):
+    from bike_safety_ca.hospital.population import NAMES
+
+    seen = {}
+
+    def fake(pulls, **kwargs):
+        seen["pulls"], seen["kwargs"] = pulls, kwargs
+
+    monkeypatch.setattr(epicenter, "download_many", fake)
+    epicenter.main(["--county", "Alameda", "San Mateo", "--profile", "--into", str(tmp_path)])
+    assert seen["pulls"] == [
+        ("Alameda", tmp_path / "alameda_profile"),
+        ("San Mateo", tmp_path / "san_mateo_profile"),
+    ]
+    assert seen["kwargs"]["skip_complete"] is True
+    epicenter.main(["--county", "all", "--profile", "--into", str(tmp_path)])
+    assert [c for c, _ in seen["pulls"]] == list(NAMES)
+    epicenter.main(["--county", "Alameda", "--out", str(tmp_path / "x")])
+    assert seen["pulls"] == [("Alameda", tmp_path / "x")]
+    assert seen["kwargs"]["skip_complete"] is False
+    with pytest.raises(SystemExit):
+        epicenter.main(["--county", "Alameda", "San Mateo", "--out", str(tmp_path)])
+
+
+def test_a_changed_or_differently_scoped_table_is_not_complete(tmp_path, monkeypatch):
+    page = CountingPage()
+    _fake_playwright(monkeypatch, page, {})
+    _serve_tables(monkeypatch, page)
+    names = _profile_names()
+    out = tmp_path / "alder_profile"
+    epicenter.download_many([("Alder", out)], names=names, profile=True)
+    assert epicenter.complete("Alder", out, names=names, profile=True)
+    # A table recorded as pulled for other years does not count for this pull's.
+    import json
+
+    record = out / "epicenter_manifest.json"
+    saved = record.read_text()
+    manifest = json.loads(saved)
+    trend = next(n for n in manifest["files"] if "_trend_" in n)
+    manifest["files"][trend]["years"] = [2016, 2023]
+    record.write_text(json.dumps(manifest))
+    assert not epicenter.complete("Alder", out, names=names, profile=True)
+    record.write_text(saved)
+    # A file that no longer matches its manifest checksum (a refresh stopped
+    # between the two writes) is not complete.
+    path = next(out.glob("*.csv"))
+    path.write_text(path.read_text() + "2025,99\n")
+    assert not epicenter.complete("Alder", out, names=names, profile=True)
+    pulled = epicenter.download_many(
+        [("Alder", out)], names=names, profile=True, skip_complete=True
+    )
+    assert list(pulled) == ["Alder"]
+    assert epicenter.complete("Alder", out, names=names, profile=True)
+
+
+def test_one_folder_under_two_spellings_is_refused_before_the_browser_opens(tmp_path, monkeypatch):
+    page = CountingPage()
+    _fake_playwright(monkeypatch, page, {})
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "alias").symlink_to(real)
+    with pytest.raises(ValueError, match="folder of its own"):
+        epicenter.download_many([("Alder", real), ("Birch", tmp_path / "alias")])
+    with pytest.raises(ValueError, match="folder of its own"):
+        epicenter.download_many([("Alder", real), ("Birch", tmp_path / "x" / ".." / "real")])
+    assert page.calls == []
+    assert not list(real.iterdir())
+
+
+def test_the_command_line_refuses_a_county_named_twice_or_all_with_others(tmp_path, monkeypatch):
+    monkeypatch.setattr(epicenter, "download_many", lambda *a, **k: pytest.fail("pulled"))
+    for counties in (["Alameda", "Alameda"], ["Alameda", "all"], ["all", "all"]):
+        with pytest.raises(SystemExit):
+            epicenter.main(["--county", *counties, "--into", str(tmp_path)])
+        # The same counties over two --county options.
+        with pytest.raises(SystemExit):
+            epicenter.main(
+                ["--county", counties[0], "--county", counties[1], "--into", str(tmp_path)]
+            )
+
+
+def test_counties_over_several_county_options_are_all_pulled(tmp_path, monkeypatch):
+    seen: dict = {}
+    monkeypatch.setattr(epicenter, "download_many", lambda pulls, **k: seen.update(pulls=pulls))
+    epicenter.main(["--county", "Alameda", "--county", "San Mateo", "--into", str(tmp_path)])
+    assert [c for c, _ in seen["pulls"]] == ["Alameda", "San Mateo"]

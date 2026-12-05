@@ -804,6 +804,20 @@ uv run python -m bike_safety_ca.hospital.profile --county "Santa Clara" \
     --residents data/raw/census/pep --out output/hospital --pdf
 ```
 
+Several counties can be pulled after a single "I Agree". Name them after
+`--county` (or give `all` for every county) and use `--into` instead of
+`--out`: each county goes into a folder of its own inside it, named like
+`santa_clara_profile`. A profile pull takes about ten minutes a county, so all
+58 take most of a day; leave the window alone throughout. If the run stops,
+start the same command again: counties whose folder already holds every table
+are skipped.
+
+```bash
+EPICENTER_CHROMIUM=/usr/bin/google-chrome uv run --with playwright \
+    python -m bike_safety_ca.hospital.epicenter --county Alameda "San Mateo" \
+    --profile --into data/raw/epicenter
+```
+
 A hidden count is never worked out from totals or other cells. It enters
 every calculation as "a whole number from 1 to 10", and the result is given
 as a range. The one exception is a total stated as exact, such as the yearly
