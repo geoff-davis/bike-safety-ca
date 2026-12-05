@@ -1265,6 +1265,26 @@ def test_years_that_the_fields_would_not_pass_say_why(
     assert '<label>To year <input type="number" id="y1"></label>' in TEMPLATE
 
 
+def test_the_age_and_year_filters_say_what_the_records_leave_out() -> None:
+    # Unknown ages and the partial latest year were explained in the guide only, not
+    # where the filters are.
+    rows = [
+        _crash(y=2023, ym="Nov 2023"),
+        _crash(y=2024, ym="Feb 2024", child=True, adult=False),
+        _crash(y=2024, ym="Mar 2024", adult=False),  # no age recorded
+        _crash(y=2024, ym="Jan 2024", adult=False),
+    ]
+    age, years = _node(_page_script(rows), "console.log(JSON.stringify([TIPS.age,TIPS.years]));")
+    assert age.startswith("A crash whose report gives no age for the cyclist counts under all")
+    assert age.endswith(" 2 of the 4 crashes on this map have no age recorded.")
+    # The latest month on record, by date and not by the order of the rows or the text.
+    assert years.startswith("The crashes on record run to Mar 2024. The latest year is partial")
+    # Beside the fields they explain, outside their labels.
+    bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
+    assert re.search(r'id="who">.*?</select></label><button[^>]*data-term="age"', bar)
+    assert '<input type="number" id="y1"></label><button type="button" class="def"' in bar
+
+
 def test_reset_filters_puts_every_filter_back() -> None:
     rows = [*YEARS, _crash(pk="other")]
     found = _node(
@@ -1491,16 +1511,18 @@ def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> No
         r'<(\w+) type="button" class="def" data-term="(\w+)" aria-label="([^"]+)">', bar
     )
     assert [(tag, term) for tag, term, _ in terms] == [
+        ("button", "age"),
+        ("button", "years"),
         ("button", "commute"),
         ("button", "other"),
         ("button", "wrong"),
         ("button", "dark"),
     ]
-    assert bar.count("data-term") == 4
+    assert bar.count("data-term") == 6
     # The filter is still named by its words, and the button by the term it explains.
     assert '<label><input type="checkbox" id="com"> school commute hours only</label>' in bar
     assert '<label for="mv">Other party</label>' in bar and '<select id="mv">' in bar
-    assert terms[0][2] == "What school commute hours means"
+    assert terms[2][2] == "What school commute hours means"
     # A tap or a click shows the meaning, as hover and focus do: a touch screen has no hover.
     script = TEMPLATE[TEMPLATE.rindex("(function(){var t=document.getElementById") :]
     assert 'document.addEventListener("click",function(e){var el=e.target.closest' in script

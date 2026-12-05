@@ -45,7 +45,7 @@ The crash map is the record: what police wrote down, crash by crash. It shows th
 
     Zoomed in, each crash is drawn with a line for each party, up to where they met: red for the cyclist, blue for a car or truck. In the picture, five of the six crashes look the same. A cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, five times, is something to show an engineer.
 
-2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known.
+2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means, and the one beside **To year** gives the month the records run to: the latest year is partial.
 3. Change **Show** from **recorded crashes** to **risky intersections** to see how the crash model rates the corners nearby.
 
     ![The crash map's controls, with the Show menu boxed](../images/how-to/show-controls.png)

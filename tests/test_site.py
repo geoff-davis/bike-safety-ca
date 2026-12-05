@@ -1964,19 +1964,33 @@ def test_studies_with_the_same_sources_have_no_list_of_their_own(tmp_path: Path)
 def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
-    # A guide with two of the three sections the city page points to.
+    # A guide with the sections the city page points to.
     # Headings as Markdown allows them: emphasis inside, closing hashes, underlined.
     (tmp_path / "how-to.md").write_text(
         "# Using the site\n\n## Check a street _or_ intersection ##\n\nZoom in.\n\n"
         "Find bicycle injury figures\n---\n\nOpen the county.\n\n"
+        "## Find intersections to investigate\n\nOpen the list.\n\n"
         "## Look at routes to a school\n\nPick a school.\n"
     )
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     guide = (out / "how-to" / "index.html").read_text()
-    for section in ("check-a-street-or-intersection", "find-bicycle-injury-figures"):
+    for section in (
+        "check-a-street-or-intersection",
+        "find-bicycle-injury-figures",
+        "find-intersections-to-investigate",
+    ):
         assert f'href="../how-to/index.html#{section}"' in city
         assert f'id="{section}"' in guide  # the link lands on the heading
+    # Each in its own section of the page.
+    risky = city[city.index('id="model"') : city.index('id="routes"')]
+    assert 'href="../how-to/index.html#find-intersections-to-investigate"' in risky
+    # The crash map's bar opens the guide at its walkthrough of the map.
+    crash_map = (out / "exampleton" / "crash-map.html").read_text()
+    assert (
+        '<nav class="site"><a href="../how-to/index.html#check-a-street-or-intersection">'
+        "How to use</a>" in crash_map
+    )
     # The school walkthrough only beside a study of schools: not one of stations, nor
     # one whose destinations are not given.
     assert "#look-at-routes-to-a-school" not in city
@@ -1987,10 +2001,12 @@ def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         page = (out / "exampleton" / "index.html").read_text()
         assert ('href="../how-to/index.html#look-at-routes-to-a-school"' in page) is linked
-    # A section the guide lacks is not linked.
+    # A section the guide lacks is not linked; the crash map's bar opens the guide's top.
     (tmp_path / "how-to.md").write_text("# Using the site\n\n## Something else\n")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()
+    crash_map = (out / "exampleton" / "crash-map.html").read_text()
+    assert '<nav class="site"><a href="../how-to/index.html">How to use</a>' in crash_map
     # With no guide, no link.
     (tmp_path / "how-to.md").unlink()
     site.build(site.load(config, tmp_path), out, thumbnails=False)
