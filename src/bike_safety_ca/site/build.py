@@ -890,7 +890,7 @@ def city_page(
                 "../",
             )
             + f'<ol class="corners">{preview}</ol>'
-            "<details><summary>Why these intersections?</summary>"
+            f"<details><summary>The top {len(top)}, and why</summary>"
             "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
             f"<th>What the model saw</th></tr>{rows}</table></div></details>"
             '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a>'
@@ -1043,18 +1043,15 @@ def _pdf_label(published: str, city: City) -> str:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)
     risk = ", risky intersections" if framing and framing.view == "risk" else ""
-    if name == "city":
-        return f"Opening view (map{risk})" if risk else "Crash map"
-    if CORNER.fullmatch(f"{name}.pdf"):
-        # A saved framing, not the current rank: named by place.
-        return (
-            f"{framing.at} (map{risk})"
-            if framing and framing.at
-            else (f"Corner view {name.removeprefix('corner-')} (map{risk})")
-        )
+    # A framing at a corner is named by its place, whatever its file is called.
     if framing and framing.at:
-        return f"{framing.at} (map{risk})"
-    return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
+        return f"Map of {framing.at}{risk}"
+    if name == "city":
+        return f"Map of the opening view{risk}" if risk else "Crash map"
+    if CORNER.fullmatch(f"{name}.pdf"):
+        # A saved framing, not the current rank.
+        return f"Map of corner view {name.removeprefix('corner-')}{risk}"
+    return f"Map: {re.sub(r'[-_]+', ' ', name).lower()}{risk}"
 
 
 def _door(city: City, section: str) -> str:
@@ -2010,7 +2007,8 @@ def _route_links(study: dict[str, Any], slug: str) -> str:
         return f'<p><a href="routes-{slug}/map.html">Open the routes map</a></p>'
     noun = _noun(study)
     items = "".join(
-        f'<li><a href="routes-{slug}/{page}">{e(name)}</a></li>' for name, _, page in maps
+        f'<li><a href="routes-{slug}/{page}">{e(name)}</a></li>'
+        for name, _, page in sorted(maps, key=lambda m: m[0].casefold())
     )
     return (
         f'<p><a href="routes-{slug}/map.html">Routes to all {noun}</a></p>'

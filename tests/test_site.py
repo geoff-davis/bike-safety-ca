@@ -168,7 +168,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # The top corner leads the model section, not the summary; full reasons are folded.
     assert "Highest predicted risk" not in city
     assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in city
-    assert "<summary>Why these intersections?</summary>" in city
+    # The table holds every top corner, more than the list above it, and says so.
+    assert re.search(r"<summary>The top \d+, and why</summary>", city)
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
     # The short hospital section comes first, then the crash map.
@@ -193,10 +194,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
     # Named by place, not rank, and with its size, under a heading of its own.
     assert re.search(
-        r'>Elm Street / Oak Avenue \(map\)</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
+        r'>Map of Elm Street / Oak Avenue</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
     )
     assert '<h2 id="prints">Printable maps and lists</h2>' in city and "<details class" not in city
-    assert "Old town (map)" in city and "Night (map, risky intersections)" in city
+    assert "Map: old town" in city and "Map: night, risky intersections" in city
     plain = (out / "plainville" / "index.html").read_text()
     # A city with no route study has no routes section, button or clause in its lead.
     assert "Not yet mapped" not in plain and 'id="routes"' not in plain
@@ -864,6 +865,19 @@ def test_a_study_of_one_destination_links_only_its_map() -> None:
     assert site.destination_maps(study) == []
 
 
+def test_a_study_s_destinations_are_listed_by_name() -> None:
+    """The export lists its destinations in its own order (by id, by kind, or as the
+    study found them); a reader looks a school up by name."""
+    names = ["Pine High", "almond Elementary", "Oak Middle"]
+    study = {
+        **ROUTES,
+        "destinations": [{"id": f"d{i}", "name": n, "kind": "school"} for i, n in enumerate(names)],
+        "files": {"map": "map.html", "destinations": {f"d{i}": f"d{i}.html" for i in range(3)}},
+    }
+    links = site._route_links(study, "schools")
+    assert links.index("almond Elementary") < links.index("Oak Middle") < links.index("Pine High")
+
+
 def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path) -> None:
     gh = "https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods"
     routes = {
@@ -1005,7 +1019,7 @@ def test_a_config_without_framings_publishes_none_of_the_leftovers(
 
 @pytest.mark.parametrize(
     ("view", "label"),
-    [("crashes", "Crash map"), ("risk", "Opening view (map, risky intersections)")],
+    [("crashes", "Crash map"), ("risk", "Map of the opening view, risky intersections")],
 )
 def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, label: str) -> None:
     config = _outputs(tmp_path)
@@ -1013,6 +1027,29 @@ def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, lab
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert f">{label}</a>" in (out / "exampleton" / "index.html").read_text()
+
+
+@pytest.mark.parametrize(
+    ("view", "label"),
+    [
+        ("crashes", "Map of Elm Street / Oak Avenue"),
+        ("risk", "Map of Elm Street / Oak Avenue, risky intersections"),
+    ],
+)
+def test_a_framing_at_a_corner_is_named_by_its_place_whatever_its_file(
+    tmp_path: Path, view: str, label: str
+) -> None:
+    """The file called ``city`` is usually the opening view, but a config can set it
+    at a corner: the label follows the framing, not the file's name."""
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text(
+        f"prints:\n  - {{name: city, view: {view}, at: Elm Street / Oak Avenue, zoom: 18}}\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "exampleton" / "index.html").read_text()
+    assert f">{label}</a>" in page
+    assert ">Crash map</a> <span" not in page and "(map" not in page
 
 
 def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:

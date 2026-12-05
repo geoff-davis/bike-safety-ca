@@ -58,7 +58,7 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     assert top["rank"].tolist() == [1, 2, 3]  # rank 2 is outside, but on the line
     notes = [ranking.why(row) for _, row in top.iterrows()]
     assert notes[1].endswith(" On the city line with Westfield.")
-    assert notes[2].endswith(" On the city limit.")  # no city across the line
+    assert notes[2].endswith(" On the city line.")  # no city across the line
     assert "city line" not in notes[0]
 
 

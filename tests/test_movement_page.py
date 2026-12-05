@@ -2895,3 +2895,21 @@ def test_a_party_whose_path_has_no_length_does_not_stop_the_map_being_drawn() ->
         "arrow(DATA[0].p[0],[[0,0],[5,5]],0,0).includes('<path')]));",
     )
     assert found == ["", True]
+
+
+def test_the_phone_sized_controls_stay_off_paper() -> None:
+    """The phone rules give each control and list row a 44 px target. A map printed in
+    a window under 760 px wide (as the report's PDFs are) matched them too, and spread
+    the lists over twice the pages; they belong to screens only."""
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    style = template[: template.index("</style>")]
+    opening = "@media screen and (max-width:760px){"
+    start = style.index(opening) + len(opening)
+    depth, end = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(style[end], 0)
+        end += 1
+    phones = style[start:end]
+    elsewhere = style[: start - len(opening)] + style[end:]
+    assert "min-height:44px" in phones and "height:44px" in phones
+    assert "44px" not in elsewhere
