@@ -44,8 +44,12 @@ COLUMNS = [
     "shared_with",
     "score",
     "expected_bike_crashes",
+    "background_bike_crashes",
+    "chance_above_background",
     "observed_bike_crashes",
     "car_crashes",
+    "unusual",
+    "unusual_very_likely",
     "method",
     "spread_power",
     "fallback_reason",
@@ -128,6 +132,10 @@ def rank(
     (``first_year`` to ``last_year``, the same in every row), not a rate per
     year or a forecast.  It is empty when the hand-built blend was used, whose
     score only orders intersections.
+    ``background_bike_crashes`` is the model's figure before the corner's own bike
+    crashes are used: what its streets' bike record and its car crashes give, over the
+    same years.  ``chance_above_background`` is the chance that the corner's own rate is
+    above that (``crash_history.chance_above``).  Both are empty for the blend.
     ``in_city`` is empty without a city limit.  ``on_city_line`` marks a corner within
     ``LINE_M`` of the limit, inside or out, and ``shared_with`` names the other cities
     within ``LINE_M`` of it, from the Census ``places`` outlines (empty without them).
@@ -184,6 +192,12 @@ def rank(
             "shared_with": shared,
             "score": ranked["score"],
             "expected_bike_crashes": fit["sites"].eb if fit is not None else float("nan"),
+            "background_bike_crashes": (
+                fit["sites"].predicted if fit is not None else float("nan")
+            ),
+            "chance_above_background": (
+                crash_history.chance_above(fit["sites"]) if fit is not None else float("nan")
+            ),
             "observed_bike_crashes": bike,
             "car_crashes": car,
             "method": ranked["method"],
@@ -198,8 +212,16 @@ def rank(
     )
     # Sort first, round after: rounding must not reorder close scores.
     table = table.sort_values("score", ascending=False, kind="stable")
-    table = table.round({"score": 4, "expected_bike_crashes": 4})
+    table = table.round(
+        {
+            "score": 4,
+            "expected_bike_crashes": 4,
+            "background_bike_crashes": 4,
+            "chance_above_background": 4,
+        }
+    )
     table.insert(0, "rank", range(1, len(table) + 1))
+    table["unusual"], table["unusual_very_likely"] = flags(table)
     summary = {
         "method": ranked["method"],
         "reason": ranked["reason"],
@@ -214,6 +236,30 @@ def rank(
         crs=CRS_WGS84,
     )
     return ranking, summary
+
+
+def flags(table: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """Whether each corner is one the city page and crash map list as having unusually
+    many crashes, and whether it is very likely above its background.
+
+    ``crash_history.unusual``'s rule, read from the rounded chance the file records, so
+    a reader of the file gets the same corners as ``report.ranking.unusual``.  With a
+    city limit, only the city's corners and those on its line can be listed.  Both are
+    empty (``NA``) for the blend, which has no background.
+    """
+    chance = pd.to_numeric(table.chance_above_background, errors="coerce")
+    seen = pd.to_numeric(table.observed_bike_crashes, errors="coerce")
+    listed = crash_history.unusual(seen, chance)
+    if table.in_city.notna().any():
+        listed &= table.in_city.fillna(False).astype(bool) | table.on_city_line.fillna(
+            False
+        ).astype(bool)
+    listed = listed.astype("boolean")
+    sure = (listed & chance.ge(crash_history.VERY_LIKELY)).astype("boolean")
+    if chance.isna().all():
+        empty = pd.Series(pd.NA, index=table.index, dtype="boolean")
+        return empty, empty.copy()
+    return listed, sure
 
 
 def describe(summary: dict[str, Any]) -> str:
