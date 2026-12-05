@@ -8,11 +8,11 @@ format: ## fix and format the given files: make format FILES="src/a.py tests/tes
 	uv run --locked ruff check --fix $(FILES)
 	uv run --locked ruff format $(FILES)
 format-all: ## maintenance: fix and format the whole tree (commit it on its own)
-	uv run --locked ruff check --fix src tests notebooks
-	uv run --locked ruff format src tests notebooks
+	uv run --locked ruff check --fix src tests notebooks scripts
+	uv run --locked ruff format src tests notebooks scripts
 lint: ## lint, check formatting and check the notebook
-	uv run --locked ruff check src tests notebooks
-	uv run --locked ruff format --check src tests notebooks
+	uv run --locked ruff check src tests notebooks scripts
+	uv run --locked ruff format --check src tests notebooks scripts
 	uv run --locked marimo check --strict notebooks/walkthrough.py
 typecheck: ## run mypy
 	uv run --locked mypy

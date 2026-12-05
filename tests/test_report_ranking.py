@@ -58,7 +58,7 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     assert top["rank"].tolist() == [1, 2, 3]  # rank 2 is outside, but on the line
     notes = [ranking.why(row) for _, row in top.iterrows()]
     assert notes[1].endswith(" On the city line with Westfield.")
-    assert notes[2].endswith(" On the city limit.")  # no city across the line
+    assert notes[2].endswith(" On the city line.")  # no city across the line
     assert "city line" not in notes[0]
 
 
@@ -133,6 +133,26 @@ def test_the_map_carries_the_corners_and_a_switch_only_when_given() -> None:
         assert "/*REPO*/" not in page and "/*MODEL_DOC*/" not in page
 
 
+def test_a_corner_of_streets_without_names_is_unnamed_wherever_it_is_listed(
+    tmp_path: Path,
+) -> None:
+    # A ranking's corner of streets with no name on the map has no streets; read back
+    # from the file that is a missing value, which as text would be "nan".
+    path = _ranking(tmp_path / "r.csv")
+    names: list[str | None] = [None, "Far Road / Main Street", "Ash Lane", None]
+    pd.read_csv(path).assign(streets=pd.Series(names, dtype=object)).to_csv(path, index=False)
+    top = ranking.top(path, 3)
+    assert [k["n"] for k in ranking.markers(top)] == ["unnamed", "Ash Lane", "unnamed"]
+    assert [row[3] for row in ranking.circles(path, (2015, 2024))["c"]] == ["unnamed", "unnamed"]
+    (written,) = ranking.write(top, "Example", (2015, 2024), tmp_path / "out", pdf=False)
+    text = written.read_text()
+    assert "| 1 | 1 | unnamed |" in text and "| 3 | 4 | unnamed |" in text
+    assert "nan" not in text.split("| Rank |")[1].split("Recorded")[0]
+    # Text is kept as it is; an empty name is no name.
+    assert ranking.named("Elm Street / Oak Avenue") == "Elm Street / Oak Avenue"
+    assert ranking.named("  ") == "unnamed" and ranking.named(float("nan")) == "unnamed"
+
+
 def test_risk_circles_are_the_citys_corners_expecting_half_a_crash_or_more(tmp_path: Path) -> None:
     path = _ranking(tmp_path / "r.csv")
     found = ranking.circles(path, (2015, 2024))
@@ -172,7 +192,9 @@ def test_the_risk_key_names_the_period_and_does_not_promise_a_forecast() -> None
     # A rate per 10 years, said to be one, with how the order was tested.
     assert "Expected bike crashes ${esc(PER)}" in template
     assert "about ${e.toFixed(1)} bike crashes ${esc(PER)}" in template
-    assert "a rate for comparing corners, not a forecast" in template
+    # (Said once now, at the head of the list, where it starts a sentence: it used to be
+    # in the key as well, after a colon.)
+    assert "A rate for comparing corners, not a forecast" in template
     assert "Tested on later years" in template
 
 
@@ -197,3 +219,64 @@ def test_a_ranking_without_its_years_is_not_dated_by_the_crash_table(tmp_path: P
     assert ranking.ranked_years(path, (2015, 2024)) == (2020, 2024)
     # No ranking: the crash table's years date the map.
     assert ranking.ranked_years(None, (2015, 2024)) == (2015, 2024)
+
+
+def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
+    tmp_path: Path,
+) -> None:
+    path = _ranking(tmp_path / "r.csv")
+    # A ranking with no background (the blend, or one written before the column): no list.
+    assert ranking.unusual(path) is None
+    table = pd.read_csv(path)
+    table.assign(background_bike_crashes=None, chance_above_background=None).to_csv(
+        path, index=False
+    )
+    assert ranking.unusual(path) is None
+
+    table = pd.concat([table, table.tail(1).assign(rank=5, streets="D / E")], ignore_index=True)
+    table["observed_bike_crashes"] = [6, 5, 2, 1, 3]
+    table["expected_bike_crashes"] = [4.25, 3.0, 0.6, 1.0, 1.4]
+    table["background_bike_crashes"] = [3.6, 1.0, 0.04, 0.1, 0.5]
+    table["chance_above_background"] = [0.91, 0.99, 0.97, 0.99, 0.85]
+    table.to_csv(path, index=False)
+    found = ranking.unusual(path)
+    assert found is not None
+    # Rank 2 is outside the city, rank 4 has one crash on record, rank 5 is not sure
+    # enough.  Of the two left, the first has 0.65 extra crashes and the other 0.56.
+    assert found["rank"].tolist() == [1, 3] and found.place.tolist() == [1, 2]
+    assert ranking.stands_out(found.iloc[0]) == (
+        "6 bike crashes recorded, where a corner like it would usually have about 3.6. "
+        "Likely more than chance."
+    )
+    assert ranking.stands_out(found.iloc[1]) == (
+        "2 bike crashes recorded, where a corner like it would usually have under 0.1. "
+        "Very likely more than chance."
+    )
+    # As the crash map draws them: in the list's order, numbered, with the extra crashes
+    # (the circle's size), how sure (its colour) and the page's words.  This ranking
+    # does not record its intersections, so the map cannot say what their crashes share.
+    drawn = ranking.standouts(path, (2019, 2024))
+    assert drawn["y"] == "2019–2024"
+    assert [(k["c"], k["n"], k["x"], k["v"], k["si"]) for k in drawn["c"]] == [
+        (1, "Elm Street / Oak Avenue", 0.65, False, None),
+        (2, "Ash Lane", 0.56, True, None),
+    ]
+    assert (drawn["c"][0]["lat"], drawn["c"][0]["lon"]) == (34.05, -118.05)
+    assert drawn["c"][1]["w"] == ranking.stands_out(found.iloc[1])
+    table.assign(intersection=[11, 12, 13, 14, 15]).to_csv(path, index=False)
+    assert [k["si"] for k in ranking.standouts(path, None)["c"]] == [11, 13]
+    assert ranking.standouts(path, None)["y"] == "the years used"
+    # A corner of streets without names has none in the ranking: it is "unnamed" on the
+    # map, as an intersection without a name is in the map's other lists, not "nan".
+    table.assign(streets=None).to_csv(path, index=False)
+    assert [k["n"] for k in ranking.standouts(path, None)["c"]] == ["unnamed", "unnamed"]
+    # None stands out: an empty list, which is not the same as no background.
+    table.assign(chance_above_background=0.5).to_csv(path, index=False)
+    empty = ranking.unusual(path)
+    assert empty is not None and empty.empty
+    assert ranking.standouts(path, (2019, 2024)) == {"y": "2019–2024", "c": []}
+    # No background at all: the map has no such corners either.
+    table.drop(columns=["background_bike_crashes", "chance_above_background"]).to_csv(
+        path, index=False
+    )
+    assert ranking.standouts(path, None)["c"] == []

@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import json
+import os
+import random
 import re
+import shutil
+import subprocess
+import types
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
 
-from bike_safety_ca.hospital import pdf
+from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.site import build as site
 
 CONFIG = """
@@ -60,7 +67,7 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
                 (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
             (folder / "crash_movement_map.html").write_text("<html><body>map</body></html>")
-            for name in ("city", "predicted_risk", "corner-1", "corner-12"):
+            for name in ("city", "predicted_risk", "unusual_corners", "corner-1", "corner-12"):
                 (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
             (folder / "top_corners.html").write_text("not for the site")
         (folder / "model.log").write_text("not for the site")
@@ -148,6 +155,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/crash-map.html",
         "plainville/plainville-city.pdf",
         "plainville/plainville-predicted-risk.pdf",
+        "plainville/plainville-unusual-corners.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
@@ -160,7 +168,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # The top corner leads the model section, not the summary; full reasons are folded.
     assert "Highest predicted risk" not in city
     assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in city
-    assert "<summary>Why these intersections?</summary>" in city
+    # The table holds every top corner, more than the list above it, and says so.
+    assert re.search(r"<summary>The top \d+, and why</summary>", city)
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
     # The short hospital section comes first, then the crash map.
@@ -169,25 +178,45 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
     credits = (out / "credits" / "index.html").read_text()
-    assert "Exampleton: Exampleton schools</h2><ul><li>Exampleton Public Works" in credits
+    assert (
+        "<summary>Exampleton: Exampleton schools (1 source)</summary><ul>"
+        "<li>Exampleton Public Works, sidewalks</li>" in credits
+    )
+    # The site's own sources link to where they are published.
+    assert '<a href="https://data.ca.gov/dataset/ccrs">CCRS</a>' in credits
     assert site.CRASH_CREDIT in city
     # Links to the page's sections, each to a heading that is there.
-    for section in ("crashes", "routes", "hospital"):
+    for section in ("crashes", "routes", "hospital", "prints"):
         assert f'href="#{section}"' in city and f'id="{section}"' in city
+    # What "draft" means is said once, where the studies start.
+    assert city.count("A study marked <span class='draft'>draft</span> is not final") == 1
     # The config's framings, in its order, labelled from it.
     assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
-    assert ">Elm Street / Oak Avenue (map)</a> (PDF)" in city  # named by place, not rank
-    assert "Old town (map)" in city and "Night (map, risky intersections)" in city
+    # Named by place, not rank, and with its size, under a heading of its own.
+    assert re.search(
+        r'>Map of Elm Street / Oak Avenue</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
+    )
+    assert '<h2 id="prints">Printable maps and lists</h2>' in city and "<details class" not in city
+    assert "Map: old town" in city and "Map: night, risky intersections" in city
     plain = (out / "plainville" / "index.html").read_text()
-    assert "Not yet mapped for this city." in plain and "Where risk is highest" not in plain
+    # A city with no route study has no routes section, button or clause in its lead.
+    assert "Not yet mapped" not in plain and 'id="routes"' not in plain
+    assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
+    assert "walk and bike to school and around town.</p>" in city
+    assert "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
+    assert (
+        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a>'
+        ' <span class="sub">PDF, '
+    ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # Badges open the matching part of the city's page, and say what it is on hover.
+    # The crash map's badge opens the map itself; the others open the matching part of
+    # the city's page, which has several maps or a list. Each says what it is on hover.
     assert (
         '<a class="badge" href="exampleton/index.html#routes" title="Likely walking and'
         ' cycling routes to schools and other places, and where they meet traffic">'
@@ -198,7 +227,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "risky intersections</a>"
     ) in home
     assert (
-        '<a class="badge" href="exampleton/index.html#crashes" title="Every police-recorded'
+        '<a class="badge" href="exampleton/crash-map.html" title="Every police-recorded'
         ' cyclist crash in Exampleton, 2020–2021, on a map you can filter">'
     ) in home
     assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
@@ -226,10 +255,17 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # Breadcrumbs: Home, then where the page sits, the last step unlinked.
     assert f'<nav class="crumbs" aria-label="Breadcrumb"><b>{_home("")}</b></nav>' in home
     assert f'<a href="../index.html">{_home("../")}</a> › <b>Exampleton</b>' in city
+    # The hospital figures have one name, on the home page's link and in the bar.
     assert (
-        f'<a href="../../index.html">{_home("../../")}</a> › <b>Example County injuries</b>'
-        in county
+        f'<a href="../../index.html">{_home("../../")}</a>'
+        " › <b>Bike injuries treated in hospital, Example County</b>" in county
     )
+    assert (
+        '<a href="index.html">Bike injuries treated in hospital, California</a>'
+        " › <b>California profile</b>"
+        in (out / "state" / "hospital_profile_california.html").read_text()
+    )
+    assert "<b>Bike injuries treated in hospital, California</b></nav>" in state
     # The crash map gets the bar at the top of its page, off printouts, the map kept.
     crash = (out / "exampleton" / "crash-map.html").read_text()
     assert crash.startswith('<html><body><div id="site-bar"><style>#site-bar{')
@@ -239,9 +275,23 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         " › <b>Crash map</b>" in crash
     )
     assert "@media print{#site-bar{display:none}}" in crash and "Source code</a>" in crash
+    # Every page marks a link that leaves the site, its own stylesheet or not.
+    assert site.away("").strip() in (out / "style.css").read_text()
+    assert site.away("#site-bar") in crash and site.away("") in county
+    # The site's own address is matched from the start, not anywhere in the link.
+    rule = site.away("")
+    assert "*=" not in rule
+    for start in (
+        "https://bikesafetyca.org",
+        "https://www.bikesafetyca.org",
+        "http://bikesafetyca.org",
+    ):
+        assert f':not([href="{start}"])' in rule
+        assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
     assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
-    assert "report.pdf" in county and "Example County injuries" in county and pdf.CREDIT in county
+    assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
+    assert pdf.CREDIT in county
 
 
 def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) -> None:
@@ -283,9 +333,9 @@ def test_each_page_names_its_address_under_the_site_s_own(tmp_path: Path) -> Non
         .read_text()
         .startswith("<html>" + link("exampleton/routes-exampleton-schools/map"))
     )
-    # A hospital report page, which also leaves the head's tags out.
+    # A hospital report page: first in the head the build gives it.
     report = (out / "state" / "hospital_profile_california.html").read_text()
-    assert report.index(link("state/hospital_profile_california")) < report.index("<style")
+    assert "<head>" + link("state/hospital_profile_california") + "<meta" in report
     # The page for a missing address is served at every address: it names none.
     assert "canonical" not in (out / "404.html").read_text()
     for page in out.rglob("*.html"):
@@ -346,10 +396,10 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
         )
         assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
     home = (out / "index.html").read_text()
+    # The crash map's badge leads to the map, the others to their part of the page.
     for section in ("crashes", "model", "routes"):
-        assert re.search(
-            rf'index\.html#{section}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home
-        )
+        door = r"crash-map\.html" if section == "crashes" else rf"index\.html#{section}"
+        assert re.search(rf'{door}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home)
     # Before the link, not in it: the link's words stay as they were.
     assert f'{site._icon("hospital")}<a href="county/example/index.html">Bike injuries' in home
     assert f'{site._icon("hospital")}<a href="state/index.html">Bike injuries' in home
@@ -430,16 +480,18 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
         " they meet traffic",
     }
 
+    doors = {"crashes": "crash-map.html", "routes": "index.html#routes"}
+
     def picture(city: str, section: str, file: str, alt: str) -> str:
         return (
-            f'<a href="{city}/index.html#{section}"'
+            f'<a href="{city}/{doors[section]}"'
             f' title="{hints[section].format(name=alt.split(", ")[1])}">'
             f'<img src="{city}/{file}" width="72"'
             f' height="54" alt="{alt}" loading="lazy"></a>'
         )
 
-    # After the city's links: the crash map, then the routes map, each opening that
-    # part of the city's page. A city with no routes has the crash map alone.
+    # After the city's links: the crash map, opening the map itself, then the routes
+    # map, opening that part of the city's page. A city with no routes has the crash map alone.
     crash = picture("exampleton", "crashes", "crash-map-small.webp", "Crash map, Exampleton")
     routes = picture(
         "exampleton",
@@ -453,15 +505,69 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
     for file in ("exampleton/crash-map-small.webp", "plainville/crash-map-small.webp"):
         assert (out / file).is_file()
     assert (out / "exampleton" / "routes-exampleton-schools" / "map-small.webp").is_file()
-    # Photographed before the site's bar goes on the map, and the copies are gone.
+    # Photographed before the site's bar goes on the map, and the copies are gone. Six
+    # pictures: three small ones, and the three on the cities' pages, which are now of
+    # the map alone as well.
     alone = [text for name, text, _, _ in seen if name.endswith("-alone.html")]
-    assert len(alone) == 3 and all("site-bar" not in text for text in alone)
+    assert len(alone) == 6 and all("site-bar" not in text for text in alone)
+    assert len(seen) == 6  # nothing is photographed with the rest of its page
     assert "site-bar" in (out / "exampleton" / "crash-map.html").read_text()
     assert not list(out.rglob(".*-alone.html"))
     # With no browser there are no pictures, and the list is the links alone.
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert 'class="maps"' not in (out / "index.html").read_text()
     assert not list(out.rglob("*-small.webp"))
+
+
+def test_a_city_page_shows_its_maps_alone_in_small_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pictures on a city's page are of the map and nothing else of its page (no
+    controls that look live, no lists), three wide to two high on any screen, and WebP
+    files with their size given, so the page does not jump as they load."""
+    from PIL import Image
+
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    seen: list[tuple[str, str, str, str]] = []
+    _browser(monkeypatch, seen)
+    site.build(site.load(config, tmp_path), out)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert (
+        '<a class="map" href="crash-map.html"><img src="crash-map.webp" width="900"'
+        ' height="600" alt="The crash map" loading="lazy"></a>'
+    ) in city
+    assert (
+        '<a class="map routes" href="routes-exampleton-schools/map.html">'
+        '<img src="routes-exampleton-schools/map.webp" width="900" height="600"'
+        ' alt="The routes map for Exampleton schools" loading="lazy"></a>'
+    ) in city
+    # Each picture says what it shows, under it.
+    assert city.count('<figure class="map">') == 2 and city.count("<figcaption>") == 2
+    assert "<figcaption>The crash map as it opens." in city
+    for file in ("crash-map.webp", "routes-exampleton-schools/map.webp"):
+        with Image.open(out / "exampleton" / file) as picture:
+            assert picture.format == "WEBP" and picture.size == (900, 600)
+    # No screenshot of a whole page is left beside either map.
+    assert not list((out / "exampleton").rglob("*.png"))
+    # Each is the map alone in a window of the picture's shape. The crash map's is what
+    # the map opens on, with no framing chosen for a window of another shape.
+    large = [(name, text, view) for name, text, view, size in seen if size == "900,600"]
+    assert sorted(name for name, _, _ in large) == [
+        ".crash-map-alone.html",
+        ".crash-map-alone.html",
+        ".map-alone.html",
+    ]
+    assert all(site.MAP_ALONE in text and view == "" for _, text, view in large)
+    # The page shows the whole picture: the old crop to 320 pixels high is gone.
+    style = (out / "style.css").read_text()
+    assert "a.map img { width: 100%; max-width: 36rem; height: auto; }" in style
+    assert "max-height: 320px" not in style and "object-position" not in style
+    # With no browser the page links the map in words, and there is no picture.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    plain = (out / "exampleton" / "index.html").read_text()
+    assert '<a class="map" href="crash-map.html">Open the crash map</a>' in plain
+    assert "map.webp" not in plain and not list(out.rglob("*.webp"))
 
 
 def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None:
@@ -539,6 +645,139 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     assert " Made by A &amp; B, of Exampleton</footer>" in home and "mailto:" not in home
 
 
+def _stored(page: str) -> str:
+    """A report page as one stored before ``pdf.page`` wrote a head: its style, then
+    the report, with no ``<head>`` or ``<body>`` tags."""
+    found = re.search(r"(<style>.*?</style>)</head><body>(.*)</body></html>$", page, re.S)
+    assert found is not None
+    return f'<!doctype html><html lang="en"><meta charset="utf-8">{found.group(1)}{found.group(2)}</html>'
+
+
+def _report() -> str:
+    """A made-up report page: two charts of two panels, a chart of one and a table."""
+    ages = ["10-14", "65+"]
+
+    def frame(values: list[float]) -> pd.DataFrame:
+        return pd.DataFrame(
+            {"low": values, "high": values, "ci_low": values, "ci_high": values},
+            index=pd.Index(ages),
+        )
+
+    def figure(low: float, high: float) -> str:
+        return f"{low:.0f}"
+
+    one = [("all", "All riders", charts.FIRST)]
+    treated = ("Treated", {"all": frame([40.0, 90.0])}, figure, False)
+    admitted = ("Admitted", {"all": frame([4.0, 30.0])}, figure, False)
+    text = (
+        "# Bicycle injuries: California & beyond, 2023–2024\n\n"
+        "**Before you share this: tell CDPH.**\n\n## By age\n\n<!-- chart: both -->\n\n"
+        "*Left: treated. Right: admitted.*\n\n<!-- chart: again -->\n\n*The same, none left out.*\n\n"
+        "<!-- chart: one -->\n\n"
+        "| Age | Visits |\n|---|---:|\n| 10–14 | 40 to 45 |\n\n*A note.*\n"
+    )
+    both = charts.ranged([treated, admitted], one)
+    return pdf.page(text, {"both": both, "again": both, "one": charts.ranged([treated], one)})
+
+
+@pytest.mark.parametrize("kept", [_stored, str], ids=["stored without a head", "with a head"])
+def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
+    tmp_path: Path, kept: Callable[[str], str]
+) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + "contact: info@example.org\n")
+    stem = tmp_path / "out" / "hospital" / "hospital_profile_california"
+    stem.with_suffix(".html").write_text(kept(_report()))
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    report = (out / "state" / "hospital_profile_california.html").read_text()
+    # What the site's other pages have: a head a phone lays out at its own width, the
+    # report's heading and the site's name as the title, and the icon.
+    assert report.startswith(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<title>Bicycle injuries: California &amp; beyond, 2023–2024 | Bike safety in Exampleton"
+        '</title><link rel="icon" href="../logo.svg" type="image/svg+xml"><style>'
+    )
+    # The bar, then the report as the page's main part, then the site's footer.
+    assert '</head><body><header class="site-nav"><nav class="crumbs"' in report
+    assert report.count("<main>") == report.count("</main>") == 1
+    assert (
+        report.index("</header><main>")
+        < report.index("<h1>")
+        < report.index("A note.")
+        < report.index('</main><footer class="site-foot">Built ')
+    )
+    assert (
+        '<a href="../credits/index.html">Credits</a>. Questions or corrections:'
+        ' <a href="mailto:info@example.org">info@example.org</a>.</footer></body></html>'
+    ) in report
+    # The PDF beside the page is linked under the heading; the notice on reuse and the
+    # source credit stay.
+    assert (
+        '</h1><p class="pdf-link"><a href="hospital_profile_california.pdf">Download this'
+        " report (PDF)</a></p>"
+    ) in report
+    assert (out / "state" / "hospital_profile_california.pdf").is_file()
+    assert "<strong>Before you share this: tell CDPH.</strong>" in report and pdf.CREDIT in report
+    # A chart of two panels is followed by one chart per panel, for a narrow screen; a
+    # chart of one panel and a table each sit in a box that can scroll sideways.
+    assert '<figure><div class="chart split"><svg viewBox="0 0 640 ' in report
+    assert f'</svg></div><div class="panels"><p>{site.STACKED}</p><svg viewBox="0 0 362 ' in report
+    assert "</svg></div><figcaption><em>Left: treated. Right: admitted.</em>" in report
+    # Only a chart whose note speaks of left and right says which panel comes first.
+    assert report.count(site.STACKED) == 1
+    assert '</svg></div><div class="panels"><svg viewBox="0 0 362 ' in report
+    assert "</svg></div><figcaption><em>The same, none left out.</em></figcaption>" in report
+    # Two whole charts with two panels each, and the chart of one panel.
+    assert report.count("<svg") == 7 and report.count('<div class="chart">') == 1
+    assert report.count(">Treated<") == 5 and report.count(">Admitted<") == 4
+    assert '<div class="wide"><table>' in report and report.count("</table></div>") == 1
+    # The same page whichever way the report was stored.
+    stem.with_suffix(".html").write_text(_report())
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert (out / "state" / "hospital_profile_california.html").read_text() == report
+    # A report with only its Markdown gets the same, with its PDF under its own name.
+    county = (out / "county" / "example" / "index.html").read_text()
+    assert "<title>Example County | Bike safety in Exampleton</title>" in county
+    assert '</h1><p class="pdf-link"><a href="report.pdf">Download this report (PDF)</a>' in county
+    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
+
+
+def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> None:
+    """The report's own style is the PDF's, so a printout of the page matches the PDF
+    only if every rule the site adds is for the screen, or hides what the site added."""
+    assert site.SCREEN.startswith("<style>") and site.SCREEN.endswith("</style>")
+    block = r"\{(?:[^{}]|\{[^{}]*\})*\}"
+    screen = re.findall(rf"@media screen[^{{]*{block}", site.SCREEN)
+    assert len(screen) == 2
+    rest = site.SCREEN
+    for rules in screen:
+        rest = rest.replace(rules, "")
+    assert rest == (
+        "<style>.panels{display:none}"
+        "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+        ".wide+p{break-before:avoid}}</style>"
+    )
+    wide, narrow = screen
+    # On screen a chart takes the column's width, not the 74% it is printed at.
+    assert "figure svg { display: block; width: 74%; height: auto; }" in pdf.STYLE
+    assert "figure svg{width:100%}" in wide and ".chart,.wide{overflow-x:auto;" in wide
+    # On a narrow screen the panels replace the chart they were taken from, and a chart
+    # of one panel keeps a width it can be read at.
+    assert narrow.startswith("@media screen and (max-width:36rem){")
+    assert ".chart.split{display:none}.panels{display:block}" in narrow
+    assert ".chart svg{min-width:34rem}" in narrow
+
+
+def test_a_page_that_is_not_a_report_is_refused(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    stem = tmp_path / "out" / "hospital" / "hospital_profile_california"
+    stem.with_suffix(".html").write_text("<html><body>not a report</body></html>")
+    with pytest.raises(ValueError, match="is not a report page as pdf.page writes it"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
 def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -550,6 +789,7 @@ def test_the_page_for_a_missing_address_links_from_the_site_s_root(tmp_path: Pat
     assert '<link rel="stylesheet" href="style.css">' in missing
     assert '<a href="index.html">list of cities</a>' in missing
     assert "<h1>Page not found</h1>" in missing and "<b>Page not found</b>" in missing
+    assert "<title>Page not found | " in missing  # titled as every other page is
 
 
 def test_a_rebuild_replaces_only_a_folder_the_build_made(tmp_path: Path) -> None:
@@ -623,6 +863,19 @@ def test_a_study_of_one_destination_links_only_its_map() -> None:
         "files": {"map": "map.html", "destinations": {"downtown": "downtown.html"}},
     }
     assert site.destination_maps(study) == []
+
+
+def test_a_study_s_destinations_are_listed_by_name() -> None:
+    """The export lists its destinations in its own order (by id, by kind, or as the
+    study found them); a reader looks a school up by name."""
+    names = ["Pine High", "almond Elementary", "Oak Middle"]
+    study = {
+        **ROUTES,
+        "destinations": [{"id": f"d{i}", "name": n, "kind": "school"} for i, n in enumerate(names)],
+        "files": {"map": "map.html", "destinations": {f"d{i}": f"d{i}.html" for i in range(3)}},
+    }
+    links = site._route_links(study, "schools")
+    assert links.index("almond Elementary") < links.index("Oak Middle") < links.index("Pine High")
 
 
 def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path) -> None:
@@ -766,7 +1019,7 @@ def test_a_config_without_framings_publishes_none_of_the_leftovers(
 
 @pytest.mark.parametrize(
     ("view", "label"),
-    [("crashes", "Crash map"), ("risk", "Opening view (map, risky intersections)")],
+    [("crashes", "Crash map"), ("risk", "Map of the opening view, risky intersections")],
 )
 def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, label: str) -> None:
     config = _outputs(tmp_path)
@@ -774,6 +1027,29 @@ def test_the_opening_view_is_labelled_by_its_view(tmp_path: Path, view: str, lab
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert f">{label}</a>" in (out / "exampleton" / "index.html").read_text()
+
+
+@pytest.mark.parametrize(
+    ("view", "label"),
+    [
+        ("crashes", "Map of Elm Street / Oak Avenue"),
+        ("risk", "Map of Elm Street / Oak Avenue, risky intersections"),
+    ],
+)
+def test_a_framing_at_a_corner_is_named_by_its_place_whatever_its_file(
+    tmp_path: Path, view: str, label: str
+) -> None:
+    """The file called ``city`` is usually the opening view, but a config can set it
+    at a corner: the label follows the framing, not the file's name."""
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text(
+        f"prints:\n  - {{name: city, view: {view}, at: Elm Street / Oak Avenue, zoom: 18}}\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "exampleton" / "index.html").read_text()
+    assert f">{label}</a>" in page
+    assert ">Crash map</a> <span" not in page and "(map" not in page
 
 
 def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
@@ -862,3 +1138,897 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
     summary.unlink()
     crash_map(0)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+def test_a_corner_is_written_as_the_crash_map_writes_it() -> None:
+    """The map keys a corner by ``lat.toFixed(5)+","+lon.toFixed(5)``, and a link names
+    the corner by that key, so the site must round as JavaScript does. They differ at
+    an exact tie, which Python's own formatting sends to the even digit: 34.015625 is
+    held exactly, the map writes 34.01563, and ``f"{34.015625:.5f}"`` is 34.01562, a
+    corner the map does not have."""
+    assert f"{34.015625:.5f}" == "34.01562"  # what the site wrote before
+    for value, written in (
+        (34.015625, "34.01563"),
+        (-118.046875, "-118.04688"),
+        (0.000005, "0.00001"),  # held a little above the tie
+        (1.005, "1.00500"),
+        (37, "37.00000"),
+        (-0.0, "0.00000"),
+        (-0.000001, "-0.00000"),
+    ):
+        assert site.as_the_map(value) == written
+
+    node = shutil.which("node")
+    if node is None:
+        return
+    rng = random.Random(7)
+    values = [34.015625, -118.046875, 37.39577, -122.10196, 0.5**7, -(0.5**9), 179.999995]
+    values += [
+        whole + sixtyfourths / 64 for whole in (-122, -1, 0, 37) for sixtyfourths in range(64)
+    ]
+    values += [rng.uniform(-180, 180) for _ in range(500)]
+    values += [round(rng.uniform(-180, 180), 5) + 0.000005 for _ in range(500)]
+    script = f"console.log(JSON.stringify({json.dumps(values)}.map(v => v.toFixed(5))))"
+    by_the_map = json.loads(
+        subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    )
+    assert [site.as_the_map(value) for value in values] == by_the_map
+
+
+def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> None:
+    """Each corner a city's page lists is a link to that corner on the crash map, in the
+    view that lists it, when the map holds the corner under the same number and streets."""
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    ).to_csv(ranked, index=False)
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+
+    links = '<meta name="crash-map-links" content="corner">'
+
+    def page(ranked_held: object, unusual_held: object, marker: str = links) -> str:
+        crash_map.write_text(
+            f"<html><head>{marker}</head><body>map<script>"
+            f"const RANKED={json.dumps(ranked_held)};const CIRCLES={{}};"
+            f"const UNUSUAL={json.dumps(unusual_held)};</script></body></html>"
+        )
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    oak = {"r": 1, "c": 1, "n": "Oak Avenue / Main Street", "lat": 37.001, "lon": -122.001}
+    elm = {"r": 3, "c": 2, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
+    stands = {"c": 1, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
+    city = page([oak, elm], {"y": "2019–2020", "c": [stands]})
+    title = ' title="Open this corner on the crash map"'
+    to_oak = (
+        f'<a href="crash-map.html?view=risk&amp;corner=37.00100,-122.00100"{title}>'
+        "Oak Avenue / Main Street</a>"
+    )
+    to_elm = (
+        f'<a href="crash-map.html?view=risk&amp;corner=37.00000,-122.00000"{title}>'
+        "Elm Street / Main Street</a>"
+    )
+    # In the short list and in the table of what the model saw, and the page says so.
+    assert f'<ol class="corners"><li><b>{to_oak}</b>' in city
+    assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
+    assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
+    opens = ". A corner's name opens it on the map.</p>"
+    assert f"See the risky intersections on the map</a>{opens}" in city
+    # The corners with unusually many crashes open the map's view of those.
+    assert (
+        f'<li><b><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
+        "Elm Street / Main Street</a></b> · 2 bike crashes recorded"
+    ) in city
+    assert f"See these corners on the map</a>{opens}" in city
+    assert site.map_places(site.load(config, tmp_path).cities[0]) == {
+        "risk": {
+            (1, "Oak Avenue / Main Street"): "37.00100,-122.00100",
+            (2, "Elm Street / Main Street"): "37.00000,-122.00000",
+        },
+        "unusual": {(1, "Elm Street / Main Street"): "37.00000,-122.00000"},
+    }
+
+    # A map made before its address could name a corner holds the same corners and
+    # would ignore the name, opening on the whole list: no link, and no promise of one.
+    declared = '<meta name="crash-map-links" content="corner">'
+    for before in (
+        "",
+        '<meta name="crash-map-links" content="view">',
+        '<meta name="crash-map-links" content="corners">',
+        '<meta name="other" content="corner">',
+        f"<!-- {declared} -->",
+        f"<script>const was = '{declared}';</script>",
+        f"<title>{declared}</title>",
+    ):
+        old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
+        assert "corner=" not in old and "name opens it" not in old
+        assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in old
+        assert "See these corners on the map</a></p>" in old
+    assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
+
+    # A place held at an exact tie is named as the map's own key has it (rounded away
+    # from zero), not as Python would round it: the map would not know the other.
+    tie = {"r": 1, "c": 1, "n": "Oak Avenue / Main Street", "lat": 34.015625, "lon": -118.046875}
+    tied = page([tie], {"y": "", "c": []})
+    assert "view=risk&amp;corner=34.01563,-118.04688" in tied
+    assert "34.01562" not in tied and "118.04687" not in tied
+    # A place that is not on the earth is no place: the name is plain text.
+    for nowhere in (float("nan"), float("inf"), 1e30, 181):
+        lost = page([{**oak, "lat": nowhere}], {"y": "", "c": []})
+        assert "corner=" not in lost
+
+    # However the element is written, and among other words of its content.
+    for written in (
+        "<META NAME='crash-map-links' CONTENT='corner'>",
+        "<meta content=corner name=crash-map-links>",
+        '<meta name="crash-map-links" content="view corner">',
+    ):
+        assert "view=risk&amp;corner=" in page([oak], {"y": "", "c": []}, marker=written)
+
+    # A map made from another ranking: a corner under another number or other streets
+    # is not this one, so the name is plain text and nothing promises a link.
+    moved = page(
+        [{**oak, "c": 2}, {**elm, "n": "Elm Street / Pine Street"}],
+        {"y": "2019–2020", "c": [{**stands, "c": 4}]},
+    )
+    assert "corner=" not in moved and "name opens it" not in moved
+    assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in moved
+    assert "See the risky intersections on the map</a></p>" in moved
+    # A map that says nothing usable about where a corner is gives no link either.
+    for where in ({}, {"lat": "37.0", "lon": -122.0}, {"lat": True, "lon": 1}, {"lat": None}):
+        bare = {key: value for key, value in oak.items() if key not in ("lat", "lon")}
+        assert "corner=" not in page([{**bare, **where}], {"y": "", "c": []})
+    assert "corner=" not in page("not a list", ["not", "a", "dict"])
+    crash_map.write_text("<html><body>map<script>const RANKED=[{broken</script></body></html>")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "corner=" not in (out / "exampleton" / "index.html").read_text()
+
+
+def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # A ranking with no background has no such list.
+    assert "unusually many" not in (out / "exampleton" / "index.html").read_text()
+
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    )
+    table.to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
+    assert ">Corners with unusually many crashes</h3>" in city
+    assert "more bike crashes on record, 2019–2020, than a corner like them" in city
+    # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
+    assert (
+        '<ol class="corners"><li><b>Elm Street / Main Street</b> · 2 bike crashes recorded, where'
+        " a corner like it would usually have about 0.2. Very likely more than chance."
+        " Also among the risky intersections above.</li></ol>"
+    ) in city
+    assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
+    assert "are listed, of" not in city
+    # A crash map made before it could show these corners is not linked for them, nor is
+    # one that holds none; one that holds them is.
+    link = '<a href="crash-map.html?view=unusual">See these corners on the map</a>'
+    assert link not in city
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    for held, linked in (('{"y":"","c":[]}', False), ('{"y":"2019–2020","c":[{"c":1}]}', True)):
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        assert (link in (out / "exampleton" / "index.html").read_text()) is linked
+
+    # A map that holds what a corner's crashes share gives the corner's line the pattern,
+    # in the map's own count, between its record and its place among the top corners.
+    def with_corner(corner: dict[str, object]) -> str:
+        held = json.dumps({"y": "2019–2020", "c": [corner]})
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
+    hook = "cyclist going straight; car or truck right turn, same direction"
+    said = (
+        " Very likely more than chance. On the crash map, 2 of its 3 cyclist crashes share a"
+        f" pattern: {hook}. Also among the risky intersections above.</li>"
+    )
+    assert said in with_corner(elm | {"p": [2, 3, hook]})
+    # Nothing is said for a corner whose crashes share nothing, for a map made from
+    # another ranking (the corner's number or its streets differ), or for a map whose
+    # entry is not of the expected form.
+    plain = " Very likely more than chance. Also among the risky intersections above.</li>"
+    for corner in (
+        elm,
+        elm | {"c": 2, "p": [2, 3, hook]},
+        elm | {"n": "Oak Avenue / Main Street", "p": [2, 3, hook]},
+        elm | {"p": [2, hook]},
+        elm | {"p": ["2", 3, hook]},
+        elm | {"p": [2, 3, None]},
+    ):
+        page = with_corner(corner)
+        assert plain in page and "share a pattern" not in page
+    # A pattern is text from a record's codes; it is escaped like any other on the page.
+    assert "share a pattern: a &lt;b&gt; &amp; c." in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+    # A corner of streets without names is "unnamed" in the page's short list of risky
+    # intersections, in their full table and among these corners, as it is on the map,
+    # so it still finds its pattern there; it is never "nan".
+    names: list[str | None] = [None, "Oak Avenue / Main Street"]
+    table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
+    page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
+    assert "<li><b>unnamed</b> · 2 bike crashes recorded" in page and said in page
+    assert "<li><b>unnamed</b> · 2 recorded" in page and "<td>unnamed</td>" in page
+    assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
+
+    table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "No corner in the city stands out this way." in city
+
+
+def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    # Without the guide's file there is no page, and no link to one.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not (out / "how-to").exists()
+    assert all("how-to/" not in page.read_text() for page in out.rglob("*.html"))
+
+    # A route map as walkbike-routes writes it now, with the place for the site's bar.
+    route_map = tmp_path / "routes" / "exampleton" / "site" / "map.html"
+    route_map.write_text(f"<html><body>{site.SLOT}routes</body></html>")
+    (tmp_path / "how-to.md").write_text(
+        "# Finding your way\n\nStart from the [list of cities](../index.html).\n\n"
+        "| Part | Shows |\n| --- | --- |\n| Crash map | crashes |\n"
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    guide = (out / "how-to" / "index.html").read_text()
+    # Its own heading is its title and its place in the bar; its Markdown is rendered.
+    assert "<title>Finding your way | " in guide and "<h1" in guide  # page, then the site
+    assert "Home</a> › <b>Finding your way</b></nav>" in guide
+    assert '<a href="../index.html">list of cities</a>' in guide and "<table>" in guide
+    # Every page's bar links it, from wherever the page sits: the city pages, the crash
+    # map, a route map, the hospital reports and the page for an address the site lacks.
+    assert (out / "exampleton" / "routes-exampleton-schools" / "map.html").is_file()
+    pages = sorted(out.rglob("*.html"))
+    assert len(pages) > 9
+    for page in pages:
+        up = "../" * (len(page.relative_to(out).parts) - 1)
+        # On the guide's pages the link is marked: as the page itself on the guide's own.
+        where = page.relative_to(out).as_posix()
+        here = ""
+        if where.startswith("how-to/"):
+            here = (
+                ' aria-current="page"' if where == "how-to/index.html" else ' aria-current="true"'
+            )
+        assert f'<nav class="site"><a href="{up}how-to/index.html"{here}>How to use</a>' in (
+            page.read_text()
+        ), page
+    # The home page says what it is for, under its opening words.
+    home = (out / "index.html").read_text()
+    assert 'New here? <a href="how-to/index.html">How to use this site</a>' in home
+    assert home.index("New here?") < home.index("<h2")
+
+
+def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box() -> None:
+    """Stacking the cells hid the row of headings, so a row of figures said nothing
+    about what each one was. A table keeps its columns and scrolls sideways itself."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert ".wide { overflow-x: auto; }" in style
+    narrow = style[style.index("@media (max-width: 640px)") :]
+    assert "display: none" not in narrow[: narrow.index("@media print")]
+    assert "td, th { display: block; }" not in style
+    assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
+        '<div class="wide"><table>'
+    )
+    assert site._render("`<table>`") == "<p><code>&lt;table&gt;</code></p>"
+
+
+def test_running_text_is_narrower_than_the_column_and_a_path_can_break() -> None:
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    # In :where(), which weighs nothing, so that the rule for a paragraph or list with a
+    # picture, below, outweighs it: those keep the column.
+    cap = "main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;"
+    assert cap in style
+    assert "main :is(p, ul, ol):has(img) { max-width: none; }" in style
+    assert "code { overflow-wrap: anywhere; }" in style
+
+
+def test_on_a_phone_a_city_s_pictures_go_under_its_links_in_every_county() -> None:
+    """Also in a county with many cities, whose rows do not wrap on a wide screen."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    last = style[style.rindex("@media (max-width: 640px)") :]
+    assert "ul.cities li, ul.cities.many li { flex-wrap: wrap; }" in last
+    assert "ul.cities .maps { flex-basis: 100%; }" in last and ":not(.many)" not in style
+
+
+def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path) -> None:
+    """The summary counts the crashes inside the city's outline; the map also shows
+    those recorded in the city at a corner on its line, and marks them. The page gives
+    that reason only when the marked crashes account for the whole difference; the
+    map's higher total is given either way."""
+    city = site.City("exampleton", "Exampleton", "x", tmp_path, "exampleton", "exampleton")
+    look = site.Glance(years=(2015, 2026), cyclist=484)
+    assert site._on_map(city, look, 489, 5) == (
+        " The map shows 489: it adds 5 recorded in Exampleton at intersections on the city"
+        " line, placed just outside it."
+    )
+    assert "it adds 1 recorded in Exampleton at an intersection on" in site._on_map(
+        city, look, 485, 1
+    )
+    # Nothing when the map's count is not known, agrees, or is lower.
+    assert site._on_map(city, look, None, None) == "" and site._on_map(city, look, 484, 0) == ""
+    assert site._on_map(city, look, 480, 5) == ""
+    # The map's total alone when it is higher and the map marks no crash outside the
+    # outline: a map written before crashes were marked, or one made from newer tables
+    # than the summary, with two more crashes mid-block.
+    assert site._on_map(city, look, 489, None) == " The map shows 489."
+    assert site._on_map(city, look, 486, 0) == " The map shows 486."
+    # Three more and one of them at the edge: the total, and only what is counted.
+    assert site._on_map(city, look, 487, 1) == (
+        " The map shows 487, 1 of them recorded in Exampleton at an intersection on the city"
+        " line, placed just outside it."
+    )
+
+
+def test_the_site_counts_the_crashes_a_map_marks_as_outside_the_outline() -> None:
+    def page(rows: list[dict[str, Any]]) -> str:
+        return f"<script>const DATA = {json.dumps(rows)};</script>"
+
+    marked = [
+        {"la": True, "eg": False},
+        {"la": True, "eg": True},
+        {"la": False, "eg": True},  # outside, and recorded in another city: not the city's
+        {"la": True, "eg": True},
+    ]
+    assert site.map_count(page(marked)) == 3 and site.map_at_edge(page(marked)) == 2
+    assert site.map_at_edge(page([{"la": True, "eg": False}])) == 0
+    # A map written before crashes were marked, or a page with no table: not known.
+    assert site.map_at_edge(page([{"la": True}, {"la": False}])) is None
+    assert site.map_at_edge("<p>no table</p>") is None and site.map_count("<p>none</p>") is None
+
+
+def test_a_download_s_size_is_given_in_kb_or_mb(tmp_path: Path) -> None:
+    small, large = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    small.write_bytes(b"x" * 60_400)
+    large.write_bytes(b"x" * 5_340_000)
+    assert site._size(small) == "60 KB" and site._size(large) == "5.3 MB"
+    (tmp_path / "c.pdf").write_bytes(b"x")
+    assert site._size(tmp_path / "c.pdf") == "1 KB"
+
+
+def test_a_report_s_stacked_panels_take_the_column_s_width() -> None:
+    """A cap on their width left them narrower than the column on screens between a
+    phone's width and the width at which the whole chart is shown."""
+    narrow = site.SCREEN[site.SCREEN.index("@media screen and (max-width:36rem)") :]
+    assert "figure svg{width:100%}" in site.SCREEN
+    assert ".panels svg{margin-bottom:1rem}" in narrow and "max-width:26rem" not in site.SCREEN
+
+
+def test_a_page_s_title_names_the_site_and_its_description_is_its_first_paragraph() -> None:
+    made = site.Site("Bike safety in Exampleton", "", (), {}, ())
+    page = site.shell(made, "Methods", "<h1>Methods</h1><p>How <b>each</b> part &amp; why.</p>", 1)
+    assert "<title>Methods | Bike safety in Exampleton</title>" in page
+    assert '<meta name="description" content="How each part &amp; why.">' in page
+    # The home page's title is the site's name already; a page with no paragraph has
+    # no description.
+    home = site.shell(made, made.title, "<h1>x</h1>", 0)
+    assert "<title>Bike safety in Exampleton</title>" in home and "description" not in home
+    # A long first paragraph is cut at a word.
+    long = site._described("<p>" + "word " * 60 + "</p>")
+    assert len(long) <= 160 and long.endswith("word…")
+    # Also when there is no space to cut at.
+    assert site._described("<p>" + "x" * 400 + "</p>") == "x" * 159 + "…"
+    # A page whose title only contains the site's name still names the site after it,
+    # and the page for an unknown address is titled like the others.
+    part = site.shell(made, "Bike safety in Exampleton: methods", "", 1)
+    assert "<title>Bike safety in Exampleton: methods | Bike safety in Exampleton</title>" in part
+
+
+def test_a_route_map_is_dressed_as_the_site(tmp_path: Path) -> None:
+    """A route map copied from walkbike-routes takes the site's icon and link colour, and
+    its links to the site's own pages stay in the same tab."""
+    page = tmp_path / "map.html"
+    own = "<style>a.tab{color:#333}</style>"
+    page.write_text(f"<html><head><title>Routes</title>{own}</head><body>map</body></html>")
+    site.dress_map(page, "../../")
+    text = page.read_text()
+    icon = '<link rel="icon" href="../../logo.svg" type="image/svg+xml">'
+    # At the end of the head, after the page's own styles, and nowhere else.
+    assert text == (
+        f"<html><head><title>Routes</title>{own}{icon}{site.MAP_DRESS}</head>"
+        "<body>map</body></html>"
+    )
+    # Links take the site's colour, in the page, the map's credit and its pop-ups; the
+    # map's zoom buttons, which Leaflet draws as links, are not among them.
+    assert "<style>a,.leaflet-container .leaflet-control-attribution a," in site.MAP_DRESS
+    assert ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>" in site.MAP_DRESS
+    assert ".leaflet-bar" not in site.MAP_DRESS and ".leaflet-container a{" not in site.MAP_DRESS
+    # A link the page opens in a new tab stays in this one only when it leads to the
+    # site's own pages, decided at the click, since the page draws its links as it goes.
+    assert 'closest("a[target=_blank]")' in site.MAP_DRESS
+    assert 'if(a&&a.origin===location.origin)a.removeAttribute("target")' in site.MAP_DRESS
+    assert 'addEventListener("click",' in site.MAP_DRESS and ",true);</script>" in site.MAP_DRESS
+
+    # A page that names an icon of its own keeps it and gets no second one.
+    for named in (
+        '<link rel="icon" href="x.svg">',
+        "<link href=x.ico rel='shortcut icon'>",
+        '<LINK REL="ICON" href="x.png">',
+        "<link rel=icon href=x.svg>",
+    ):
+        page.write_text(f"<html><head>{named}</head><body>map</body></html>")
+        site.dress_map(page, "../../")
+        assert page.read_text() == (
+            f"<html><head>{named}{site.MAP_DRESS}</head><body>map</body></html>"
+        )
+    # Not an icon: the word in another attribute, quoted or not, or inside another
+    # name; a link in a comment or in a script; and one in the body does not count.
+    for other in (
+        '<link rel="stylesheet" href="icon.css">',
+        "<link rel=stylesheet href=icon.css>",
+        "<link rel=stylesheet href=a.css title=icon>",
+        '<link rel="apple-touch-icon" href="x.png">',
+        '<link rel="mask-icon" href="x.svg">',
+        '<!-- <link rel="icon" href="x.svg"> -->',
+        """<script>const tag = '<link rel="icon" href="x.svg">';</script>""",
+        "<link rel>",
+    ):
+        page.write_text(
+            f'<html><head>{other}</head><body><link rel="icon" href="x.svg"></body></html>'
+        )
+        site.dress_map(page, "../")
+        assert (
+            f'{other}<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>a,'
+            in page.read_text()
+        ), other
+    # The head's end is the tag that ends it, not the same letters in one of its
+    # scripts, styles or comments, on whatever line: put there, the dressing would cut
+    # the script in two and stop the map from starting.
+    for inside in (
+        """<script>const end = "</head>";\nstart();</script>""",
+        "<script>\n// </head>\n</script>\n<title>Routes</title>",
+        "<!-- </head> -->\n<style>a::after{content:'</head>'}</style>",
+        "<title>Routes</title>",
+    ):
+        for close in ("</head>", "</HEAD >", "</head\n>"):
+            start = f"<!doctype html>\n<html><head>\n{inside}\n  "
+            rest = f"{close}<body>map</body></html>"
+            page.write_text(start + rest)
+            site.dress_map(page, "../../")
+            assert page.read_text() == start + icon + site.MAP_DRESS + rest, (inside, close)
+    # A page with no head, or whose only "</head>" is inside a script, is left as it is.
+    for bare in ("<html><body>map</body></html>", "<html><script>'</head>'</script></html>"):
+        page.write_text(bare)
+        site.dress_map(page, "../../")
+        assert page.read_text() == bare
+
+
+def test_every_map_of_a_route_study_is_dressed(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    assert (export / "map.html").is_file()
+    (export / "map.html").write_text(
+        "<html><head><title>Routes</title></head>"
+        '<body><div id="site-bar"></div>routes</body></html>'
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    text = (out / "exampleton" / "routes-exampleton-schools" / "map.html").read_text()
+    assert text.count(site.MAP_DRESS) == 1 and text.index(site.MAP_DRESS) < text.index("</head>")
+    assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in text
+    assert (out / "logo.svg").is_file() and '<div id="site-bar"><style>' in text
+    # The crash map has its own link colour and opens nothing in a new tab: not dressed.
+    assert site.MAP_DRESS not in (out / "exampleton" / "crash-map.html").read_text()
+
+
+def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
+    made = site.Site("Bike safety in Exampleton", "", (), {}, ())
+    index = site.shell(made, "Methods", "", 1, [("Methods", None)], part="methods")
+    assert '<a href="../methods/index.html" aria-current="page">Methods</a>' in index
+    inner = site.shell(
+        made, "A method", "", 1, [("Methods", "index.html"), ("A method", None)], part="methods"
+    )
+    assert '<a href="../methods/index.html" aria-current="true">Methods</a>' in inner
+    assert inner.count("aria-current") == 1
+    assert "aria-current" not in site.shell(made, "A city", "", 1, [("A city", None)])
+
+
+def test_a_long_page_lists_its_sections_and_its_pictures_open_at_full_size() -> None:
+    sections = "".join(f'<h2 id="s{n}">Part <code>{n}</code></h2><p>text</p>' for n in range(4))
+    page = site._reading(f'<h1 id="t">Title</h1><p>Lead.</p>{sections}')
+    # The list sits after the title and what introduces the page, before the first section.
+    assert (
+        page.index("<p>Lead.</p>")
+        < page.index('<nav class="contents"')
+        < page.index('<h2 id="s0">')
+    )
+    assert page.count('<li><a href="#s') == 4 and '<li><a href="#s2">Part 2</a></li>' in page
+    assert page.endswith(
+        '<p class="how"><a href="#on-this-page">Back to the list of sections</a></p>'
+    )
+    # Its label is not a paragraph, so it is never taken for the page's description.
+    assert site._described(site._reading(f'<h1 id="t">Title</h1>{sections}')) == "text"
+    # Three sections are few enough to see at a glance.
+    short = "".join(f'<h2 id="s{n}">Part {n}</h2>' for n in range(3))
+    assert "contents" not in site._reading(f"<h1>T</h1>{short}")
+    # A picture opens its own file; one already in a link is left as it is.
+    shown = site._reading('<p><img alt="A map" src="images/map.png" /></p>')
+    assert (
+        shown
+        == '<p><a class="enlarge" href="images/map.png"><img alt="A map" src="images/map.png" /></a></p>'
+    )
+    for linked in (
+        '<p><a href="x.html"><img alt="A map" src="images/map.png" /></a></p>',
+        '<p><a href="x.html">See <b>this</b> <img alt="A map" src="images/map.png" /> map</a></p>',
+    ):
+        assert site._reading(linked) == linked
+    after = '<p><a href="x.html">x</a> <img alt="A map" src="m.png" /></p>'
+    assert '</a> <a class="enlarge" href="m.png"><img' in site._reading(after)
+    # A section may itself be called "On this page": the list's own id steps aside.
+    own = '<h2 id="on-this-page">On this page</h2>' + sections
+    clash = site._reading(f"<h1>T</h1>{own}")
+    assert clash.count('id="on-this-page"') == 1 and 'id="on-this-page-list"' in clash
+    assert clash.endswith('<a href="#on-this-page-list">Back to the list of sections</a></p>')
+    # The linked picture keeps to the column on a phone.
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert "a.enlarge > img { max-width: 100%; height: auto;" in style
+
+
+def test_a_part_of_the_routes_method_leads_back_to_its_overview_and_on() -> None:
+    pages = {
+        "crashes": ("How the crash map is made", ""),
+        "routes": ("How the route maps are made", ""),
+        "routes-data": ("The data", ""),
+        "routes-risk": ("Risk points", ""),
+        "routes-barriers": ("Barriers", ""),
+    }
+    trail, steps = site._route_steps(pages, "routes-risk")
+    assert trail == [
+        ("Methods", "index.html"),
+        ("How the route maps are made", "routes.html"),
+        ("Risk points", None),
+    ]
+    assert (
+        steps.index("Overview: How the route maps are made")
+        < steps.index('<a href="routes-data.html">Previous: The data</a>')
+        < steps.index('<a href="routes-barriers.html">Next: Barriers</a>')
+    )
+    # The first part has no previous one, the last no next; the overview and a page of
+    # another method get the plain breadcrumb and no steps.
+    assert "Previous" not in site._route_steps(pages, "routes-data")[1]
+    assert "Next" not in site._route_steps(pages, "routes-barriers")[1]
+    for name in ("routes", "crashes"):
+        assert site._route_steps(pages, name) == (
+            [("Methods", "index.html"), (pages[name][0], None)],
+            "",
+        )
+
+
+def test_the_pictures_a_page_shows_are_copied_with_the_site(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    pictures = tmp_path / "images" / "how-to"
+    pictures.mkdir(parents=True)
+    (pictures / "crash-map.png").write_bytes(b"a picture")
+    (pictures / "notes.txt").write_text("not a picture")
+    guide = tmp_path / "how-to.md"
+    guide.write_text("# Guide\n\n![The crash map](../images/how-to/crash-map.png)\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # The picture is at the place the guide, one folder down, names; other files stay behind.
+    assert (out / "images" / "how-to" / "crash-map.png").read_bytes() == b"a picture"
+    assert not (out / "images" / "how-to" / "notes.txt").exists()
+    page = (out / "how-to" / "index.html").read_text()
+    assert '<img alt="The crash map" src="../images/how-to/crash-map.png"' in page
+    assert "main p > img { max-width: 100%;" in (out / "style.css").read_text()
+
+    # A picture the folder lacks stops the build.
+    guide.write_text("# Guide\n\n![Another](../images/how-to/missing.png)\n")
+    with pytest.raises(ValueError, match="missing.png"):
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+WB = "https://github.com/geoff-davis/walkbike-routes/blob/main/docs"
+
+
+def _route_map(data: dict[str, object]) -> str:
+    """A route map page as walkbike-routes writes it: the bar's slot, then the data block."""
+    return (
+        f'<html><body>{site.SLOT}<script id="map-data">\nconst D={json.dumps(data)};'
+        'const CREDITS=["Streets: OpenStreetMap"];const CREDIT_LINE="OSM";\n</script>'
+        '<script id="map-code">show(D)</script></body></html>'
+    )
+
+
+def _map_data(page: Path) -> dict[str, Any]:
+    text = page.read_text()
+    start = text.index("const D=") + len("const D=")
+    data, _ = json.JSONDecoder().raw_decode(text, start)
+    return data
+
+
+def _guide_study(tmp_path: Path) -> Path:
+    """An export with the guide, a method page and two destinations with their own maps."""
+    routes = {
+        **ROUTES,
+        "built": "2026-12-03",
+        "destinations": [
+            {"id": "Elm_School", "name": "Elm Elementary", "kind": "school"},
+            {"id": "map", "name": "Map Middle", "kind": "school"},
+        ],
+        "files": {
+            "map": "map.html",
+            "destinations": {"Elm_School": "Elm_School.html", "map": "destination.map.html"},
+            "methods": {"risk": {"file": "methods/risk.md", "title": "Where routes meet risk"}},
+            "guide": {
+                "file": "using-the-maps.md",
+                "title": "How to use the route maps",
+                "images": ["images/guide/barriers.png"],
+            },
+        },
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "methods").mkdir()
+    (export / "methods" / "risk.md").write_text("# Where routes meet risk\n\n## Points\n")
+    (export / "images" / "guide").mkdir(parents=True)
+    (export / "images" / "guide" / "barriers.png").write_bytes(b"a picture")
+    (export / "using-the-maps.md").write_text(
+        "# How to use the route maps\n\n![The barrier list](images/guide/barriers.png)\n\n"
+        f"See [points]({WB}/methods/risk.md#points) and [setup]({WB}/adapting.md).\n"
+    )
+    menu = [
+        {"name": "All schools", "href": "map.html"},
+        {"name": "Elm Elementary", "href": "Elm_School.html"},
+        {"name": "Map Middle", "href": "destination.map.html"},
+    ]
+    docs = {
+        "guide": f"{WB}/using-the-maps.md",
+        "risk": f"{WB}/methods/risk.md#points",
+        "forecast": "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/x.md",
+    }
+    for name, current in (
+        ("map.html", "map.html"),
+        ("Elm_School.html", "Elm_School.html"),
+        ("destination.map.html", "destination.map.html"),
+    ):
+        pages = [{**m, "href": None if m["href"] == current else m["href"]} for m in menu]
+        note = "Ends </script> here" if name == "map.html" else "plain"
+        (export / name).write_text(_route_map({"docs": docs, "pages": pages, "note": note}))
+    return config
+
+
+def test_the_guide_comes_from_the_export_written_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An export gives the day it was built and no time.  Two built the same day tied,
+    # and the first listed won: the site kept the morning's guide after an export of
+    # the afternoon brought a later one.  The one written last now wins a tie.
+    def export(name: str, built: str, written: int) -> dict[str, Any]:
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "using-the-maps.md").write_text(f"# The guide of {name}\n")
+        (folder / "site.json").write_text("{}")
+        os.utime(folder / "site.json", (written, written))
+        guide = {"file": "using-the-maps.md", "title": name}
+        return {"_folder": folder, "built": built, "files": {"guide": guide}}
+
+    morning = export("morning", "2026-12-04", 1_000)
+    afternoon = export("afternoon", "2026-12-04", 2_000)
+    yesterday = export("yesterday", "2026-12-03", 3_000)  # copied since, so written last
+    made = types.SimpleNamespace(cities=[object()])
+    for studies in ([morning, afternoon, yesterday], [yesterday, afternoon, morning]):
+        monkeypatch.setattr(site, "route_studies", lambda city, found=studies: found)
+        guide = site.route_guide(made)  # type: ignore[arg-type]
+        assert guide is not None and guide[0] == "afternoon"
+        assert guide[1] == tmp_path / "afternoon" / "using-the-maps.md"
+
+
+def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> None:
+    config = _guide_study(tmp_path)
+    (tmp_path / "how-to.md").write_text(
+        f"# Finding your way\n\nThe maps have [their own guide]({WB}/using-the-maps.md).\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    # The guide: rendered under the site's own, its picture beside it at the address
+    # it names, its link to a shipped method page made local, others left on GitHub.
+    guide = (out / "how-to" / "maps.html").read_text()
+    assert "<b>How to use the route maps</b>" in guide
+    assert '<a href="index.html">Finding your way</a> › ' in guide
+    assert 'src="images/guide/barriers.png"' in guide
+    assert (out / "how-to" / "images" / "guide" / "barriers.png").read_bytes() == b"a picture"
+    assert 'href="../methods/routes-risk.html#points"' in guide
+    assert f'href="{WB}/adapting.md"' in guide
+    # The site's own guide and the city page link it.
+    assert 'href="maps.html">their own guide' in (out / "how-to" / "index.html").read_text()
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<a href="../how-to/maps.html">How to use the route maps</a>' in city
+    # Each map's links: the guide and method pages at the site's copies, from the map's
+    # folder; a link to something the site lacks left as it is.
+    folder = out / "exampleton" / "routes-exampleton-schools"
+    joint = _map_data(folder / "map.html")
+    assert joint["docs"] == {
+        "guide": "../../how-to/maps.html",
+        "risk": "../../methods/routes-risk.html#points",
+        "forecast": "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/x.md",
+    }
+    # The Destination menu opens the names the site gives the maps; an id that would
+    # take the joint map's name gets its own.
+    assert [p["href"] for p in joint["pages"]] == [
+        None,
+        "elm-school.html",
+        "destination-map.html",
+    ]
+    elm = _map_data(folder / "elm-school.html")
+    assert [p["href"] for p in elm["pages"]] == [
+        "map.html",
+        None,
+        "destination-map.html",
+    ]
+    assert (folder / "destination-map.html").is_file()
+    # Written back so that no string can end the script block; the bar is untouched.
+    text = (folder / "map.html").read_text()
+    assert "Ends <\\/script> here" in text and text.count("</script>") == 2
+    assert text.count('<div id="site-bar"><style>') == 1
+
+
+def test_a_destination_menu_link_the_site_lacks_stops_the_build(tmp_path: Path) -> None:
+    config = _guide_study(tmp_path)
+    page = tmp_path / "routes" / "exampleton" / "site" / "map.html"
+    page.write_text(_route_map({"pages": [{"name": "Gone", "href": "gone.html"}]}))
+    with pytest.raises(ValueError, match="gone.html"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+@pytest.mark.parametrize("change", [{"file": "../using-the-maps.md"}, {"images": ["/etc/x.png"]}])
+def test_a_guide_outside_the_export_is_refused(tmp_path: Path, change: dict[str, object]) -> None:
+    config = _guide_study(tmp_path)
+    folder = tmp_path / "routes" / "exampleton" / "site"
+    study = json.loads((folder / "site.json").read_text())
+    study["files"]["guide"].update(change)
+    (folder / "site.json").write_text(json.dumps(study))
+    with pytest.raises(ValueError, match="not a page in the export"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_a_map_with_crash_layers_is_published_with_their_credits(tmp_path: Path) -> None:
+    credit = "Recorded crashes: bike crashes in police reports (California SWITRS)"
+    routes = {
+        **ROUTES,
+        "crash_layers": ["forecast", "recorded"],
+        "credits": ["Exampleton Public Works, sidewalks", credit],
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "map.html").write_text(_route_map({"crashes": [[37.0, -122.0, 2024]]}))
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    published = out / "exampleton" / "routes-exampleton-schools" / "map.html"
+    assert _map_data(published) == {"crashes": [[37.0, -122.0, 2024]]}
+    assert f"<li>{credit}</li>" in (out / "credits" / "index.html").read_text()
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [("map", "destination-map"), ("index", "destination-index"), ("Elm_School", "elm-school")],
+)
+def test_two_destinations_published_under_one_name_stop_the_build(ids: tuple[str, str]) -> None:
+    """RG-1 (Codex, route-guide round 1): one map must never be copied over another."""
+    study = {
+        **ROUTES,
+        "destinations": [{"id": i, "name": i.upper(), "kind": "school"} for i in ids],
+        "files": {"map": "map.html", "destinations": {i: f"{i}.html" for i in ids}},
+    }
+    with pytest.raises(ValueError, match="would both be published as"):
+        site.destination_maps(study)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "noun"),
+    [
+        (["school", "school"], "schools"),
+        (["station", "station"], "stations"),
+        (["station", "school"], "destinations"),
+        (["library", "library"], "destinations"),
+        ([None, None], "destinations"),
+    ],
+)
+def test_a_study_s_links_name_its_destinations_by_their_kind(
+    kinds: list[str | None], noun: str
+) -> None:
+    study = {**ROUTES, "destinations": [{"id": f"d{i}", "kind": k} for i, k in enumerate(kinds)]}
+    assert site._noun(study) == noun
+
+
+def test_the_credits_page_lists_sources_the_studies_share_once(tmp_path: Path) -> None:
+    shared, local = "Streets: OpenStreetMap", "Exampleton Public Works, sidewalks"
+    # The first study names the shared source twice; it is still listed once.
+    config = _outputs(tmp_path, {**ROUTES, "credits": [shared, local, shared]})
+    second = tmp_path / "routes" / "exampleton" / "stations"
+    second.mkdir(parents=True)
+    stations = {**ROUTES, "study": "Exampleton stations", "credits": [shared, "Rail map"]}
+    (second / "site.json").write_text(json.dumps(stations))
+    (second / "map.html").write_text("<html>routes</html>")
+    text = config.read_text()
+    assert text.count("routes: [routes/exampleton/site]") == 1
+    config.write_text(
+        text.replace(
+            "routes: [routes/exampleton/site]",
+            "routes: [routes/exampleton/site, routes/exampleton/stations]",
+        )
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    credits = (out / "credits" / "index.html").read_text()
+    assert credits.count(f"<li>{shared}</li>") == 1
+    assert "Every routes study uses these:</p><ul><li>Streets: OpenStreetMap</li></ul>" in credits
+    assert f"Exampleton schools (1 source)</summary><ul><li>{local}</li>" in credits
+    assert "Exampleton stations (1 source)</summary><ul><li>Rail map</li>" in credits
+    # A city's page still lists each study's sources in full.
+    city = (out / "exampleton" / "index.html").read_text()
+    assert city.count(shared) >= 2 and local in city and "Rail map" in city
+
+
+def test_studies_with_the_same_sources_have_no_list_of_their_own(tmp_path: Path) -> None:
+    config = _outputs(tmp_path, {**ROUTES, "credits": ["Streets: OpenStreetMap"]})
+    second = tmp_path / "routes" / "exampleton" / "stations"
+    second.mkdir(parents=True)
+    stations = {**ROUTES, "study": "Exampleton stations", "credits": ["Streets: OpenStreetMap"]}
+    (second / "site.json").write_text(json.dumps(stations))
+    (second / "map.html").write_text("<html>routes</html>")
+    config.write_text(
+        config.read_text().replace(
+            "routes: [routes/exampleton/site]",
+            "routes: [routes/exampleton/site, routes/exampleton/stations]",
+        )
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    credits = (out / "credits" / "index.html").read_text()
+    assert "Every routes study uses these:" in credits
+    assert "uses its own" not in credits and "<details>" not in credits
+
+
+def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    # A guide with two of the three sections the city page points to.
+    # Headings as Markdown allows them: emphasis inside, closing hashes, underlined.
+    (tmp_path / "how-to.md").write_text(
+        "# Using the site\n\n## Check a street _or_ intersection ##\n\nZoom in.\n\n"
+        "Find bicycle injury figures\n---\n\nOpen the county.\n\n"
+        "## Look at routes to a school\n\nPick a school.\n"
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    guide = (out / "how-to" / "index.html").read_text()
+    for section in ("check-a-street-or-intersection", "find-bicycle-injury-figures"):
+        assert f'href="../how-to/index.html#{section}"' in city
+        assert f'id="{section}"' in guide  # the link lands on the heading
+    # The school walkthrough only beside a study of schools: not one of stations, nor
+    # one whose destinations are not given.
+    assert "#look-at-routes-to-a-school" not in city
+    for kind, linked in (("school", True), ("station", False)):
+        place = [{"id": "elm", "name": "Elm", "kind": kind}]
+        export = tmp_path / "routes" / "exampleton" / "site" / "site.json"
+        export.write_text(json.dumps({**ROUTES, "destinations": place}))
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        page = (out / "exampleton" / "index.html").read_text()
+        assert ('href="../how-to/index.html#look-at-routes-to-a-school"' in page) is linked
+    # A section the guide lacks is not linked.
+    (tmp_path / "how-to.md").write_text("# Using the site\n\n## Something else\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()
+    # With no guide, no link.
+    (tmp_path / "how-to.md").unlink()
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()

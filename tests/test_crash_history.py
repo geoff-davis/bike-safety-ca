@@ -363,3 +363,18 @@ def test_top_capture_is_not_a_number_without_later_crashes_or_places() -> None:
     assert np.isnan(top_capture(score, pd.Series([0, 0]), 1))
     assert np.isnan(top_capture(score, pd.Series([1, 0]), 0))
     assert np.isnan(top_capture(pd.Series([], dtype=float), pd.Series([], dtype=float), 3))
+
+
+def test_the_chance_of_being_above_the_background_follows_the_count() -> None:
+    from bike_safety_ca.model.crash_history import chance_above, unusual
+
+    sites = pd.DataFrame(
+        {"observed": [0.0, 1.0, 5.0], "predicted": [1.0, 1.0, 1.0], "prior_shape": [2.0, 2.0, 2.0]}
+    )
+    chance = chance_above(sites)
+    # A gamma rate with shape 2 + count and rate 3: above 1 with the chance that a
+    # Poisson count of mean 3 is at most 1 + count.
+    assert chance.round(4).tolist() == [0.1991, 0.4232, 0.9665]
+    # Two or more on record and a 90% chance: the one crash does not count, however sure.
+    listed = unusual(pd.Series([0, 1, 5, 2]), pd.Series([0.2, 0.99, 0.97, 0.89]))
+    assert listed.tolist() == [False, False, True, False]

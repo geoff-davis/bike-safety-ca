@@ -24,7 +24,7 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from scipy.optimize import minimize, minimize_scalar
 from scipy.special import gammaln
-from scipy.stats import nbinom, rankdata
+from scipy.stats import gamma, nbinom, rankdata
 
 from bike_safety_ca.model.empirical_bayes import empirical_bayes
 
@@ -87,6 +87,38 @@ def gamma_blend(count: pd.Series, mean: pd.Series, shape: float | pd.Series) -> 
     of the count and the mean, with weight ``shape / (shape + mean)`` on the mean.
     """
     return (shape + count) / (shape / mean + 1)
+
+
+def chance_above(sites: pd.DataFrame) -> pd.Series:
+    """The chance that each corner's own rate is above its background.
+
+    ``sites`` is ``fit_street_model``'s table.  The background is ``predicted``: what
+    the corner's streets and car crashes give, before its own count is used.  With
+    Poisson counts and gamma rates around the background, a corner's rate given its
+    count is gamma with shape ``prior_shape + observed`` and rate
+    ``prior_shape / predicted + 1`` (its mean is the blend, ``eb``); this is the share
+    of that distribution above ``predicted``.  A corner with no crash on record is
+    below one half; one with many more than its background is near 1.
+    """
+    shape = sites.prior_shape + sites.observed
+    rate = sites.prior_shape / sites.predicted + 1
+    return pd.Series(gamma.sf(sites.predicted, shape, scale=1 / rate), index=sites.index)
+
+
+# A corner with unusually many crashes: at least this chance that its own rate is above
+# its background, and at least this many bike crashes on record.  With one crash on
+# record the chance is often high at a quiet corner, but such corners went on to have
+# about a third of the crashes the model expected of them; with two or more they went
+# on to have about 2.8 times their background (``checks.unusual``, 23 cities).
+UNUSUAL_CHANCE = 0.90
+UNUSUAL_CRASHES = 2
+# A listed corner with at least this chance is "very likely" above its background.
+VERY_LIKELY = 0.95
+
+
+def unusual(observed: pd.Series, chance: pd.Series) -> pd.Series:
+    """Whether each corner has unusually many crashes: the rule above."""
+    return chance.ge(UNUSUAL_CHANCE) & observed.ge(UNUSUAL_CRASHES)
 
 
 def fit_shape(count: pd.Series, mean: pd.Series) -> float:

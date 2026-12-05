@@ -8,6 +8,7 @@ the series colour.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 
 import pandas as pd
@@ -394,3 +395,93 @@ def lines(
             placed.append(max(at, placed[-1] + 13) if placed else at)
             parts.append(_text(x(len(years) - 1) + 10, placed[-1] + 4, name, "start", strong=True))
     return "".join(parts) + "</svg>"
+
+
+# --- one chart per panel, for a narrow screen -----------------------------------
+#
+# ``by_age``, ``ranged`` and ``lines`` draw their panels side by side in one picture
+# 640 wide.  On a phone that picture is under half its size and its labels cannot be
+# read, so a page shown on screen can put each panel in a picture of its own, one
+# under the other.  A chart is taken apart as it was drawn, which also works on a
+# report page stored before this was written:
+#
+# - a panel's title is bold, starts at the panel's left edge, and sits above every
+#   other bold label that starts at its place (the names at the ends of the lines);
+# - the names of the rows (bold, ending left of the first panel) and the key (above
+#   the titles) belong to every panel;
+# - everything else belongs to the panel it starts in.  A panel's own labels start up
+#   to 6 left of its title (the scale of ``lines``), and nothing of the panel before
+#   comes within 24 of it, so the line between two panels is drawn ``_BEFORE`` left
+#   of the title.
+
+_PIECE = re.compile(r"<(\w+)\b[^>]*?(?:/>|>[^<]*</\1>)")
+_ACROSS = re.compile(r'\s(?:x|x1|cx)="(-?[\d.]+)"|\spoints="(-?[\d.]+),|\sd="M(-?[\d.]+),')
+_DOWN = re.compile(r'\s(?:y|y1|cy)="(-?[\d.]+)"')
+# The opening tag: the picture's size, then how it is described (a description may
+# hold a ">" of its own).
+_FRAME = re.compile(
+    r'^<svg viewBox="0 0 ([\d.]+) ([\d.]+)" width="[\d.]+" height="[\d.]+" ((?:[^>"]|"[^"]*")*)>'
+)
+_BEFORE = 12
+_ABOVE = 10  # the key's words and squares end this far or more above the titles' line
+
+
+def panels(svg: str) -> list[str]:
+    """A chart whose panels sit side by side, as one chart per panel, each with the
+    rows' names and the key; ``[]`` for a chart of one panel, or for a picture that is
+    not drawn as the charts here are.
+
+    Each is as wide as the last panel with its margin, so a figure written past the
+    end of a bar has the room it had.  The first keeps the whole chart's description
+    for a screen reader; the others are hidden from it, so that it is read once.
+    """
+    frame = _FRAME.match(svg)
+    if frame is None or not svg.endswith("</svg>"):
+        return []
+    body = svg[frame.end() : -len("</svg>")]
+    pieces = [found.group(0) for found in _PIECE.finditer(body)]
+    if "".join(pieces) != body:
+        return []
+    placed: list[tuple[str, float, float | None]] = []
+    for piece in pieces:
+        across, down = _ACROSS.search(piece), _DOWN.search(piece)
+        if across is None:
+            return []
+        x = float(next(value for value in across.groups() if value is not None))
+        placed.append((piece, x, float(down.group(1)) if down else None))
+
+    def bold(piece: str, anchor: str) -> bool:
+        return (
+            piece.startswith("<text")
+            and f'text-anchor="{anchor}"' in piece
+            and 'font-weight="600"' in piece
+        )
+
+    heads = [(y, x) for piece, x, y in placed if bold(piece, "start") and y is not None]
+    if not heads:
+        return []
+    line = min(y for y, _ in heads)
+    starts = sorted(x for y, x in heads if y == line)
+    if len(starts) < 2 or min(b - a for a, b in zip(starts, starts[1:])) <= 2 * _BEFORE:
+        return []
+    shared: list[str] = []
+    own: list[list[str]] = [[] for _ in starts]
+    for piece, x, y in placed:
+        if (bold(piece, "end") and x < starts[0]) or (y is not None and y < line - _ABOVE):
+            shared.append(piece)
+        else:
+            own[sum(x >= start - _BEFORE for start in starts[1:])].append(piece)
+    width = starts[0] + float(frame.group(1)) - starts[-1]
+    height = frame.group(2)
+    described = frame.group(3)
+    drawn = []
+    for p, (start, mine) in enumerate(zip(starts, own)):
+        moved = "".join(mine)
+        if p:
+            moved = f'<g transform="translate({starts[0] - start:.1f} 0)">{moved}</g>'
+        drawn.append(
+            f'<svg viewBox="0 0 {width:g} {height}" width="{width:g}" height="{height}" '
+            + (described if p == 0 else f'{FONT} aria-hidden="true"')
+            + f">{''.join(shared)}{moved}</svg>"
+        )
+    return drawn

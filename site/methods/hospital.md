@@ -125,7 +125,7 @@ Every table and chart on the hospital pages carries the credit: *Source: Califor
 - **Seriousness and coding.** An e-bike is probably named more often on an admitted patient's fuller record, which would make e-bike injuries look more serious than they are.
 - **Comparing counties is not yet done.** The project has a method, tested on made-up data, for comparing all 58 counties fairly after allowing for age and small numbers. It needs every county's tables, which have not yet been pulled.
 
-## Full technical detail
+## More detail
 
 - How counties are compared, including the statistics for hidden counts: [docs/county_rates_method.md](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/county_rates_method.md)
 - How to pull the tables and build the hospital reports: [docs/guide.md, "Bicycle injuries treated in hospital"](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#bicycle-injuries-treated-in-hospital)

@@ -1,5 +1,20 @@
 # How the risky intersections are found
 
+## The idea
+
+A count of past crashes is a poor guide to where the next ones will be. A corner with three bike crashes on record may be dangerous, or busy, or unlucky. A corner with none may be safe, or its crash may just not have happened yet: in the cities tested, about half of later bike crashes were at corners with none on record.
+
+So the model asks a different question of each corner: how many bike crashes would a corner like this one have? It looks first at what goes on around the corner, which is its car crashes and the bike crashes along its streets. That gives a background. Then it looks at the corner's own bike crashes and moves the background towards them, but only part of the way, because a few crashes are partly chance.
+
+Two lists come out of this, and they answer different questions:
+
+- **Risky intersections:** the corners where the most bike crashes are expected. These are mostly busy corners.
+- **Corners with unusually many crashes:** the corners with more on record than a corner like them would usually have, busy or not.
+
+![The Risky intersections part of a city's page, with both lists of corners](../images/how-to/two-lists.png)
+
+The picture is of a demo city: its streets are real, but every crash, count and rank in it is made up. The rest of this page says how each list is made, what its numbers mean and how far it has been tested.
+
 ## The method in brief
 
 1. Every police-recorded injury crash involving a bicycle, and every injury crash between motor vehicles only, is placed at the intersection where it happened, if it happened at one.
@@ -86,9 +101,44 @@ These used the **rank score**: the chance that an intersection with a later bike
 
 The gain is mostly below the very top of the list. In five cities past bike crashes alone match or beat the model's top 25, though over all 27 cities the model's top 25 corners held 1,923 later crashes against 1,685.
 
+## Corners with unusually many crashes
+
+The ranking puts first the corners where the most bike crashes are expected, and those are mostly busy corners. A second list on each city's page answers a different question: which corners have more bike crashes on record than a corner like them would usually have?
+
+Take two made-up corners with 5 bike crashes each. The first is on busy streets, and a corner like it would usually have about 4: five is ordinary there. The second is on quiet streets, and a corner like it would usually have about 0.5: five is ten times the usual, and very unlikely to be chance. Only the second is on this list.
+
+**How a corner gets on the list.** The background (step 2 of the method) is worked out before the corner's own bike crashes are used. From the background and the corner's count, the model gives the chance that the corner's own rate is above its background. A corner is listed when that chance is at least 90% and it has two or more bike crashes on record. The listed corners are in order of the extra crashes the model expects there: its estimate less the background. So the chance decides whether a corner is listed, and the extra crashes decide its place.
+
+**Where to see them.** The city's page lists the first five, each with the kind of collision that two or more of its crashes on the crash map share, if any. The crash map shows all of them: choose **corners with unusually many crashes** under **Show**. A bigger circle is a corner with more extra crashes, and a darker one a corner where the excess is surer.
+
+**What the page shows.** For each corner, the bike crashes on record beside the background, both for the years of the ranking: "5 bike crashes recorded, where a corner like it would usually have about 0.2". A corner with a chance of 95% or more is described as "very likely more than chance", and the others as "likely more than chance".
+
+**How it was tested.** The test was written down before it was run, on the 42 cities held back for the model's final test. None of them was used to build the model or this rule, though their later years had already been used to score the ranking (see section 2.6 of the technical write-up). In each, the model was fitted on the crashes up to 2020 and corners were picked by the same rule. The bike crashes recorded at them from 2021 to 2024 were then compared with what their backgrounds alone would give, and with the model's estimates, each scaled to the city's later total. 37 of the cities had enough crashes to fit; the other five are left out.
+
+| Corners picked from the years up to 2020 | Corners | Bike crashes recorded 2021–2024 | From their background | From the model's estimate |
+|---|---|---|---|---|
+| Unusually many: two or more on record, chance of 90% or more | 200 | 84 | 27 | 86 |
+| One on record, chance of 90% or more (not listed) | 242 | 9 | 2 | 24 |
+| Two or more on record, chance under 90% (not listed) | 812 | 524 | 410 | 507 |
+
+- **The listed corners stayed high.** They went on to record 3.1 times what their backgrounds would give (somewhere between 2.5 and 3.8 times, allowing for chance), and almost exactly what the model estimated. That passed both of those bars set in advance: well above the background, and close to the estimate.
+- **The same kinds of crash came back.** A crash's kind is the movements of the cyclist and the other party, and it can be read only for two-party crashes with both movements recorded. At the listed corners with such a crash up to 2020, 41% of the later crashes that could be read (28 of 68) repeated one of the corner's earlier kinds. Shuffling the kinds of the city's later crashes among its corners, keeping each corner's number of crashes, gives 20%. That is what a fault at the corner would produce, though many riders going one way would produce it too.
+- **Too few serious crashes to say.** Counting only crashes where someone was killed or badly hurt, the listed corners recorded 6 against about 3.4 from their background. That is the right direction, but too few crashes to pass the bar set in advance, so the test cannot say whether the list holds for serious crashes alone.
+- **One crash is not enough.** Quiet corners with a single crash often have a high chance, but they went on to record well under half of what the model estimated. That is why the list asks for two.
+- **The very highest estimates run high.** Taking every corner, those the model put at more than four times their background together went on to record about half of what it estimated for them, though still about three times their background. The listed corners as a whole match the model's estimates.
+
+Two parts of the test were not passed. To judge the listed corners city by city, the plan counted only cities whose listed corners' background gave at least two later crashes. Only 4 cities qualified, and the plan asked for 5. All 4 were above their background, but under the plan's rules a part that cannot be judged counts as not passed, so the persistence test did not formally pass. We read it as passed on the other two bars; that reading was decided after the result was seen. And the serious-crash bar was not passed, as above. The full account, with every figure and the plan, is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-corners-with-unusually-many-crashes).
+
+**An earlier test.** Before that, in 23 of the development cities and the three windows above, the listed corners went on to record 2.8 times what their backgrounds would give (1,167 against 418), and close to the model's estimate (1,118). That test was not written down in advance, and those cities' later years had already been used to test the ranking.
+
+**What the list cannot say.** A corner can have more crashes than its background because something about it leads to crashes, or because more people ride through it than its streets' records suggest. The records cannot tell the two apart. Two further checks bear on it:
+
+- In Los Altos, Mountain View and Palo Alto, adding modelled school bike trips to the background left 35 of 38 listed corners on the list. Corners on the busiest school routes do record more crashes than their backgrounds, mostly among cyclists 18 or under, but that explains little of the list.
+- In San Francisco, 10.4% of the pairs of crashes at a listed corner had the same movements by the cyclist and the other party. At other corners with two or more crashes it was 6.3%, and 3.8% would be expected if the patterns fell at random. The same conflict repeating is what a fault at the corner would look like, though many riders going one way would also produce it.
+
 ## Cities with too few crashes
 
-With fewer than 100 bike crashes at intersections in the years used, or when the fit fails, there is too little to fit the model. The code then uses a hand-built blend of the same inputs that needs no fitting. It puts corners in order but gives no expected count, so no "per 10 years" figure can be shown. On the five held-back cities under that threshold it was 5.7 points ahead of past bike crashes alone.
+With fewer than 100 bike crashes at intersections in the years used, or when the fit fails, there is too little to fit the model. The code then uses a hand-built blend of the same inputs that needs no fitting. It puts corners in order but gives no expected count, so no "per 10 years" figure can be shown. It has no background either, so such a city has no list of corners with unusually many crashes. On the five held-back cities under that threshold it was 5.7 points ahead of past bike crashes alone.
 
 The better answer is to fit a small city together with similar neighbours and read the ranking inside the city. Los Altos is fitted with Cupertino, Los Altos Hills, Mountain View, Palo Alto and Sunnyvale. Alone it falls back to the blend and scores 0.818; fitted with them it scores 0.849.
 
@@ -110,7 +160,7 @@ A separate child ranking is built only from 100 or more child crashes at interse
 - **Small cities** fall back to the blend, which gives no expected count, unless fitted with neighbours. A pool cannot cross a county line yet.
 - **Crashes that cannot be placed.** Some crashes have no usable location. If they cluster on particular streets, those streets are ranked too low; this has not been examined.
 
-## Full technical detail
+## More detail
 
 - [The intersection crash forecasting model](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md), the full write-up. Sections used here: [how well it performs](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#1-how-well-it-performs), [how it was evaluated](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#2-how-it-was-evaluated), [what is forecast](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#3-what-is-forecast), [forecast level and spread](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#45-forecast-level-and-spread), [performance on the development cities](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#5-performance-on-the-development-cities), [the fallback](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#6-cities-with-less-data-the-fallback), [child rankings](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#64-child-rankings), [limits](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#8-limits) and [the model](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#11-the-model).
 - [Where the ranking helps most and least](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/where_the_ranking_helps.md), city by city.

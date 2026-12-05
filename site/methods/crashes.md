@@ -106,7 +106,7 @@ The city page's counts come from the same crash tables as the map. The summary t
 
 **On the map.** Zoomed out, it adds one to the Elm and Oak circle, whose colour is the worst injury among all its crashes. In the middle range it is a dot in the visible-injury colour, outlined because the cyclist is 18 or under. Zoomed in, the collision diagram shows a red cyclist arrow and a blue car arrow turning right, with a dot on the car's tail for fault, meeting at an injury dot. The cyclist is drawn on the far side of the road, and the pop-up says "Possible wrong-side or sidewalk riding (not coded): car turning right met an oncoming cyclist", with "(school commute hours)" beside the date. There is no after-dark ring.
 
-## Full technical detail
+## More detail
 
 - [Guide: building the crash tables](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#building-the-crash-tables)
 - [Guide: checking for changes in police reporting](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#check-for-changes-in-police-reporting-first)

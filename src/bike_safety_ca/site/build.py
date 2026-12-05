@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -30,9 +31,11 @@ import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 from urllib.parse import quote
 
 import markdown as md
@@ -40,7 +43,8 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca.config import Print, prints_of
-from bike_safety_ca.hospital import pdf
+from bike_safety_ca.hospital import charts, pdf
+from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
 
@@ -51,6 +55,12 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 # not blocked (no robots.txt): a crawler has to fetch a page to see the header.
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
+# The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
+GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
+# The folder of pictures the guide and the method pages show (``site/images``), copied
+# to the same place in the site; a page one folder down names one ``../images/...``.
+IMAGES = "images"
+PICTURES = {".png", ".jpg", ".jpeg", ".svg", ".webp"}
 NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
@@ -91,6 +101,10 @@ MANY_CITIES = 6
 # browser window the map is photographed in.
 SMALL_MAP = (144, 108)
 SMALL_WINDOW = "600,450"
+# The picture of a map on a city's page: the map alone, three wide to two high, the
+# same shape on a phone and on a desktop, so nothing is cropped on either.
+CITY_MAP = (900, 600)
+CITY_WINDOW = "900,600"
 SMALL_NAMES = {"crashes": "Crash map", "routes": "Walking and cycling routes"}
 # Hides everything on a map page but the map, for its small picture. The crash map and
 # the routes maps both draw with Leaflet, which gives the map and its buttons these
@@ -106,6 +120,24 @@ CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"
+
+
+def away(scope: str) -> str:
+    """The CSS rule that marks each link under ``scope`` that leaves the site with an
+    arrow, read out as words. CSS cannot read a link's host, so the site's own address
+    is matched from the start of the link. style.css carries the same rule; this one
+    is for the pages that do not load it: the reports and the maps with the site's bar."""
+    # The address alone, or followed by a path, a query or a fragment.
+    own = "".join(
+        f':not([href="{site}"])' + "".join(f':not([href^="{site}{c}"])' for c in "/?#")
+        for site in (f"{s}://{h}bikesafetyca.org" for s in ("https", "http") for h in ("", "www."))
+    )
+    return (
+        f'{scope} a[href^="http"]{own}::after{{content:"\\2009\\2197";'
+        'content:"\\2009\\2197" / " (another site)";font-size:.85em}'
+    )
+
+
 ROUTES_CODE = "https://github.com/geoff-davis/walkbike-routes"
 TOP = 5  # corners listed on a city page
 PREVIEW = 3  # of them shown before "Why these intersections?"
@@ -165,6 +197,10 @@ class Site:
     url: str = ""
     # The folder of method pages (``site/methods/*.md``), if there is one.
     methods: Path | None = None
+    # The guide to using the site (``site/how-to.md``), if there is one.
+    guide: Path | None = None
+    # The folder of pictures those pages show (``site/images``), if there is one.
+    images: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -210,10 +246,11 @@ def load(path: Path, root: Path) -> Site:
         if not city.folder.is_dir():
             raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
         for framing in city.prints or ():
-            if framing.name in {"predicted-risk", "top-corners"}:
+            if framing.name in {"predicted-risk", "top-corners", "unusual-corners"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
-                    " the site gives the risk map or the corner list"
+                    " the site gives the risk map, the corner list or the map of the corners"
+                    " with unusually many crashes"
                 )
     return Site(
         title=raw["title"],
@@ -225,6 +262,8 @@ def load(path: Path, root: Path) -> Site:
         public=raw.get("public", False),
         url=url,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
+        guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
+        images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
     )
 
 
@@ -290,6 +329,240 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
 
 
+def unusual(city: City) -> pd.DataFrame | None:
+    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    return ranking.unusual(path) if path.exists() else None
+
+
+# How a crash map holds the corners with unusually many crashes that it can show
+# (``UNUSUAL`` in ``report/movement_map.html``), when it holds at least one. A map
+# made before it had that view holds none.
+MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*"c"\s*:\s*\[\s*\{')
+
+
+MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+
+
+def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
+    """What the crashes at each corner with unusually many crashes share, as the city's
+    crash map holds it: by the corner's number in the list and its streets, how many of
+    its cyclist crashes on the map share a pattern, how many it has there, and the pattern.
+
+    Nothing for a map made before it held this, a page that cannot be read, or a corner
+    whose crashes share nothing.  The number and the streets together are the key, so a
+    map made from another ranking than the page's gives a corner nothing, not another's.
+    """
+    page = found(city, "crash-map.html")
+    at = MAP_CORNERS.search(text := page.read_text()) if page is not None else None
+    if at is None:
+        return {}
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return {}
+    corners = held.get("c") if isinstance(held, dict) else None
+    out: dict[tuple[int, str], tuple[int, int, str]] = {}
+    for corner in corners if isinstance(corners, list) else []:
+        common = corner.get("p") if isinstance(corner, dict) else None
+        if not (isinstance(common, list) and len(common) == 3):
+            continue
+        count, of, pattern = common
+        number, streets = corner.get("c"), corner.get("n")
+        if (
+            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
+            and isinstance(pattern, str)
+            and isinstance(number, int)
+            and isinstance(streets, str)
+        ):
+            out[(number, streets)] = (count, of, pattern)
+    return out
+
+
+MAP_RANKED = re.compile(r"\bconst\s+RANKED\s*=\s*")
+
+
+class _Links(HTMLParser):
+    """Whether a crash map says that its address can name a corner to open
+    (``corner=``): ``<meta name="crash-map-links" content="corner">`` in its head, as
+    ``report/movement_map.html`` has it. A map made before it could holds the same
+    lists of corners, and ignores the name. Read as a browser reads the page, so the
+    same words in a comment or a script, or after the head, declare nothing."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.corner = False
+        self._head = True
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "body":
+            self._head = False
+        held = dict(attrs)
+        if (
+            self._head
+            and tag == "meta"
+            and (held.get("name") or "").lower() == "crash-map-links"
+            and "corner" in (held.get("content") or "").lower().split()
+        ):
+            self.corner = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self._head = False
+
+
+def on_earth(value: object) -> TypeGuard[float]:
+    """Whether ``value`` is a number that can be a latitude or a longitude (so not NaN
+    either), which is what ``as_the_map`` can write."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and abs(value) <= 180
+
+
+def as_the_map(value: float) -> str:
+    """A latitude or longitude as the crash map's page writes it when it keys a corner
+    by its place: JavaScript's ``value.toFixed(5)``, which rounds the number's exact
+    value and sends a tie away from zero. Python's own ``f"{value:.5f}"`` sends a tie
+    to the even digit, so 34.015625 would be written ...62 where the map has ...63,
+    and the map would not know the corner."""
+    return str(Decimal(value + 0.0).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP))
+
+
+def map_places(city: City) -> dict[str, dict[tuple[int, str], str]]:
+    """Where the city's crash map holds each corner it lists, for a link that opens the
+    map at that corner: by the map's view (``risk``, ``unusual``), then by the corner's
+    number in that list and its streets, the place as the map's address names it
+    (``corner=`` in ``report/movement_map.html``: latitude and longitude to five places).
+
+    The place is the map's own, and the number and the streets together are the key, so
+    a map made from another ranking than the page's, or before it listed corners, gives
+    a corner no link and never another corner's. A map made before its address could
+    name a corner (``_Links``) gives none either: it would open on the whole list.
+    """
+    page = found(city, "crash-map.html")
+    text = page.read_text() if page is not None else ""
+    if not _Links(text).corner:
+        return {"risk": {}, "unusual": {}}
+
+    def held(start: re.Pattern[str]) -> Any:
+        at = start.search(text)
+        if at is None:
+            return None
+        try:
+            return json.JSONDecoder().raw_decode(text, at.end())[0]
+        except ValueError:
+            return None
+
+    def places(corners: Any) -> dict[tuple[int, str], str]:
+        out: dict[tuple[int, str], str] = {}
+        for corner in corners if isinstance(corners, list) else []:
+            if not isinstance(corner, dict):
+                continue
+            number, streets = corner.get("c"), corner.get("n")
+            where = [
+                as_the_map(value)
+                for value in (corner.get("lat"), corner.get("lon"))
+                if on_earth(value)
+            ]
+            if (
+                isinstance(number, int)
+                and not isinstance(number, bool)
+                and isinstance(streets, str)
+                and len(where) == 2
+            ):
+                out[(number, streets)] = ",".join(where)
+        return out
+
+    unusual_held = held(MAP_CORNERS)
+    return {
+        "risk": places(held(MAP_RANKED)),
+        "unusual": places(unusual_held.get("c") if isinstance(unusual_held, dict) else None),
+    }
+
+
+def _on_the_map(name: str, view: str, place: str | None) -> str:
+    """A listed corner's name: a link that opens the crash map at that corner, in the
+    view that lists it, when the map holds the corner (``map_places``)."""
+    if place is None:
+        return e(name)
+    return (
+        f'<a href="crash-map.html?view={view}&amp;corner={place}"'
+        f' title="Open this corner on the crash map">{e(name)}</a>'
+    )
+
+
+NAMES_OPEN = ". A corner's name opens it on the map."
+
+
+def shows_unusual(city: City) -> bool:
+    """Whether the city's crash map can show its corners with unusually many crashes."""
+    page = found(city, "crash-map.html")
+    return page is not None and MAP_UNUSUAL.search(page.read_text()) is not None
+
+
+def _unusual(city: City) -> str:
+    """The city page's list of corners with unusually many crashes, if the ranking has one.
+
+    The first ``TOP`` are listed, each with its record against its background, and a
+    corner that is also among the page's top corners says so.  A corner whose crashes on
+    the crash map share a pattern says which, in the map's own count (``map_shared``):
+    what to look for there.  A link leads to all of them on the crash map, if the map
+    was made with that view.
+    """
+    corners = unusual(city)
+    if corners is None:
+        return ""
+    common = map_shared(city)
+    places = map_places(city)["unusual"]
+
+    def pattern(number: int, streets: str) -> str:
+        if (number, streets) not in common:
+            return ""
+        count, of, name = common[(number, streets)]
+        return f" On the crash map, {count} of its {of} cyclist crashes share a pattern: {name}."
+
+    years = ranked_years(city)
+    period = f", {years[0]}–{years[1]}," if years else ""
+    items = "".join(
+        "<li><b>"
+        + _on_the_map(
+            ranking.named(row.streets), "unusual", places.get((number, ranking.named(row.streets)))
+        )
+        + f"</b> · {e(ranking.stands_out(row))}"
+        + e(pattern(number, ranking.named(row.streets)))
+        + (" Also among the risky intersections above." if row.place <= TOP else "")
+        + "</li>"
+        for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1)
+    )
+    listed = (
+        f'<ol class="corners">{items}</ol>'
+        if len(corners)
+        else "<p>No corner in the city stands out this way.</p>"
+    )
+    if len(corners) and shows_unusual(city):
+        every = "all " + str(len(corners)) if len(corners) > TOP else "these corners"
+        opens = NAMES_OPEN if "<b><a " in items else ""
+        listed += f'<p><a href="crash-map.html?view=unusual">See {every} on the map</a>{opens}</p>'
+    more = (
+        f" The {TOP} with the most extra crashes are listed, of {len(corners)}."
+        if len(corners) > TOP
+        else ""
+    )
+    return (
+        f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
+        f"<p>These corners have more bike crashes on record{period} than a corner like them"
+        " would usually have, judged from their car crashes and from the bike crashes along"
+        f" their streets. {ranking.UNUSUAL_TESTED}</p>"
+        "<p>A corner can be here because something about it leads to crashes, or because more"
+        " people ride through it than its streets suggest. Either way it is a place to look"
+        " first, not a finding that the corner is unsafe.</p>"
+        + listed
+        + f'<p class="sub">Listed: corners with {crash_history.UNUSUAL_CRASHES} or more bike'
+        f" crashes on record and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of being"
+        f" above what a corner like them would usually have.{more}</p>"
+    )
+
+
 def ranked_years(city: City) -> tuple[int, int] | None:
     """The years of crashes the city's ranking was built from, if it records them.
 
@@ -320,11 +593,25 @@ def route_studies(city: City) -> list[dict[str, Any]]:
 e = html.escape
 
 
-def _links(up: str) -> str:
-    """The links on the right of every page's bar."""
+def _links(up: str, guide: bool = False, part: str = "", at_index: bool = False) -> str:
+    """The links on the right of every page's bar; ``guide`` when the site has a guide
+    to using it.
+
+    ``part`` ("guide", "credits" or "methods") is the part of the site the page is in:
+    its link is marked as the current one, as the page itself when ``at_index`` says
+    the page is the one the link opens.
+    """
+
+    def mark(name: str) -> str:
+        if name != part:
+            return ""
+        return ' aria-current="page"' if at_index else ' aria-current="true"'
+
     return (
-        f'<a href="{up}credits/index.html">Credits</a>'
-        f'<a href="{up}methods/index.html">Methods</a><a href="{CODE}">Source code</a>'
+        (f'<a href="{up}{GUIDE_PAGE}"{mark("guide")}>How to use</a>' if guide else "")
+        + f'<a href="{up}credits/index.html"{mark("credits")}>Credits</a>'
+        f'<a href="{up}methods/index.html"{mark("methods")}>Methods</a>'
+        f'<a href="{CODE}">Source code</a>'
     )
 
 
@@ -387,35 +674,125 @@ def _contact(contact: str) -> str:
     return " " + e(contact)
 
 
-def shell(site: Site, title: str, body: str, depth: int, trail: Trail = ()) -> str:
-    """A whole page; ``depth`` is how many folders below the site root it sits."""
+def _described(body: str, limit: int = 160) -> str:
+    """A page's description for a search result or a shared link: its first paragraph
+    as plain text, cut at a word within ``limit`` characters. Empty when the page has
+    no paragraph."""
+    found = re.search(r"<p\b[^>]*>(.*?)</p>", body, re.S)
+    if found is None:
+        return ""
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", found.group(1))).split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]  # room for the mark that says it goes on
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;:") + "…"
+
+
+def _foot(site: Site, up: str) -> str:
+    """The words at the foot of every page: when it was built, and where its sources are."""
+    return (
+        f"Built {e(site.built)} from public records. "
+        f'<a href="{up}credits/index.html">Credits</a>.'
+        f"{_contact(site.contact)}"
+    )
+
+
+def shell(
+    site: Site,
+    title: str,
+    body: str,
+    depth: int,
+    trail: Trail = (),
+    part: str = "",
+) -> str:
+    """A whole page; ``depth`` is how many folders below the site root it sits.
+
+    Its title in the browser names the site after the page, and its description is the
+    page's first paragraph. ``part`` is the part of the site it is in, for the bar (see
+    ``_links``); a page whose trail has one step is that part's own page.
+    """
     up = "../" * depth
+    named = title if title == site.title else f"{title} | {site.title}"
+    described = _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{e(title)}</title>"
-        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<title>{e(named)}</title>"
+        + (f'<meta name="description" content="{e(described)}">' if described else "")
+        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header>{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></header>'
+        f'<header>{_crumbs(up, trail)}<nav class="site">'
+        f"{_links(up, bool(site.guide), part, len(trail) == 1)}</nav>"
+        "</header>"
         f"<main>{body}</main>"
-        f"<footer>Built {e(site.built)} from public records. "
-        f'<a href="{up}credits/index.html">Sources and credits</a>.'
-        f"{_contact(site.contact)}</footer>"
+        f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
     )
 
 
-def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[str] = ()) -> str:
+def _size(path: Path) -> str:
+    """A file's size as a reader wants it before a download: 640 KB, 5.3 MB."""
+    size = path.stat().st_size
+    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{max(1, round(size / 1e3)):,} KB"
+
+
+def _on_map(city: City, look: Glance, on_map: int | None, at_edge: int | None) -> str:
+    """What the crash map counts, when it holds more of the city's crashes than the
+    summary, and as much of the reason as the map itself establishes.
+
+    The map also shows a crash the police recorded in the city at an intersection on
+    its line, when the crash itself is placed just outside the outline (``shown`` in
+    ``report``); ``at_edge`` is how many such crashes the map marks. When they account
+    for the whole difference the page says the map adds them. When they account for
+    part of it, or the map does not mark them (one written before it did, or made from
+    newer tables than the summary), the page gives the map's total and only what is
+    counted, and no reason for the rest.
+    """
+    if on_map is None or on_map <= look.cyclist:
+        return ""
+    if not at_edge:
+        return f" The map shows {on_map:,}."
+    where = (
+        f"recorded in {e(city.name)} at"
+        f" {'an intersection' if at_edge == 1 else 'intersections'} on the city line, placed"
+        " just outside it."
+    )
+    if look.cyclist + at_edge == on_map:
+        return f" The map shows {on_map:,}: it adds {at_edge:,} {where}"
+    return f" The map shows {on_map:,}, {at_edge:,} of them {where}"
+
+
+def city_page(
+    site: Site,
+    city: City,
+    has_thumb: bool,
+    route_thumbs: Collection[str] = (),
+    on_map: int | None = None,
+    at_edge: int | None = None,
+) -> str:
+    """A city's page. ``on_map`` is the number of the city's cyclist crashes its crash
+    map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
+    when they are known (``map_count``, ``map_at_edge``)."""
     county = site.counties[city.county]
     look = glance(city)
     top = corners(city)
     studies = route_studies(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     dates = (f"Crash data {period} · " if period else "") + f"built {e(site.built)}"
+    # The lead and the buttons name only what this city's page has.
+    lead = f"Where cyclists are hurt in {e(city.name)}"
+    if top and studies:
+        lead += ", which corners the crash model flags, and how people walk and bike to"
+        lead += " school and around town"
+    elif top:
+        lead += " and which corners the crash model flags"
+    elif studies:
+        lead += ", and how people walk and bike to school and around town"
     parts = [
         f"<h1>{e(city.name)}</h1>",
-        f'<p class="lead">Where cyclists are hurt in {e(city.name)}, which corners the crash'
-        " model flags, and how people walk and bike to school and around town.</p>",
+        f'<p class="lead">{lead}.</p>',
         f'<p class="sub">{e(county.name)} · {dates}</p>',
         '<nav class="actions">'
         + "".join(
@@ -426,7 +803,7 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 ("model", "Risky intersections"),
                 ("routes", "Walking and cycling routes"),
             )
-            if section != "model" or top
+            if (section != "model" or top) and (section != "routes" or studies)
         )
         + "</nav>",
     ]
@@ -443,29 +820,55 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
         )
         + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
         + _how(site, "hospital", "How these figures are made", "../")
+        + _guide(
+            site, "find-bicycle-injury-figures", "Guide: finding bicycle injury figures", "../"
+        )
     )
-    thumb = '<img src="crash-map.png" alt="The crash map">' if has_thumb else "Open the crash map"
+    thumb = (
+        f'<figure class="map"><a class="map" href="crash-map.html"><img src="crash-map.webp"'
+        f' width="{CITY_MAP[0]}" height="{CITY_MAP[1]}" alt="The crash map" loading="lazy"></a>'
+        "<figcaption>The crash map as it opens. Open it for its key, to filter the crashes"
+        " and to see each one.</figcaption></figure>"
+        if has_thumb
+        else '<p><a class="map" href="crash-map.html">Open the crash map</a></p>'
+    )
+    downloads = pdfs(city)
     count = (
         f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
         + (f", {look.child:,} involving a cyclist {e(look.child_label)}" if look.child else "")
-        + ". Police reports miss most falls and many crashes with no car involved.</p>"
+        + "."
+        + _on_map(city, look, on_map, at_edge)
+        + " Police reports miss most falls and many crashes with no car involved.</p>"
         if look.years
         else ""
     )
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + count
-        + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
-        '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
+        + thumb
+        + '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"
+        + ('<p><a href="#prints">Printable maps and lists</a> (PDF)</p>' if downloads else "")
         + _how(site, "crashes", "How the crash map is made", "../")
+        + _guide(
+            site,
+            "check-a-street-or-intersection",
+            "Guide: checking a street or intersection",
+            "../",
+        )
     )
     if top:
-        preview = "".join(f"<li><b>{e(c['n'])}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
+        places = map_places(city)["risk"]
+
+        def name(corner: dict[str, Any]) -> str:
+            return _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
+
+        preview = "".join(f"<li><b>{name(c)}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
         rows = "".join(
-            f"<tr><td class='n'>{c['c']}</td><td>{e(c['n'])}</td><td>{e(c['w'])}</td></tr>"
+            f"<tr><td class='n'>{c['c']}</td><td>{name(c)}</td><td>{e(c['w'])}</td></tr>"
             for c in top
         )
+        opens = NAMES_OPEN if "<b><a " in preview else ""
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
             f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
@@ -473,17 +876,43 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             " looked at it.</p>"
             + _how(site, "risky-intersections", "How the risky intersections are found", "../")
             + f'<ol class="corners">{preview}</ol>'
-            "<details><summary>Why these intersections?</summary>"
-            "<table><tr><th class='n'>Rank</th><th>Intersection</th><th>What the model saw</th>"
-            f"</tr>{rows}</table></details>"
-            '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
+            f"<details><summary>The top {len(top)}, and why</summary>"
+            "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
+            f"<th>What the model saw</th></tr>{rows}</table></div></details>"
+            '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a>'
+            f"{opens}</p>" + _unusual(city)
         )
 
-    parts.append(
-        f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
-        + _how(site, "routes", "How the route maps are made", "../")
-    )
+    # A city with no route study has no routes section, button or clause in the lead.
     if studies:
+        parts.append(
+            f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
+            + _how(site, "routes", "How the route maps are made", "../")
+            # The guide's walkthrough is for a school study; a city with only stations
+            # has none to point to.
+            + (
+                _guide(
+                    site,
+                    "look-at-routes-to-a-school",
+                    "Guide: looking at routes to a school",
+                    "../",
+                )
+                if any(_noun(study) == "schools" for study in studies)
+                else ""
+            )
+            + (
+                f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
+                if route_guide(site)
+                else ""
+            )
+            + (
+                "<p class='sub'>A study marked <span class='draft'>draft</span> is not final:"
+                " its maps show potential trips, not counts of people, and its lists may"
+                " change.</p>"
+                if any(study.get("draft") for study in studies)
+                else ""
+            )
+        )
         for study in studies:
             label = " <span class='draft'>draft</span>" if study.get("draft") else ""
             lists = "".join(
@@ -495,8 +924,12 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
             parts.append(
                 f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
                 + (
-                    f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
-                    f'map.png" alt="The routes map for {e(study["study"])}"></a></p>'
+                    f'<figure class="map"><a class="map routes" href="routes-{slug}/map.html">'
+                    f'<img src="routes-{slug}/map.webp" width="{CITY_MAP[0]}"'
+                    f' height="{CITY_MAP[1]}" alt="The routes map for {e(study["study"])}"'
+                    ' loading="lazy"></a><figcaption>The walking and cycling routes this study'
+                    " models. Open the map for its layers and the places it ranks."
+                    "</figcaption></figure>"
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
@@ -510,17 +943,17 @@ def city_page(site: Site, city: City, has_thumb: bool, route_thumbs: Collection[
                 )
                 + "</section>"
             )
-    else:
-        parts.append("<p>Not yet mapped for this city.</p>")
 
-    downloads = pdfs(city)
     if downloads:
         links = "".join(
-            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a> (PDF)</li>' for name in downloads
+            f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
+            f' <span class="sub">PDF, {_size(source)}</span></li>'
+            for name, source in downloads.items()
         )
         parts.append(
-            '<details class="prints"><summary>Printable maps and lists (PDF, for meetings)'
-            f"</summary><ul>{links}</ul></details>"
+            '<h2 id="prints">Printable maps and lists</h2>'
+            "<p>PDFs to print or hand out at a meeting.</p>"
+            f'<ul class="prints">{links}</ul>'
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
@@ -548,6 +981,7 @@ NATIVE = {
     "city.pdf": "city.pdf",
     "predicted-risk.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
+    "unusual-corners.pdf": "unusual_corners.pdf",
 }
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
@@ -564,7 +998,8 @@ def pdfs(city: City) -> dict[str, Path]:
     """The city's print versions: the name each is published under, and its file.
 
     With the city's config, its framings in the order it lists them; without, the
-    opening view and any ``corner-N``.  Then the risk map and the top-corners list.
+    opening view and any ``corner-N``.  Then the risk map, the top-corners list and the
+    map of the corners with unusually many crashes.
     """
     if city.prints is not None:
         framings = [f"{p.name}.pdf" for p in city.prints]
@@ -575,7 +1010,7 @@ def pdfs(city: City) -> dict[str, Path]:
             if match:
                 corners.add(int(match.group(1)))
         framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
-    names = [*framings, "predicted-risk.pdf", "top-corners.pdf"]
+    names = [*framings, "predicted-risk.pdf", "top-corners.pdf", "unusual-corners.pdf"]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -585,34 +1020,44 @@ def pdfs(city: City) -> dict[str, Path]:
 
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
-    fixed = {"predicted-risk": "Risky intersections map", "top-corners": "Risky intersections list"}
+    fixed = {
+        "predicted-risk": "Risky intersections map",
+        "top-corners": "Risky intersections list",
+        "unusual-corners": "Corners with unusually many crashes map",
+    }
     if name in fixed:
         return fixed[name]
     framing = next((p for p in city.prints or () if p.name == name), None)
     risk = ", risky intersections" if framing and framing.view == "risk" else ""
-    if name == "city":
-        return f"Opening view (map{risk})" if risk else "Crash map"
-    if CORNER.fullmatch(f"{name}.pdf"):
-        # A saved framing, not the current rank: named by place.
-        return (
-            f"{framing.at} (map{risk})"
-            if framing and framing.at
-            else (f"Corner view {name.removeprefix('corner-')} (map{risk})")
-        )
+    # A framing at a corner is named by its place, whatever its file is called.
     if framing and framing.at:
-        return f"{framing.at} (map{risk})"
-    return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
+        return f"Map of {framing.at}{risk}"
+    if name == "city":
+        return f"Map of the opening view{risk}" if risk else "Crash map"
+    if CORNER.fullmatch(f"{name}.pdf"):
+        # A saved framing, not the current rank.
+        return f"Map of corner view {name.removeprefix('corner-')}{risk}"
+    return f"Map: {re.sub(r'[-_]+', ' ', name).lower()}{risk}"
+
+
+def _door(city: City, section: str) -> str:
+    """Where a city's badge or small picture on the home page leads: the crash map
+    itself for the crash map's, and that part of the city's page for the others, which
+    have more than one map or a list to choose from."""
+    if section == "crashes":
+        return f"{city.id}/crash-map.html"
+    return f"{city.id}/index.html#{section}"
 
 
 def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many: bool) -> str:
-    """The small pictures beside a city on the home page, each a link to that part of
-    the city's page. A city without one of the county's ``slots`` keeps the slot empty,
+    """The small pictures beside a city on the home page, each a link to what it shows
+    (``_door``). A city without one of the county's ``slots`` keeps the slot empty,
     so that each kind of picture stays in its own column."""
     if not slots:
         return ""
     width, height = (56, 42) if many else (72, 54)
     cells = [
-        f'<a href="{city.id}/index.html#{kind}" title="{_hint(kind, city)}">'
+        f'<a href="{_door(city, kind)}" title="{_hint(kind, city)}">'
         f'<img src="{found[kind]}" width="{width}"'
         f' height="{height}" alt="{SMALL_NAMES[kind]}, {e(city.name)}" loading="lazy"></a>'
         if kind in found
@@ -628,6 +1073,12 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
     "routes") and the picture's file."""
     pictures = pictures or {}
     parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
+    if site.guide:
+        parts.append(
+            f'<p class="how">New here? <a href="{GUIDE_PAGE}">How to use this site</a>: what'
+            " each page shows, and how to get from a school or a street you care about to the"
+            " places worth a closer look.</p>"
+        )
     cities: list[str] = []
     key = False
     for county in site.counties.values():
@@ -644,7 +1095,7 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
         ]
         items = []
         for city in members:
-            # Each badge opens that part of the city's page.
+            # The crash map's badge opens the map; the others that part of the city's page.
             badges = [("crash map", "crashes")]
             if (city.folder / "ranking" / "intersection_ranking.csv").exists():
                 badges.append(("risky intersections", "model"))
@@ -657,11 +1108,11 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
                 else ""
             )
             links = "".join(
-                f'<a class="badge only" href="{city.id}/index.html#{anchor}"'
+                f'<a class="badge only" href="{_door(city, anchor)}"'
                 f' title="{label.capitalize()}: {_hint(anchor, city)}"'
                 f' aria-label="{label}">{_icon(anchor, 13)}</a>'
                 if many
-                else f'<a class="badge" href="{city.id}/index.html#{anchor}"'
+                else f'<a class="badge" href="{_door(city, anchor)}"'
                 f' title="{_hint(anchor, city)}">'
                 f"{_icon(anchor, 13)}{label}</a>"
                 for label, anchor in badges
@@ -718,7 +1169,7 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
         f' <a href="{CODE}">bike-safety-ca</a> (crash maps, the crash model and the hospital'
         f' reports) and <a href="{ROUTES_CODE}">walkbike-routes</a> (walking and cycling'
         ' routes). <a href="methods/index.html">How it is all made</a>.'
-        ' <a href="credits/index.html">Sources and credits</a>.</p>'
+        ' <a href="credits/index.html">Credits</a>.</p>'
     )
     return shell(site, site.title, "".join(parts), depth=0)
 
@@ -734,7 +1185,7 @@ def missing_page(site: Site) -> str:
         "<p>Nothing is at this address. A map or report may have moved when the site was"
         ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
     )
-    text = shell(site, f"Page not found: {site.title}", body, 0, [("Page not found", None)])
+    text = shell(site, "Page not found", body, 0, [("Page not found", None)])
     return text.replace("<head>", "<head>" + ROOT_BASE, 1)
 
 
@@ -755,7 +1206,7 @@ def state_page(site: Site) -> str:
     )
     body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
-        site, _injuries("California"), body, depth=1, trail=[("California injuries", None)]
+        site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
     )
 
 
@@ -795,12 +1246,74 @@ def _ids(body: str) -> str:
 
 
 def _render(text: str) -> str:
-    """Markdown as HTML, with any raw HTML in it shown as text, not run, and each
-    heading given its GitHub id."""
+    """Markdown as HTML, with any raw HTML in it shown as text, not run, each heading
+    given its GitHub id, and each table in a box of its own (``wide`` in the
+    stylesheet), so one too wide for a phone scrolls sideways without the page."""
     converter = md.Markdown(extensions=["tables", "sane_lists"])
     converter.preprocessors.deregister("html_block")
     converter.inlinePatterns.deregister("html")
-    return _ids(converter.convert(text))
+    body = converter.convert(text)
+    # Raw HTML is escaped above, so these tags are the tables extension's own.
+    body = body.replace("<table>", '<div class="wide"><table>').replace(
+        "</table>", "</table></div>"
+    )
+    return _ids(body)
+
+
+# How many sections a page has before it gets a list of them at its head.
+CONTENTS_FROM = 4
+SECTION = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>', re.S)
+# A link's opening tag, its closing tag, or a picture, with the picture's address.
+LINK_OR_PICTURE = re.compile(r'<a\b[^>]*>|</a>|<img\b[^>]*\bsrc="([^"]+)"[^>]*>')
+
+
+def _enlargeable(body: str) -> str:
+    """Each picture as a link to its own file, unless it is already inside a link,
+    whatever else that link holds."""
+    inside = 0
+
+    def tag(found: re.Match[str]) -> str:
+        nonlocal inside
+        text = found.group(0)
+        if text == "</a>":
+            inside = max(0, inside - 1)
+        elif text.startswith("<a"):
+            inside += 1
+        elif not inside:
+            return f'<a class="enlarge" href="{found.group(1)}">{text}</a>'
+        return text
+
+    return LINK_OR_PICTURE.sub(tag, body)
+
+
+def _reading(body: str) -> str:
+    """A rendered Markdown page made easier to read through.
+
+    Each picture becomes a link to its own file, so a screenshot too small to read on
+    a phone can be opened and enlarged; one already in a link is left alone. A page of
+    ``CONTENTS_FROM`` sections or more gets a list of them under its title (and
+    whatever introduces it, up to the first section), and a link back to it at its foot.
+    """
+    body = _enlargeable(body)
+    sections = SECTION.findall(body)
+    if len(sections) < CONTENTS_FROM:
+        return body
+    items = "".join(
+        f'<li><a href="#{anchor}">{re.sub(r"<[^>]+>", "", name)}</a></li>'
+        for anchor, name in sections
+    )
+    # An id no heading of the page has: a section may itself be called "On this page".
+    label = "on-this-page"
+    while f'id="{label}"' in body:
+        label += "-list"
+    contents = (
+        f'<nav class="contents" aria-labelledby="{label}">'
+        f'<div id="{label}" class="label">On this page</div><ul>{items}</ul></nav>'
+    )
+    first = SECTION.search(body)
+    assert first is not None
+    back = f'<p class="how"><a href="#{label}">Back to the list of sections</a></p>'
+    return body[: first.start()] + contents + body[first.start() :] + back
 
 
 def _heading(text: str, otherwise: str) -> str:
@@ -809,11 +1322,17 @@ def _heading(text: str, otherwise: str) -> str:
     return found.group(1).strip() if found else otherwise
 
 
-# walkbike-routes links its method pages to each other on GitHub; on the site they
-# go to the copies here.
+# walkbike-routes links its method pages and its guide to using the maps on GitHub;
+# on the site they go to the copies here.
 ROUTES_DOC = re.compile(
     r"https://github\.com/geoff-davis/walkbike-routes/blob/[^/]+/docs/methods/([\w-]+)\.md"
 )
+ROUTES_GUIDE = re.compile(
+    r"https://github\.com/geoff-davis/walkbike-routes/blob/[^/]+/docs/using-the-maps\.md"
+)
+# Where the site publishes walkbike-routes' guide to using the maps; its pictures sit
+# beside it at the addresses the guide names (``images/guide/...``).
+MAPS_GUIDE = "how-to/maps.html"
 
 
 def _routes_page(stem: str) -> str:
@@ -831,16 +1350,68 @@ def route_methods(site: Site) -> list[tuple[str, str, Path]]:
     newest = max(studies, key=lambda s: str(s.get("built", "")))
     found = []
     for key, item in newest["files"]["methods"].items():
-        source = Path(str(item["file"]))
-        if source.is_absolute() or ".." in source.parts or source.suffix != ".md":
-            raise ValueError(
-                f"{newest['_folder']}/site.json: method page {key!r} is not a page in the export"
-            )
+        source = _export_file(newest, str(item["file"]), f"method page {key!r}", {".md"})
         found.append(
             (_routes_page(source.stem), str(item.get("title") or key), newest["_folder"] / source)
         )
     # The overview first.
     return sorted(found, key=lambda f: f[0] != "routes.html")
+
+
+def _export_file(study: dict[str, Any], name: str, what: str, kinds: Collection[str]) -> Path:
+    """A file an export names, refused unless it is inside the export and of a kind
+    the site publishes."""
+    source = Path(name)
+    if source.is_absolute() or ".." in source.parts or source.suffix.lower() not in kinds:
+        raise ValueError(f"{study['_folder']}/site.json: {what} is not a page in the export")
+    return source
+
+
+def route_guide(site: Site) -> tuple[str, Path, list[Path]] | None:
+    """walkbike-routes' guide to using the maps, from the newest export that has it:
+    (title, Markdown file, its pictures, relative to the export).
+
+    An export says only the day it was built. Of several built the same day, the one
+    written last is the newest, by its ``site.json``'s time on disk; otherwise a guide
+    of the morning would be shown though an export of the afternoon brought a later one.
+    """
+    studies = [s for c in site.cities for s in route_studies(c) if s.get("files", {}).get("guide")]
+    if not studies:
+        return None
+
+    def age(study: dict[str, Any]) -> tuple[str, float]:
+        written = study["_folder"] / "site.json"
+        return str(study.get("built", "")), written.stat().st_mtime if written.exists() else 0.0
+
+    newest = max(studies, key=age)
+    item = newest["files"]["guide"]
+    source = _export_file(newest, str(item["file"]), "the guide", {".md"})
+    images = [
+        _export_file(newest, str(i), f"the guide's picture {i!r}", PICTURES)
+        for i in item.get("images", [])
+    ]
+    title = str(item.get("title") or "How to use the route maps")
+    return title, newest["_folder"] / source, [newest["_folder"] / i for i in images]
+
+
+def localise(site: Site, text: str, here: str) -> str:
+    """Point walkbike-routes' links to its method pages and its guide at the site's
+    copies, when the site has them, written from the folder ``here`` (relative to the
+    site's root); links to anything else stay on GitHub."""
+    local = {Path(str(f)).stem for _, _, f in route_methods(site)}
+
+    def page(target: str) -> str:
+        return posixpath.relpath(target, here or ".")
+
+    text = ROUTES_DOC.sub(
+        lambda m: (
+            page(f"methods/{_routes_page(m.group(1))}") if m.group(1) in local else m.group(0)
+        ),
+        text,
+    )
+    if route_guide(site):
+        text = ROUTES_GUIDE.sub(lambda m: page(MAPS_GUIDE), text)
+    return text
 
 
 def methods(site: Site) -> dict[str, tuple[str, str]]:
@@ -850,14 +1421,11 @@ def methods(site: Site) -> dict[str, tuple[str, str]]:
         for source in sorted(site.methods.glob("*.md")):
             text = source.read_text()
             found[source.stem] = (_heading(text, source.stem), text)
-    pages = route_methods(site)
-    local = {Path(str(f)).stem for _, _, f in pages}
-    for page_name, title, source in pages:
-        text = ROUTES_DOC.sub(
-            lambda m: _routes_page(m.group(1)) if m.group(1) in local else m.group(0),
-            source.read_text(),
+    for page_name, title, source in route_methods(site):
+        found[page_name.removesuffix(".html")] = (
+            title,
+            localise(site, source.read_text(), "methods"),
         )
-        found[page_name.removesuffix(".html")] = (title, text)
     return found
 
 
@@ -868,6 +1436,16 @@ def _how(site: Site, name: str, label: str, up: str) -> str:
         if name in methods(site)
         else ""
     )
+
+
+def _guide(site: Site, section: str, label: str, up: str) -> str:
+    """A link to a section of the site guide, when the guide has that section: one of
+    the heading ids its page is published with, however the heading is written."""
+    if site.guide is None:
+        return ""
+    if section not in re.findall(r'<h[1-6] id="([^"]+)"', _render(site.guide.read_text())):
+        return ""
+    return f'<p class="how"><a href="{up}{GUIDE_PAGE}#{section}">{e(label)}</a></p>'
 
 
 def methods_index(site: Site) -> str:
@@ -882,65 +1460,225 @@ def methods_index(site: Site) -> str:
         + (f"<ul>{items}</ul>" if items else "<p>None written yet.</p>")
     )
     if routes:
-        items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes)
+        # The overview, then its parts under it.
+        parts = "".join(
+            f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in routes if n != "routes"
+        )
+        items = (
+            f'<li><a href="routes.html">{e(pages["routes"][0])}</a>'
+            + (f"<ul>{parts}</ul>" if parts else "")
+            + "</li>"
+            if "routes" in routes
+            else parts
+        )
         body += (
             "<h2>Walking and cycling routes</h2><p>Written by the"
             f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
             f"<ul>{items}</ul>"
         )
-    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)])
+    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)], part="methods")
+
+
+def _route_steps(pages: Mapping[str, tuple[str, str]], name: str) -> tuple[Trail, str]:
+    """For a part of the routes method (``routes-…``): the breadcrumb through the
+    overview, and links at its foot to the overview and the parts before and after."""
+    title = pages[name][0]
+    trail: list[tuple[str, str | None]] = [("Methods", "index.html")]
+    parts = [n for n in pages if n.startswith("routes-")]
+    if name not in parts or "routes" not in pages:
+        return [*trail, (title, None)], ""
+    trail += [(pages["routes"][0], "routes.html"), (title, None)]
+    at = parts.index(name)
+    steps = [f'<a href="routes.html">Overview: {e(pages["routes"][0])}</a>']
+    if at > 0:
+        steps.append(f'<a href="{parts[at - 1]}.html">Previous: {e(pages[parts[at - 1]][0])}</a>')
+    if at + 1 < len(parts):
+        steps.append(f'<a href="{parts[at + 1]}.html">Next: {e(pages[parts[at + 1]][0])}</a>')
+    return trail, f'<nav class="steps" aria-label="Parts of this method">{"".join(steps)}</nav>'
 
 
 def method_page(site: Site, name: str) -> str:
-    title, text = methods(site)[name]
-    return shell(
-        site, title, _render(text), depth=1, trail=[("Methods", "index.html"), (title, None)]
+    pages = methods(site)
+    title, text = pages[name]
+    trail, steps = _route_steps(pages, name)
+    return shell(site, title, _reading(_render(text)) + steps, depth=1, trail=trail, part="methods")
+
+
+def guide_page(site: Site) -> str:
+    """The guide to using the site, from ``site/how-to.md``."""
+    assert site.guide is not None
+    text = localise(site, site.guide.read_text(), "how-to")
+    title = _heading(text, "How to use this site")
+    return shell(site, title, _reading(_render(text)), depth=1, trail=[(title, None)], part="guide")
+
+
+def maps_guide_page(site: Site) -> str:
+    """walkbike-routes' guide to using the route maps, under the site's own guide when
+    there is one."""
+    found = route_guide(site)
+    assert found is not None
+    title, source, _ = found
+    trail: list[tuple[str, str | None]] = [(title, None)]
+    if site.guide:
+        own = _heading(site.guide.read_text(), "How to use this site")
+        trail.insert(0, (own, "index.html"))
+    body = (
+        _reading(_render(localise(site, source.read_text(), "how-to")))
+        + '<p class="how">Written by the'
+        + f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
     )
+    return shell(site, title, body, depth=1, trail=trail, part="guide")
+
+
+# Where to find each of the site's own sources, shown beside its credit.
+SOURCE_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
+    CRASH_CREDIT: (
+        ("TIMS", "https://tims.berkeley.edu/"),
+        ("CCRS", "https://data.ca.gov/dataset/ccrs"),
+    ),
+    OSM_CREDIT: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
+    HOSPITAL_CREDIT: (("EpiCenter", "https://skylab4.cdph.ca.gov/epicenter/"),),
+    "Map library: Leaflet (BSD licence).": (("Leaflet", "https://leafletjs.com/"),),
+}
+
+
+def _credit(text: str) -> str:
+    """One credit as a list item, with links to the source where the site knows them."""
+    links = ", ".join(f'<a href="{e(u)}">{e(n)}</a>' for n, u in SOURCE_LINKS.get(text, ()))
+    return f"<li>{e(text)}{f' ({links})' if links else ''}</li>"
 
 
 def credits_page(site: Site) -> str:
-    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
-    studies = "".join(
-        f"<h2>{e(city.name)}: {e(str(study['study']))}</h2><ul>"
-        + "".join(f"<li>{e(str(c))}</li>" for c in study.get("credits", []))
-        + "</ul>"
-        for city in site.cities
-        for study in route_studies(city)
+    """The site's sources: its own, the sources every routes study shares, then each
+    study's own, folded away. A city's page lists its studies' sources in full."""
+    studies = [(city, study) for city in site.cities for study in route_studies(city)]
+    lists = [[str(c) for c in study.get("credits", [])] for _, study in studies]
+    # With one study there is nothing to share: its sources are all its own.
+    shared = (
+        [c for c in dict.fromkeys(lists[0]) if all(c in rest for rest in lists[1:])]
+        if lists[1:]
+        else []
     )
-    body = (
-        "<h1>Sources and credits</h1><ul>"
-        + "".join(f"<li>{e(i)}</li>" for i in items)
-        + "</ul>"
-        + (
-            f"<p>Each walking and biking routes study lists its own sources:</p>{studies}"
-            if studies
-            else ""
+    own = "".join(
+        f"<details><summary>{e(city.name)}: {e(str(study['study']))}"
+        f" ({len(extra)} source{'s' if len(extra) > 1 else ''})</summary><ul>{''.join(_credit(c) for c in extra)}</ul></details>"
+        for (city, study), credits in zip(studies, lists, strict=True)
+        if (extra := [c for c in dict.fromkeys(credits) if c not in shared])
+    )
+    routes = (
+        (
+            "<h2>Walking and cycling routes</h2>"
+            + (
+                "<p>Every routes study uses these:</p><ul>"
+                + "".join(_credit(c) for c in shared)
+                + "</ul>"
+                + ("<p>Each study also uses its own:</p>" if own else "")
+                if shared
+                else "<p>Each study's sources:</p>"
+            )
+            + own
         )
-        + "<p>All data are used as provided by their sources, without warranty. The"
-        ' code is at <a href="https://github.com/geoff-davis/bike-safety-ca">'
-        "github.com/geoff-davis/bike-safety-ca</a>.</p>"
+        if studies
+        else ""
     )
-    return shell(site, "Sources and credits", body, depth=1, trail=[("Sources and credits", None)])
+    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
+    body = (
+        "<h1>Credits</h1><p>Where the site's records, maps and code come from.</p>"
+        "<h2>Crash maps, the crash model and the hospital figures</h2><ul>"
+        + "".join(_credit(i) for i in items)
+        + "</ul>"
+        + routes
+        + "<p>All data are used as provided by their sources, without warranty. The"
+        f' code is at <a href="{CODE}">github.com/geoff-davis/bike-safety-ca</a> and'
+        f' <a href="{ROUTES_CODE}">github.com/geoff-davis/walkbike-routes</a>.</p>'
+    )
+    return shell(
+        site,
+        "Credits",
+        body,
+        depth=1,
+        trail=[("Credits", None)],
+        part="credits",
+    )
 
 
 # On screen a report takes the site's type and header rule (style.css); printed, it
 # keeps its own, so the PDF and a printout of the page match.
+#
+# A report's charts are drawn 640 wide and printed at 74% of the page's width. On
+# screen they take the whole column. Where the column is too narrow to read them
+# (a screen under 36rem), a chart of two panels gives way to its panels one under
+# the other, and a chart of one panel keeps a width it can be read at and scrolls
+# sideways in its own box, as a table too wide for the column does (its figures
+# kept whole, not broken over lines): the page itself never scrolls sideways. A
+# box with more to one side has a shadow at that edge (its backgrounds: two white
+# covers that move with what is in the box, over two shadows that stay at its
+# edges).
 SCREEN = (
-    "<style>@media screen{"
+    "<style>.panels{display:none}@media screen{"
     'body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;max-width:50rem;margin:0 auto;'
     "padding:0 1rem 2rem}"
     ".site-nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;"
     "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
-    ".site-nav nav.site{display:flex;gap:1rem}a{color:#0a6657}"
+    ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:.3rem 1rem}a{color:#0a6657}"
     "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
-    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}"
-    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}}"
-    "@media print{.site-nav,.site-nav-how{display:none}}</style>"
+    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.15rem;margin:1.4rem 0 .3rem}"
+    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}"
+    ".pdf-link{margin:.5rem 0 1rem}"
+    "figure{margin:1rem 0}figure svg{width:100%}"
+    ".chart,.wide{overflow-x:auto;background:"
+    "linear-gradient(90deg,#fff 30%,#fff0) 0 0/2.5rem 100% no-repeat local,"
+    "linear-gradient(270deg,#fff 30%,#fff0) 100% 0/2.5rem 100% no-repeat local,"
+    "radial-gradient(farthest-side at 0 50%,#0003,#0000) 0 0/.8rem 100% no-repeat scroll,"
+    "radial-gradient(farthest-side at 100% 50%,#0003,#0000) 100% 0/.8rem 100% no-repeat scroll}"
+    ".panels p{color:#566772;font-size:.8rem;margin:0 0 .5rem}"
+    ".site-foot{color:#566772;font-size:.8rem;border-top:1px solid #c3ced4;margin-top:3rem;"
+    "padding-top:.8rem}" + away("") + "}"
+    "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
+    ".panels{display:block}.panels svg{margin-bottom:1rem}"
+    ".wide td{white-space:nowrap}}"
+    "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+    ".wide+p{break-before:avoid}}</style>"
 )
+# Said over a chart's panels where they are one under the other, if the note under
+# the chart, written for the printed page, calls them the left one and the right one.
+STACKED = "On a screen this narrow the chart's panels are one under the other, the left one first."
+# A report page as ``pdf.page`` writes it: its style, then the report. One stored
+# before ``pdf.page`` wrote a head has neither ``<head>`` nor ``<body>`` tags.
+REPORT = re.compile(
+    r"<style>(.*?)</style>(?:\s*</head>\s*<body>)?(.*?)(?:</body>\s*)?</html>\s*$", re.S
+)
+CHART = re.compile(r"<figure>(<svg\b.*?</svg>)(.*?</figure>)", re.S)
+SIDES = re.compile(r"\b(?:Left|Right):|\bon the (?:left|right)\b")  # not "are left out"
+TABLE = re.compile(r"<table>.*?</table>", re.S)
 
 
-def report_page(stem: Path, depth: int, trail: Trail = (), how: bool = False) -> str:
-    """A hospital report's own page, with a way back to the site.
+def _for_screen(body: str) -> str:
+    """A report's text with each chart and table in a box of its own, which ``SCREEN``
+    lets scroll sideways, and after a chart of several panels the same chart as one
+    picture per panel (``charts.panels``), which a narrow screen shows in its place."""
+
+    def chart(found: re.Match[str]) -> str:
+        whole, rest = found.groups()
+        parts = charts.panels(whole)
+        if not parts:
+            return f'<figure><div class="chart">{whole}</div>{rest}'
+        said = f"<p>{STACKED}</p>" if SIDES.search(rest) else ""
+        return (
+            f'<figure><div class="chart split">{whole}</div>'
+            f'<div class="panels">{said}{"".join(parts)}</div>{rest}'
+        )
+
+    return TABLE.sub(r'<div class="wide">\g<0></div>', CHART.sub(chart, body))
+
+
+def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail = ()) -> str:
+    """A hospital report's own page: the page the report printed, with what the site's
+    other pages have (a title, the icon, the bar, the footer) and, under its heading, a
+    link to its PDF, which sits beside the page as ``printed``.
+
+    The page is laid out for the screen it is read on (``SCREEN``); none of what is
+    added here is printed, so a printout is still the report alone.
 
     A report printed before ``pdf.write`` kept its page has only its Markdown:
     the page is then made from that, with a pointer to the PDF for each chart.
@@ -948,20 +1686,40 @@ def report_page(stem: Path, depth: int, trail: Trail = (), how: bool = False) ->
     if stem.with_suffix(".html").exists():
         text = stem.with_suffix(".html").read_text()
     else:
-        note = f"*This chart is in the [PDF]({'report' if depth == 2 else stem.name}.pdf).*"
+        note = f"*This chart is in the [PDF]({printed}).*"
         text = pdf.page(
             re.sub(r"<!-- chart: [\w-]+ -->", note, stem.with_suffix(".md").read_text()), {}
         )
-    up = "../" * depth
-    nav = f'<div class="site-nav">{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav></div>'
-    if how:  # the site's method page, not part of the printed report
-        nav += (
-            f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
-            " are made</a></p>"
-        )
-    if "</style>" not in text:
+    found = REPORT.search(text)
+    if found is None:
         raise ValueError(f"{stem}.html is not a report page as pdf.page writes it")
-    return text.replace("</style>", "</style>" + SCREEN + nav, 1)
+    style, body = found.groups()
+    up = "../" * depth
+    heading = re.search(r"<h1>(.*?)</h1>", body, re.S)
+    name = (
+        html.unescape(re.sub(r"<[^>]+>", "", heading.group(1))).strip() if heading else _title(stem)
+    )
+    link = f'<p class="pdf-link"><a href="{e(printed)}">Download this report (PDF)</a></p>'
+    body = _for_screen(body)
+    body = body.replace("</h1>", "</h1>" + link, 1) if heading else link + body
+    how = (  # the site's method page, not part of the printed report
+        f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
+        " are made</a></p>"
+        if "hospital" in methods(site)
+        else ""
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{e(name)} | {e(site.title)}</title>"
+        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        f"<style>{style}</style>{SCREEN}</head><body>"
+        f'<header class="site-nav">{_crumbs(up, trail)}'
+        f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
+        f"<main>{how}{body}</main>"
+        f'<footer class="site-foot">{_foot(site, up)}</footer>'
+        "</body></html>"
+    )
 
 
 # --- building and checking --------------------------------------------------
@@ -996,10 +1754,18 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
     return target.exists()
 
 
-def small_map(page: Path, target: Path, view: str = "") -> bool:
-    """A small picture of the map on ``page`` with nothing else of the page in it (no
-    controls, lists or credits), for the home page; False when no browser is installed
-    or the text is not a page (no ``<head>`` and no ``<html>`` tag).
+def small_map(
+    page: Path,
+    target: Path,
+    view: str = "",
+    window: str = SMALL_WINDOW,
+    size: tuple[int, int] = SMALL_MAP,
+) -> bool:
+    """A picture of the map on ``page`` with nothing else of the page in it (no
+    controls, lists or credits): a small one for the home page, or with ``window`` and
+    ``size`` (``CITY_WINDOW``, ``CITY_MAP``) the one on a city's page. A WebP file, a
+    small part of the size of a screenshot. False when no browser is installed or the
+    text is not a page (no ``<head>`` and no ``<html>`` tag).
 
     The browser photographs a copy of the page in which all but the map is hidden; the
     copy sits beside the page, so that anything the page loads from its folder is
@@ -1017,10 +1783,10 @@ def small_map(page: Path, target: Path, view: str = "") -> bool:
         alone.write_text(text[:at] + MAP_ALONE + text[at:])
         with tempfile.TemporaryDirectory() as folder:
             shot = Path(folder) / "map.png"
-            if not thumbnail(alone, shot, view, size=SMALL_WINDOW):
+            if not thumbnail(alone, shot, view, size=window):
                 return False
             with Image.open(shot) as picture:
-                picture.convert("RGB").resize(SMALL_MAP, Image.Resampling.LANCZOS).save(
+                picture.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(
                     target, "WEBP", quality=75
                 )
     finally:
@@ -1034,15 +1800,18 @@ BAR_STYLE = (
     "<style>#site-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;"
     'padding:5px 16px;font:14px/1.4 "Helvetica Neue",Arial,sans-serif;background:#fff;'
     "border-bottom:3px solid #0a6657}#site-bar a{color:#0a6657}#site-bar nav.site{display:flex;"
-    "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}</style>"
+    "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}"
+    + away("#site-bar")
+    + "</style>"
 )
 
 
 SLOT = '<div id="site-bar"></div>'
 
 
-def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
-    """Put the site's bar (breadcrumbs, then Credits and Source code) at the top of a map page.
+def add_bar(page: Path, up: str, trail: Trail, insert: bool = False, guide: bool = False) -> None:
+    """Put the site's bar (breadcrumbs, then the site's links) at the top of a map page;
+    ``guide`` when the site has a guide to using it.
 
     A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
     lays out around it; the bar goes inside. A page without one gets the bar after
@@ -1050,7 +1819,7 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
     otherwise, like an export written before the slot, it is left as it is.
     """
     text = page.read_text()
-    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up)}</nav>'
+    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{_links(up, guide)}</nav>'
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
     elif SLOT in text:
@@ -1064,6 +1833,104 @@ def add_bar(page: Path, up: str, trail: Trail, insert: bool = False) -> None:
     page.write_text(text)
 
 
+class _Head(HTMLParser):
+    """A page's head, read as a browser reads it: where it ends (``end``, the place of
+    its ``</head>`` in the text, or ``None`` for a page with none) and whether it names
+    an icon (``icon``: a ``<link>`` whose ``rel`` has the word ``icon``, as in "icon" or
+    "shortcut icon").
+
+    A pattern over the text would take a ``</head>`` written in one of the head's
+    scripts for its end, and a link in a comment or a script, or the word in another
+    attribute or in a name such as ``stylesheet`` or ``apple-touch-icon``, for an icon.
+    """
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.end: int | None = None
+        self.icon = False
+        self._lines = [0]
+        for line in text.split("\n")[:-1]:
+            self._lines.append(self._lines[-1] + len(line) + 1)
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if (
+            self.end is None
+            and tag == "link"
+            and "icon" in (dict(attrs).get("rel") or "").lower().split()
+        ):
+            self.icon = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head" and self.end is None:
+            line, column = self.getpos()
+            self.end = self._lines[line - 1] + column
+
+
+# What makes a copied route map look and behave as part of the site. Its links take
+# the site's colour, where the page leaves them the browser's blue and purple; the
+# map's own buttons and tabs, which the page colours itself, keep theirs. A link the
+# page opens in a new tab stays in this one when it leads to a page of the site (the
+# guide, the methods), so that Back returns to the map; one that leaves the site still
+# opens its own tab. The page draws its links as it goes, so the tab is settled at
+# the click, not once on loading.
+MAP_DRESS = (
+    "<style>a,.leaflet-container .leaflet-control-attribution a,"
+    ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>"
+    '<script>document.addEventListener("click",function(e){'
+    'var a=e.target&&e.target.closest?e.target.closest("a[target=_blank]"):null;'
+    'if(a&&a.origin===location.origin)a.removeAttribute("target");},true);</script>'
+)
+
+
+def dress_map(page: Path, up: str) -> None:
+    """Make a copied route map look and behave as part of the site (``MAP_DRESS``), and
+    give it the site's icon if it names none. They go at the end of the page's head,
+    after its own styles; a page with no head is left as it is."""
+    text = page.read_text()
+    head = _Head(text)
+    if head.end is None:
+        return
+    icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+    page.write_text(text[: head.end] + icon + MAP_DRESS + text[head.end :])
+
+
+MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
+
+
+def retarget_map(site: Site, page: Path, here: str, names: Mapping[str, str]) -> None:
+    """Point a copied route map's own links at the site: its guide and method links
+    (``docs`` in its data block) at the site's copies, and its Destination menu
+    (``pages[].href``) at the names the site gives the study's maps. ``names`` is
+    the export's file name to the site's, for every map of the study published.
+
+    A map without a data block, written before it had one, is left as it is.
+    """
+    text = page.read_text()
+    found = MAP_DATA_BLOCK.search(text)
+    if found is None:
+        return
+    data, end = json.JSONDecoder().raw_decode(text, found.end())
+    if not isinstance(data, dict):
+        raise ValueError(f"{page}: the map's data block is not an object")
+    docs = data.get("docs")
+    if isinstance(docs, dict):
+        data["docs"] = {
+            k: localise(site, v, here) if isinstance(v, str) else v for k, v in docs.items()
+        }
+    for entry in data.get("pages") or []:
+        href = entry.get("href")
+        if href is None:  # the page itself
+            continue
+        if href not in names:
+            raise ValueError(f"{page}: its Destination menu opens {href!r}, which the site lacks")
+        entry["href"] = names[href]
+    # As in any script: "</" written so that no string in it can end the block.
+    block = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    page.write_text(text[: found.end()] + block + text[end:])
+
+
 def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     """Each destination's own map in a routes export: (name, file in the export, file on the site).
 
@@ -1074,21 +1941,40 @@ def destination_maps(study: dict[str, Any]) -> list[tuple[str, str, str]]:
     files = study.get("files", {}).get("destinations") or {}
     if len(study.get("destinations", [])) < 2:
         return []
-    return [
-        (
-            str(d.get("name") or d["id"]),
-            Path(str(files[d["id"]])).name,
-            f"{_slug(str(d['id']))}.html",
-        )
+
+    def site_name(id_: str) -> str:
+        # Never the joint map's name or a folder's index page.
+        slug = _slug(id_)
+        return f"destination-{slug}.html" if slug in ("map", "index") else f"{slug}.html"
+
+    maps = [
+        (str(d.get("name") or d["id"]), Path(str(files[d["id"]])).name, site_name(str(d["id"])))
         for d in study.get("destinations", [])
         if d.get("id") in files
     ]
+    # Two ids that come to one name (Elm_School and elm-school, or map and
+    # destination-map) would have one map copied over the other.
+    taken: dict[str, str] = {}
+    for name, _, page_name in maps:
+        if page_name in taken:
+            raise ValueError(
+                f"{study.get('_folder', 'a routes export')}/site.json: {taken[page_name]!r} and"
+                f" {name!r} would both be published as {page_name}"
+            )
+        taken[page_name] = name
+    return maps
+
+
+# What a study's links call its destinations when they are all of one kind.
+PLURALS = {"school": "schools", "station": "stations"}
 
 
 def _noun(study: dict[str, Any]) -> str:
-    """What a study's destinations are, for its links: schools, or destinations."""
+    """What a study's destinations are, for its links: schools, stations, or
+    destinations when they are of several kinds or another kind."""
     kinds = {d.get("kind") for d in study.get("destinations", [])}
-    return "schools" if kinds == {"school"} else "destinations"
+    only = kinds.pop() if len(kinds) == 1 else None
+    return PLURALS.get(str(only), "destinations")
 
 
 def _route_links(study: dict[str, Any], slug: str) -> str:
@@ -1098,7 +1984,8 @@ def _route_links(study: dict[str, Any], slug: str) -> str:
         return f'<p><a href="routes-{slug}/map.html">Open the routes map</a></p>'
     noun = _noun(study)
     items = "".join(
-        f'<li><a href="routes-{slug}/{page}">{e(name)}</a></li>' for name, _, page in maps
+        f'<li><a href="routes-{slug}/{page}">{e(name)}</a></li>'
+        for name, _, page in sorted(maps, key=lambda m: m[0].casefold())
     )
     return (
         f'<p><a href="routes-{slug}/map.html">Routes to all {noun}</a></p>'
@@ -1167,6 +2054,10 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
     for name in ("style.css", *ICONS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
+    if site.images:
+        for source in sorted(site.images.rglob("*")):
+            if source.is_file() and source.suffix.lower() in PICTURES:
+                _copy(source, out / IMAGES / source.relative_to(site.images))
     # For the home page: each city's small map pictures, by the section they open.
     pictures: dict[str, dict[str, str]] = {}
     for city in site.cities:
@@ -1194,8 +2085,14 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         )
         centre = framing.centre if framing else None
         view = f"#{centre[0]},{centre[1]},{framing.zoom}" if framing and centre else ""
-        thumb = thumbnails and thumbnail(
-            out / city.id / "crash-map.html", out / city.id / "crash-map.png", view
+        # The pictures on the city's page show the map alone, like the small ones. The
+        # crash map's is what the map opens on: all the city's crashes, whatever the
+        # shape of the window, where a framing chosen for another shape could cut some.
+        thumb = thumbnails and small_map(
+            out / city.id / "crash-map.html",
+            out / city.id / "crash-map.webp",
+            window=CITY_WINDOW,
+            size=CITY_MAP,
         )
         # The small pictures for the home page: the crash map, and the first routes
         # study that has a map.
@@ -1215,12 +2112,11 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             slug
             for slug in (_slug(s["study"]) for s in route_studies(city))
             if thumbnails
-            and thumbnail(
+            and small_map(
                 out / city.id / f"routes-{slug}" / "map.html",
-                out / city.id / f"routes-{slug}" / "map.png",
-                # Tall enough that the map, not the study's header and credits, fills
-                # most of the picture; the page shows its middle.
-                size="1400,1500",
+                out / city.id / f"routes-{slug}" / "map.webp",
+                window=CITY_WINDOW,
+                size=CITY_MAP,
             )
         }
         # After the previews, so they show the map alone.
@@ -1229,25 +2125,42 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             "../",
             [(city.name, "index.html"), ("Crash map", None)],
             insert=True,
+            guide=bool(site.guide),
         )
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
             maps = destination_maps(study)
             joint = f"Routes to all {_noun(study)}" if maps else str(study["study"])
-            add_bar(folder / "map.html", "../../", [home, (joint, None)])
+            add_bar(folder / "map.html", "../../", [home, (joint, None)], guide=bool(site.guide))
             for name, _, page_name in maps:
-                add_bar(folder / page_name, "../../", [home, (joint, "map.html"), (name, None)])
-        page(f"{city.id}/index.html", city_page(site, city, thumb, routes))
+                add_bar(
+                    folder / page_name,
+                    "../../",
+                    [home, (joint, "map.html"), (name, None)],
+                    guide=bool(site.guide),
+                )
+            names = {Path(study["files"]["map"]).name: "map.html"}
+            names.update({source: page_name for _, source, page_name in maps})
+            for page_name in names.values():
+                retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
+                dress_map(folder / page_name, "../../")
+        crash_map = out / city.id / "crash-map.html"
+        map_text = crash_map.read_text() if crash_map.is_file() else ""
+        page(
+            f"{city.id}/index.html",
+            city_page(site, city, thumb, routes, map_count(map_text), map_at_edge(map_text)),
+        )
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
                 f"county/{county.id}/index.html",
                 report_page(
+                    site,
                     county.hospital,
                     depth=2,
-                    trail=[(f"{county.name} injuries", None)],
-                    how="hospital" in methods(site),
+                    printed="report.pdf",
+                    trail=[(_injuries(county.name), None)],
                 ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
@@ -1255,15 +2168,24 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         page(
             f"state/{stem.name}.html",
             report_page(
+                site,
                 stem,
                 depth=1,
-                trail=[("California injuries", "index.html"), (_title(stem), None)],
-                how="hospital" in methods(site),
+                printed=f"{stem.name}.pdf",
+                trail=[(_injuries("California"), "index.html"), (_title(stem), None)],
             ),
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
     page("state/index.html", state_page(site))
     page("credits/index.html", credits_page(site))
+    if site.guide:
+        page(GUIDE_PAGE, guide_page(site))
+    found_guide = route_guide(site)
+    if found_guide:
+        _, source, images = found_guide
+        page(MAPS_GUIDE, maps_guide_page(site))
+        for image in images:
+            _copy(image, out / posixpath.dirname(MAPS_GUIDE) / image.relative_to(source.parent))
     # Always written: every page's bar links it.
     page("methods/index.html", methods_index(site))
     for name in methods(site):
@@ -1290,9 +2212,9 @@ MAP_DATA = re.compile(r"\b(?:const|let|var)\s+DATA\s*=\s*")
 MAP_SLACK = (10, 0.05)
 
 
-def map_count(text: str) -> int | None:
-    """The cyclist crashes a crash map page marks as in its city; None when the page
-    holds no table of crashes that can be read (a page from some other source)."""
+def _map_rows(text: str) -> list[dict[str, Any]] | None:
+    """A crash map page's table of crashes; None when the page holds none that can be
+    read (a page from some other source)."""
     found = MAP_DATA.search(text)
     if found is None:
         return None
@@ -1302,7 +2224,24 @@ def map_count(text: str) -> int | None:
         return None
     if not isinstance(rows, list):
         return None
-    return sum(1 for row in rows if isinstance(row, dict) and row.get("la"))
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def map_count(text: str) -> int | None:
+    """The cyclist crashes a crash map page marks as in its city; None when its table
+    of crashes cannot be read."""
+    rows = _map_rows(text)
+    return None if rows is None else sum(1 for row in rows if row.get("la"))
+
+
+def map_at_edge(text: str) -> int | None:
+    """Of the crashes a crash map page marks as in its city, how many it marks as
+    outside the city's outline (``eg``: shown because their intersection is inside).
+    None when the table cannot be read or was written before crashes were marked."""
+    rows = _map_rows(text)
+    if rows is None or not any("eg" in row for row in rows):
+        return None
+    return sum(1 for row in rows if row.get("la") and row.get("eg"))
 
 
 def map_matches(city: City, text: str) -> str | None:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections import Counter
 from importlib import resources
 from pathlib import Path
 from typing import Any, cast
@@ -469,6 +470,9 @@ def crash_rows(
             "adult": crash.group == ADULT,
             "com": bool(crash.commute),
             "la": bool(crash.in_city),
+            # Outside the city's outline, shown because its intersection is inside
+            # (``report map`` marks these); the city's summary leaves it out.
+            "eg": bool(getattr(crash, "at_edge", False)),
             # Placed at the corner because the report gave a distance and no direction.
             "ap": getattr(crash, "offset_direction_missing", False) is True,
             "p": entries,
@@ -602,6 +606,37 @@ def clipped(streets: gpd.GeoDataFrame, view: BaseGeometry) -> gpd.GeoDataFrame:
     return inside[inside.geom_type == "LineString"]
 
 
+def _with_shared(unusual: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The corners with unusually many crashes, each with what its crashes share, if anything."""
+    corners = []
+    for corner in unusual.get("c", []):
+        common = shared(rows, corner.get("si"))
+        corners.append(corner if common is None else corner | {"p": common})
+    return unusual | {"c": corners}
+
+
+def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
+    """What the cyclist crashes at one intersection on the map have most in common.
+
+    ``[how many share it, the corner's crashes on the map, the pattern]`` for the
+    pattern that most of them share, if two or more do; ties go to the pattern first by
+    name, so the answer does not depend on the order of the records.  A crash with no
+    other party is counted among the corner's crashes, but a pattern of the cyclist
+    alone is nothing that a corner's crashes share.  ``None`` if no two share a pattern,
+    or the corner's intersection is not known (``site`` is ``None``).
+    """
+    if site is None:
+        return None
+    here = [row for row in rows if row.get("si") == site]
+    patterns = Counter(
+        row["pk"] for row in here if row.get("pk") and not row["pk"].endswith(NO_OTHER)
+    )
+    if not patterns:
+        return None
+    pattern, count = min(patterns.items(), key=lambda item: (-item[1], item[0]))
+    return [count, len(here), pattern] if count > 1 else None
+
+
 def page(
     rows: list[dict[str, Any]],
     lines: dict[str, list[Any]],
@@ -612,6 +647,7 @@ def page(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    unusual: dict[str, Any] | None = None,
     view_label: str = "whole area",
 ) -> str:
     """Fill the page template.
@@ -619,6 +655,8 @@ def page(
     ``offline`` builds the map library into the page instead of loading it
     from the internet.  Only the demo city has a banner, saying its crashes
     are made up.  ``view_label`` is the area menu's name for everything shown.
+    Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
+    ``shared``), for its pop-up and its row here and for the city's page on the site.
     """
 
     def compact(value: Any) -> str:
@@ -639,6 +677,7 @@ def page(
         "/*SITES*/": compact(sites or []),
         "/*RANKED*/": compact(ranked or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
+        "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
         "/*LIGHT*/": compact(codes.LIGHTING),
         "/*DARK*/": compact(list(codes.DARK)),
@@ -687,6 +726,7 @@ def build(
     offline: bool = False,
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
+    unusual: dict[str, Any] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
 ) -> Path:
@@ -726,6 +766,7 @@ def build(
         sites,
         offline=offline,
         ranked=ranked,
+        unusual=unusual,
         circles=circles,
         view_label=view_label,
     )
