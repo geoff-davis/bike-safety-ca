@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
+import shutil
+import subprocess
 import types
 from collections.abc import Callable
 from pathlib import Path
@@ -211,7 +214,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # Badges open the matching part of the city's page, and say what it is on hover.
+    # The crash map's badge opens the map itself; the others open the matching part of
+    # the city's page, which has several maps or a list. Each says what it is on hover.
     assert (
         '<a class="badge" href="exampleton/index.html#routes" title="Likely walking and'
         ' cycling routes to schools and other places, and where they meet traffic">'
@@ -222,7 +226,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "risky intersections</a>"
     ) in home
     assert (
-        '<a class="badge" href="exampleton/index.html#crashes" title="Every police-recorded'
+        '<a class="badge" href="exampleton/crash-map.html" title="Every police-recorded'
         ' cyclist crash in Exampleton, 2020–2021, on a map you can filter">'
     ) in home
     assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
@@ -391,10 +395,10 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
         )
         assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
     home = (out / "index.html").read_text()
+    # The crash map's badge leads to the map, the others to their part of the page.
     for section in ("crashes", "model", "routes"):
-        assert re.search(
-            rf'index\.html#{section}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home
-        )
+        door = r"crash-map\.html" if section == "crashes" else rf"index\.html#{section}"
+        assert re.search(rf'{door}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home)
     # Before the link, not in it: the link's words stay as they were.
     assert f'{site._icon("hospital")}<a href="county/example/index.html">Bike injuries' in home
     assert f'{site._icon("hospital")}<a href="state/index.html">Bike injuries' in home
@@ -475,16 +479,18 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
         " they meet traffic",
     }
 
+    doors = {"crashes": "crash-map.html", "routes": "index.html#routes"}
+
     def picture(city: str, section: str, file: str, alt: str) -> str:
         return (
-            f'<a href="{city}/index.html#{section}"'
+            f'<a href="{city}/{doors[section]}"'
             f' title="{hints[section].format(name=alt.split(", ")[1])}">'
             f'<img src="{city}/{file}" width="72"'
             f' height="54" alt="{alt}" loading="lazy"></a>'
         )
 
-    # After the city's links: the crash map, then the routes map, each opening that
-    # part of the city's page. A city with no routes has the crash map alone.
+    # After the city's links: the crash map, opening the map itself, then the routes
+    # map, opening that part of the city's page. A city with no routes has the crash map alone.
     crash = picture("exampleton", "crashes", "crash-map-small.webp", "Crash map, Exampleton")
     routes = picture(
         "exampleton",
@@ -1095,6 +1101,155 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
     summary.unlink()
     crash_map(0)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
+
+
+def test_a_corner_is_written_as_the_crash_map_writes_it() -> None:
+    """The map keys a corner by ``lat.toFixed(5)+","+lon.toFixed(5)``, and a link names
+    the corner by that key, so the site must round as JavaScript does. They differ at
+    an exact tie, which Python's own formatting sends to the even digit: 34.015625 is
+    held exactly, the map writes 34.01563, and ``f"{34.015625:.5f}"`` is 34.01562, a
+    corner the map does not have."""
+    assert f"{34.015625:.5f}" == "34.01562"  # what the site wrote before
+    for value, written in (
+        (34.015625, "34.01563"),
+        (-118.046875, "-118.04688"),
+        (0.000005, "0.00001"),  # held a little above the tie
+        (1.005, "1.00500"),
+        (37, "37.00000"),
+        (-0.0, "0.00000"),
+        (-0.000001, "-0.00000"),
+    ):
+        assert site.as_the_map(value) == written
+
+    node = shutil.which("node")
+    if node is None:
+        return
+    rng = random.Random(7)
+    values = [34.015625, -118.046875, 37.39577, -122.10196, 0.5**7, -(0.5**9), 179.999995]
+    values += [
+        whole + sixtyfourths / 64 for whole in (-122, -1, 0, 37) for sixtyfourths in range(64)
+    ]
+    values += [rng.uniform(-180, 180) for _ in range(500)]
+    values += [round(rng.uniform(-180, 180), 5) + 0.000005 for _ in range(500)]
+    script = f"console.log(JSON.stringify({json.dumps(values)}.map(v => v.toFixed(5))))"
+    by_the_map = json.loads(
+        subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    )
+    assert [site.as_the_map(value) for value in values] == by_the_map
+
+
+def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> None:
+    """Each corner a city's page lists is a link to that corner on the crash map, in the
+    view that lists it, when the map holds the corner under the same number and streets."""
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    ).to_csv(ranked, index=False)
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+
+    links = '<meta name="crash-map-links" content="corner">'
+
+    def page(ranked_held: object, unusual_held: object, marker: str = links) -> str:
+        crash_map.write_text(
+            f"<html><head>{marker}</head><body>map<script>"
+            f"const RANKED={json.dumps(ranked_held)};const CIRCLES={{}};"
+            f"const UNUSUAL={json.dumps(unusual_held)};</script></body></html>"
+        )
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    oak = {"r": 1, "c": 1, "n": "Oak Avenue / Main Street", "lat": 37.001, "lon": -122.001}
+    elm = {"r": 3, "c": 2, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
+    stands = {"c": 1, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
+    city = page([oak, elm], {"y": "2019–2020", "c": [stands]})
+    title = ' title="Open this corner on the crash map"'
+    to_oak = (
+        f'<a href="crash-map.html?view=risk&amp;corner=37.00100,-122.00100"{title}>'
+        "Oak Avenue / Main Street</a>"
+    )
+    to_elm = (
+        f'<a href="crash-map.html?view=risk&amp;corner=37.00000,-122.00000"{title}>'
+        "Elm Street / Main Street</a>"
+    )
+    # In the short list and in the table of what the model saw, and the page says so.
+    assert f'<ol class="corners"><li><b>{to_oak}</b>' in city
+    assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
+    assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
+    opens = ". A corner's name opens it on the map.</p>"
+    assert f"See the risky intersections on the map</a>{opens}" in city
+    # The corners with unusually many crashes open the map's view of those.
+    assert (
+        f'<li><b><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
+        "Elm Street / Main Street</a></b> · 2 bike crashes recorded"
+    ) in city
+    assert f"See these corners on the map</a>{opens}" in city
+    assert site.map_places(site.load(config, tmp_path).cities[0]) == {
+        "risk": {
+            (1, "Oak Avenue / Main Street"): "37.00100,-122.00100",
+            (2, "Elm Street / Main Street"): "37.00000,-122.00000",
+        },
+        "unusual": {(1, "Elm Street / Main Street"): "37.00000,-122.00000"},
+    }
+
+    # A map made before its address could name a corner holds the same corners and
+    # would ignore the name, opening on the whole list: no link, and no promise of one.
+    declared = '<meta name="crash-map-links" content="corner">'
+    for before in (
+        "",
+        '<meta name="crash-map-links" content="view">',
+        '<meta name="crash-map-links" content="corners">',
+        '<meta name="other" content="corner">',
+        f"<!-- {declared} -->",
+        f"<script>const was = '{declared}';</script>",
+        f"<title>{declared}</title>",
+    ):
+        old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
+        assert "corner=" not in old and "name opens it" not in old
+        assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in old
+        assert "See these corners on the map</a></p>" in old
+    assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
+
+    # A place held at an exact tie is named as the map's own key has it (rounded away
+    # from zero), not as Python would round it: the map would not know the other.
+    tie = {"r": 1, "c": 1, "n": "Oak Avenue / Main Street", "lat": 34.015625, "lon": -118.046875}
+    tied = page([tie], {"y": "", "c": []})
+    assert "view=risk&amp;corner=34.01563,-118.04688" in tied
+    assert "34.01562" not in tied and "118.04687" not in tied
+    # A place that is not on the earth is no place: the name is plain text.
+    for nowhere in (float("nan"), float("inf"), 1e30, 181):
+        lost = page([{**oak, "lat": nowhere}], {"y": "", "c": []})
+        assert "corner=" not in lost
+
+    # However the element is written, and among other words of its content.
+    for written in (
+        "<META NAME='crash-map-links' CONTENT='corner'>",
+        "<meta content=corner name=crash-map-links>",
+        '<meta name="crash-map-links" content="view corner">',
+    ):
+        assert "view=risk&amp;corner=" in page([oak], {"y": "", "c": []}, marker=written)
+
+    # A map made from another ranking: a corner under another number or other streets
+    # is not this one, so the name is plain text and nothing promises a link.
+    moved = page(
+        [{**oak, "c": 2}, {**elm, "n": "Elm Street / Pine Street"}],
+        {"y": "2019–2020", "c": [{**stands, "c": 4}]},
+    )
+    assert "corner=" not in moved and "name opens it" not in moved
+    assert '<ol class="corners"><li><b>Oak Avenue / Main Street</b>' in moved
+    assert "See the risky intersections on the map</a></p>" in moved
+    # A map that says nothing usable about where a corner is gives no link either.
+    for where in ({}, {"lat": "37.0", "lon": -122.0}, {"lat": True, "lon": 1}, {"lat": None}):
+        bare = {key: value for key, value in oak.items() if key not in ("lat", "lon")}
+        assert "corner=" not in page([{**bare, **where}], {"y": "", "c": []})
+    assert "corner=" not in page("not a list", ["not", "a", "dict"])
+    crash_map.write_text("<html><body>map<script>const RANKED=[{broken</script></body></html>")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "corner=" not in (out / "exampleton" / "index.html").read_text()
 
 
 def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Path) -> None:

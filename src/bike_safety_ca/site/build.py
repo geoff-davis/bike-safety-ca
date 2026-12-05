@@ -31,10 +31,11 @@ import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 from urllib.parse import quote
 
 import markdown as md
@@ -378,6 +379,121 @@ def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
     return out
 
 
+MAP_RANKED = re.compile(r"\bconst\s+RANKED\s*=\s*")
+
+
+class _Links(HTMLParser):
+    """Whether a crash map says that its address can name a corner to open
+    (``corner=``): ``<meta name="crash-map-links" content="corner">`` in its head, as
+    ``report/movement_map.html`` has it. A map made before it could holds the same
+    lists of corners, and ignores the name. Read as a browser reads the page, so the
+    same words in a comment or a script, or after the head, declare nothing."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.corner = False
+        self._head = True
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "body":
+            self._head = False
+        held = dict(attrs)
+        if (
+            self._head
+            and tag == "meta"
+            and (held.get("name") or "").lower() == "crash-map-links"
+            and "corner" in (held.get("content") or "").lower().split()
+        ):
+            self.corner = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self._head = False
+
+
+def on_earth(value: object) -> TypeGuard[float]:
+    """Whether ``value`` is a number that can be a latitude or a longitude (so not NaN
+    either), which is what ``as_the_map`` can write."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and abs(value) <= 180
+
+
+def as_the_map(value: float) -> str:
+    """A latitude or longitude as the crash map's page writes it when it keys a corner
+    by its place: JavaScript's ``value.toFixed(5)``, which rounds the number's exact
+    value and sends a tie away from zero. Python's own ``f"{value:.5f}"`` sends a tie
+    to the even digit, so 34.015625 would be written ...62 where the map has ...63,
+    and the map would not know the corner."""
+    return str(Decimal(value + 0.0).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP))
+
+
+def map_places(city: City) -> dict[str, dict[tuple[int, str], str]]:
+    """Where the city's crash map holds each corner it lists, for a link that opens the
+    map at that corner: by the map's view (``risk``, ``unusual``), then by the corner's
+    number in that list and its streets, the place as the map's address names it
+    (``corner=`` in ``report/movement_map.html``: latitude and longitude to five places).
+
+    The place is the map's own, and the number and the streets together are the key, so
+    a map made from another ranking than the page's, or before it listed corners, gives
+    a corner no link and never another corner's. A map made before its address could
+    name a corner (``_Links``) gives none either: it would open on the whole list.
+    """
+    page = found(city, "crash-map.html")
+    text = page.read_text() if page is not None else ""
+    if not _Links(text).corner:
+        return {"risk": {}, "unusual": {}}
+
+    def held(start: re.Pattern[str]) -> Any:
+        at = start.search(text)
+        if at is None:
+            return None
+        try:
+            return json.JSONDecoder().raw_decode(text, at.end())[0]
+        except ValueError:
+            return None
+
+    def places(corners: Any) -> dict[tuple[int, str], str]:
+        out: dict[tuple[int, str], str] = {}
+        for corner in corners if isinstance(corners, list) else []:
+            if not isinstance(corner, dict):
+                continue
+            number, streets = corner.get("c"), corner.get("n")
+            where = [
+                as_the_map(value)
+                for value in (corner.get("lat"), corner.get("lon"))
+                if on_earth(value)
+            ]
+            if (
+                isinstance(number, int)
+                and not isinstance(number, bool)
+                and isinstance(streets, str)
+                and len(where) == 2
+            ):
+                out[(number, streets)] = ",".join(where)
+        return out
+
+    unusual_held = held(MAP_CORNERS)
+    return {
+        "risk": places(held(MAP_RANKED)),
+        "unusual": places(unusual_held.get("c") if isinstance(unusual_held, dict) else None),
+    }
+
+
+def _on_the_map(name: str, view: str, place: str | None) -> str:
+    """A listed corner's name: a link that opens the crash map at that corner, in the
+    view that lists it, when the map holds the corner (``map_places``)."""
+    if place is None:
+        return e(name)
+    return (
+        f'<a href="crash-map.html?view={view}&amp;corner={place}"'
+        f' title="Open this corner on the crash map">{e(name)}</a>'
+    )
+
+
+NAMES_OPEN = ". A corner's name opens it on the map."
+
+
 def shows_unusual(city: City) -> bool:
     """Whether the city's crash map can show its corners with unusually many crashes."""
     page = found(city, "crash-map.html")
@@ -397,6 +513,7 @@ def _unusual(city: City) -> str:
     if corners is None:
         return ""
     common = map_shared(city)
+    places = map_places(city)["unusual"]
 
     def pattern(number: int, streets: str) -> str:
         if (number, streets) not in common:
@@ -407,7 +524,11 @@ def _unusual(city: City) -> str:
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
     items = "".join(
-        f"<li><b>{e(ranking.named(row.streets))}</b> · {e(ranking.stands_out(row))}"
+        "<li><b>"
+        + _on_the_map(
+            ranking.named(row.streets), "unusual", places.get((number, ranking.named(row.streets)))
+        )
+        + f"</b> · {e(ranking.stands_out(row))}"
         + e(pattern(number, ranking.named(row.streets)))
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
@@ -420,7 +541,8 @@ def _unusual(city: City) -> str:
     )
     if len(corners) and shows_unusual(city):
         every = "all " + str(len(corners)) if len(corners) > TOP else "these corners"
-        listed += f'<p><a href="crash-map.html?view=unusual">See {every} on the map</a></p>'
+        opens = NAMES_OPEN if "<b><a " in items else ""
+        listed += f'<p><a href="crash-map.html?view=unusual">See {every} on the map</a>{opens}</p>'
     more = (
         f" The {TOP} with the most extra crashes are listed, of {len(corners)}."
         if len(corners) > TOP
@@ -736,11 +858,17 @@ def city_page(
         )
     )
     if top:
-        preview = "".join(f"<li><b>{e(c['n'])}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
+        places = map_places(city)["risk"]
+
+        def name(corner: dict[str, Any]) -> str:
+            return _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
+
+        preview = "".join(f"<li><b>{name(c)}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
         rows = "".join(
-            f"<tr><td class='n'>{c['c']}</td><td>{e(c['n'])}</td><td>{e(c['w'])}</td></tr>"
+            f"<tr><td class='n'>{c['c']}</td><td>{name(c)}</td><td>{e(c['w'])}</td></tr>"
             for c in top
         )
+        opens = NAMES_OPEN if "<b><a " in preview else ""
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
             f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
@@ -751,8 +879,8 @@ def city_page(
             "<details><summary>Why these intersections?</summary>"
             "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
             f"<th>What the model saw</th></tr>{rows}</table></div></details>"
-            '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a></p>'
-            + _unusual(city)
+            '<p><a href="crash-map.html?view=risk">See the risky intersections on the map</a>'
+            f"{opens}</p>" + _unusual(city)
         )
 
     # A city with no route study has no routes section, button or clause in the lead.
@@ -915,15 +1043,24 @@ def _pdf_label(published: str, city: City) -> str:
     return f"{re.sub(r'[-_]+', ' ', name).capitalize()} (map{risk})"
 
 
+def _door(city: City, section: str) -> str:
+    """Where a city's badge or small picture on the home page leads: the crash map
+    itself for the crash map's, and that part of the city's page for the others, which
+    have more than one map or a list to choose from."""
+    if section == "crashes":
+        return f"{city.id}/crash-map.html"
+    return f"{city.id}/index.html#{section}"
+
+
 def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many: bool) -> str:
-    """The small pictures beside a city on the home page, each a link to that part of
-    the city's page. A city without one of the county's ``slots`` keeps the slot empty,
+    """The small pictures beside a city on the home page, each a link to what it shows
+    (``_door``). A city without one of the county's ``slots`` keeps the slot empty,
     so that each kind of picture stays in its own column."""
     if not slots:
         return ""
     width, height = (56, 42) if many else (72, 54)
     cells = [
-        f'<a href="{city.id}/index.html#{kind}" title="{_hint(kind, city)}">'
+        f'<a href="{_door(city, kind)}" title="{_hint(kind, city)}">'
         f'<img src="{found[kind]}" width="{width}"'
         f' height="{height}" alt="{SMALL_NAMES[kind]}, {e(city.name)}" loading="lazy"></a>'
         if kind in found
@@ -961,7 +1098,7 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
         ]
         items = []
         for city in members:
-            # Each badge opens that part of the city's page.
+            # The crash map's badge opens the map; the others that part of the city's page.
             badges = [("crash map", "crashes")]
             if (city.folder / "ranking" / "intersection_ranking.csv").exists():
                 badges.append(("risky intersections", "model"))
@@ -974,11 +1111,11 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
                 else ""
             )
             links = "".join(
-                f'<a class="badge only" href="{city.id}/index.html#{anchor}"'
+                f'<a class="badge only" href="{_door(city, anchor)}"'
                 f' title="{label.capitalize()}: {_hint(anchor, city)}"'
                 f' aria-label="{label}">{_icon(anchor, 13)}</a>'
                 if many
-                else f'<a class="badge" href="{city.id}/index.html#{anchor}"'
+                else f'<a class="badge" href="{_door(city, anchor)}"'
                 f' title="{_hint(anchor, city)}">'
                 f"{_icon(anchor, 13)}{label}</a>"
                 for label, anchor in badges
