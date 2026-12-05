@@ -64,7 +64,7 @@ corner like this one? It answers in two steps.
 2. **The corner's own record.** The background is then moved towards the
    corner's own count, but only part of the way, because a few crashes are
    partly chance. How far is fitted from the data: between a fifth and a
-   half of the way in the four cities on the site.
+   half of the way in the six cities on the site.
 
 The result is the estimate the corners are ranked by, and two lists are
 read from it. The **ranking** puts first the corners with the highest
