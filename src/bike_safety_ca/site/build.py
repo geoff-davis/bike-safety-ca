@@ -698,12 +698,17 @@ def city_page(
         )
         + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
         + _how(site, "hospital", "How these figures are made", "../")
+        + _guide(
+            site, "find-bicycle-injury-figures", "Guide: finding bicycle injury figures", "../"
+        )
     )
     thumb = (
-        f'<img src="crash-map.webp" width="{CITY_MAP[0]}" height="{CITY_MAP[1]}"'
-        ' alt="The crash map" loading="lazy">'
+        f'<figure class="map"><a class="map" href="crash-map.html"><img src="crash-map.webp"'
+        f' width="{CITY_MAP[0]}" height="{CITY_MAP[1]}" alt="The crash map" loading="lazy"></a>'
+        "<figcaption>The crash map as it opens. Open it for its key, to filter the crashes"
+        " and to see each one.</figcaption></figure>"
         if has_thumb
-        else "Open the crash map"
+        else '<p><a class="map" href="crash-map.html">Open the crash map</a></p>'
     )
     downloads = pdfs(city)
     count = (
@@ -718,11 +723,17 @@ def city_page(
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + count
-        + f'<p><a class="map" href="crash-map.html">{thumb}</a></p>'
-        '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
+        + thumb
+        + '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"
         + ('<p><a href="#prints">Printable maps and lists</a> (PDF)</p>' if downloads else "")
         + _how(site, "crashes", "How the crash map is made", "../")
+        + _guide(
+            site,
+            "check-a-street-or-intersection",
+            "Guide: checking a street or intersection",
+            "../",
+        )
     )
     if top:
         preview = "".join(f"<li><b>{e(c['n'])}</b>{_brief(c['w'])}</li>" for c in top[:PREVIEW])
@@ -749,6 +760,18 @@ def city_page(
         parts.append(
             f'<h2 id="routes">{_icon("routes", 22)}Walking and cycling routes</h2>'
             + _how(site, "routes", "How the route maps are made", "../")
+            # The guide's walkthrough is for a school study; a city with only stations
+            # has none to point to.
+            + (
+                _guide(
+                    site,
+                    "look-at-routes-to-a-school",
+                    "Guide: looking at routes to a school",
+                    "../",
+                )
+                if any(_noun(study) == "schools" for study in studies)
+                else ""
+            )
             + (
                 f'<p class="how"><a href="../{MAPS_GUIDE}">How to use the route maps</a></p>'
                 if route_guide(site)
@@ -773,9 +796,12 @@ def city_page(
             parts.append(
                 f'<section class="study"><h3>{e(study["study"])}{label}</h3>'
                 + (
-                    f'<p><a class="map routes" href="routes-{slug}/map.html"><img src="routes-{slug}/'
-                    f'map.webp" width="{CITY_MAP[0]}" height="{CITY_MAP[1]}"'
-                    f' alt="The routes map for {e(study["study"])}" loading="lazy"></a></p>'
+                    f'<figure class="map"><a class="map routes" href="routes-{slug}/map.html">'
+                    f'<img src="routes-{slug}/map.webp" width="{CITY_MAP[0]}"'
+                    f' height="{CITY_MAP[1]}" alt="The routes map for {e(study["study"])}"'
+                    ' loading="lazy"></a><figcaption>The walking and cycling routes this study'
+                    " models. Open the map for its layers and the places it ranks."
+                    "</figcaption></figure>"
                     if _slug(study["study"]) in route_thumbs
                     else ""
                 )
@@ -1276,6 +1302,16 @@ def _how(site: Site, name: str, label: str, up: str) -> str:
         if name in methods(site)
         else ""
     )
+
+
+def _guide(site: Site, section: str, label: str, up: str) -> str:
+    """A link to a section of the site guide, when the guide has that section: one of
+    the heading ids its page is published with, however the heading is written."""
+    if site.guide is None:
+        return ""
+    if section not in re.findall(r'<h[1-6] id="([^"]+)"', _render(site.guide.read_text())):
+        return ""
+    return f'<p class="how"><a href="{up}{GUIDE_PAGE}#{section}">{e(label)}</a></p>'
 
 
 def methods_index(site: Site) -> str:
