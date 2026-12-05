@@ -392,9 +392,14 @@ def _hash(path: Path) -> str:
 
 
 def _revision() -> str:
+    """The commit of the code that is running, not of the folder it was started from."""
     try:
         found = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=Path(__file__).resolve().parent,
         )
     except (OSError, subprocess.CalledProcessError):
         return "unknown"

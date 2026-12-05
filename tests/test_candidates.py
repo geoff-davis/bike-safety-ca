@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -311,3 +314,18 @@ def test_top_places_rounds_five_percent_up_in_whole_numbers() -> None:
         10,
         11,
     ]
+
+
+def test_the_run_record_names_the_running_code_not_the_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Started from a folder outside any repository, as when a worktree's code runs
+    # from another checkout: the commit is still the one the code is in.
+    here = Path(candidates.__file__).resolve().parent
+    found = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=here, check=False
+    )
+    if found.returncode:
+        pytest.skip("not run from a git checkout")
+    monkeypatch.chdir(tmp_path)
+    assert candidates._revision() == found.stdout.strip()

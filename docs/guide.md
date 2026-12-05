@@ -365,7 +365,31 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-Two things in the table guard against reading too much into few crashes:
+A second check follows the corners with unusually many crashes into the later
+years. For each window it picks them from the early years by the site's rule and
+compares the bike crashes recorded at them afterwards with what their
+backgrounds and the model's estimates would each give. It takes the same
+options, and its output is sums over groups of corners:
+
+```bash
+uv run python -m bike_safety_ca.checks.unusual --config config/davis.yaml \
+    --processed data/processed/davis --crashes data/processed/davis/crashes
+```
+
+The held-out version of that check carries out `plans/unusual-validation.md`,
+written down before it was run: on the final-test cities, fitted through 2020 and
+scored on 2021 to 2024, whether the excess persists, whether the same kinds of
+crash come back, whether it holds for serious crashes alone, and how the later
+counts compare with the model's own draws. It is run once, as the plan says:
+
+```bash
+uv run python -m bike_safety_ca.checks.unusual_final \
+    --configs config/held_back/final_test \
+    --units output/model_candidates/assignment/units.csv \
+    --out output/model_candidates/unusual_final_test
+```
+
+Two things in the hold-out table guard against reading too much into few crashes:
 
 - A window with fewer than 30 later crashes shows the count, as `too few
   (18)`, in place of a score, and the mean covers the scored windows only.
@@ -451,7 +475,11 @@ rank first.
 | `shared_with` | The other cities within 30 m of it, as `A; B`; empty if none or without the place outlines |
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
+| `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site among the corners with unusually many crashes. Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
+| `unusual` | Whether the site lists it among the corners with unusually many crashes: two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
+| `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
 | `fallback_reason` | Why the blend was used; empty for the model |
@@ -593,7 +621,11 @@ other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
-such as a cyclist going straight and a car turning right the same way. Patterns
+such as a cyclist going straight and a car turning right the same way. On a
+screen narrower than 760 pixels, such as a phone's, the panel is under the map
+and the page scrolls as a whole: the controls, the map, then the panel at its
+full length; a row that leads to a place on the map brings the map back into
+view. Patterns
 are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
@@ -605,7 +637,10 @@ credits and the panel's tables below the map.
 
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
-crashes and risky intersections. The risk view draws a circle at each corner in
+crashes and risky intersections. The filters choose among recorded crashes
+only, so the page hides them in the other views (and leaves them out of a
+print of one) and shows them again, as they were left, with the recorded
+crashes. The risk view draws a circle at each corner in
 the city expected to have at least half a bike crash per 10 years, sized by
 that, and lists the model's top corners (`--top`, 20 by default)
 with what it saw at each; clicking a row finds the corner on the map. The
@@ -618,9 +653,25 @@ comparing corners at a corner like this, not a forecast: tested on later
 years the model's order held up, but its level did not (see section 4.5 of
 `docs/forecasting_model.md`). The
 command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
-prints `top_corners.pdf` and `predicted_risk.pdf`, the risk view with its list
-(this needs Google Chrome or Chromium). Opening the map with `?view=risk` after
+prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
+and, if the city has corners with unusually many crashes,
+`unusual_corners.pdf` (that view with its list); this needs Google Chrome or
+Chromium. The site publishes the last as "Corners with unusually many crashes
+map". Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
+
+With a ranking that has a background (the fitted model's), the map's **Show**
+menu has a third choice, corners with unusually many crashes: a circle for
+each corner of the city's list (`ranking.unusual`), the bigger for the more
+extra crashes and the darker where the excess is very likely more than
+chance, with the list in the panel. A corner's pop-up gives its record, the
+collision pattern that two or more of its crashes on the map share, and a
+link to its crashes. `?view=unusual` starts the map on that view, and a
+city's page on the site links to it when the city's map was made with it.
+The shared pattern is worked out when the map is made (`movement.shared`)
+and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
+from there for the city page's list, so the page and the map say the same;
+a corner is matched by its number in the list and its streets.
 
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a
@@ -788,12 +839,13 @@ uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site
 `make site` runs the same command.
 
 It writes a home page (cities by county), a page per city (crash counts,
-the crash map with a screenshot, the model's top five corners, routes from
+the crash map with a picture of it, the model's top five corners, routes from
 walkbike-routes where an export exists, links to the hospital pages, the
 PDFs), a page per county with a hospital report, a state page and a credits
 page. Files are copied by name only (a city's crash map and PDFs, the
 hospital reports' pages and PDFs, and the map a walkbike-routes `site.json`
-names), never whole folders. The build then fails if a page links to a file
+names), never whole folders; the one folder copied is the repository's own
+`site/images/`, pictures only. The build then fails if a page links to a file
 the site lacks, a file is over 25 MB (Cloudflare Pages' limit), or a page
 lacks its data credits. It replaces `output/site/` only if it made it.
 `--no-thumbnails` skips the map screenshots, which need Chrome.
@@ -825,8 +877,10 @@ its line: the crash map, then the map of its first walking and cycling routes
 study, each a link to that part of the city's page. The build photographs
 each map with everything else on its page hidden (`small_map` in
 `site/build.py`) and saves it as `crash-map-small.webp` or `map-small.webp`,
-144 by 108 pixels and a few kilobytes. With no browser installed, or with
-`--no-thumbnails`, the home page has the links alone.
+144 by 108 pixels and a few kilobytes. The pictures on a city's page are made
+the same way, 900 by 600 pixels (`crash-map.webp`, and `map.webp` for each
+routes study): the map alone, as it opens, in tens of kilobytes. With no
+browser installed, or with `--no-thumbnails`, the pages have the links alone.
 
 A county with more than six cities (`MANY_CITIES`) lists them in two columns:
 each link is its picture alone, the line of crash counts is left out, the map
@@ -837,6 +891,48 @@ The links and map pictures on the home page, and the buttons at the top of a
 city's page, each carry a sentence on what they open, shown when the pointer
 rests on them (`_hint` in `site/build.py`). A touch screen does not show it,
 so it only adds to the link's name and never holds anything a reader needs.
+
+`site/how-to.md` is the guide to using the site, written for the people who
+use it and not for people who build it. When the file is there the build
+renders it as `how-to/index.html`, every page's bar links it ("How to use"),
+the maps and hospital reports included, and the home page points to it under
+its opening words. It names the maps' controls as they are labelled, so a
+change to a label on a map needs a look at the guide.
+
+The guide's pictures are in `site/images/how-to/`. The build copies the
+pictures under `site/images/` (`.png`, `.jpg`, `.jpeg`, `.svg` and `.webp`
+files, nothing else) to `images/` in the site, and a page one folder down,
+such as the guide or a methods page, names one as `../images/...`. The
+pictures are of the demo city, so their streets are real and every crash,
+count and rank in them is made up; each picture says so. Retake them after
+the city page or the crash map changes:
+
+```bash
+uv run --locked python scripts/guide_screenshots.py
+```
+
+It needs Chrome or Chromium. It builds the demo city's tables, ranking, crash
+map and a one-city site in a temporary folder, photographs them, and prints
+the corner and the figures the guide quotes from the pictures, to check
+against the guide's words. The route maps' own guide, with its pictures, is
+walkbike-routes' `docs/using-the-maps.md`; the two are written the same way
+(the idea first, then a picture, then the steps and what the picture shows;
+every control in bold), and a change of style in one needs the other.
+
+When a routes export ships that guide (`files.guide` in its `site.json`),
+the build publishes it from the newest such export as `how-to/maps.html`,
+under the site's own guide, with its pictures beside it at the addresses it
+names (`how-to/images/guide/...`). The city page's routes section links it.
+Wherever walkbike-routes links its methods pages or this guide on GitHub (in
+its methods pages, in its guide, in `site/how-to.md`, and in each copied
+map's "How to use this map" and method links, `docs` in the map's data
+block) the link goes to the site's copy instead, when the site has one.
+Each map's Destination menu (`pages` in its data block) is pointed at the
+names the site gives the study's maps; a menu entry for a map the site lacks
+stops the build, as do two destinations whose ids would publish under one
+file name. A map that keeps its crash layers (`crash_layers` in
+`site.json`) is copied as exported; their credits are among the study's
+credits on the credits page.
 
 `contact:` in `site/cities.yaml` is shown at the foot of every page the build
 writes. An email address becomes a link to write to it, after "Questions or
@@ -913,7 +1009,16 @@ links, which name the files, follow those redirects.
 
 The hospital reports keep the page they print as `<name>.html` beside the
 PDF; the site shows it. A report printed before that has only its Markdown,
-and the site page made from it points to the PDF for its charts.
+and the site page made from it points to the PDF for its charts: running the
+report again with `--pdf` writes the page, and the charts are then on the
+site.
+
+The site build gives each report page the site's bar, title, icon and footer
+and a link to its PDF under the heading, none of which is printed. On screen
+the charts take the column's width. On a phone a chart of two panels is shown
+as its panels one under the other, and a chart of one panel or a table too
+wide for the screen scrolls sideways in its own box. The stored page is not
+changed, so a report need not be made again for any of this.
 
 ## Crash records
 

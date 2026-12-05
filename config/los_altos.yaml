@@ -43,8 +43,9 @@ map_margin_m: 300
 # `at` is an intersection as the map names it; `centre` is [latitude, longitude].
 prints:
   - {name: city, centre: [37.3725, -122.1000], zoom: 13}
-  - {name: corner-1, at: North San Antonio Road / San Antonio Road / West El Camino Real, zoom: 18}
-  - {name: corner-2, at: Foothill Expressway / West Edith Avenue, zoom: 18}
+  # The model's top five corners in the city, in its order (risky intersections).
+  - {name: corner-1, at: South Rengstorff Avenue / West El Camino Real, zoom: 18}
+  - {name: corner-2, at: North San Antonio Road / San Antonio Road / West El Camino Real, zoom: 18}
   - {name: corner-3, at: Foothill Expressway / Grant Road / Homestead Road, zoom: 18}
-  - {name: corner-4, at: 1st Street / Foothill Expressway / Main Street, zoom: 18}
-  - {name: corner-5, at: Casita Way / Jardin Drive, zoom: 18}
+  - {name: corner-4, at: Cesano Court / Los Altos Avenue / West El Camino Real, zoom: 18}
+  - {name: corner-5, at: 1st Street / Foothill Expressway / Main Street, zoom: 18}

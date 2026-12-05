@@ -432,3 +432,23 @@ def test_the_severity_table_compares_rankings_with_and_without_minor_crashes() -
     thin = sensitivity.by_severity(windows, city.sites.index, streets, few)
     assert thin is not None and thin["windows scored"].tolist() == [1, 1]
     assert thin["windows with a fitted model"].tolist() == [0, 0]
+
+
+def test_corners_with_unusually_many_crashes_are_followed_into_later_years() -> None:
+    from bike_safety_ca.checks import unusual
+
+    city = make_city()
+    table = unusual.follow_up(city.crashes, city.sites.index, city.streets)
+    assert list(table.columns) == unusual.COLUMNS
+    assert set(table.group) == {unusual.UNUSUAL, unusual.ONE, unusual.OTHER}
+    listed = table[table.group.eq(unusual.UNUSUAL)]
+    assert len(listed) == table["trained through"].nunique() and listed["group corners"].gt(0).all()
+    # The made-up city's corners keep their rates, so the listed ones stay well above
+    # their background, and the model, which uses their own counts, is close.
+    later, background, model = (
+        listed[name].sum()
+        for name in ("recorded later", "later from background", "later from model")
+    )
+    assert later > 1.5 * background and 0.7 < later / model < 1.4
+    assert "times background" in unusual.report(table)
+    assert unusual.report(table.head(0)).startswith("No window")

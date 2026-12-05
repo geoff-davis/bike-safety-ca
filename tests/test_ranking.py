@@ -18,6 +18,7 @@ from bike_safety_ca import config, demo
 from bike_safety_ca.io import read_shapes
 from bike_safety_ca.model import __main__ as command
 from bike_safety_ca.model import crash_history, ranking
+from bike_safety_ca.report import ranking as report_ranking
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config" / "demo_claremont.yaml"
@@ -63,14 +64,29 @@ def test_the_command_writes_the_ranking_as_a_table_and_a_map_file(
     assert set(table.spread_power) == {1.0}  # the rankings' setting, written beside the method
     # The model's score is its expected count, given beside the count on record.
     assert (table.expected_bike_crashes == table.score).all()
+    # The background is the estimate before the corner's own count is used: a corner
+    # with no bike crash on record is estimated below it, and is unlikely to be above it.
+    none = table.observed_bike_crashes.eq(0)
+    assert table.background_bike_crashes.gt(0).all()
+    assert (table.expected_bike_crashes[none] < table.background_bike_crashes[none]).all()
+    assert table.chance_above_background.between(0, 1).all()
+    assert table.chance_above_background[none].lt(0.5).all()
+    assert table.chance_above_background[table.observed_bike_crashes.ge(3)].gt(0.5).any()
     assert table.observed_bike_crashes.sum() > 100 and table.car_crashes.sum() > 100
     assert table.streets.str.contains(" / ").any() and table.in_city.any()
     assert table.street_keys.str.contains("; ").mean() > 0.5  # most corners join two streets
     assert not table.in_city.all()
     # Corners within LINE_M of the city limit, on either side of it.
     assert table.on_city_line.any() and not table.on_city_line.all()
+    # The flags name exactly the corners the city page lists as unusual.
+    listed = report_ranking.unusual(tmp_path / "intersection_ranking.csv")
+    assert listed is not None
+    assert set(table.intersection[table.unusual]) == set(listed.intersection)
+    sure = listed.chance_above_background.ge(report_ranking.VERY_LIKELY)
+    assert set(table.intersection[table.unusual_very_likely]) == set(listed.intersection[sure])
 
     points = gpd.read_file(tmp_path / "intersection_ranking.geojson")
+    assert points.unusual.tolist() == table.unusual.tolist()
     assert len(points) == len(table) and set(points.geom_type) == {"Point"}
     assert list(points["rank"]) == list(table["rank"])
     assert points.geometry.x.between(-118.5, -117.0).all()  # longitude and latitude
@@ -129,6 +145,10 @@ def test_too_few_child_crashes_are_refused_unless_forced(
     assert set(table.fallback_reason) == {f"{crashes} bike crashes, fewer than 100"}
     assert table.spread_power.isna().all()
     assert table.expected_bike_crashes.isna().all() and table.score.is_monotonic_decreasing
+    # The blend fits nothing, so it has no background to be above.
+    assert table.background_bike_crashes.isna().all()
+    assert table.chance_above_background.isna().all()
+    assert table.unusual.isna().all() and table.unusual_very_likely.isna().all()
     said = capsys.readouterr().out
     assert f"Method: hand-built blend ({crashes} bike crashes, fewer than 100)" in said
     assert "fitted on" not in said
@@ -396,3 +416,29 @@ def test_a_corner_on_the_line_is_shared_with_the_city_across_it(tmp_path: Path) 
     )
     found = ranking.neighbours(sites, path, "Hereville")
     assert found.to_dict() == {0: "Thereton", 1: "Thereton"}  # either side of the line
+
+
+def test_the_flags_follow_the_rule_inside_the_city_and_on_its_line() -> None:
+    table = pd.DataFrame(
+        {
+            "chance_above_background": [0.97, 0.92, 0.9, 0.97, 0.97, 0.89],
+            "observed_bike_crashes": [3, 2, 2, 1, 4, 5],
+            "in_city": pd.array([True, True, False, True, False, True], dtype="boolean"),
+            "on_city_line": pd.array([False, False, True, False, False, False], dtype="boolean"),
+        }
+    )
+    listed, sure = ranking.flags(table)
+    # Listed: two or more crashes, a chance of 0.9 or more, in the city or on its line.
+    assert listed.tolist() == [True, True, True, False, False, False]
+    assert sure.tolist() == [True, False, False, False, False, False]
+    # Without a city limit every corner can be listed.
+    listed, _ = ranking.flags(
+        table.assign(
+            in_city=pd.array([pd.NA] * 6, dtype="boolean"),
+            on_city_line=pd.array([pd.NA] * 6, dtype="boolean"),
+        )
+    )
+    assert listed.tolist() == [True, True, True, False, True, False]
+    # The blend has no background, so nothing is said either way.
+    listed, sure = ranking.flags(table.assign(chance_above_background=float("nan")))
+    assert listed.isna().all() and sure.isna().all()

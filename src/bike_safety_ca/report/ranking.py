@@ -27,6 +27,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca import links
+from bike_safety_ca.model import crash_history
 
 # Estimates are shown per this many years.
 PER = 10
@@ -39,6 +40,19 @@ FLOOR = 0.5
 TESTED = (
     "Tested on later years, this order picked out the corners that went on to have crashes "
     "better than past crash counts alone."
+)
+
+# An unusual corner (``crash_history.unusual``) this sure to be above its background has
+# "very likely" more crashes than chance would give; the others "likely".
+VERY_LIKELY = crash_history.VERY_LIKELY
+UNUSUAL = "Corners with unusually many crashes"
+UNUSUAL_HINT = (
+    "Corners with more bike crashes on record than a corner like them would usually have, "
+    "judged from their car crashes and from the bike crashes along their streets."
+)
+UNUSUAL_TESTED = (
+    "Tested on later years in 23 cities, corners picked this way went on to record "
+    "about three times as many bike crashes as corners like them."
 )
 
 CREDIT = (
@@ -71,6 +85,90 @@ def _in_city(table: pd.DataFrame) -> pd.DataFrame:
             keep |= table.on_city_line.astype(str).str.lower().eq("true")
         table = table[keep]
     return table.sort_values("rank")
+
+
+def named(streets: Any) -> str:
+    """A corner's streets as readers see them.
+
+    A corner of streets with no name on the map has none in the ranking, which a table
+    read back from the file holds as a missing value: "unnamed", as the crash map calls
+    an intersection without a name, and never "nan".
+    """
+    return str(streets) if pd.notna(streets) and str(streets).strip() else "unnamed"
+
+
+def unusual(path: Path) -> pd.DataFrame | None:
+    """The city's corners with unusually many bike crashes, the most extra crashes first.
+
+    Which corners is ``crash_history.unusual``'s rule: enough bike crashes on record and
+    a high enough chance of being above the background.  They are in
+    order of the crashes the model expects there beyond the background: how much is at
+    stake, where the chance says only how sure the excess is.  ``place`` is each
+    corner's place in the city's ranking.  ``None`` when the ranking has no background:
+    the blend has none, and a ranking written before the column was added records none.
+    An empty table means no corner in the city stands out.
+    """
+    table = _in_city(pd.read_csv(path)).reset_index(drop=True)
+    table["place"] = range(1, len(table) + 1)
+    if not {"background_bike_crashes", "chance_above_background"} <= set(table.columns):
+        return None
+    chance = pd.to_numeric(table.chance_above_background, errors="coerce")
+    if chance.isna().all():
+        return None
+    seen = pd.to_numeric(table.observed_bike_crashes, errors="coerce")
+    table["extra"] = pd.to_numeric(table.expected_bike_crashes, errors="coerce") - pd.to_numeric(
+        table.background_bike_crashes, errors="coerce"
+    )
+    return (
+        table[crash_history.unusual(seen, chance)]
+        .sort_values("extra", ascending=False, kind="stable")
+        .reset_index(drop=True)
+    )
+
+
+def stands_out(row: pd.Series) -> str:
+    """How an unusual corner's record compares with its background, in plain words.
+
+    Both figures are for the ranking's years, so they compare directly.
+    """
+    background = float(row.background_bike_crashes)
+    usual = "under 0.1" if background < 0.05 else f"about {background:.1f}"
+    sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
+    return (
+        f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded, where a "
+        f"corner like it would usually have {usual}. {sure.capitalize()} more than chance."
+    )
+
+
+def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
+    """The city's corners with unusually many bike crashes, as the crash map draws them.
+
+    In the list's order (``unusual``), each with its number in the list (``c``), its
+    intersection (``si``, as the map's crashes name theirs; ``None`` if the ranking
+    does not record it), its streets and place, the
+    extra crashes the list is ordered by (``x``: the circle's size), whether it is very
+    likely or likely above its background (``v``: the circle's colour) and its record
+    in the words of the city's page (``w``).  ``y`` is the ranking's years.  No corners
+    when the ranking has no background, or none stands out.
+    """
+    listed = unusual(path)
+    rows = [] if listed is None else list(listed.iterrows())
+    return {
+        "y": _period(years),
+        "c": [
+            {
+                "c": place + 1,
+                "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
+                "n": named(row.streets),
+                "lat": round(float(row.latitude), 6),
+                "lon": round(float(row.longitude), 6),
+                "x": round(float(row.extra), 2),
+                "v": bool(float(row.chance_above_background) >= VERY_LIKELY),
+                "w": stands_out(row),
+            }
+            for place, (_, row) in enumerate(rows)
+        ],
+    }
 
 
 def period(path: Path, otherwise: tuple[int, int] | None) -> tuple[int, int] | None:
@@ -119,7 +217,7 @@ def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> 
         table.latitude[keep].astype(float).tolist(),
         table.longitude[keep].astype(float).tolist(),
         expected[keep].astype(float).tolist(),
-        table.streets[keep].astype(str).tolist(),
+        [named(streets) for streets in table.streets[keep]],
         strict=True,
     )
     return {
@@ -180,7 +278,7 @@ def _line(row: pd.Series) -> str:
     shared = row.get("shared_with")
     if isinstance(shared, str) and shared:
         return f" On the city line with {shared.replace('; ', ' and ')}."
-    return " On the city limit."
+    return " On the city line."
 
 
 def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[dict[str, Any]]:
@@ -189,7 +287,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
         {
             "r": int(row["rank"]),
             "c": place + 1,
-            "n": str(row.streets),
+            "n": named(row.streets),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "w": why(row, years),
@@ -222,7 +320,7 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
-        lines.append(f"| {place} |{area} {html.escape(str(row.streets))} | {why(row, years)} |")
+        lines.append(f"| {place} |{area} {html.escape(named(row.streets))} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
         "which reaches beyond the city. "
