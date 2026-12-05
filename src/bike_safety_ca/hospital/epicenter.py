@@ -1,4 +1,4 @@
-"""Bicycle injury counts for one California county from CDPH EpiCenter
+"""Bicycle injury counts for California counties from CDPH EpiCenter
 (California Injury Data Online, https://skylab4.cdph.ca.gov/epicenter/).
 
 **You accept the EpiCenter user agreement yourself.**  The site opens with a
@@ -49,7 +49,14 @@ cause and mechanism over the same years, and two over 2016–2024
 Saved to the ``--out`` folder: <outcome>_<query>.csv (one row per table cell,
 Count blank when suppressed) and epicenter_manifest.json (filters as the site
 describes them, row counts, retrieval time, checksum and the source citation).
-Use one folder per county: the file names do not name the county."""
+Use one folder per county: the file names do not name the county.
+
+Several counties can be pulled after one agreement: ``--county Alameda "San
+Mateo" --into data/raw/epicenter`` (or ``--county all``) opens one browser,
+waits for "I Agree" once, and pulls each county in turn into a folder of its
+own inside ``--into`` (``alameda_profile`` with ``--profile``).  Counties whose
+folder already holds every table are skipped, so a run that stopped can be
+started again with the same command."""
 
 from __future__ import annotations
 
@@ -450,25 +457,13 @@ def _csv(result: dict) -> str:
     return buffer.getvalue()
 
 
-def download(
-    county: str,
-    out: Path,
-    years: tuple[int, int] = YEARS,
-    names: Collection[str] | None = REPORT_TABLES,
-    profile: bool = False,
-) -> dict:
-    """Pull the named tables (None = every table) for ``county`` into ``out``.
+def folder_name(county: str, profile: bool = False) -> str:
+    """A county's folder name for a pull of several counties: santa_clara(_profile)."""
+    return county.lower().replace(" ", "_") + ("_profile" if profile else "")
 
-    Opens a visible browser and waits for the person to accept the EpiCenter
-    user agreement themselves.
-    """
-    unknown = sorted(set(names or ()) - set(table_names()))
-    if unknown:
-        raise ValueError(f"no such EpiCenter tables: {', '.join(unknown)}")
-    from playwright.sync_api import sync_playwright
 
-    out.mkdir(parents=True, exist_ok=True)
-    manifest: dict[str, Any] = {
+def _manifest(county: str, years: tuple[int, int]) -> dict[str, Any]:
+    return {
         "source": URL,
         "citation": CITATION,
         "retrieved_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -483,13 +478,142 @@ def download(
         },
         "files": {},
     }
-    # Files this run does not replace keep their entries; each has its own retrieved_at.
+
+
+def _earlier(county: str, out: Path) -> dict[str, Any]:
+    """The files already described in ``out``; refuses a folder holding another county."""
     record = out / "epicenter_manifest.json"
-    if record.exists():
-        earlier = json.loads(record.read_text())
-        if earlier.get("county_of_residence") != county:
-            raise ValueError(f"{out} holds another county's tables; use one folder per county")
-        manifest["files"] = earlier["files"]
+    if not record.exists():
+        return {}
+    earlier = json.loads(record.read_text())
+    if earlier.get("county_of_residence") != county:
+        raise ValueError(f"{out} holds another county's tables; use one folder per county")
+    return dict(earlier["files"])
+
+
+def _planned(
+    county: str, years: tuple[int, int], names: Collection[str] | None, profile: bool
+) -> dict[str, dict[str, Any]]:
+    """Each file a pull for ``county`` writes, with the manifest fields that describe it."""
+    return {
+        f"{outcome}_{q[0]}.csv": {
+            "ages": list(q[1]),
+            "groups": q[2],
+            "county_of_residence": where or "all of California",
+            "years": list(span),
+        }
+        for outcome, scoped in plan(county, years, names, profile)
+        for where, span, queries in scoped
+        for q in queries
+    }
+
+
+def complete(
+    county: str,
+    out: Path,
+    years: tuple[int, int] = YEARS,
+    names: Collection[str] | None = REPORT_TABLES,
+    profile: bool = False,
+) -> bool:
+    """Whether ``out`` already holds every table this pull would write, as it would write it.
+
+    Each planned file must be on disk with the checksum its manifest entry records,
+    and the entry must describe the same ages, groupings, place and years.
+    """
+    files = _earlier(county, out)
+    for name, wanted in _planned(county, years, names, profile).items():
+        entry, path = files.get(name), out / name
+        if entry is None or not path.exists():
+            return False
+        if any(entry.get(k) != v for k, v in wanted.items()):
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != entry.get("sha256"):
+            return False
+    return True
+
+
+def _pull(
+    page: Any,
+    county: str,
+    out: Path,
+    years: tuple[int, int],
+    names: Collection[str] | None,
+    profile: bool,
+) -> dict:
+    """Pull one county's tables into ``out`` on a page whose agreement is accepted."""
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = _manifest(county, years)
+    # Files this run does not replace keep their entries; each has its own retrieved_at.
+    manifest["files"] = _earlier(county, out)
+    record = out / "epicenter_manifest.json"
+    for outcome, scoped in plan(county, years, names, profile):
+        ids = OUTCOMES[outcome]
+        page.click(f'a[data-value="{ids["tab"]}"]')
+        page.wait_for_timeout(3000)
+        if "case_definition" in ids:
+            page.evaluate(_SET_CASE_DEFINITION, ids["case_definition"])
+            page.wait_for_timeout(SETTLE_MS)
+        for where, span, wanted in scoped:
+            page.evaluate(_SET_RANGE, [ids["year"], ids["year_submit"], *span])
+            page.wait_for_timeout(SETTLE_MS)
+            for name, ages, groups, _outcomes in wanted:
+                result = _query(page, outcome, ids, ages, groups, where, span)
+                path = out / f"{outcome}_{name}.csv"
+                text = _csv(result)
+                atomic_write_text(path, text)
+                manifest["files"][path.name] = {
+                    "ages": list(ages),
+                    "groups": groups,
+                    "county_of_residence": where or "all of California",
+                    "years": list(span),
+                    "rows": len(result["rows"]),
+                    "retrieved_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "site_filter_text": result["filter"],
+                    "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                }
+                # Saved with every file, so a run that stops later keeps this
+                # table's description.  A stop between the two writes can still
+                # leave them out of step; the checksum lets a reader detect it.
+                atomic_write_json(record, manifest)
+                log.info("%s %s: %d rows", county, path.name, len(result["rows"]))
+    return manifest
+
+
+def download_many(
+    pulls: list[tuple[str, Path]],
+    years: tuple[int, int] = YEARS,
+    names: Collection[str] | None = REPORT_TABLES,
+    profile: bool = False,
+    skip_complete: bool = False,
+) -> dict[str, dict]:
+    """Pull the named tables for each (county, folder) in one browser session.
+
+    Opens a visible browser and waits for the person to accept the EpiCenter
+    user agreement themselves, once; the counties are then pulled in turn on
+    that page.  Every folder is checked for another county's tables before the
+    browser opens.  With ``skip_complete``, a county whose folder already holds
+    every table is left alone, so a run that stopped can be started again.
+    Returns each pulled county's manifest.
+    """
+    unknown = sorted(set(names or ()) - set(table_names()))
+    if unknown:
+        raise ValueError(f"no such EpiCenter tables: {', '.join(unknown)}")
+    # Resolved, so two spellings of one folder (a symlink, "..") count as one.
+    folders = {out.resolve() for _, out in pulls}
+    if len({c for c, _ in pulls}) != len(pulls) or len(folders) != len(pulls):
+        raise ValueError("each county once, each in a folder of its own")
+    todo = []
+    for county, out in pulls:
+        if skip_complete and complete(county, out, years, names, profile):
+            log.info("%s: already complete in %s; skipped", county, out)
+            continue
+        _earlier(county, out)  # refuse a folder holding another county before the browser opens
+        todo.append((county, out))
+    if not todo:
+        return {}
+    from playwright.sync_api import sync_playwright
+
+    manifests = {}
     with sync_playwright() as p:
         # Visible, so the person can read the agreement and click "I Agree" themselves.
         browser = p.chromium.launch(
@@ -501,38 +625,26 @@ def download(
         page.goto(URL, wait_until="domcontentloaded", timeout=120_000)
         await_agreement(page)
         page.wait_for_timeout(1500)
-        for outcome, scoped in plan(county, years, names, profile):
-            ids = OUTCOMES[outcome]
-            page.click(f'a[data-value="{ids["tab"]}"]')
-            page.wait_for_timeout(3000)
-            if "case_definition" in ids:
-                page.evaluate(_SET_CASE_DEFINITION, ids["case_definition"])
-                page.wait_for_timeout(SETTLE_MS)
-            for where, span, wanted in scoped:
-                page.evaluate(_SET_RANGE, [ids["year"], ids["year_submit"], *span])
-                page.wait_for_timeout(SETTLE_MS)
-                for name, ages, groups, _outcomes in wanted:
-                    result = _query(page, outcome, ids, ages, groups, where, span)
-                    path = out / f"{outcome}_{name}.csv"
-                    text = _csv(result)
-                    atomic_write_text(path, text)
-                    manifest["files"][path.name] = {
-                        "ages": list(ages),
-                        "groups": groups,
-                        "county_of_residence": where or "all of California",
-                        "years": list(span),
-                        "rows": len(result["rows"]),
-                        "retrieved_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                        "site_filter_text": result["filter"],
-                        "sha256": hashlib.sha256(text.encode()).hexdigest(),
-                    }
-                    # Saved with every file, so a run that stops later keeps this
-                    # table's description.  A stop between the two writes can still
-                    # leave them out of step; the checksum lets a reader detect it.
-                    atomic_write_json(record, manifest)
-                    log.info("%s: %d rows", path.name, len(result["rows"]))
+        for i, (county, out) in enumerate(todo, 1):
+            log.info("County %d of %d: %s, into %s", i, len(todo), county, out)
+            manifests[county] = _pull(page, county, out, years, names, profile)
         browser.close()
-    return manifest
+    return manifests
+
+
+def download(
+    county: str,
+    out: Path,
+    years: tuple[int, int] = YEARS,
+    names: Collection[str] | None = REPORT_TABLES,
+    profile: bool = False,
+) -> dict:
+    """Pull the named tables (None = every table) for ``county`` into ``out``.
+
+    Opens a visible browser and waits for the person to accept the EpiCenter
+    user agreement themselves.
+    """
+    return download_many([(county, out)], years, names, profile)[county]
 
 
 NOTICE = (
@@ -547,8 +659,23 @@ def main(argv: list[str] | None = None) -> None:
     from bike_safety_ca.hospital.population import NAMES
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog=NOTICE)
-    parser.add_argument("--county", required=True, choices=NAMES, metavar="COUNTY")
-    parser.add_argument("--out", type=Path, required=True, help="this county's folder")
+    parser.add_argument(
+        "--county",
+        required=True,
+        nargs="+",
+        action="extend",  # a repeated --county adds to the list, so every name is checked
+        choices=(*NAMES, "all"),
+        metavar="COUNTY",
+        help='one or more counties, or "all" for every county; several need --into',
+    )
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--out", type=Path, help="this county's folder (one county)")
+    where.add_argument(
+        "--into",
+        type=Path,
+        help="a folder per county inside this one, named like santa_clara_profile;"
+        " counties already complete there are skipped, so a stopped run can be started again",
+    )
     parser.add_argument(
         "--profile",
         action="store_true",
@@ -569,9 +696,20 @@ def main(argv: list[str] | None = None) -> None:
     unknown = sorted(set(names or ()) - set(table_names()))
     if unknown:
         parser.error(f"no such tables: {', '.join(unknown)}")
+    if "all" in args.county and len(args.county) > 1:
+        parser.error('"all" stands alone: give it without other counties')
+    if len(set(args.county)) != len(args.county):
+        parser.error("a county is named twice")
+    counties = list(NAMES) if args.county == ["all"] else args.county
+    if args.out is not None and len(counties) != 1:
+        parser.error("--out takes one county; give several counties a folder each with --into")
+    if args.out is not None:
+        pulls = [(counties[0], args.out)]
+    else:
+        pulls = [(c, args.into / folder_name(c, args.profile)) for c in counties]
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     log.info("%s", NOTICE)
-    download(args.county, args.out, names=names, profile=args.profile)
+    download_many(pulls, names=names, profile=args.profile, skip_complete=args.into is not None)
 
 
 if __name__ == "__main__":
