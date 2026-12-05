@@ -2048,3 +2048,13 @@ def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
     (tmp_path / "how-to.md").unlink()
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()
+
+
+def test_pages_name_what_the_code_does_not_the_project(tmp_path: Path) -> None:
+    """Readers do not know the repositories' names: links say what the code makes."""
+    out = tmp_path / "site"
+    site.build(site.load(_outputs(tmp_path), tmp_path), out, thumbnails=False)
+    for page in out.rglob("*.html"):
+        text = page.read_text()
+        assert ">bike-safety-ca</a>" not in text and ">walkbike-routes</a>" not in text, page
+        assert "walkbike-routes project" not in text, page
