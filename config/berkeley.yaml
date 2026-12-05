@@ -18,3 +18,7 @@ ccrs_cities:
   - Berkeley
 latitude: [37.4, 37.95]
 longitude: [-122.4, -121.4]
+
+# Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
+prints:
+  - {name: city, centre: [37.87248, -122.27515], zoom: 13}

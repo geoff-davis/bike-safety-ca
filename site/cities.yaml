@@ -24,10 +24,19 @@ state_reports:
   - output/hospital/hospital_ebike_california
 
 counties:
+  - {id: alameda, name: Alameda County}
   - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_profile_santa_clara}
+  - {id: san-mateo, name: San Mateo County}
   - {id: san-francisco, name: San Francisco County, hospital: output/hospital/hospital_profile_san_francisco}
 
 cities:
+  - id: berkeley
+    name: Berkeley
+    county: alameda
+    folder: output/berkeley_2026-12-05
+    files: berkeley
+    summary: berkeley
+    config: ../config/berkeley.yaml
   - id: cupertino
     name: Cupertino
     county: santa-clara
@@ -49,6 +58,13 @@ cities:
     routes:
       - ../walkbike-routes-reports/los_altos_schools_2026-12-05/site
       - ../walkbike-routes-reports/los_altos_downtown_2026-12-05/site
+  - id: menlo-park
+    name: Menlo Park
+    county: san-mateo
+    folder: output/menlo_park_2026-12-05
+    files: menlo-park
+    summary: menlo_park
+    config: ../config/menlo_park.yaml
   - id: mountain-view
     name: Mountain View
     county: santa-clara
@@ -67,6 +83,13 @@ cities:
     config: ../config/palo_alto.yaml
     routes:
       - ../walkbike-routes-reports/palo_alto_schools_2026-12-05/site
+  - id: redwood-city
+    name: Redwood City
+    county: san-mateo
+    folder: output/redwood_city_2026-12-05
+    files: redwood-city
+    summary: redwood_city
+    config: ../config/redwood_city.yaml
   - id: san-francisco
     name: San Francisco
     county: san-francisco
@@ -76,6 +99,13 @@ cities:
     config: ../config/san_francisco.yaml
     routes:
       - ../walkbike-routes-reports/sf_stations_2026-12-05/site
+  - id: san-mateo
+    name: San Mateo
+    county: san-mateo
+    folder: output/san_mateo_2026-12-05
+    files: san-mateo
+    summary: san_mateo
+    config: ../config/san_mateo.yaml
   - id: sunnyvale
     name: Sunnyvale
     county: santa-clara
