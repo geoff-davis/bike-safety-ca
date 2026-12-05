@@ -2913,3 +2913,11 @@ def test_the_phone_sized_controls_stay_off_paper() -> None:
     elsewhere = style[: start - len(opening)] + style[end:]
     assert "min-height:44px" in phones and "height:44px" in phones
     assert "44px" not in elsewhere
+
+
+def test_the_credits_call_the_repository_source_code() -> None:
+    """A reader does not know the project's name: the link says what it leads to."""
+    page = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert ">bike-safety-ca</a>" not in page and "Made with" not in page
+    assert page.count('href="/*REPO*/"') == 3
+    assert ">source code</a>" in page and page.count("Source code: <a") == 2

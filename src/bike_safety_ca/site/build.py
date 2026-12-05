@@ -1180,9 +1180,9 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
     )
     parts.append(
         '<h2 id="about">About</h2><p>Made from public records. The code is open:'
-        f' <a href="{CODE}">bike-safety-ca</a> (crash maps, the crash model and the hospital'
-        f' reports) and <a href="{ROUTES_CODE}">walkbike-routes</a> (walking and cycling'
-        ' routes). <a href="methods/index.html">How it is all made</a>.'
+        f' <a href="{CODE}">crash maps, the crash model and the hospital reports</a>, and'
+        f' <a href="{ROUTES_CODE}">walking and cycling routes</a>.'
+        ' <a href="methods/index.html">How it is all made</a>.'
         ' <a href="credits/index.html">Credits</a>.</p>'
     )
     return shell(site, site.title, "".join(parts), depth=0)
@@ -1491,8 +1491,8 @@ def methods_index(site: Site) -> str:
             else parts
         )
         body += (
-            "<h2>Walking and cycling routes</h2><p>Written by the"
-            f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
+            "<h2>Walking and cycling routes</h2><p>Written with the route model:"
+            f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
             f"<ul>{items}</ul>"
         )
     return shell(site, "Methods", body, depth=1, trail=[("Methods", None)], part="methods")
@@ -1543,8 +1543,8 @@ def maps_guide_page(site: Site) -> str:
         trail.insert(0, (own, "index.html"))
     body = (
         _reading(_render(localise(site, source.read_text(), "how-to")))
-        + '<p class="how">Written by the'
-        + f' <a href="{ROUTES_CODE}">walkbike-routes</a> project.</p>'
+        + '<p class="how">Written with the route model:'
+        + f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
     )
     return shell(site, title, body, depth=1, trail=trail, part="guide")
 
