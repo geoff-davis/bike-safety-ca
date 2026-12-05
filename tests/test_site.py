@@ -535,6 +535,9 @@ def test_a_city_page_shows_its_maps_alone_in_small_files(
         '<img src="routes-exampleton-schools/map.webp" width="900" height="600"'
         ' alt="The routes map for Exampleton schools" loading="lazy"></a>'
     ) in city
+    # Each picture says what it shows, under it.
+    assert city.count('<figure class="map">') == 2 and city.count("<figcaption>") == 2
+    assert "<figcaption>The crash map as it opens." in city
     for file in ("crash-map.webp", "routes-exampleton-schools/map.webp"):
         with Image.open(out / "exampleton" / file) as picture:
             assert picture.format == "WEBP" and picture.size == (900, 600)
@@ -1801,3 +1804,39 @@ def test_studies_with_the_same_sources_have_no_list_of_their_own(tmp_path: Path)
     credits = (out / "credits" / "index.html").read_text()
     assert "Every routes study uses these:" in credits
     assert "uses its own" not in credits and "<details>" not in credits
+
+
+def test_a_city_page_links_the_guide_sections_it_has(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    # A guide with two of the three sections the city page points to.
+    # Headings as Markdown allows them: emphasis inside, closing hashes, underlined.
+    (tmp_path / "how-to.md").write_text(
+        "# Using the site\n\n## Check a street _or_ intersection ##\n\nZoom in.\n\n"
+        "Find bicycle injury figures\n---\n\nOpen the county.\n\n"
+        "## Look at routes to a school\n\nPick a school.\n"
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    guide = (out / "how-to" / "index.html").read_text()
+    for section in ("check-a-street-or-intersection", "find-bicycle-injury-figures"):
+        assert f'href="../how-to/index.html#{section}"' in city
+        assert f'id="{section}"' in guide  # the link lands on the heading
+    # The school walkthrough only beside a study of schools: not one of stations, nor
+    # one whose destinations are not given.
+    assert "#look-at-routes-to-a-school" not in city
+    for kind, linked in (("school", True), ("station", False)):
+        place = [{"id": "elm", "name": "Elm", "kind": kind}]
+        export = tmp_path / "routes" / "exampleton" / "site" / "site.json"
+        export.write_text(json.dumps({**ROUTES, "destinations": place}))
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        page = (out / "exampleton" / "index.html").read_text()
+        assert ('href="../how-to/index.html#look-at-routes-to-a-school"' in page) is linked
+    # A section the guide lacks is not linked.
+    (tmp_path / "how-to.md").write_text("# Using the site\n\n## Something else\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()
+    # With no guide, no link.
+    (tmp_path / "how-to.md").unlink()
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert "how-to/index.html#" not in (out / "exampleton" / "index.html").read_text()
