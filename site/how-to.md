@@ -74,7 +74,7 @@ The route maps show which streets the trips to a school would share, and where t
 
 The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
 
-1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools".
+1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools". If the study has no such list, its page offers **Open the routes map** instead: choose that.
 2. The map opens with **Trips** ticked: a thicker line is a street that more routes share. Choose walking or cycling with **Getting there by**. The boxes a map offers depend on that choice.
 3. Tick **Where routes meet risk**. It marks the streets and crossings to look at first, each with its reasons, such as "no marked crosswalk on the map" or "35 mph or faster". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
 4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
