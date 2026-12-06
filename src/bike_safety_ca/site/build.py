@@ -1143,6 +1143,58 @@ def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many
     return f'<span class="maps">{"".join(cells)}</span>'
 
 
+# The home page's search: its script (in this package) and the index the build writes.
+SEARCH_SCRIPT = "search.js"
+SEARCH_INDEX = "search.json"
+# Where a crash map page keeps the street names it writes on the map
+# (report/movement_map.html): one entry per label, the name first.
+MAP_LABELS = re.compile(r"\bLABELS\s*=\s*")
+
+
+def map_streets(text: str) -> list[str]:
+    """The street names a crash map page writes on its streets, each once, in order;
+    none when the page has no such table."""
+    found = MAP_LABELS.search(text)
+    if not found:
+        return []
+    try:
+        labels, _ = json.JSONDecoder().raw_decode(text, found.end())
+    except ValueError:
+        return []
+    names = {str(x[0]) for x in labels if isinstance(x, list) and x and x[0]}
+    return sorted(names, key=str.casefold)
+
+
+def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
+    """What the home page's search looks through, from the site written to ``out``.
+
+    ``cities``: name and page. ``places``: each destination of a route study (a school,
+    say), its kind, its city and its map: its own map when the study has one for it,
+    else the study's. ``streets``: for each city, its crash map and the street names
+    written on that map; the search opens the map with the name to find (``?find=``).
+    """
+    cities, places, streets = [], [], []
+    for city in site.cities:
+        cities.append([city.name, f"{city.id}/index.html"])
+        for study in route_studies(city):
+            slug = _slug(str(study["study"]))
+            # destination_maps keeps the export's order of the destinations it has
+            # maps for: matched to them by id, as two may share a name.
+            files = study.get("files", {}).get("destinations") or {}
+            maps = destination_maps(study)
+            mapped = [d["id"] for d in study.get("destinations", []) if d.get("id") in files]
+            own = {id_: page for id_, (_, _, page) in zip(mapped, maps, strict=False)}
+            for d in study.get("destinations", []):
+                name = str(d.get("name") or d["id"])
+                where = f"{city.id}/routes-{slug}/{own.get(d.get('id'), 'map.html')}"
+                places.append([name, str(d.get("kind") or "destination"), city.name, where])
+        page = out / city.id / "crash-map.html"
+        names = map_streets(page.read_text()) if page.is_file() else []
+        if names:
+            streets.append([city.name, f"{city.id}/crash-map.html", names])
+    return {"cities": cities, "places": places, "streets": streets}
+
+
 def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = None) -> str:
     """The list of counties and their cities. ``pictures`` gives, for each city's id, the
     small pictures the build made of its maps: the section of the city's page ("crashes",
@@ -1155,6 +1207,14 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
             " each page shows, and how to get from a school or a street you care about to the"
             " places worth a closer look.</p>"
         )
+    parts.append(
+        '<form class="find" role="search" action="#">'
+        '<label for="find">Find a city, a school or a street</label>'
+        '<input id="find" type="search" autocomplete="off" spellcheck="false"'
+        ' aria-controls="found" aria-describedby="findsay">'
+        '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
+        f'<script src="{SEARCH_SCRIPT}" defer></script>'
+    )
     cities: list[str] = []
     key = False
     for county in site.counties.values():
@@ -2165,7 +2225,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         target.write_text(text)
         written.append(target)
 
-    for name in ("style.css", *ICONS):
+    for name in ("style.css", SEARCH_SCRIPT, *ICONS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
     if site.images:
         for source in sorted(site.images.rglob("*")):
@@ -2308,6 +2368,9 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     for name in methods(site):
         page(f"methods/{name}.html", method_page(site, name))
     page("index.html", home_page(site, pictures))
+    (out / SEARCH_INDEX).write_text(
+        json.dumps(search_index(site, out), ensure_ascii=False, separators=(",", ":"))
+    )
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
