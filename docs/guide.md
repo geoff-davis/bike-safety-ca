@@ -865,6 +865,9 @@ uv run python -m bike_safety_ca.site --config site/cities.yaml --out output/site
 
 `make site` runs the same command.
 
+To add a city, follow `docs/adding_a_city.md`: `make city` fits its ranking,
+writes its report and prints the figures its entry here needs.
+
 It writes a home page (cities by county), a page per city (crash counts,
 the crash map with a picture of it, the model's top five corners, routes from
 walkbike-routes where an export exists, links to the hospital pages, the
