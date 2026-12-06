@@ -615,26 +615,63 @@ def _with_shared(unusual: dict[str, Any], rows: list[dict[str, Any]]) -> dict[st
     return unusual | {"c": corners}
 
 
+# What a corner's crashes share when the cyclist was alone.
+ALONE_SHARED = "no other party, such as a fall or hitting an object"
+
+
+def conflict(pattern: str) -> str:
+    """The conflict in a crash's pattern (see ``pattern``), for what a corner's crashes share.
+
+    Coarser than the pattern: the other party and its movement, without which way it
+    came from, so a car turning right across a cyclist is one conflict whichever
+    approach the report gives it ("car or truck right turn"). Reported directions are
+    coarse, and on a street at an angle the same conflict would otherwise be split.
+    Going straight, the way it came is kept, as "same direction", "opposite direction"
+    or "crossing" (from either side), since those are different crashes; with no
+    direction stated it is left off. The cyclist's movement is named only when it was not going straight ("cyclist left
+    turn; car or truck going straight"). A crash with no other party is
+    ``ALONE_SHARED``. Empty when there is nothing to share: no pattern, more than one
+    other party, or the cyclist's or the other party's movement not stated.
+    """
+    if not pattern:
+        return ""
+    if pattern.endswith(NO_OTHER):
+        return ALONE_SHARED
+    head, _, other = pattern.partition("; ")
+    if other.endswith(" other parties"):
+        return ""
+    other, _, relation = other.rpartition(", ") if ", " in other else (other, "", "")
+    if other.endswith(" " + codes.MOVES["-"]):
+        return ""
+    if other.endswith(" " + codes.MOVES["B"]) and relation in RELATION.values():
+        # Going straight, the way it came is the conflict: from behind, head-on or across.
+        other += ", crossing" if relation.startswith("from") else f", {relation}"
+    move = head.removeprefix("cyclist").removeprefix(", direction not stated,").strip()
+    if move == codes.MOVES["-"]:
+        return ""
+    if move == codes.MOVES["B"]:
+        return other
+    return f"cyclist {move}; {other}"
+
+
 def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     """What the cyclist crashes at one intersection on the map have most in common.
 
-    ``[how many share it, the corner's crashes on the map, the pattern]`` for the
-    pattern that most of them share, if two or more do; ties go to the pattern first by
-    name, so the answer does not depend on the order of the records.  A crash with no
-    other party is counted among the corner's crashes, but a pattern of the cyclist
-    alone is nothing that a corner's crashes share.  ``None`` if no two share a pattern,
-    or the corner's intersection is not known (``site`` is ``None``).
+    ``[how many share it, the corner's crashes on the map, the conflict]`` for the
+    conflict (see ``conflict``) that most of them share, if two or more do; ties go to
+    the conflict first by name, so the answer does not depend on the order of the
+    records. Crashes with no other party share that, and are counted like any
+    conflict. ``None`` if no two share one, or the corner's intersection is not known
+    (``site`` is ``None``).
     """
     if site is None:
         return None
     here = [row for row in rows if row.get("si") == site]
-    patterns = Counter(
-        row["pk"] for row in here if row.get("pk") and not row["pk"].endswith(NO_OTHER)
-    )
-    if not patterns:
+    found = Counter(c for row in here if (c := conflict(row.get("pk") or "")))
+    if not found:
         return None
-    pattern, count = min(patterns.items(), key=lambda item: (-item[1], item[0]))
-    return [count, len(here), pattern] if count > 1 else None
+    common, count = min(found.items(), key=lambda item: (-item[1], item[0]))
+    return [count, len(here), common] if count > 1 else None
 
 
 def page(

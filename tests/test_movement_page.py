@@ -34,6 +34,8 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 CONFIG = settings.load(Path("config/los_altos.yaml"))
 HOOK = "cyclist going straight; car or truck right turn, same direction"
 ALONE = "cyclist going straight" + movement.NO_OTHER
+# What a corner of right hooks shares (movement.conflict).
+RIGHT_TURN = "car or truck right turn"
 
 # A stand-in for the browser and Leaflet: enough for the page's script to run and be read back.
 BROWSER = r"""
@@ -624,7 +626,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # risky intersections if it has one; and it leads to the crashes themselves.
     assert popup == (
         "1. A / B 3 bike crashes recorded, where a corner like it would usually have about 0.4."
-        f" 3 of its 3 cyclist crashes on this map: {HOOK}. See this corner's crashes"
+        f" 3 of its 3 cyclist crashes on this map: {RIGHT_TURN}. See this corner's crashes"
     )
     assert other == (
         "2. C / D 2 bike crashes recorded, where a corner like it would usually have about 0.3."
@@ -634,7 +636,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert "Corners with unusually many crashes: 2" in seen["panel"]
     assert "more bike crashes on record in 2019–2024 than a corner like it" in seen["panel"]
     assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
-    assert f"3 of its 3 cyclist crashes on this map: {HOOK}." in seen["panel"]
+    assert f"3 of its 3 cyclist crashes on this map: {RIGHT_TURN}." in seen["panel"]
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
     assert "very likely more than chance" in seen["key"] and "not a finding" not in seen["key"]
@@ -682,15 +684,17 @@ def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> 
         + [_crash(si=9, pk=left), _crash(si=9, pk=HOOK), _crash(si=9, pk=left)]
         + [_crash(si=9, pk=HOOK), _crash(si=5, pk=ALONE), _crash(si=5, pk=ALONE)]
     )
-    # Three of the six at the first corner are right hooks; the two crashes of a cyclist
-    # alone count among the six but are nothing the corner's crashes share.
-    assert movement.shared(rows, 7) == [3, 6, HOOK]
-    # No two alike; two alike, but each a cyclist alone; no crash there at all.
-    assert movement.shared(rows, 8) is None and movement.shared(rows, 5) is None
-    assert movement.shared(rows, 4) is None
-    # A tie goes to the pattern first by name, whatever the order of the records.
-    assert movement.shared(rows, 9) == [2, 4, min(HOOK, left)]
-    assert movement.shared(list(reversed(rows)), 9) == [2, 4, min(HOOK, left)]
+    # Three of the six at the first corner are right hooks, named by the conflict.
+    assert movement.shared(rows, 7) == [3, 6, RIGHT_TURN]
+    # No two alike; no crash there at all.
+    assert movement.shared(rows, 8) is None and movement.shared(rows, 4) is None
+    # Two crashes of a cyclist alone are something the corner's crashes share: such a
+    # corner can have a fall hazard (tracks, a kerb).  Until 2026-12 they were left
+    # out, and this corner had nothing shared.
+    assert movement.shared(rows, 5) == [2, 2, movement.ALONE_SHARED]
+    # A tie goes to the conflict first by name, whatever the order of the records.
+    assert movement.shared(rows, 9) == [2, 4, RIGHT_TURN]
+    assert movement.shared(list(reversed(rows)), 9) == [2, 4, RIGHT_TURN]
     # A corner whose intersection is not known is not given the crashes away from one.
     assert movement.shared(rows, None) is None
 
@@ -706,10 +710,63 @@ def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> 
     held = page[page.index("const UNUSUAL=") + len("const UNUSUAL=") :]
     found, _ = json.JSONDecoder().raw_decode(held)
     assert found["c"] == [
-        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, HOOK]},
+        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, RIGHT_TURN]},
         {"c": 2, "si": 8, "n": "C / D"},
     ]
     assert "p" not in corners["c"][0]  # the caller's corners are left as they were
+
+
+def test_a_conflict_is_one_whichever_way_the_report_says_the_other_party_came() -> None:
+    # Right hooks reported from the cyclist's left and in the same direction are one
+    # conflict: on a street at an angle the coarse reported directions split them, and
+    # the corner showed only the larger half.
+    rows = [
+        _crash(si=1, pk=HOOK),
+        _crash(si=1, pk="cyclist going straight; car or truck right turn, from the cyclist's left"),
+        _crash(si=1, pk="cyclist going straight; car or truck going straight, same direction"),
+    ]
+    assert movement.shared(rows, 1) == [2, 3, RIGHT_TURN]
+    conflict = movement.conflict
+    # Going straight, the way the other party came stays: from behind, head-on and
+    # across are different crashes.  From either side is one, "crossing".
+    straight = "cyclist going straight; car or truck going straight, "
+    assert conflict(straight + "same direction") == "car or truck going straight, same direction"
+    assert conflict(straight + "opposite direction") == (
+        "car or truck going straight, opposite direction"
+    )
+    assert conflict(straight + "from the cyclist's left") == "car or truck going straight, crossing"
+    assert conflict(straight + "from the cyclist's right") == conflict(
+        straight + "from the cyclist's left"
+    )
+    assert conflict(straight + "direction not stated") == "car or truck going straight"
+    # The cyclist's movement is named when it was not going straight, and a cyclist
+    # with no direction stated is the same cyclist.
+    assert conflict("cyclist left turn; car or truck going straight, opposite direction") == (
+        "cyclist left turn; car or truck going straight, opposite direction"
+    )
+    assert (
+        conflict(
+            "cyclist, direction not stated, going straight; car or truck right turn, "
+            "direction not stated"
+        )
+        == RIGHT_TURN
+    )
+    assert conflict("cyclist, direction not stated, left turn" + movement.NO_OTHER) == (
+        movement.ALONE_SHARED
+    )
+    # A pattern written without the way the other party came keeps the party.
+    assert conflict("cyclist left turn; car or truck going straight") == (
+        "cyclist left turn; car or truck going straight"
+    )
+    # Nothing to share: no pattern, several other parties, or a movement not stated.
+    assert conflict("") == ""
+    assert conflict("cyclist going straight; 2 other parties") == ""
+    assert conflict("cyclist going straight; car or truck not stated, same direction") == ""
+    # Nor with the cyclist's movement not stated: the crash shows no conflict with a
+    # straight cyclist, so it does not join one (round 1 of the review, CP-001).
+    unstated = "cyclist not stated; car or truck right turn, same direction"
+    assert conflict(unstated) == ""
+    assert movement.shared([_crash(si=2, pk=HOOK), _crash(si=2, pk=unstated)], 2) is None
 
 
 def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once() -> None:

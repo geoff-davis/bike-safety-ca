@@ -665,10 +665,16 @@ menu has a third choice, corners with unusually many crashes: a circle for
 each corner of the city's list (`ranking.unusual`), the bigger for the more
 extra crashes and the darker where the excess is very likely more than
 chance, with the list in the panel. A corner's pop-up gives its record, the
-collision pattern that two or more of its crashes on the map share, and a
-link to its crashes. `?view=unusual` starts the map on that view, and a
-city's page on the site links to it when the city's map was made with it.
-The shared pattern is worked out when the map is made (`movement.shared`)
+conflict that the most of its crashes on the map share, if two or more do,
+and a link to its crashes. A conflict is the other party and its movement
+("car or truck right turn"), with the cyclist's movement when it was not
+going straight, or "no other party" for a fall or an object hit. Which way
+a turning party came is left out, since reported directions are coarse and
+would split one conflict in two at a corner on an angle; for a party going
+straight it is kept as same direction, opposite direction or crossing. `?view=unusual`
+starts the map on that view, and a city's page on the site links to it when
+the city's map was made with it.
+The shared conflict is worked out when the map is made (`movement.shared`)
 and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
 from there for the city page's list, so the page and the map say the same;
 a corner is matched by its number in the list and its streets.
