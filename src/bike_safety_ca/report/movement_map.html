@@ -1035,6 +1035,14 @@ if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?corne
   if(!c){if(says)listPopup(siteAt(CK)||{lat:CLL[0],lon:CLL[1]},says,CK);}
   else if(HASHED)listPopup({lat:CLL[0],lon:CLL[1]},typeof f==="function"?f(c):f,CK);else c.openPopup();}
 
+// An address from the home page's search names a street (?find=), by its name as the map writes it. The name is looked up whole among
+// all the streets first, before the field's own reading of "and", "&" or "/" and its limit on the list: one street of the name is gone
+// to, as if it were chosen; several far apart are listed to choose from. A name the map lacks is searched for as if typed.
+if(ASK.get("find")){const t=ASK.get("find").trim(),same=sIndex().streets.filter(x=>x.n.toLowerCase()===t.toLowerCase());sq.value=t;
+  if(same.length===1){sGot=same;sChoose(0);}
+  else if(same.length>1){sGot=same.map(x=>({...x,sub:"street, "+sAway(x.pts)}));sPick=-1;sList();sHits.hidden=false;
+    $("fsay").textContent=`${same.length} found.`;sBox.classList.add("on");sq.setAttribute("aria-expanded","true");onScreen(sBox);}
+  else sOffer();}
 // A term's meaning on hover or keyboard focus, as in walkbike-routes' reports, and on a tap or a click: a touch screen has no hover.
 // A filter's term has a button of its own beside the filter's label. Inside the label, a tap on the term changed the filter.
 (function(){var t=document.getElementById("tip"),held=null;

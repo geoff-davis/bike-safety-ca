@@ -134,6 +134,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "_redirects",  # the risk map's former address
         "404.html",
         "style.css",
+        "search.js",  # the home page's search, and its index
+        "search.json",
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
         "favicon.ico",
         "apple-touch-icon.png",
@@ -2155,6 +2157,200 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     city = (out / "exampleton" / "index.html").read_text()
     assert "The crash model could not be fitted here (too few bike crashes, or the fit" in city
     assert "expected per 10 years at a corner like it" not in city
+
+
+def test_a_crash_map_s_street_names_are_read_once_each_in_order() -> None:
+    page = (
+        "<script>const STREETS={},LABELS="
+        '[["oak Avenue",34.1,-118.1,0],["Elm Street",34.1,-118.2,1.5],["oak Avenue",34.2,-118.1,0],'
+        '["",34.3,-118.3,0]];</script>'
+    )
+    assert site.map_streets(page) == ["Elm Street", "oak Avenue"]
+    assert site.map_streets("<html>no table</html>") == []
+    assert site.map_streets("const LABELS=[[broken") == []
+
+
+def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
+    tmp_path: Path,
+) -> None:
+    routes = {
+        **ROUTES,
+        "destinations": [
+            {"id": "elm", "name": "Elm Elementary", "kind": "school"},
+            {"id": "oak", "name": "Oak Middle", "kind": "school"},
+            {"id": "pine", "name": "Pine High"},  # no map of its own, and no kind
+        ],
+        "files": {"map": "map.html", "destinations": {"elm": "elm.html", "oak": "oak.html"}},
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    for name in ("elm", "oak"):
+        (export / f"{name}.html").write_text(f"<html><body>{name}</body></html>")
+    (tmp_path / "out" / "exampleton" / "exampleton-crash-map.html").write_text(
+        '<html><body><script>const LABELS=[["Main Street",34.1,-118.1,0],'
+        '["Ash Lane",34.1,-118.2,0]];</script></body></html>'
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    index = json.loads((out / "search.json").read_text())
+    assert index["cities"] == [
+        ["Exampleton", "exampleton/index.html"],
+        ["Plainville", "plainville/index.html"],
+    ]
+    study = "exampleton/routes-exampleton-schools"
+    assert index["places"] == [
+        ["Elm Elementary", "school", "Exampleton", f"{study}/elm.html"],
+        ["Oak Middle", "school", "Exampleton", f"{study}/oak.html"],
+        ["Pine High", "destination", "Exampleton", f"{study}/map.html"],
+    ]
+    # Plainville's map has no street names, so it has no entry.
+    assert index["streets"] == [
+        ["Exampleton", "exampleton/crash-map.html", ["Ash Lane", "Main Street"]]
+    ]
+    home = (out / "index.html").read_text()
+    assert '<label for="find">Find a city, a school or a street</label>' in home
+    assert '<script src="search.js" defer></script>' in home
+    assert (out / "search.js").read_text().startswith("// The home page's search")
+
+
+def test_search_matches_destinations_to_their_maps_by_id_not_name(tmp_path: Path) -> None:
+    routes = {
+        **ROUTES,
+        "destinations": [
+            {"id": "pine-n", "name": "Pine School", "kind": "school"},
+            {"id": "pine-s", "name": "Pine School", "kind": "school"},
+            {"id": "pine-w", "name": "Pine School", "kind": "school"},  # the study's map
+        ],
+        "files": {"map": "map.html", "destinations": {"pine-n": "n.html", "pine-s": "s.html"}},
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    for name in ("n", "s"):
+        (export / f"{name}.html").write_text(f"<html><body>{name}</body></html>")
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    places = json.loads((out / "search.json").read_text())["places"]
+    study = "exampleton/routes-exampleton-schools"
+    assert [p[3] for p in places] == [
+        f"{study}/pine-n.html",
+        f"{study}/pine-s.html",
+        f"{study}/map.html",
+    ]
+
+
+# The home page's search script in node, with a stand-in page: the field, its form, the
+# status line and the list; fetch answers when released.
+SEARCH_PAGE = """
+function el(){return {textContent:"",kids:[],on:{},
+  addEventListener(n,f){this.on[n]=f;},appendChild(c){this.kids.push(c);},
+  querySelector(){const li=this.kids[0];return li?li.kids[0]:null;}};}
+const box=el(),list=el(),say=el(),form=el();box.form=form;box.value="";
+Object.defineProperty(list,"textContent",{set(){this.kids=[];},get(){return "";}});
+globalThis.document={getElementById:id=>({find:box,found:list,findsay:say})[id],
+  createElement:()=>el()};
+globalThis.location={href:"index.html"};
+let release;
+globalThis.fetch=()=>new Promise(r=>{release=()=>r({ok:true,json:()=>INDEX});});
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_enter_while_the_search_loads_opens_the_first_match_when_it_comes() -> None:
+    index = {
+        "cities": [["Exampleton", "exampleton/index.html"]],
+        "places": [["Elm School", "school", "Exampleton", "exampleton/routes-x/elm.html"]],
+        "streets": [["Exampleton", "exampleton/crash-map.html", ["Elm Street"]]],
+    }
+    script = (Path(site.__file__).parent / "search.js").read_text()
+    run = (
+        f"const INDEX={json.dumps(index)};{SEARCH_PAGE}{script}"
+        "box.on.focus();box.value='elm';box.on.input();"
+        "form.on.submit({preventDefault(){}});"
+        "const waiting=[say.textContent,location.href];release();"
+        "setTimeout(()=>console.log(JSON.stringify({waiting,href:location.href,"
+        "say:say.textContent,found:list.kids.length})),0);"
+    )
+    out = subprocess.run(
+        [shutil.which("node") or "node", "-"], input=run, capture_output=True, text=True
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    # Before the index comes the page says it is loading and stays put; then the school,
+    # first of the two matches, opens.
+    assert got["waiting"] == ["Loading the search…", "index.html"]
+    assert got["href"] == "exampleton/routes-x/elm.html"
+    assert got["say"] == "2 matches." and got["found"] == 2
+
+
+def _search_run(index: dict[str, Any], steps: str) -> Any:
+    script = (Path(site.__file__).parent / "search.js").read_text()
+    run = f"const INDEX={json.dumps(index)};{SEARCH_PAGE}{script}{steps}"
+    out = subprocess.run(
+        [shutil.which("node") or "node", "-"], input=run, capture_output=True, text=True
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+SUBMIT = "form.on.submit({preventDefault(){}});"
+REPORT = (
+    "setTimeout(()=>console.log(JSON.stringify({href:location.href,say:say.textContent,"
+    "found:list.kids.map(li=>li.kids[0].href)})),0);"
+)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_an_enter_waiting_for_the_search_is_dropped_when_the_field_changes() -> None:
+    index = {
+        "cities": [["Oakton", "oakton/index.html"]],
+        "places": [["Elm School", "school", "Oakton", "oakton/routes-x/elm.html"]],
+        "streets": [],
+    }
+    # Enter on "elm", then "oak" typed before the index comes: nothing opens (HS-004).
+    edited = _search_run(
+        index,
+        f"box.on.focus();box.value='elm';{SUBMIT}box.value='oak';box.on.input();release();{REPORT}",
+    )
+    # The list is for "oak": the city, then its school (found by its city's name).
+    assert edited["href"] == "index.html"
+    assert edited["found"] == ["oakton/index.html", "oakton/routes-x/elm.html"]
+    # Enter on an empty field opens nothing, even once the index has come.
+    empty = _search_run(index, f"box.on.focus();{SUBMIT}release();{REPORT}")
+    assert empty["href"] == "index.html"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_a_name_found_in_many_cities_is_narrowed_by_the_city_s_name() -> None:
+    towns = [f"Town {i:02}" for i in range(1, 14)]
+    index = {
+        "cities": [],
+        "places": [],
+        "streets": [[t, f"t{i}/crash-map.html", ["Main Street"]] for i, t in enumerate(towns)],
+    }
+    steps = (
+        "box.on.focus();release();setTimeout(()=>{box.value=%s;box.on.input();" + REPORT + "},0);"
+    )
+    many = _search_run(index, steps % "'main street'")
+    assert len(many["found"]) == 12 and "add the city's name" in many["say"]
+    one = _search_run(index, steps % "'main street town 13'")
+    assert one["found"] == ["t12/crash-map.html?find=Main%20Street"] and one["say"] == "1 match."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_a_name_in_another_script_is_found_and_breaks_nothing() -> None:
+    index = {
+        "cities": [],
+        "places": [],
+        "streets": [["Exampleton", "e/crash-map.html", ["Oak Road", "北門"]]],
+    }
+    steps = (
+        "box.on.focus();release();setTimeout(()=>{box.value=%s;box.on.input();" + REPORT + "},0);"
+    )
+    # Found by the city: both streets, where a name of no a-z words broke the order (HS-007).
+    both = _search_run(index, steps % "'exampleton'")
+    assert both["say"] == "2 matches." and len(both["found"]) == 2
+    one = _search_run(index, steps % "'北門'")
+    assert one["found"] == ["e/crash-map.html?find=%E5%8C%97%E9%96%80"]
 
 
 def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -> None:

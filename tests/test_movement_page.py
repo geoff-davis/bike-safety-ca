@@ -2671,7 +2671,9 @@ FOUND = (
 )
 
 
-def _search(then: str, view: str = "", asked: str = "") -> Any:
+def _search(
+    then: str, view: str = "", asked: str = "", names: list[list[Any]] | None = None
+) -> Any:
     ranked = [
         {"r": 1, "c": 1, "n": "Main Street / Oak Road", "lat": 34.05, "lon": -118.05, "w": "why"},
         {"r": 2, "c": 2, "n": "Elm Avenue / Pine Lane", "lat": 34.07, "lon": -118.03, "w": "so"},
@@ -2692,7 +2694,7 @@ def _search(then: str, view: str = "", asked: str = "") -> Any:
         f"location.search={json.dumps(asked or view and '?view=' + view)};{MOVES}{LAYERS}",
         _page_script(
             [*AT_CORNER, AWAY],
-            NAMES,
+            names or NAMES,
             sites=[CROSS],
             ranked=ranked,
             circles=circles,
@@ -3058,3 +3060,35 @@ def test_the_credits_call_the_repository_source_code() -> None:
     assert ">bike-safety-ca</a>" not in page and "Made with" not in page
     assert page.count('href="/*REPO*/"') == 3
     assert ">source code</a>" in page and page.count("Source code: <a") == 2
+
+
+def test_an_address_from_the_home_page_finds_its_street() -> None:
+    read = (
+        "out.q=T_.ids.q.value;out.hits=T_.hits();out.hidden=T_.ids.hits.hidden;"
+        "out.say=T_.ids.fsay.textContent"
+    )
+    # One street of just that name: the map goes to it, and the list is put away.
+    one = _search(read, asked="?find=oak%20road")
+    assert [one["q"], one["hits"], one["hidden"]] == ["Oak Road", [], True]
+    # Two streets of the name, far apart: the field lists those two to choose from, not
+    # the intersections on them, which typing the name would add.
+    two = _search(read, asked="?find=Main+Street")
+    assert two["q"] == "Main Street" and not two["hidden"] and two["say"] == "2 found."
+    assert [h.split(" street")[0] for h in two["hits"]] == ["Main Street", "Main Street"]
+    # No such street: the field says so.
+    none = _search(read, asked="?find=Zzz")
+    assert none["say"] == 'No street or intersection on this map matches "Zzz".'
+    # Without the parameter the field stays empty.
+    assert _search(read, asked="?view=crashes")["q"] == ""
+
+
+def test_an_address_names_a_street_whole_whatever_else_shares_its_words() -> None:
+    read = "out.q=T_.ids.q.value;out.hits=T_.hits();out.hidden=T_.ids.hits.hidden"
+    # Twelve streets that begin like it would fill the list before it (HS-002); and a
+    # street whose name the field would read as two streets meeting.
+    many = [[f"Oak Rd {i:02}", 34.0 + i / 100, -118.2, 0, "L"] for i in range(12)]
+    names = [*NAMES, *many, ["Main & Oak Road", 34.2, -118.2, 0, "L"]]
+    exact = _search(read, asked="?find=Oak%20Road", names=names)
+    assert [exact["q"], exact["hits"], exact["hidden"]] == ["Oak Road", [], True]
+    both = _search(read, asked="?find=Main%20%26%20Oak%20Road", names=names)
+    assert [both["q"], both["hits"], both["hidden"]] == ["Main & Oak Road", [], True]
