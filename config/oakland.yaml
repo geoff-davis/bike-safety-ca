@@ -18,3 +18,8 @@ ccrs_cities:
   - Oakland
 latitude: [37.4, 37.95]
 longitude: [-122.4, -121.4]
+
+# Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
+# Zoom 12 keeps nearly all the city's bike crashes on the page; 13 cuts many.
+prints:
+  - {name: city, centre: [37.79440, -122.22950], zoom: 12}
