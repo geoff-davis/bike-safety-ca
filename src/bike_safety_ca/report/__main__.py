@@ -19,8 +19,9 @@ from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import age_label
 from bike_safety_ca import config as settings
+from bike_safety_ca.checks import reporting
 from bike_safety_ca.cli import chosen_steps
-from bike_safety_ca.io import read_shapes
+from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
@@ -117,6 +118,24 @@ def main() -> None:
     nearby = crash_table.load(args.crashes, config, outline.buffer(junctions.EDGE_REACH_M))
     crashes = nearby[nearby.geometry.within(outline)]
     parties = pd.read_parquet(args.crashes / "parties_merged.parquet")
+    # Lasting falls in the reports of the departments the city relies on
+    # (``checks.reporting.city_drops``): written with the summary, and warned of on the
+    # map.  None without the merged crash table.
+    merged = args.crashes / f"crashes_merged_{crs_tag(config.crs)}.parquet"
+    drops = (
+        reporting.city_drops(
+            reporting.load(
+                args.crashes,
+                config.crs,
+                config.first_year,
+                unknown=True,
+                columns=reporting.DROP_FIELDS,
+            ),
+            config.city,
+        )
+        if merged.exists()
+        else None
+    )
     if "summary" in steps:
         scopes = {"area": crashes, config.city.lower().replace(" ", "_"): crashes[crashes.in_city]}
         for scope, rows in scopes.items():
@@ -134,6 +153,10 @@ def main() -> None:
                 print(f"\n{scope}: {name.replace('_', ' ')}\n{table.to_string()}")
             for written in summary.write(found, args.out / "summary", scope):
                 logging.info("wrote %s", written)
+        if drops is not None:
+            path = args.out / "summary" / f"{config.city.lower().replace(' ', '_')}_reporting.csv"
+            drops.to_csv(path, index=False)
+            logging.info("wrote %s", path)
     top = ranking.top(args.ranking, args.top) if args.ranking else None
     # None with no crashes to date them: the map is then the streets alone.
     years = (int(crashes.year.min()), int(crashes.year.max())) if len(crashes) else None
@@ -180,6 +203,7 @@ def main() -> None:
             unusual=standouts,
             view=view,
             view_label=view_label,
+            warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
         )
         logging.info("wrote %s", written)
         if top is not None and args.pdf:
