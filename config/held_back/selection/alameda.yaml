@@ -17,3 +17,8 @@ ccrs_cities:
   - Alameda
 latitude: [37.52, 38.00]
 longitude: [-122.53, -122.02]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.75630, -122.25994], zoom: 13}

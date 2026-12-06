@@ -28,8 +28,20 @@ counties:
   - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_profile_santa_clara}
   - {id: san-mateo, name: San Mateo County, hospital: output/hospital/hospital_profile_san_mateo}
   - {id: san-francisco, name: San Francisco County, hospital: output/hospital/hospital_profile_san_francisco}
+  - {id: contra-costa, name: Contra Costa County, hospital: output/hospital/hospital_profile_contra_costa}
+  - {id: marin, name: Marin County, hospital: output/hospital/hospital_profile_marin}
+  - {id: napa, name: Napa County, hospital: output/hospital/hospital_profile_napa}
+  - {id: solano, name: Solano County, hospital: output/hospital/hospital_profile_solano}
+  - {id: sonoma, name: Sonoma County, hospital: output/hospital/hospital_profile_sonoma}
 
 cities:
+  - id: alameda
+    name: Alameda
+    county: alameda
+    folder: output/alameda_2026-12-05
+    files: alameda
+    summary: alameda
+    config: ../config/held_back/selection/alameda.yaml
   - id: berkeley
     name: Berkeley
     county: alameda
@@ -37,6 +49,13 @@ cities:
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
+  - id: concord
+    name: Concord
+    county: contra-costa
+    folder: output/concord_2026-12-05
+    files: concord
+    summary: concord
+    config: ../config/held_back/final_test/concord.yaml
   - id: cupertino
     name: Cupertino
     county: santa-clara
@@ -46,6 +65,27 @@ cities:
     config: ../config/cupertino.yaml
     routes:
       - ../walkbike-routes-reports/cupertino_schools_2026-12-05/site
+  - id: fairfield
+    name: Fairfield
+    county: solano
+    folder: output/fairfield_2026-12-05
+    files: fairfield
+    summary: fairfield
+    config: ../config/held_back/final_test/fairfield.yaml
+  - id: fremont
+    name: Fremont
+    county: alameda
+    folder: output/fremont_2026-12-05
+    files: fremont
+    summary: fremont
+    config: ../config/held_back/selection/fremont.yaml
+  - id: hayward
+    name: Hayward
+    county: alameda
+    folder: output/hayward_2026-12-05
+    files: hayward
+    summary: hayward
+    config: ../config/held_back/selection/hayward.yaml
   - id: los-altos
     name: Los Altos
     county: santa-clara
@@ -74,6 +114,13 @@ cities:
     config: ../config/mountain_view.yaml
     routes:
       - ../walkbike-routes-reports/mountain_view_schools_2026-12-05/site
+  - id: napa
+    name: Napa
+    county: napa
+    folder: output/napa_2026-12-05
+    files: napa
+    summary: napa
+    config: ../config/held_back/final_test/napa.yaml
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
@@ -83,6 +130,13 @@ cities:
     config: ../config/palo_alto.yaml
     routes:
       - ../walkbike-routes-reports/palo_alto_schools_2026-12-05/site
+  - id: pleasanton
+    name: Pleasanton
+    county: alameda
+    folder: output/pleasanton_2026-12-05
+    files: pleasanton
+    summary: pleasanton
+    config: ../config/held_back/final_test/pleasanton.yaml
   - id: redwood-city
     name: Redwood City
     county: san-mateo
@@ -90,6 +144,13 @@ cities:
     files: redwood-city
     summary: redwood_city
     config: ../config/redwood_city.yaml
+  - id: richmond
+    name: Richmond
+    county: contra-costa
+    folder: output/richmond_2026-12-05
+    files: richmond
+    summary: richmond
+    config: ../config/held_back/final_test/richmond.yaml
   - id: san-francisco
     name: San Francisco
     county: san-francisco
@@ -106,6 +167,27 @@ cities:
     files: san-mateo
     summary: san_mateo
     config: ../config/san_mateo.yaml
+  - id: san-rafael
+    name: San Rafael
+    county: marin
+    folder: output/san_rafael_2026-12-05
+    files: san-rafael
+    summary: san_rafael
+    config: ../config/held_back/final_test/san_rafael.yaml
+  - id: santa-clara
+    name: Santa Clara
+    county: santa-clara
+    folder: output/santa_clara_2026-12-05
+    files: santa-clara
+    summary: santa_clara
+    config: ../config/held_back/final_test/santa_clara.yaml
+  - id: santa-rosa
+    name: Santa Rosa
+    county: sonoma
+    folder: output/santa_rosa_2026-12-05
+    files: santa-rosa
+    summary: santa_rosa
+    config: ../config/held_back/final_test/santa_rosa.yaml
   - id: sunnyvale
     name: Sunnyvale
     county: santa-clara

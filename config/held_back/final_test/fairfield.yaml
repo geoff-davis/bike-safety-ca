@@ -17,3 +17,8 @@ ccrs_cities:
   - Fairfield
 latitude: [37.96, 38.51]
 longitude: [-122.37, -121.69]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [38.23385, -122.05377], zoom: 12}

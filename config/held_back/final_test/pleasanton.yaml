@@ -17,3 +17,8 @@ ccrs_cities:
   - Pleasanton
 latitude: [37.42, 37.90]
 longitude: [-122.15, -121.60]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.66148, -121.87701], zoom: 12}
