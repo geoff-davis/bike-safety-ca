@@ -157,7 +157,7 @@ def test_the_sensitivity_tables_run_on_the_demo_city(built: dict[str, Path]) -> 
     assert 0 < count[small] < count["Outside it"]
     assert 0.5 < float(by_place["All cyclists"][sensitivity.WITHIN]) <= 1
     # As in the hold-out, a subset with too few later crashes keeps its count and has no score.
-    # The strip has about ten later cyclist crashes, well under the floor in any draw.
+    # The strip has about ten later bike crashes, well under the floor in any draw.
     assert 0 < by_place["All cyclists: later crashes"][small] < holdout.MIN_LATER
     assert pd.isna(by_place["All cyclists"][small])
     child = "Cyclists 18 or under"

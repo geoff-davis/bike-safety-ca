@@ -182,7 +182,7 @@ def agency_reporting_gaps(
     looks.  Rises are not marked in an unfinished year.
 
     ``span`` gives the first and last year to judge, for a subset of crashes
-    (cyclist crashes, say) whose own last year may come before the records
+    (bike crashes, say) whose own last year may come before the records
     end: without it, years with none at all after that would go unjudged."""
     from scipy.stats import poisson
 

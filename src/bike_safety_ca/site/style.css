@@ -126,3 +126,5 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #found li { border-bottom: 1px solid var(--line); }
 #found a { display: block; padding: .35rem .2rem; }
 #found small { display: block; color: var(--muted); font-size: .8rem; }
+/* A change in police reporting that makes recent years look safer (checks.reporting). */
+.warn { background: #fff3d6; border-left: 4px solid #c47f00; padding: .5rem .75rem; border-radius: 3px; }

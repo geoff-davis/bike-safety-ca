@@ -6,7 +6,7 @@
 2. Put each crash on the map: use the point the record gives, or work one out from the street names on the report.
 3. Count a crash at an intersection if it lies close to one, or if the report names two streets that meet there; otherwise it is a crash between intersections.
 4. Read each party's direction and movement, and sort the crash by what the other party was doing and by whether the cyclist may have been riding on the wrong side.
-5. Draw every cyclist crash on an interactive map with filters, and total the same records for the city page.
+5. Draw every bike crash on an interactive map with filters, and total the same records for the city page.
 
 ## Where the records come from
 
@@ -43,7 +43,7 @@ Nearness does not count when the report names two streets and neither meets at t
 
 ## The filters and terms on the map
 
-Every filter applies to cyclist crashes. The count at the top right says how many match.
+Every filter applies to bike crashes. The count at the top right says how many match.
 
 | Filter | What it does |
 |---|---|
@@ -80,7 +80,7 @@ Every filter applies to cyclist crashes. The count at the top right says how man
 
 ## How the counts on the city page are made
 
-The city page's counts come from the same crash tables as the map. The summary tables give injury crashes by year and group, cyclist crashes by coded cause and by time of day, and cyclists by age band. Possible duplicate reports are left out. A cyclist crash with no age recorded counts toward all cyclists but not toward the child figures, which cover known ages only.
+The city page's counts come from the same crash tables as the map. The summary tables give injury crashes by year and group, bike crashes by coded cause and by time of day, and cyclists by age band. Possible duplicate reports are left out. A bike crash with no age recorded counts toward all cyclists but not toward the child figures, which cover known ages only.
 
 "In the city" means the city named on the report for these totals. The intersection ranking uses the city outline instead, so the two counts can differ.
 

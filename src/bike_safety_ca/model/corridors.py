@@ -1,4 +1,4 @@
-"""Expected cyclist crashes per corridor: a named street, its corners and the stretches between.
+"""Expected bike crashes per corridor: a named street, its corners and the stretches between.
 
 A corridor is one named street.  The forecast (``checks.corridors``) groups
 mapped streets by ``junctions.street_key``, so "FOOTHILL EXPY" and "Foothill
@@ -118,7 +118,7 @@ def score_corridors(
     km: pd.Series,
     min_crashes: int = MIN_CRASHES,
 ) -> dict[str, Any]:
-    """Expected cyclist crashes per corridor over the fitting period.
+    """Expected bike crashes per corridor over the fitting period.
 
     ``bike_site`` and ``car_site`` are crash counts per intersection,
     ``streets`` the names at each intersection (for the intersection model),

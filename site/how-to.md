@@ -14,7 +14,7 @@ The pictures are of a demo city. Its streets are real, but every crash, count an
 
 ## What is on the site
 
-![The top of a city's page, with a button for each of its four parts](../images/how-to/city-page.png)
+![The top of a city's page, with a button for each part of the page](../images/how-to/city-page.png)
 
 Start from the [list of cities](../index.html). Each city has one page, with up to four parts.
 
@@ -39,7 +39,7 @@ The crash map is the record: what police wrote down, crash by crash. It shows th
 
     ![The crash map zoomed to a neighbourhood, with one corner's pop-up open](../images/how-to/corner.png)
 
-    In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 cyclist crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way.
+    In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 bike crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way.
 
     ![The crash map zoomed to one corner, with a diagram of each collision](../images/how-to/diagrams.png)
 
@@ -99,7 +99,7 @@ A corner on the second list may be one where a change would do the most good, be
 
 In the picture, Miramar Avenue / North Mills Avenue is third on the second list: 6 bike crashes recorded in the years of the ranking, where about 1.4 is typical for a corner like it. It is not among the top corners of the first list. The crash map shows what to ask about it: the five right turns across cyclists in the pictures above.
 
-1. Read **Risky intersections** on the city's page. It names the top corners, with the bike crashes recorded at each and the number the model expects at a corner like it. "Why these intersections?" gives the reasons for each. Where a corner's name is a link, it opens that corner on the map.
+1. Read **Risky intersections** on the city's page. It names the top corners, with the bike crashes recorded at each and the number the model expects at a corner like it. "The top 5, and why" (the number differs by city) gives the reasons for each. Where a corner's name is a link, it opens that corner on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
 3. Read **Corners with unusually many crashes**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than is typical for a corner like them, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner. Where two or more of a corner's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those corners on the map. Click a corner for its record, then **See this corner's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.

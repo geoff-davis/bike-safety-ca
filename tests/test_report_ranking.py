@@ -136,6 +136,13 @@ def test_the_map_carries_the_corners_and_a_switch_only_when_given() -> None:
         [], {k: [] for k in "MTLSP"}, [], config, (34.0, -118.0), [], records_to="May 2026"
     )
     assert dated.count("via data.ca.gov, records to May 2026") == 3
+    # A fall in police reporting is warned of under the year filter; none, no warning.
+    warned = movement.page(
+        [], {k: [] for k in "MTLSP"}, [], config, (34.0, -118.0), [], warnings=["Fell <a>"]
+    )
+    assert '<div class="rwarn">⚠ Fell &lt;a&gt;</div>' in warned
+    assert warned.index('id="y1"') < warned.index('class="rwarn"')
+    assert 'class="rwarn"' not in plain
     crashes = pd.DataFrame({"date": pd.to_datetime(["2025-01-03", "2026-05-30", "2024-02-01"])})
     assert movement.records_to(crashes) == "May 2026"
     assert movement.records_to(crashes.iloc[:0]) == ""

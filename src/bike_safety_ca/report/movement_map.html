@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="crash-map-links" content="corner">
-<title>Cyclist crashes, /*CITY*/</title>
+<title>Bike crashes, /*CITY*/</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -12,6 +12,7 @@
 a,.leaflet-container a{color:var(--link)}.leaflet-container .leaflet-bar a{color:#222}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
+.rwarn{flex-basis:100%;background:var(--warn-bg);color:var(--warn-fg);padding:4px 8px;font-size:12px;border-radius:3px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
@@ -115,9 +116,9 @@ body.printing #panel table.st th{font-size:11.5px}@media print{#panel table.st t
 body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#panel button.go{color:inherit;text-decoration:none}}
 </style></head><body>
 /*WARN*/
-<div id="ptitle"><h1 id="ptitleh">Cyclist crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
+<div id="ptitle"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
 <header>
-<h1 id="title">Cyclist crashes, /*CITY*/</h1>
+<h1 id="title">Bike crashes, /*CITY*/</h1>
 <label id="rkw" hidden>Show <select id="view"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <span id="filters">
@@ -125,6 +126,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <label>Area <select id="area"><option value="la">/*CITY*/</option><option value="all">/*AREA*/</option></select></label>
 <label>From year <input type="number" id="y0"></label>
 <span class="f"><label>To year <input type="number" id="y1"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
+/*REPORTING*/
 <span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 <span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
 <span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option><option value="unclear">cited, but not against the cyclist</option></select></span>
@@ -403,7 +405,7 @@ function side(r){ // the one wrong-side category a crash is counted in (movement
 function counted(rs,key){const n={};for(const r of rs){const k=key(r);if(k)n[k]=(n[k]||0)+1;}return Object.entries(n).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));} // most first; ties by name, not record order
 function sitePopup(s,rs){
   const ys=rs.map(r=>r.y),sev=counted(rs,r=>r.sv&&SEV[r.sv]),pats=counted(rs,r=>r.pk).slice(0,3),nd=rs.filter(dark).length;
-  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} cyclist crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k)}</td></tr>`).join("")}</table>`:""}<div class="meta">Zoom in for the collision diagram.</div></div>`;
+  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k)}</td></tr>`).join("")}</table>`:""}<div class="meta">Zoom in for the collision diagram.</div></div>`;
 }
 const L_=window.L;
 const hv=location.hash.slice(1).split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
@@ -493,10 +495,10 @@ const numbers=(g,ks,rad)=>{g.clearLayers();const seen=[];
 const rkNums=L_.layerGroup().addTo(rkLayer),numR=new Map(); // numR: the radius of each listed corner's circle
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
 const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map(RANKED.map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
-// The cyclist crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
+// The bike crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
 const crashesAt=key=>DATA.filter(r=>{const w=where(r);return at(w[0],w[1])===key;});
 // A model corner's pop-up leads to its recorded crashes. A corner with none on this map says so, and offers no way to an empty map.
-const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},${lo}">See this corner's crashes</a>`:`<br><span style="color:#5d646c">No cyclist crash at this corner is on this map.</span>`;
+const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},${lo}">See this corner's crashes</a>`:`<br><span style="color:#5d646c">No bike crash at this corner is on this map.</span>`;
 const riskPop=(n,e,k,la,lo)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}${see(la,lo)}`;
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
 const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
@@ -511,7 +513,7 @@ const unLayer=L_.layerGroup(),UMAX=UNUSUAL.c.reduce((m,k)=>Math.max(m,k.x),0),UC
 const ur=x=>Math.max(4,16*Math.sqrt(Math.max(0,x)/(UMAX||1)));
 // What the corner's crashes on this map have in common: the conflict that the most share (the other party and its movement, or no other party), if two or more do.
 // What a corner's crashes on this map share: worked out when the page is made (movement.shared), so that the city's page on the site says the same.
-const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} cyclist crashes on this map: ${k.p[2]}.`:"";
+const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} bike crashes on this map: ${k.p[2]}.`:"";
 const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}${see(k.lat,k.lon)}`;};
 // Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{radius:ur(k.x),color:"#222",weight:1,fillColor:UCOL[+k.v],fillOpacity:.8}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
@@ -541,7 +543,7 @@ function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of})
 // Nothing ("") where it has no pop-up: among the collision diagrams, which show its crashes themselves; out of the window; and while
 // a year is at fault, when the header gives the reason that no crash is shown. A pop-up opens with these words, however it is opened,
 // keeps to them at each drawing and closes when there are none (see draw): so a page opened at its address says the same.
-const noneHere=n=>`<b>${esc(n)}</b><br>No cyclist crash here matches the filters.`;
+const noneHere=n=>`<b>${esc(n)}</b><br>No bike crash here matches the filters.`;
 const siteAt=k=>SITES.find(s=>at(s.lat,s.lon)===k);
 const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
   const s=siteAt(k),rs=s?DATA.filter(keep).filter(r=>r.si===s.i):[];if(rs.length)return sitePopup(s,rs);
@@ -679,7 +681,7 @@ const UNFILTERED=" · the crash filters do not apply to this view";
 // The header's height changes with what it holds, and the map's with it. Leaflet learns its new size only when told;
 // the "moved" it may send on being told must not start a second drawing inside the one in hand (see draw).
 let sizing=false;
-const VIEWS={crashes:"Cyclist crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"Corners with unusually many bike crashes, "},titled=()=>VIEWS[shown()]+CITY;
+const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"Corners with unusually many bike crashes, "},titled=()=>VIEWS[shown()]+CITY;
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
@@ -689,7 +691,7 @@ function head(n,lv){
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed${UNFILTERED}`
     :odd()?`${UNUSUAL.c.length} corner${UNUSUAL.c.length===1?"":"s"} with unusually many crashes${UNFILTERED}`
-    :bad||`${n} cyclist crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
+    :bad||`${n} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
 // The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view
 // (view=risk or view=unusual), each filter that is not as the page opens with it, under its field's name (who, area, y0, y1, mv,
@@ -949,7 +951,7 @@ $("linkf").addEventListener("keydown",e=>{if(e.key==="Escape")$("link").focus();
 $("linkf").addEventListener("blur",()=>{$("linkf").hidden=true;tell("");});
 
 // Find a street or intersection, among what the map already holds: the names along its built-in streets (LABELS: every named street
-// it draws, with a crash or not, as the points its name is written at), the intersections with a cyclist crash (SITES) and the
+// it draws, with a crash or not, as the points its name is written at), the intersections with a bike crash (SITES) and the
 // model's corners (CIRCLES, RANKED, UNUSUAL). An intersection with neither a crash nor a circle is not among them; its streets are.
 // Names are compared without case, accents or punctuation, and with the common endings in one form (Street as St, Avenue as Ave).
 const SHORT={street:"st",avenue:"ave",av:"ave",road:"rd",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",place:"pl",highway:"hwy",parkway:"pkwy",expressway:"expy",terrace:"ter",circle:"cir",north:"n",south:"s",east:"e",west:"w",saint:"st",mount:"mt"};

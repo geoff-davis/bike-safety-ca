@@ -170,7 +170,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         " /plainville/plainville-risky-intersections.pdf 301\n"
     )
     city = (out / "exampleton" / "index.html").read_text()
-    assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
+    assert "<b>13</b> bike injury crashes recorded by police in 2020–2021" in city
     assert "3 involving a cyclist 18 or under" in city
     # Corners in the ranking's order, numbered as the city's own ranks.
     assert city.index("Oak Avenue / Main Street") < city.index("Elm Street / Main Street")
@@ -245,7 +245,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     ) in home
     assert (
         '<a class="badge" href="exampleton/crash-map.html" title="Every police-recorded'
-        ' cyclist crash in Exampleton, 2020–2021, on a map you can filter">'
+        ' bike crash in Exampleton, 2020–2021, on a map you can filter">'
     ) in home
     assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
     # Hospital figures on their own lines, county and state titled alike; code linked.
@@ -491,8 +491,7 @@ def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
 
     # What each picture says on hover; the crash map's names its own city.
     hints = {
-        "crashes": "Every police-recorded cyclist crash in {name}, 2020–2021, on a map"
-        " you can filter",
+        "crashes": "Every police-recorded bike crash in {name}, 2020–2021, on a map you can filter",
         "routes": "Likely walking and cycling routes to schools and other places, and where"
         " they meet traffic",
     }
@@ -611,7 +610,7 @@ def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None
     few, many = county(site.MANY_CITIES), county(site.MANY_CITIES + 1)
     # Up to six: one city to a line, links in words, the crash count under them.
     assert "<ul class='cities'>" in few and "class='cities many'" not in few
-    assert "cyclist crashes recorded" in few and 'class="sub key"' not in few
+    assert "bike crashes recorded" in few and 'class="sub key"' not in few
     hint = "The corners where the crash model expects the most bike crashes"
     assert (
         f'href="city-0/index.html#model" title="{hint}">{site._icon("model", 13)}'
@@ -620,7 +619,7 @@ def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None
     assert 'width="72" height="54"' in few
     # More: columns, each link its picture alone with its name for a screen reader and
     # on hover, no crash counts, smaller pictures, and one key to the pictures.
-    assert "<ul class='cities many'>" in many and "cyclist crashes recorded" not in many
+    assert "<ul class='cities many'>" in many and "bike crashes recorded" not in many
     assert (
         f'<a class="badge only" href="city-0/index.html#model" title="Risky intersections: {hint}"'
         f' aria-label="risky intersections">{site._icon("model", 13)}</a>'
@@ -1122,7 +1121,7 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
             site.build(site.load(config, tmp_path), out, thumbnails=False)
         return str(stopped.value)
 
-    # The made-up summary counts 13 cyclist crashes in Exampleton (3 + 9 + 1).
+    # The made-up summary counts 13 bike crashes in Exampleton (3 + 9 + 1).
     assert site.glance(site.load(config, tmp_path).cities[0]).cyclist == 13
     # The same count, or a few more or fewer (crashes at the outline's edge): built.
     for close in (13, 16, 5, 23):
@@ -1131,11 +1130,11 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
     # Another area's crashes: none of them in the city, or far too many.
     crash_map(0, outside=40)
     assert (
-        "exampleton/crash-map.html holds 0 cyclist crashes in Exampleton but the city's"
+        "exampleton/crash-map.html holds 0 bike crashes in Exampleton but the city's"
         " summary counts 13: was the map built from the city's own tables" in problem()
     )
     crash_map(24)
-    assert "holds 24 cyclist crashes in Exampleton but the city's summary counts 13" in problem()
+    assert "holds 24 bike crashes in Exampleton but the city's summary counts 13" in problem()
     # For a larger city the allowance is a twentieth of the summary's count.
     summary = tmp_path / "out" / "exampleton" / "summary" / "exampleton_crashes_by_year.csv"
     table = pd.read_csv(summary)
@@ -1145,9 +1144,7 @@ def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
         crash_map(close)
         site.build(site.load(config, tmp_path), out, thumbnails=False)
     crash_map(949)
-    assert (
-        "holds 949 cyclist crashes in Exampleton but the city's summary counts 1,000" in problem()
-    )
+    assert "holds 949 bike crashes in Exampleton but the city's summary counts 1,000" in problem()
     # A page with no table of crashes to read, or no summary to compare with: not judged.
     assert site.map_count("<html><body>map</body></html>") is None
     assert site.map_count("<script>const DATA={broken</script>") is None
@@ -1356,7 +1353,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        " Very unlikely to be chance alone. On the crash map, 2 of its 3 cyclist crashes share a"
+        " Very unlikely to be chance alone. On the crash map, 2 of its 3 bike crashes share a"
         f" pattern: {hook}. Also among the risky intersections above.</li>"
     )
     assert said in with_corner(elm | {"p": [2, 3, hook]})
@@ -2354,3 +2351,33 @@ def test_a_name_in_another_script_is_found_and_breaks_nothing() -> None:
     assert both["say"] == "2 matches." and len(both["found"]) == 2
     one = _search_run(index, steps % "'北門'")
     assert one["found"] == ["e/crash-map.html?find=%E5%8C%97%E9%96%80"]
+
+
+def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton" / "summary"
+    pd.DataFrame(
+        {
+            "reporting_agency": ["0042"],
+            "share": [0.7],
+            "from_year": [2021],
+            "before": [120.0],
+            "after": [9.0],
+        }
+    ).to_csv(folder / "exampleton_reporting.csv", index=False)
+    # A table with no falls says nothing.
+    pd.DataFrame(columns=["reporting_agency", "from_year", "before", "after"]).to_csv(
+        tmp_path / "out" / "plainville" / "summary" / "plainville_reporting.csv", index=False
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    warning = (
+        '<p class="warn">⚠ Fewer police reports. Injury crash reports in Exampleton from'
+        " police agency 0042 (which filed 70% of the city&#x27;s reports over all the years"
+        " recorded) fell from about 120 a year to about 9 from 2021."
+    )
+    assert warning in city
+    # In the crash map's section, after its count.
+    assert city.index('<h2 id="crashes">') < city.index(warning) < city.index('<h2 id="model">')
+    assert 'class="warn"' not in (out / "plainville" / "index.html").read_text()

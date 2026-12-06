@@ -6,7 +6,7 @@ report, or file under another agency's code, and California's move from
 SWITRS to CCRS is a time when this is likely.  Run this before trusting any
 comparison across years or across cities.
 
-For each reporting agency and year it counts injury crashes, cyclist injury
+For each reporting agency and year it counts injury crashes, bike injury
 crashes, and the share of injury crashes found only in CCRS (not in the TIMS
 export).  A year is flagged when the agency's count is far below or far above
 its own typical year, and the other agencies did not move the same way (the
@@ -71,7 +71,7 @@ COLUMNS = [
 ]
 MEASURES = {
     "injury_crashes": ("Injury crashes reported per year", 20.0),
-    "cyclist_injury_crashes": ("Cyclist injury crashes reported per year", 8.0),
+    "cyclist_injury_crashes": ("Bike injury crashes reported per year", 8.0),
 }
 CCRS_ONLY = "ccrs_only_share"
 FORMAT, SEVERITY = "reports_by_format", "injury_crashes_by_severity"
@@ -128,9 +128,19 @@ CHANGED, STEADY, NOT_ASSESSABLE = "flagged", "not flagged", "not assessable"
 LINE, FLAG, INK, MUTED, GRID = "#2f6fb5", "#b3261e", "#1f2328", "#6b7280", "#e5e7eb"
 
 
-def load(folder: Path, crs: str, first_year: int) -> pd.DataFrame:
-    """Injury crashes, possible duplicate reports removed, located or not."""
-    crashes = pd.read_parquet(folder / f"crashes_merged_{crs_tag(crs)}.parquet", columns=COLUMNS)
+def load(
+    folder: Path,
+    crs: str,
+    first_year: int,
+    unknown: bool = False,
+    columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """Injury crashes, possible duplicate reports removed, located or not.
+
+    Reports with no agency are left out unless ``unknown``: ``city_drops`` counts them
+    in a city's total."""
+    path = folder / f"crashes_merged_{crs_tag(crs)}.parquet"
+    crashes = pd.read_parquet(path, columns=columns or COLUMNS)
     kept = crashes[
         crashes.possible_duplicate_of.isna()
         & crashes.injury_crash.astype(bool)
@@ -138,7 +148,7 @@ def load(folder: Path, crs: str, first_year: int) -> pd.DataFrame:
     ].copy()
     kept["year"] = kept.year.astype(int)
     kept["reporting_agency"] = kept.reporting_agency.astype("string").fillna("").str.strip()
-    return kept[kept.reporting_agency.ne("")]
+    return kept if unknown else kept[kept.reporting_agency.ne("")]
 
 
 def agency_names(crashes: pd.DataFrame) -> pd.Series:
@@ -396,6 +406,66 @@ def level_steps(crashes: pd.DataFrame) -> pd.DataFrame:
                     row["kind"] = REGRADED
             rows.append(row)
     return pd.DataFrame(rows, columns=columns)
+
+
+# A department's lasting fall is told on the city's pages when it files at least this
+# share of the city's injury crashes (Geoff's choice, 2026-12-06).
+DROP_SHARE = 0.2
+# What ``city_drops`` reads: no severity, which older merged tables may lack.
+DROP_FIELDS = [
+    "year", "collision_date", "reporting_agency", "CITY", "possible_duplicate_of", "injury_crash",
+]  # fmt: skip
+DROP_COLUMNS = ["reporting_agency", "share", "from_year", "before", "after"]
+
+
+def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> pd.DataFrame:
+    """Lasting falls in the injury crash reports a department files in a city.
+
+    ``crashes`` is ``load``'s table for the area, reports with no agency kept
+    (``unknown``): they count in the city's total, though no department is named for
+    them.  A department counts when it files at least ``share`` of the injury crashes
+    naming ``city``.  Its yearly reports in the city are taken over every finished year
+    of the area's records, so a stop to nothing is seen, and a fall is a ``level_step``
+    down.  Only reports in the city are counted: a department's fall elsewhere is not
+    the city's.
+    """
+    named = crashes.CITY.astype("string").str.upper().eq(city.upper()).fillna(False)
+    mine = crashes[named]
+    years = all_years(crashes)
+    if years and last_year_ends(crashes) is not None:
+        years = years[:-1]
+    if mine.empty or not years:
+        return pd.DataFrame(columns=DROP_COLUMNS)
+    known = mine[mine.reporting_agency.astype("string").fillna("").ne("")]
+    shares = known.reporting_agency.value_counts() / len(mine)
+    rows = []
+    for agency in shares.index[shares.ge(share)]:
+        counts = known.year[known.reporting_agency.eq(agency)].value_counts()
+        step = level_step(counts.reindex(years, fill_value=0))
+        if step is not None and step[2] < step[1]:
+            rows.append([agency, round(float(shares[agency]), 3), *step])
+    return pd.DataFrame(rows, columns=DROP_COLUMNS)
+
+
+def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
+    """The warning for each fall ``city_drops`` found, in plain words.
+
+    It says what fell, and where; that crashes went unreported is a possibility, since a
+    real fall in crashes would look the same.  The department is named by its code:
+    where a crash happened does not say who reported it.
+    """
+    notes = []
+    for row in drops.to_dict("records"):
+        before, after = float(row["before"]), float(row["after"])
+        notes.append(
+            f"Fewer police reports. Injury crash reports in {city} from police agency "
+            f"{row['reporting_agency']} (which filed {float(row['share']):.0%} of the city's "
+            f"reports over all the years recorded) fell from about {before:,.0f} a year to "
+            f"about {after:,.0f} from {int(row['from_year'])}. That may be fewer crashes, or "
+            "a change in police reporting that makes later years look safer than they were: "
+            "compare them with earlier years with care."
+        )
+    return notes
 
 
 def last_year_ends(crashes: pd.DataFrame) -> str | None:
