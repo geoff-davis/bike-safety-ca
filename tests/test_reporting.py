@@ -155,12 +155,12 @@ def test_certain_changes_get_a_solid_ring_and_possible_ones_a_dotted_one() -> No
 def test_cyclist_years_are_judged_over_the_whole_records_span_and_to_their_last_date() -> None:
     crashes = _crashes()
     last = crashes.year.eq(YEARS[-1])
-    # No cyclist crash at all in the last year, for any agency: the year is still judged.
+    # No bike crash at all in the last year, for any agency: the year is still judged.
     none = reporting.diagnose(crashes[~(crashes.bike_involved & last)])[
         "cyclist_injury_crashes_flags"
     ]
     assert ("A", YEARS[-1], "fall") in set(zip(none.reporting_agency, none.year, none.change))
-    # One cyclist crash for A, in January, in records that run to September:
+    # One bike crash for A, in January, in records that run to September:
     # judged against the months the records cover, not against the first weeks of January.
     early = crashes[~(crashes.bike_involved & last)]
     one = crashes[crashes.bike_involved & last & crashes.reporting_agency.eq("A")].head(1)
@@ -350,7 +350,7 @@ def test_an_unfamiliar_case_number_is_not_called_the_earlier_format() -> None:
 def test_cyclist_reports_falling_to_none_in_the_last_years_are_flagged() -> None:
     crashes = _crashes()
     last_two = crashes.year.ge(YEARS[-2])
-    # Agency A goes on reporting, but no cyclist crash after the last two years begin.
+    # Agency A goes on reporting, but no bike crash after the last two years begin.
     crashes = crashes[~(crashes.reporting_agency.eq("A") & crashes.bike_involved & last_two)]
     bikes = reporting.diagnose(crashes)["cyclist_injury_crashes_flags"]
     flagged = set(zip(bikes.reporting_agency, bikes.year, strict=True))

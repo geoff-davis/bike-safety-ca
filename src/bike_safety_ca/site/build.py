@@ -324,7 +324,7 @@ def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
 
 
 def glance(city: City) -> Glance:
-    """Police-recorded cyclist crashes in the city, from its ``summary`` table."""
+    """Police-recorded bike crashes in the city, from its ``summary`` table."""
     table = city.folder / "summary" / f"{city.summary}_crashes_by_year.csv"
     if not table.exists():
         return Glance()
@@ -377,7 +377,7 @@ MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
 def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
     """What the crashes at each corner with unusually many crashes share, as the city's
     crash map holds it: by the corner's number in the list and its streets, how many of
-    its cyclist crashes on the map share a conflict, how many it has there, and the conflict.
+    its bike crashes on the map share a conflict, how many it has there, and the conflict.
 
     Nothing for a map made before it held this, a page that cannot be read, or a corner
     whose crashes share nothing.  The number and the streets together are the key, so a
@@ -549,7 +549,7 @@ def _unusual(city: City) -> str:
         if (number, streets) not in common:
             return ""
         count, of, name = common[(number, streets)]
-        return f" On the crash map, {count} of its {of} cyclist crashes share a pattern: {name}."
+        return f" On the crash map, {count} of its {of} bike crashes share a pattern: {name}."
 
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
@@ -700,7 +700,7 @@ def _hint(section: str, city: City) -> str:
     hints = {
         "hospital": "Emergency visits and admissions for bicycle injuries, by where the"
         " patient lives",
-        "crashes": f"Every police-recorded cyclist crash in {city.name}{years}, on a map"
+        "crashes": f"Every police-recorded bike crash in {city.name}{years}, on a map"
         " you can filter",
         "model": "The corners where the crash model expects the most bike crashes",
         "routes": "Likely walking and cycling routes to schools and other places, and where"
@@ -827,7 +827,7 @@ def city_page(
     on_map: int | None = None,
     at_edge: int | None = None,
 ) -> str:
-    """A city's page. ``on_map`` is the number of the city's cyclist crashes its crash
+    """A city's page. ``on_map`` is the number of the city's bike crashes its crash
     map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
     when they are known (``map_count``, ``map_at_edge``)."""
     county = site.counties[city.county]
@@ -874,7 +874,7 @@ def city_page(
     )
     downloads = pdfs(city)
     count = (
-        f"<p><b>{look.cyclist:,}</b> cyclist injury crashes recorded by police in {period}"
+        f"<p><b>{look.cyclist:,}</b> bike injury crashes recorded by police in {period}"
         + (f", {look.child:,} involving a cyclist {e(look.child_label)}" if look.child else "")
         + "."
         + _on_map(city, look, on_map, at_edge)
@@ -1179,7 +1179,7 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
                 badges.append(("walking and cycling routes", "routes"))
             look = glance(city)
             line = (
-                f"{look.cyclist:,} cyclist crashes recorded, {look.years[0]}–{look.years[1]}"
+                f"{look.cyclist:,} bike crashes recorded, {look.years[0]}–{look.years[1]}"
                 if look.years
                 else ""
             )
@@ -2325,7 +2325,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 LINK = re.compile(r"""(?:href|src)\s*=\s*(["'])([^"'#?]*)[^"']*\1""")
 # Where a crash map page keeps its table of crashes (report/movement_map.html).
 MAP_DATA = re.compile(r"\b(?:const|let|var)\s+DATA\s*=\s*")
-# How far a crash map's count of its city's cyclist crashes may be from the city's
+# How far a crash map's count of its city's bike crashes may be from the city's
 # summary before the build stops: this many crashes, or this share of the summary's
 # count if that is more. The map also holds the few crashes recorded just outside the
 # city's outline at an intersection inside it, which the summary leaves out.
@@ -2348,7 +2348,7 @@ def _map_rows(text: str) -> list[dict[str, Any]] | None:
 
 
 def map_count(text: str) -> int | None:
-    """The cyclist crashes a crash map page marks as in its city; None when its table
+    """The bike crashes a crash map page marks as in its city; None when its table
     of crashes cannot be read."""
     rows = _map_rows(text)
     return None if rows is None else sum(1 for row in rows if row.get("la"))
@@ -2379,7 +2379,7 @@ def map_matches(city: City, text: str) -> str | None:
     ):
         return None
     return (
-        f"{city.id}/crash-map.html holds {count:,} cyclist crashes in {city.name} but the"
+        f"{city.id}/crash-map.html holds {count:,} bike crashes in {city.name} but the"
         f" city's summary counts {look.cyclist:,}: was the map built from the city's own"
         " tables (report map --processed ... --crashes ...)?"
     )

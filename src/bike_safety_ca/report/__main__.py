@@ -143,7 +143,7 @@ def main() -> None:
         ways = gpd.read_parquet(street_table.path(args.processed / "network", config.crs))
         limit = chosen["city_limit"]
         centre = read_shapes(limit).geometry if limit is not None else None
-        # A cyclist crash recorded just outside the outline is drawn when the
+        # A bike crash recorded just outside the outline is drawn when the
         # ranking counts it: at an intersection inside (``assign_in_area``).
         sites, names = junctions.build_junctions(ways, outline)
         at_edge = junctions.assign_in_area(

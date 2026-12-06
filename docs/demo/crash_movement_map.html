@@ -735,7 +735,7 @@ body.printing .leaflet-control-attribution{display:none}
 }
 </style></head><body>
 <div class="warn">Synthetic data. Every crash here is made up and placed on real streets; none is a real crash.</div>
-<div id="ptitle"><h1>Cyclist crashes, Claremont</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). crashes: made up by bike_safety_ca.demo, not real records.</div></div>
+<div id="ptitle"><h1>Bike crashes, Claremont</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). crashes: made up by bike_safety_ca.demo, not real records.</div></div>
 <header>
 <h1>Crash movement map</h1>
 <label>Cyclists <select id="who"><option value="all">all ages</option><option value="child">18 or under</option><option value="adult">adult</option></select></label>
@@ -1007,7 +1007,7 @@ function side(r){ // the one wrong-side category a crash is counted in (movement
 function counted(rs,key){const n={};for(const r of rs){const k=key(r);if(k)n[k]=(n[k]||0)+1;}return Object.entries(n).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));} // most first; ties by name, not record order
 function sitePopup(s,rs){
   const ys=rs.map(r=>r.y),sev=counted(rs,r=>r.sv&&SEV[r.sv]),pats=counted(rs,r=>r.pk).slice(0,3),nd=rs.filter(dark).length;
-  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} cyclist crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k)}</td></tr>`).join("")}</table>`:""}<div class="meta">Zoom in for the collision diagram.</div></div>`;
+  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k)}</td></tr>`).join("")}</table>`:""}<div class="meta">Zoom in for the collision diagram.</div></div>`;
 }
 const L_=window.L;
 const hv=location.hash.slice(1).split(",").map(Number),map=L_.map("map").setView(hv.length===3&&hv.every(isFinite)?[hv[0],hv[1]]:[34.1259,-117.7153],hv.length===3&&hv.every(isFinite)?hv[2]:14);
@@ -1095,7 +1095,7 @@ function draw(){
       L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:5,color:"#555",weight:1,fillColor:"#fff",fillOpacity:.9,interactive:false}).addTo(layer);
     for(const r of rows)L_.marker(where(r),{icon:diagram(r),keyboard:false,opacity:faded(r)?.2:1}).bindPopup(()=>popup(r),{maxWidth:380}).addTo(layer);
   }
-  $("count").textContent=`${all.length} cyclist crash${all.length===1?"":"es"} match${all.length===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
+  $("count").textContent=`${all.length} bike crash${all.length===1?"":"es"} match${all.length===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   panel(lv,seen,all);
 }
 function panel(lv,rows,all=rows){

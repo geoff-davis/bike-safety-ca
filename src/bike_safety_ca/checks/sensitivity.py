@@ -214,7 +214,7 @@ def severity_windows(
     Only the windows scored are kept (see ``by_severity``).  Columns: ``trained``
     and ``target`` (``EVERY`` or ``VISIBLE``), ``window`` (its position in
     ``windows``), ``fitted`` (the ranking came from the model, not the blend),
-    ``training`` and ``later`` (cyclist crashes), ``score``.  None when the
+    ``training`` and ``later`` (bike crashes), ``score``.  None when the
     crash table has no severity column.
     """
     if "COLLISION_SEVERITY" not in hits:
@@ -264,9 +264,9 @@ def by_severity(
 
     The ranking is built twice per window: from all injury crashes, and from
     crashes with a visible injury or worse (bike and car crashes alike).
-    Each is scored on later cyclist crashes of both kinds.  One row per
+    Each is scored on later bike crashes of both kinds.  One row per
     ranking, with its mean rank score on each kind over the windows scored,
-    the number of those windows, and the cyclist crashes trained on and
+    the number of those windows, and the bike crashes trained on and
     scored, summed over them.  A window is scored when it has enough later
     crashes of both kinds and all four scores exist.
 

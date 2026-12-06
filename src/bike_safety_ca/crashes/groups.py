@@ -1,8 +1,8 @@
 """Sort injury crashes into the groups the ranking uses.
 
-A crash is a child cyclist crash if any cyclist in it is at or under the
-child age, an adult cyclist crash if a cyclist is older than that, and a
-cyclist crash of unrecorded age if it involved a bicycle but no cyclist's age
+A crash is a child bike crash if any cyclist in it is at or under the
+child age, an adult bike crash if a cyclist is older than that, and a
+bike crash of unrecorded age if it involved a bicycle but no cyclist's age
 is known.  All three count toward "all cyclists"; only the first counts as a
 child crash, so child figures cover known ages only.  A crash with no cyclist
 or pedestrian is motor-vehicle-only.  Everything else (pedestrian crashes) is

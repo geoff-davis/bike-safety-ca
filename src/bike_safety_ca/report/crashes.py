@@ -1,4 +1,4 @@
-"""The cyclist crashes the summaries and the map are drawn from."""
+"""The bike crashes the summaries and the map are drawn from."""
 
 from __future__ import annotations
 
