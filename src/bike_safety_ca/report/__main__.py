@@ -15,6 +15,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
+from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import age_label
 from bike_safety_ca import config as settings
@@ -69,6 +70,11 @@ def print_framings(
             )
     urls = [(framing.name, framing_url(framing, page)) for framing in framings]
     return [printer.print_url(url, out / f"{name}.pdf", wait_ms=15000) for name, url in urls]
+
+
+def _same_shape(a: BaseGeometry, b: BaseGeometry) -> bool:
+    """Whether two outlines cover the same ground, allowing for how each was stored."""
+    return bool(a.symmetric_difference(b).area <= 1e-6 * max(a.area, b.area))
 
 
 def main() -> None:
@@ -148,6 +154,12 @@ def main() -> None:
         # whose summary counts only the crashes inside.
         shown = nearby[inside | nearby.merged_id.isin(at_edge)].assign(at_edge=~inside)
         view, view_label = None, "whole area"
+        # Where the outline is the city limit, the whole area adds only the crashes on its
+        # line (at_edge): say so.  An outline that takes in more (a custom area) keeps its name.
+        if limit is not None and _same_shape(
+            read_shapes(limit).to_crs(config.crs).union_all(), outline
+        ):
+            view_label = f"{config.city}, with corners on the city line"
         if config.map_margin_m is not None:
             if limit is None:
                 parser.error("map_margin_m in the config needs a city limit to measure from")

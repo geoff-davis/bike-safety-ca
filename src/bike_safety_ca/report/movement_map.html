@@ -127,7 +127,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span class="f"><label>To year <input type="number" id="y1"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
 <span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 <span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
-<span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">riding, coded for the cyclist</option><option value="inf">riding, suggested by movements only</option><option value="either">riding, coded or suggested</option><option value="unclear">cited, party unclear</option></select></span>
+<span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option><option value="unclear">cited, but not against the cyclist</option></select></span>
 <span class="f"><label><input type="checkbox" id="dk"> after dark only</label><button type="button" class="def" data-term="dark" aria-label="What after dark means">?</button></span>
 <button id="reset" type="button">Reset filters</button>
 </span>
@@ -362,7 +362,7 @@ const TIPS={
  years:"The latest year is partial: it may not be over, and reports keep arriving for months after a crash, so its counts will grow.",
  commute:"Weekdays outside the summer break, with the crash in the hours starting 7 or 8 am or 2, 3 or 4 pm (7:00 to 8:59 am, 2:00 to 4:59 pm). A rough flag: other school holidays are not known.",
  other:"The other vehicle or person on the crash report, and what it was doing just before the crash.",
- wrong:"Wrong-side riding is riding against the flow of traffic. Coded: the report has the cyclist travelling the wrong way, or at fault with the cause wrong side of road. Suggested by movements: the reported directions and movements meet only if the cyclist was on the wrong side, which the report does not say. Cited, party unclear: the cause is wrong side of road, but the cyclist is not the party recorded at fault.",
+ wrong:"Wrong-side riding is riding against the flow of traffic. The report says the cyclist: the report has the cyclist travelling the wrong way, or at fault with the cause wrong side of road. The directions suggest the cyclist: the reported directions and movements meet only if the cyclist was on the wrong side, which the report does not say. Cited, but not against the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault.",
  dark:"Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn are not counted.",
  fault:"The party the reporting officer judged most at fault: the officer's view at the scene, not a court finding.",
  cause:"The primary collision factor: the officer's judgement of the main cause, as a category of California Vehicle Code violation.",
@@ -420,10 +420,10 @@ let saved=null;
 // recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
 // The page has one such corner at most, as its address has: a corner's pop-up opening puts the corner come to out of mind, and the header's
 // words about it go (see head); so does that corner leaving the window (see draw). inWin: the corner is in the window.
-let sel="",spot="";
+let sel="",spot="",pick=""; // pick: the key (k) of the crash whose pop-up is open
 const inWin=k=>map.getBounds().contains(k.split(",").map(Number));
-map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");if(sel&&spot){spot="";draw();}address();});
-map.on("popupclose",()=>{sel="";address();});
+map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&o&&SITE[o.i]!==o&&o.k||"";if(sel&&spot){spot="";draw();}address();});
+map.on("popupclose",()=>{sel="";pick="";address();});
 // The map put exactly where it is told. Left to itself Leaflet rounds the zoom to a whole step (a framing's quarter step is lost) and may stop a pixel short of the centre.
 const place=(c,z)=>{const snap=map.options.zoomSnap;map.options.zoomSnap=0;map.setView(c,z,{reset:true});map.options.zoomSnap=snap;};
 // Every pop-up, however it is bound or opened, is laid out no wider or taller than fits inside the map as it then is: a narrow
@@ -451,10 +451,11 @@ const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
 const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
 const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M:[5,"#fde9a8"]},cv=L_.svg({padding:.4});
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
-const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).addTo(map);
+const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 // On a narrow map the credits ran to five lines, over the scale bar: there the map carries one short line, which leads to the whole credits under the lists.
 map.attributionControl.addAttribution('<span class="cw">Streets &copy; OpenStreetMap contributors | /*CREDIT*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
+(ASK.get("bg")==="osm"?osm:builtin).addTo(map); // the background the address names (bg=osm), else the built-in streets
 const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760}).addTo(map); // on a narrow map, a button that opens the choice
 L_.control.scale({position:"bottomleft"}).addTo(map);
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
@@ -462,7 +463,7 @@ function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)
   labs.clearLayers();if(z<16||!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
   for(const [nm,la,lo,ang,k] of LABELS){if(!b.contains([la,lo])||(z<17&&(k==="S"||k==="L")))continue;if(z<18&&k==="S")continue;
     L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(nm)}</span>`})}).addTo(labs);}}
-map.on("zoomend moveend",base);map.on("baselayerchange",base);base();
+map.on("zoomend moveend",base);map.on("baselayerchange",()=>{base();address();});base();
 map.createPane("crashes").style.zIndex=450;
 const dots=L_.svg({pane:"crashes",padding:.3}),layer=L_.layerGroup().addTo(map);
 // The model's top-ranked corners, a layer the reader switches on.
@@ -695,8 +696,8 @@ function head(n,lv){
 // ws; com=1 and dk=1 for the two boxes), the picked pattern (pattern=) and one corner at most (corner=lat,lon: see sel), which is in
 // the window. In a view of the model's corners it is the corner whose pop-up is open. Among the recorded crashes it is the place the
 // reader came to see, with no pop-up, unless open=1 follows it: then it is the corner whose pop-up is open, and no place come to is
-// kept. So open=1 is written only among the recorded crashes and only while that pop-up is open; one crash's pop-up is not in the
-// address. After the "#", where the map is (#lat,lon,zoom). What is as the page
+// kept. So open=1 is written only among the recorded crashes and only while that pop-up is open. One crash's open pop-up is
+// crash= with that crash's key (k), among the recorded crashes only; bg=osm is the OpenStreetMap background. After the "#", where the map is (#lat,lon,zoom). What is as the page
 // opens with it is left out, and so is a year the page would not take back (see yearFault): a plain view has a plain address. The address is replaced, never added
 // to, so Back still leaves the page. It is written after each drawing, and never while the page is laid out for printing (saved).
 const wholeYear=v=>/^\d+$/.test(v)&&inYears(+v),spotted=()=>spot&&shown()==="crashes"&&inWin(spot)?spot:"";
@@ -705,11 +706,14 @@ const wholeYear=v=>/^\d+$/.test(v)&&inYears(+v),spotted=()=>spot&&shown()==="cra
 const unspot=()=>{if(!saved&&!spotted())spot="";};
 const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.push(["view",v]);
   for(const [i,was] of START){const now=asIs(i);if(now===was)continue;if(BOXES.includes(i))out.push([i,"1"]);else if(i[0]!=="y"||wholeYear(now))out.push([i,now]);}
-  if(hi)out.push(["pattern",hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}return out;};
+  if(hi)out.push(["pattern",hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}
+  if(pick&&v==="crashes")out.push(["crash",pick]);if(map.hasLayer(osm))out.push(["bg","osm"]);return out;};
 const address=()=>{if(saved)return;const c=map.getCenter(),s=state().map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%2C/g,",")).join("&");
   try{history.replaceState(null,"",location.pathname+(s?"?"+s:"")+"#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());}catch(e){}}; // a browser that will not (some, for a page on disk) leaves the address as it was
 // A mark with a pop-up. `of` is the crash or the corner it stands for: by it an open pop-up finds its mark again after a drawing (see draw).
 const mark=(m,of,html)=>{m.of=of;m.html=html;return m.bindPopup(html).addTo(layer);};
+// drawnAt in pixels from the window's corner, as the in-view count reads it (see draw): the address's crash uses it too.
+const drawnPx=r=>{const lv=level();return lv===2?map.latLngToContainerPoint(where(r)).add([r.ox,r.oy]):map.latLngToContainerPoint(lv===1?[r.lat,r.lon]:where(r));};
 function draw(){
   if(sizing)return; // the map, told its size by a drawing in hand: that drawing goes on, with the new size. Or the map being framed: it is drawn once the framing is done (see fitTo)
   unspot();
@@ -722,7 +726,7 @@ function draw(){
   layer.clearLayers();const size=map.getSize();
   if(lv===2)layout(all); // a long approach reaches far from its corner, so test where each crash is drawn
   // Where a crash is drawn at this zoom, in pixels from the window's corner: its intersection's circle or its own dot, then its dot, then its diagram.
-  const spot=r=>lv===2?map.latLngToContainerPoint(where(r)).add([r.ox,r.oy]):map.latLngToContainerPoint(lv===1?[r.lat,r.lon]:where(r));
+  const spot=drawnPx;
   const within=(r,mx,my)=>{const q=spot(r);return q.x>=-mx&&q.y>=-my&&q.x<=size.x+mx&&q.y<=size.y+my;};
   // In view is the visible window exactly, at every zoom: the panel and the printed tables count only these.
   // Drawing reaches a margin further, so a mark at the edge is whole; the margin is never counted.
@@ -805,13 +809,13 @@ function panel(lv,rows,all=rows){
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
 }
 map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
-function filters(){const end=` · background: ${map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"} · printed ${new Date().toLocaleDateString()}`;
-  if(shown()!=="crashes")return `zoom ${map.getZoom()}`+end; // the model's corners: no filter had a part in them
+function filters(){const when=`printed ${new Date().toLocaleDateString()}`;
+  if(shown()!=="crashes")return when; // the model's corners: no filter had a part in them
   const t=[`${$("y0").value}–${$("y1").value}`,$("who").selectedOptions[0].text==="all ages"?"cyclists of all ages":"cyclists "+$("who").selectedOptions[0].text,$("area").selectedOptions[0].text];
   if($("com").checked)t.push("school commute hours only");if($("dk").checked)t.push("after dark only");
   if($("mv").value)t.push("other party: "+$("mv").selectedOptions[0].text);if($("ws").value)t.push("wrong side: "+$("ws").selectedOptions[0].text);
   if(hi)t.push("pattern: "+hi);
-  return t.join(" · ")+` · ${LEVEL[level()]} view, zoom ${map.getZoom()}`+end;}
+  return [...t,when].join(" · ");}
 function toPrint(){if(saved)return;const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
   saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML;
   $("ptitleh").textContent=titled();
@@ -823,6 +827,8 @@ function fromPrint(){if(!saved)return;const [c,z,[x,y,list],row,of]=saved;inPrin
 $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print(),400);}); // time for the map to redraw at page size
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
 const lg=L_.control({position:"bottomright"});let legendLevel=-1;
+// What the recorded crashes leave out, said in the key itself: a link to the map skips the city page that says it.
+const MISSED="<div style='margin-bottom:4px;color:#5d646c'>Police reports miss most falls and many crashes with no car involved: a street with no dots is not shown to be safe.</div>";
 function legend(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
   if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
@@ -830,7 +836,7 @@ function legend(){const lv=shown()==="crashes"?level():shown();if(lv===legendLev
   const party=Object.entries(COL).map(([k,v])=>`<span><span class="sw" style="background:${css(v)}"></span>${k}</span>`);
   box.querySelector(".k1").innerHTML=lv===2?"Arrows: "+party.join(" "):""; // shown while the key is closed
   const child=where=>`<div>${a(`<circle r="5.5" fill="${sevc("4")}" stroke="${css("--child")}" stroke-width="2"/>`)}outlined dot: cyclist /*CHILD*/${where}</div>`;
-  d.innerHTML=tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
+  d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
     `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+child(" (small dots only)")+
     `<div style='color:#5d646c'>Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
@@ -915,8 +921,20 @@ head(DATA.filter(keep).length,level());
 lg.addTo(map);map.on("zoomend",legend);map.on("resize",keyRoom);legend();keyRoom();
 // A framing given in the address (#lat,lon,zoom) is kept, in every view. But a corner whose pop-up the address has open is not
 // left out of the window (a narrower window than the address was written in): the map is put on it, as close as the address says.
-if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
+// The address's crash (crash=: its key), if the recorded crashes are shown and the filters keep it: the map opens close on it,
+// unless the address gave a framing. Its pop-up is opened once the map is drawn; a framing given that does not draw the crash's
+// own mark (a narrower window than the address was written in, or a zoom that shows its corner's circle alone) gives way to one close on it.
+// (A mark is drawn a margin beyond the window: one there is not on the screen, and counts as no mark. Where the crash is on the screen is
+// where it is drawn (drawnPx): a collision diagram is set off from its corner, so the corner can be in the window and the crash not.)
+const PICK=shown()==="crashes"&&ASK.get("crash")&&DATA.find(r=>r.k&&r.k===ASK.get("crash")&&keep(r))||null,
+  pickMark=()=>{const q=PICK&&drawnPx(PICK),z=map.getSize();return q&&q.x>=0&&q.y>=0&&q.x<=z.x&&q.y<=z.y?layer.getLayers().find(m=>m.of===PICK):null;};
+if(PICK&&!HASHED)putAt([where(PICK),18]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
 draw();
+if(PICK&&!pickMark()){putAt([where(PICK),18]);draw();}
+// At a crowded corner a diagram can be drawn far from the corner, beyond a narrow window centred there: the map is then centred on
+// the crash as drawn (drawnAt, once the diagrams at this zoom are laid out).
+if(PICK&&!pickMark()){const q=drawnAt(PICK);putAt([[q.lat,q.lon],18]);draw();}
+if(PICK&&pickMark())pickMark().openPopup();
 
 // A box hung under a control of the header (the search's matches, the word on a copied link) is moved sideways, if need be, to stay on the screen.
 const onScreen=el=>{el.style.transform="";const r=el.getBoundingClientRect(),d=Math.max(8-r.left,Math.min(0,innerWidth-8-r.right));if(d)el.style.transform=`translateX(${d}px)`;};

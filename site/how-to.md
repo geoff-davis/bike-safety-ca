@@ -134,7 +134,7 @@ Each part has a methods page that explains how it is made and how far it has bee
 
 - **Print a map.** Every map has a "Print this view" button, which prints the map as you have set it.
 - **Use the ready-made prints.** A city's page ends with "Printable maps and lists (PDF, for meetings)": the crash map, the risky intersections as a map and as a list, and a map of each top corner.
-- **Send a link.** On the crash map, **Copy link to this view** copies an address that opens the map as you have it: the place, what it shows, the filters you have set and a corner's open pop-up. A route map with that button does the same. On a map without it, the address keeps the place and zoom only.
+- **Send a link.** On the crash map, **Copy link to this view** copies an address that opens the map as you have it: the place, what it shows, the filters you have set, the background, and an open pop-up, a corner's or one crash's with its collision diagram. A route map with that button does the same. On a map without it, the address keeps the place and zoom only.
 - **Say where the figures come from.** If you reuse a figure or a map, give its sources, which are on the [credits page](../credits/index.html).
 
 ## Questions and corrections

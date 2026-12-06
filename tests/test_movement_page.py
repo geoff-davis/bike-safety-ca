@@ -107,9 +107,9 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
     const pt=(x,y)=>({x,y,add:([dx,dy])=>pt(x+(dx||0),y+(dy||0))});
     return pt((lo-b.w)/(b.e-b.w)*z.x,(b.n-la)/(b.n-b.s)*z.y);},
   containerPointToLatLng(p){const b=this._b,z=this._size;return {lat:b.n-p.y/z.y*(b.n-b.s),lng:b.w+p.x/z.x*(b.e-b.w)};},
-  attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(){return true;},invalidateSize(){}};
+  attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
-globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>({}),divIcon:o=>o,
+globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
   layerGroup(){const g={_items:[],addTo(){return this;},getLayers(){return this._items;},
     clearLayers(){for(const x of this._items)if(x._pop&&x._pop.open){x._pop.open=false;T_.map.fire("popupclose",{popup:x._pop});}this._items=[];}};T_.groups.push(g);return g;},
   popup:o=>T_.pop("",o),Marker:function(){},
@@ -655,7 +655,10 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     bar = _unusual_page()["bar"]
     (shown, count, printed, sized), again = bar["crashes"]
     assert shown and count.startswith("5 cyclist crashes match the filters")
-    assert "cyclists of all ages" in printed and "city view, zoom" in printed
+    # The printed line gives the filters and the date; the zoom and the background, which
+    # meant nothing on paper, are no longer on it.
+    assert "cyclists of all ages" in printed and "printed " in printed
+    assert "zoom" not in printed and "background" not in printed
     # Back on the recorded crashes they return, and the line counts crashes again.
     assert again == [shown, count, printed, sized]
     # The header is shorter without the filters and the map taller.  The map is told to
@@ -671,8 +674,8 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
         [(shown, count, printed, sized)] = bar[view]
         assert not shown and count == line + note and sized == [shown, count]
         # A print of the view names no filter either: none had a part in it.
-        assert printed.startswith("zoom ") and "cyclists" not in printed
-        assert " · background: " in printed and " · printed " in printed
+        # (It gave the zoom and the background too, which meant nothing on paper.)
+        assert printed.startswith("printed ") and "cyclists" not in printed
 
 
 def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> None:
@@ -1815,6 +1818,80 @@ def test_the_address_says_what_the_page_shows() -> None:
     assert pattern == f"/map.html?pattern={HOOKED}" + plain.removeprefix("/map.html")
     # Replaced, never added to: Back still leaves the page.
     assert "replaceState" in TEMPLATE and "pushState" not in TEMPLATE
+
+
+KEYED = [{**r, "k": f"k{i}"} for i, r in enumerate(PLACE_ROWS)]
+
+
+def test_an_open_crash_and_the_background_are_named_in_the_address() -> None:
+    # A link sent with one crash's pop-up open (its collision diagram) opened on its corner
+    # with no pop-up, and one sent on the OpenStreetMap background opened on the built-in
+    # streets.  Each is now in the address: crash= with the crash's key, and bg=osm.
+    found = _places(
+        rows=KEYED,
+        then="const urls=out.urls=[];const say=()=>urls.push(T_.url.split('#')[0]);"
+        "layer.getLayers().find(m=>m.of===DATA[3]).openPopup();say();T_.map.closePopup();say();"
+        "T_.osm.on=true;T_.map.fire('baselayerchange');say();"
+        # A corner's pop-up is the corner's, not a crash's.
+        "layer.getLayers().find(m=>m.of===SITE[7]).openPopup();say();",
+    )
+    assert found["urls"] == [
+        "/map.html?crash=k3",
+        "/map.html",
+        "/map.html?bg=osm",
+        "/map.html?corner=34.05000,-118.05000&open=1&bg=osm",
+    ]
+
+
+def test_the_page_opens_on_the_crash_and_background_its_address_names() -> None:
+    found = _places("?crash=k3&bg=osm", rows=KEYED)
+    assert found["url"].startswith("/map.html?crash=k3&bg=osm#")
+    assert found["zoom"] == 18  # close enough for its collision diagram
+    assert found["pop"]  # the crash's pop-up is open
+    # A framing given that does not draw the crash's own mark (at zoom 14 a crash at a corner
+    # is only part of the corner's circle) gives way to one close on it, and the pop-up opens.
+    found = _places("?crash=k0", "#34.05000,-118.05000,14", rows=KEYED)
+    assert found["zoom"] == 18 and found["pop"] and "crash=k0" in found["url"]
+    # A framing given that does not hold the crash (a window narrower than the sharer's):
+    # a mark drawn in the margin beyond it is not on the screen, so the map goes to it.
+    # (Here the stand-in's window is the sharer's narrow one, and moves where the map is put.)
+    narrow = (
+        "T_.map._b={s:34.06,w:-118.04,n:34.08,e:-118.02};const sv=T_.map.setView;"
+        "T_.map.setView=function(c,z){const [la,lo]=Array.isArray(c)?c:[c.lat,c.lng];"
+        "this._b={s:la-.01,w:lo-.01,n:la+.01,e:lo+.01};return sv.call(this,c,z);};"
+    )
+    found = _node(
+        *_places_page("?crash=k3", "#34.07000,-118.03000,14", first=narrow, rows=KEYED),
+        f"{ROW}{READ}{FOUND}console.log(JSON.stringify(page_()));",
+    )
+    assert found["zoom"] == 18 and found["pop"] and "crash=k3" in found["url"]
+    # A collision diagram is drawn set off from its corner (k0's, east of it here).  With
+    # the window moved so that the corner is 5 px inside its east edge, the corner is on the
+    # screen and the crash is not: that is no mark on the screen, and the map would go to it.
+    seen = _node(
+        *_places_page("?crash=k0", rows=KEYED),
+        "const r=DATA[0],b=T_.map._b,w=b.e-b.w;"
+        "T_.map._b={s:b.s,n:b.n,e:-118.05+5*w/T_.map._size.x,w:-118.05+5*w/T_.map._size.x-w};"
+        "console.log(JSON.stringify({ox:r.ox,mark:!!layer.getLayers().find(m=>m.of===r),"
+        "corner:T_.map.getBounds().contains(where(r)),seen:!!pickMark()}));",
+    )
+    assert seen["ox"] > 5 and seen["mark"] and seen["corner"] and not seen["seen"]
+    # A window so narrow that, centred on the corner, the crash's diagram is beyond it: the
+    # map is centred on the crash as drawn, and its pop-up opens.
+    tiny = narrow + "T_.map._size={x:30,y:600};"
+    found = _node(
+        *_places_page("?crash=k0", first=tiny, rows=KEYED),
+        f"{ROW}{READ}{FOUND}console.log(JSON.stringify({{...page_(),cx:T_.map.getCenter().lng}}));",
+    )
+    assert found["zoom"] == 18 and found["pop"] and "crash=k0" in found["url"]
+    assert found["cx"] > -118.05  # east of the corner, where k0's diagram is drawn
+    # One away from a corner has its own dot at that zoom: the framing given is kept.
+    found = _places("?crash=k3", "#34.04000,-118.06000,14", rows=KEYED)
+    assert found["zoom"] == 14 and found["pop"] and "crash=k3" in found["url"]
+    # A key that no crash has, or a crash the address's filters leave out, opens nothing.
+    for asked in ("?crash=nope", "?crash=k3&y0=2024"):
+        found = _places(asked, rows=KEYED)
+        assert "crash=" not in found["url"] and found["pop"] == ""
 
 
 def test_the_page_opens_as_its_address_says() -> None:

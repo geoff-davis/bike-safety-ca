@@ -17,6 +17,7 @@ the cyclist's age band) and carries the TIMS and CCRS credits.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -495,7 +496,33 @@ def crash_rows(
             row["fit"] = diagram.fit(
                 entries, legs or row.get("w") or [], bool(row["ws"]), not (coded or unclear)
             )
+        row["k"] = crash_key(crash.merged_id)
         rows.append(row)
+    return _unique_keys(rows)
+
+
+def crash_key(merged_id: Any) -> str:
+    """A short key for one crash, for the page's address (``crash=``).
+
+    Made from the crash's merged id, so the same crash keeps its key when the
+    page is built again from newer records; a hash, so the address carries no
+    report number.  Twelve hex digits (48 bits): a key from one build is then
+    as good as never another crash's in a later one, which a check on one page
+    alone (``_unique_keys``) could not promise.
+    """
+    return hashlib.sha1(str(merged_id).encode()).hexdigest()[:KEY_LENGTH]
+
+
+KEY_LENGTH = 12
+
+
+def _unique_keys(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Leave no two crashes on a page with one key: a key met twice is given to
+    neither, so an address never opens the wrong crash."""
+    seen = Counter(r["k"] for r in rows)
+    for r in rows:
+        if seen[r["k"]] > 1:
+            r["k"] = ""
     return rows
 
 
