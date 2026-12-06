@@ -17,3 +17,8 @@ ccrs_cities:
   - Hayward
 latitude: [37.36, 37.89]
 longitude: [-122.36, -121.72]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.64556, -122.08962], zoom: 12}

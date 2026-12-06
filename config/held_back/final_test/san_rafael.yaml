@@ -17,3 +17,8 @@ ccrs_cities:
   - San Rafael
 latitude: [37.74, 38.23]
 longitude: [-122.79, -122.25]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.98599, -122.51959], zoom: 13}

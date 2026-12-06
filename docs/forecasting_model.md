@@ -63,8 +63,10 @@ corner like this one? It answers in two steps.
    this would usually have.
 2. **The corner's own record.** The background is then moved towards the
    corner's own count, but only part of the way, because a few crashes are
-   partly chance. How far is fitted from the data: between about a tenth
-   and a half of the way in the ten cities on the site.
+   partly chance. How far is fitted from each city's data: in the 21
+   cities on the site in December 2026, from almost none of the way (a
+   fiftieth in Hayward, a twentieth in Santa Clara) to half of it (San
+   Francisco), and between a tenth and a third in most.
 
 The result is the estimate the corners are ranked by, and two lists are
 read from it. The **ranking** puts first the corners with the highest

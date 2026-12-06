@@ -17,3 +17,8 @@ ccrs_cities:
   - Santa Rosa
 latitude: [38.16, 38.71]
 longitude: [-123.03, -122.37]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [38.44566, -122.67402], zoom: 12}

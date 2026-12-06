@@ -17,3 +17,8 @@ ccrs_cities:
   - Concord
 latitude: [37.72, 38.22]
 longitude: [-122.26, -121.73]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.97330, -121.99870], zoom: 13}

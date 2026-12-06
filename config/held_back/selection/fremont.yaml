@@ -17,3 +17,8 @@ ccrs_cities:
   - Fremont
 latitude: [37.25, 37.81]
 longitude: [-122.33, -121.67]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.53043, -122.00126], zoom: 12}

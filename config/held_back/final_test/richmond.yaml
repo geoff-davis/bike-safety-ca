@@ -17,3 +17,8 @@ ccrs_cities:
   - Richmond
 latitude: [37.70, 38.21]
 longitude: [-122.63, -122.04]
+
+# The site's print of the whole city (a ranking from every year is made with
+# the plain model command; the holdout window above is for the evaluation).
+prints:
+  - {name: city, centre: [37.94194, -122.33308], zoom: 12}
