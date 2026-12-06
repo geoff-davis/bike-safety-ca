@@ -1,4 +1,4 @@
-# The intersection crash forecasting model
+# The intersection crash model
 
 Status: 24 November 2026. This is the full write-up of the model that ranks
 intersections by the bike crashes police are likely to record there. It

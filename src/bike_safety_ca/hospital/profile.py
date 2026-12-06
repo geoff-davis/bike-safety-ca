@@ -129,6 +129,11 @@ CHART_NOTE = (
     "interval for chance, treating 2023–2024 as one draw of the underlying risk."
 )
 TABLE_NOTE = "The ranges in the table cover hidden counts only, not chance."
+# Said once near the top of each report, before the first range.
+RANGES = (
+    "Why some figures are ranges: CDPH hides small counts to protect patients' privacy, so a "
+    "total that includes a hidden count is shown as the lowest and highest it could be."
+)
 
 
 def cells(folder: Path, name: str) -> pd.DataFrame:
@@ -576,6 +581,22 @@ def _times(low: float, high: float) -> str:
     return _span(low, high, places=1)
 
 
+def admitted_point(ratio: tuple[float, float]) -> str:
+    """How often e-bike injuries were admitted against other bicycles', within age."""
+    times = _times(*ratio)
+    if ratio[0] > 1 or ratio[1] < 1:
+        more = "more" if ratio[0] > 1 else "less"
+        return (
+            f"**E-bike injuries were admitted {more} often: about {times} times as often** as "
+            "ordinary-bike injuries to riders of the same ages would be."
+        )
+    return (
+        "**Too few cases to tell whether e-bike injuries were admitted more or less often** "
+        f"than ordinary-bike injuries to riders of the same ages: the estimate is {times} "
+        "times as often."
+    )
+
+
 def key_points(
     everyone: pd.DataFrame,
     rates: dict[str, pd.DataFrame],
@@ -600,15 +621,6 @@ def key_points(
         count = f"By count, ages {TEENS_LABEL} had more e-bike injuries than ages {ADULTS_LABEL}"
     else:
         count = f"By count, ages {TEENS_LABEL} and {ADULTS_LABEL} cannot be told apart"
-    if ratio is None:
-        serious = ""
-    elif ratio[0] > 1:
-        serious = f"E-bike injuries were admitted more often: about {_times(*ratio)} times as often"
-    elif ratio[1] < 1:
-        serious = f"E-bike injuries were admitted less often: about {_times(*ratio)} times as often"
-    else:
-        serious = f"E-bike injuries were admitted {_times(*ratio)} times as often, so no more"
-        serious += " or less often than could be told,"
     return {
         "totals": [
             (
@@ -656,7 +668,7 @@ def key_points(
         ]
         if ratio is None
         else [
-            f"- **{serious}** as ordinary-bike injuries to riders of the same ages would be. "
+            f"- {admitted_point(ratio)} "
             "Comparing within age matters, since the share admitted rises and falls with age "
             "and e-bike riders are not spread across ages as other riders are.",
             "- Caveat: an admitted patient's record is fuller than a short emergency visit's, so "
@@ -1033,6 +1045,8 @@ def _markdown(
         + (f" (trends {TREND_YEARS[0]}–{TREND_YEARS[1]}). " if has_trends else ". ")
         + "Residents: U.S. Census Bureau, Population Estimates Program. Each chart's figures "
         "are tables in the appendix.",
+        "",
+        f"**{RANGES}**",
         "",
         "## Bicycle injuries treated in hospital, by age",
         "",

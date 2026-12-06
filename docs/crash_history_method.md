@@ -1,7 +1,7 @@
 # Ranking intersections from crash history alone
 
 This note has been replaced by
-[The intersection crash forecasting model](forecasting_model.md), which
+[The intersection crash model](forecasting_model.md), which
 gives how the model does on cities held back from its development, the
 tests, the results in 28 California cities, the fallback for small cities,
 the crash records it is built from, and then the model's assumptions, its

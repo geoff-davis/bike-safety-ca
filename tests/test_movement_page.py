@@ -634,12 +634,15 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
     assert "Corners with unusually many crashes: 2" in seen["panel"]
-    assert "more bike crashes on record in 2019–2024 than a corner like it" in seen["panel"]
+    assert (
+        "more bike crashes on record in 2019–2024 than is typical for a corner like it"
+        in seen["panel"]
+    )
     assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
     assert f"3 of its 3 cyclist crashes on this map: {RIGHT_TURN}." in seen["panel"]
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
-    assert "very likely more than chance" in seen["key"] and "not a finding" not in seen["key"]
+    assert "very unlikely to be chance alone" in seen["key"] and "not a finding" not in seen["key"]
     assert seen["panel"].count("A place to look first, not a finding") == 1
     assert not seen["printed"]
     # A row of the list goes to its corner, close enough to see it.  On a narrow screen

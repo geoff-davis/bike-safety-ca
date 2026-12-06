@@ -164,6 +164,8 @@ def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch
     # Under-fives join a hidden "<1" ED cell to a published "1-4" one: a range.  ED 65
     # to 74, admissions 48; admitted 48 / (48 + 74) to 48 / (48 + 65).
     assert "| 0–4 | 1,625.0 to 1,850.0 | 1,200.0 | 2,825.0 to 3,050.0 | 39 to 43% |" in text
+    # Why there are ranges is said once, before the first of them.
+    assert text.count(profile.RANGES) == 1 and text.index(profile.RANGES) < text.index("0–4")
     # By sex, ages 10-14: women 28 of 2 x 800 (12 of 28 admitted), men 60 of 2 x 1,200
     # (12 of 60).  Under-fives: women 41 to 50, men 73 to 82, 24 admissions each.
     assert "| 10–14 | 1,750.0 | 2,500.0 | 43% | 20% |" in text
@@ -447,3 +449,15 @@ def test_one_clear_end_is_named_when_the_other_is_not(flip):
     blur = pd.DataFrame(dict.fromkeys("abcde", (0.1, 0.9)), index=["low", "high"]).T
     assert profile._admitted_line(blur, "ALL").startswith("- **No age group clearly had")
     assert profile._vehicle_line(blur).startswith("- **No age group clearly had")
+
+
+def test_the_e_bike_admission_point_says_when_it_cannot_tell():
+    # A range above 1 or below 1 is a direction; one that holds 1 is said plainly.
+    assert profile.admitted_point((1.2, 2.4)).startswith(
+        "**E-bike injuries were admitted more often: about 1.2 to 2.4 times as often** as"
+    )
+    assert "admitted less often: about 0.4 to 0.8 times" in profile.admitted_point((0.4, 0.8))
+    unsure = profile.admitted_point((0.1, 6.5))
+    assert unsure.startswith("**Too few cases to tell whether e-bike injuries were admitted")
+    assert "the estimate is 0.1 to 6.5 times as often." in unsure
+    assert "could be told" not in unsure
