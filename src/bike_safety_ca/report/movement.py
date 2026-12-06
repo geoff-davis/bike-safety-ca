@@ -1,4 +1,4 @@
-"""Crash movement map: each cyclist crash with an arrow per party.
+"""Crash movement map: each bike crash with an arrow per party.
 
 The arrow shows the direction of travel the officer recorded, turned to the
 bearing of the nearest street, and the movement before the crash; its colour
@@ -408,7 +408,7 @@ def crash_rows(
     sites: pd.Series | None = None,
     site_legs: dict[int, list[list[float]]] | None = None,
 ) -> list[dict[str, Any]]:
-    """One entry per cyclist crash, with its parties, for the page.
+    """One entry per bike crash, with its parties, for the page.
 
     ``sites`` gives the intersection each crash was placed at, by
     ``merged_id`` (see ``place``); crashes not in it are mid-block.
@@ -529,7 +529,7 @@ def _unique_keys(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def place(
     crashes: gpd.GeoDataFrame, streets: gpd.GeoDataFrame, area: BaseGeometry
 ) -> tuple[pd.Series, list[dict[str, Any]]]:
-    """The intersection each cyclist crash happened at, and those intersections.
+    """The intersection each bike crash happened at, and those intersections.
 
     Uses the same intersections and rules as the hold-out check
     (``junctions.build_junctions`` and ``junctions.assign_crashes``).  Returns
@@ -682,7 +682,7 @@ def conflict(pattern: str) -> str:
 
 
 def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
-    """What the cyclist crashes at one intersection on the map have most in common.
+    """What the bike crashes at one intersection on the map have most in common.
 
     ``[how many share it, the corner's crashes on the map, the conflict]`` for the
     conflict (see ``conflict``) that most of them share, if two or more do; ties go to
@@ -836,7 +836,7 @@ def build(
         at, sites = place(bike, streets, area)
     legs = {s["i"]: s["w"] for s in sites}
     rows = crash_rows(bike, parties, streets, config.child_max_age, at, legs) if len(bike) else []
-    # With no cyclist crash to show, the map is the streets alone.
+    # With no bike crash to show, the map is the streets alone.
     extent = bike if len(bike) else streets
     west, south, east, north = (float(v) for v in extent.total_bounds)
     drawn = streets if view is None else clipped(streets, view)

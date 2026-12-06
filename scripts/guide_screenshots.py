@@ -59,7 +59,10 @@ STILL = ".leaflet-popup{opacity:1!important;transition:none!important}"
 # the words that its crashes are made up.
 PART = """
 const main=document.querySelector("main"),kids=[...main.children];
-const at=id=>kids.findIndex(k=>k.id===id),first=%(first)s,last=%(last)s;
+const at=id=>kids.findIndex(k=>k.id===id);
+// The section heading after the one named: the city's page leaves out a section it has nothing for.
+const next=id=>{const i=at(id),j=kids.findIndex((k,n)=>n>i&&k.tagName==="H2");return j<0?kids.length:j;};
+const first=%(first)s,last=%(last)s;
 kids.forEach((k,i)=>{if(i<first||i>=last)k.remove();});
 document.querySelector("footer").remove();
 const note=document.createElement("p");note.textContent=%(words)s;
@@ -176,8 +179,10 @@ def main() -> None:
         lat, lon = float(corner.latitude), float(corner.longitude)
 
         IMAGES.mkdir(parents=True, exist_ok=True)
-        shot(city, "city-page", (PAGE, 1200), script=part("0", 'at("hospital")'), trim=True)
-        shot(city, "two-lists", (PAGE, 2000), script=part('at("model")', 'at("routes")'), trim=True)
+        shot(city, "city-page", (PAGE, 1200), script=part("0", 'next("")'), trim=True)
+        shot(
+            city, "two-lists", (PAGE, 2000), script=part('at("model")', 'next("model")'), trim=True
+        )
         shot(crash_map, "crash-map", (WIDE, 800))
         # The corner sits below the middle, so that its pop-up is all in the picture.
         popup = POPUP % {"lat": lat, "lon": lon}

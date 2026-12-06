@@ -20,7 +20,7 @@ the reporting check to find:
 - ``SYN-C`` (the east side) changes report format in April 2022 and from then
   on files only three in ten of its crashes.
 
-Cyclist crashes follow a few everyday patterns (a car turning right across a
+Bike crashes follow a few everyday patterns (a car turning right across a
 cyclist going straight, a car turning left across an oncoming cyclist, two
 parties going straight across each other, and so on), with movements and
 directions that agree.  Three of the city's intersections have a planted
@@ -68,7 +68,7 @@ BIKE_PER_YEAR, CAR_PER_YEAR, CHILD_SHARE = 90.0, 600.0, 0.35
 MID_BLOCK_SHARE = 0.2  # extra crashes placed along streets, away from intersections
 FLOW = {"Major arterial": 20.0, "Arterial": 10.0, "Collector": 4.0, "Local": 1.0}
 COMPASS = "NESW"
-# Cyclist crash patterns: (the other party's heading less the cyclist's,
+# Bike crash patterns: (the other party's heading less the cyclist's,
 # cyclist's movement, other party's movement, collision type, who is at fault)
 # and a weight.  Movements and collision types are the SWITRS codes.
 RIGHT_HOOK = (0, "B", "D", "B", "other")
@@ -85,8 +85,8 @@ SCENARIOS = {
     (90, "Q", "D", "D", "cyclist"): 4,  # cyclist riding the wrong way
 }
 # The three planted intersections, in the order chosen (the city's corners of
-# two named streets with the most cyclist crashes first), and the share of
-# each one's cyclist crashes changed.
+# two named streets with the most bike crashes first), and the share of
+# each one's bike crashes changed.
 PLANTED = ("right hook", "left cross", "after dark")
 PLANTED_SHARE = 0.8
 
@@ -168,7 +168,7 @@ def _stage(
     planted: dict[int, str],
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Give each cyclist crash a pattern, and plant three at their intersections.
+    """Give each bike crash a pattern, and plant three at their intersections.
 
     Rewrites ``parties`` (the cyclist is party 1, the other party 2) and sets
     ``TYPE_OF_COLLISION``, ``LIGHTING`` and, at the dark corner,
@@ -411,7 +411,7 @@ def make(
     rows["TYPE_OF_COLLISION"] = _draw(rng, {"D": 50, "B": 20, "C": 15, "A": 5, "H": 10}, n)
     # Patterns and light come from a second generator, so the draws above,
     # and the tables the other checks rely on, are the same as without them.
-    # The city's corners of two named streets with the most cyclist crashes.
+    # The city's corners of two named streets with the most bike crashes.
     corners = sites.index[sites.geometry.within(limit) & sites.name.str.contains(" / ")]
     tally = pd.Series(rows.site.to_numpy()[bike]).value_counts()
     tally = (

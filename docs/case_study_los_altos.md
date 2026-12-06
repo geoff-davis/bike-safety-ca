@@ -77,7 +77,7 @@ Mean rank score over the three windows, street-length model
 | The six cities | 0.844 | 0.825 |
 | Los Altos | 0.849 (two windows) | too few to score |
 
-The six-city test rests on 458, 189 and 340 later cyclist crashes at
+The six-city test rests on 458, 189 and 340 later bike crashes at
 intersections in the three windows, 144, 57 and 106 of them children.
 Inside Los Altos, past bike crashes alone score 0.680 over the same two
 windows.
@@ -94,7 +94,7 @@ have 227 to 371 child crashes at intersections in the training years.
 The test is a separate matter. A window with fewer than 30 later crashes is
 left unscored, because a score on so few is close to those crashes' own ranks.
 Inside Los Altos the three windows hold 18, 9 and 19 later child crashes, so
-the city has no child score of its own, and 22 later cyclist crashes of any
+the city has no child score of its own, and 22 later bike crashes of any
 age in the middle window, so its all-cyclist mean covers the other two.
 
 None of this says the child ranking is unusable in Los Altos. Its
@@ -103,7 +103,7 @@ quote 0.825 for children across the six cities, not a Los Altos figure.
 
 The six cities have enough child crashes for a ranking of their own. Scored
 on later child crashes across them, the ranking fitted to child crashes
-averages 0.825 and the one fitted to every cyclist crash 0.818 (the
+averages 0.825 and the one fitted to every bike crash 0.818 (the
 "All-cyclist ranking" rows of `expected_holdout.csv`). In cities fitted alone
 with fewer than 100 child crashes the all-cyclist ranking did better: see
 "Too few child crashes" in `where_the_ranking_helps.md`.
@@ -163,7 +163,7 @@ reported, against the agency's typical year):
 Palo Alto's typical year is itself pulled down by the years with almost no
 reports, which is why its ordinary early years are marked as possible rises.
 
-For cyclist injury crashes: falls for 4312 in 2022–2025 (1 in 2023, against a
+For bike injury crashes: falls for 4312 in 2022–2025 (1 in 2023, against a
 typical 41) and for 4305 in 2024 (4, against 16); possible falls for 4311
 (Mountain View) in 2021 (22, against 47) and 4316 (Sunnyvale) in 2020 (22,
 against 48); and possible rises for 4312 in 2015 and 2018. No department has
@@ -208,7 +208,7 @@ Leaving "complaint of pain" crashes out of the ranking does not help here.
 The sensitivity command's last table, mean rank score over the three windows
 on the six cities:
 
-| Later cyclist crashes | Trained on all injury crashes | Trained on visible injury and worse |
+| Later bike crashes | Trained on all injury crashes | Trained on visible injury and worse |
 |---|---|---|
 | All injury crashes (987) | 0.844 | 0.837 |
 | Visible injury and worse (739) | 0.844 | 0.838 |
@@ -221,7 +221,7 @@ table the sensitivity command prints):
 | The six cities, scored together | 0.845 | 0.807 |
 | Each city scored on its own, averaged | 0.858 | 0.814 |
 
-The window holds 340 later cyclist crashes at intersections, 106 of them
+The window holds 340 later bike crashes at intersections, 106 of them
 children. Scored together, a Palo Alto intersection with a high score and
 no reported crash after 2022 counts against the ranking every time it is
 compared with a corner in another city that has one.

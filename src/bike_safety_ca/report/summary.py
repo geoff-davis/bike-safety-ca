@@ -25,7 +25,7 @@ def by_year(crashes: gpd.GeoDataFrame) -> pd.DataFrame:
 
 
 def by_cause(crashes: gpd.GeoDataFrame) -> pd.DataFrame:
-    """Cyclist crashes by the cause the officer coded, children and adults."""
+    """Bike crashes by the cause the officer coded, children and adults."""
     bike = cyclists(crashes)
     table = pd.crosstab(bike.cause, bike.group).reindex(columns=CYCLISTS, fill_value=0)
     table["All cyclists"] = table.sum(axis=1)
@@ -33,7 +33,7 @@ def by_cause(crashes: gpd.GeoDataFrame) -> pd.DataFrame:
 
 
 def by_hour(crashes: gpd.GeoDataFrame) -> pd.DataFrame:
-    """Cyclist crashes by time of day, with a row for school-commute hours."""
+    """Bike crashes by time of day, with a row for school-commute hours."""
     bike = cyclists(crashes)
     band = pd.Series(UNKNOWN, index=bike.index)
     for label, (first, last) in HOURS.items():

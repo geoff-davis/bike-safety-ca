@@ -1,7 +1,7 @@
 """Hold-out check and forecast table for corridors (named streets).
 
 Each ranking of corridors uses only crashes up to a cut-off year and is scored
-on the cyclist crashes after it, as the intersection check is.  Three rankings
+on the bike crashes after it, as the intersection check is.  Three rankings
 are compared: past crashes on the corridor, street length alone, and the
 corridor model (``model.corridors``).  Totals are scored by rank score, by the
 rank correlation of score with later crashes (which still works when every
