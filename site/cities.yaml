@@ -24,9 +24,9 @@ state_reports:
   - output/hospital/hospital_ebike_california
 
 counties:
-  - {id: alameda, name: Alameda County}
+  - {id: alameda, name: Alameda County, hospital: output/hospital/hospital_profile_alameda}
   - {id: santa-clara, name: Santa Clara County, hospital: output/hospital/hospital_profile_santa_clara}
-  - {id: san-mateo, name: San Mateo County}
+  - {id: san-mateo, name: San Mateo County, hospital: output/hospital/hospital_profile_san_mateo}
   - {id: san-francisco, name: San Francisco County, hospital: output/hospital/hospital_profile_san_francisco}
 
 cities:
