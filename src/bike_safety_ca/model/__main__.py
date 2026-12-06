@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument(
         "--children",
         action="store_true",
-        help=f"rank from child cyclist crashes only; refused under {crash_history.MIN_CRASHES} of them",
+        help=f"rank from child bike crashes only; refused under {crash_history.MIN_CRASHES} of them",
     )
     parser.add_argument(
         "--force", action="store_true", help="with --children: rank even with too few crashes"

@@ -6,7 +6,7 @@ report, or file under another agency's code, and California's move from
 SWITRS to CCRS is a time when this is likely.  Run this before trusting any
 comparison across years or across cities.
 
-For each reporting agency and year it counts injury crashes, cyclist injury
+For each reporting agency and year it counts injury crashes, bike injury
 crashes, and the share of injury crashes found only in CCRS (not in the TIMS
 export).  A year is flagged when the agency's count is far below or far above
 its own typical year, and the other agencies did not move the same way (the
@@ -71,7 +71,7 @@ COLUMNS = [
 ]
 MEASURES = {
     "injury_crashes": ("Injury crashes reported per year", 20.0),
-    "cyclist_injury_crashes": ("Cyclist injury crashes reported per year", 8.0),
+    "cyclist_injury_crashes": ("Bike injury crashes reported per year", 8.0),
 }
 CCRS_ONLY = "ccrs_only_share"
 FORMAT, SEVERITY = "reports_by_format", "injury_crashes_by_severity"

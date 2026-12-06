@@ -168,7 +168,7 @@ uv run python -m bike_safety_ca.crashes --config config/los_altos.yaml \
   `case_id_date_mismatches_kept_because_tims_row_incomplete`) and the CCRS
   injury crashes
   with no injury grade (`ccrs_injury_crashes_without_severity`).
-- A cyclist crash with no age recorded counts toward "all cyclists" but not
+- A bike crash with no age recorded counts toward "all cyclists" but not
   toward the child figures, which cover known ages only. Records found only in
   CCRS often lack an age, so check how many there are (the yearly summary has
   a column for them) before reading a trend in child crashes.
@@ -245,7 +245,7 @@ or file under another agency's code, and California's move from SWITRS to CCRS
 is a time when this is likely. Run this check before comparing years or
 cities.
 
-It counts injury crashes and cyclist injury crashes per reporting agency and
+It counts injury crashes and bike injury crashes per reporting agency and
 year, and compares each year with the agency's own typical year (the median
 of its years, leaving out the ones far from it). The `change` column says
 what it found:
@@ -262,7 +262,7 @@ never flagged against another. They excuse only part of a large move: the
 agency's ratio is divided by the others' ratio, and that divisor is held
 between 0.6 and 1.67. So a shared dip to about half is not flagged, and
 agencies that collapse together still are. An agency needs a typical
-year of at least 20 injury crashes (8 cyclist crashes) to be judged, and a
+year of at least 20 injury crashes (8 bike crashes) to be judged, and a
 count that chance alone would rarely give. It also shows the share of each
 agency's crashes found only in CCRS.
 
@@ -397,7 +397,7 @@ Two things in the hold-out table guard against reading too much into few crashes
   to be scored on its own is still covered by the score of the wider area it
   was fitted with.
 - Children also get an `All-cyclist ranking` row: the ranking fitted to every
-  cyclist crash, scored on later child crashes. Where there were too few child
+  bike crash, scored on later child crashes. Where there were too few child
   crashes to fit the model, a line under the table says to rank children by
   that row's ranking instead.
 
@@ -424,7 +424,7 @@ give it other street tables, with streets of another date or a wider area)
 and prints the scores side by side. Run it before relying on a ranking: a
 result that moves a lot under these choices is not robust. A last table
 builds the ranking with and without "complaint of pain" crashes, the least
-serious grade, and scores both on later cyclist crashes (it also says in how
+serious grade, and scores both on later bike crashes (it also says in how
 many windows each came from a fitted model and not the fallback): departments
 differ in how many of those they file (see "Lasting changes of level"
 above), and in the cities tried the ranking was slightly better with them
@@ -487,7 +487,7 @@ rank first.
 | `longitude`, `latitude` | The intersection's point |
 
 - `--top N` writes only the N highest-ranked intersections.
-- `--children` builds the ranking from child cyclist crashes only and writes
+- `--children` builds the ranking from child bike crashes only and writes
   `intersection_ranking_children.csv` and `.geojson`. With fewer than 100
   child crashes at intersections it stops and says so, for the reason given
   under "Use it on your own counts"; `--force` builds it anyway, by the
@@ -575,10 +575,10 @@ uv run python -m bike_safety_ca.report --config config/los_altos.yaml
 ```
 
 `summary` prints and writes tables of totals for the whole area and for the
-city: injury crashes by year and group, cyclist crashes by coded cause and by
+city: injury crashes by year and group, bike crashes by coded cause and by
 time of day, and cyclists by age band. `map` writes
 `output/crash_movement_map.html`, a single page that opens from disk. It draws
-each cyclist crash with one arrow per party: the direction of travel the
+each bike crash with one arrow per party: the direction of travel the
 officer recorded, turned to the nearest street, the movement before the crash,
 and a colour for the kind of road user. Where no mapped street runs the
 recorded way, the arrow keeps the bare compass direction and the pop-up says
@@ -613,7 +613,7 @@ the party at fault. The side panel counts the dotted and the not-meeting crashes
 (`report.diagram.fit`) and stored on the crash as `fit`, so the map and any
 table built from the crash rows agree. The page loads its map library from the internet when opened.
 
-The map changes with zoom. Zoomed out, each intersection with cyclist crashes
+The map changes with zoom. Zoomed out, each intersection with bike crashes
 is a circle sized by its count and coloured by its worst injury. In the
 middle range each crash is a dot. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
@@ -971,7 +971,7 @@ corrections:"; any other text is shown as it is.
 ### The check on each crash map
 
 The build stops when a city's crash map and its summary count different
-cyclist crashes in the city. A map made without the city's own tables
+bike crashes in the city. A map made without the city's own tables
 (`report map` with no `--processed` and `--crashes`) still names the city and
 still opens, but holds another area's crashes; this is how it is caught. The
 two counts may differ by ten crashes, or by a twentieth of the summary's count

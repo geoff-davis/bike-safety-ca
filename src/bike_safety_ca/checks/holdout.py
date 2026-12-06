@@ -95,7 +95,7 @@ def holdout(
     model: it is given the early bike and car counts per intersection.
 
     An outcome that is only some cyclists also gets an "All-cyclist ranking"
-    row: the model fitted to every cyclist crash, scored on that outcome's
+    row: the model fitted to every bike crash, scored on that outcome's
     later crashes.  Where the outcome has few crashes of its own this is the
     ranking to use, and the row shows what is given up or gained by it.
 

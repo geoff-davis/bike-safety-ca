@@ -239,7 +239,7 @@ def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
 def test_page_is_filled_and_carries_the_credits(crashes: gpd.GeoDataFrame, tmp_path: Path) -> None:
     out = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html")
     html = out.read_text()
-    # The site's build reads the page's count of the city's cyclist crashes, to compare
+    # The site's build reads the page's count of the city's bike crashes, to compare
     # it with the city's summary; this keeps that reading in step with the page.
     from bike_safety_ca.site import build as site
 
@@ -484,7 +484,7 @@ def _network() -> gpd.GeoDataFrame:
 
 
 def _placed_crashes() -> gpd.GeoDataFrame:
-    """A cyclist crash at the corner and one mid-block, with severity and light."""
+    """A bike crash at the corner and one mid-block, with severity and light."""
     rows = gpd.GeoDataFrame(
         {
             "merged_id": ["a", "b"],

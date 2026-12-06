@@ -4,7 +4,7 @@ CHILD = "Cyclist 18 or under"
 ADULT = "Cyclist over 18"
 UNKNOWN_AGE = "Cyclist, age not recorded"
 CAR = "Motor vehicles only"
-CYCLISTS = [CHILD, ADULT, UNKNOWN_AGE]  # every cyclist crash, whatever the age
+CYCLISTS = [CHILD, ADULT, UNKNOWN_AGE]  # every bike crash, whatever the age
 
 
 def age_label(text: str, child_max_age: int) -> str:

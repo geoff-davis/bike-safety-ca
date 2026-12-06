@@ -140,7 +140,7 @@ def rank(
     ``LINE_M`` of the limit, inside or out, and ``shared_with`` names the other cities
     within ``LINE_M`` of it, from the Census ``places`` outlines (empty without them).
 
-    With ``children`` the ranking is built from child cyclist crashes only.
+    With ``children`` the ranking is built from child bike crashes only.
     Under ``crash_history.MIN_CRASHES`` of them (the number below which
     ``rank_intersections`` does not fit the model) that is refused, since the all-cyclist
     ranking finds later child crashes better there; ``force`` builds it anyway.

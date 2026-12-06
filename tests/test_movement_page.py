@@ -210,7 +210,7 @@ def test_in_view_is_the_visible_window_at_every_zoom(zoom: int) -> None:
         f"T_.view({zoom});console.log(JSON.stringify([T_.count(),T_.panel(),T_.crashes().length]));",
     )
     count, panel, drawn = found
-    assert count.startswith("6 cyclist crashes match the filters")
+    assert count.startswith("6 bike crashes match the filters")
     assert "3 of the 6 crashes that match the filters are in view." in panel
     assert "Main Street" in panel and "Far Road" not in panel
     assert drawn == 6  # the margin still draws the three just outside; it only is not counted
@@ -218,7 +218,7 @@ def test_in_view_is_the_visible_window_at_every_zoom(zoom: int) -> None:
 
 def test_a_single_crash_reads_as_one() -> None:
     found = _run([_crash()], "console.log(JSON.stringify([T_.count(),T_.panel()]));")
-    assert found[0].startswith("1 cyclist crash matches the filters")
+    assert found[0].startswith("1 bike crash matches the filters")
     assert "1 of the 1 crash that matches the filters is in view. 0 at 0 intersections." in found[1]
 
 
@@ -393,7 +393,7 @@ def test_the_page_and_python_put_a_crash_in_the_same_wrong_side_category() -> No
 def test_no_other_party_leaves_out_crashes_with_no_party_records() -> None:
     rows = [_crash(p=[], pk=""), _crash(p=[_bike()], pk=ALONE), _crash()]
     found = _run(rows, "T_.set('mv','solo');console.log(JSON.stringify([T_.count(),T_.panel()]));")
-    assert found[0].startswith("1 cyclist crash matches the filters")
+    assert found[0].startswith("1 bike crash matches the filters")
     assert "No other party recorded: 1" in found[1]
 
 
@@ -626,7 +626,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # risky intersections if it has one; and it leads to the crashes themselves.
     assert popup == (
         "1. A / B 3 bike crashes recorded, where a corner like it would usually have about 0.4."
-        f" 3 of its 3 cyclist crashes on this map: {RIGHT_TURN}. See this corner's crashes"
+        f" 3 of its 3 bike crashes on this map: {RIGHT_TURN}. See this corner's crashes"
     )
     assert other == (
         "2. C / D 2 bike crashes recorded, where a corner like it would usually have about 0.3."
@@ -639,7 +639,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
         in seen["panel"]
     )
     assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
-    assert f"3 of its 3 cyclist crashes on this map: {RIGHT_TURN}." in seen["panel"]
+    assert f"3 of its 3 bike crashes on this map: {RIGHT_TURN}." in seen["panel"]
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
     assert "very unlikely to be chance alone" in seen["key"] and "not a finding" not in seen["key"]
@@ -657,7 +657,7 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     # a filter left in sight there would look as if it did.
     bar = _unusual_page()["bar"]
     (shown, count, printed, sized), again = bar["crashes"]
-    assert shown and count.startswith("5 cyclist crashes match the filters")
+    assert shown and count.startswith("5 bike crashes match the filters")
     # The printed line gives the filters and the date; the zoom and the background, which
     # meant nothing on paper, are no longer on it.
     assert "cyclists of all ages" in printed and "printed " in printed
@@ -880,7 +880,7 @@ def test_an_open_pop_up_follows_its_crash_to_the_collision_diagram() -> None:
     assert found["open"] and found["kind"] == ["circle", "marker"]
     assert found["from"] == [34.0504, -118.0503] and found["to"] == [34.05, -118.05]
     assert found["said"].startswith("Main Street Mar 2022, 8 am")
-    assert found["corner"].startswith("A / B 1 cyclist crash, 2022") and found["gone"]
+    assert found["corner"].startswith("A / B 1 bike crash, 2022") and found["gone"]
 
 
 # Corners of the list near the window's top right and bottom left, and at its middle;
@@ -925,7 +925,7 @@ def test_a_pop_up_from_the_list_of_intersections_opens_inside_the_map() -> None:
     assert [found[c]["tip"] for c in ("1", "2", "3")] == ["106px", "-146px", "-20px"]
     # No taller than the room on the side it opens on, so that it fits there.
     assert [round(found[c]["high"]) for c in ("1", "2", "3")] == [528, 516, 240]
-    assert found["3"]["said"].startswith("Mid / Way 1 cyclist crash, 2022")
+    assert found["3"]["said"].startswith("Mid / Way 1 bike crash, 2022")
     # The map was not moved, and a later drawing leaves the pop-up open.
     assert found["moved"] == 0 and found["after"]
 
@@ -1301,7 +1301,7 @@ YEARS = [_crash(y=year) for year in (2020, 2021, 2022, 2023, 2024)]
 def test_years_that_the_fields_would_not_pass_say_why(
     first: Any, last: Any, reason: str, faulty: str
 ) -> None:
-    # Reversed years gave "0 cyclist crashes match the filters" and a panel reading "0 of
+    # Reversed years gave "0 bike crashes match the filters" and a panel reading "0 of
     # the 0 crashes" over empty tables, as a search that found nothing would.  And a year
     # outside the records' (the fields' least and greatest, so the browser marks it
     # invalid) gave a count as if nothing were wrong.  Each such state says why, marks
@@ -1315,13 +1315,13 @@ def test_years_that_the_fields_would_not_pass_say_why(
         "console.log(JSON.stringify(out));",
     )
     opened, wrong, right = found
-    assert opened[0].startswith("5 cyclist crashes match") and opened[2:] == [["false", "false"], 5]
+    assert opened[0].startswith("5 bike crashes match") and opened[2:] == [["false", "false"], 5]
     count, panel, invalid, drawn = wrong
     assert count == f"{reason} The records run from 2020 to 2024."
     assert panel == f'No crashes to show {count} "Reset filters" puts every filter back.'
     assert invalid == [str(faulty != "last").lower(), str(faulty != "first").lower()]
     assert drawn == 0
-    assert right[0].startswith("3 cyclist crashes match") and right[2:] == [["false", "false"], 3]
+    assert right[0].startswith("3 bike crashes match") and right[2:] == [["false", "false"], 3]
     assert "In view 3 of the 3 crashes" in right[1]
     # Each year field has a name of its own.
     assert '<label>From year <input type="number" id="y0"></label>' in TEMPLATE
@@ -1369,7 +1369,7 @@ def test_reset_filters_puts_every_filter_back() -> None:
     assert changed[3] == "Filters (7 set)"
     # Every filter as the page opened with it, and all six crashes drawn.
     assert back[:2] == opened[:2] and back[3:] == ["Filters", 0, ""]
-    assert back[2].startswith("6 cyclist crashes match")
+    assert back[2].startswith("6 bike crashes match")
     assert '<button id="reset" type="button">Reset filters</button>' in TEMPLATE
 
 
@@ -1667,15 +1667,15 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
         "console.log(JSON.stringify(out));",
     )
     titles = [
-        "Cyclist crashes, Los Altos",
+        "Bike crashes, Los Altos",
         "Risky intersections: the model's top corners, Los Altos",
         "Corners with unusually many bike crashes, Los Altos",
     ]
     assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
     assert found[4] == titles[1]  # the printed heading says the same
     page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
-    assert "<title>Cyclist crashes, Los Altos</title>" in page
-    assert '<h1 id="title">Cyclist crashes, Los Altos</h1>' in page
+    assert "<title>Bike crashes, Los Altos</title>" in page
+    assert '<h1 id="title">Bike crashes, Los Altos</h1>' in page
     assert "Crash Movement Map" not in page and "Crash movement map" not in page
 
 
@@ -1902,7 +1902,7 @@ def test_the_page_opens_as_its_address_says() -> None:
     found = _places(asked)
     assert found["filters"] == ["adult", "all", "2021", "2023", True, "turn", "either", True]
     assert found["ftog"] == "Filters (8 set)" and found["url"].startswith(f"/map.html{asked}#")
-    assert found["count"].startswith("0 cyclist crashes match the filters")
+    assert found["count"].startswith("0 bike crashes match the filters")
     # The pattern, with a view.
     found = _places(f"?view=risk&pattern={HOOKED}")
     assert found["view"] == "risk" and found["hi"] == HOOK
@@ -2013,7 +2013,7 @@ HERE = "corner=34.05000,-118.05000"
             "?corner=34.05,-118.05&open=1",
             "",
             [34.05, -118.05, 16],
-            "A / B 2 cyclist crashes, 2022",
+            "A / B 2 bike crashes, 2022",
             f"?{HERE}&open=1",
         ),
         # Among the collision diagrams a corner has no pop-up, and the address lets the
@@ -2026,7 +2026,7 @@ HERE = "corner=34.05000,-118.05000"
             "?corner=34.05,-118.05&open=1",
             "#34.05,-118.05,14",
             [34.05, -118.05, 14],
-            "A / B 2 cyclist crashes, 2022",
+            "A / B 2 bike crashes, 2022",
             f"?{HERE}&open=1",
         ),
         # A place that leaves the pop-up's corner out of the window, as one written in a
@@ -2035,7 +2035,7 @@ HERE = "corner=34.05000,-118.05000"
             "?corner=34.05,-118.05&open=1",
             "#34.3,-118.3,15",
             [34.05, -118.05, 15],
-            "A / B 2 cyclist crashes, 2022",
+            "A / B 2 bike crashes, 2022",
             f"?{HERE}&open=1",
         ),
         # The pop-up's corner is not a place come to: Area is left as it is, and where
@@ -2044,7 +2044,7 @@ HERE = "corner=34.05000,-118.05000"
             "?corner=34.06,-118.04&open=1",
             "",
             [34.06, -118.04, 16],
-            "C / D No cyclist crash here matches the filters.",
+            "C / D No bike crash here matches the filters.",
             "?corner=34.06000,-118.04000&open=1",
         ),
     ],
@@ -2144,9 +2144,9 @@ ITS_MARK = "layer.getLayers().find(m=>m.of===DATA[3]).openPopup();"
 # the address says of the corner ("" for one crash's pop-up and for a pop-up that says
 # the view has nothing at a corner: neither is in the address).
 PRINTED = {
-    "a listed corner": ("", "", LISTED, (34.05, -118.05), "A / B 2 cyclist", f"{HERE}&open=1#"),
-    "a circle": ("", "", CIRCLED, (34.05, -118.05), "A / B 2 cyclist", f"{HERE}&open=1#"),
-    "a found corner": ("", "", SEARCHED, (34.05, -118.05), "A / B 2 cyclist", f"{HERE}&open=1#"),
+    "a listed corner": ("", "", LISTED, (34.05, -118.05), "A / B 2 bike", f"{HERE}&open=1#"),
+    "a circle": ("", "", CIRCLED, (34.05, -118.05), "A / B 2 bike", f"{HERE}&open=1#"),
+    "a found corner": ("", "", SEARCHED, (34.05, -118.05), "A / B 2 bike", f"{HERE}&open=1#"),
     "a crash's row": ("", "", AWAY_AT.format(16) + "row('cr',3,1);", (34.03, -118.07), "Main", ""),
     "a crash's dot": ("", "", AWAY_AT.format(16) + ITS_MARK, (34.03, -118.07), "Main", ""),
     "a diagram": ("", "", AWAY_AT.format(18) + ITS_MARK, (34.03, -118.07), "Main", ""),
@@ -2314,13 +2314,13 @@ MIXED = [
 ]
 # Changes of what is shown, and what the pop-up of A / B says after each ("": closed).
 CHANGES = [
-    ("", "A / B 2 cyclist crashes, 2022–2023"),
-    ("T_.set('area','all');", "A / B 3 cyclist crashes, 2022–2024"),
-    (f"T_.pick({json.dumps(HOOK)});", "A / B 3 cyclist crashes, 2022–2024"),
-    ("T_.set('who','child');", "A / B 1 cyclist crash, 2023"),
-    ("T_.set('y1','2022');", "A / B No cyclist crash here matches the filters."),
-    ("T_.ids.reset.fire('click');", "A / B 2 cyclist crashes, 2022–2023"),
-    ("T_.set('y0','2023');", "A / B 1 cyclist crash, 2023"),
+    ("", "A / B 2 bike crashes, 2022–2023"),
+    ("T_.set('area','all');", "A / B 3 bike crashes, 2022–2024"),
+    (f"T_.pick({json.dumps(HOOK)});", "A / B 3 bike crashes, 2022–2024"),
+    ("T_.set('who','child');", "A / B 1 bike crash, 2023"),
+    ("T_.set('y1','2022');", "A / B No bike crash here matches the filters."),
+    ("T_.ids.reset.fire('click');", "A / B 2 bike crashes, 2022–2023"),
+    ("T_.set('y0','2023');", "A / B 1 bike crash, 2023"),
     (
         "T_.set('y1','2022');",
         "",
@@ -2338,7 +2338,7 @@ def test_a_corner_s_pop_up_says_what_matches_the_filters_as_they_now_are(
     way: str, asked: str
 ) -> None:
     # (Review, ML-04.)  A pop-up opened from the list of intersections, by the search or by
-    # the address kept the words it opened with: "2 cyclist crashes" after a change to
+    # the address kept the words it opened with: "2 bike crashes" after a change to
     # children only, with none on the map, while a fresh tab at the same address said that
     # no crash matched.  A circle's pop-up closed where no crash matched, and its fresh
     # tab, which is not a circle's, said so instead.  Every corner's pop-up now says what
@@ -2379,7 +2379,7 @@ def test_a_corner_s_pop_up_closes_among_the_diagrams_and_when_its_corner_leaves_
         "T_.map.setView([34.05,-118.05],16);out.back=page_();"
     )
     found = _places(asked, "#34.05,-118.05,16" if asked else "", way + then)
-    assert found["open"]["pop"].startswith("A / B 2 cyclist crashes, 2022")
+    assert found["open"]["pop"].startswith("A / B 2 bike crashes, 2022")
     assert f"?{HERE}&open=1#" in found["open"]["url"]
     for moment in ("left", "back"):
         assert found[moment]["pop"] == "" and "corner" not in found[moment]["url"], moment
@@ -2439,7 +2439,7 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
     found = _places(
         then="const words=p=>p.getElement().querySelector('.leaflet-popup-content');"
         "row('si',7,0);const p=T_.map._popup;T_.set('y1','2023');"
-        "out.kept=[T_.map._popup===p,p.open,T_.focused===words(p),p.key,T_.text(p.said).slice(0,29)];"
+        "out.kept=[T_.map._popup===p,p.open,T_.focused===words(p),p.key,T_.text(p.said).slice(0,26)];"
         "T_.set('who','child');out.none=[T_.map._popup===p,T_.focused===words(p),T_.text(p.said)];"
         "p.getElement().onkeydown({key:'Escape',stopPropagation(){}});"
         "out.back=[p.open,T_.focused===T_.ids.panel];T_.ids.reset.fire('click');"
@@ -2448,8 +2448,8 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
         "T_.set('y1','2023');out.crash=[T_.map._popup===c,c.open,T_.focused===words(c)];"
         "T_.set('who','child');out.gone=[c.open,T_.focused===T_.ids.map,T_.url.includes('who=child')];",
     )
-    assert found["kept"] == [True, True, True, "si:7", "A / B 2 cyclist crashes, 2022"]
-    assert found["none"] == [True, True, "A / B No cyclist crash here matches the filters."]
+    assert found["kept"] == [True, True, True, "si:7", "A / B 2 bike crashes, 2022"]
+    assert found["none"] == [True, True, "A / B No bike crash here matches the filters."]
     assert found["back"] == [False, True]
     assert found["crash"] == [True, True, True] and found["gone"] == [False, True, True]
 
@@ -2580,7 +2580,7 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     ]
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
-    assert found["none"] == "Rank 2: E / F why not No cyclist crash at this corner is on this map."
+    assert found["none"] == "Rank 2: E / F why not No bike crash at this corner is on this map."
 
 
 # The clipboard takes what it is given, or refuses; the page's timers wait to be run.
@@ -2798,7 +2798,7 @@ def test_the_search_is_worked_by_keyboard() -> None:
     assert found["taken"] == ["Main Street / Oak Road", True, "false", None, True]
     there = found["there"]
     assert there["centre"] + [there["zoom"]] == [34.05, -118.05, 16]
-    assert there["pop"].startswith("Main Street / Oak Road 2 cyclist crashes, 2022")
+    assert there["pop"].startswith("Main Street / Oak Road 2 bike crashes, 2022")
     assert "?corner=34.05000,-118.05000&open=1#" in there["url"]
     assert found["back"] == [False, True]
     assert (
@@ -2959,7 +2959,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "",
             "elm and pine",
             [34.07, -118.03, 16],
-            "Elm Avenue / Pine Lane No cyclist crash here matches the filters.",
+            "Elm Avenue / Pine Lane No bike crash here matches the filters.",
         ),
         (
             "risk",
@@ -2971,7 +2971,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "oak & pine",
             [34.08, -118.02, 16],
-            "Oak Road / Pine Lane Expected at a corner like this: about 0.4 bike crashes per 10 years. No cyclist crash at this corner is on this map.",
+            "Oak Road / Pine Lane Expected at a corner like this: about 0.4 bike crashes per 10 years. No bike crash at this corner is on this map.",
         ),
         (
             "unusual",

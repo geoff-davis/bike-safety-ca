@@ -401,7 +401,7 @@ quote.
 
 **Too few child crashes to build a child ranking from.** This is about the
 training years. Each city's hold-out now has an "All-cyclist ranking" row
-for children: the ranking fitted to every cyclist crash, scored on later
+for children: the ranking fitted to every bike crash, scored on later
 child crashes. Taking the 34 city-windows with 30 or more later child
 crashes, from 28 cities fitted alone:
 
@@ -485,12 +485,12 @@ What it still does not catch:
   whole period; 2015–2016 are marked as possible rises and 2025–2026 as
   falls, because the typical year sits in the middle.
 - **A real fall with no one to compare with.** Where one agency reports
-  nearly everything, 2020 is marked for cyclist crashes in eight of the
+  nearly everything, 2020 is marked for bike crashes in eight of the
   28 cities, as a fall in three of them. One of the three is Santa Monica,
   where the mark is right: its police have no injury crash on record that
   year.
-- **Cyclist crashes in small agencies.** An agency needs a typical year of 8
-  cyclist crashes to be judged at all.
+- **Bike crashes in small agencies.** An agency needs a typical year of 8
+  bike crashes to be judged at all.
 
 So read the yearly tables the check writes, and not only its flags.
 
@@ -550,11 +550,11 @@ department, and 2020 is a year when crashes really fell.
 **Should the ranking leave minor crashes out, then?** No, on this evidence.
 The sensitivity command builds the ranking twice per window, from all injury
 crashes and from crashes with a visible injury or worse (bike and car
-crashes alike), and scores both on later cyclist crashes of each kind. Over
+crashes alike), and scores both on later bike crashes of each kind. Over
 the 72 windows in 27 cities that had 30 later crashes of both kinds (of the
 28 cities, only Los Altos Hills had too few):
 
-| Mean rank score on later cyclist crashes | Trained on all injury crashes | Trained on visible injury and worse |
+| Mean rank score on later bike crashes | Trained on all injury crashes | Trained on visible injury and worse |
 |---|---|---|
 | All injury crashes | 0.855 | 0.841 |
 | Visible injury and worse | 0.850 | 0.837 |

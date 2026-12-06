@@ -756,11 +756,11 @@ more concentrated at the busiest corners than the later crashes were
 Departments differ in how many "complaint of pain" crashes they file
 (section 7.3), so the ranking was built twice per window, from all injury
 crashes and from crashes with a visible injury or worse (bike and car
-crashes alike), and each scored on later cyclist crashes of both kinds.
+crashes alike), and each scored on later bike crashes of both kinds.
 Rerun, from the cross-city command. Over the 72 windows in 27 cities with
 30 later crashes of both kinds:
 
-| Mean rank score on later cyclist crashes | Trained on all injury crashes | Trained on visible injury and worse |
+| Mean rank score on later bike crashes | Trained on all injury crashes | Trained on visible injury and worse |
 |---|---|---|
 | All injury crashes | 0.855 | 0.841 |
 | Visible injury and worse | 0.850 | 0.837 |
@@ -1056,7 +1056,7 @@ Altos for children is not known.
 
 **Too few child crashes to build a child ranking from.** This is about the
 fitting years. Each hold-out has an "All-cyclist ranking" row for children:
-the ranking fitted to every cyclist crash, scored on later child crashes.
+the ranking fitted to every bike crash, scored on later child crashes.
 Over the 34 city-windows with 30 or more later child crashes, from the 28
 cities fitted alone (rerun, cross-city command):
 
@@ -1325,7 +1325,7 @@ comparison.
 
 `python -m bike_safety_ca.checks.reporting --config <city>` is run before
 comparing years or cities, and before trusting a pooled ranking. It counts
-injury crashes and cyclist injury crashes per reporting agency and year,
+injury crashes and bike injury crashes per reporting agency and year,
 after duplicate reports are removed (`checks/reporting.py`,
 `crashes/tims.py`).
 
@@ -1341,7 +1341,7 @@ excuse a move, never cause a mark (appendix A.12).
 | `rise` | over 2.5 times it |
 | `possible fall`, `possible rise` | under 0.6 of it, or over 1.67 times |
 
-A mark also needs a typical year of 20 injury crashes (8 cyclist crashes)
+A mark also needs a typical year of 20 injury crashes (8 bike crashes)
 and a count that a Poisson count around the expected number would give less
 than once in a thousand. An unfinished last year is judged against the part
 of the year up to the last crash date, and rises are not marked in it.
@@ -1351,10 +1351,10 @@ Agency-years marked in the 28 cities, over 2015 to the latest record (rerun):
 | Measure | Fall | Possible fall | Possible rise | Rise |
 |---|---|---|---|---|
 | Injury crashes | 19 | 16 | 9 | 4 |
-| Cyclist injury crashes | 15 | 13 | 7 | 0 |
+| Bike injury crashes | 15 | 13 | 7 | 0 |
 
-For cyclist crashes 2020 is marked in nine agency-years (three falls),
-because in most cities the other agencies have too few cyclist crashes to
+For bike crashes 2020 is marked in nine agency-years (three falls),
+because in most cities the other agencies have too few bike crashes to
 show that the fall was shared.
 
 **Lasting changes of level** (`level_steps.csv`). An agency whose yearly
@@ -1475,7 +1475,7 @@ bike crashes, from +2.62 to +2.87 against past car crashes, and from −0.39
 version. No city changes between the larger and
 smaller groups, and none changes between a fitted model and the fallback.
 
-Share of located cyclist injury crashes counted at an intersection, from
+Share of located bike injury crashes counted at an intersection, from
 each city's first year to the latest record (rerun, one-off script calling
 `build_junctions` and `assign_crashes` on each city):
 
@@ -2556,7 +2556,7 @@ counts $n_{gj}$:
 4. A fall is marked when both ratios are under 0.4; a possible fall when
    both are under 0.6 and not both under 0.4. Rises mirror this at 2.5 and
    1/0.6, and are never marked in an unfinished year.
-5. Every mark needs $T_g$ of at least 20 (8 for cyclist crashes) and a
+5. Every mark needs $T_g$ of at least 20 (8 for bike crashes) and a
    Poisson tail beyond the count, $P(N \le n_{gj})$ for a fall or
    $P(N \ge n_{gj})$ for a rise with $N \sim \text{Poisson}(E_{gj})$, under
    0.001.
