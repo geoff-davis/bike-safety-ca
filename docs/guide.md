@@ -807,10 +807,17 @@ uv run python -m bike_safety_ca.hospital.profile --county "Santa Clara" \
 Several counties can be pulled after a single "I Agree". Name them after
 `--county` (or give `all` for every county) and use `--into` instead of
 `--out`: each county goes into a folder of its own inside it, named like
-`santa_clara_profile`. A profile pull takes about ten minutes a county, so all
-58 take most of a day; leave the window alone throughout. If the run stops,
-start the same command again: counties whose folder already holds every table
-are skipped.
+`santa_clara_profile`. The counties are pulled largest first, by residents in
+the latest year of the Census files `population` saves (`--residents`, by
+default `data/raw/census/pep`). A profile pull takes about ten minutes a
+county, so all 58 take most of a day; leave the window alone throughout.
+
+Stopping is safe at any point, by Ctrl-C, closing the window or EpiCenter
+ending the session: each table is saved whole before the next is asked for,
+and the run ends by saying which counties are finished and which are not.
+Start the same command again (and agree again) to carry on: every table
+already saved intact is skipped, so a county stopped partway goes on from its
+next table.
 
 ```bash
 EPICENTER_CHROMIUM=/usr/bin/google-chrome uv run --with playwright \
