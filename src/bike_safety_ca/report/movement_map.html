@@ -508,7 +508,7 @@ const byId=id=>document.getElementById(id); // $ is defined further down
 // A circle's area follows the extra crashes the list is ordered by; its colour says how sure the excess is.
 const unLayer=L_.layerGroup(),UMAX=UNUSUAL.c.reduce((m,k)=>Math.max(m,k.x),0),UCOL=["#9e9ac8","#54278f"],unOf=new Map();
 const ur=x=>Math.max(4,16*Math.sqrt(Math.max(0,x)/(UMAX||1)));
-// What the corner's crashes on this map have in common: the pattern with another party that the most share, if two or more do.
+// What the corner's crashes on this map have in common: the conflict that the most share (the other party and its movement, or no other party), if two or more do.
 // What a corner's crashes on this map share: worked out when the page is made (movement.shared), so that the city's page on the site says the same.
 const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} cyclist crashes on this map: ${k.p[2]}.`:"";
 const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}${see(k.lat,k.lon)}`;};

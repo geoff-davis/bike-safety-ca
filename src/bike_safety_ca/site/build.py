@@ -348,7 +348,7 @@ MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
 def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
     """What the crashes at each corner with unusually many crashes share, as the city's
     crash map holds it: by the corner's number in the list and its streets, how many of
-    its cyclist crashes on the map share a pattern, how many it has there, and the pattern.
+    its cyclist crashes on the map share a conflict, how many it has there, and the conflict.
 
     Nothing for a map made before it held this, a page that cannot be read, or a corner
     whose crashes share nothing.  The number and the streets together are the key, so a
