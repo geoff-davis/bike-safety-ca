@@ -125,6 +125,15 @@ cities:
     files: napa
     summary: napa
     config: ../config/held_back/final_test/napa.yaml
+  - id: oakland
+    name: Oakland
+    county: alameda
+    folder: output/oakland_2026-12-05
+    files: oakland
+    summary: oakland
+    config: ../config/oakland.yaml
+    routes:
+      - ../walkbike-routes-reports/oakland_schools_2026-12-06/site
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
