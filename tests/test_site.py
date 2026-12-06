@@ -2155,3 +2155,33 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     city = (out / "exampleton" / "index.html").read_text()
     assert "The crash model could not be fitted here (too few bike crashes, or the fit" in city
     assert "expected per 10 years at a corner like it" not in city
+
+
+def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton" / "summary"
+    pd.DataFrame(
+        {
+            "reporting_agency": ["0042"],
+            "share": [0.7],
+            "from_year": [2021],
+            "before": [120.0],
+            "after": [9.0],
+        }
+    ).to_csv(folder / "exampleton_reporting.csv", index=False)
+    # A table with no falls says nothing.
+    pd.DataFrame(columns=["reporting_agency", "from_year", "before", "after"]).to_csv(
+        tmp_path / "out" / "plainville" / "summary" / "plainville_reporting.csv", index=False
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    warning = (
+        '<p class="warn">⚠ Fewer police reports. Injury crash reports in Exampleton from'
+        " police agency 0042 (which filed 70% of the city&#x27;s reports over all the years"
+        " recorded) fell from about 120 a year to about 9 from 2021."
+    )
+    assert warning in city
+    # In the crash map's section, after its count.
+    assert city.index('<h2 id="crashes">') < city.index(warning) < city.index('<h2 id="model">')
+    assert 'class="warn"' not in (out / "plainville" / "index.html").read_text()

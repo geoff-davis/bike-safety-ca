@@ -726,6 +726,7 @@ def page(
     unusual: dict[str, Any] | None = None,
     view_label: str = "whole area",
     records_to: str = "",
+    warnings: list[str] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -733,6 +734,7 @@ def page(
     from the internet.  Only the demo city has a banner, saying its crashes
     are made up.  ``view_label`` is the area menu's name for everything shown, and
     ``records_to`` the last month the records cover, said with their credit.
+    ``warnings`` are lasting falls in police reporting, shown under the year filter.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
     ``shared``), for its pop-up and its row here and for the city's page on the site.
     """
@@ -750,6 +752,9 @@ def page(
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
+        "/*REPORTING*/": "".join(
+            f'<div class="rwarn">⚠ {html.escape(w)}</div>' for w in warnings or []
+        ),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
@@ -808,6 +813,7 @@ def build(
     unusual: dict[str, Any] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
+    warnings: list[str] | None = None,
 ) -> Path:
     """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
 
@@ -849,6 +855,7 @@ def build(
         circles=circles,
         view_label=view_label,
         records_to=records_to(crashes),
+        warnings=warnings,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

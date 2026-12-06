@@ -43,6 +43,7 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca import links
+from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
@@ -351,6 +352,15 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
+
+
+def reporting_notes(city: City) -> list[str]:
+    """Warnings of lasting falls in police reporting for the city (``report`` writes the
+    table, ``checks.reporting.drop_notes`` words them); none without the table."""
+    path = city.folder / "summary" / f"{city.summary}_reporting.csv"
+    if not path.exists():
+        return []
+    return reporting.drop_notes(pd.read_csv(path, dtype={"reporting_agency": str}), city.name)
 
 
 def estimated(city: City) -> bool:
@@ -882,9 +892,11 @@ def city_page(
         if look.years
         else ""
     )
+    warnings = "".join(f'<p class="warn">⚠ {e(note)}</p>' for note in reporting_notes(city))
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + count
+        + warnings
         + thumb
         + '<p><a href="crash-map.html">Open the crash map</a>: filter by age, year, time of day'
         " and how the crash happened; zoom in for collision diagrams.</p>"

@@ -412,3 +412,105 @@ def test_a_minor_injury_ratio_that_cannot_be_measured_is_not_assessable() -> Non
     serious_only = whole | {y: {"2": 3} for y in range(2016, 2020)}
     none = reporting.minor_injury_change(_by_grade(serious_only))
     assert none["verdict"] == reporting.NOT_ASSESSABLE and "no minor-injury" in none["reason"]
+
+
+def _yearly(agency: str, city: str, counts: dict[int, int]) -> pd.DataFrame:
+    """Made-up injury crashes: ``counts[year]`` for the agency, all naming ``city``."""
+    rows = [
+        {
+            "reporting_agency": agency,
+            "CITY": city,
+            "year": year,
+            "collision_date": f"{year}-12-20",
+            "COLLISION_SEVERITY": "4",
+        }
+        for year, n in counts.items()
+        for _ in range(n)
+    ]
+    return pd.DataFrame(rows)
+
+
+def test_a_city_is_told_of_a_lasting_fall_in_its_police_reports() -> None:
+    falls = {y: (100 if y < 2021 else 5) for y in range(2015, 2025)}
+    crashes = pd.concat(
+        [
+            _yearly("1001", "TOWN", falls),
+            _yearly("9001", "TOWN", dict.fromkeys(range(2015, 2025), 3)),  # too few to count
+            _yearly("2002", "OTHERVILLE", falls),  # another city's fall
+            _yearly("3003", "TOWN", dict.fromkeys(range(2015, 2025), 40)),
+        ],
+        ignore_index=True,
+    )
+    found = reporting.city_drops(crashes, "Town")
+    assert found.to_dict("records") == [
+        {
+            "reporting_agency": "1001",
+            "share": 0.59,
+            "from_year": 2021,
+            "before": 100.0,
+            "after": 5.0,
+        }
+    ]
+    assert reporting.city_drops(crashes, "Town", share=0.9).empty
+    assert reporting.city_drops(crashes, "Nowhere").empty
+
+
+def test_a_stop_is_seen_and_only_the_city_s_own_reports_count() -> None:
+    # A department that stops altogether: its zero years still count (RN-001).
+    stops = dict.fromkeys(range(2017, 2021), 100)
+    steady = dict.fromkeys(range(2017, 2025), 4)
+    crashes = pd.concat(
+        [_yearly("1001", "TOWN", stops), _yearly("3003", "TOWN", steady)], ignore_index=True
+    )
+    found = reporting.city_drops(crashes, "Town")
+    assert found[["reporting_agency", "from_year", "after"]].values.tolist() == [
+        ["1001", 2021, 0.0]
+    ]
+    # A department whose reports fall elsewhere but not in the city: no warning (RN-002).
+    elsewhere = pd.concat(
+        [
+            _yearly("1001", "TOWN", dict.fromkeys(range(2015, 2025), 30)),
+            _yearly("1001", "OTHER", {y: (90 if y < 2020 else 0) for y in range(2015, 2025)}),
+        ],
+        ignore_index=True,
+    )
+    assert reporting.city_drops(elsewhere, "Town").empty
+    # Reports with no agency count in the city's total (RN-004): the falling department
+    # then files under a fifth.
+    unknown = _yearly("", "TOWN", dict.fromkeys(range(2015, 2025), 100))
+    small = pd.concat(
+        [_yearly("1001", "TOWN", {y: (20 if y < 2021 else 2) for y in range(2015, 2025)}), unknown],
+        ignore_index=True,
+    )
+    assert reporting.city_drops(small, "Town").empty
+
+
+def test_the_warning_says_what_fell_and_names_the_agency_by_code() -> None:
+    drops = pd.DataFrame(
+        {
+            "reporting_agency": ["1001"],
+            "share": [0.626],
+            "from_year": [2021],
+            "before": [337.5],
+            "after": [16.0],
+        }
+    )
+    (note,) = reporting.drop_notes(drops, "Town")
+    assert note == (
+        "Fewer police reports. Injury crash reports in Town from police agency 1001 (which "
+        "filed 63% of the city's reports over all the years recorded) fell from about 338 a "
+        "year to about 16 from 2021. That may be fewer crashes, or a change in police "
+        "reporting that makes later years look safer than they were: compare them with "
+        "earlier years with care."
+    )
+
+
+def test_the_city_check_reads_an_older_table_without_severity(tmp_path: Path) -> None:
+    # Older merged tables may lack COLLISION_SEVERITY; the city check does not need it.
+    from bike_safety_ca.io import crs_tag
+
+    table = _yearly("1001", "TOWN", {2020: 2, 2021: 1}).drop(columns="COLLISION_SEVERITY")
+    table = table.assign(possible_duplicate_of=None, injury_crash=True)
+    table.to_parquet(tmp_path / f"crashes_merged_{crs_tag('EPSG:3310')}.parquet")
+    found = reporting.load(tmp_path, "EPSG:3310", 2015, unknown=True, columns=reporting.DROP_FIELDS)
+    assert len(found) == 3 and "COLLISION_SEVERITY" not in found
