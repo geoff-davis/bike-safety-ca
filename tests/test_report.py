@@ -710,3 +710,27 @@ def test_a_pattern_sorts_the_same_from_every_compass_direction() -> None:
             if len(found) > 1:
                 odd.append((bike_move, other_move, turn, streets, sorted(map(str, found))))
     assert odd == []
+
+
+def test_each_crash_has_a_short_key_that_holds_across_builds(crashes: gpd.GeoDataFrame) -> None:
+    # The address names an open crash by this key (crash=): made from the crash's merged
+    # id, so a link still opens the same crash when the page is built from newer records.
+    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    keys = [r["k"] for r in rows]
+    assert all(re.fullmatch(r"[0-9a-f]{12}", k) for k in keys) and len(set(keys)) == len(keys)
+    again = movement.crash_rows(crashes.iloc[::-1], PARTIES, STREETS, CONFIG.child_max_age)
+    assert {r["k"] for r in again} == set(keys)
+    assert movement.crash_key("made-up-1") == movement.crash_key("made-up-1")
+    # Two crashes with one key: neither keeps it, so no address opens the wrong one.
+    same = movement._unique_keys([{"k": "ab"}, {"k": "ab"}, {"k": "cd"}])
+    assert [r["k"] for r in same] == ["", "", "cd"]
+
+
+def test_the_area_label_names_the_city_line_only_for_the_city_s_own_outline() -> None:
+    # "with corners on the city line" is true only where the outline is the city limit;
+    # a custom area that takes in a neighbour keeps the plain "whole area".
+    from bike_safety_ca.report.__main__ import _same_shape
+
+    city = box(0, 0, 1000, 1000)
+    assert _same_shape(city, box(0, 0, 1000, 1000.0000001))
+    assert not _same_shape(city, box(0, 0, 2000, 1000))

@@ -42,6 +42,7 @@ import markdown as md
 import pandas as pd
 import yaml
 
+from bike_safety_ca import links
 from bike_safety_ca.config import Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
@@ -1856,6 +1857,34 @@ def add_bar(
     page.write_text(text)
 
 
+# The site's own page on the crash model, and its section on the unusual corners: the
+# crash map's links to the model's write-up (``links.MODEL_DOC``, on GitHub) go there.
+# Each is (the link on the map, the section's id on the site's page, or None for the page).
+MODEL_PAGE = "risky-intersections"
+MODEL_LINKS = [
+    (
+        f'href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes"',
+        "corners-with-unusually-many-crashes",
+    ),
+    (f'href="{links.MODEL_DOC}"', None),
+]
+
+
+def local_model_links(page: Path, up: str, source: str) -> None:
+    """Point a crash map's links to the model's technical write-up at the site's
+    page on it, which a reader who is not a statistician can follow; that page
+    links on to the write-up.  ``source`` is that page's Markdown: a link to a
+    section that the page, as published, has no heading id for keeps going to
+    the write-up (the ids are read from the page as rendered, as for the guide)."""
+    text = page.read_text()
+    ids = set(re.findall(r'<h[1-6] id="([^"]+)"', _render(source)))
+    for old, section in MODEL_LINKS:
+        if section is None or section in ids:
+            to = f"methods/{MODEL_PAGE}.html" + (f"#{section}" if section else "")
+            text = text.replace(old, f'href="{up}{to}"')
+    page.write_text(text)
+
+
 class _Head(HTMLParser):
     """A page's head, read as a browser reads it: where it ends (``end``, the place of
     its ``</head>`` in the text, or ``None`` for a page with none) and whether it names
@@ -2152,6 +2181,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             # The guide's walkthrough of the crash map, when it has one.
             section=CRASH_GUIDE if _in_guide(site, CRASH_GUIDE) else "",
         )
+        if MODEL_PAGE in methods(site):
+            local_model_links(out / city.id / "crash-map.html", "../", methods(site)[MODEL_PAGE][1])
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")

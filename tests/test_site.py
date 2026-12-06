@@ -2058,3 +2058,42 @@ def test_pages_name_what_the_code_does_not_the_project(tmp_path: Path) -> None:
         text = page.read_text()
         assert ">bike-safety-ca</a>" not in text and ">walkbike-routes</a>" not in text, page
         assert "walkbike-routes project" not in text, page
+
+
+def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Path) -> None:
+    # "How the model works" opened the technical write-up on GitHub; on the site it opens
+    # the plain-language methods page, which links on to the write-up.
+    from bike_safety_ca import links
+
+    page = tmp_path / "crash-map.html"
+    page.write_text(
+        f'<a href="{links.MODEL_DOC}">How the model works</a>'
+        f'<a href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes">How these corners</a>'
+    )
+    before = page.read_text()
+    methods = (Path(__file__).parents[1] / "site/methods/risky-intersections.md").read_text()
+    site.local_model_links(page, "../", methods)
+    text = page.read_text()
+    assert links.MODEL_DOC not in text
+    assert 'href="../methods/risky-intersections.html"' in text
+    assert 'href="../methods/risky-intersections.html#corners-with-unusually-many-crashes"' in text
+    # A methods page without the section: that link keeps going to the write-up's,
+    # rather than to a place on the page that is not there.
+    for source in (
+        "# Ranking\n\n## The idea\n",
+        # A bare "##" before the words is an empty heading, not this section.
+        "# Ranking\n\n##\nCorners with unusually many crashes\n",
+    ):
+        page.write_text(before)
+        site.local_model_links(page, "../", source)
+        text = page.read_text()
+        assert 'href="../methods/risky-intersections.html"' in text
+        assert f'href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes"' in text
+    # The heading written another way, with the same id once published, is found.
+    for source in (
+        "# Ranking\n\nCorners with unusually many crashes\n-----\n",
+        "# Ranking\n\n## Corners with *unusually* many crashes\n",
+    ):
+        page.write_text(before)
+        site.local_model_links(page, "../", source)
+        assert links.MODEL_DOC not in page.read_text()
