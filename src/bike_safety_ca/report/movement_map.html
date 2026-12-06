@@ -115,7 +115,7 @@ body.printing #panel table.st th{font-size:11.5px}@media print{#panel table.st t
 body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#panel button.go{color:inherit;text-decoration:none}}
 </style></head><body>
 /*WARN*/
-<div id="ptitle"><h1 id="ptitleh">Cyclist crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
+<div id="ptitle"><h1 id="ptitleh">Cyclist crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
 <header>
 <h1 id="title">Cyclist crashes, /*CITY*/</h1>
 <label id="rkw" hidden>Show <select id="view"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label>
@@ -138,7 +138,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
 <main><div id="map"></div><div id="pkey"></div><aside id="panel"></aside></main>
-<footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
+<footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
@@ -367,7 +367,7 @@ const TIPS={
  fault:"The party the reporting officer judged most at fault: the officer's view at the scene, not a court finding.",
  cause:"The primary collision factor: the officer's judgement of the main cause, as a category of California Vehicle Code violation.",
  pattern:"What the parties were doing just before the crash, such as a car turning left and a cyclist going straight.",
- unusual:"Corners with more bike crashes on record than a corner like them would usually have, judged from their car crashes and from the bike crashes along their streets. Listed: two or more bike crashes on record and at least a 90% chance of being above the usual. The most extra crashes first. A place to look first, not a finding that the corner is unsafe.",
+ unusual:"Corners with more bike crashes on record than is typical for a corner like them, judged from their car crashes and from the bike crashes along their streets. Listed: two or more bike crashes on record and at least a 90% chance of being above the usual. The most extra crashes first. A place to look first, not a finding that the corner is unsafe.",
  repeated:"Patterns with another party that appear in more than one crash in view.",
  check:"Crashes drawn with a caveat: movements that do not meet as reported, a cyclist drawn against traffic from the movements alone, or wrong side cited with the party unclear.",
  serious:"Crashes whose worst injury was fatal or serious (in police terms a suspected serious injury, such as broken bones, severe cuts or burns, or loss of consciousness).",
@@ -453,7 +453,7 @@ const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 // On a narrow map the credits ran to five lines, over the scale bar: there the map carries one short line, which leads to the whole credits under the lists.
-map.attributionControl.addAttribution('<span class="cw">Streets &copy; OpenStreetMap contributors | /*CREDIT*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
+map.attributionControl.addAttribution('<span class="cw">Streets &copy; OpenStreetMap contributors | /*CREDIT*//*TO*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
 (ASK.get("bg")==="osm"?osm:builtin).addTo(map); // the background the address names (bg=osm), else the built-in streets
 const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760}).addTo(map); // on a narrow map, a button that opens the choice
@@ -592,7 +592,7 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.targe
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();
   byId("credits").scrollIntoView({block:"end"});byId("credits").focus({preventScroll:true});});
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
-const UCAP=50,UNNOTE=`Each circle is a corner with more bike crashes on record in ${esc(UNUSUAL.y)} than a corner like it would usually have, judged from its car crashes and from the bike crashes along its streets. Bigger: more extra crashes. A place to look first, not a finding that the corner is unsafe: more people may ride through it than its streets suggest.`;
+const UCAP=50,UNNOTE=`Each circle is a corner with more bike crashes on record in ${esc(UNUSUAL.y)} than is typical for a corner like it, judged from its car crashes and from the bike crashes along its streets. Bigger: more extra crashes. A place to look first, not a finding that the corner is unsafe: more people may ride through it than its streets suggest.`;
 const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
 // The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones: see unusualTable).
 const renumber=()=>{const at=shown()+map.getZoom();if(at===numbersAt)return;numbersAt=at;
@@ -854,7 +854,7 @@ function legend(){const lv=shown()==="crashes"?level():shown();if(lv===legendLev
   `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
   "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>");}
-// The predicted-risk view's key: what the circles' size, colour and outline mean.
+// The risky intersections view's key: what the circles' size, colour and outline mean.
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" fill-opacity=".75" stroke="#222" stroke-width="2"/></svg>`;
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
@@ -867,7 +867,7 @@ function unusualLegend(){
   const xs=UNUSUAL.c.map(k=>k.x),lo=Math.min(...xs),hi=Math.max(...xs);
   return `<b>Corners with unusually many crashes</b>`+
     (hi>lo?`<div>${udot(lo,true)} ${udot(hi,true)} bigger: more extra bike crashes</div>`:"")+
-    `<div>${udot(lo,true)} very likely more than chance</div><div>${udot(lo,false)} likely more than chance</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
+    `<div>${udot(lo,true)} very unlikely to be chance alone</div><div>${udot(lo,false)} unlikely to be chance alone</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
     `<div style='color:#5d646c'>The number on a circle is the corner's in the list.</div>`+
     `<div style='color:#5d646c'>Click a circle for the corner's record. Switch "Show" back to recorded crashes for the crash key.</div>`+
     `<div><a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a></div>`;}

@@ -65,6 +65,14 @@ def by_age(crashes: gpd.GeoDataFrame, parties: pd.DataFrame, child_max_age: int)
     return table.reindex([*labels, UNKNOWN]).fillna(0).astype(int).rename_axis("age")
 
 
+def records(crashes: pd.DataFrame) -> pd.DataFrame:
+    """The first and last month the injury crashes cover, as YYYY-MM: the site says the
+    last year is partial from it ("records to September 2026").  Blank with no crashes."""
+    dates = pd.to_datetime(crashes.date) if len(crashes) else pd.Series(dtype="datetime64[ns]")
+    first, last = (f"{d:%Y-%m}" if pd.notna(d) else "" for d in (dates.min(), dates.max()))
+    return pd.DataFrame({"first": [first], "last": [last]}, index=pd.Index(["all"], name="span"))
+
+
 def tables(
     crashes: gpd.GeoDataFrame, parties: pd.DataFrame, child_max_age: int
 ) -> dict[str, pd.DataFrame]:
@@ -73,6 +81,7 @@ def tables(
         "cyclist_crashes_by_cause": by_cause(crashes),
         "cyclist_crashes_by_hour": by_hour(crashes),
         "cyclists_by_age": by_age(crashes, parties, child_max_age),
+        "records": records(crashes),
     }
 
 

@@ -69,7 +69,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     # it was dated by the ranking's years and not called an expectation at all.
     # 2015–2024 is ten years, so the estimate is shown as the model gives it.
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
-        "A major arterial meets an arterial. Recorded in 2015–2024: 1 bike crash and "
+        "A major road meets a main road. Recorded in 2015–2024: 1 bike crash and "
         "16 car-only crashes. Expected at a corner like this: about 4.2 bike crashes "
         "per 10 years."
     )
@@ -79,7 +79,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     assert ranking.why(top.iloc[0]).endswith("about 4.2 bike crashes over the years used.")
     # No estimate (the blend) and no second road class: none is made up.
     assert ranking.why(top.iloc[1], (2015, 2024)) == (
-        "Collectors meet. Recorded in 2015–2024: 2 bike crashes and 1 car-only crash."
+        "Connecting streets meet. Recorded in 2015–2024: 2 bike crashes and 1 car-only crash."
     )
     assert "Recorded in the years used:" in ranking.why(top.iloc[1])
     marks = ranking.markers(top, (2015, 2024))
@@ -106,7 +106,10 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
     # The estimate's period and meaning, and how the order was tested, are stated.
-    assert "expected per 10 years at a corner with its traffic" in text
+    assert "expected per 10 years at a corner like it, from its car crashes" in text
+    assert (
+        "own bike crashes, all recorded in 2015–2024." in text and "street-length model" not in text
+    )
     assert "not a forecast" in text and ranking.TESTED in text
     assert text.count("Recorded in 2015–2024:") == 3
     # The reader can find how the model works, and the project that made the page.
@@ -127,6 +130,15 @@ def test_the_map_carries_the_corners_and_a_switch_only_when_given() -> None:
         [], {k: [] for k in "MTLSP"}, [], config, (34.0, -118.0), [], ranked=marks
     )
     assert "const RANKED=[];" in plain
+    # The credit says where the records end, when known.
+    assert "(CCRS), California Highway Patrol, via data.ca.gov." in plain
+    dated = movement.page(
+        [], {k: [] for k in "MTLSP"}, [], config, (34.0, -118.0), [], records_to="May 2026"
+    )
+    assert dated.count("via data.ca.gov, records to May 2026") == 3
+    crashes = pd.DataFrame({"date": pd.to_datetime(["2025-01-03", "2026-05-30", "2024-02-01"])})
+    assert movement.records_to(crashes) == "May 2026"
+    assert movement.records_to(crashes.iloc[:0]) == ""
     assert '"r":1' in ranked and "</script> B" not in ranked  # script-safe
     assert '<label id="rkw" hidden>' in ranked  # shown by the page's script when there are corners
     # Every map credits the project; the risk view links how the model works.
@@ -247,12 +259,17 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     # enough.  Of the two left, the first has 0.65 extra crashes and the other 0.56.
     assert found["rank"].tolist() == [1, 3] and found.place.tolist() == [1, 2]
     assert ranking.stands_out(found.iloc[0]) == (
-        "6 bike crashes recorded, where a corner like it would usually have about 3.6. "
-        "Likely more than chance."
+        "6 bike crashes recorded, where about 3.6 is typical for a corner like it. "
+        "Unlikely to be chance alone."
     )
     assert ranking.stands_out(found.iloc[1]) == (
-        "2 bike crashes recorded, where a corner like it would usually have under 0.1. "
-        "Very likely more than chance."
+        "2 bike crashes recorded, where under 0.1 is typical for a corner like it. "
+        "Very unlikely to be chance alone."
+    )
+    # With the ranking's years, both figures are dated, so neither is read as a rate.
+    assert ranking.stands_out(found.iloc[0], (2015, 2024)) == (
+        "6 bike crashes recorded in 2015–2024, where about 3.6 is typical for a corner like "
+        "it over those years. Unlikely to be chance alone."
     )
     # As the crash map draws them: in the list's order, numbered, with the extra crashes
     # (the circle's size), how sure (its colour) and the page's words.  This ranking
@@ -264,7 +281,7 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
         (2, "Ash Lane", 0.56, True, None),
     ]
     assert (drawn["c"][0]["lat"], drawn["c"][0]["lon"]) == (34.05, -118.05)
-    assert drawn["c"][1]["w"] == ranking.stands_out(found.iloc[1])
+    assert drawn["c"][1]["w"] == ranking.stands_out(found.iloc[1], (2019, 2024))
     table.assign(intersection=[11, 12, 13, 14, 15]).to_csv(path, index=False)
     assert [k["si"] for k in ranking.standouts(path, None)["c"]] == [11, 13]
     assert ranking.standouts(path, None)["y"] == "the years used"
@@ -282,3 +299,28 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
         path, index=False
     )
     assert ranking.standouts(path, None)["c"] == []
+
+
+def test_the_summary_records_the_months_the_crashes_cover() -> None:
+    from bike_safety_ca.report import summary
+
+    crashes = pd.DataFrame({"date": pd.to_datetime(["2015-01-02", "2026-09-30", "2020-05-05"])})
+    assert list(summary.records(crashes).loc["all"]) == ["2015-01", "2026-09"]
+    assert list(summary.records(crashes.iloc[:0]).loc["all"]) == ["", ""]
+
+
+def test_a_blend_ranking_is_described_without_an_expected_count(tmp_path: Path) -> None:
+    # The hand-built blend orders corners and gives no expected count: the list says so,
+    # and promises no rate per 10 years.
+    path = _ranking(tmp_path / "r.csv")
+    table = pd.read_csv(path).assign(expected_bike_crashes=float("nan"), method="blend")
+    table.to_csv(path, index=False)
+    assert not ranking.has_estimates(table)
+    (written,) = ranking.write(
+        ranking.top(path, 3), "Example", (2015, 2024), tmp_path / "out", pdf=False
+    )
+    text = written.read_text()
+    assert "The crash model could not be fitted here (too few bike crashes, or the fit" in text
+    assert "an order, not an expected count" in text
+    assert "expected per 10 years" not in text
+    assert ranking.has_estimates(pd.read_csv(_ranking(tmp_path / "s.csv")))

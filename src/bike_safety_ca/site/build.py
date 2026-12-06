@@ -56,6 +56,7 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 # not blocked (no robots.txt): a crawler has to fetch a page to see the header.
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
+REDIRECTS = "_redirects"  # Cloudflare Pages: old addresses sent on to new ones
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
 GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
 CRASH_GUIDE = "check-a-street-or-intersection"  # the guide's section on the crash map
@@ -248,7 +249,7 @@ def load(path: Path, root: Path) -> Site:
         if not city.folder.is_dir():
             raise ValueError(f"{path}: {city.name}: no output folder {city.folder}")
         for framing in city.prints or ():
-            if framing.name in {"predicted-risk", "top-corners", "unusual-corners"}:
+            if framing.name in {*RESERVED, "predicted-risk"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
                     " the site gives the risk map, the corner list or the map of the corners"
@@ -278,6 +279,26 @@ class Glance:
     cyclist: int = 0
     child: int = 0
     child_label: str = ""
+    to: str = ""  # the last month the records cover, as "September 2026"; "" if not known
+
+
+def records_to(city: City) -> str:
+    """The last month the city's crash records cover (``summary.records``), in words.
+
+    The area's and the city's tables come from one download; the later is taken, since a
+    small city's last crash can be months before the records end.
+    """
+    found = []
+    for prefix in ("area", city.summary):
+        table = city.folder / "summary" / f"{prefix}_records.csv"
+        if table.exists():
+            last = str(pd.read_csv(table, dtype=str).get("last", pd.Series([""])).iloc[0])
+            if re.fullmatch(r"\d{4}-\d{2}", last):
+                found.append(last)
+    if not found:
+        return ""
+    year, month = (int(v) for v in max(found).split("-"))
+    return f"{date(year, month, 1):%B %Y}"
 
 
 def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
@@ -320,6 +341,7 @@ def glance(city: City) -> Glance:
         cyclist=int(sum(int(row[c]) for c in cyclist_cols)),
         child=int(row[child_col]) if child_col else 0,
         child_label=str(child_col).removeprefix("Cyclist ") if child_col else "",
+        to=records_to(city),
     )
 
 
@@ -329,6 +351,12 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
+
+
+def estimated(city: City) -> bool:
+    """Whether the city's ranking gives expected counts (``ranking.has_estimates``)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    return path.exists() and ranking.has_estimates(pd.read_csv(path))
 
 
 def unusual(city: City) -> pd.DataFrame | None:
@@ -525,12 +553,19 @@ def _unusual(city: City) -> str:
 
     years = ranked_years(city)
     period = f", {years[0]}–{years[1]}," if years else ""
+    # Told apart from the risky intersections' figure only when that is per PER years.
+    apart = (
+        f" These are counts over {years[0]}–{years[1]}, not the risky intersections' figure"
+        f" per {ranking.PER} years."
+        if years
+        else ""
+    )
     items = "".join(
         "<li><b>"
         + _on_the_map(
             ranking.named(row.streets), "unusual", places.get((number, ranking.named(row.streets)))
         )
-        + f"</b> · {e(ranking.stands_out(row))}"
+        + f"</b> · {e(ranking.stands_out(row, years))}"
         + e(pattern(number, ranking.named(row.streets)))
         + (" Also among the risky intersections above." if row.place <= TOP else "")
         + "</li>"
@@ -552,16 +587,16 @@ def _unusual(city: City) -> str:
     )
     return (
         f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
-        f"<p>These corners have more bike crashes on record{period} than a corner like them"
-        " would usually have, judged from their car crashes and from the bike crashes along"
-        f" their streets. {ranking.UNUSUAL_TESTED}</p>"
+        f"<p>These corners have more bike crashes on record{period} than is typical for a"
+        " corner like them, judged from their car crashes and from the bike crashes along"
+        f" their streets.{apart} {ranking.UNUSUAL_TESTED}</p>"
         "<p>A corner can be here because something about it leads to crashes, or because more"
         " people ride through it than its streets suggest. Either way it is a place to look"
         " first, not a finding that the corner is unsafe.</p>"
         + listed
         + f'<p class="sub">Listed: corners with {crash_history.UNUSUAL_CRASHES} or more bike'
         f" crashes on record and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of being"
-        f" above what a corner like them would usually have.{more}</p>"
+        f" above what is typical for a corner like them.{more}</p>"
     )
 
 
@@ -773,6 +808,17 @@ def _on_map(city: City, look: Glance, on_map: int | None, at_edge: int | None) -
     return f" The map shows {on_map:,}, {at_edge:,} of them {where}"
 
 
+def cite(site: Site, city: City, look: Glance) -> str:
+    """A credit line for a city's page, ready to paste: the records, their months and
+    the site."""
+    span = f" {look.years[0]} to {look.to or look.years[1]}" if look.years else ""
+    where = f", {re.sub(r'^https?://', '', site.url).rstrip('/')}" if site.url else ""
+    return (
+        f"Bike crashes in {city.name}{where}, from crash records{span} in TIMS (SafeTREC, UC "
+        "Berkeley) and CCRS (California Highway Patrol)."
+    )
+
+
 def city_page(
     site: Site,
     city: City,
@@ -789,7 +835,8 @@ def city_page(
     top = corners(city)
     studies = route_studies(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
-    dates = (f"Crash data {period} · " if period else "") + f"built {e(site.built)}"
+    upto = f", records to {look.to}" if look.to else ""
+    dates = (f"Crash data {period}{upto} · " if period else "") + f"built {e(site.built)}"
     # The lead and the buttons name only what this city's page has.
     lead = f"Where cyclists are hurt in {e(city.name)}"
     if top and studies:
@@ -807,32 +854,16 @@ def city_page(
         + "".join(
             f'<a href="#{section}" title="{_hint(section, city)}">{_icon(section)}{name}</a>'
             for section, name in (
-                ("hospital", "Bike injuries treated in hospital"),
                 ("crashes", "Crash map"),
                 ("model", "Risky intersections"),
                 ("routes", "Walking and cycling routes"),
+                ("hospital", "Bike injuries treated in hospital"),
             )
             if (section != "model" or top) and (section != "routes" or studies)
         )
         + "</nav>",
     ]
 
-    parts.append(
-        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
-        "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
-        " patients live, so these are by county and statewide: not a city total, and not to be"
-        " added to the police counts below.</p><ul>"
-        + (
-            f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a></li>'
-            if county.hospital
-            else ""
-        )
-        + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
-        + _how(site, "hospital", "How these figures are made", "../")
-        + _guide(
-            site, "find-bicycle-injury-figures", "Guide: finding bicycle injury figures", "../"
-        )
-    )
     thumb = (
         f'<figure class="map"><a class="map" href="crash-map.html"><img src="crash-map.webp"'
         f' width="{CITY_MAP[0]}" height="{CITY_MAP[1]}" alt="The crash map" loading="lazy"></a>'
@@ -880,7 +911,8 @@ def city_page(
         opens = NAMES_OPEN if "<b><a " in preview else ""
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
-            f"<p>{_estimates(ranked_years(city))} {ranking.TESTED} Places worth a closer"
+            f"<p>{ranking.estimates(ranked_years(city), estimated(city))} {ranking.TESTED}"
+            " Places worth a closer"
             " look, not verdicts: what to change at a corner is for an engineer who has"
             " looked at it.</p>"
             + _how(site, "risky-intersections", "How the risky intersections are found", "../")
@@ -959,6 +991,23 @@ def city_page(
                 + "</section>"
             )
 
+    # County figures, which link away from the page, come after the city's own.
+    parts.append(
+        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
+        "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
+        " patients live, so these are by county and statewide: not a city total, and not to be"
+        " added to the police counts above.</p><ul>"
+        + (
+            f'<li><a href="../county/{county.id}/index.html">{e(county.name)}</a></li>'
+            if county.hospital
+            else ""
+        )
+        + '<li><a href="../state/index.html">California</a> (statewide)</li></ul>'
+        + _how(site, "hospital", "How these figures are made", "../")
+        + _guide(
+            site, "find-bicycle-injury-figures", "Guide: finding bicycle injury figures", "../"
+        )
+    )
     if downloads:
         links = "".join(
             f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
@@ -971,17 +1020,8 @@ def city_page(
             f'<ul class="prints">{links}</ul>'
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
+    parts.append(f'<p class="credit">To credit this page: {e(cite(site, city, look))}</p>')
     return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
-
-
-def _estimates(years: tuple[int, int] | None) -> str:
-    """How the model scores corners, with the years its rate comes from."""
-    rate = f", at the rate of {years[0]}–{years[1]}" if years else ""
-    return (
-        "The crash model scores every corner by the bike crashes expected"
-        f" {ranking.unit(years)} at a corner with its traffic, street design and crash"
-        f" history{rate}: a rate for comparing corners, not a forecast."
-    )
 
 
 def _slug(text: str) -> str:
@@ -994,16 +1034,25 @@ def _slug(text: str) -> str:
 NATIVE = {
     "crash-map.html": "crash_movement_map.html",
     "city.pdf": "city.pdf",
-    "predicted-risk.pdf": "predicted_risk.pdf",
+    "risky-intersections.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
     "unusual-corners.pdf": "unusual_corners.pdf",
 }
+# Names the site published a file under before, by its name now: the old address is
+# sent on to the new (``redirects``), and a folder may still hold a copy under it.
+# "Predicted risk" went in December 2026: the model gives a rate, not a forecast.
+FORMER = {"risky-intersections.pdf": "predicted-risk.pdf"}
+# The names the site gives the risk map, the corner list and the unusual corners' map.
+RESERVED = {"risky-intersections", "top-corners", "unusual-corners"}
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
 
 def found(city: City, name: str) -> Path | None:
     """The file in the city's folder published as ``<files>-<name>``, if there is one."""
-    for candidate in (city.folder / f"{city.files}-{name}", city.folder / NATIVE.get(name, name)):
+    candidates = [city.folder / f"{city.files}-{name}", city.folder / NATIVE.get(name, name)]
+    if name in FORMER:
+        candidates.append(city.folder / f"{city.files}-{FORMER[name]}")
+    for candidate in candidates:
         if candidate.is_file():
             return candidate
     return None
@@ -1025,7 +1074,7 @@ def pdfs(city: City) -> dict[str, Path]:
             if match:
                 corners.add(int(match.group(1)))
         framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
-    names = [*framings, "predicted-risk.pdf", "top-corners.pdf", "unusual-corners.pdf"]
+    names = [*framings, "risky-intersections.pdf", "top-corners.pdf", "unusual-corners.pdf"]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -1033,10 +1082,22 @@ def pdfs(city: City) -> dict[str, Path]:
     }
 
 
+def redirects(site: Site) -> str:
+    """Cloudflare's ``_redirects``: each file's former address sent on to its own, for
+    the files this build publishes."""
+    lines = [
+        f"/{city.id}/{city.files}-{FORMER[name]} /{city.id}/{city.files}-{name} 301"
+        for city in site.cities
+        for name in FORMER
+        if f"{city.files}-{name}" in pdfs(city)
+    ]
+    return "".join(f"{line}\n" for line in lines)
+
+
 def _pdf_label(published: str, city: City) -> str:
     name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
     fixed = {
-        "predicted-risk": "Risky intersections map",
+        "risky-intersections": "Risky intersections map",
         "top-corners": "Risky intersections list",
         "unusual-corners": "Corners with unusually many crashes map",
     }
@@ -2250,6 +2311,9 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
+    moved = redirects(site)
+    if moved:
+        (out / REDIRECTS).write_text(moved)
     if site.url:  # last, so that the copied maps and reports are in place
         add_addresses(out, site.url)
     problems = check(out, written, site)

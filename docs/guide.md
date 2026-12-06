@@ -694,7 +694,7 @@ prints:
 `at` is an intersection with at least one crash, named exactly as the map
 names it (click its circle to see the name); the command stops, before
 printing anything, if no intersection or more than one has that name. A
-`centre` is latitude then longitude. `view: risk` prints the predicted-risk
+`centre` is latitude then longitude. `view: risk` prints the risky intersections
 view at that framing.
 
 A city fitted with its neighbours (Los Altos with five others) would

@@ -131,6 +131,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert files == {
         ".bike-safety-site",
         "_headers",  # the site is not public unless cities.yaml says so
+        "_redirects",  # the risk map's former address
         "404.html",
         "style.css",
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
@@ -154,12 +155,18 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/index.html",
         "plainville/crash-map.html",
         "plainville/plainville-city.pdf",
-        "plainville/plainville-predicted-risk.pdf",
+        "plainville/plainville-risky-intersections.pdf",
         "plainville/plainville-unusual-corners.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
     assert len(built) == 9  # the seven city, county and state pages, methods and 404.html
+    # The risk map was published as "predicted risk" until December 2026: the old address
+    # goes on to the new one.
+    assert (out / "_redirects").read_text() == (
+        "/plainville/plainville-predicted-risk.pdf"
+        " /plainville/plainville-risky-intersections.pdf 301\n"
+    )
     city = (out / "exampleton" / "index.html").read_text()
     assert "<b>13</b> cyclist injury crashes recorded by police in 2020–2021" in city
     assert "3 involving a cyclist 18 or under" in city
@@ -172,8 +179,16 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
-    # The short hospital section comes first, then the crash map.
-    assert city.index('<h2 id="hospital">') < city.index('<h2 id="crashes">')
+    # The city's own sections come first; the county hospital figures, which link away
+    # from the page, after them (the UX review of 2026-12-06 moved them down).
+    order = ["crashes", "model", "routes", "hospital"]
+    at = [city.index(f'<h2 id="{section}">') for section in order]
+    assert at == sorted(at)
+    nav = city.index('<nav class="actions">')
+    buttons = city[nav : city.index("</nav>", nav)]
+    assert [buttons.index(f'href="#{s}"') for s in order] == sorted(
+        buttons.index(f'href="#{s}"') for s in order
+    )
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and "<span class='draft'>draft</span>" in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
@@ -1082,8 +1097,8 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "Crash data 2020–2021" in city
-    assert "expected per 10 years at a corner with its traffic" in city
-    assert "at the rate of 2019–2020:" in city and "at the rate of 2020–2021" not in city
+    assert "expected per 10 years at a corner like it, from its car crashes" in city
+    assert "all recorded in 2019–2020." in city and "in 2020–2021." not in city
 
 
 def test_a_crash_map_that_counts_other_crashes_than_the_summary_stops_the_build(
@@ -1308,11 +1323,12 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     city = (out / "exampleton" / "index.html").read_text()
     assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
     assert ">Corners with unusually many crashes</h3>" in city
-    assert "more bike crashes on record, 2019–2020, than a corner like them" in city
+    assert "more bike crashes on record, 2019–2020, than is typical for a corner like them" in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     assert (
-        '<ol class="corners"><li><b>Elm Street / Main Street</b> · 2 bike crashes recorded, where'
-        " a corner like it would usually have about 0.2. Very likely more than chance."
+        '<ol class="corners"><li><b>Elm Street / Main Street</b> · 2 bike crashes recorded in'
+        " 2019–2020, where about 0.2 is typical for a corner like it over those years. Very"
+        " unlikely to be chance alone."
         " Also among the risky intersections above.</li></ol>"
     ) in city
     assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
@@ -1338,14 +1354,14 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        " Very likely more than chance. On the crash map, 2 of its 3 cyclist crashes share a"
+        " Very unlikely to be chance alone. On the crash map, 2 of its 3 cyclist crashes share a"
         f" pattern: {hook}. Also among the risky intersections above.</li>"
     )
     assert said in with_corner(elm | {"p": [2, 3, hook]})
     # Nothing is said for a corner whose crashes share nothing, for a map made from
     # another ranking (the corner's number or its streets differ), or for a map whose
     # entry is not of the expected form.
-    plain = " Very likely more than chance. Also among the risky intersections above.</li>"
+    plain = " Very unlikely to be chance alone. Also among the risky intersections above.</li>"
     for corner in (
         elm,
         elm | {"c": 2, "p": [2, 3, hook]},
@@ -2097,3 +2113,48 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
         page.write_text(before)
         site.local_model_links(page, "../", source)
         assert links.MODEL_DOC not in page.read_text()
+
+
+def test_a_city_page_says_where_the_records_end_and_how_to_credit_it(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton" / "summary"
+    # The area's records run later than the city's last crash: the later month is shown.
+    for prefix, last in (("area", "2021-09"), ("exampleton", "2021-06")):
+        pd.DataFrame({"span": ["all"], "first": ["2020-01"], "last": [last]}).to_csv(
+            folder / f"{prefix}_records.csv", index=False
+        )
+    out = tmp_path / "site"
+    built = site.load(config, tmp_path)
+    site.build(built, out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "Crash data 2020–2021, records to September 2021 · built" in city
+    assert "To credit this page: Bike crashes in Exampleton" in city
+    assert "from crash records 2020 to September 2021 in TIMS" in city
+    # With no table of months the page says only the years, and credits by year.
+    plain = (out / "plainville" / "index.html").read_text()
+    assert "records to" not in plain and "from crash records 2020 to 2021 in TIMS" in plain
+
+
+def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked)
+    # An older ranking with a background but no years: the unusual corners' counts are
+    # not set against a figure per 10 years, since the risky list has none.
+    undated = table.drop(columns=["first_year", "last_year"], errors="ignore").assign(
+        background_bike_crashes=[0.2, 2.4], chance_above_background=[0.96, 0.6]
+    )
+    undated.to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert ">Corners with unusually many crashes</h3>" in city
+    assert "not the risky intersections' figure" not in city
+    # The hospital figures follow the crash counts, and say so.
+    assert "not to be added to the police counts above." in city
+    # The hand-built blend gives no expected count, and the page promises none.
+    table.assign(expected_bike_crashes=float("nan")).to_csv(ranked, index=False)
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "The crash model could not be fitted here (too few bike crashes, or the fit" in city
+    assert "expected per 10 years at a corner like it" not in city

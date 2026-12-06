@@ -701,6 +701,18 @@ def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     return [count, len(here), common] if count > 1 else None
 
 
+def records_to(crashes: pd.DataFrame) -> str:
+    """The last month the injury crashes cover, as "September 2026"; "" with none.
+
+    All the crashes read for the map, car crashes too: they are many, so their last
+    month is close to the end of the records.
+    """
+    if not len(crashes) or "date" not in crashes:
+        return ""
+    last = pd.to_datetime(crashes.date).max()
+    return "" if pd.isna(last) else f"{last:%B %Y}"
+
+
 def page(
     rows: list[dict[str, Any]],
     lines: dict[str, list[Any]],
@@ -713,12 +725,14 @@ def page(
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
     view_label: str = "whole area",
+    records_to: str = "",
 ) -> str:
     """Fill the page template.
 
     ``offline`` builds the map library into the page instead of loading it
     from the internet.  Only the demo city has a banner, saying its crashes
-    are made up.  ``view_label`` is the area menu's name for everything shown.
+    are made up.  ``view_label`` is the area menu's name for everything shown, and
+    ``records_to`` the last month the records cover, said with their credit.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
     ``shared``), for its pop-up and its row here and for the city's page on the site.
     """
@@ -736,6 +750,7 @@ def page(
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
+        "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
         "/*SITES*/": compact(sites or []),
@@ -833,6 +848,7 @@ def build(
         unusual=unusual,
         circles=circles,
         view_label=view_label,
+        records_to=records_to(crashes),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

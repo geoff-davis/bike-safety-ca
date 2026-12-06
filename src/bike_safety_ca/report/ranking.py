@@ -38,8 +38,8 @@ FLOOR = 0.5
 
 # How the model's order was tested, said wherever its estimates are explained.
 TESTED = (
-    "Tested on later years, this order picked out the corners that went on to have crashes "
-    "better than past crash counts alone."
+    "Tested on later years, the corners at the top of this order went on to have more of "
+    "the bike crashes than the corners with the most crashes in the past."
 )
 
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
@@ -47,12 +47,13 @@ TESTED = (
 VERY_LIKELY = crash_history.VERY_LIKELY
 UNUSUAL = "Corners with unusually many crashes"
 UNUSUAL_HINT = (
-    "Corners with more bike crashes on record than a corner like them would usually have, "
+    "Corners with more bike crashes on record than is typical for a corner like them, "
     "judged from their car crashes and from the bike crashes along their streets."
 )
 UNUSUAL_TESTED = (
-    "Tested on later years in 23 cities, corners picked this way went on to record "
-    "about three times as many bike crashes as corners like them."
+    "In a final test on later years in 37 cities held back while the model was built, "
+    "corners picked this way went on to record 3.1 times the bike crashes the model judged "
+    "typical for them (between 2.5 and 3.8 times, allowing for chance)."
 )
 
 CREDIT = (
@@ -126,17 +127,58 @@ def unusual(path: Path) -> pd.DataFrame | None:
     )
 
 
-def stands_out(row: pd.Series) -> str:
+# How sure it is that an unusual corner's record is more than chance, in plain words.
+UNLIKELY_CHANCE = {
+    "very likely": "Very unlikely to be chance alone",
+    "likely": "Unlikely to be chance alone",
+}
+
+
+def has_estimates(table: pd.DataFrame) -> bool:
+    """Whether the ranking gives expected counts: the hand-built blend gives none."""
+    if "expected_bike_crashes" not in table:
+        return False
+    return bool(pd.to_numeric(table.expected_bike_crashes, errors="coerce").notna().any())
+
+
+def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
+    """How the model scores corners, with the years its estimate is from.
+
+    Said on the city page and in the printed list, so the two read alike.  Without
+    ``estimated`` the ranking is the hand-built blend, which orders corners and gives no
+    expected count, and the sentence says so.
+    """
+    over = f", all recorded in {_period(years)}" if years else ""
+    if not estimated:
+        return (
+            "The crash model could not be fitted here (too few bike crashes, or the fit "
+            "failed), so corners are put in order by a hand-built blend of the same inputs: "
+            "their car crashes, the bike "
+            f"crashes along their streets and their own bike crashes{over}. The blend gives an "
+            "order, not an expected count."
+        )
+    return (
+        f"The crash model gives each corner the bike crashes expected {unit(years)} at a "
+        "corner like it, from its car crashes, the bike crashes along its streets and its own "
+        f"bike crashes{over}. It is a rate for comparing corners, not a forecast of how many "
+        "crashes will happen."
+    )
+
+
+def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """How an unusual corner's record compares with its background, in plain words.
 
-    Both figures are for the ranking's years, so they compare directly.
+    Both figures are for the ranking's years, so they compare directly; the years are
+    named when known, so the count is not read as the risky list's figure per ``PER``
+    years.
     """
     background = float(row.background_bike_crashes)
     usual = "under 0.1" if background < 0.05 else f"about {background:.1f}"
+    when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
     sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
     return (
-        f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded, where a "
-        f"corner like it would usually have {usual}. {sure.capitalize()} more than chance."
+        f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded{when}, "
+        f"where {usual} is typical for a corner like it{over}. {UNLIKELY_CHANCE[sure]}."
     )
 
 
@@ -164,7 +206,7 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
                 "v": bool(float(row.chance_above_background) >= VERY_LIKELY),
-                "w": stands_out(row),
+                "w": stands_out(row, years),
             }
             for place, (_, row) in enumerate(rows)
         ],
@@ -246,13 +288,28 @@ def _a(word: str) -> str:
     return f"{'an' if word[:1] in 'aeiou' else 'a'} {word}"
 
 
+# The road classes in plain words: "arterial" and "collector" are planners' terms.
+ROAD_WORDS = {
+    "major arterial": "major road",
+    "arterial": "main road",
+    "collector": "connecting street",
+    "local": "local street",
+}
+
+
+def _road(value: Any) -> str:
+    """A road class as the city page says it."""
+    word = str(value).lower()
+    return ROAD_WORDS.get(word, word)
+
+
 def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """What the model saw at a corner, in plain words.
 
     The recorded counts are for ``years``; the model's estimate is per ``PER`` years.
     A corner ranked by the blend has no estimate, and none is given.
     """
-    major, minor = str(row.major).lower(), str(row.minor).lower()
+    major, minor = (_road(value) for value in (row.major, row.minor))
     if isinstance(row.minor, str) and minor != major:
         roads = f"{_a(major)} meets {_a(minor)}"
     else:
@@ -298,15 +355,13 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
 
 def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> str:
     """The one-page list of the top corners."""
-    method = str(table.method.iloc[0]) if len(table) else "street-length model"
     lines = [
         f"# Risky intersections: {city}",
         "",
         f"The {len(table)} intersections in {city} that the crash model ranks highest, from "
-        f"police-recorded injury crashes in {_period(years)} ({method}). The model scores "
-        f"each corner by the bike crashes expected {unit(years)} at a corner with its traffic, "
-        f"street design and crash history, at the rate of those years. {TESTED} It is a rate "
-        "for comparing corners, not a forecast of how many crashes will happen. A rank "
+        f"police-recorded injury crashes in {_period(years)}. "
+        f"{estimates(years, has_estimates(table))} {TESTED} "
+        "A rank "
         "is a place worth a closer look, not a finding: deciding what is wrong at a corner, "
         "and what to change, is for an engineer who has looked at it.",
         "",
