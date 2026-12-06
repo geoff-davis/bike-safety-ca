@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import logging
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -415,7 +416,13 @@ DROP_SHARE = 0.2
 DROP_FIELDS = [
     "year", "collision_date", "reporting_agency", "CITY", "possible_duplicate_of", "injury_crash",
 ]  # fmt: skip
-DROP_COLUMNS = ["reporting_agency", "share", "from_year", "before", "after"]
+# A recent stop: in the last year of records a department files under this share of its
+# usual yearly reports in the city.  Far below the step's ratio, since the latest months
+# are always short of reports that come in late.
+STOP_RATIO = 0.25
+# ``to_month`` (YYYY-MM) is set for a recent stop, whose ``after`` is the reports in the
+# year of records to that month; blank for a lasting step from ``from_year``.
+DROP_COLUMNS = ["reporting_agency", "share", "from_year", "before", "after", "to_month"]
 
 
 def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> pd.DataFrame:
@@ -443,8 +450,50 @@ def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> p
         counts = known.year[known.reporting_agency.eq(agency)].value_counts()
         step = level_step(counts.reindex(years, fill_value=0))
         if step is not None and step[2] < step[1]:
-            rows.append([agency, round(float(shares[agency]), 3), *step])
+            rows.append([agency, round(float(shares[agency]), 3), *step, ""])
+            continue
+        stop = recent_stop(known[known.reporting_agency.eq(agency)], mine, crashes)
+        if stop is not None:
+            rows.append([agency, round(float(shares[agency]), 3), *stop])
     return pd.DataFrame(rows, columns=DROP_COLUMNS)
+
+
+def recent_stop(
+    agency: pd.DataFrame, city: pd.DataFrame, crashes: pd.DataFrame
+) -> tuple[int, float, float, str] | None:
+    """A department that has stopped, or nearly, in the last year of the records.
+
+    ``agency`` is its reports in the city, ``city`` every report naming the city (any
+    department, or none), ``crashes`` the area's, whose last crash date ends the year
+    looked at.  The usual level is the median of yearly reports over the full years
+    before that year's first day, at least ``STEP_YEARS`` of them; the department's must
+    be at least ``STEP_LEVEL`` a year.  It is a stop when the department files under
+    ``STOP_RATIO`` of its usual level in that year and the city's other reports have not
+    taken up half of the fall: a change of the department filing is not a stop.  A stop
+    the yearly steps cannot see yet, since they need ``STEP_YEARS`` years after it: (the
+    year of that year's first day, usual level, reports in that year, its last month as
+    YYYY-MM).  None when there is no stop.
+    """
+    last = pd.to_datetime(crashes.collision_date).max()
+    if pd.isna(last):
+        return None
+    begins = (last - pd.DateOffset(years=1)) + pd.Timedelta(days=1)
+    years = all_years(crashes)
+    earlier = range(years[0] if years else begins.year, begins.year)
+    if len(earlier) < STEP_YEARS:
+        return None
+
+    def level(rows: pd.DataFrame) -> tuple[float, int]:
+        usual = float(rows.year.value_counts().reindex(earlier, fill_value=0).median())
+        return usual, int(pd.to_datetime(rows.collision_date).ge(begins).sum())
+
+    usual, recent = level(agency)
+    if usual < STEP_LEVEL or recent >= STOP_RATIO * usual:
+        return None
+    rest_usual, rest_recent = level(city.drop(index=agency.index))
+    if rest_recent - rest_usual >= (usual - recent) / 2:
+        return None
+    return begins.year, usual, float(recent), f"{last:%Y-%m}"
 
 
 def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
@@ -457,6 +506,19 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     notes = []
     for row in drops.to_dict("records"):
         before, after = float(row["before"]), float(row["after"])
+        to = str(row.get("to_month") or "")
+        if re.fullmatch(r"\d{4}-\d{2}", to):
+            month = pd.Timestamp(f"{to}-01")
+            notes.append(
+                f"Far fewer police reports. Police agency {row['reporting_agency']} filed "
+                f"{float(row['share']):.0%} of the injury crash reports in {city} over all the "
+                f"years recorded, about {before:,.0f} a year, and {after:,.0f} in the year of "
+                f"records to {month:%B %Y}, with other agencies not making up the difference. "
+                "That may be fewer crashes, or reports not yet sent or no longer sent, which "
+                "would make recent months look safer than they were: compare them with earlier "
+                "years with care."
+            )
+            continue
         notes.append(
             f"Fewer police reports. Injury crash reports in {city} from police agency "
             f"{row['reporting_agency']} (which filed {float(row['share']):.0%} of the city's "
