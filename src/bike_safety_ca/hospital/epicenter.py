@@ -54,9 +54,10 @@ Use one folder per county: the file names do not name the county.
 Several counties can be pulled after one agreement: ``--county Alameda "San
 Mateo" --into data/raw/epicenter`` (or ``--county all``) opens one browser,
 waits for "I Agree" once, and pulls each county in turn into a folder of its
-own inside ``--into`` (``alameda_profile`` with ``--profile``).  Counties whose
-folder already holds every table are skipped, so a run that stopped can be
-started again with the same command."""
+own inside ``--into`` (``alameda_profile`` with ``--profile``), largest
+county first by residents (``--residents``).  Tables already saved intact are
+skipped, so a run that stopped, at any point, carries on from its next table
+when the same command is started again."""
 
 from __future__ import annotations
 
@@ -336,6 +337,7 @@ _READ = """(ids) => {
   return {columns: t.columns().header().toArray().map(h => h.innerText),
           rows: t.rows().data().toArray(),
           filter: document.getElementById(ids.filter).innerText,
+          disconnected: document.getElementById('shiny-disconnected-overlay') !== null,
           busy: document.documentElement.classList.contains('shiny-busy')};
 }"""
 
@@ -418,6 +420,8 @@ def _query(
     previous = None
     for _ in range(POLLS):
         result = page.evaluate(_READ, ids)
+        if result.get("disconnected"):
+            raise RuntimeError("EpiCenter ended the session (the page says it is disconnected)")
         matches = accepts(result, groups, ages, years, county, definition)
         # Accept only a table that matches and is unchanged on a second read, so a
         # redraw still in progress (same headers, old rows) is not saved.  This
@@ -455,6 +459,22 @@ def _csv(result: dict) -> str:
     for row in result["rows"]:
         writer.writerow(["" if v is None else v for v in row[1:]])
     return buffer.getvalue()
+
+
+def largest_first(counties: list[str], residents_folder: Path) -> list[str]:
+    """The counties ordered by residents in the latest year, most first.
+
+    Reads the Census files saved by ``population``; ties keep the order given.
+    """
+    from bike_safety_ca.hospital.population import residents
+
+    table = residents(residents_folder)
+    latest = table[table.year.eq(table.year.max())]
+    size = latest.groupby("county").residents.sum()
+    missing = sorted(set(counties) - set(size.index))
+    if missing:
+        raise ValueError(f"no residents in {residents_folder} for {', '.join(missing)}")
+    return sorted(counties, key=lambda c: -int(size[c]))
 
 
 def folder_name(county: str, profile: bool = False) -> str:
@@ -508,6 +528,32 @@ def _planned(
     }
 
 
+def _remaining(
+    county: str,
+    out: Path,
+    years: tuple[int, int],
+    names: Collection[str] | None,
+    profile: bool,
+) -> set[str]:
+    """The planned tables (names without ".csv") that ``out`` does not yet hold intact.
+
+    A table counts as held when its file is on disk with the checksum its manifest
+    entry records, and the entry describes the same ages, groupings, place and years.
+    """
+    files = _earlier(county, out)
+    left = set()
+    for name, wanted in _planned(county, years, names, profile).items():
+        entry, path = files.get(name), out / name
+        if (
+            entry is None
+            or not path.exists()
+            or any(entry.get(k) != v for k, v in wanted.items())
+            or hashlib.sha256(path.read_bytes()).hexdigest() != entry.get("sha256")
+        ):
+            left.add(name.removesuffix(".csv"))
+    return left
+
+
 def complete(
     county: str,
     out: Path,
@@ -515,21 +561,8 @@ def complete(
     names: Collection[str] | None = REPORT_TABLES,
     profile: bool = False,
 ) -> bool:
-    """Whether ``out`` already holds every table this pull would write, as it would write it.
-
-    Each planned file must be on disk with the checksum its manifest entry records,
-    and the entry must describe the same ages, groupings, place and years.
-    """
-    files = _earlier(county, out)
-    for name, wanted in _planned(county, years, names, profile).items():
-        entry, path = files.get(name), out / name
-        if entry is None or not path.exists():
-            return False
-        if any(entry.get(k) != v for k, v in wanted.items()):
-            return False
-        if hashlib.sha256(path.read_bytes()).hexdigest() != entry.get("sha256"):
-            return False
-    return True
+    """Whether ``out`` already holds every table this pull would write, as it would write it."""
+    return not _remaining(county, out, years, names, profile)
 
 
 def _pull(
@@ -539,9 +572,18 @@ def _pull(
     years: tuple[int, int],
     names: Collection[str] | None,
     profile: bool,
+    resume: bool = False,
+    written: set[str] | None = None,
 ) -> dict:
-    """Pull one county's tables into ``out`` on a page whose agreement is accepted."""
+    """Pull one county's tables into ``out`` on a page whose agreement is accepted.
+
+    With ``resume``, tables the folder already holds intact are not pulled again.
+    """
     out.mkdir(parents=True, exist_ok=True)
+    if resume:
+        names = _remaining(county, out, years, names, profile)
+        if names:
+            log.info("%s: %d tables to pull", county, len(names))
     manifest = _manifest(county, years)
     # Files this run does not replace keep their entries; each has its own retrieved_at.
     manifest["files"] = _earlier(county, out)
@@ -575,6 +617,8 @@ def _pull(
                 # table's description.  A stop between the two writes can still
                 # leave them out of step; the checksum lets a reader detect it.
                 atomic_write_json(record, manifest)
+                if written is not None:
+                    written.add(f"{outcome}_{name}")
                 log.info("%s %s: %d rows", county, path.name, len(result["rows"]))
     return manifest
 
@@ -593,7 +637,11 @@ def download_many(
     that page.  Every folder is checked for another county's tables before the
     browser opens.  With ``skip_complete``, a county whose folder already holds
     every table is left alone, so a run that stopped can be started again.
-    Returns each pulled county's manifest.
+    It also skips each table already held intact in a county's folder, so a
+    county stopped partway carries on from its next table.  Every table is
+    written in full before its manifest entry; a stop at any point leaves the
+    tables finished so far, and the run says how to carry on.  Returns each
+    pulled county's manifest.
     """
     unknown = sorted(set(names or ()) - set(table_names()))
     if unknown:
@@ -602,10 +650,11 @@ def download_many(
     folders = {out.resolve() for _, out in pulls}
     if len({c for c, _ in pulls}) != len(pulls) or len(folders) != len(pulls):
         raise ValueError("each county once, each in a folder of its own")
-    todo = []
+    todo, skipped = [], []
     for county, out in pulls:
         if skip_complete and complete(county, out, years, names, profile):
             log.info("%s: already complete in %s; skipped", county, out)
+            skipped.append(county)
             continue
         _earlier(county, out)  # refuse a folder holding another county before the browser opens
         todo.append((county, out))
@@ -614,6 +663,8 @@ def download_many(
     from playwright.sync_api import sync_playwright
 
     manifests = {}
+    # Tables saved in this run, by county, so a stop only reports its own county's.
+    written: dict[str, set[str]] = {}
     with sync_playwright() as p:
         # Visible, so the person can read the agreement and click "I Agree" themselves.
         browser = p.chromium.launch(
@@ -625,11 +676,85 @@ def download_many(
         page.goto(URL, wait_until="domcontentloaded", timeout=120_000)
         await_agreement(page)
         page.wait_for_timeout(1500)
-        for i, (county, out) in enumerate(todo, 1):
-            log.info("County %d of %d: %s, into %s", i, len(todo), county, out)
-            manifests[county] = _pull(page, county, out, years, names, profile)
+        try:
+            for i, (county, out) in enumerate(todo, 1):
+                log.info("County %d of %d: %s, into %s", i, len(todo), county, out)
+                manifests[county] = _pull(
+                    page,
+                    county,
+                    out,
+                    years,
+                    names,
+                    profile,
+                    skip_complete,
+                    written.setdefault(county, set()),
+                )
+        except BaseException as stop:  # Ctrl-C too: say what is kept and how to go on
+            log.error(
+                "%s",
+                stopped(
+                    stop,
+                    skipped,
+                    list(manifests),
+                    todo,
+                    skip_complete,
+                    years,
+                    names,
+                    profile,
+                    written,
+                ),
+            )
+            raise
         browser.close()
     return manifests
+
+
+def stopped(
+    stop: BaseException,
+    skipped: list[str],
+    pulled: list[str],
+    todo: list[tuple[str, Path]],
+    resumes: bool,
+    years: tuple[int, int] = YEARS,
+    names: Collection[str] | None = REPORT_TABLES,
+    profile: bool = False,
+    written: dict[str, set[str]] | None = None,
+) -> str:
+    """What to tell the person when a pull stops: where, what is finished, how to go on.
+
+    ``skipped`` were complete before the run, ``pulled`` finished in it, ``todo``
+    is every county the run set out to pull with its folder, and ``resumes`` says
+    whether the same command skips saved tables (``--into``).  ``written`` are the
+    tables saved in this run, by county; only the stopped county's are used.
+    """
+    reason = type(stop).__name__ if isinstance(stop, KeyboardInterrupt) else str(stop)
+    left = [(c, out) for c, out in todo if c not in pulled]
+    finished = ", ".join(skipped + pulled) or "none"
+    if not left:
+        return f"Stopped after the last county ({reason}). Every county is finished: {finished}."
+    where = left[0][0]
+    if resumes:
+        advice = "run the same command again to carry on from the next table."
+    else:
+        # --out pulls every table it is asked for again: name the ones this run did
+        # not reach, as --only takes them (it cannot be given with --all).
+        county, out = left[0]
+        planned = _planned(county, years, names, profile)
+        saved = (written or {}).get(county, set())
+        unreached = sorted(
+            n.removesuffix(".csv") for n in planned if n.removesuffix(".csv") not in saved
+        )
+        instead = " in place of --all" if names is None else ""
+        advice = (
+            f"every table of {county} was saved in {out}; nothing needs pulling again."
+            if not unreached
+            else f"to pull only the tables this run did not reach into {out}, run again"
+            f" with --only{instead}: {' '.join(unreached)}"
+        )
+    return (
+        f"Stopped during {where} ({reason}). Finished: {finished}. Not finished: "
+        f"{', '.join(c for c, _ in left)}. Tables already saved are kept; {advice}"
+    )
 
 
 def download(
@@ -677,6 +802,13 @@ def main(argv: list[str] | None = None) -> None:
         " counties already complete there are skipped, so a stopped run can be started again",
     )
     parser.add_argument(
+        "--residents",
+        type=Path,
+        default=Path("data/raw/census/pep"),
+        help="the Census files saved by population; several counties are pulled"
+        " largest first by their residents (default: %(default)s)",
+    )
+    parser.add_argument(
         "--profile",
         action="store_true",
         help="the statewide profile's tables for this county alone, under the same names:"
@@ -706,6 +838,13 @@ def main(argv: list[str] | None = None) -> None:
     if args.out is not None:
         pulls = [(counties[0], args.out)]
     else:
+        if len(counties) > 1:
+            if not args.residents.is_dir():
+                parser.error(
+                    f"no Census files in {args.residents} to order the counties by size:"
+                    " run bike_safety_ca.hospital.population first, or give --residents"
+                )
+            counties = largest_first(counties, args.residents)
         pulls = [(c, args.into / folder_name(c, args.profile)) for c in counties]
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     log.info("%s", NOTICE)
