@@ -165,6 +165,17 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
     )
 
 
+def typical(row: pd.Series) -> str:
+    """An unusual corner's background, the bike crashes typical for a corner like it."""
+    background = float(row.background_bike_crashes)
+    return "under 0.1" if background < 0.05 else f"about {background:.1f}"
+
+
+def chance(row: pd.Series) -> str:
+    """Whether an unusual corner's record could be chance alone, briefly."""
+    return "Very unlikely" if float(row.chance_above_background) >= VERY_LIKELY else "Unlikely"
+
+
 def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """How an unusual corner's record compares with its background, in plain words.
 
@@ -172,8 +183,7 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     named when known, so the count is not read as the risky list's figure per ``PER``
     years.
     """
-    background = float(row.background_bike_crashes)
-    usual = "under 0.1" if background < 0.05 else f"about {background:.1f}"
+    usual = typical(row)
     when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
     sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
     return (

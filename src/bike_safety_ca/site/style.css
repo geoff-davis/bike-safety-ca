@@ -107,18 +107,72 @@ table.index a { display: inline-block; padding: .6rem 0; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
-nav.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
-nav.actions a { padding: .55rem .9rem; border: 1px solid var(--accent, #1d6b57); border-radius: 6px; text-decoration: none; }
-a.map img { width: 100%; max-width: 36rem; height: auto; }
-figure.map { margin: .6rem 0 1rem; }
-figure.map figcaption { max-width: 36rem; margin-top: .3rem; font-size: 14px; color: var(--muted); }
-ol.corners { padding-left: 1.4rem; }
-section.study { border: 1px solid var(--line); border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
+/* A city's page: its figures in cards, then links to its sections between two rules. */
+div.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem;
+  margin: 1.5rem 0 .75rem; font-variant-numeric: tabular-nums; }
+div.card { border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.25rem; }
+div.card b { display: block; font-size: 34px; line-height: 1.15; }
+div.card span { font-size: 14px; color: var(--muted); }
+nav.actions { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 1.75rem 0 2rem;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+nav.actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+/* One main link per section, as a button; a quiet one for a link away. */
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem;
+  border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600;
+  text-decoration: none; box-sizing: border-box; }
+a.button:hover { background: var(--accent-hover); color: #fff; }
+a.button.quiet { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+a.button.quiet:hover { background: var(--soft); color: var(--accent-hover); }
+/* Secondary links: a muted row, or a stack beside a map. */
+p.more { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: 14px; }
+ul.more { list-style: none; padding: 0; font-size: 14px; }
+ul.more li { margin: .35rem 0; }
+p.caveat { font-size: 14px; color: var(--muted); max-width: 52em; }
+/* A map's preview, itself the link, beside what the map is and the way in. */
+div.pair, section.study div.top { display: flex; flex-wrap: wrap; gap: 1.5rem 2rem;
+  align-items: flex-start; }
+div.pair > a.map { flex: 1 1 26rem; }
+div.pair > div.about { flex: 1 1 18rem; }
+a.map img { display: block; width: 100%; height: auto; border: 1px solid var(--line);
+  border-radius: 6px; box-sizing: border-box; }
+table.corners { font-variant-numeric: tabular-nums; }
+table.corners thead th, table.index thead th { text-transform: none; letter-spacing: 0;
+  vertical-align: bottom; }
+table.corners td.n { white-space: nowrap; }
+p.more { max-width: none; }
+table.corners td .sub { display: block; font-size: 13px; }
+/* Each route study a card: the map and the way in, its priorities, its sources. */
+section.study { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1.25rem;
+  overflow: hidden; }
+section.study div.top { gap: 0; align-items: stretch; }
+section.study div.top > a.map { flex: 1 1 24rem; min-height: 280px; background: var(--soft);
+  display: flex; align-items: center; }
+section.study div.top > a.map img { border: 0; border-radius: 0; }
+section.study div.about { flex: 1 1 20rem; padding: 1.25rem 1.5rem; }
+section.study h3 { margin-top: 0; }
+section.study ul.places { columns: 2 12rem; padding-left: 1.2rem; }
+section.study div.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 0 2rem; padding: .5rem 1.5rem 1rem; border-top: 1px solid var(--line); }
+section.study div.lists ol { padding-left: 1.4rem; }
+section.study div.lists li { margin: .5rem 0; }
+section.study div.lists li b { font-weight: 600; }
+section.study div.lists li .sub { display: block; font-size: 14px; }
+section.study details.sources { margin: 0; padding: .6rem 1.5rem; border-top: 1px solid var(--line);
+  font-size: 14px; color: var(--muted); }
+section.study details.sources summary { font-weight: 400; }
+div.nostudy { border: 1px solid var(--line); border-radius: 6px; padding: .25rem 1.25rem;
+  margin: 2rem 0; max-width: 52em; }
+/* The hospital figures, which lead away from the city's page. */
+section.callout { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem;
+  background: var(--soft); border-radius: 6px; padding: .5rem 1.75rem 1rem; margin: 2.5rem 0; }
+section.callout > div { flex: 1 1 28rem; }
+section.callout p.buttons { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.5rem; }
+ul.prints { columns: 2 22rem; column-gap: 2.5rem; }
+ul.prints li { break-inside: avoid; margin: 0 0 .4rem; }
 details { margin: .4rem 0; }
 details > summary { cursor: pointer; font-weight: 600; }
 a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 @media (max-width: 640px) {
-  nav.actions a { flex: 1 1 100%; text-align: center; }
   header { flex-wrap: wrap; }
 }
 /* With room to spare the site's links stay on one line, however long the breadcrumb. */
