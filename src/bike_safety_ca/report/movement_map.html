@@ -13,18 +13,25 @@ a,.leaflet-container a{color:var(--link)}.leaflet-container .leaflet-bar a{color
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
 .rwarn{flex-basis:100%;background:var(--warn-bg);color:var(--warn-fg);padding:4px 8px;font-size:12px;border-radius:3px}
-header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
+header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
 select,input[type=number]{font:inherit;padding:2px 4px}select{min-width:0;max-width:100%}input[type=number]{width:5em}
 button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
 .f{display:inline-flex;gap:5px;align-items:center;max-width:100%;font-size:13px}
 .def{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font-size:12px;line-height:1;color:var(--muted);cursor:help}
-#filters{display:contents}#ftog,#credits,.cs{display:none}
+#filters{display:contents}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{border:0;border-radius:0;padding:3px 10px}
+.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--link);color:#fff}
+#more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
+#morebox .f{max-width:100%;flex-wrap:wrap}#morebox select{max-width:100%;min-width:0}
+#nofilt{color:var(--muted)}
+header .rwarn{order:10}#count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 #fon{color:var(--muted);font-size:13px}#fon button{margin-left:6px}
 #find,#lk{position:relative;display:inline-flex;max-width:100%}
-#q,#linkf{font:inherit;color:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}#q{width:16em;max-width:100%}
+#q,#linkf{font:inherit;color:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}#q{width:13em;max-width:100%}
 #fbox,#lkb{position:absolute;z-index:1500;top:100%;margin-top:4px;width:max-content;max-width:min(26em,calc(100vw - 24px))}#fbox{left:0}#lkb{right:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 #fbox.on{background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #fsay{color:var(--muted);font-size:13px}#fbox.on #fsay:not(:empty){padding:6px 10px}
@@ -77,7 +84,7 @@ main{flex:1;display:flex;min-height:0}
   #rkw{flex:1 1 7em;min-width:0}#rkw select{flex:1;min-width:0}#count{flex-basis:100%;margin-left:0}
   #find{flex:1 1 60%;min-width:0}#q{flex:1;width:auto;min-width:0}#q::placeholder{font-size:14px}#link .w{display:none}#fon{flex-basis:100%}
   #q,#linkf{font-size:16px;min-height:44px}#hits li{min-height:44px;display:flex;align-items:center;font-size:15px}#linked{white-space:normal}
-  #ftog{display:inline-block}#filters:not(.open){display:none}
+  #ftog{display:inline-block}#filters:not(.open){display:none}#morebox{position:static;box-shadow:none;border:0;padding:4px 0 0 0;white-space:normal}.seg{flex-wrap:wrap}
   #filters.open{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;flex-basis:100%;min-width:0;order:1;border-top:1px solid var(--line);padding-top:4px}
   select,input[type=number],button{font-size:16px;min-height:44px}label,.f{min-height:44px;font-size:15px}.f label{flex:none}.f select{flex:0 1 auto}
   input[type=checkbox],.leaflet-control-layers-selector{width:22px;height:22px;margin:0 3px 0 0}
@@ -122,19 +129,21 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="ptitle"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
-<label id="rkw" hidden>Show <select id="view"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label>
+<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true">Recorded crashes</button><button type="button" id="v-risk" data-v="risk" aria-pressed="false">Risky intersections</button></span><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
+<span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <span id="filters">
 <span class="f"><label>Cyclists <select id="who"><option value="all">all ages</option><option value="child">/*CHILD*/</option><option value="adult">adult</option></select></label><button type="button" class="def" data-term="age" aria-label="What the age groups mean">?</button></span>
 <label>Area <select id="area"><option value="la">/*CITY*/</option><option value="all">/*AREA*/</option></select></label>
-<label>From year <input type="number" id="y0"></label>
-<span class="f"><label>To year <input type="number" id="y1"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
+<label>Years <input type="number" id="y0" aria-label="From year"></label>
+<span class="f"><label>to <input type="number" id="y1" aria-label="To year"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
 /*REPORTING*/
+<span id="more"><button id="moretog" type="button" aria-expanded="false" aria-controls="morebox">More filters</button><span id="morebox" hidden>
 <span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 <span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
 <span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option><option value="unclear">cited, but not against the cyclist</option></select></span>
 <span class="f"><label><input type="checkbox" id="dk"> after dark only</label><button type="button" class="def" data-term="dark" aria-label="What after dark means">?</button></span>
-<button id="reset" type="button">Reset filters</button>
+<button id="reset" type="button">Reset filters</button></span></span>
 </span>
 <button id="print" type="button">Print<span class="w"> this view</span></button>
 <div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
@@ -591,7 +600,8 @@ const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
 // Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[+k.v],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
-if(UNUSUAL.c.length)byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">corners with unusually many crashes</option>');
+if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">corners with unusually many crashes</option>');
+  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false">Unusual corners</button>');}
 if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
 // Recorded crashes, risky intersections or corners with unusually many crashes: one layer on the map at a time.
 const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual";
@@ -690,6 +700,22 @@ $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.incl
 // is. The button goes with the filters it put back, so the focus goes to the map: not to the top of the page.
 $("allhere").addEventListener("click",()=>{for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();byId("map").focus({preventScroll:true});});
 // On a narrow screen the filters are put away behind their button until asked for: open, they took most of the screen above the map.
+// The view switch: three buttons over the Show menu, which keeps the view as before.
+const seg=()=>{for(const v of Object.keys(VIEWS)){const b=$("v-"+v);if(b)b.setAttribute("aria-pressed",String(v===shown()));}};
+$("seg").addEventListener("click",e=>{const b=e.target.closest?e.target.closest("button[data-v]"):null;if(!b||b.dataset.v===shown())return;
+  $("view").value=b.dataset.v;spot="";showView(shown());}); // as the Show menu's change does
+// More filters: the four less used crash filters in a menu, its button saying how many are set; Escape or a click elsewhere closes it.
+const MORE=["com","mv","ws","dk"],moreOpen=open=>{$("morebox").hidden=!open;$("moretog").setAttribute("aria-expanded",String(open));};
+// Open as a pop-up, it is moved left where it would run past the window's right edge: when it opens, and again whenever the
+// window changes size or its button's label changes while it is open (narrowed, or turned into the in-place menu of a narrow screen, which needs no move).
+function placeMore(){const b=$("morebox");b.style.left="";if(b.hidden||!b.getBoundingClientRect||getComputedStyle(b).position!=="absolute")return;
+  const r=b.getBoundingClientRect(),over=r.right-(innerWidth-8);if(over>0)b.style.left=-Math.min(over,r.left-8)+"px";}
+$("moretog").addEventListener("click",()=>{moreOpen($("moretog").getAttribute("aria-expanded")!=="true");placeMore();});
+addEventListener("resize",placeMore);
+document.addEventListener("click",e=>{if(!$("morebox").hidden&&e.target&&e.target.closest&&!e.target.closest("#more"))moreOpen(false);});
+// Focus goes back to the button only when Escape was pressed inside the menu; pressed elsewhere (in Search), it stays there.
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden)return;const a=document.activeElement,inside=!!(a&&a.closest&&a.closest("#more"));
+  moreOpen(false);if(inside)$("moretog").focus();});
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
@@ -760,7 +786,10 @@ const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
-  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").textContent="Filters"+(set?` (${set} set)`:"");
+  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").textContent="Filters"+(set?` (${set} set)`:"");$("nofilt").hidden=shown()==="crashes";seg();
+  {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
+  // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
+  if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
   for(const i of ["y0","y1"])$(i).setAttribute("aria-invalid",String(faulty.includes(i)));
   // At a corner the reader came to for its crashes (see seeAt), filters still on may hide some: said beside the count, with the way to all of them. Area was seen to on the way.
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
@@ -876,7 +905,7 @@ function panel(lv,rows,all=rows){
   else{const list=rows.slice().sort((a,b)=>String(a.si!==null&&SITE[a.si]?SITE[a.si].n:"~"+a.st).localeCompare(String(b.si!==null&&SITE[b.si]?SITE[b.si].n:"~"+b.st))||b.y-a.y),cap=inPrint?50:400; // on paper, the first 50: a full list runs to pages
     h+=`<h2>Crashes in view</h2><table><tr><th>When</th><th>Where</th><th>${tip("Severity, light",TIPS.light)}</th><th>${tip("Pattern",TIPS.pattern)}</th></tr>${list.slice(0,cap).map(r=>`<tr data-cr="${IDX.get(r)}"><td>${esc(r.ym)}, ${hour(r)}</td><td><button type="button" class="rb go" data-f="cr:${IDX.get(r)}">${esc(r.si!==null&&SITE[r.si]?SITE[r.si].n:(r.st||"not named"))}</button></td><td><span class="sevdot" style="background:${sevc(r.sv)}"></span>${r.sv?tip(esc(SEV[r.sv]),SEVTIP[r.sv]):"not stated"}${r.lt?", "+esc(LIGHT[r.lt]):""}</td><td>${esc(r.pk||r.coll)}</td></tr>`).join("")}</table>${list.length>cap?`<div class="note">and ${list.length-cap} more${inPrint?" crashes in view, not listed.":"; zoom in to list them."}</div>`:""}`;}
   // Years that no crash can match: the reason, in place of "0 of the 0 crashes" over empty tables.
-  const bad=yearFault().says;if(bad)h=`<h2>No crashes to show</h2><div>${esc(bad)} "Reset filters" puts every filter back.</div>`;
+  const bad=yearFault().says;if(bad)h=`<h2>No crashes to show</h2><div>${esc(bad)} "Reset filters", under More filters, puts every filter back.</div>`;
   // The list is rebuilt at every drawing. If the focus was in it, it goes to the same row of the new list (by its key),
   // or to the list itself where that row has gone: not to the top of the page, where a rebuilt list used to leave it.
   const p=$("panel"),a=document.activeElement,was=!!a&&a!==p&&!!p.contains&&p.contains(a),key=want||(was&&a.dataset&&a.dataset.f)||"";want="";
@@ -903,7 +932,7 @@ function fromPrint(){if(!saved)return;const [c,z,[x,y,list],row,of]=saved;inPrin
   byId("panel").scrollTop=list;scrollTo(x,y);}
 $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print(),400);}); // time for the map to redraw at page size
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
-const lg=L_.control({position:"bottomright"});let legendLevel=-1;
+const lg=L_.control({position:"bottomleft"});let legendLevel=-1;
 // What the recorded crashes leave out, said in the key itself: a link to the map skips the city page that says it.
 const MISSED="<div style='margin-bottom:4px;color:#5d646c'>Police reports miss most falls and many crashes with no car involved: a street with no dots is not shown to be safe.</div>";
 // The key's city line entry.
@@ -963,16 +992,18 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
 // The open key is no taller than the room between the background chooser above it and the credits under it. Taller,
 // its "Key" line left the map on a small screen and it could not be closed. 64: the key's frame and that line, and a gap above and below.
 const keyRoom=()=>{lg.getContainer().querySelector(".kb").style.maxHeight=Math.max(60,map.attributionControl.getContainer().getBoundingClientRect().top-bg.getContainer().getBoundingClientRect().bottom-64)+"px";};
-// The key, and the credits under it, lie over the map's bottom right corner: how far a framing stays in from the map's right
-// edge and from its bottom to clear them and 16 pixels more, the largest circle's radius. Each is cleared on the side that costs less
-// of the map: the open key, narrow and tall, from the right; the credits, a strip along the bottom, from below. On paper neither is on the map.
-const clear=()=>{const pad=[24,24],m=byId("map").getBoundingClientRect();if(inPrint||!m.width||!m.height)return pad;
+// The key (bottom left) and the credits (bottom right) lie over the map's bottom corners: how far a framing stays in from the map's
+// side each is on and from its bottom to clear it and 16 pixels more, the largest circle's radius. Each is cleared on the side that
+// costs less of the map: the open key, narrow and tall, from its side; the credits, a strip along the bottom, from below.
+// tl and br are Leaflet's paddingTopLeft and paddingBottomRight. On paper neither is on the map.
+const clear=()=>{const tl=[24,24],br=[24,24],m=byId("map").getBoundingClientRect();if(inPrint||!m.width||!m.height)return {tl,br};
   for(const el of [lg.getContainer(),map.attributionControl.getContainer()]){const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;
-    const w=m.right-r.left+16,h=m.bottom-r.top+16;if(w/m.width<h/m.height)pad[0]=Math.max(pad[0],w);else pad[1]=Math.max(pad[1],h);}
-  return pad;};
+    const left=r.left+r.width/2<m.left+m.width/2,w=(left?r.right-m.left:m.right-r.left)+16,h=m.bottom-r.top+16;
+    if(w/m.width<h/m.height){const s=left?tl:br;s[0]=Math.max(s[0],w);}else br[1]=Math.max(br[1],h);}
+  return {tl,br};};
 // A framing does not draw, though the map says it has zoomed and moved: whoever frames the map draws it after, once.
 const fitTo=(pts,o)=>{const snap=map.options.zoomSnap,was=sizing;map.options.zoomSnap=.25;sizing=true; // quarter steps: whole ones leave the corners crowded
-  map.fitBounds(pts,{paddingTopLeft:[24,24],paddingBottomRight:clear(),animate:false,...o});map.options.zoomSnap=snap;sizing=was;};
+  const c=clear();map.fitBounds(pts,{paddingTopLeft:c.tl,paddingBottomRight:c.br,animate:false,...o});map.options.zoomSnap=snap;sizing=was;};
 // ?view=risk opens the page on risky intersections, as for printing that view.
 const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitOdd=()=>fitTo(spots(UNUSUAL.c),{maxZoom:16}), // a city may have one such corner: no closer than the neighbourhood
 ASKED=ASK.get("view");
