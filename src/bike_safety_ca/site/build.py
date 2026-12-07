@@ -886,8 +886,10 @@ def shell(
     depth: int,
     trail: Trail = (),
     part: str = "",
+    kind: str = "",
 ) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits.
+    ``kind`` is a class for its ``<main>`` ("page": a text page with a rail).
 
     Its title in the browser names the site after the page, and its description is the
     page's first paragraph. ``part`` is the part of the site it is in, for the bar (see
@@ -904,7 +906,8 @@ def shell(
         + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
         + _bar(up, trail, _links(up, bool(site.guide), part, len(trail) == 1))
-        + f"<main>{body}</main>"
+        + (f'<main class="{kind}">' if kind else "<main>")
+        + f"{body}</main>"
         f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
     )
@@ -1649,7 +1652,7 @@ def _reading(body: str) -> str:
     )
     first = SECTION.search(body)
     assert first is not None
-    back = f'<p class="how"><a href="#{label}">Back to the list of sections</a></p>'
+    back = f'<p class="how back"><a href="#{label}">Back to the list of sections</a></p>'
     return body[: first.start()] + contents + body[first.start() :] + back
 
 
@@ -1792,6 +1795,45 @@ def _guide_link(site: Site, section: str, label: str, up: str) -> str:
     return f'<a href="{up}{GUIDE_PAGE}#{section}">{e(label)}</a>'
 
 
+def _text(body: str) -> str:
+    """A text page's body beside its rail (spec v2, section 16): "On this page" links
+    to its sections when it has two or more. A screen too narrow for the rail keeps
+    the list under the title that ``_reading`` gives a long page instead."""
+    sections = [(a, re.sub(r"<[^>]+>", "", n)) for a, n in SECTION.findall(body)]
+    rail = _rail(sections) if len(sections) > 1 else ""
+    # The rail first, so the keyboard reaches its links before the text's; the
+    # style sheet places it on the right.
+    return f'{rail}<div class="text">{body}</div>'
+
+
+# A list of tasks as the guide writes them: a line ending in a colon, then items
+# that each start with a bold link to a section and a colon.
+TASKS = re.compile(
+    r"<p>([^<]+):</p>\s*<ul>((?:\s*<li><strong><a [^>]+>.*?</a>:</strong>.*?</li>)+)\s*</ul>", re.S
+)
+TASK = re.compile(r'<li><strong><a href="([^"]+)">(.*?)</a>:</strong>\s*(.*?)</li>', re.S)
+
+
+def _tasks(body: str) -> str:
+    """The guide's first list of tasks as cards in two columns: each task a link with
+    what it is for under it."""
+
+    def cards(found: re.Match[str]) -> str:
+        tasks = TASK.findall(found.group(2))
+        # Only a list whose every item is a plain link and words: one with a titled
+        # link, or a second link in its words, is left as it is.
+        if len(tasks) != found.group(2).count("<li>") or any("<a" in said for *_, said in tasks):
+            return found.group(0)
+        items = "".join(
+            f'<li><a class="task" href="{href}"><span class="name">{name}</span>'
+            f'<span class="for">{said[:1].upper() + said[1:]}</span></a></li>'
+            for href, name, said in tasks
+        )
+        return f'<h2 class="tasks">{found.group(1)}</h2><ul class="tasks">{items}</ul>'
+
+    return TASKS.sub(cards, body, count=1)
+
+
 def methods_index(site: Site) -> str:
     pages = methods(site)
     ours: list[str] = [n for n in ("crashes", "risky-intersections", "hospital") if n in pages]
@@ -1820,7 +1862,15 @@ def methods_index(site: Site) -> str:
             f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
             f"<ul>{items}</ul>"
         )
-    return shell(site, "Methods", body, depth=1, trail=[("Methods", None)], part="methods")
+    return shell(
+        site,
+        "Methods",
+        _text(body),
+        depth=1,
+        trail=[("Methods", None)],
+        part="methods",
+        kind="page",
+    )
 
 
 def _route_steps(pages: Mapping[str, tuple[str, str]], name: str) -> tuple[Trail, str]:
@@ -1845,7 +1895,15 @@ def method_page(site: Site, name: str) -> str:
     pages = methods(site)
     title, text = pages[name]
     trail, steps = _route_steps(pages, name)
-    return shell(site, title, _reading(_render(text)) + steps, depth=1, trail=trail, part="methods")
+    return shell(
+        site,
+        title,
+        _text(_reading(_render(text)) + steps),
+        depth=1,
+        trail=trail,
+        part="methods",
+        kind="page",
+    )
 
 
 def guide_page(site: Site) -> str:
@@ -1853,7 +1911,15 @@ def guide_page(site: Site) -> str:
     assert site.guide is not None
     text = localise(site, site.guide.read_text(), "how-to")
     title = _heading(text, "How to use this site")
-    return shell(site, title, _reading(_render(text)), depth=1, trail=[(title, None)], part="guide")
+    return shell(
+        site,
+        title,
+        _text(_reading(_tasks(_render(text)))),
+        depth=1,
+        trail=[(title, None)],
+        part="guide",
+        kind="page",
+    )
 
 
 def maps_guide_page(site: Site) -> str:
@@ -1871,7 +1937,7 @@ def maps_guide_page(site: Site) -> str:
         + '<p class="how">Written with the route model:'
         + f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
     )
-    return shell(site, title, body, depth=1, trail=trail, part="guide")
+    return shell(site, title, _text(body), depth=1, trail=trail, part="guide", kind="page")
 
 
 # Where to find each of the site's own sources, shown beside its credit.
@@ -1946,10 +2012,11 @@ def credits_page(site: Site) -> str:
     return shell(
         site,
         "Credits",
-        body,
+        _text(body),
         depth=1,
         trail=[("Credits", None)],
         part="credits",
+        kind="page",
     )
 
 
@@ -1985,7 +2052,25 @@ SCREEN = (
     "table{font-size:.9rem;font-variant-numeric:tabular-nums}"
     "th{font-size:13px;font-weight:600;color:#55636e}"
     "em,code{font-size:.9rem}"
-    ".pdf-link{margin:.5rem 0 1rem}"
+    "main.report{padding-top:.25rem}main.report>.text{min-width:0}.rail.in-text{display:none}"
+    "main.report h1{font-size:40px;margin:1rem 0 0}"
+    "p.place{font-size:20px;color:#55636e;margin:.4rem 0 0}"
+    ".share{margin:1.5rem 0 0;background:#eef3ee;border:1px solid #d0d7d4;border-radius:6px;"
+    "padding:14px 16px;max-width:46em}"
+    "dl.about{margin:1.5rem 0 0;display:grid;grid-template-columns:90px minmax(0,1fr);"
+    "gap:10px 16px;max-width:46em;font-size:15px}dl.about dt{font-weight:700}"
+    "dl.about dd{margin:0}"
+    "main.report .text :where(p,ul,ol){max-width:44em}"
+    "main.report figure,main.report .chart{max-width:760px}"
+    "figcaption{font-size:14px;color:#55636e;max-width:52em}"
+    ".rail{min-width:0;font-size:14px}"
+    ".rail .rail-head{font-weight:700;margin:1rem 0 .3rem}"
+    ".rail ul{list-style:none;margin:0;padding:0}.rail li{padding:3px 0}"
+    ".rail a.pdf-link{display:inline-flex;align-items:center;justify-content:center;"
+    f"min-height:44px;padding:0 16px;margin-top:14px;background:{ACCENT};color:#fff;"
+    "border-radius:6px;font-weight:600;text-decoration:none}"
+    ".rail a.pdf-link:hover{background:#0f4a2a;color:#fff}"
+    ".rail a.how{display:block;padding:8px 0}"
     "figure{margin:1rem 0}figure svg{width:100%}"
     ".chart,.wide{overflow-x:auto;background:"
     "linear-gradient(90deg,#fff 30%,#fff0) 0 0/2.5rem 100% no-repeat local,"
@@ -1995,14 +2080,20 @@ SCREEN = (
     ".panels p{color:#55636e;font-size:13px;margin:0 0 .5rem}"
     ".site-foot{color:#55636e;font-size:14px;border-top:1px solid #d0d7d4;margin-top:3rem;"
     "padding-top:.8rem}" + away("") + "}"
+    "@media screen and (min-width:641px){main.report{display:grid;"
+    "grid-template-columns:minmax(0,1fr) 220px;gap:40px;align-items:start}"
+    "main.report>.text{grid-area:1/1}main.report>.rail{grid-area:1/2;"
+    "border-left:1px solid #d0d7d4;padding-left:24px;position:sticky;top:1rem}}"
     "@media screen and (max-width:640px){body{padding:0 16px 2rem}"
     ".site-nav{margin:0 -16px;padding:.3rem 16px}.site-nav nav.site{gap:0 .9rem;font-size:15px}"
-    "h1{font-size:34px}h2{font-size:24px}}"
+    "h1,main.report h1{font-size:34px}h2{font-size:24px}"
+    "main.report>aside.rail{display:none}main.report .rail.in-text{display:block;"
+    "border:1px solid #d0d7d4;border-radius:6px;padding:.4rem 1rem .8rem;margin:1.5rem 0}}"
     "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
     ".panels{display:block}.panels svg{margin-bottom:1rem}"
     ".wide td{white-space:nowrap}}"
     "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
-    ".pdf-link,.site-foot{display:none}"
+    ".rail,.site-foot{display:none}"
     ".wide+p{break-before:avoid}}</style>"
 )
 
@@ -2047,6 +2138,54 @@ def _for_screen(body: str) -> str:
     return TABLE.sub(r'<div class="wide">\g<0></div>', CHART.sub(chart, body))
 
 
+SHARE = re.compile(r"<p><strong>Before you share this:\s*(.*?)</strong></p>", re.S)
+ABOUT = re.compile(
+    r"<p><strong>Purpose\.</strong>\s*(.*?)</p>\s*<p><strong>Source\.</strong>\s*(.*?)</p>", re.S
+)
+H2 = re.compile(r"<h2>(.*?)</h2>", re.S)
+
+
+def _heading_id(text: str) -> str:
+    """An id for a heading: its words, lower case, joined by hyphens."""
+    return re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", text)).lower()).strip(
+        "-"
+    )
+
+
+def _rail(sections: list[tuple[str, str]], after: str = "") -> str:
+    """A page's right rail: "On this page" links to its ``sections`` (id, label), then
+    ``after`` (a download button, a link to the method). A narrow screen puts it
+    under the page's text."""
+    links = "".join(f'<li><a href="#{e(id_)}">{label}</a></li>' for id_, label in sections)
+    return (
+        '<aside class="rail" aria-label="On this page">'
+        + (f'<p class="rail-head">On this page</p><ul>{links}</ul>' if sections else "")
+        + after
+        + "</aside>"
+    )
+
+
+def _sections(body: str, topic: str = "") -> tuple[str, list[tuple[str, str]]]:
+    """``body`` with an id on each ``<h2>``, and the (id, label) of each for the rail;
+    a heading that starts with the page's ``topic`` is labelled by the rest of it
+    ("Bicycle injuries treated in hospital, by age": "By age")."""
+    found: list[tuple[str, str]] = []
+
+    def mark(match: re.Match[str]) -> str:
+        text = match.group(1)
+        id_ = _heading_id(text) or f"part-{len(found) + 1}"
+        while any(id_ == seen for seen, _ in found):
+            id_ += "-2"
+        label = text
+        if topic and text.startswith(topic + ", "):
+            rest = text[len(topic) + 2 :]
+            label = rest[:1].upper() + rest[1:]
+        found.append((id_, label))
+        return f'<h2 id="{id_}">{text}</h2>'
+
+    return H2.sub(mark, body), found
+
+
 def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail = ()) -> str:
     """A hospital report's own page: the page the report printed, with what the site's
     other pages have (a title, the icon, the bar, the footer) and, under its heading, a
@@ -2074,15 +2213,46 @@ def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail =
     name = (
         html.unescape(re.sub(r"<[^>]+>", "", heading.group(1))).strip() if heading else _title(stem)
     )
-    link = f'<p class="pdf-link"><a href="{e(printed)}">Download this report (PDF)</a></p>'
     body = _for_screen(body)
-    body = body.replace("</h1>", "</h1>" + link, 1) if heading else link + body
+    # On the screen the heading is the topic, with the place and years under it; the
+    # caution before sharing is a box; the purpose and source are a list of terms.
+    topic = ""
+    if heading:
+        whole = heading.group(1).strip()
+        topic, colon, place = whole.partition(": ")
+        if colon:
+            body = body.replace(
+                heading.group(0), f'<h1>{topic}</h1><p class="place">{place}</p>', 1
+            )
+        else:
+            topic = ""
+    body = SHARE.sub(
+        r'<div class="share"><strong>Before you share this:</strong> \1</div>', body, count=1
+    )
+    body = ABOUT.sub(
+        r'<dl class="about"><dt>Purpose</dt><dd>\1</dd><dt>Source</dt><dd>\2</dd></dl>',
+        body,
+        count=1,
+    )
+    body, sections = _sections(body, topic)
     how = (  # the site's method page, not part of the printed report
-        f'<p class="site-nav-how"><a href="{up}methods/hospital.html">How these figures'
-        " are made</a></p>"
+        f'<a class="how" href="{up}methods/hospital.html">How these figures are made</a>'
         if "hospital" in methods(site)
         else ""
     )
+    rail = _rail(
+        sections,
+        f'<a class="pdf-link" href="{e(printed)}">Download this report (PDF)</a>{how}',
+    )
+    # A phone has no room for the rail beside the text: the same links stand before
+    # the first section instead, where they come in reading and keyboard order, and
+    # the rail is hidden.
+    in_text = (
+        rail.replace('<aside class="rail"', '<nav class="rail in-text"', 1).removesuffix("</aside>")
+        + "</nav>"
+    )
+    first = re.search(r"<h2 id=", body)
+    body = body[: first.start()] + in_text + body[first.start() :] if first else body + in_text
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -2092,7 +2262,7 @@ def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail =
         f'<header class="site-nav">{_wordmark(up)}'
         f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
         f'<div class="site-crumbs">{_crumbs(up, trail, marked=False)}</div>'
-        f"<main>{how}{body}</main>"
+        f'<main class="report">{rail}<div class="text">{body}</div></main>'
         f'<footer class="site-foot">{_foot(site, up)}</footer>'
         "</body></html>"
     )
