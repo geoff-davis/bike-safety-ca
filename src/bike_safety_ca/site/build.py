@@ -1178,24 +1178,6 @@ def _door(city: City, section: str) -> str:
     return f"{city.id}/index.html#{section}"
 
 
-def _small_maps(city: City, found: Mapping[str, str], slots: Sequence[str], many: bool) -> str:
-    """The small pictures beside a city on the home page, each a link to what it shows
-    (``_door``). A city without one of the county's ``slots`` keeps the slot empty,
-    so that each kind of picture stays in its own column."""
-    if not slots:
-        return ""
-    width, height = (56, 42) if many else (72, 54)
-    cells = [
-        f'<a href="{_door(city, kind)}" title="{_hint(kind, city)}">'
-        f'<img src="{found[kind]}" width="{width}"'
-        f' height="{height}" alt="{SMALL_NAMES[kind]}, {e(city.name)}" loading="lazy"></a>'
-        if kind in found
-        else "<span></span>"
-        for kind in slots
-    ]
-    return f'<span class="maps">{"".join(cells)}</span>'
-
-
 # The home page's search: its script (in this package) and the index the build writes.
 SEARCH_SCRIPT = "search.js"
 SEARCH_INDEX = "search.json"
@@ -1248,19 +1230,63 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
     return {"cities": cities, "places": places, "streets": streets}
 
 
-def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = None) -> str:
-    """The list of counties and their cities. ``pictures`` gives, for each city's id, the
-    small pictures the build made of its maps: the section of the city's page ("crashes",
-    "routes") and the picture's file."""
-    pictures = pictures or {}
-    parts = [f"<h1>{e(site.title)}</h1>", f"<p>{e(site.intro)}</p>"]
+def _figure(number: str, label: str) -> str:
+    """One of the home page's headline figures: the number, then what it counts."""
+    return f'<div class="figure"><b>{number}</b><span>{label}</span></div>'
+
+
+def _city_row(city: City) -> str:
+    """A city's row in the home page's index: its name, its recorded bike crashes and
+    their years, then a link to each of its maps, or why there is none."""
+    look = glance(city)
+    years = f"{look.years[0]}–{look.years[1]}" if look.years else ""
+    ranked = (city.folder / "ranking" / "intersection_ranking.csv").exists()
+
+    def door(label: str, section: str) -> str:
+        return f'<a href="{_door(city, section)}" title="{_hint(section, city)}">{label}</a>'
+
+    def none(words: str) -> str:
+        return f'<span class="sub">{words}</span>'
+
+    cells = [
+        f'<th scope="row"><a href="{city.id}/index.html">{e(city.name)}</a></th>',
+        f'<td class="n">{look.cyclist:,}</td>' if look.years else '<td class="n"></td>',
+        f'<td class="sub">{years}</td>',
+        f"<td>{door('Map', 'crashes')}</td>",
+        f"<td>{door('Intersections', 'model') if ranked else none('Not yet ranked')}</td>",
+        f"<td>{door('Routes', 'routes') if city.routes else none('Not yet studied')}</td>",
+    ]
+    return f"<tr>{''.join(cells)}</tr>"
+
+
+def _county_group(name: str, link: str, rows: Sequence[str] = (), anchor: str = "") -> str:
+    """A county's rows in the home page's index: its own row group, headed by its name and
+    its hospital figures' link, then a row for each of its cities. ``anchor`` is the id on
+    the heading, for a link to that place on the page."""
+    mark = f' id="{anchor}"' if anchor else ""
+    head = (
+        f'<tr class="county"><th colspan="6" scope="rowgroup"><div><h3{mark}>{e(name)}</h3>'
+        f"{link}</div></th></tr>"
+    )
+    return f"<tbody>{head}{''.join(rows)}</tbody>"
+
+
+def home_page(site: Site) -> str:
+    """The home page: what the site is, a search, three figures, then every city in one
+    table, grouped by county, each county with its hospital figures."""
+    shown = [c for c in site.cities if any(c.county == k for k in site.counties)]
+    looks = [glance(c) for c in site.cities]
+    total = sum(look.cyclist for look in looks if look.years)
+    first = min((look.years[0] for look in looks if look.years), default=None)
+    counties = [k for k in site.counties.values() if any(c.county == k.id for c in shown)]
+    hero = [f"<h1>{e(site.title)}</h1>", f'<p class="lead">{e(site.intro)}</p>']
     if site.guide:
-        parts.append(
-            f'<p class="how">New here? <a href="{GUIDE_PAGE}">How to use this site</a>: what'
-            " each page shows, and how to get from a school or a street you care about to the"
-            " places worth a closer look.</p>"
+        hero.append(
+            f'<p class="how sub">New here? <a href="{GUIDE_PAGE}">How to use this site</a>:'
+            " what each page shows, and how to get from a school or a street you care about"
+            " to the places worth a closer look.</p>"
         )
-    parts.append(
+    hero.append(
         '<form class="find" role="search" action="#">'
         '<label for="find">Find a city, a school or a street</label>'
         '<input id="find" type="search" autocomplete="off" spellcheck="false"'
@@ -1268,99 +1294,51 @@ def home_page(site: Site, pictures: Mapping[str, Mapping[str, str]] | None = Non
         '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
         f'<script src="{SEARCH_SCRIPT}" defer></script>'
     )
-    cities: list[str] = []
-    key = False
-    for county in site.counties.values():
-        members = [c for c in site.cities if c.county == county.id]
-        if not members:
-            continue
-        # A long county: two columns, pictures alone on the links, no crash counts.
-        many = len(members) > MANY_CITIES
-        key = key or many
-        slots = [
-            kind
-            for kind in SMALL_NAMES
-            if any(kind in pictures.get(city.id, {}) for city in members)
-        ]
-        items = []
-        for city in members:
-            # The crash map's badge opens the map; the others that part of the city's page.
-            badges = [("crash map", "crashes")]
-            if (city.folder / "ranking" / "intersection_ranking.csv").exists():
-                badges.append(("risky intersections", "model"))
-            if city.routes:
-                badges.append(("walking and cycling routes", "routes"))
-            look = glance(city)
-            line = (
-                f"{look.cyclist:,} bike crashes recorded, {look.years[0]}–{look.years[1]}"
-                if look.years
-                else ""
-            )
-            links = "".join(
-                f'<a class="badge only" href="{_door(city, anchor)}"'
-                f' title="{label.capitalize()}: {_hint(anchor, city)}"'
-                f' aria-label="{label}">{_icon(anchor, 13)}</a>'
-                if many
-                else f'<a class="badge" href="{_door(city, anchor)}"'
-                f' title="{_hint(anchor, city)}">'
-                f"{_icon(anchor, 13)}{label}</a>"
-                for label, anchor in badges
-            )
-            name = f'<a href="{city.id}/index.html">{e(city.name)}</a>'
-            items.append(
-                '<li><div class="who">'
-                + (
-                    f"{name}<br>{links}"
-                    if many
-                    else f"{name} {links}"
-                    + (f"<br><span class='sub'>{line}</span>" if line else "")
-                )
-                + "</div>"
-                + _small_maps(city, pictures.get(city.id, {}), slots, many)
-                + "</li>"
-            )
-        injuries = (
-            f'<p class="county">{_icon("hospital")}'
-            f'<a href="county/{county.id}/index.html">Bike injuries treated in'
-            f" hospital</a>: {e(county.name)} residents' emergency visits and admissions</p>"
+    hero.append(
+        '<div class="figures">'
+        + _figure(f"{len(shown):,}", "cities" if len(shown) != 1 else "city")
+        + _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
+        + _figure(f"{total:,}", f"bike crashes recorded{f' since {first}' if first else ''}")
+        + "</div>"
+    )
+    groups = [
+        _county_group(
+            county.name,
+            f'<a href="county/{county.id}/index.html">Bike injuries treated in hospital,'
+            f" {e(county.name)}</a>"
             if county.hospital
-            else ""
+            else "",
+            [_city_row(c) for c in shown if c.county == county.id],
         )
-        cities.append(
-            f"<h3>{e(county.name)}</h3><div class='indent'>{injuries}"
-            f"<ul class='cities{' many' if many else ''}'>{''.join(items)}</ul></div>"
+        for county in counties
+    ]
+    # The state's figures after the counties, where links to #hospital have always led.
+    groups.append(
+        _county_group(
+            "California",
+            '<a href="state/index.html">Bike injuries treated in hospital, California</a>',
+            anchor="hospital",
         )
-    # What the pictures on a long county's links stand for, said once.
-    legend = (
-        '<p class="sub key">'
-        + " · ".join(
-            f"{_icon(anchor, 13)}{label}"
-            for label, anchor in (
-                ("crash map", "crashes"),
-                ("risky intersections", "model"),
-                ("walking and cycling routes", "routes"),
-            )
-        )
-        + "</p>"
-        if key
-        else ""
     )
-    parts.append('<h2 id="cities">Cities and counties</h2>' + legend + "".join(cities))
-    parts.append(
-        '<h3 id="hospital">California</h3><div class="indent"><p class="county">'
-        f'{_icon("hospital")}<a href="state/index.html">Bike'
-        " injuries treated in hospital</a>: statewide, by age and sex, with e-bikes and trends."
-        " Hospitals report by where patients live, so their figures are by county and statewide,"
-        " not by city.</p></div>"
+    index = (
+        '<h2 id="cities">Cities and counties</h2>'
+        '<p class="sub">Police-recorded bike injury crashes by city. Hospitals report by where'
+        " patients live, so hospital figures are by county and statewide.</p>"
+        '<div class="wide"><table class="index"><thead><tr><th scope="col">City</th>'
+        '<th scope="col" class="n">Bike crashes</th><th scope="col">Years</th>'
+        '<th scope="col">Crash map</th><th scope="col">Risky intersections</th>'
+        '<th scope="col">Walking and cycling routes</th></tr></thead>'
+        f"{''.join(groups)}</table></div>"
     )
-    parts.append(
+    about = (
         '<h2 id="about">About</h2><p>Made from public records. The code is open:'
         f' <a href="{CODE}">crash maps, the crash model and the hospital reports</a>, and'
         f' <a href="{ROUTES_CODE}">walking and cycling routes</a>.'
         ' <a href="methods/index.html">How it is all made</a>.'
         ' <a href="credits/index.html">Credits</a>.</p>'
     )
-    return shell(site, site.title, "".join(parts), depth=0)
+    body = f'<section class="hero">{"".join(hero)}</section>{index}{about}'
+    return shell(site, site.title, body, depth=0)
 
 
 def missing_page(site: Site) -> str:
@@ -2331,8 +2309,6 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         for source in sorted(site.images.rglob("*")):
             if source.is_file() and source.suffix.lower() in PICTURES:
                 _copy(source, out / IMAGES / source.relative_to(site.images))
-    # For the home page: each city's small map pictures, by the section they open.
-    pictures: dict[str, dict[str, str]] = {}
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:
@@ -2351,14 +2327,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                     _copy(folder / name, target / ("map.html" if key == "map" else "report.html"))
             for _, name, page_name in destination_maps(study):
                 _copy(folder / name, target / page_name)
-        # The city's own framing when its config has one: the opening view can be the
-        # whole area the model was fitted on, well beyond the city.
-        framing = next(
-            (p for p in city.prints or () if p.name == "city" and p.centre and p.zoom), None
-        )
-        centre = framing.centre if framing else None
-        view = f"#{centre[0]},{centre[1]},{framing.zoom}" if framing and centre else ""
-        # The pictures on the city's page show the map alone, like the small ones. The
+        # The picture on the city's page shows the map alone. The
         # crash map's is what the map opens on: all the city's crashes, whatever the
         # shape of the window, where a framing chosen for another shape could cut some.
         thumb = thumbnails and small_map(
@@ -2367,20 +2336,6 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             window=CITY_WINDOW,
             size=CITY_MAP,
         )
-        # The small pictures for the home page: the crash map, and the first routes
-        # study that has a map.
-        small: dict[str, str] = {}
-        if thumbnails and small_map(
-            out / city.id / "crash-map.html", out / city.id / "crash-map-small.webp", view
-        ):
-            small["crashes"] = f"{city.id}/crash-map-small.webp"
-        for slug in (_slug(s["study"]) for s in route_studies(city)):
-            study_out = out / city.id / f"routes-{slug}"
-            if thumbnails and small_map(study_out / "map.html", study_out / "map-small.webp"):
-                small["routes"] = f"{city.id}/routes-{slug}/map-small.webp"
-                break
-        if small:
-            pictures[city.id] = small
         routes = {
             slug
             for slug in (_slug(s["study"]) for s in route_studies(city))
@@ -2468,7 +2423,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("methods/index.html", methods_index(site))
     for name in methods(site):
         page(f"methods/{name}.html", method_page(site, name))
-    page("index.html", home_page(site, pictures))
+    page("index.html", home_page(site))
     (out / SEARCH_INDEX).write_text(
         json.dumps(search_index(site, out), ensure_ascii=False, separators=(",", ":"))
     )

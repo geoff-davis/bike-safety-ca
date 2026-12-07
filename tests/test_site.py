@@ -234,34 +234,45 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # The crash map's badge opens the map itself; the others open the matching part of
-    # the city's page, which has several maps or a list. Each says what it is on hover.
+    # One table: a heading row for each county, with its hospital figures' link, then a
+    # row for each of its cities. The crash map's link opens the map itself; the others
+    # open the matching part of the city's page. Each says what it is on hover.
+    assert home.count('<table class="index">') == 1
+    # Each county is its own row group, so its heading's scope covers its cities alone;
+    # the state's figures are a group of their own.
+    assert home.count('<tbody><tr class="county">') == 3
     assert (
-        '<a class="badge" href="exampleton/index.html#routes" title="Likely walking and'
-        ' cycling routes to schools and other places, and where they meet traffic">'
+        '<td><a href="exampleton/index.html#routes" title="Likely walking and cycling routes'
+        ' to schools and other places, and where they meet traffic">Routes</a></td>'
     ) in home
     assert (
-        '<a class="badge" href="exampleton/index.html#model" title="The corners where the'
-        f' crash model expects the most bike crashes">{site._icon("model", 13)}'
-        "risky intersections</a>"
+        '<td><a href="exampleton/index.html#model" title="The corners where the crash model'
+        ' expects the most bike crashes">Intersections</a></td>'
     ) in home
     assert (
-        '<a class="badge" href="exampleton/crash-map.html" title="Every police-recorded'
-        ' bike crash in Exampleton, 2020–2021, on a map you can filter">'
+        '<td><a href="exampleton/crash-map.html" title="Every police-recorded bike crash in'
+        ' Exampleton, 2020–2021, on a map you can filter">Map</a></td>'
     ) in home
-    assert '<a class="badge" href="plainville/index.html#model">' not in home  # no ranking
-    # Hospital figures on their own lines, county and state titled alike; code linked.
-    # Each county's hospital link sits in its own section; the state's after them.
+    assert 'href="plainville/index.html#model"' not in home  # no ranking
+    plain_row = home[home.index('<a href="plainville/index.html">') :]
+    plain_row = plain_row[: plain_row.index("</tr>")]
+    assert '<span class="sub">Not yet ranked</span>' in plain_row
+    assert '<span class="sub">Not yet studied</span>' in plain_row
     assert (
         home.index("<h3>Example County</h3>")
-        < home.index('<a href="county/example/index.html">Bike injuries treated in hospital</a>')
+        < home.index(
+            '<a href="county/example/index.html">Bike injuries treated in hospital,'
+            " Example County</a>"
+        )
         < home.index("exampleton/index.html")
+        < home.index("<h3>Other County</h3>")
+        < home.index('<h3 id="hospital">California</h3>')
+        < home.index('<a href="state/index.html">Bike injuries treated in hospital, California</a>')
     )
-    assert home.index("<h3>Other County</h3>") < home.index('<h3 id="hospital">California</h3>')
-    assert (
-        "Cities and counties</h2>" in home and "<h3>Example County</h3><div class='indent'>" in home
-    )
-    assert '<a href="state/index.html">Bike injuries treated in hospital</a>' in home
+    # The headline figures, counted at build time.
+    assert '<div class="figure"><b>2</b><span>cities</span></div>' in home
+    assert '<div class="figure"><b>2</b><span>counties</span></div>' in home
+    assert "<span>bike crashes recorded since 20" in home
     state = (out / "state" / "index.html").read_text()
     assert "<h1>Bike injuries treated in hospital, California</h1>" in state
     assert "county/other" not in home
@@ -427,14 +438,6 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
             city,
         )
         assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
-    home = (out / "index.html").read_text()
-    # The crash map's badge leads to the map, the others to their part of the page.
-    for section in ("crashes", "model", "routes"):
-        door = r"crash-map\.html" if section == "crashes" else rf"index\.html#{section}"
-        assert re.search(rf'{door}" title="[^"<>]+">{re.escape(site._icon(section, 13))}', home)
-    # Before the link, not in it: the link's words stay as they were.
-    assert f'{site._icon("hospital")}<a href="county/example/index.html">Bike injuries' in home
-    assert f'{site._icon("hospital")}<a href="state/index.html">Bike injuries' in home
     # A picture beside its own name: hidden from a screen reader, in the page's colour.
     for section in names:
         icon = site._icon(section)
@@ -494,62 +497,6 @@ def test_a_small_picture_is_of_the_map_alone(
     assert sorted(f.name for f in tmp_path.iterdir()) == ["map.html"]
 
 
-def test_the_home_page_shows_small_pictures_of_each_city_s_maps(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    config = _outputs(tmp_path)
-    out = tmp_path / "site"
-    seen: list[tuple[str, str, str, str]] = []
-    _browser(monkeypatch, seen)
-    site.build(site.load(config, tmp_path), out)
-    home = (out / "index.html").read_text()
-
-    # What each picture says on hover; the crash map's names its own city.
-    hints = {
-        "crashes": "Every police-recorded bike crash in {name}, 2020–2021, on a map you can filter",
-        "routes": "Likely walking and cycling routes to schools and other places, and where"
-        " they meet traffic",
-    }
-
-    doors = {"crashes": "crash-map.html", "routes": "index.html#routes"}
-
-    def picture(city: str, section: str, file: str, alt: str) -> str:
-        return (
-            f'<a href="{city}/{doors[section]}"'
-            f' title="{hints[section].format(name=alt.split(", ")[1])}">'
-            f'<img src="{city}/{file}" width="72"'
-            f' height="54" alt="{alt}" loading="lazy"></a>'
-        )
-
-    # After the city's links: the crash map, opening the map itself, then the routes
-    # map, opening that part of the city's page. A city with no routes has the crash map alone.
-    crash = picture("exampleton", "crashes", "crash-map-small.webp", "Crash map, Exampleton")
-    routes = picture(
-        "exampleton",
-        "routes",
-        "routes-exampleton-schools/map-small.webp",
-        "Walking and cycling routes, Exampleton",
-    )
-    assert f'</div><span class="maps">{crash}{routes}</span></li>' in home
-    plain = picture("plainville", "crashes", "crash-map-small.webp", "Crash map, Plainville")
-    assert f'</div><span class="maps">{plain}</span></li>' in home
-    for file in ("exampleton/crash-map-small.webp", "plainville/crash-map-small.webp"):
-        assert (out / file).is_file()
-    assert (out / "exampleton" / "routes-exampleton-schools" / "map-small.webp").is_file()
-    # Photographed before the site's bar goes on the map, and the copies are gone. Six
-    # pictures: three small ones, and the three on the cities' pages, which are now of
-    # the map alone as well.
-    alone = [text for name, text, _, _ in seen if name.endswith("-alone.html")]
-    assert len(alone) == 6 and all("site-bar" not in text for text in alone)
-    assert len(seen) == 6  # nothing is photographed with the rest of its page
-    assert "site-bar" in (out / "exampleton" / "crash-map.html").read_text()
-    assert not list(out.rglob(".*-alone.html"))
-    # With no browser there are no pictures, and the list is the links alone.
-    site.build(site.load(config, tmp_path), out, thumbnails=False)
-    assert 'class="maps"' not in (out / "index.html").read_text()
-    assert not list(out.rglob("*-small.webp"))
-
-
 def test_a_city_page_shows_its_maps_alone_in_small_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -599,55 +546,6 @@ def test_a_city_page_shows_its_maps_alone_in_small_files(
     plain = (out / "exampleton" / "index.html").read_text()
     assert '<a class="map" href="crash-map.html">Open the crash map</a>' in plain
     assert "map.webp" not in plain and not list(out.rglob("*.webp"))
-
-
-def test_a_county_with_many_cities_lists_them_in_columns(tmp_path: Path) -> None:
-    import dataclasses
-
-    loaded = site.load(_outputs(tmp_path), tmp_path)
-    first = loaded.cities[0]
-    assert first.id == "exampleton"
-
-    def county(count: int) -> str:
-        """The home page with ``count`` cities like Exampleton in its county; all have a
-        crash map picture, and all but the second a routes picture."""
-        cities = [
-            dataclasses.replace(first, id=f"city-{n}", name=f"City {n}") for n in range(count)
-        ]
-        pictures = {
-            c.id: {"crashes": f"{c.id}/c.webp"} | ({"routes": f"{c.id}/r.webp"} if n != 1 else {})
-            for n, c in enumerate(cities)
-        }
-        return site.home_page(
-            dataclasses.replace(loaded, cities=type(loaded.cities)(cities)), pictures
-        )
-
-    few, many = county(site.MANY_CITIES), county(site.MANY_CITIES + 1)
-    # Up to six: one city to a line, links in words, the crash count under them.
-    assert "<ul class='cities'>" in few and "class='cities many'" not in few
-    assert "bike crashes recorded" in few and 'class="sub key"' not in few
-    hint = "The corners where the crash model expects the most bike crashes"
-    assert (
-        f'href="city-0/index.html#model" title="{hint}">{site._icon("model", 13)}'
-        "risky intersections</a>"
-    ) in few
-    assert 'width="72" height="54"' in few
-    # More: columns, each link its picture alone with its name for a screen reader and
-    # on hover, no crash counts, smaller pictures, and one key to the pictures.
-    assert "<ul class='cities many'>" in many and "bike crashes recorded" not in many
-    assert (
-        f'<a class="badge only" href="city-0/index.html#model" title="Risky intersections: {hint}"'
-        f' aria-label="risky intersections">{site._icon("model", 13)}</a>'
-    ) in many
-    assert 'width="56" height="42"' in many and 'width="72"' not in many
-    assert many.count('<p class="sub key">') == 1
-    assert many.index('<p class="sub key">') < many.index("<h3>")
-    # The city with no routes picture keeps the slot, so the crash maps stay in a column.
-    for page in (few, many):
-        assert page.count("<span></span>") == 1
-        assert 'city-1/c.webp"' in page and "city-1/r.webp" not in page
-        gap = page.index("<span></span>")
-        assert page.rindex("city-1/c.webp", 0, gap) > page.rindex("city-0/r.webp", 0, gap)
 
 
 def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> None:
@@ -1476,14 +1374,6 @@ def test_running_text_is_narrower_than_the_column_and_a_path_can_break() -> None
     assert cap in style
     assert "main :is(p, ul, ol):has(img) { max-width: none; }" in style
     assert "code { overflow-wrap: anywhere; }" in style
-
-
-def test_on_a_phone_a_city_s_pictures_go_under_its_links_in_every_county() -> None:
-    """Also in a county with many cities, whose rows do not wrap on a wide screen."""
-    style = (Path(site.__file__).parent / "style.css").read_text()
-    last = style[style.rindex("@media (max-width: 640px)") :]
-    assert "ul.cities li, ul.cities.many li { flex-wrap: wrap; }" in last
-    assert "ul.cities .maps { flex-basis: 100%; }" in last and ":not(.many)" not in style
 
 
 def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path) -> None:
@@ -2423,3 +2313,13 @@ def test_table_headings_keep_their_capitals() -> None:
     """RT-003 (Codex, restyle-tokens round 1)."""
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert "th { font-size: 13px; font-weight: 600; text-transform: uppercase;" in style
+
+
+def test_the_home_index_fits_a_printed_page() -> None:
+    """RH-003 (Codex, restyle-home round 1): on screen the index keeps its width and
+    scrolls; on paper it fits the page and wraps, so no column is cut off."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    printing = style[style.index("@media print {") :]
+    printing = printing[: printing.index("\n}")]
+    assert ".wide { overflow: visible; }" in printing
+    assert "table.index { min-width: 0; }" in printing
