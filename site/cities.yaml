@@ -50,7 +50,7 @@ cities:
     summary: berkeley
     config: ../config/berkeley.yaml
     routes:
-      - ../walkbike-routes-reports/berkeley_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/berkeley_schools_2026-12-06e/site
   - id: concord
     name: Concord
     county: contra-costa
@@ -66,7 +66,7 @@ cities:
     summary: cupertino
     config: ../config/cupertino.yaml
     routes:
-      - ../walkbike-routes-reports/cupertino_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/cupertino_schools_2026-12-06e/site
   - id: fairfield
     name: Fairfield
     county: solano
@@ -98,8 +98,8 @@ cities:
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
-      - ../walkbike-routes-reports/los_altos_schools_2026-12-06d/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-12-06d/site
+      - ../walkbike-routes-reports/los_altos_schools_2026-12-06e/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-06e/site
   - id: menlo-park
     name: Menlo Park
     county: san-mateo
@@ -108,7 +108,7 @@ cities:
     summary: menlo_park
     config: ../config/menlo_park.yaml
     routes:
-      - ../walkbike-routes-reports/menlo_park_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/menlo_park_schools_2026-12-06e/site
   - id: mountain-view
     name: Mountain View
     county: santa-clara
@@ -117,7 +117,7 @@ cities:
     summary: mountain_view
     config: ../config/mountain_view.yaml
     routes:
-      - ../walkbike-routes-reports/mountain_view_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/mountain_view_schools_2026-12-06e/site
   - id: napa
     name: Napa
     county: napa
@@ -133,7 +133,7 @@ cities:
     summary: oakland
     config: ../config/oakland.yaml
     routes:
-      - ../walkbike-routes-reports/oakland_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/oakland_schools_2026-12-06e/site
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
@@ -142,7 +142,7 @@ cities:
     summary: palo_alto
     config: ../config/palo_alto.yaml
     routes:
-      - ../walkbike-routes-reports/palo_alto_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/palo_alto_schools_2026-12-06e/site
   - id: pleasanton
     name: Pleasanton
     county: alameda
@@ -158,7 +158,7 @@ cities:
     summary: redwood_city
     config: ../config/redwood_city.yaml
     routes:
-      - ../walkbike-routes-reports/redwood_city_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/redwood_city_schools_2026-12-06e/site
   - id: richmond
     name: Richmond
     county: contra-costa
@@ -174,7 +174,7 @@ cities:
     summary: san_francisco
     config: ../config/san_francisco.yaml
     routes:
-      - ../walkbike-routes-reports/sf_stations_2026-12-06d/site
+      - ../walkbike-routes-reports/sf_stations_2026-12-06e/site
   - id: san-mateo
     name: San Mateo
     county: san-mateo
@@ -183,7 +183,7 @@ cities:
     summary: san_mateo
     config: ../config/san_mateo.yaml
     routes:
-      - ../walkbike-routes-reports/san_mateo_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/san_mateo_schools_2026-12-06e/site
   - id: san-rafael
     name: San Rafael
     county: marin
@@ -213,4 +213,4 @@ cities:
     summary: sunnyvale
     config: ../config/sunnyvale.yaml
     routes:
-      - ../walkbike-routes-reports/sunnyvale_schools_2026-12-06d/site
+      - ../walkbike-routes-reports/sunnyvale_schools_2026-12-06e/site
