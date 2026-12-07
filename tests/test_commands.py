@@ -8,6 +8,7 @@ here is invented.
 from __future__ import annotations
 
 import json
+import re
 import runpy
 import shutil
 import sys
@@ -1222,6 +1223,12 @@ def test_the_report_command_writes_the_summaries_and_the_map(
 
     page = (out / "crash_movement_map.html").read_text()
     assert movement.SYNTHETIC_NOTICE[0] not in page and '<div class="warn">' not in page
+    # The line drawn is the city limit (Alder), not the wider area (Alder and Birch) the
+    # crashes are read from, and the key calls it the city line.
+    limit = gpd.read_parquet(area.paths(town.processed / "boundaries", CRS)["city_limit"])
+    drawn = re.search(r"const LINE_IS_CITY=(\w+),CITYLINE=(\[.*?\]\]),", page)
+    assert drawn is not None and drawn[1] == "true"
+    assert json.loads(drawn[2]) == movement.rings(limit.union_all(), CRS)
     data = _map_rows(page)
     assert sorted(str(row["st"]) for row in data) == [
         "Badger Street / Lychee Avenue",

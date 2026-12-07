@@ -176,18 +176,19 @@ def main() -> None:
         # ``at_edge`` marks the ones outside the outline, for the page and the site,
         # whose summary counts only the crashes inside.
         shown = nearby[inside | nearby.merged_id.isin(at_edge)].assign(at_edge=~inside)
-        view, view_label, line_is_city = None, "whole area", False
+        view, view_label = None, "whole area"
+        # The line drawn on the map is the city limit where there is one, even where the
+        # outline takes in more (a pooled area, of which the map shows the city and a margin);
+        # a custom area with no city limit has its own edge drawn.
+        city = read_shapes(limit).to_crs(config.crs).union_all() if limit is not None else None
         # Where the outline is the city limit, the whole area adds only the crashes on its
         # line (at_edge): say so.  An outline that takes in more (a custom area) keeps its name.
-        if limit is not None and _same_shape(
-            read_shapes(limit).to_crs(config.crs).union_all(), outline
-        ):
+        if city is not None and _same_shape(city, outline):
             view_label = f"{config.city}, with corners on the city line"
-            line_is_city = True
         if config.map_margin_m is not None:
-            if limit is None:
+            if city is None:
                 parser.error("map_margin_m in the config needs a city limit to measure from")
-            view = read_shapes(limit).to_crs(config.crs).union_all().buffer(config.map_margin_m)
+            view = city.buffer(config.map_margin_m)
             view_label = f"within {config.map_margin_m:g} m of {config.city}"
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
         written = movement.build(
@@ -204,7 +205,8 @@ def main() -> None:
             unusual=standouts,
             view=view,
             view_label=view_label,
-            line_is_city=line_is_city,
+            line=city if city is not None else outline,
+            line_is_city=city is not None,
             warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
         )
         logging.info("wrote %s", written)
