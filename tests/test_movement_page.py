@@ -90,7 +90,7 @@ T_.popSize=[300,150]; // an open pop-up's width and height on the screen
 T_.mark=(kind,at,o)=>({kind,at,o:o||{},
   bindPopup(f,po){if(f&&f.isPop){Object.assign(f.options,po||{});f.source=this;this._pop=f;}else{this.popup=f;this._pop=T_.pop(f,po);this._pop.source=this;}return this;},
   unbindPopup(){this._pop=null;return this;},getPopup(){return this._pop;},isPopupOpen(){return !!this._pop&&this._pop.open;},
-  openPopup(){const p=this._pop;p.source=this;p.at=this.at;p.openOn(T_.map);return this;},getLatLng(){return this.at;},on(){return this;},
+  openPopup(){const p=this._pop;p.source=this;p.at=this.at;p.openOn(T_.map);return this;},getLatLng(){return this.at;},getRadius(){return this.o.radius;},on(){return this;},
   getElement(){return this._e=this._e||T_.el(kind);}, // what Tab reaches, for a mark that takes the focus
   addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
 T_.credits=T_.el("credits");
@@ -620,7 +620,9 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert seen["layers"] == [0, 0, 1]
     (first, big, dark, popup), (second, small, light, other) = seen["circles"]
     assert (first, second) == ([34.05, -118.05], [34.06, -118.04])
-    assert big == 16 and small == 8 and dark != light
+    # Redesign: never under 13.5px so two digits fit inside, up to 24px; the second, a
+    # quarter of the first's extra crashes, is at the floor (it was 8 of 16 before).
+    assert big == 24 and small == 13.5 and dark != light
     # A corner's pop-up gives its record in the page's words, what its crashes on the map
     # share if two or more share a pattern with another party, and its place among the
     # risky intersections if it has one; and it leads to the crashes themselves.
@@ -1626,7 +1628,8 @@ def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
     found = _node(
         LAYERS,
         _page_script([AWAY], ranked=ranked, circles=circles, unusual={"y": "", "c": many}),
-        "const nums=g=>g._items.map(m=>[m.kind,m.at,m.o.icon.html,m.o.interactive,m.o.icon.iconAnchor]);"
+        "const nums=g=>g._items.map(m=>[m.kind,m.at,m.o.icon.html.replace(/<[^>]+>/g,''),m.o.interactive,"
+        "m.o.icon.html.includes('class=\"nin\"')?'in':'pill']);"
         "const out={crashes:[rkNums._items.length,unNums._items.length]};"
         "T_.set('view','risk');out.risk=nums(rkNums);"
         "T_.view(17,{s:34.055,w:-118.045,n:34.065,e:-118.035});out.close=nums(rkNums);"
@@ -1634,20 +1637,23 @@ def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
         "out.circles=[rkLayer._items.length,unLayer._items.length];console.log(JSON.stringify(out));",
     )
     assert found["crashes"] == [0, 0]
-    # On the circle where it is big enough to hold it, beside it otherwise; a number takes
-    # no click.  Corners 1 and 3 are three pixels apart: one label for the two, at the
-    # first, where the third's number would have covered the first's.
+    # Inside a circle of 15px or more, in a pill beside a smaller one (redesign); a number
+    # takes no click.  Corners 1 and 3 are three pixels apart: one pill for the two, at
+    # the first, where the third's number would have covered the first's.
     assert found["risk"] == [
-        ["marker", [34.06, -118.04], "1, 3", False, [30, 6]],
-        ["marker", [34.07, -118.03], "2", False, [-8, 6]],
+        ["marker", [34.06, -118.04], "1, 3", False, "pill"],
+        ["marker", [34.07, -118.03], "2", False, "pill"],
     ]
-    # Closer in they are 30 pixels apart, and each has its own.
+    # Closer in they are 30 pixels apart, and each has its own: 1 inside its 16px circle,
+    # 2 and 3 (no estimate, a 6px outline) in pills.
     assert found["close"] == [
-        ["marker", [34.06, -118.04], "1", False, [12, 6]],
-        ["marker", [34.07, -118.03], "2", False, [-8, 6]],
-        ["marker", [34.0605, -118.0403], "3", False, [-8, 6]],
+        ["marker", [34.06, -118.04], "1", False, "in"],
+        ["marker", [34.07, -118.03], "2", False, "pill"],
+        ["marker", [34.0605, -118.0403], "3", False, "pill"],
     ]
-    assert [n[2] for n in found["odd"]] == [str(i) for i in range(1, 51)]
+    # All of the first 50 are numbered.  They are 11px apart, closer than a number is tall,
+    # so alternate ones go in pills (MP-004) and are placed after those inside.
+    assert sorted(int(n[2]) for n in found["odd"]) == list(range(1, 51))
     assert found["circles"] == [3, 52]  # the circles themselves, as before
     # The numbers are within each view's own layer, so they come and go with it.
     assert "rkNums=L_.layerGroup().addTo(rkLayer)" in TEMPLATE
@@ -1705,7 +1711,7 @@ def test_the_risk_view_says_what_its_circles_are_once() -> None:
         "T_.set('view','risk');console.log(JSON.stringify([T_.key(),T_.panel()]));",
     )
     key, panel = found
-    assert "Expected bike crashes per 10 years" in key and "numbered as in the list" in key
+    assert "Expected bike crashes per 10 years" in key and "Outlined and numbered: the top" in key
     assert "comparing corners" not in key and "Each circle" not in key
     assert panel.count("A rate for comparing corners, not a forecast.") == 1
     assert panel.count("Tested on later years, the model's order picked out") == 1
@@ -3187,3 +3193,168 @@ def test_the_shortened_names_on_the_map_are_found_by_search() -> None:
         "sWords('Coast Fwy').join(' ')===sWords('Coast Freeway').join(' ')]));",
     )
     assert found == [True, True]
+
+
+def test_a_number_beside_a_small_circle_is_a_pill_clear_of_circles_and_other_pills() -> None:
+    # Redesign: ranked corners too small for their number get an ink pill with a leader,
+    # placed in the first of eight directions and three distances clear of every circle
+    # and of the pills already placed.  Here two small ranked corners (no estimate, 6px
+    # outlines) sit 25px west of a big unranked circle and 10px apart, so the first
+    # choice, to the right, is blocked for both.  (0.1 degree is 1000 by 600 pixels.)
+    circles = {"y": "2019–2023", "u": "per 10 years", "c": [[34.06, -118.04, 4.0, "Big / Circle"]]}
+    ranked = [
+        {"r": 1, "c": 1, "n": "A / B", "lat": 34.06, "lon": -118.0425, "w": "why"},
+        {"r": 2, "c": 12, "n": "C / D", "lat": 34.0615, "lon": -118.0425, "w": "why"},
+    ]
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=ranked, circles=circles),
+        "T_.set('view','risk');T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "const discs=[...rkAt.values()].map(c=>{const p=T_.map.latLngToContainerPoint(c.at);return {x:p.x,y:p.y,r:c.o.radius};});"
+        "const pills=rkNums._items.map(m=>{const p=T_.map.latLngToContainerPoint(m.at),h=m.o.icon.html,"
+        "n=k=>+h.match(new RegExp(k+':(-?[0-9.]+)px'))[1],l=p.x+n('left'),t=p.y+n('top');"
+        "const q=k=>+h.match(new RegExp(k+'=\"(-?[0-9.]+)\"'))[1],ex=p.x+q('x2'),ey=p.y+q('y2'),r=l+n('width'),b=t+18;"
+        "return {txt:h.replace(/<[^>]+>/g,''),l,t,r,b,lead:/<line /.test(h),meets:ex>=l&&ex<=r&&ey>=t&&ey<=b,diag:q('y1')!==0&&q('x1')!==0};});"
+        "const overC=b=>discs.some(d=>{const x=Math.max(b.l,Math.min(d.x,b.r)),y=Math.max(b.t,Math.min(d.y,b.b));return (x-d.x)**2+(y-d.y)**2<d.r*d.r;});"
+        "const overP=pills.some((a,i)=>pills.some((b,j)=>i<j&&a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t));"
+        "console.log(JSON.stringify({txt:pills.map(p=>p.txt),lead:pills.map(p=>p.lead),meets:pills.map(p=>p.meets),diag:pills.some(p=>p.diag),"
+        "clear:pills.map(p=>!overC(p)),overP}));",
+    )
+    assert found["txt"] == ["1", "12"]
+    assert found["lead"] == [True, True]
+    # Each leader reaches its pill, a diagonal one too (MP-003).
+    assert found["meets"] == [True, True] and found["diag"] is True
+    assert found["clear"] == [True, True] and found["overP"] is False
+
+
+def test_the_model_s_colours_follow_the_redesign() -> None:
+    # Risk: one blue ramp, pale at half a crash and dark at the city's most; ranked corners
+    # outlined in ink at 1.8px, the rest in white at 1.2px; a number inside a dark fill is
+    # white.  Unusual: two purples with a white 1.8px edge, over faint grey dots, one for
+    # each place a recorded crash is drawn, which take no click.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [[34.06, -118.04, 4.0, "Top / Corner"], [34.07, -118.03, 0.5, "Low / Corner"]],
+    }
+    unusual = {
+        "y": "2019–2024",
+        "c": [
+            ODD | {"w": "."},
+            ODD | {"c": 2, "lat": 34.06, "lon": -118.04, "x": 0.3, "v": False, "w": "."},
+        ],
+    }
+    rows = [AWAY, _crash(34.03, -118.07, sv="2"), _crash(34.04, -118.06)]
+    found = _node(
+        LAYERS,
+        _page_script(rows, ranked=RANKED, circles=circles, unusual=unusual),
+        "T_.set('view','risk');T_.view(17,{s:34.055,w:-118.045,n:34.065,e:-118.035});"
+        "const rk=rkLayer._items.map(c=>[c.o.fillColor,c.o.color,c.o.weight]);"
+        "const inside=rkNums._items.map(m=>m.o.icon.html).find(h=>h.includes('nin'));"
+        "const un=unLayer._items.filter(c=>c.kind==='circle').map(c=>[c.o.fillColor,c.o.color,c.o.weight]);"
+        "const ctx=unContext._items.map(c=>[c.o.fillOpacity,c.o.interactive,c.o.stroke]);"
+        "console.log(JSON.stringify({rk,inside,un,ctx}));",
+    )
+    (top_fill, top_edge, top_w), (low_fill, low_edge, low_w) = found["rk"]
+    assert top_fill == "rgb(22,62,122)" and (top_edge, top_w) == ("--ink", 1.8)
+    assert low_fill == "rgb(195,214,238)" and (low_edge, low_w) == ("#fff", 1.2)
+    assert "color:#fff" in found["inside"]
+    assert found["un"] == [["#54278f", "#fff", 1.8], ["#bcb4dd", "#fff", 1.8]]
+    assert (
+        found["ctx"] == [[0.38, False, False]] * 2
+    )  # two places: AWAY and the second crash share one
+
+
+def test_pale_injury_dots_have_a_darker_edge_and_every_crash_dot_is_big_enough() -> None:
+    # Redesign: complaint of pain (4) and no injury (0) are pale on the white streets, so
+    # their dots have a darker edge; the others a white one.  No dot under 4.5px.
+    rows = [
+        _crash(34.03, -118.07, sv="4"),
+        _crash(34.04, -118.06, sv="2"),
+        _crash(34.05, -118.08, sv="0"),
+    ]
+    found = _node(
+        _page_script(rows),
+        "T_.view(12,{s:33.9,w:-118.3,n:34.2,e:-117.9});"
+        "console.log(JSON.stringify(layer._items.filter(c=>c.kind==='circle').map(c=>[c.o.fillColor,c.o.color,c.o.radius])));",
+    )
+    assert sorted(found) == sorted(
+        [["--sev4", "--sev4-edge", 4.5], ["--sev2", "#fff", 4.5], ["--sev0", "--sev0-edge", 4.5]]
+    )
+
+
+@pytest.mark.parametrize(
+    ("lon", "two"),
+    [
+        # 12px apart: the 2 moves onto the part of its circle still showing, clear of 3.
+        (-118.0588, "in"),
+        # 5px apart and 2 at its largest (loop 2's MP-002): the crescent of 2 still showing
+        # is just wide enough, about 15px out from its centre, away from 3.
+        (-118.0595, "in-far"),
+        # 2px apart (MP-004's case): only a 7px sliver of 2 shows, too narrow for the
+        # digit, so its number goes in a pill (the decision for a circle with no room).
+        (-118.05982, "pill"),
+    ],
+)
+def test_unusual_corners_numbers_are_readable_when_corners_are_close(lon: float, two: str) -> None:
+    # MP-001: white on the dark purple, ink on the light one.  MP-002 and MP-004: a number
+    # sits inside its own circle where that circle shows.  The pale 3, drawn last as the
+    # smaller, covers the centre of the dark 2.  (0.1 degree is 1000 by 600 pixels.)
+    unusual = {
+        "y": "2019–2024",
+        "c": [
+            ODD | {"lat": 34.08, "lon": -118.02, "x": 2.0, "w": "."},
+            ODD
+            | {
+                "c": 2,
+                "lat": 34.05,
+                "lon": -118.06,
+                "x": 2.0 if two == "in-far" else 1.2,
+                "v": True,
+                "w": ".",
+            },
+            ODD | {"c": 3, "lat": 34.05007, "lon": lon, "x": 0.3, "v": False, "w": "."},
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], unusual=unusual),
+        "T_.set('view','unusual');T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "const disc=n=>{const c=unOf.get(n);return {p:T_.map.latLngToContainerPoint(c.at),r:c.o.radius};};"
+        "console.log(JSON.stringify(unNums._items.map(m=>{const h=m.o.icon.html,p=T_.map.latLngToContainerPoint(m.at),"
+        "g=k=>+h.match(new RegExp(k+':(-?[0-9.]+)px'))[1],n=+h.replace(/<[^>]+>/g,''),inside=h.includes('class=\"nin\"'),"
+        "l=p.x+g('left'),t=p.y+g('top'),b={l,t,r:l+g('width'),b:t+16},"
+        "hit=d=>{const x=Math.max(b.l,Math.min(d.p.x,b.r)),y=Math.max(b.t,Math.min(d.p.y,b.b));return (x-d.p.x)**2+(y-d.p.y)**2<d.r*d.r;};"
+        "return [n,inside?'in':'pill',inside?h.match(/color:([^;\"]+)/)[1]:null,n===2&&inside?!hit(disc(3)):true];})));",
+    )
+    found = sorted(found)
+    assert found[0] == [1, "in", "#fff", True]
+    assert found[2] == [3, "in", "var(--ink)", True]
+    assert found[1] == ([2, "pill", None, True] if two == "pill" else [2, "in", "#fff", True])
+
+
+def test_a_number_finds_the_clear_patch_between_two_circles_drawn_over_its_own() -> None:
+    # Loop 2's MP-002, round 2: two pale circles drawn over the dark 1 leave a patch of it
+    # clear below and to the left, between any fixed directions; the 1 is found a place
+    # there, inside, in white, touching neither.  (0.1 degree is 1000 by 600 pixels.)
+    unusual = {
+        "y": "2019–2024",
+        "c": [
+            ODD | {"lat": 34.05, "lon": -118.06, "x": 2.0, "w": "."},
+            # The reviewer's corners, at the pixel offsets real zoom 14 gives them (18px left and
+            # 17 up; 18 right and 15.5 down), in the stand-in's degrees.
+            ODD | {"c": 2, "lat": 34.0528333, "lon": -118.0618, "x": 1.13, "v": False, "w": "."},
+            ODD | {"c": 3, "lat": 34.0474167, "lon": -118.0582, "x": 1.0, "v": False, "w": "."},
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], unusual=unusual),
+        "T_.set('view','unusual');T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "const disc=n=>{const c=unOf.get(n);return {p:T_.map.latLngToContainerPoint(c.at),r:c.o.radius+0.9};};"
+        "const m=unNums._items.find(m=>m.o.icon.html.replace(/<[^>]+>/g,'')==='1'),h=m.o.icon.html,p=T_.map.latLngToContainerPoint(m.at),"
+        "g=k=>+h.match(new RegExp(k+':(-?[0-9.]+)px'))[1],l=p.x+g('left'),t=p.y+g('top'),b={l,t,r:l+g('width'),b:t+16},"
+        "hit=d=>{const x=Math.max(b.l,Math.min(d.p.x,b.r)),y=Math.max(b.t,Math.min(d.p.y,b.b));return (x-d.p.x)**2+(y-d.p.y)**2<d.r*d.r;};"
+        'console.log(JSON.stringify([h.includes(\'class="nin"\'),(h.match(/color:([^;"]+)/)||[])[1],!hit(disc(2))&&!hit(disc(3))]));',
+    )
+    assert found == [True, "#fff", True]
