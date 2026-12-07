@@ -418,10 +418,23 @@ def years_chart(city: City, to: str = "") -> str:
     span = len(counts) * (width + gap) - gap
     said = f"Injury crashes recorded by police in {city.name}, by year{part}"
     words = ", ".join(f"{year}: {n}" for year, n in counts)
+    # A phone's column is too narrow for the bars side by side at a size their figures
+    # read at: there the same counts are a bar per line, the year and the count beside
+    # it, which fits any width. Only one of the two is shown, so it is read once.
+    rows = (
+        f'<ol class="years-list" aria-label="{e(said)}">'
+        + "".join(
+            f'<li><span class="y">{year}</span><span class="bar">'
+            f'<span style="width:{100 * n / top:.0f}%"></span></span>'
+            f'<span class="n">{n}</span></li>'
+            for year, n in counts
+        )
+        + "</ol>"
+    )
     return (
         f'<figure class="years"><svg viewBox="0 0 {span} {height + 40}" width="{span}"'
         f' height="{height + 40}" role="img" aria-label="{e(said)}. {words}.">'
-        f"{''.join(bars)}</svg><figcaption>{e(said)}.</figcaption></figure>"
+        f"{''.join(bars)}</svg>{rows}<figcaption>{e(said)}.</figcaption></figure>"
     )
 
 
@@ -806,7 +819,49 @@ def _bar(up: str, trail: Trail, links: str) -> str:
     line of its own under the bar, so a long trail never pushes the links onto a second
     row. The home page, with nowhere to sit, has no such line."""
     crumbs = f'<div class="crumbs">{_crumbs(up, trail, marked=False)}</div>' if trail else ""
-    return f'<header>{_wordmark(up)}<nav class="site">{links}</nav></header>{crumbs}'
+    return f'<header>{_wordmark(up)}<nav class="site">{links}</nav>{_menu(links)}</header>{crumbs}'
+
+
+def _menu(links: str) -> str:
+    """The site's links again, behind a Menu button: a phone shows this in place of the
+    row of links (spec v2, section 14), a wider screen hides it. It closes when the
+    keyboard leaves it, or on Escape, so it never covers what has the focus next."""
+    leave = "if(!this.contains(event.relatedTarget))this.open=false"
+    escape = "if(event.key==='Escape'&&this.open){this.open=false;this.firstChild.focus()}"
+    return (
+        f'<details class="menu" onfocusout="{e(leave)}" onkeydown="{e(escape)}">'
+        "<summary>Menu</summary>"
+        f'<nav class="site-menu" aria-label="Site">{links}</nav></details>'
+    )
+
+
+TABLE_CORNERS = re.compile(r'<table class="corners"><thead>(.*?)</thead><tbody>(.*?)</tbody>', re.S)
+
+
+def _labelled(page: str) -> str:
+    """Each cell of a table of corners after the first two (rank, corner) marked with
+    its column's heading, so a phone, which shows each row as a short stack, can say
+    what each figure is ("Recorded 3 · Expected about 3.6")."""
+
+    def label(found: re.Match[str]) -> str:
+        heads = [
+            html.unescape(re.sub(r"<[^>]+>", "", h)).strip()
+            for h in re.findall(r"<th[^>]*>(.*?)</th>", found.group(1), re.S)
+        ]
+
+        def row(r: re.Match[str]) -> str:
+            cells = iter(heads)
+
+            def cell(c: re.Match[str]) -> str:
+                name = next(cells, "")
+                return f'{c.group(1)} data-label="{e(name)}"' if name else c.group(1)
+
+            return re.sub(r"(<td\b[^>]*)(?=>)", cell, r.group(0))
+
+        body = re.sub(r"<tr>.*?</tr>", row, found.group(2), flags=re.S)
+        return f'<table class="corners"><thead>{found.group(1)}</thead><tbody>{body}</tbody>'
+
+    return TABLE_CORNERS.sub(label, page)
 
 
 # Before a warning, a triangle with a mark in it; it says nothing aloud, the words do.
@@ -1247,7 +1302,7 @@ def city_page(
         )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     parts.append(f'<p class="credit">To credit this page: {e(cite(site, city, look))}</p>')
-    return shell(site, city.name, "".join(parts), depth=1, trail=[(city.name, None)])
+    return shell(site, city.name, _labelled("".join(parts)), depth=1, trail=[(city.name, None)])
 
 
 def _slug(text: str) -> str:
@@ -2052,7 +2107,7 @@ SCREEN = (
     "table{font-size:.9rem;font-variant-numeric:tabular-nums}"
     "th{font-size:13px;font-weight:600;color:#55636e}"
     "em,code{font-size:.9rem}"
-    "main.report{padding-top:.25rem}main.report>.text{min-width:0}.rail.in-text{display:none}"
+    ".menu{display:none}main.report{padding-top:.25rem}main.report>.text{min-width:0}.rail.in-text{display:none}"
     "main.report h1{font-size:40px;margin:1rem 0 0}"
     "p.place{font-size:20px;color:#55636e;margin:.4rem 0 0}"
     ".share{margin:1.5rem 0 0;background:#eef3ee;border:1px solid #d0d7d4;border-radius:6px;"
@@ -2089,6 +2144,17 @@ SCREEN = (
     "h1,main.report h1{font-size:34px}h2{font-size:24px}"
     "main.report>aside.rail{display:none}main.report .rail.in-text{display:block;"
     "border:1px solid #d0d7d4;border-radius:6px;padding:.4rem 1rem .8rem;margin:1.5rem 0}}"
+    # After the 640px rules, so a phone's values win.
+    "@media screen and (max-width:480px){body{padding:0 20px 2rem}"
+    ".site-nav{margin:0 -20px;padding:0 20px;min-height:56px;flex-wrap:nowrap;position:relative}"
+    ".site-nav nav.site{display:none}.menu{display:block}"
+    ".menu summary{list-style:none;cursor:pointer;min-height:44px;display:flex;"
+    "align-items:center;padding:0 12px;border:1px solid #d0d7d4;border-radius:6px;font-weight:600}"
+    ".menu summary::-webkit-details-marker{display:none}"
+    ".menu[open] .site-menu{position:absolute;left:0;right:0;top:100%;background:#fff;"
+    "border-bottom:1px solid #d0d7d4;padding:.25rem 20px .75rem;display:flex;flex-direction:column;"
+    "z-index:10}.menu .site-menu a{min-height:44px;display:flex;align-items:center}"
+    "main.report h1{font-size:32px}p.place{font-size:17px}}"
     "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
     ".panels{display:block}.panels svg{margin-bottom:1rem}"
     ".wide td{white-space:nowrap}}"
@@ -2260,7 +2326,8 @@ def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail =
         f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f"<style>{style}</style>{SCREEN}{_font_face(up)}</head><body>"
         f'<header class="site-nav">{_wordmark(up)}'
-        f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
+        f'<nav class="site">{_links(up, bool(site.guide))}</nav>'
+        f"{_menu(_links(up, bool(site.guide)))}</header>"
         f'<div class="site-crumbs">{_crumbs(up, trail, marked=False)}</div>'
         f'<main class="report">{rail}<div class="text">{body}</div></main>'
         f'<footer class="site-foot">{_foot(site, up)}</footer>'

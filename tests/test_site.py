@@ -183,7 +183,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # The top corner leads the model section's table, not the summary; full reasons
     # are folded.
     assert "Highest predicted risk" not in city
-    assert '<tbody><tr><td class="n">1</td><td>Oak Avenue / Main Street</td>' in city
+    assert (
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+        in city
+    )
     # The table holds every top corner, more than the list above it, and says so.
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
@@ -645,7 +648,7 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     assert (
         '</head><body><header class="site-nav"><a class="wordmark" href="../index.html">' in report
     )
-    assert '</nav></header><div class="site-crumbs"><nav class="crumbs"' in report
+    assert '</nav></details></header><div class="site-crumbs"><nav class="crumbs"' in report
     assert report.count('<main class="report">') == report.count("</main>") == 1
     assert (
         report.index('</div><main class="report"><aside class="rail"')
@@ -707,7 +710,7 @@ def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> Non
     assert site.SCREEN.startswith("<style>") and site.SCREEN.endswith("</style>")
     block = r"\{(?:[^{}]|\{[^{}]*\})*\}"
     screen = re.findall(rf"@media screen[^{{]*{block}", site.SCREEN)
-    assert len(screen) == 4
+    assert len(screen) == 5
     rest = site.SCREEN
     for rules in screen:
         rest = rest.replace(rules, "")
@@ -717,7 +720,10 @@ def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> Non
         ".rail,.site-foot{display:none}"
         ".wide+p{break-before:avoid}}</style>"
     )
-    wide, railed, phone, narrow = screen
+    wide, railed, phone, small, narrow = screen
+    # A phone's header holds the site's links behind a Menu button (spec v2, section 14).
+    assert small.startswith("@media screen and (max-width:480px){")
+    assert ".site-nav nav.site{display:none}.menu{display:block}" in small
     # Wider than a phone, a report's rail is a column of its own on the right (RTX-002).
     assert railed.startswith("@media screen and (min-width:641px){main.report{display:grid;")
     # On a phone it is hidden, and its copy before the first section shown (RTX-003).
@@ -1182,13 +1188,15 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         "Elm Street / Main Street</a>"
     )
     # In the table and in the table of what the model saw, and the page says so.
-    assert f'<tr><td class="n">1</td><td>{to_oak}</td>' in city
+    assert (
+        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">{to_oak}</td>' in city
+    )
     assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
     assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
     assert "not verdicts. A corner's name opens it on the map.</p>" in city
     # The corners with unusually many crashes open the map's view of those.
     assert (
-        f'<td><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
+        f'<td data-label="Corner"><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
         "Elm Street / Main Street</a>"
     ) in city
     assert "See these corners on the map</a>. A corner's name opens it on the map. " in city
@@ -1214,7 +1222,10 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     ):
         old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
         assert "corner=" not in old and "name opens it" not in old
-        assert '<tr><td class="n">1</td><td>Oak Avenue / Main Street</td>' in old
+        assert (
+            '<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+            in old
+        )
         assert "See these corners on the map</a>. Listed:" in old
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
 
@@ -1244,7 +1255,10 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         {"y": "2019–2020", "c": [{**stands, "c": 4}]},
     )
     assert "corner=" not in moved and "name opens it" not in moved
-    assert '<tr><td class="n">1</td><td>Oak Avenue / Main Street</td>' in moved
+    assert (
+        '<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+        in moved
+    )
     assert "See the risky intersections on the map</a>" in moved
     # A map that says nothing usable about where a corner is gives no link either.
     for where in ({}, {"lat": "37.0", "lon": -122.0}, {"lat": True, "lon": 1}, {"lat": None}):
@@ -1283,9 +1297,10 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
-        '<tbody><tr><td class="n">1</td><td>Elm Street / Main Street<span class="sub">Also a'
-        ' risky intersection</span></td><td class="n">2</td><td class="n">about 0.2</td>'
-        "<td>Very unlikely</td></tr></tbody>"
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Elm Street / Main Street<span class="sub">Also a'
+        ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
+        '<td class="n" data-label="Typical for a corner like it">about 0.2</td>'
+        '<td data-label="Chance alone?">Very unlikely</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
     assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
@@ -1310,7 +1325,10 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
 
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
-    said = f"<td>Very unlikely</td><td>2 of 3: {hook}</td></tr>"
+    said = (
+        '<td data-label="Chance alone?">Very unlikely</td>'
+        f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
+    )
     found = with_corner(elm | {"p": [2, 3, hook]})
     assert said in found and "<th>Pattern on the crash map</th>" in found
     # Nothing is said for a corner whose crashes share nothing, for a map made from
@@ -1319,8 +1337,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # column. A corner the map holds under no matching number and streets is not said to
     # share nothing, nor to be missing from the map, which may list it under another
     # number (RC-003): its pattern is not available.
-    alone = "<td>Very unlikely</td></tr>"
-    absent = '<td>Very unlikely</td><td class="sub">Not available</td></tr>'
+    alone = '<td data-label="Chance alone?">Very unlikely</td></tr>'
+    absent = '<td data-label="Chance alone?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
     for corner, row in (
         (elm, alone),
         (elm | {"c": 2, "p": [2, 3, hook]}, absent),
@@ -1338,18 +1356,29 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
-    assert '<td>Very unlikely</td><td class="sub">None repeated</td></tr>' in page
+    assert (
+        '<td data-label="Chance alone?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
+        in page
+    )
     assert "Not on the crash map" not in page
     # A pattern is text from a record's codes; it is escaped like any other on the page.
-    assert "<td>2 of 3: a &lt;b&gt; &amp; c</td>" in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+    assert (
+        '<td data-label="Pattern on the crash map">2 of 3: a &lt;b&gt; &amp; c</td>'
+        in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
+    )
     # A corner of streets without names is "unnamed" in the page's table of risky
     # intersections, in their table of reasons and among these corners, as on the map,
     # so it still finds its pattern there; it is never "nan".
     names: list[str | None] = [None, "Oak Avenue / Main Street"]
     table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
     page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
-    assert '<td>unnamed<span class="sub">Also a risky intersection</span>' in page
-    assert said in page and page.count("<td>unnamed</td>") == 2
+    assert (
+        '<td data-label="Corner">unnamed<span class="sub">Also a risky intersection</span>' in page
+    )
+    # In the risky intersections' table (its cells labelled for a phone) and in the
+    # table of reasons.
+    assert said in page and page.count("<td>unnamed</td>") == 1
+    assert page.count('<td data-label="Corner">unnamed</td>') == 1
     assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
@@ -1626,7 +1655,8 @@ def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
         made, "A method", "", 1, [("Methods", "index.html"), ("A method", None)], part="methods"
     )
     assert '<a href="../methods/index.html" aria-current="true">Methods</a>' in inner
-    assert inner.count("aria-current") == 1
+    # Once in the bar and once in the phone's menu, which repeats the bar's links.
+    assert inner.count("aria-current") == 2
     assert "aria-current" not in site.shell(made, "A city", "", 1, [("A city", None)])
 
 
@@ -2443,6 +2473,13 @@ def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
     chart = site.years_chart(city, "October 2025")
     assert "2020: 3, 2021: 4, 2022: 0, 2023: 5, 2024: 0, 2025: 0." in chart
     assert "by year (2025 to October)." in chart
+    # For a phone the same counts as a bar per line, the longest the full width (RP-004).
+    assert '<ol class="years-list" aria-label="Injury crashes recorded by police in' in chart
+    assert (
+        '<li><span class="y">2023</span><span class="bar"><span style="width:100%"></span>'
+        '</span><span class="n">5</span></li>'
+    ) in chart
+    assert '<li><span class="y">2022</span><span class="bar"><span style="width:0%">' in chart
     assert "to December" not in site.years_chart(city, "December 2025")
     assert "2025: 0." in site.years_chart(city, "December 2025")
     assert "(2023 to" not in site.years_chart(city)  # no month known: no claim
@@ -2487,3 +2524,31 @@ def test_a_text_page_has_a_rail_of_its_sections_and_the_guide_s_tasks_are_cards(
     assert site._tasks(titled) == titled
     linked = guide.replace("prints.", 'prints, <a href="#x">x</a>.')
     assert site._tasks(linked) == linked
+
+
+def test_a_phone_gets_a_menu_and_labelled_corners() -> None:
+    """Spec v2, section 14: the bar's links again behind a Menu button, and each cell
+    of a table of corners marked with its column's heading, so a phone can show each
+    row as a short stack ("Recorded 3 · Expected about 3.6")."""
+    made = site.Site("Bike safety in Exampleton", "", (), {}, ())
+    page = site.shell(made, "A city", "", 1, [("A city", None)])
+    assert '<summary>Menu</summary><nav class="site-menu" aria-label="Site">' in page
+    # It closes when the focus leaves it or on Escape (RP-002).
+    assert (
+        '<details class="menu" onfocusout="if(!this.contains(event.relatedTarget))'
+        'this.open=false" onkeydown="if(event.key===&#x27;Escape&#x27;&amp;&amp;this.open)'
+    ) in page
+    assert page.index('<nav class="site">') < page.index("<details class=")
+    table = (
+        '<table class="corners"><thead><tr><th class="n">Rank</th><th>Corner</th>'
+        '<th class="n">Typical &amp; more</th></tr></thead><tbody>'
+        '<tr><td class="n">1</td><td><a href="x">A</a></td><td class="n">3</td></tr>'
+        "</tbody></table>"
+    )
+    assert site._labelled(table) == table.replace(
+        '<td class="n">1</td><td><a',
+        '<td class="n" data-label="Rank">1</td><td data-label="Corner"><a',
+    ).replace('<td class="n">3</td>', '<td class="n" data-label="Typical &amp; more">3</td>')
+    # Any other table is left alone.
+    other = "<table><tr><td>1</td></tr></table>"
+    assert site._labelled(other) == other
