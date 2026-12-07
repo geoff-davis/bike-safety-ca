@@ -102,3 +102,18 @@ All 106 site and ranking tests passed with warnings treated as errors. I reran t
 - **RC-001, RC-002 and RC-004 remain resolved.** No blocking findings remain.
 
 All 106 site and ranking tests passed with warnings treated as errors.
+
+## Loop restyle-city-2
+
+- Round 1 of at most 3; implementer `bsc-implementer-2` (pane `wF:p4`); reviewer `bsc-reviewer`; started `2026-12-07T18:26:11Z`, expires `2026-12-07T19:26:11Z`.
+- Base: `ad516f8` (PR #149's head, main merged in); snapshot `/tmp/bsc-review/restyle-city2-r1/`.
+- Change: the user saw the hospital box's buttons sit above its heading. The h2 kept its usual top margin while the buttons had less. Now the box has even 1.75rem padding, its h2 has no top margin, the buttons' column has no margin, and the text column's last child has no bottom margin. CSS only, plus a stylesheet test.
+- Verification: `make check` | staged | passed | bsc-implementer-2; looked at in Chrome at 1280px.
+
+## Review, restyle-city-2 round 1
+
+**Verdict — accepted (restyle-city-2, round 1 of 3).**
+
+In Chromium at 1280 CSS px, the hospital heading and first button started at the same height, 28px from the callout's top. This held both with and without a county report. At 320 CSS px, the buttons stacked below the text and stayed within the callout. The links and the `#hospital` jump worked on the synthetic build.
+
+All 92 site tests passed with warnings treated as errors. No blocking findings remain.

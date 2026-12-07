@@ -2391,3 +2391,11 @@ def test_a_study_s_priorities_fit_a_narrow_screen() -> None:
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert "minmax(min(18rem, 100%), 1fr)" in style and "minmax(18rem" not in style
     assert "minmax(min(14rem, 100%), 1fr)" in style and "minmax(14rem" not in style
+
+
+def test_the_hospital_box_starts_its_heading_and_buttons_on_one_line() -> None:
+    """The heading and the buttons beside it both start at the box's padding: the
+    heading's usual top margin would leave the buttons above it."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert "section.callout h2 { margin-top: 0; }" in style
+    assert "flex-direction: column; gap: .6rem; margin: 0; }" in style
