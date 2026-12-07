@@ -242,7 +242,7 @@ ol.years-list { display: none; list-style: none; margin: 0; padding: 0; max-widt
 ol.years-list li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 2.5rem;
   gap: .5rem; align-items: center; min-height: 20px; }
 ol.years-list .bar span { display: block; height: 12px; background: #9fb0a6; min-width: 1px; }
-ol.years-list .n { text-align: right; }
+ol.years-list .n { text-align: right; width: auto; } /* not the 3rem of a table's .n */
 figure.years figcaption { font-size: 13px; color: var(--muted); margin-top: .2rem; }
 /* Text pages (how to use, methods, credits): the text beside a rail of links to its
    sections, the same shell as a hospital report's page (spec v2, section 16). */
