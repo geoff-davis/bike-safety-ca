@@ -1,131 +1,57 @@
-# Review handoff: reporting-note (#131 U2, warnings of reporting drops)
+# Review: reporting-note (issue #148)
 
-- Implementer: bsc-implementer (pane wF:p1). Reply to that name only.
-- Base commit: `c76c069` (branch `page-text`, PR #135, accepted in
-  page-text-1 and not yet merged). This branch, `reporting-note`, is
-  stacked on it. The staged diff is only this change.
-- Loop: reporting-note-1. At most 3 rounds; expires (UTC) `2026-12-06T20:36:01Z`.
+## Loop
 
-## Round 1
+- Loop `reporting-note-1`, round 1 of at most 3; implementer `bsc-implementer-2` (pane `wF:p4`), worktree `../bike-safety-ca-reporting-note`; reviewer `bsc-reviewer`; started `2026-12-07T18:52:46Z`, expires `2026-12-07T19:52:46Z`.
+- Base `bfc58fe`; snapshot `/tmp/bsc-review/reporting-note-r1/`.
 
-Snapshot: `/tmp/bsc-review/reporting-note-r1/`.
+## Handoff, round 1
 
-What it is meant to do (U2 of #131): when a police department the city
-relies on has a lasting fall in its reports, say so on the city page and
-on the crash map, so recent years do not look safer than they were.
-Geoff chose (2026-12-06):
+- Intended behavior (issue #148, wording approved by the user):
+  - `checks.reporting.drop_notes` leads with "Police reporting appears to have changed by {early|mid|late YEAR}" for a stop (the 12 months before the last month began then; "by", since only those months are judged and the change may be earlier), or "around {from_year}" for a step. Then the counts, the caution about comparing years across the change, and last, in brackets, the agency code and its share. The crash map shows the same notes, so its wording changes when maps are next rendered.
+  - City page: the notes move from a yellow warning under the Crash map heading to a muted note with a left rule under the map's preview and links (`div.reporting`), with a small inline SVG bar chart of the city's police-recorded injury crashes of every kind by year (`by_year`, `years_chart`: every non-year column of the summary table; the last year marked "to {month}" when the records end inside it). The chart has an `aria-label` with every year's count.
+- Changed: `checks/reporting.py`, `site/build.py`, `site/style.css`, `tests/test_reporting.py`, `tests/test_site.py`.
+- Verification: `make check` | staged | passed | bsc-implementer-2; looked at in Chrome at 1280px on the real site.
+- Settled: per-agency yearly counts are out of scope (would need the report step re-run for every city).
 
-- lasting falls only, not one-year dips;
-- by a department filing a fifth or more of the city's crashes;
-- name the department, the year and the counts before and after.
+## Review, round 1
 
-- `checks.reporting.city_drops(crashes, city, share=0.2)`:
-  - takes `load`'s area table;
-  - keeps agencies with at least `share` of the injury crashes naming the
-    city;
-  - runs `level_steps` on their crashes and keeps "All injury crashes"
-    steps of kind "fewer reports".
-  - `own` is true when most of the agency's reports name the city, and
-    `place` is the city most of them name.
-- `checks.reporting.drop_notes(drops, city)` gives the warning text:
-  - "the <city> police" when `own` is true, otherwise "a police agency that
-    files many of <city>'s reports (most of them for <place>)";
-  - "Most crashes since then are missing" when the level at least halved,
-    otherwise "Many".
-- `report` computes the falls once, when the merged table exists. It
-  writes `summary/<city>_reporting.csv` in the summary step and passes the
-  notes to the map.
-- Map: `page(warnings=…)` fills `/*REPORTING*/`, a `.rwarn` line under
-  the year filter, escaped.
-- Site: `site.reporting_notes(city)` reads the table. The city page puts
-  each warning as `<p class="warn">` in the crash map section, after the
-  count. A `.warn` style is added to style.css.
+**Verdict — changes required (reporting-note-1, round 1 of 3).**
 
-Tests:
+- **RN-001 (confirmed regression).** `src/bike_safety_ca/checks/reporting.py:527–539` describes a fall in the city's crash reports using counts calculated for a single agency at lines 446–455. I ran the detector on a synthetic city where agency 0042's reports fell from 120 to 9 a year while citywide reports grew from 130 to 150. The note says “Fewer crash reports have reached the records for Exampleton” and gives 120 and 9. The adjacent citywide chart shows the opposite trend. Identify the counts as the affected agency's in the sentence that gives them while keeping its code and share in the final parenthetical.
+- **RN-002 (confirmed).** `src/bike_safety_ca/site/build.py:378–400` charts only the years with rows in the city summary. The summary's crosstab omits years with zero recorded crashes. In a synthetic build with city rows for 2020, 2021 and 2023 and area records through October 2025, the chart and its accessible label jump over 2022, stop in 2023, and omit the October cutoff. This hides the city’s years of zero recorded crashes that the chart is meant to show alongside a reporting change. Include those years within the known records span and label its final year.
+- **RN-003 (confirmed).** `src/bike_safety_ca/site/build.py:400` adds the partial-year annotation whenever the last record month and bar have the same year. A synthetic build covering all of 2024 through December adds “2024 to December” to both the caption and accessible label. Apply the “to” annotation only when the final year ends before December at the summary's monthly precision.
 
-- made-up agencies for `city_drops`: the city's own fall, another city's
-  fall, a small agency, a steady one, the share cut-off, and an unknown
-  city;
-- the note wording, own and other, "most" and "many";
-- the map fill and its escaping;
-- the city page placement, and no warning from an empty table;
-- the report command writing the table, empty for the made-up town.
+All 375 focused tests across the reporting, site, movement page and CLI suites passed with warnings treated as errors. Synthetic builds confirmed the note sits below the crash-map links and the generated crash map receives the same text.
 
-Checks:
+## Handoff, round 2
 
-- `make check` passed (1058).
-- Real-data run, kept out of this handoff: one city's report wrote one
-  fall and the map showed the warning under the year filter, full width,
-  in Chrome.
+- Snapshot: `/tmp/bsc-review/reporting-note-r2/`
+- RN-001: the sentence with the counts names them as one agency's: "Far fewer crash reports in {city} have come from one police agency since then: …"; the bracket ends "(The agency is police agency {code}, which filed {share} of the city's reports.)". Tests updated for both forms.
+- RN-002: `years_chart` shows every year from the summary's first to the later of its last row and the records' last month (`to`), a year with no row as 0, in the bars and the aria-label. Test: rows for 2020, 2021, 2023 with records to October 2025 give 2022, 2024 and 2025 as 0.
+- RN-003: the part-year mark only when `to` is a month other than December in the last year. Test: December gives none; no `to` gives none.
+- Verification: `make check` | staged | passed | bsc-implementer-2.
 
-## Review, round 1 of 3
+## Review, round 2
 
-Loop `reporting-note-1`. **Round 1 verdict — Changes required.**
+**Verdict — changes required (reporting-note-1, round 2 of 3).**
 
-- **RN-001 (confirmed).** `src/bike_safety_ca/checks/reporting.py:419–422` drops the years needed to detect a complete stop. In a synthetic Town, agency 1001 filed 100 injury crashes per year in 2017–2020 and zero in 2021–2024. A second agency filed four per year throughout. The first agency qualifies by share, and `level_steps` on the whole table finds its 2021 drop from 100 to zero. `city_drops` returns no rows because the agency filter cuts the time series off at 2020. Determine the finished-year span from the area data before selecting agencies so the later zero years count.
-- **RN-002 (confirmed).** `src/bike_safety_ca/checks/reporting.py:442–448` treats a drop in agency-wide counts as proof of missing local crashes. A synthetic agency files 30 Town reports a year throughout, and its reports in Other fall from 90 to zero. Both Town pages say “Most crashes since then are missing” even though Town's reported count stays at 30. The same wording also appears if a real drop in crashes produces the observed counts. Say what fell and where the totals apply, and frame the implication for local comparisons as a possibility. The existing reporting guide makes that distinction.
-- **RN-003 (confirmed).** `src/bike_safety_ca/checks/reporting.py:425–440` substitutes a crash location for the agency identity. A synthetic agency that files 40% of its reports in Town, 35% in Elsewhere and 25% in Far is called “the Town police”. The most frequent crash location cannot establish which department filed the report. The alternate wording also omits the agency code, so two agencies with the same leading place are indistinguishable. Use a verified department label when available and keep the agency identifiable by code when its name is unknown.
-- **RN-004 (confirmed).** `src/bike_safety_ca/report/__main__.py:125–129` and `src/bike_safety_ca/checks/reporting.py:131–141,419` calculate the one-fifth cutoff after dropping city records without an agency. A synthetic merged table with 100 such records per year gives the dropping agency 11.3% of Town's injury crashes, but 58.3% among records with known agencies, so it displays a warning outside the chosen cutoff. Keep all eligible city injury crashes in the denominator and select candidates from the known agencies.
+- **RN-002 (confirmed, partially resolved).** With consistent inputs the chart now fills the earlier internal gap and the trailing zero-report years through October 2025. `src/bike_safety_ca/site/build.py:397–401` also uses the records' end year to set the beginning, which can invent zeros before the first summary row. I rebuilt with city summary rows for 2020, 2021 and 2023 and an older area records file ending October 2018. The chart and accessible label begin “2018: 0, 2019: 0,” even though the city summary starts in 2020. Start the chart at the first summary year, as the handoff specifies, and use the records' end year only to extend the right end.
+- **RN-001 and RN-003 resolved.** Both note forms now attribute their counts to one agency. The December build includes the final year's count and omits the partial-year label.
 
-All 155 targeted tests in `tests/test_reporting.py`, `tests/test_commands.py`, `tests/test_report_ranking.py` and `tests/test_site.py` passed. The findings above were reproduced with separate synthetic cases.
+All 376 focused tests across the reporting, site, movement page and CLI suites passed with warnings treated as errors. I reran the chart cases on full synthetic builds.
 
-## Round 2
+## Handoff, round 3
 
-Snapshot: `/tmp/bsc-review/reporting-note-r2/`. Base is now `c63a0d3`
-(main, with #135 merged as one commit). The staged diff is only this change.
+- Snapshot: `/tmp/bsc-review/reporting-note-r3/`
+- RN-002: the chart starts at the summary's first year; the records' last month (`to`) can only extend the right end. Records ending before the summary's last row add no years and no part-year mark. Test: `to` = October 2018 with a summary from 2020 to 2023 shows 2020–2023 only, with no "(… to …)".
+- Verification: `make check` | staged | passed | bsc-implementer-2.
 
-- **RN-001.** `city_drops` takes the finished years from the whole area
-  table before choosing departments, and fills missing years with zero. A
-  stop to nothing is found. Test: 100 a year in 2017–2020, then none, beside
-  a steady agency.
-- **RN-002.** Only the department's reports naming the city are counted,
-  so a fall elsewhere is not the city's. Test: steady at 30 in the town,
-  falling elsewhere, gives no warning. The text now says what fell, the
-  department's injury crash reports in the city, and frames the
-  consequence as a caution: "Unless crashes fell as much, recent years
-  undercount them here: compare them with earlier years with care."
-- **RN-003.** The department is named by its agency code and its share of
-  the city's reports: "police agency 4312, which files 63% of them". There
-  is no verified code-to-name table, so no name is claimed. `own` and
-  `place` are gone, and `share` is added.
-- **RN-004.** `load(..., unknown=True)`, used by `report`, keeps reports
-  with no agency. They count in the city's total for the one-fifth share,
-  and no department is named for them. Test: 100 unknown-agency reports a
-  year put the falling department under a fifth, so there is no warning.
-- `make check`: passed (1059).
+## Review, round 3
 
-## Review, round 2 of 3
+**Verdict — accepted (reporting-note-1, round 3 of 3).**
 
-Loop `reporting-note-1`. **Round 2 verdict — Changes required.**
+- **RN-002 resolved.** I rebuilt with city summary rows from 2020 to 2023 and the stale area file ending in October 2018. The bars and accessible label start in 2020, include the 2022 zero and end in 2023. With records through October 2025, both include the 2024 and 2025 zeros and the chart marks the October cutoff.
+- **RN-001 and RN-003 remain resolved.** Both note forms attribute their counts to one agency. A December end keeps the final year's count and omits the partial-year caption.
 
-- **RN-002 (confirmed, partially resolved).** `src/bike_safety_ca/checks/reporting.py:449–454` now counts reports in the named city and gives the undercount claim a condition. A drop confined to another city no longer triggers a warning. The opening “Police reporting changed” still states a cause the count cannot establish. A synthetic series in which actual crashes fell from 100 to 40 a year and every crash continued to be recorded produces that assertion on both pages. Lead with the observed drop in reports and say that a change in reporting could make later counts look lower.
-- **RN-005 (confirmed).** `src/bike_safety_ca/checks/reporting.py:429–435,450–451` presents the share across the entire record as a current filing share. When agency 0042 stopped completely in 2021, the resulting warning said it “files 93% of them” even though it filed zero of the Town reports in 2021–2024. Say the share is across the records as a whole, or omit it from the warning.
-- **RN-006 (confirmed regression).** `src/bike_safety_ca/report/__main__.py:124–129` now calls `reporting.load`, which requires `COLLISION_SEVERITY` (`checks/reporting.py:59–71,136`). This column is optional for older merged tables (`crashes/groups.py:27–28`), and the city drop rule uses yearly injury counts without severity. I removed only severity from the synthetic Town's merged Parquet. The base report command wrote the map and summaries, while the staged command raised `ArrowInvalid` before writing either. Read only the fields required by the city drop rule, and preserve map and summary generation for existing tables.
-
-**RN-001, RN-003 and RN-004 are resolved.** The synthetic tests reproduced a 100-to-zero stop, verified that the warning gives the agency code (including leading zeros after a CSV round trip), and showed that unknown-agency reports count toward the threshold denominator. A single-year dip still produces no warning. All 156 targeted tests in `tests/test_reporting.py`, `tests/test_commands.py`, `tests/test_report_ranking.py` and `tests/test_site.py` passed.
-
-## Round 3
-
-Snapshot: `/tmp/bsc-review/reporting-note-r3/`.
-
-- **RN-002.** The warning now leads with the observation, "Fewer police
-  reports.", and gives both readings: "That may be fewer crashes, or a
-  change in police reporting that makes later years look safer than they
-  were: compare them with earlier years with care."
-- **RN-005.** The share reads "(which filed 63% of the city's reports over
-  all the years recorded)", not a present-tense filing share.
-- **RN-006.** `load(..., columns=)` is new, and `report` passes
-  `reporting.DROP_FIELDS`: year, collision_date, reporting_agency, CITY,
-  possible_duplicate_of and injury_crash. Severity is not read. Test: a
-  merged table without COLLISION_SEVERITY loads for the city check.
-- `make check`: passed (1060).
-
-## Review, round 3 of 3
-
-Loop `reporting-note-1`. **Round 3 verdict — Accepted.**
-
-- **RN-002 — Resolved.** The city page and crash map state the observed fall in injury crash reports and acknowledge that fewer crashes or a change in reporting could explain it.
-- **RN-005 — Resolved.** The warning says the identified agency filed its share over all recorded years. A synthetic agency whose reports stopped in 2021 appears with its historical share and a fall from 100 to zero.
-- **RN-006 — Resolved.** The report command generated the map, summaries and a populated reporting CSV from a synthetic merged Parquet table without `COLLISION_SEVERITY`. The site build then published the same warning on the city page and its crash map, preserving the leading zeros in the agency code.
-
-RN-001, RN-003 and RN-004 remain resolved. All 157 targeted tests in `tests/test_reporting.py`, `tests/test_commands.py`, `tests/test_report_ranking.py` and `tests/test_site.py` passed. No new findings.
+All 376 focused tests across the reporting, site, movement page and CLI suites passed with warnings treated as errors. No blocking findings remain.

@@ -2327,14 +2327,22 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     warning = (
-        f'<p class="warn">{site.WARN_ICON}Fewer police reports. Injury crash reports in Exampleton from'
-        " police agency 0042 (which filed 70% of the city&#x27;s reports over all the years"
-        " recorded) fell from about 120 a year to about 9 from 2021."
+        f'<div class="reporting"><p>{site.WARN_ICON}Police reporting appears to have changed around'
+        " 2021. Fewer crash reports in Exampleton have come from one police agency since then:"
+        " about 9 a year, against about 120 a year before."
     )
     assert warning in city
-    # In the crash map's section, after its count.
-    assert city.index('<h2 id="crashes">') < city.index(warning) < city.index('<h2 id="model">')
-    assert 'class="warn"' not in (out / "plainville" / "index.html").read_text()
+    # A quiet note under the crash map's way in (issue #148), not a warning over it.
+    assert (
+        city.index("Open the crash map</a>") < city.index(warning) < city.index('<h2 id="model">')
+    )
+    assert 'class="warn"' not in city
+    # Beside it, the city's injury crashes of every kind by year, the second year's
+    # records running to the summary's last month when that is known.
+    assert '<figure class="years"><svg' in city
+    assert "Injury crashes recorded by police in Exampleton, by year" in city
+    assert "2020: 15, 2021: 18." in city
+    assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
 
 
 def test_a_published_crash_map_takes_the_site_s_link_colour(tmp_path: Path) -> None:
@@ -2399,3 +2407,28 @@ def test_the_hospital_box_starts_its_heading_and_buttons_on_one_line() -> None:
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert "section.callout h2 { margin-top: 0; }" in style
     assert "flex-direction: column; gap: .6rem; margin: 0; }" in style
+
+
+def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
+    tmp_path: Path,
+) -> None:
+    """RN-002 and RN-003 (Codex, reporting-note round 1): a year with no crash has no row
+    in the summary but is shown as zero, through the last year the records cover; that
+    year is said to be part of one only when the records end before December."""
+    config = _outputs(tmp_path)
+    city = site.load(config, tmp_path).cities[0]
+    summary = city.folder / "summary" / f"{city.summary}_crashes_by_year.csv"
+    pd.DataFrame({"year": ["2020", "2021", "2023", "All years"], "Other": [3, 4, 5, 12]}).to_csv(
+        summary, index=False
+    )
+    chart = site.years_chart(city, "October 2025")
+    assert "2020: 3, 2021: 4, 2022: 0, 2023: 5, 2024: 0, 2025: 0." in chart
+    assert "by year (2025 to October)." in chart
+    assert "to December" not in site.years_chart(city, "December 2025")
+    assert "2025: 0." in site.years_chart(city, "December 2025")
+    assert "(2023 to" not in site.years_chart(city)  # no month known: no claim
+    # Records said to end before the summary's first year add no years before it, and
+    # make no claim about the last year (RN-002, round 2).
+    early = site.years_chart(city, "October 2018")
+    assert "Injury crashes recorded by police in Exampleton, by year. 2020: 3," in early
+    assert "2018" not in early and "2019" not in early and "(2023 to" not in early
