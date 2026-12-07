@@ -139,6 +139,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
         "favicon.ico",
         "apple-touch-icon.png",
+        "fonts/public-sans-latin.woff2",  # the site's type, with its licence
+        "fonts/public-sans-LICENSE.txt",
         "index.html",
         "credits/index.html",
         "methods/index.html",
@@ -269,12 +271,25 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         assert (
             'Methods</a><a href="https://github.com/geoff-davis/bike-safety-ca">Source code' in page
         )
-    # Breadcrumbs: Home, then where the page sits, the last step unlinked.
-    assert f'<nav class="crumbs" aria-label="Breadcrumb"><b>{_home("")}</b></nav>' in home
-    assert f'<a href="../index.html">{_home("../")}</a> › <b>Exampleton</b>' in city
+    # The bar: the wordmark, a link home with the site's mark, then the site's links.
+    for page, up in ((home, ""), (city, "../")):
+        assert (
+            page.count(
+                f'<header><a class="wordmark" href="{up}index.html"><img src="{up}logo.svg" alt=""'
+                ' width="24" height="24">Bike Safety CA</a><nav class="site">'
+            )
+            == 1
+        )
+    # Breadcrumbs, a line under the bar: Home, then where the page sits, the last step
+    # unlinked. The home page has none.
+    assert 'class="crumbs"' not in home
+    assert (
+        '</header><div class="crumbs"><nav class="crumbs" aria-label="Breadcrumb">'
+        '<a href="../index.html">Home</a> › <b>Exampleton</b></nav></div><main>' in city
+    )
     # The hospital figures have one name, on the home page's link and in the bar.
     assert (
-        f'<a href="../../index.html">{_home("../../")}</a>'
+        '<a href="../../index.html">Home</a>'
         " › <b>Bike injuries treated in hospital, Example County</b>" in county
     )
     assert (
@@ -305,7 +320,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     ):
         assert f':not([href="{start}"])' in rule
         assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
-    assert "header, nav.actions { display: none; }" in (out / "style.css").read_text()
+    assert "header, div.crumbs, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
     assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
     assert pdf.CREDIT in county
@@ -716,10 +731,13 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '</title><link rel="icon" href="../logo.svg" type="image/svg+xml"><style>'
     )
     # The bar, then the report as the page's main part, then the site's footer.
-    assert '</head><body><header class="site-nav"><nav class="crumbs"' in report
+    assert (
+        '</head><body><header class="site-nav"><a class="wordmark" href="../index.html">' in report
+    )
+    assert '</nav></header><div class="site-crumbs"><nav class="crumbs"' in report
     assert report.count("<main>") == report.count("</main>") == 1
     assert (
-        report.index("</header><main>")
+        report.index("</div><main>")
         < report.index("<h1>")
         < report.index("A note.")
         < report.index('</main><footer class="site-foot">Built ')
@@ -766,16 +784,19 @@ def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> Non
     assert site.SCREEN.startswith("<style>") and site.SCREEN.endswith("</style>")
     block = r"\{(?:[^{}]|\{[^{}]*\})*\}"
     screen = re.findall(rf"@media screen[^{{]*{block}", site.SCREEN)
-    assert len(screen) == 2
+    assert len(screen) == 3
     rest = site.SCREEN
     for rules in screen:
         rest = rest.replace(rules, "")
     assert rest == (
         "<style>.panels{display:none}"
-        "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+        "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
+        ".pdf-link,.site-foot{display:none}"
         ".wide+p{break-before:avoid}}</style>"
     )
-    wide, narrow = screen
+    wide, phone, narrow = screen
+    # A phone takes the site's narrower gutters and headings.
+    assert phone.startswith("@media screen and (max-width:640px){body{padding:0 16px 2rem}")
     # On screen a chart takes the column's width, not the 74% it is printed at.
     assert "figure svg { display: block; width: 74%; height: auto; }" in pdf.STYLE
     assert "figure svg{width:100%}" in wide and ".chart,.wide{overflow-x:auto;" in wide
@@ -959,7 +980,7 @@ def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path
     # The injury pages link their method page; the link is left off printouts.
     county = (out / "county" / "example" / "index.html").read_text()
     assert '<a href="../../methods/hospital.html">How these figures are made</a>' in county
-    assert ".site-nav,.site-nav-how{display:none}" in county
+    assert ".site-nav,.site-crumbs,.site-nav-how{display:none}" in county
     assert 'href="../methods/hospital.html"' in (out / "state" / "index.html").read_text()
     assert 'href="methods/index.html">How it is all made' in (out / "index.html").read_text()
 
@@ -1451,7 +1472,7 @@ def test_running_text_is_narrower_than_the_column_and_a_path_can_break() -> None
     style = (Path(site.__file__).parent / "style.css").read_text()
     # In :where(), which weighs nothing, so that the rule for a paragraph or list with a
     # picture, below, outweighs it: those keep the column.
-    cap = "main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;"
+    cap = "main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 42em;"
     assert cap in style
     assert "main :is(p, ul, ol):has(img) { max-width: none; }" in style
     assert "code { overflow-wrap: anywhere; }" in style
@@ -1565,7 +1586,7 @@ def test_a_route_map_is_dressed_as_the_site(tmp_path: Path) -> None:
     # Links take the site's colour, in the page, the map's credit and its pop-ups; the
     # map's zoom buttons, which Leaflet draws as links, are not among them.
     assert "<style>a,.leaflet-container .leaflet-control-attribution a," in site.MAP_DRESS
-    assert ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>" in site.MAP_DRESS
+    assert ".leaflet-container .leaflet-popup-content a{color:#17643a}</style>" in site.MAP_DRESS
     assert ".leaflet-bar" not in site.MAP_DRESS and ".leaflet-container a{" not in site.MAP_DRESS
     # A link the page opens in a new tab stays in this one only when it leads to the
     # site's own pages, decided at the click, since the page draws its links as it goes.
@@ -2373,7 +2394,7 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     warning = (
-        '<p class="warn">⚠ Fewer police reports. Injury crash reports in Exampleton from'
+        f'<p class="warn">{site.WARN_ICON}Fewer police reports. Injury crash reports in Exampleton from'
         " police agency 0042 (which filed 70% of the city&#x27;s reports over all the years"
         " recorded) fell from about 120 a year to about 9 from 2021."
     )
@@ -2381,3 +2402,24 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     # In the crash map's section, after its count.
     assert city.index('<h2 id="crashes">') < city.index(warning) < city.index('<h2 id="model">')
     assert 'class="warn"' not in (out / "plainville" / "index.html").read_text()
+
+
+def test_a_published_crash_map_takes_the_site_s_link_colour(tmp_path: Path) -> None:
+    """RT-002 (Codex, restyle-tokens round 1): the map's own links, not only its bar."""
+    page = tmp_path / "crash-map.html"
+    page.write_text("<html><head><style>:root{--link:#1a5fb4}</style></head><body></body></html>")
+    site.dress_crash_map(page)
+    text = page.read_text()
+    assert (
+        text.index("--link:#1a5fb4") < text.index(":root{--link:#17643a}") < text.index("</head>")
+    )
+    headless = tmp_path / "bare.html"
+    headless.write_text("<p>no head</p>")
+    site.dress_crash_map(headless)
+    assert headless.read_text() == "<p>no head</p>"
+
+
+def test_table_headings_keep_their_capitals() -> None:
+    """RT-003 (Codex, restyle-tokens round 1)."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert "th { font-size: 13px; font-weight: 600; text-transform: uppercase;" in style
