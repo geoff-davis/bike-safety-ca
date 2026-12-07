@@ -71,22 +71,34 @@ th, td { border-bottom: 1px solid var(--hair); padding: .35rem .5rem; text-align
 th { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
      color: var(--muted); border-bottom-color: var(--line); }
 .n { text-align: right; width: 3rem; }
-ul.cities { list-style: none; padding: 0; }
-ul.cities li { margin: .6rem 0; }
-/* A city on the home page: its name and links, then small pictures of its maps at the
-   right. The pictures drop below the links where the page is narrow. */
-ul.cities li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-               gap: .3rem .8rem; }
-ul.cities .who { flex: 1 1 14rem; }
-ul.cities .maps { display: grid; grid-auto-flow: column; grid-auto-columns: 74px; gap: .35rem; }
-ul.cities .maps img { display: block; box-sizing: content-box; border: 1px solid var(--line);
-                      border-radius: 4px; }
-/* A county with many cities: two columns where there is room, and smaller pictures. */
-ul.cities.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-                 gap: 0 2rem; }
-ul.cities.many li { margin: .35rem 0; flex-wrap: nowrap; }
-ul.cities.many .who { flex: 1 1 auto; }
-ul.cities.many .maps { grid-auto-columns: 58px; }
+/* The home page: what the site is, a search and three figures, then the index. */
+section.hero { padding: 2.5rem 0 1rem; }
+section.hero h1 { margin-top: 0; }
+p.how { margin: .8rem 0 0; }
+div.figures { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 1.5rem 0 0;
+  font-variant-numeric: tabular-nums; }
+div.figures b { display: block; font-size: 30px; line-height: 1.1; }
+div.figures span { font-size: 14px; color: var(--muted); }
+/* Every city in one table, a heading row for each county. Too wide for the screen, it
+   scrolls sideways in its own box (.wide). */
+table.index { min-width: 780px; font-size: 15px; }
+table.index thead th { border-bottom: 2px solid var(--fg); }
+table.index tbody th, table.index td { vertical-align: middle; padding: 0 .75rem; height: 46px;
+  border-bottom-color: var(--hair); }
+table.index tbody th { font-size: 16px; font-weight: 600; text-transform: none; letter-spacing: 0;
+  color: var(--fg); }
+table.index td.n { font-weight: 600; width: auto; }
+table.index td .sub, table.index td.sub { font-size: 14px; }
+table.index tr.county th { height: auto; padding: 1.4rem .75rem .5rem;
+  border-bottom: 1px solid var(--line); }
+table.index tr.county th > div { display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: space-between; gap: .25rem 1.5rem; }
+/* The index's headings in sentence case, as the mock has them, over an ink rule. */
+table.index thead th { text-transform: none; letter-spacing: 0; vertical-align: bottom; }
+table.index td.sub, table.index td.n { white-space: nowrap; }
+table.index tr.county h3 { margin: 0; font-size: 18px; }
+table.index tr.county a { font-size: 14px; font-weight: 400; }
+table.index a { display: inline-block; padding: .6rem 0; }
 .badge { display: inline-block; font-size: 13px; color: var(--accent); border: 1px solid var(--accent);
          border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; }
 .draft { font-size: 13px; font-weight: 600; background: #fbeebf; color: #5c4400; border-radius: 3px;
@@ -118,6 +130,10 @@ a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   header, div.crumbs, nav.actions { display: none; }
+  /* On paper the index fits the page and wraps, rather than being cut at its edge. */
+  .wide { overflow: visible; }
+  table.index { min-width: 0; }
+  table.index td.sub, table.index td.n { white-space: normal; }
 }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
@@ -137,8 +153,6 @@ a.badge:hover svg.ic { color: #fff; }
    their own. Last in the file, so the rules for a badge above do not undo it. */
 @media (max-width: 640px) {
   a.badge, a.badge.only { font-size: 13px; padding: .7em .75em; margin: .35rem .15rem 0 0; }
-  ul.cities li, ul.cities.many li { flex-wrap: wrap; }
-  ul.cities .maps { flex-basis: 100%; }
 }
 /* The home page's search (search.js): the field, then its matches as a short list of links. */
 form.find { margin: 1rem 0 1.4rem; max-width: 36rem; }
