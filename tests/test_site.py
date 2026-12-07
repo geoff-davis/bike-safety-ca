@@ -646,9 +646,9 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '</head><body><header class="site-nav"><a class="wordmark" href="../index.html">' in report
     )
     assert '</nav></header><div class="site-crumbs"><nav class="crumbs"' in report
-    assert report.count("<main>") == report.count("</main>") == 1
+    assert report.count('<main class="report">') == report.count("</main>") == 1
     assert (
-        report.index("</div><main>")
+        report.index('</div><main class="report"><aside class="rail"')
         < report.index("<h1>")
         < report.index("A note.")
         < report.index('</main><footer class="site-foot">Built ')
@@ -657,14 +657,26 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '<a href="../credits/index.html">Credits</a>. Questions or corrections:'
         ' <a href="mailto:info@example.org">info@example.org</a>.</footer></body></html>'
     ) in report
-    # The PDF beside the page is linked under the heading; the notice on reuse and the
-    # source credit stay.
+    # The heading is the topic with the place and years under it. A rail after the
+    # text links to each section and to the PDF beside the page (spec v2, section 15).
+    assert '<h1>Bicycle injuries</h1><p class="place">California &amp; beyond, 2023–2024</p>' in (
+        report
+    )
+    # The rail comes first, so the keyboard reaches it before the text (RTX-003).
+    assert '<main class="report"><aside class="rail" aria-label="On this page"><p' in report
     assert (
-        '</h1><p class="pdf-link"><a href="hospital_profile_california.pdf">Download this'
-        " report (PDF)</a></p>"
+        '<a class="pdf-link" href="hospital_profile_california.pdf">Download this'
+        ' report (PDF)</a></aside><div class="text"><h1>'
     ) in report
     assert (out / "state" / "hospital_profile_california.pdf").is_file()
-    assert "<strong>Before you share this: tell CDPH.</strong>" in report and pdf.CREDIT in report
+    # A copy of the rail's links stands before the first section, for a phone (RTX-003).
+    assert report.count('<nav class="rail in-text" aria-label="On this page">') == 1
+    assert report.index('<nav class="rail in-text"') < report.index("<h2 id=")
+    # The notice on reuse is a box, and the source credit stays.
+    assert (
+        '<div class="share"><strong>Before you share this:</strong> tell CDPH.</div>' in report
+        and pdf.CREDIT in report
+    )
     # A chart of two panels is followed by one chart per panel, for a narrow screen; a
     # chart of one panel and a table each sit in a box that can scroll sideways.
     assert '<figure><div class="chart split"><svg viewBox="0 0 640 ' in report
@@ -685,7 +697,7 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     # A report with only its Markdown gets the same, with its PDF under its own name.
     county = (out / "county" / "example" / "index.html").read_text()
     assert "<title>Example County | Bike safety in Exampleton</title>" in county
-    assert '</h1><p class="pdf-link"><a href="report.pdf">Download this report (PDF)</a>' in county
+    assert '<a class="pdf-link" href="report.pdf">Download this report (PDF)</a>' in county
     assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
 
 
@@ -695,17 +707,21 @@ def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> Non
     assert site.SCREEN.startswith("<style>") and site.SCREEN.endswith("</style>")
     block = r"\{(?:[^{}]|\{[^{}]*\})*\}"
     screen = re.findall(rf"@media screen[^{{]*{block}", site.SCREEN)
-    assert len(screen) == 3
+    assert len(screen) == 4
     rest = site.SCREEN
     for rules in screen:
         rest = rest.replace(rules, "")
     assert rest == (
         "<style>.panels{display:none}"
         "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
-        ".pdf-link,.site-foot{display:none}"
+        ".rail,.site-foot{display:none}"
         ".wide+p{break-before:avoid}}</style>"
     )
-    wide, phone, narrow = screen
+    wide, railed, phone, narrow = screen
+    # Wider than a phone, a report's rail is a column of its own on the right (RTX-002).
+    assert railed.startswith("@media screen and (min-width:641px){main.report{display:grid;")
+    # On a phone it is hidden, and its copy before the first section shown (RTX-003).
+    assert "main.report>aside.rail{display:none}main.report .rail.in-text{display:block;" in phone
     # A phone takes the site's narrower gutters and headings.
     assert phone.startswith("@media screen and (max-width:640px){body{padding:0 16px 2rem}")
     # On screen a chart takes the column's width, not the 74% it is printed at.
@@ -893,8 +909,11 @@ def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path
     assert '<a href="../methods/routes.html">How the route maps are made</a>' in city
     # The injury pages link their method page; the link is left off printouts.
     county = (out / "county" / "example" / "index.html").read_text()
-    assert '<a href="../../methods/hospital.html">How these figures are made</a>' in county
-    assert ".site-nav,.site-crumbs,.site-nav-how{display:none}" in county
+    assert (
+        '<a class="how" href="../../methods/hospital.html">How these figures are made</a>'
+        '</aside><div class="text">' in county
+    )
+    assert ".rail,.site-foot{display:none}" in county
     assert 'href="../methods/hospital.html"' in (out / "state" / "index.html").read_text()
     assert 'href="methods/index.html">How it is all made' in (out / "index.html").read_text()
 
@@ -1622,7 +1641,7 @@ def test_a_long_page_lists_its_sections_and_its_pictures_open_at_full_size() -> 
     )
     assert page.count('<li><a href="#s') == 4 and '<li><a href="#s2">Part 2</a></li>' in page
     assert page.endswith(
-        '<p class="how"><a href="#on-this-page">Back to the list of sections</a></p>'
+        '<p class="how back"><a href="#on-this-page">Back to the list of sections</a></p>'
     )
     # Its label is not a paragraph, so it is never taken for the page's description.
     assert site._described(site._reading(f'<h1 id="t">Title</h1>{sections}')) == "text"
@@ -2432,3 +2451,39 @@ def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
     early = site.years_chart(city, "October 2018")
     assert "Injury crashes recorded by police in Exampleton, by year. 2020: 3," in early
     assert "2018" not in early and "2019" not in early and "(2023 to" not in early
+
+
+def test_a_text_page_has_a_rail_of_its_sections_and_the_guide_s_tasks_are_cards() -> None:
+    """Spec v2, section 16: a text page sits beside a rail linking to its sections
+    (from two of them); the guide's list of tasks becomes cards, each task a link with
+    what it is for under it."""
+    one = site._text('<h1>T</h1><h2 id="a">A</h2>')
+    assert one == '<div class="text"><h1>T</h1><h2 id="a">A</h2></div>'
+    two = site._text('<h1>T</h1><h2 id="a">A &amp; <em>b</em></h2><h2 id="c">C</h2>')
+    assert two.startswith(
+        '<aside class="rail" aria-label="On this page"><p class="rail-head">On this'
+        ' page</p><ul><li><a href="#a">A &amp; b</a></li><li><a href="#c">C</a></li></ul>'
+        '</aside><div class="text"><h1>'
+    )
+    guide = (
+        "<p>Lead.</p><p>Pick what you came to do:</p>\n<ul>\n"
+        '<li><strong><a href="#check">Check a street</a>:</strong> what happened there.</li>\n'
+        '<li><strong><a href="#meet">Taking it to a meeting</a>:</strong> prints.</li>\n'
+        "</ul>\n<p>After.</p>"
+    )
+    assert site._tasks(guide) == (
+        '<p>Lead.</p><h2 class="tasks">Pick what you came to do</h2><ul class="tasks">'
+        '<li><a class="task" href="#check"><span class="name">Check a street</span>'
+        '<span class="for">What happened there.</span></a></li>'
+        '<li><a class="task" href="#meet"><span class="name">Taking it to a meeting</span>'
+        '<span class="for">Prints.</span></a></li></ul>\n<p>After.</p>'
+    )
+    # A list that is not of that form is left alone.
+    plain = "<p>Some:</p><ul><li>one</li></ul>"
+    assert site._tasks(plain) == plain
+    # So is one with an item a card cannot hold whole: a titled link, or a second link
+    # in its words (RTX-001).
+    titled = guide.replace('href="#meet"', 'href="#meet" title="A hint"')
+    assert site._tasks(titled) == titled
+    linked = guide.replace("prints.", 'prints, <a href="#x">x</a>.')
+    assert site._tasks(linked) == linked
