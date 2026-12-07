@@ -713,6 +713,29 @@ def records_to(crashes: pd.DataFrame) -> str:
     return "" if pd.isna(last) else f"{last:%B %Y}"
 
 
+# How far the city line may stray from the outline, in the streets' metres: well under a
+# street's width at the zoom where a line can be told from the street beside it.
+LINE_TOLERANCE_M = 3.0
+
+
+def rings(outline: BaseGeometry | None, crs: Any) -> list[list[float]]:
+    """The outline's rings in degrees, each as ``[lat, lon, lat, lon, ...]`` to 5 places.
+
+    Simplified by ``LINE_TOLERANCE_M``; holes are kept, since a hole (land of another
+    city inside this one) is outside the city too.  Empty without an outline.
+    """
+    if outline is None or outline.is_empty:
+        return []
+    shape = gpd.GeoSeries([outline.simplify(LINE_TOLERANCE_M)], crs=crs).to_crs(CRS_WGS84)
+    found = []
+    for poly in getattr(shape.iloc[0], "geoms", [shape.iloc[0]]):
+        if poly.geom_type != "Polygon":
+            continue
+        for ring in [poly.exterior, *poly.interiors]:
+            found.append([round(v, 5) for x, y in ring.coords for v in (y, x)])
+    return found
+
+
 def page(
     rows: list[dict[str, Any]],
     lines: dict[str, list[Any]],
@@ -727,6 +750,8 @@ def page(
     view_label: str = "whole area",
     records_to: str = "",
     warnings: list[str] | None = None,
+    city_line: list[list[float]] | None = None,
+    line_is_city: bool = True,
 ) -> str:
     """Fill the page template.
 
@@ -737,6 +762,8 @@ def page(
     ``warnings`` are lasting falls in police reporting, shown under the year filter.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
     ``shared``), for its pop-up and its row here and for the city's page on the site.
+    ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
+    the edge of the area the map covers where ``line_is_city`` is false.
     """
 
     def compact(value: Any) -> str:
@@ -767,6 +794,8 @@ def page(
         "/*DARK*/": compact(list(codes.DARK)),
         "/*STREETS*/": compact(lines),
         "/*LABELS*/": compact(labels),
+        "/*CITYLINE*/": compact(city_line or []),
+        "/*LINE_IS_CITY*/": "true" if line_is_city else "false",
         "/*DATA*/": compact(rows),
         "/*MOVE*/": compact(codes.MOVES),
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
@@ -814,6 +843,8 @@ def build(
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
     warnings: list[str] | None = None,
+    line: BaseGeometry | None = None,
+    line_is_city: bool = True,
 ) -> Path:
     """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
 
@@ -826,6 +857,10 @@ def build(
     shown and only the streets inside it drawn; ``view_label`` names it in the
     map's area menu.  Intersections and street names still come from all of
     ``streets``, so a crash at the edge keeps its corner.
+
+    ``line`` (in the streets' coordinates; ``area`` if not given) is the outline the
+    crashes are counted inside, drawn as the city line with the streets beyond it faded; ``line_is_city`` is false
+    where that outline is not the city limit (a custom area), which the key then names as such.
     """
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
@@ -856,6 +891,8 @@ def build(
         view_label=view_label,
         records_to=records_to(crashes),
         warnings=warnings,
+        city_line=rings(line if line is not None else area, streets.crs),
+        line_is_city=line_is_city,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

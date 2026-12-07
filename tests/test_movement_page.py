@@ -109,7 +109,7 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
   containerPointToLatLng(p){const b=this._b,z=this._size;return {lat:b.n-p.y/z.y*(b.n-b.s),lng:b.w+p.x/z.x*(b.e-b.w)};},
   attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
-globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
+globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),polygon:()=>T_.mark("line"),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
   layerGroup(){const g={_items:[],addTo(){return this;},getLayers(){return this._items;},
     clearLayers(){for(const x of this._items)if(x._pop&&x._pop.open){x._pop.open=false;T_.map.fire("popupclose",{popup:x._pop});}this._items=[];}};T_.groups.push(g);return g;},
   popup:o=>T_.pop("",o),Marker:function(){},
@@ -3092,3 +3092,98 @@ def test_an_address_names_a_street_whole_whatever_else_shares_its_words() -> Non
     assert [exact["q"], exact["hits"], exact["hidden"]] == ["Oak Road", [], True]
     both = _search(read, asked="?find=Main%20%26%20Oak%20Road", names=names)
     assert [both["q"], both["hits"], both["hidden"]] == ["Main & Oak Road", [], True]
+
+
+def test_main_roads_are_named_at_city_zoom_shortened_and_spaced() -> None:
+    # Made-up labels: a main road named at three points along it, a next road and a local street.
+    labels = [
+        ["Main Road", 34.05, -118.05, 0, "M"],
+        ["Main Road", 34.0502, -118.0495, 0, "M"],  # a few pixels on: too close to the first
+        ["Main Road", 34.05, -117.90, 0, "M"],  # far along the road: named again
+        ["Oak Avenue", 34.15, -118.0, 90, "T"],
+        ["Elm Street", 33.95, -118.15, 0, "L"],
+    ]
+    found = _node(
+        _page_script([AWAY], labels=labels),
+        "{const named=()=>labs.getLayers?labs.getLayers():labs._items;"
+        "const see=z=>{T_.view(z,{s:33.9,w:-118.2,n:34.2,e:-117.8});base();"
+        "return named().map(m=>m.o.icon.html.replace(/<[^>]+>/g,''));};"
+        "console.log(JSON.stringify({z13:see(13),z15:see(15),z17:see(17)}));}",
+    )
+    assert found["z13"] == ["Main Rd", "Main Rd"]
+    assert sorted(found["z15"]) == ["Main Rd", "Main Rd", "Oak Ave"]
+    assert "Elm St" in found["z17"]
+
+
+def test_the_city_line_is_drawn_and_named_in_the_key() -> None:
+    ring = [34.0, -118.1, 34.0, -118.0, 34.1, -118.0, 34.1, -118.1, 34.0, -118.1]
+    script = _page_script([AWAY], city_line=[ring])
+    found = _node(
+        script,
+        "T_.set('area','la');legend();const k=()=>lg.getContainer().querySelector('.kb').querySelector('.cityk').innerHTML;"
+        "const la=k();T_.set('area','all');legend();"
+        "console.log(JSON.stringify({la,all:k(),rings:cityRings.length}));",
+    )
+    assert found["rings"] == 1
+    # Only "City line": a crash counted for the city may be drawn just beyond it (MR-002).
+    assert "City line" in found["la"] and "inside" not in found["la"]
+    assert "City line" in found["all"]
+    # With no outline there is no line, and the key says nothing of one.
+    none = _node(
+        _page_script([AWAY]),
+        "legend();console.log(JSON.stringify(lg.getContainer().querySelector('.kb').querySelector('.cityk').innerHTML));",
+    )
+    assert none == ""
+
+
+def test_the_outline_becomes_rings_of_lat_lon_holes_kept() -> None:
+    from shapely.geometry import Polygon
+
+    square = Polygon(
+        [(400000, 3770000), (402000, 3770000), (402000, 3772000), (400000, 3772000)],
+        holes=[[(400500, 3770500), (400900, 3770500), (400900, 3770900), (400500, 3770900)]],
+    )
+    found = movement.rings(square, "EPSG:26911")
+    assert len(found) == 2  # the edge and the hole
+    lat, lon = found[0][0], found[0][1]
+    assert 0 < lat < 90 and -125 < lon < -110  # latitude first, in California's longitudes
+    assert found[0][:2] == found[0][-2:]  # each ring is closed
+    assert movement.rings(None, "EPSG:26911") == []
+
+
+def test_turned_names_close_together_are_not_both_drawn() -> None:
+    # MR-001: two names at 45 degrees whose centres are 60px apart on both axes overlap
+    # along the text; the second is left out.  The stand-in map is 0.4 degrees across.
+    step = 0.4 * 60 / 800
+    labels = [
+        ["Long Diagonal Road", 34.05, -118.05, 45, "M"],
+        ["Other Diagonal Road", 34.05 - step, -118.05 + step, 45, "M"],
+    ]
+    found = _node(
+        _page_script([AWAY], labels=labels),
+        "{T_.view(13,{s:33.85,w:-118.25,n:34.25,e:-117.85});base();"
+        "const items=labs.getLayers?labs.getLayers():labs._items;"
+        "console.log(JSON.stringify(items.length));}",
+    )
+    assert found == 1
+
+
+def test_an_outline_that_is_not_the_city_limit_is_named_for_what_it_is() -> None:
+    # MR-002: a custom report area is the edge of what the map covers, not the city line.
+    ring = [34.0, -118.1, 34.0, -118.0, 34.1, -118.0, 34.0, -118.1]
+    found = _node(
+        _page_script([AWAY], city_line=[ring], line_is_city=False),
+        "legend();console.log(JSON.stringify("
+        "lg.getContainer().querySelector('.kb').querySelector('.cityk').innerHTML));",
+    )
+    assert "Edge of the area this map covers" in found and "City line" not in found
+
+
+def test_the_shortened_names_on_the_map_are_found_by_search() -> None:
+    # MR-004: "Central Expwy" and "Coast Fwy", as the map shows them, match the full names.
+    found = _node(
+        _page_script([AWAY]),
+        "console.log(JSON.stringify([sWords('Central Expwy').join(' ')===sWords('Central Expressway').join(' '),"
+        "sWords('Coast Fwy').join(' ')===sWords('Coast Freeway').join(' ')]));",
+    )
+    assert found == [True, True]
