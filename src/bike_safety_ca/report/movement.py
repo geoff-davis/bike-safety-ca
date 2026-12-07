@@ -858,9 +858,9 @@ def build(
     map's area menu.  Intersections and street names still come from all of
     ``streets``, so a crash at the edge keeps its corner.
 
-    ``line`` (in the streets' coordinates; ``area`` if not given) is the outline the
-    crashes are counted inside, drawn as the city line with the streets beyond it faded; ``line_is_city`` is false
-    where that outline is not the city limit (a custom area), which the key then names as such.
+    ``line`` (in the streets' coordinates; ``area`` if not given) is drawn with the streets
+    beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
+    area with no city limit, which the key then names as such.
     """
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
