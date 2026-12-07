@@ -74,6 +74,17 @@ CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
 # /favicon.ico and phones for /apple-touch-icon.png by themselves, so the copied
 # maps and reports, which the build does not rewrite, show the icon too.
 ICONS = ("logo.svg", "favicon.ico", "apple-touch-icon.png")
+# The site's type, Public Sans (SIL Open Font License), served with its licence.
+FONTS = ("fonts/public-sans-latin.woff2", "fonts/public-sans-LICENSE.txt")
+FONT_CREDIT = "Type: Public Sans (SIL Open Font License)."
+# The name at the left of every page's bar, with the site's mark.
+WORDMARK = "Bike Safety CA"
+# The site's colour for links, buttons and the rule under the bar (style.css: --accent).
+ACCENT = "#17643a"
+# Without Public Sans (a page opened offline, or before the font loads), the device's
+# own interface font; a map page, which does not load the font, uses that alone.
+SYSTEM_STACK = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'
+FONT_STACK = f'"Public Sans",{SYSTEM_STACK}'
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 # A small picture for each kind of content, keyed by the id of its section on a city
 # page. Drawn on a 24-unit square in the line style of the mark's bicycle; the
@@ -672,16 +683,21 @@ def _links(
 Trail = Sequence[tuple[str, str | None]]
 
 
-def _crumbs(up: str, trail: Trail = ()) -> str:
+def _crumbs(up: str, trail: Trail = (), marked: bool = True) -> str:
     """Where a page sits: Home, then each step (label, link from this page), the last unlinked.
 
-    Home carries the site's mark. Its size and place are set here and not in a
-    stylesheet, because the bar is also put into pages that have their own styles.
+    Home carries the site's mark when ``marked``; a page whose bar has the wordmark
+    leaves it out. Its size and place are set here and not in a stylesheet, because the
+    bar is also put into pages that have their own styles.
     """
     steps = [("Home", f"{up}index.html"), *trail]
     mark = (
-        f'<img src="{up}logo.svg" alt="" width="20" height="20"'
-        ' style="vertical-align:-4px;margin-right:.35rem">'
+        (
+            f'<img src="{up}logo.svg" alt="" width="20" height="20"'
+            ' style="vertical-align:-4px;margin-right:.35rem">'
+        )
+        if marked
+        else ""
     )
     items = [
         f'<a href="{href}">{mark if i == 0 else ""}{e(label)}</a>'
@@ -690,6 +706,31 @@ def _crumbs(up: str, trail: Trail = ()) -> str:
         for i, (label, href) in enumerate(steps)
     ]
     return '<nav class="crumbs" aria-label="Breadcrumb">' + " › ".join(items) + "</nav>"
+
+
+def _wordmark(up: str) -> str:
+    """The site's mark and name at the left of a page's bar, a link to the home page."""
+    return (
+        f'<a class="wordmark" href="{up}index.html"><img src="{up}logo.svg" alt=""'
+        f' width="24" height="24">{e(WORDMARK)}</a>'
+    )
+
+
+def _bar(up: str, trail: Trail, links: str) -> str:
+    """A page's bar: the wordmark and the site's links, then where the page sits as a
+    line of its own under the bar, so a long trail never pushes the links onto a second
+    row. The home page, with nowhere to sit, has no such line."""
+    crumbs = f'<div class="crumbs">{_crumbs(up, trail, marked=False)}</div>' if trail else ""
+    return f'<header>{_wordmark(up)}<nav class="site">{links}</nav></header>{crumbs}'
+
+
+# Before a warning, a triangle with a mark in it; it says nothing aloud, the words do.
+WARN_ICON = (
+    '<svg class="warn-ic" width="18" height="18" viewBox="0 0 24 24" fill="none"'
+    ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+    ' aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9'
+    'a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+)
 
 
 def _icon(section: str, size: int = 18) -> str:
@@ -777,10 +818,8 @@ def shell(
         + (f'<meta name="description" content="{e(described)}">' if described else "")
         + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>'
-        f'<header>{_crumbs(up, trail)}<nav class="site">'
-        f"{_links(up, bool(site.guide), part, len(trail) == 1)}</nav>"
-        "</header>"
-        f"<main>{body}</main>"
+        + _bar(up, trail, _links(up, bool(site.guide), part, len(trail) == 1))
+        + f"<main>{body}</main>"
         f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
     )
@@ -892,7 +931,9 @@ def city_page(
         if look.years
         else ""
     )
-    warnings = "".join(f'<p class="warn">⚠ {e(note)}</p>' for note in reporting_notes(city))
+    warnings = "".join(
+        f'<p class="warn">{WARN_ICON}{e(note)}</p>' for note in reporting_notes(city)
+    )
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + count
@@ -1692,6 +1733,7 @@ SOURCE_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
     OSM_CREDIT: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
     HOSPITAL_CREDIT: (("EpiCenter", "https://skylab4.cdph.ca.gov/epicenter/"),),
     "Map library: Leaflet (BSD licence).": (("Leaflet", "https://leafletjs.com/"),),
+    FONT_CREDIT: (("Public Sans", "https://github.com/uswds/public-sans"),),
 }
 
 
@@ -1734,7 +1776,13 @@ def credits_page(site: Site) -> str:
         if studies
         else ""
     )
-    items = [CRASH_CREDIT, OSM_CREDIT, HOSPITAL_CREDIT, "Map library: Leaflet (BSD licence)."]
+    items = [
+        CRASH_CREDIT,
+        OSM_CREDIT,
+        HOSPITAL_CREDIT,
+        "Map library: Leaflet (BSD licence).",
+        FONT_CREDIT,
+    ]
     body = (
         "<h1>Credits</h1><p>Where the site's records, maps and code come from.</p>"
         "<h2>Crash maps, the crash model and the hospital figures</h2><ul>"
@@ -1769,14 +1817,24 @@ def credits_page(site: Site) -> str:
 # edges).
 SCREEN = (
     "<style>.panels{display:none}@media screen{"
-    'body{font:16px/1.5 "Helvetica Neue",Arial,sans-serif;max-width:50rem;margin:0 auto;'
-    "padding:0 1rem 2rem}"
+    f"body{{font:16px/1.5 {FONT_STACK};color:#14202b;max-width:1080px;margin:0 auto;"
+    "padding:0 24px 2rem}"
     ".site-nav{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between;"
-    "align-items:baseline;border-bottom:3px solid #0a6657;margin:0 -1rem;padding:.8rem 1rem .5rem}"
-    ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:.3rem 1rem}a{color:#0a6657}"
-    "h1{font-size:1.9rem;margin:1.2rem 0 .2rem;padding-top:0;border-top:0}"
-    "h2{font-size:1.25rem;margin:2rem 0 .4rem}h3{font-size:1.15rem;margin:1.4rem 0 .3rem}"
-    "table{font-size:.9rem}th{font-size:.75rem}em,code{font-size:.9rem}"
+    f"align-items:center;border-bottom:3px solid {ACCENT};margin:0 -24px;padding:.3rem 24px}}"
+    ".site-nav nav.site{display:flex;flex-wrap:wrap;gap:0 1.25rem}"
+    ".site-nav nav.site a{display:inline-flex;align-items:center;min-height:44px}"
+    ".wordmark{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;font-weight:700;"
+    "font-size:18px;color:#14202b!important;text-decoration:none}"
+    ".site-crumbs{font-size:14px;color:#55636e;padding:.6rem 0 0}"
+    f"a{{color:{ACCENT}}}a:hover{{color:#0f4a2a}}"
+    "h1{font-size:44px;line-height:1.1;letter-spacing:-.02em;margin:1.5rem 0 .4rem;"
+    "padding-top:0;border-top:0}"
+    "h2{font-size:28px;line-height:1.2;letter-spacing:-.01em;margin:3rem 0 .5rem}"
+    "h3{font-size:21px;line-height:1.3;margin:1.6rem 0 .3rem}"
+    "main :where(p,ul,ol){max-width:42em}figure,.chart{max-width:50rem}"
+    "table{font-size:.9rem;font-variant-numeric:tabular-nums}"
+    "th{font-size:13px;font-weight:600;color:#55636e}"
+    "em,code{font-size:.9rem}"
     ".pdf-link{margin:.5rem 0 1rem}"
     "figure{margin:1rem 0}figure svg{width:100%}"
     ".chart,.wide{overflow-x:auto;background:"
@@ -1784,15 +1842,29 @@ SCREEN = (
     "linear-gradient(270deg,#fff 30%,#fff0) 100% 0/2.5rem 100% no-repeat local,"
     "radial-gradient(farthest-side at 0 50%,#0003,#0000) 0 0/.8rem 100% no-repeat scroll,"
     "radial-gradient(farthest-side at 100% 50%,#0003,#0000) 100% 0/.8rem 100% no-repeat scroll}"
-    ".panels p{color:#566772;font-size:.8rem;margin:0 0 .5rem}"
-    ".site-foot{color:#566772;font-size:.8rem;border-top:1px solid #c3ced4;margin-top:3rem;"
+    ".panels p{color:#55636e;font-size:13px;margin:0 0 .5rem}"
+    ".site-foot{color:#55636e;font-size:14px;border-top:1px solid #d0d7d4;margin-top:3rem;"
     "padding-top:.8rem}" + away("") + "}"
+    "@media screen and (max-width:640px){body{padding:0 16px 2rem}"
+    ".site-nav{margin:0 -16px;padding:.3rem 16px}.site-nav nav.site{gap:0 .9rem;font-size:15px}"
+    "h1{font-size:34px}h2{font-size:24px}}"
     "@media screen and (max-width:36rem){.chart svg{min-width:34rem}.chart.split{display:none}"
     ".panels{display:block}.panels svg{margin-bottom:1rem}"
     ".wide td{white-space:nowrap}}"
-    "@media print{.site-nav,.site-nav-how{display:none}.pdf-link,.site-foot{display:none}"
+    "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
+    ".pdf-link,.site-foot{display:none}"
     ".wide+p{break-before:avoid}}</style>"
 )
+
+
+def _font_face(up: str) -> str:
+    """The site's type for a page that does not load style.css, from ``up``."""
+    return (
+        "<style>@font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;"
+        f"font-display:swap;src:url({up}{FONTS[0]}) format('woff2')}}</style>"
+    )
+
+
 # Said over a chart's panels where they are one under the other, if the note under
 # the chart, written for the printed page, calls them the left one and the right one.
 STACKED = "On a screen this narrow the chart's panels are one under the other, the left one first."
@@ -1866,9 +1938,10 @@ def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail =
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(name)} | {e(site.title)}</title>"
         f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
-        f"<style>{style}</style>{SCREEN}</head><body>"
-        f'<header class="site-nav">{_crumbs(up, trail)}'
+        f"<style>{style}</style>{SCREEN}{_font_face(up)}</head><body>"
+        f'<header class="site-nav">{_wordmark(up)}'
         f'<nav class="site">{_links(up, bool(site.guide))}</nav></header>'
+        f'<div class="site-crumbs">{_crumbs(up, trail, marked=False)}</div>'
         f"<main>{how}{body}</main>"
         f'<footer class="site-foot">{_foot(site, up)}</footer>'
         "</body></html>"
@@ -1951,8 +2024,8 @@ def small_map(
 # column layout whose map fills what is left, so a bar at the top takes its own height.
 BAR_STYLE = (
     "<style>#site-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;"
-    'padding:5px 16px;font:14px/1.4 "Helvetica Neue",Arial,sans-serif;background:#fff;'
-    "border-bottom:3px solid #0a6657}#site-bar a{color:#0a6657}#site-bar nav.site{display:flex;"
+    f"padding:5px 16px;font:14px/1.4 {SYSTEM_STACK};background:#fff;"
+    f"border-bottom:3px solid {ACCENT}}}#site-bar a{{color:{ACCENT}}}#site-bar nav.site{{display:flex;"
     "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}"
     + away("#site-bar")
     + "</style>"
@@ -2062,7 +2135,7 @@ class _Head(HTMLParser):
 # the click, not once on loading.
 MAP_DRESS = (
     "<style>a,.leaflet-container .leaflet-control-attribution a,"
-    ".leaflet-container .leaflet-popup-content a{color:#0a6657}</style>"
+    f".leaflet-container .leaflet-popup-content a{{color:{ACCENT}}}</style>"
     '<script>document.addEventListener("click",function(e){'
     'var a=e.target&&e.target.closest?e.target.closest("a[target=_blank]"):null;'
     'if(a&&a.origin===location.origin)a.removeAttribute("target");},true);</script>'
@@ -2079,6 +2152,21 @@ def dress_map(page: Path, up: str) -> None:
         return
     icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
     page.write_text(text[: head.end] + icon + MAP_DRESS + text[head.end :])
+
+
+# The crash map's links take the site's colour once it is published; on its own (a
+# report's map) it keeps its blue.
+CRASH_MAP_DRESS = f"<style>:root{{--link:{ACCENT}}}</style>"
+
+
+def dress_crash_map(page: Path) -> None:
+    """Give a published crash map the site's link colour (``CRASH_MAP_DRESS``), at the end
+    of its head after its own styles; a page with no head is left as it is."""
+    text = page.read_text()
+    head = _Head(text)
+    if head.end is None:
+        return
+    page.write_text(text[: head.end] + CRASH_MAP_DRESS + text[head.end :])
 
 
 MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
@@ -2237,7 +2325,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         target.write_text(text)
         written.append(target)
 
-    for name in ("style.css", SEARCH_SCRIPT, *ICONS):
+    for name in ("style.css", SEARCH_SCRIPT, *ICONS, *FONTS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
     if site.images:
         for source in sorted(site.images.rglob("*")):
@@ -2314,6 +2402,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             # The guide's walkthrough of the crash map, when it has one.
             section=CRASH_GUIDE if _in_guide(site, CRASH_GUIDE) else "",
         )
+        dress_crash_map(out / city.id / "crash-map.html")
         if MODEL_PAGE in methods(site):
             local_model_links(out / city.id / "crash-map.html", "../", methods(site)[MODEL_PAGE][1])
         for study in route_studies(city):

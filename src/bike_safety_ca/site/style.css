@@ -1,9 +1,24 @@
-:root { --fg: #16222a; --muted: #566772; --line: #c3ced4; --accent: #0a6657; --soft: #eef4f2; }
-body { font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; color: var(--fg); margin: 0; }
-header, main, footer { max-width: 50rem; margin: 0 auto; padding: 0 1rem; }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: .3rem 1.5rem;
-         border-bottom: 3px solid var(--accent); padding-top: .8rem; padding-bottom: .5rem; }
-header .home { font-weight: 700; color: var(--fg); text-decoration: none; }
+/* The site's type: Public Sans (SIL Open Font License; its licence is beside it). */
+@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400 700;
+  font-display: swap; src: url("fonts/public-sans-latin.woff2") format("woff2"); }
+:root { --fg: #14202b; --muted: #55636e; --line: #d0d7d4; --hair: #e6eae8; --accent: #17643a;
+        --accent-hover: #0f4a2a; --soft: #eef3ee; }
+/* Without Public Sans (offline, or before it loads), the device's own interface font. */
+body { font: 16px/1.5 "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+       Arial, sans-serif; color: var(--fg);
+       margin: 0; }
+header, div.crumbs, main, footer { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+/* The bar spans the window; its contents keep to the page's width. */
+header { display: flex; justify-content: space-between; align-items: center; gap: 0 1.5rem;
+         border-bottom: 3px solid var(--accent); padding-top: .3rem; padding-bottom: .3rem;
+         max-width: none; padding-left: max(24px, calc((100% - 1080px) / 2));
+         padding-right: max(24px, calc((100% - 1080px) / 2)); }
+/* The site's mark and name, a link home, at the left of the bar. */
+a.wordmark { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px;
+  font-size: 18px; font-weight: 700; color: var(--fg); text-decoration: none; }
+/* Where the page sits, a quiet line under the bar. */
+div.crumbs { font-size: 14px; color: var(--muted); padding-top: .6rem; padding-bottom: 0; }
+div.crumbs b { color: var(--fg); font-weight: 600; }
 /* The part of the site this page is in. */
 nav.site a[aria-current] { color: var(--fg); font-weight: 700; text-decoration: none; }
 /* A long page's sections, listed under its title; two columns where there is room. */
@@ -18,14 +33,22 @@ a.enlarge > img { max-width: 100%; height: auto; box-sizing: border-box; border:
 nav.steps { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; border-top: 1px solid var(--line);
   margin-top: 2rem; padding-top: .8rem; }
 a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+/* Figures line up in tables and counts. */
+table, .n, .stat { font-variant-numeric: tabular-nums; }
 /* A link that leaves the site carries an arrow, read out as words: away() in build.py. */
 a[href^="http"]:not([href="https://bikesafetyca.org"]):not([href^="https://bikesafetyca.org/"]):not([href^="https://bikesafetyca.org?"]):not([href^="https://bikesafetyca.org#"]):not([href="https://www.bikesafetyca.org"]):not([href^="https://www.bikesafetyca.org/"]):not([href^="https://www.bikesafetyca.org?"]):not([href^="https://www.bikesafetyca.org#"]):not([href="http://bikesafetyca.org"]):not([href^="http://bikesafetyca.org/"]):not([href^="http://bikesafetyca.org?"]):not([href^="http://bikesafetyca.org#"]):not([href="http://www.bikesafetyca.org"]):not([href^="http://www.bikesafetyca.org/"]):not([href^="http://www.bikesafetyca.org?"]):not([href^="http://www.bikesafetyca.org#"])::after{content:"\2009\2197";content:"\2009\2197" / " (another site)";font-size:.85em}
-h1 { font-size: 1.9rem; margin: 1.2rem 0 .2rem; }
-h2 { font-size: 1.25rem; margin: 2rem 0 .4rem; }
-h3 { font-size: 1.15rem; margin: 1.4rem 0 .3rem; }
-h1, h2, h3 { line-height: 1.2; }
-/* Running text keeps to about 80 characters a line; tables and pictures use the column. */
-main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 38rem;
+h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; margin: 1.5rem 0 .4rem; }
+h2 { font-size: 28px; line-height: 1.2; letter-spacing: -.01em; margin: 3rem 0 .5rem; }
+h3 { font-size: 21px; line-height: 1.3; margin: 1.6rem 0 .3rem; }
+@media (max-width: 640px) {
+  h1 { font-size: 34px; } h2 { font-size: 24px; }
+  /* A phone keeps the site's links on one row under the wordmark. */
+  header, div.crumbs, main, footer { padding-left: 16px; padding-right: 16px; }
+  nav.site { gap: 0 .9rem; font-size: 15px; }
+}
+/* Running text keeps to one measure; tables and pictures use the column. */
+main :where(p, ul:not([class]), ol:not([class]), dl, blockquote) { max-width: 42em;
   box-sizing: border-box; }
 /* A paragraph or a list that holds a picture (a guide's screenshot, a city's map) keeps
    the column. The rule above is in :where(), which weighs nothing, so this one wins. */
@@ -34,18 +57,19 @@ main :is(p, ul, ol):has(img) { max-width: none; }
 code { overflow-wrap: anywhere; }
 /* A picture in a page written in Markdown (the guide, the method pages). */
 main p > img { max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; }
-.sub, .aside { color: var(--muted); font-size: .9rem; font-weight: 400; }
+.sub, .aside { color: var(--muted); font-size: 14px; font-weight: 400; }
 .aside { margin-left: .6rem; }
 .glance { background: var(--soft); border-left: 4px solid var(--accent); padding: .8rem 1rem;
           margin: 1rem 0; }
 .map img { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
-th, td { border-bottom: 1px solid var(--line); padding: .35rem .5rem; text-align: left;
+th, td { border-bottom: 1px solid var(--hair); padding: .35rem .5rem; text-align: left;
          vertical-align: top; }
 /* A table keeps its columns and their headings at every width. One too wide for the
    screen scrolls sideways inside its own box, so the page itself never does. */
 .wide { overflow-x: auto; }
-th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+th { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+     color: var(--muted); border-bottom-color: var(--line); }
 .n { text-align: right; width: 3rem; }
 ul.cities { list-style: none; padding: 0; }
 ul.cities li { margin: .6rem 0; }
@@ -63,36 +87,37 @@ ul.cities.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(
 ul.cities.many li { margin: .35rem 0; flex-wrap: nowrap; }
 ul.cities.many .who { flex: 1 1 auto; }
 ul.cities.many .maps { grid-auto-columns: 58px; }
-.badge { display: inline-block; font-size: .72rem; color: var(--accent); border: 1px solid var(--accent);
+.badge { display: inline-block; font-size: 13px; color: var(--accent); border: 1px solid var(--accent);
          border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; }
-.draft { font-size: .75rem; background: #fff3d6; border-radius: 3px; padding: 0 .35rem; }
-.credit, footer { color: var(--muted); font-size: .8rem; }
+.draft { font-size: 13px; font-weight: 600; background: #fbeebf; color: #5c4400; border-radius: 3px;
+         padding: 0 .4rem; }
+.credit, footer { color: var(--muted); font-size: 14px; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
-nav.sections { font-size: .9rem; color: var(--muted); margin: .4rem 0 1rem; }
-p.lead { font-size: 1.1rem; margin: .2rem 0 .4rem; }
+nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
+p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
 nav.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
 nav.actions a { padding: .55rem .9rem; border: 1px solid var(--accent, #1d6b57); border-radius: 6px; text-decoration: none; }
 a.map img { width: 100%; max-width: 36rem; height: auto; }
 figure.map { margin: .6rem 0 1rem; }
-figure.map figcaption { max-width: 36rem; margin-top: .3rem; font-size: .9rem; color: var(--muted); }
+figure.map figcaption { max-width: 36rem; margin-top: .3rem; font-size: 14px; color: var(--muted); }
 ol.corners { padding-left: 1.4rem; }
-section.study { border: 1px solid #d8dedb; border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
+section.study { border: 1px solid var(--line); border-radius: 6px; padding: .2rem 1rem .6rem; margin: 0 0 1rem; }
 details { margin: .4rem 0; }
 details > summary { cursor: pointer; font-weight: 600; }
 a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 @media (max-width: 640px) {
   nav.actions a { flex: 1 1 100%; text-align: center; }
-  /* The breadcrumb takes a line of its own, above the site's links. */
   header { flex-wrap: wrap; }
-  nav.crumbs { flex: 1 1 100%; }
 }
 /* With room to spare the site's links stay on one line, however long the breadcrumb. */
 @media (min-width: 641px) { nav.site { flex: 0 0 auto; flex-wrap: nowrap; } }
-nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+nav.site { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+/* Room for a finger: each of the site's links is at least 44px tall. */
+nav.site a { display: inline-flex; align-items: center; min-height: 44px; }
 a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
-  header, nav.actions { display: none; }
+  header, div.crumbs, nav.actions { display: none; }
 }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
@@ -111,7 +136,7 @@ a.badge:hover svg.ic { color: #fff; }
 /* Room for a finger on a phone: the links beside a city, and its pictures on a line of
    their own. Last in the file, so the rules for a badge above do not undo it. */
 @media (max-width: 640px) {
-  a.badge, a.badge.only { font-size: .8rem; padding: .7em .75em; margin: .35rem .15rem 0 0; }
+  a.badge, a.badge.only { font-size: 13px; padding: .7em .75em; margin: .35rem .15rem 0 0; }
   ul.cities li, ul.cities.many li { flex-wrap: wrap; }
   ul.cities .maps { flex-basis: 100%; }
 }
@@ -125,6 +150,8 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #found { list-style: none; margin: 0; padding: 0; }
 #found li { border-bottom: 1px solid var(--line); }
 #found a { display: block; padding: .35rem .2rem; }
-#found small { display: block; color: var(--muted); font-size: .8rem; }
+#found small { display: block; color: var(--muted); font-size: 13px; }
 /* A change in police reporting that makes recent years look safer (checks.reporting). */
-.warn { background: #fff3d6; border-left: 4px solid #c47f00; padding: .5rem .75rem; border-radius: 3px; }
+.warn { background: #fdf6e0; border: 1px solid #e3c766; color: #4d3a00; border-radius: 6px;
+        padding: .6rem .8rem; max-width: 52em; display: flex; gap: .55rem; align-items: flex-start; }
+.warn svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00; }
