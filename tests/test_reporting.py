@@ -581,11 +581,11 @@ def test_a_stop_is_worded_with_the_last_month_of_records() -> None:
     )
     (note,) = reporting.drop_notes(drops, "Town")
     assert note == (
-        "Far fewer police reports. Police agency 1001 filed 70% of the injury crash reports "
-        "in Town over all the years recorded, about 100 a year, and 2 in the year of records "
-        "to October 2026, with other agencies not making up the difference. That may be "
-        "fewer crashes, or reports not yet sent or no longer sent, which would make recent "
-        "months look safer than they were: compare them with earlier years with care."
+        "Police reporting appears to have changed by late 2025. Far fewer crash reports in"
+        " Town have come from one police agency since then: 2 in the 12 months to October 2026,"
+        " against about 100 a year before. Recent counts may be lower than the real number of"
+        " crashes, so take care comparing years across the change. (The agency is police"
+        " agency 1001, which filed 70% of the city's reports.)"
     )
 
 
@@ -601,12 +601,30 @@ def test_the_warning_says_what_fell_and_names_the_agency_by_code() -> None:
     )
     (note,) = reporting.drop_notes(drops, "Town")
     assert note == (
-        "Fewer police reports. Injury crash reports in Town from police agency 1001 (which "
-        "filed 63% of the city's reports over all the years recorded) fell from about 338 a "
-        "year to about 16 from 2021. That may be fewer crashes, or a change in police "
-        "reporting that makes later years look safer than they were: compare them with "
-        "earlier years with care."
+        "Police reporting appears to have changed around 2021. Fewer crash reports in Town"
+        " have come from one police agency since then: about 16 a year, against about 338 a"
+        " year before. Later counts may be lower than the real number of crashes, so take care"
+        " comparing years across the change. (The agency is police agency 1001, which filed"
+        " 63% of the city's reports.)"
     )
+
+
+def test_a_stop_says_roughly_when_its_year_of_records_began() -> None:
+    """Early, mid or late in the year the 12 months before the last month began: "by",
+    since only those months are judged and the change may have come before them."""
+    for to, when in (("2026-04", "mid 2025"), ("2026-10", "late 2025"), ("2026-12", "early 2026")):
+        drops = pd.DataFrame(
+            {
+                "reporting_agency": ["1001"],
+                "share": [0.7],
+                "from_year": [2025],
+                "before": [100.0],
+                "after": [2.0],
+                "to_month": [to],
+            }
+        )
+        (note,) = reporting.drop_notes(drops, "Town")
+        assert note.startswith(f"Police reporting appears to have changed by {when}.")
 
 
 def test_the_city_check_reads_an_older_table_without_severity(tmp_path: Path) -> None:

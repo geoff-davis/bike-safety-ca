@@ -375,6 +375,56 @@ def reporting_notes(city: City) -> list[str]:
     return reporting.drop_notes(pd.read_csv(path, dtype={"reporting_agency": str}), city.name)
 
 
+def by_year(city: City) -> list[tuple[int, int]]:
+    """The city's police-recorded injury crashes of every kind in each year, from its
+    ``summary`` table: what a change in police reporting shows in. None without it."""
+    table = city.folder / "summary" / f"{city.summary}_crashes_by_year.csv"
+    if not table.exists():
+        return []
+    found = pd.read_csv(table)
+    found = found[pd.to_numeric(found.year, errors="coerce").notna()]
+    kinds = [c for c in found.columns if c != "year"]
+    return [(int(row["year"]), int(sum(int(row[c]) for c in kinds))) for _, row in found.iterrows()]
+
+
+def years_chart(city: City, to: str = "") -> str:
+    """A small bar chart of the city's injury crashes by year, so a change in reporting
+    can be seen beside the note that tells of it. ``to`` is the last month the records
+    cover ("November 2026"): the last year's bar is then said to be part of a year."""
+    found = dict(by_year(city))
+    # A year with no crash has no row in the summary: every year from the first to the
+    # last the records cover is shown, a missing one as zero.
+    end = int(to.split()[-1]) if re.fullmatch(r"[A-Z][a-z]+ \d{4}", to) else None
+    if not found:
+        return ""
+    # The summary's first year starts the chart; the records' end can only extend it.
+    first, last_row = min(found), max(found)
+    counts = [(y, found.get(y, 0)) for y in range(first, max(last_row, end or 0) + 1)]
+    if len(counts) < 2:
+        return ""
+    top = max(n for _, n in counts) or 1
+    width, height, gap = 36, 90, 8
+    last = counts[-1][0]
+    # A year the records end inside is said to be part of one; December ends it.
+    part = f" ({last} to {to.split()[0]})" if end == last and not to.startswith("December") else ""
+    bars = []
+    for i, (year, n) in enumerate(counts):
+        x, h = i * (width + gap), round(height * n / top)
+        bars.append(
+            f'<rect x="{x}" y="{18 + height - h}" width="{width}" height="{h}"/>'
+            f'<text x="{x + width / 2}" y="{14 + height - h}">{n}</text>'
+            f'<text x="{x + width / 2}" y="{height + 34}">{year}</text>'
+        )
+    span = len(counts) * (width + gap) - gap
+    said = f"Injury crashes recorded by police in {city.name}, by year{part}"
+    words = ", ".join(f"{year}: {n}" for year, n in counts)
+    return (
+        f'<figure class="years"><svg viewBox="0 0 {span} {height + 40}" width="{span}"'
+        f' height="{height + 40}" role="img" aria-label="{e(said)}. {words}.">'
+        f"{''.join(bars)}</svg><figcaption>{e(said)}.</figcaption></figure>"
+    )
+
+
 def estimated(city: City) -> bool:
     """Whether the city's ranking gives expected counts (``ranking.has_estimates``)."""
     path = city.folder / "ranking" / "intersection_ranking.csv"
@@ -1038,8 +1088,16 @@ def city_page(
     )
 
     downloads = pdfs(city)
-    warnings = "".join(
-        f'<p class="warn">{WARN_ICON}{e(note)}</p>' for note in reporting_notes(city)
+    # A change in police reporting: a quiet note under the map's way in, with the yearly
+    # counts beside it so the change can be seen, not a warning over the whole section.
+    notes = reporting_notes(city)
+    reporting_note = (
+        '<div class="reporting">'
+        + "".join(f"<p>{WARN_ICON}{e(note)}</p>" for note in notes)
+        + years_chart(city, look.to)
+        + "</div>"
+        if notes
+        else ""
     )
     preview = (
         f'<a class="map" href="crash-map.html"><img src="crash-map.webp"'
@@ -1049,7 +1107,6 @@ def city_page(
     )
     parts.append(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
-        + warnings
         + f'<div class="pair">{preview}<div class="about">'
         "<p>Every injury crash involving a cyclist that police recorded. Filter by age, year,"
         " time of day and how the crash happened; zoom in for collision diagrams.</p>"
@@ -1065,6 +1122,7 @@ def city_page(
             if link
         )
         + "</ul></div></div>"
+        + reporting_note
     )
     if top:
         places = map_places(city)["risk"]

@@ -226,3 +226,15 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .warn { background: #fdf6e0; border: 1px solid #e3c766; color: #4d3a00; border-radius: 6px;
         padding: .6rem .8rem; max-width: 52em; display: flex; gap: .55rem; align-items: flex-start; }
 .warn svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00; }
+/* A change in police reporting, under the crash map's way in: muted, with the yearly
+   counts beside it. */
+div.reporting { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 2rem;
+  margin: 1.5rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--line); }
+div.reporting p { flex: 1 1 24rem; display: flex; gap: .5rem; align-items: flex-start;
+  font-size: 14px; color: var(--muted); max-width: 42em; margin: .4rem 0; }
+div.reporting svg.warn-ic { flex: 0 0 auto; margin-top: .1em; width: 16px; height: 16px; color: var(--muted); }
+figure.years { margin: 0; overflow-x: auto; max-width: 100%; }
+figure.years svg { display: block; font-size: 11px; text-anchor: middle; }
+figure.years rect { fill: #9fb0a6; }
+figure.years text { fill: var(--muted); }
+figure.years figcaption { font-size: 13px; color: var(--muted); margin-top: .2rem; }

@@ -496,36 +496,47 @@ def recent_stop(
     return begins.year, usual, float(recent), f"{last:%Y-%m}"
 
 
+def _around(month: pd.Timestamp) -> str:
+    """Roughly when a month falls, as a reader would say it: "early 2026", "late 2025"."""
+    return f"{('early', 'mid', 'late')[(month.month - 1) // 4]} {month.year}"
+
+
 def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     """The warning for each fall ``city_drops`` found, in plain words.
 
-    It says what fell, and where; that crashes went unreported is a possibility, since a
-    real fall in crashes would look the same.  The department is named by its code:
-    where a crash happened does not say who reported it.
+    It leads with what a reader needs: reporting appears to have changed, roughly when,
+    and so years across the change compare with care.  Then the counts, then which
+    department's reports fell, last and in brackets.  That crashes went unreported is a
+    possibility, since a real fall in crashes would look the same.  The department is
+    named by its code: where a crash happened does not say who reported it.
     """
     notes = []
     for row in drops.to_dict("records"):
         before, after = float(row["before"]), float(row["after"])
+        who = (
+            f" (The agency is police agency {row['reporting_agency']}, which filed"
+            f" {float(row['share']):.0%} of the city's reports.)"
+        )
         to = str(row.get("to_month") or "")
         if re.fullmatch(r"\d{4}-\d{2}", to):
             month = pd.Timestamp(f"{to}-01")
+            # The year of records the stop is seen in starts eleven months before its last.
+            # Only that year is judged, so the change came by then, perhaps well before.
+            begins = month - pd.DateOffset(months=11)
             notes.append(
-                f"Far fewer police reports. Police agency {row['reporting_agency']} filed "
-                f"{float(row['share']):.0%} of the injury crash reports in {city} over all the "
-                f"years recorded, about {before:,.0f} a year, and {after:,.0f} in the year of "
-                f"records to {month:%B %Y}, with other agencies not making up the difference. "
-                "That may be fewer crashes, or reports not yet sent or no longer sent, which "
-                "would make recent months look safer than they were: compare them with earlier "
-                "years with care."
+                f"Police reporting appears to have changed by {_around(begins)}. Far"
+                f" fewer crash reports in {city} have come from one police agency since then:"
+                f" {after:,.0f} in the 12 months to {month:%B %Y}, against about {before:,.0f}"
+                " a year before. Recent counts may be lower than the real number of crashes,"
+                " so take care comparing years across the change." + who
             )
             continue
         notes.append(
-            f"Fewer police reports. Injury crash reports in {city} from police agency "
-            f"{row['reporting_agency']} (which filed {float(row['share']):.0%} of the city's "
-            f"reports over all the years recorded) fell from about {before:,.0f} a year to "
-            f"about {after:,.0f} from {int(row['from_year'])}. That may be fewer crashes, or "
-            "a change in police reporting that makes later years look safer than they were: "
-            "compare them with earlier years with care."
+            f"Police reporting appears to have changed around {int(row['from_year'])}. Fewer"
+            f" crash reports in {city} have come from one police agency since then: about"
+            f" {after:,.0f} a year, against about {before:,.0f} a year before. Later counts"
+            " may be lower than the real number of crashes, so take care comparing years"
+            " across the change." + who
         )
     return notes
 
