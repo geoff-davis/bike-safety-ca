@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-:root{--bg:#f6f5f2;--fg:#1d2126;--muted:#5d646c;--line:#d5d3cd;--panel:#ffffff;--warn-bg:#fff3d6;--warn-fg:#5c4300;
+:root{--ground:#fbfbf9;--cityline:#6b7780;--bg:#f6f5f2;--fg:#1d2126;--muted:#5d646c;--line:#d5d3cd;--panel:#ffffff;--warn-bg:#fff3d6;--warn-fg:#5c4300;
 --bicycle:#d1382c;--car:#2563c9;--child:#0e8a7d;--moto:#8b3fc4;--ped:#b8860b;--other:#5b6470;
 --sev1:#1a1a1a;--sev2:#a3171c;--sev3:#e07b24;--sev4:#e9c46a;--sev0:#b9b9b9;--dark:#1f3a8a;--hi:#ffe066;--link:#1a5fb4}
 *{box-sizing:border-box}html,body{height:100%;margin:0}[hidden]{display:none!important}
@@ -34,8 +34,8 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 #linkf{width:min(26em,calc(100vw - 24px))}
 .sl.hl span{font-size:12px;font-weight:700;color:#111;background:var(--hi);padding:0 4px;border-radius:3px;text-shadow:none}
 main{flex:1;display:flex;min-height:0}
-#map{flex:1;min-height:300px;background:#e6e3dc}
-.sl span{position:absolute;white-space:nowrap;font-size:11px;color:#4a4f55;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none}
+#map{flex:1;min-height:300px;background:var(--ground)}
+.sl span{position:absolute;white-space:nowrap;font-size:11.5px;font-weight:600;color:#3c4852;-webkit-text-stroke:3px var(--ground);paint-order:stroke fill;pointer-events:none}
 #panel{width:400px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
 #panel h2{font-size:13px;margin:12px 0 4px}#panel h2:first-child{margin-top:0}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;border-bottom:1px solid #eeece8}
@@ -451,7 +451,7 @@ const shut=p=>{const el=p.getElement(),had=!!el&&el.contains(document.activeElem
 const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
 // Street lines are whole numbers: each point is the step from the one before, in 1/100000 of a degree, carried on from line to line.
 const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
-const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M:[5,"#fde9a8"]},cv=L_.svg({padding:.4});
+const SW={P:[.8,"#c4cfbb"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.svg({padding:.4});
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 // On a narrow map the credits ran to five lines, over the scale bar: there the map carries one short line, which leads to the whole credits under the lists.
@@ -460,13 +460,36 @@ const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom
 (ASK.get("bg")==="osm"?osm:builtin).addTo(map); // the background the address names (bg=osm), else the built-in streets
 const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760}).addTo(map); // on a narrow map, a button that opens the choice
 L_.control.scale({position:"bottomleft"}).addTo(map);
+// Street names: the main roads at city zoom so a reader can find their way, the next roads from zoom 15, the rest from 17 and 18 as
+// before. A name is left out where it would touch one already placed, or come within 220px of the same name, so a long road is
+// named every so often rather than at every block. Long words are shortened as on a street sign.
+const SIGN=[[/\bRoad\b/g,"Rd"],[/\bAvenue\b/g,"Ave"],[/\bExpressway\b/g,"Expwy"],[/\bFreeway\b/g,"Fwy"],[/\bBoulevard\b/g,"Blvd"],[/\bStreet\b/g,"St"],[/\bDrive\b/g,"Dr"]];
+const shortName=n=>SIGN.reduce((s,[a,b])=>s.replace(a,b),n);
+// A name's width as drawn, in the labels' own font (see .sl span); a generous guess where the page cannot measure.
+const measure=(()=>{try{return document.createElement("canvas").getContext("2d");}catch{return null;}})();
+const textWidth=s=>{if(!measure)return s.length*7.2;measure.font=`600 11.5px ${getComputedStyle(document.body).fontFamily||"sans-serif"}`;return measure.measureText(s).width;};
+const LABEL_FROM={M:13,T:15,L:17,S:18},LABEL_ORDER={M:0,T:1,L:2,S:3};
+const BYCLASS=[...LABELS].sort((a,b)=>LABEL_ORDER[a[4]]-LABEL_ORDER[b[4]]);
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
   for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
-  labs.clearLayers();if(z<16||!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
-  for(const [nm,la,lo,ang,k] of LABELS){if(!b.contains([la,lo])||(z<17&&(k==="S"||k==="L")))continue;if(z<18&&k==="S")continue;
-    L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(nm)}</span>`})}).addTo(labs);}}
+  labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05),placed=[],named=new Map();
+  for(const [nm,la,lo,ang,k] of BYCLASS){if(z<(LABEL_FROM[k]??18)||!b.contains([la,lo]))continue;
+    const s=shortName(nm),p=map.latLngToContainerPoint([la,lo]),c=Math.abs(Math.cos(ang*Math.PI/180)),sn=Math.abs(Math.sin(ang*Math.PI/180)),w=textWidth(s),h=14;
+    const hw=(w*c+h*sn)/2+3,hh=(w*sn+h*c)/2+3; // half the box around the turned label, with a little room
+    if(placed.some(q=>Math.abs(q.x-p.x)<hw+q.hw&&Math.abs(q.y-p.y)<hh+q.hh))continue;
+    if((named.get(s)||[]).some(q=>Math.hypot(q.x-p.x,q.y-p.y)<220))continue;
+    placed.push({x:p.x,y:p.y,hw,hh});if(!named.has(s))named.set(s,[]);named.get(s).push(p);
+    L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(s)}</span>`})}).addTo(labs);}}
 map.on("zoomend moveend",base);map.on("baselayerchange",()=>{base();address();});base();
 map.createPane("crashes").style.zIndex=450;
+// The city line: the outline the crashes are counted inside (CITYLINE, rings of lat,lon), with the streets beyond it faded but not
+// hidden, so a street with no dots outside the line reads as "not shown", not as "no crashes". Over OpenStreetMap the veil is stronger.
+const LINE_IS_CITY=/*LINE_IS_CITY*/,CITYLINE=/*CITYLINE*/,cityRings=CITYLINE.map(r=>{const o=[];for(let i=0;i+1<r.length;i+=2)o.push([r[i],r[i+1]]);return o;});
+{const vp=map.createPane("veil");vp.style.zIndex=420;vp.style.pointerEvents="none";}
+const veil=L_.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],...cityRings],{pane:"veil",stroke:false,fillColor:css("--ground"),fillOpacity:.4,interactive:false});
+const cityLine=L_.polyline(cityRings.map(r=>[...r,r[0]]),{pane:"veil",color:css("--cityline"),weight:1.5,interactive:false});
+if(cityRings.length){veil.addTo(map);cityLine.addTo(map);}
+const veilStrength=()=>veil.setStyle({fillOpacity:map.hasLayer(osm)?.55:.4});map.on("baselayerchange",veilStrength);veilStrength();
 const dots=L_.svg({pane:"crashes",padding:.3}),layer=L_.layerGroup().addTo(map);
 // The model's top-ranked corners, a layer the reader switches on.
 const rkLayer=L_.layerGroup(),CITY="/*CITY*/";
@@ -610,7 +633,7 @@ const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.g
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
 const FILTERS=["who","area","y0","y1","com","mv","ws","dk"],BOXES=["com","dk"],asIs=i=>BOXES.includes(i)?$(i).checked:String($(i).value),START=FILTERS.map(i=>[i,asIs(i)]);
-$("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();});
+$("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();legend();}); // the key's city line words follow the area
 // "Show every crash here" (see seeAt): every filter but Area as the page opens with it, and no picked pattern; the map stays where it
 // is. The button goes with the filters it put back, so the focus goes to the map: not to the top of the page.
 $("allhere").addEventListener("click",()=>{for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();byId("map").focus({preventScroll:true});});
@@ -831,7 +854,14 @@ addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint)
 const lg=L_.control({position:"bottomright"});let legendLevel=-1;
 // What the recorded crashes leave out, said in the key itself: a link to the map skips the city page that says it.
 const MISSED="<div style='margin-bottom:4px;color:#5d646c'>Police reports miss most falls and many crashes with no car involved: a street with no dots is not shown to be safe.</div>";
-function legend(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
+// The key's city line entry.
+const cityKey=lv=>{if(!cityRings.length)return "";const sw=`<svg width="26" height="22" viewBox="-13 -11 26 22"><path d="M-11,0 L11,0" stroke="${css("--cityline")}" stroke-width="1.5"/></svg>`;
+  if(!LINE_IS_CITY)return `<div>${sw}Edge of the area this map covers</div>`;
+  // Only "City line": a crash counted for the city is drawn where its diagram or its corner puts it, which can be just beyond the line.
+  return `<div>${sw}City line</div>`;};
+function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");let k=d.querySelector(".cityk");
+  if(!k){d.insertAdjacentHTML("beforeend",'<div class="cityk"></div>');k=d.querySelector(".cityk");}k.innerHTML=cityKey(shown()==="crashes"?level():shown());}
+function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
   if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
   // The key lists only what is drawn at this zoom: after dark is marked on collision diagrams, a child's outline on dots.
@@ -920,7 +950,7 @@ const CK=(v=>v.length===2&&v.every(isFinite)?at(v[0],v[1]):"")((ASK.get("corner"
 if(CAME&&shown()==="crashes"&&!OPEN){spot=CK;if(!HASHED&&$("area").value==="la"&&crashesAt(CK).some(r=>!r.la))$("area").value="all";}
 head(DATA.filter(keep).length,level());
 // The key goes on the map before the map is framed, with the view's own contents: the framing leaves room for it (see clear).
-lg.addTo(map);map.on("zoomend",legend);map.on("resize",keyRoom);legend();keyRoom();
+lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legend);map.on("resize",keyRoom);legend();keyRoom();
 // A framing given in the address (#lat,lon,zoom) is kept, in every view. But a corner whose pop-up the address has open is not
 // left out of the window (a narrower window than the address was written in): the map is put on it, as close as the address says.
 // The address's crash (crash=: its key), if the recorded crashes are shown and the filters keep it: the map opens close on it,
@@ -954,7 +984,7 @@ $("linkf").addEventListener("blur",()=>{$("linkf").hidden=true;tell("");});
 // it draws, with a crash or not, as the points its name is written at), the intersections with a bike crash (SITES) and the
 // model's corners (CIRCLES, RANKED, UNUSUAL). An intersection with neither a crash nor a circle is not among them; its streets are.
 // Names are compared without case, accents or punctuation, and with the common endings in one form (Street as St, Avenue as Ave).
-const SHORT={street:"st",avenue:"ave",av:"ave",road:"rd",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",place:"pl",highway:"hwy",parkway:"pkwy",expressway:"expy",terrace:"ter",circle:"cir",north:"n",south:"s",east:"e",west:"w",saint:"st",mount:"mt"};
+const SHORT={street:"st",avenue:"ave",av:"ave",road:"rd",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",place:"pl",highway:"hwy",parkway:"pkwy",expressway:"expy",expwy:"expy",freeway:"fwy",terrace:"ter",circle:"cir",north:"n",south:"s",east:"e",west:"w",saint:"st",mount:"mt"};
 const sWords=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean).map(w=>SHORT[w]||w);
 const sHas=(name,asked)=>asked.every(a=>name.some(n=>n.startsWith(a))); // each word asked for begins a word of the name
 // The points one name is written at may be several streets of that name in different places: grouped where each point is within about a kilometre of another.

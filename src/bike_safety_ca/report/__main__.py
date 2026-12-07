@@ -176,13 +176,14 @@ def main() -> None:
         # ``at_edge`` marks the ones outside the outline, for the page and the site,
         # whose summary counts only the crashes inside.
         shown = nearby[inside | nearby.merged_id.isin(at_edge)].assign(at_edge=~inside)
-        view, view_label = None, "whole area"
+        view, view_label, line_is_city = None, "whole area", False
         # Where the outline is the city limit, the whole area adds only the crashes on its
         # line (at_edge): say so.  An outline that takes in more (a custom area) keeps its name.
         if limit is not None and _same_shape(
             read_shapes(limit).to_crs(config.crs).union_all(), outline
         ):
             view_label = f"{config.city}, with corners on the city line"
+            line_is_city = True
         if config.map_margin_m is not None:
             if limit is None:
                 parser.error("map_margin_m in the config needs a city limit to measure from")
@@ -203,6 +204,7 @@ def main() -> None:
             unusual=standouts,
             view=view,
             view_label=view_label,
+            line_is_city=line_is_city,
             warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
         )
         logging.info("wrote %s", written)
