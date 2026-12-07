@@ -58,7 +58,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -1036,7 +1036,7 @@ def test_a_framing_leaves_room_for_the_key_and_the_credits(screen: str, view: st
     # the credits, a strip along the bottom, from below: each by its size and 16 pixels,
     # the radius of the largest circle.
     assert options["paddingTopLeft"] == [24, 24] and options["paddingBottomRight"] == room
-    assert "padding" not in options and found["paper"] == [24, 24]
+    assert "padding" not in options and found["paper"] == {"tl": [24, 24], "br": [24, 24]}
 
 
 def test_the_open_key_is_no_taller_than_the_room_the_map_has_for_it() -> None:
@@ -1320,14 +1320,17 @@ def test_years_that_the_fields_would_not_pass_say_why(
     assert opened[0].startswith("5 bike crashes match") and opened[2:] == [["false", "false"], 5]
     count, panel, invalid, drawn = wrong
     assert count == f"{reason} The records run from 2020 to 2024."
-    assert panel == f'No crashes to show {count} "Reset filters" puts every filter back.'
+    assert (
+        panel
+        == f'No crashes to show {count} "Reset filters", under More filters, puts every filter back.'
+    )
     assert invalid == [str(faulty != "last").lower(), str(faulty != "first").lower()]
     assert drawn == 0
     assert right[0].startswith("3 bike crashes match") and right[2:] == [["false", "false"], 3]
     assert "In view 3 of the 3 crashes" in right[1]
-    # Each year field has a name of its own.
-    assert '<label>From year <input type="number" id="y0"></label>' in TEMPLATE
-    assert '<label>To year <input type="number" id="y1"></label>' in TEMPLATE
+    # Each year field has a name of its own (its label reads "Years ... to ..." since the redesign).
+    assert '<input type="number" id="y0" aria-label="From year">' in TEMPLATE
+    assert '<input type="number" id="y1" aria-label="To year">' in TEMPLATE
 
 
 def test_the_age_and_year_filters_say_what_the_records_leave_out() -> None:
@@ -1347,7 +1350,10 @@ def test_the_age_and_year_filters_say_what_the_records_leave_out() -> None:
     # Beside the fields they explain, outside their labels.
     bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
     assert re.search(r'id="who">.*?</select></label><button[^>]*data-term="age"', bar)
-    assert '<input type="number" id="y1"></label><button type="button" class="def"' in bar
+    assert (
+        '<input type="number" id="y1" aria-label="To year"></label><button type="button" class="def"'
+        in bar
+    )
 
 
 def test_reset_filters_puts_every_filter_back() -> None:
@@ -3358,3 +3364,93 @@ def test_a_number_finds_the_clear_patch_between_two_circles_drawn_over_its_own()
         'console.log(JSON.stringify([h.includes(\'class="nin"\'),(h.match(/color:([^;"]+)/)||[])[1],!hit(disc(2))&&!hit(disc(3))]));',
     )
     assert found == [True, "#fff", True]
+
+
+def test_the_view_switch_is_three_buttons_and_the_filters_say_when_they_do_not_apply() -> None:
+    # Redesign: one switch selects the view; the Show menu, out of sight, keeps the
+    # view as before.  A button press is a change of view; the pressed button follows
+    # the view however it changed.  In the model's views the crash filters are put away
+    # and a sentence says they do not apply.
+    unusual = {"y": "2019–2024", "c": [ODD | {"w": "."}]}
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=RANKED, unusual=unusual),
+        "const press=v=>T_.ids.seg.listeners.click.forEach(f=>f({target:{closest:()=>({dataset:{v}})}}));"
+        "const now=()=>[shown(),['crashes','risk','unusual'].map(v=>T_.ids['v-'+v].getAttribute('aria-pressed')),"
+        "T_.ids.nofilt.hidden,T_.ids.filters.hidden];"
+        "const out=[now()];press('risk');out.push(now());T_.set('view','unusual');out.push(now());"
+        "press('crashes');out.push(now());console.log(JSON.stringify({out}));",
+    )
+    assert found["out"] == [
+        ["crashes", ["true", "false", "false"], True, False],
+        ["risk", ["false", "true", "false"], False, True],
+        ["unusual", ["false", "false", "true"], False, True],
+        ["crashes", ["true", "false", "false"], True, False],
+    ]
+    assert 'id="v-unusual"' in TEMPLATE  # its button is added only where the view exists
+    assert "The crash filters do not apply to this view." in TEMPLATE
+
+
+def test_more_filters_hold_the_four_less_used_filters_and_count_those_set() -> None:
+    # Redesign: school commute hours, other party, wrong side and after dark go in a
+    # More filters menu, its button counting those set; Escape closes it.
+    menu = TEMPLATE[TEMPLATE.index('<span id="morebox"') : TEMPLATE.index('<button id="reset"')]
+    assert TEMPLATE.index('<button id="reset"') < TEMPLATE.index(
+        "</span></span>", TEMPLATE.index('<span id="morebox"')
+    )  # Reset ends the menu
+    assert all(f'id="{i}"' in menu for i in ("com", "mv", "ws", "dk"))
+    assert 'id="who"' not in menu and 'id="y0"' not in menu
+    found = _node(
+        _page_script([AWAY]),
+        "const out=[T_.ids.moretog.textContent];T_.set('ws','either');T_.set('dk',true);out.push(T_.ids.moretog.textContent);"
+        "T_.ids.moretog.fire('click');out.push(T_.ids.morebox.hidden);"
+        "T_.doc.keydown.forEach(f=>f({key:'Escape'}));out.push(T_.ids.morebox.hidden);console.log(JSON.stringify(out));",
+    )
+    assert found == ["More filters", "More filters (2)", False, True]
+
+
+def test_the_key_is_at_the_bottom_left() -> None:
+    assert 'L_.control({position:"bottomleft"})' in TEMPLATE
+
+
+def test_a_framing_clears_the_key_on_the_left_where_it_now_is() -> None:
+    # MC-003: the key moved to the bottom left; a framing keeps in from the left edge by
+    # its width and 16 pixels (it is tall and narrow), the credits from the bottom.
+    found = _node(
+        f"T_.ids.map.rect={_rect(0, 0, 1000, 600)};T_.credits.rect={_rect(700, 580, 1000, 600)};"
+        f'window.L.DomUtil.create=()=>Object.assign(T_.el("legend"),{{rect:{_rect(10, 200, 250, 590)}}});',
+        _page_script([AWAY]),
+        "console.log(JSON.stringify(clear()));",
+    )
+    assert found == {"tl": [266, 24], "br": [24, 36]}
+
+
+def test_escape_in_search_leaves_the_focus_in_search() -> None:
+    # MC-002: Escape closes More filters; the focus goes back to its button only when it
+    # was inside the menu.  (MC-004: the backing Show menu is hidden from screen readers.)
+    found = _node(
+        _page_script([AWAY]),
+        "const escAt=at=>{T_.ids.moretog.fire('click');T_.focused=at;T_.doc.keydown.forEach(f=>f({key:'Escape'}));"
+        "return [T_.ids.morebox.hidden,T_.focused===T_.ids.moretog];};"
+        "const q=Object.assign(T_.ids.q,{closest:()=>null}),w=Object.assign(T_.ids.ws,{closest:s=>s==='#more'?T_.ids.more:null});"
+        "console.log(JSON.stringify([escAt(q),escAt(w)]));",
+    )
+    assert found == [[True, False], [True, True]]
+    assert '<label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1">' in TEMPLATE
+
+
+def test_more_filters_is_placed_again_when_the_window_changes_size() -> None:
+    # MC-001, round 2: narrowed with the menu open, it is moved back inside the window.
+    found = _node(_page_script([AWAY]), "console.log(JSON.stringify((T_.win.resize||[]).length));")
+    assert found >= 1 and 'addEventListener("resize",placeMore)' in TEMPLATE
+
+
+def test_more_filters_is_placed_again_when_its_label_changes() -> None:
+    # MC-001, round 3: "More filters (1)" can move the button to another row of the bar,
+    # and the open menu with it, so the menu is placed again; an unchanged label does not.
+    found = _node(
+        _page_script([AWAY]),
+        "let n=0;placeMore=()=>{n++;};const out=[];T_.set('ws','either');out.push(n);"
+        "T_.set('dk',true);out.push(n);T_.set('y0',2019);out.push(n);console.log(JSON.stringify(out));",
+    )
+    assert found == [1, 2, 2]

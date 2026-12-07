@@ -147,7 +147,9 @@ def test_the_map_carries_the_corners_and_a_switch_only_when_given() -> None:
     assert movement.records_to(crashes) == "May 2026"
     assert movement.records_to(crashes.iloc[:0]) == ""
     assert '"r":1' in ranked and "</script> B" not in ranked  # script-safe
-    assert '<label id="rkw" hidden>' in ranked  # shown by the page's script when there are corners
+    assert (
+        '<span id="rkw" hidden>' in ranked
+    )  # the view switch (a span since the redesign), shown by the page's script when there are corners
     # Every map credits the project; the risk view links how the model works.
     for page in (plain, ranked):
         assert f'href="{links.REPO}"' in page and f'href="{links.MODEL_DOC}"' in page
