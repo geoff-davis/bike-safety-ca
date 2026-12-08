@@ -59,7 +59,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -674,9 +674,10 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     bar = _unusual_page()["bar"]
     (shown, count, printed, sized), again = bar["crashes"]
     assert shown and count.startswith("5 bike crashes match the filters")
-    # The printed line gives the filters and the date; the zoom and the background, which
-    # meant nothing on paper, are no longer on it.
-    assert "cyclists of all ages" in printed and "printed " in printed
+    # The printed line gives the count and the filters (redesign 17); the date is in the
+    # paper's foot. The zoom and the background, which meant nothing on paper, are not on it.
+    assert printed.startswith("5 bike crashes recorded by police · ")
+    assert "cyclists of all ages" in printed and "printed " not in printed
     assert "zoom" not in printed and "background" not in printed
     # Back on the recorded crashes they return, and the line counts crashes again.
     assert again == [shown, count, printed, sized]
@@ -692,9 +693,9 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     ):
         [(shown, count, printed, sized)] = bar[view]
         assert not shown and count == line + note and sized == [shown, count]
-        # A print of the view names no filter either: none had a part in it.
-        # (It gave the zoom and the background too, which meant nothing on paper.)
-        assert printed.startswith("printed ") and "cyclists" not in printed
+        # A print of the view names no filter either: none had a part in it, so the
+        # line is empty (redesign 17 moved the date to the foot).
+        assert printed == ""
 
 
 def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> None:
@@ -1717,9 +1718,9 @@ def test_the_page_has_one_link_colour_and_headings_of_readable_size() -> None:
     # Links in the page and on the map (Leaflet has a blue of its own), and the lists' buttons.
     assert "a,.leaflet-container a{color:var(--link)}" in styles
     assert "#panel button.go{color:var(--link);text-decoration:underline}" in styles
-    # On paper the "Streets in view" headings are the size they were, 11.5 pixels: the
-    # 12 are the screen's.
-    paper = "#panel table.st th{font-size:11.5px}"
+    # On paper the "Streets in view" headings are 12 pixels, 9 points: redesign 17 puts
+    # nothing on paper below 9 points (they were 11.5).
+    paper = "#panel table.st th{font-size:12px}"
     printed = f"body.printing {paper}@media print{{{paper}}}"
     assert printed in styles
     screen = styles.replace(printed, "")
@@ -3650,7 +3651,8 @@ def test_the_diagram_key_is_compact_with_the_glyphs_behind_a_button() -> None:
         'id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button>',
         '<div class="howto" id="howtobox" hidden>',
         ".legend.near .kb{max-width:330px;",
-        "#pkey .howto{display:block!important}#pkey .lk{display:none}",
+        # On paper (body.printing, so the side column can be measured before printing).
+        "body.printing #pkey .howto{display:block!important}body.printing #pkey .lk{display:none}",
     ):
         assert text in TEMPLATE, text
     howto = TEMPLATE.index('id="howtobox"')
@@ -4143,3 +4145,68 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # MPS-11: crossing the phone width with the key open runs the same sync.
     assert 'const mq=matchMedia("(max-width:480px)");if(mq.addEventListener)' in TEMPLATE
     assert 'mq.addEventListener("change",up);' in TEMPLATE
+
+
+def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
+    # Redesign section 17: Letter landscape with half-inch margins; the title with the
+    # site's name over a 2 px rule; one line of the count and the filters; the map at two
+    # thirds of the width beside the key and the five most repeated patterns; a foot with
+    # the warning, what the records miss, the sources, this view's address and the date.
+    # The lists follow from a new page.
+    assert "@page{size:letter landscape;margin:.5in}" in TEMPLATE
+    assert (
+        '<div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1>'
+        '<span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>'
+        in TEMPLATE
+    )
+    assert "border-bottom:2px solid #111" in TEMPLATE
+    assert (
+        '<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats">'
+        '</div></div><div id="pfoot"><p id="pwarn"></p><p>Data:' in TEMPLATE
+    )
+    assert "body.printing main{display:grid;grid-template-columns:6.5in 3.25in;" in TEMPLATE
+    assert "body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}" in (
+        TEMPLATE
+    )
+    assert "#panel{grid-column:1/-1;break-before:page;" in TEMPLATE
+    assert '$("psite").hidden=!byId("site-bar");' in TEMPLATE
+    assert "pats.slice(0,5)" in TEMPLATE and 'pats.length&&shown()==="crashes"?' in TEMPLATE
+    # The caveat leaves the key's copy for the foot.
+    assert '.replace(/<div[^>]*>Police reports miss[^<]*<\\/div>/,"");' in TEMPLATE
+    # Greyscale: on paper every severity dot has a dark outline.
+    assert 'color:lv===0?(inPrint?"#111":edge(worst(rs))):"#555"' in TEMPLATE
+    assert 'color:r.child?css("--child"):inPrint?"#111":edge(r.sv)' in TEMPLATE
+    # The screen's view fits on the smaller paper map: the same centre, zoomed out.
+    assert "Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height)))" in (
+        TEMPLATE
+    )
+    # MPR-01: the key is copied after the paper's zoom is set, so it explains that level.
+    i = TEMPLATE.index("function toPrint(")
+    body = TEMPLATE[i : TEMPLATE.index("function fromPrint(")]
+    assert body.index("place(saved[0],saved[1]+dz);}draw();") < body.index(
+        'legend();$("pkey").innerHTML=risk()?RISKKEY'
+    )
+    # MPR-02: a side column taller than the map gives up the diagrams' how-to, then the
+    # pattern table, so the foot stays on the first sheet.
+    assert 'if(h)h.remove();}if(tall())$("ppats").innerHTML="";}' in body
+    # The lists after the sheet give their first 10 rows each (Geoff, 2026-12-08: a big
+    # city's full lists would run to many pages), and say how many more the map has.
+    assert "const PRINTN=10," in TEMPLATE
+    for capped in (
+        "return inPrint?list.slice(0,PRINTN):",
+        "(inPrint?ps.slice(0,PRINTN):all?ps:",
+        "streets=busy.slice(0,inPrint?PRINTN:12);",
+        ".slice(0,inPrint?PRINTN:40);",
+        "list.slice(0,inPrint?PRINTN:all?list.length:CROWS)",
+        "cap=inPrint?PRINTN:400;",
+    ):
+        assert capped in TEMPLATE, capped
+    assert "body.printing #pside{display:block;width:3.25in;" in TEMPLATE
+    # MPR-03: the streets' omission note counts from the rows shown (10 on paper, 12 on screen).
+    assert "busy.length>streets.length?" in TEMPLATE
+    assert 'street${busy.length-streets.length===1?"":"s"}' in TEMPLATE
+    # MPR-02 (loop 2): the limit is the room left on the sheet, not the map's height:
+    # 7.5 in less the title, the foot and their margins, so content that fits is kept.
+    assert "return th>0&&fh>0?h>720-th-6-fh-8-4:h>mh;};" in TEMPLATE
+    assert "body.printing #pfoot{display:block;" in TEMPLATE
+    assert "body.printing #ptitle{width:10in}" in TEMPLATE
