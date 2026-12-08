@@ -353,3 +353,8 @@ main.page tbody tr > :first-child { font-weight: 600; }
   figure.years > svg { display: none; }
   figure.years ol.years-list { display: block; }
 }
+
+/* Short pages: the footer sits near the bottom of the window, not halfway up. A
+   minimum height leaves the bar, main and footer their usual widths (a flex column
+   would shrink them to their content). */
+body > main { min-height: calc(100vh - 14rem); }
