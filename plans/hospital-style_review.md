@@ -82,3 +82,13 @@ The staged writer embedded Public Sans in the native Chrome PDF, kept the synthe
   `<base href="file:///reports/a%20b/">`.
 - `make check`: exit 0, 1162 passed, coverage 93.80%.
 - Snapshot: `/tmp/bsc-review/hospital-style-r2/`; base commit `796884f`.
+
+## Review verdict, hospital-style-1 round 2
+
+**Accepted.** HS-01 is resolved.
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| HS-01 | P2 | No | `src/bike_safety_ca/hospital/pdf.py:160–170` | Resolved | Reran the staged writer with a synthetic Markdown report and a 16 × 16 PNG referenced by a relative path in a report directory with spaces. Chrome embedded the actual PNG. The PDF also retained a working internal section link, an external link, and the text from an inline SVG using a fragment reference. |
+
+The Chrome PDF embedded Public Sans and carried the custom source credit and page number on both pages. The retained HTML had one style block, no local URI,. The implementer reported `make check` passing.
