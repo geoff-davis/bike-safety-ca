@@ -51,8 +51,26 @@ files in it too).
 ## Review: Claude implements, Codex reviews
 
 The user authorizes direct review requests and replies through Herdr; no
-manual relay is needed. This covers message delivery only: a review verdict
-does not authorize a commit, push or merge, which still wait for the user.
+manual relay is needed.
+
+Once the user has asked for a change, an accepted review of it is the go-ahead
+to commit it, push it, open its pull request, merge it once CI passes (with
+`scripts/merge_when_green.py`, in the background), and then remove its local
+worktree and branch (the script deletes only the remote branch). A change exempt from review goes ahead on the same terms once its
+checks pass, without a verdict. Give the merge script the commit that was
+pushed, made from the accepted snapshot (or, for an exempt change, from the
+files that passed the checks), as `--head <SHA>`: it stops if the pull
+request's head becomes any other commit than that one or GitHub's exact clean
+update of it from main, so nothing pushed after the review is merged. Tell the
+user what was merged. Still ask first:
+
+- before publishing the site, or anything else that leaves the repository;
+- before changing repository settings, such as `main`'s branch protection;
+- when the staged files of a reviewed change differ from the snapshot the
+  reviewer accepted, other than the handoff file's own record;
+- for work the user asked only to look into, plan or show, and when the user
+  has said to wait;
+- before pushing to `main` directly or force-pushing a branch someone else uses.
 
 Live agent names, in the bike-safety-ca workspace: two reviewers (Codex),
 `bsc-reviewer` and `bsc-reviewer-2`, and any number of implementers (Claude),
@@ -146,8 +164,15 @@ rule the reviewer keeps: it does not open files outside the snapshot.
   then release it, also at expiry or if you abandon the request:
   `[ "$(cut -d' ' -f1 "$L")" = "<your name>" ] && rm "$L"`. Take it again
   for the next round.
+- A change to the crash map page (`src/bike_safety_ca/report/movement_map.html`
+  and what it draws) is looked at in a browser before round 1: at phone width
+  (390 px), in print preview, and opened from a shared link to a crash. The
+  handoff says what was seen. Those three cases produced most of the findings
+  that came back round after round in the long map loops.
 - Answer findings by changing the staged files and sending the next round
-  with a new snapshot.
+  with a new snapshot. Round 1 needs a passing `make check`. A later round
+  needs `make lint`, `make typecheck` and the test files that cover the change,
+  named in the handoff; the full `make check` runs again before the commit.
 
 ### When reviewing
 
@@ -169,7 +194,10 @@ rule the reviewer keeps: it does not open files outside the snapshot.
 
 Three rounds per loop and 60 minutes, both written in the handoff. No
 acknowledgement messages. A blocked approval dialog goes to the user. Stop and
-tell the user on acceptance, the third round, expiry or a stall.
+tell the user when the third round still requires changes, at expiry or at a
+stall. Such a loop is not restarted under a new loop ID without the user's
+word: tell the user what is still open. On acceptance in any round, go on as
+"Review" above allows.
 
 ## Data
 
