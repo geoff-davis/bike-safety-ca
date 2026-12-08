@@ -1,6 +1,6 @@
 """Retake the pictures in site/how-to.md from the demo city: real streets, made-up crashes.
 
-    uv run --locked python scripts/guide_screenshots.py
+    uv run --locked python scripts/guide_screenshots.py [--routes SITE]
 
 Needs Chrome or Chromium. It builds the demo city's tables, its ranking, its crash
 map and a one-city site in a temporary folder, and photographs them into
@@ -9,10 +9,16 @@ map says so in a band across its top, and the pictures of the city's page carry 
 same words. Run it again after the city page or the crash map changes, look at the
 pictures, check the corner and the figures the guide quotes from them (printed at
 the end), and commit them.
+
+The route maps are walkbike-routes' and have no demo here, so their two pictures are
+of a published route page (a decision in #72): with ``--routes``, the school page
+``ROUTE_PAGE`` of a site already built with the real config. Without it they are left
+as they are.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -94,6 +100,25 @@ BOX = (
 )
 
 
+# The route pictures: one school's page of a published route study, under a built site.
+ROUTE_PAGE = Path("berkeley") / "routes-berkeley-schools" / "berkeley-high.html"
+# The route page: a box round the layer the guide names, and, for the second picture,
+# that layer ticked so that the map and the panel show its places.
+ROUTE_LAYER = 'const c_=document.getElementById("showexposure");'
+ROUTE_BOX = ROUTE_LAYER + (
+    'c_.closest("label").style.cssText+=";outline:3px solid #c0392b;outline-offset:2px";'
+)
+# With the layer on, the map is shown clear of the layers box and the key, and the
+# panel beside it starts at its lists of places along streets and at crossings.
+ROUTE_ON = ROUTE_LAYER + (
+    "if(!c_.checked)c_.click();"
+    'document.querySelector(".lbox").style.display="none";'
+    'document.querySelectorAll("#map details").forEach(d=>{d.open=false;});'
+    'const p_=document.getElementById("panel"),l_=document.getElementById("lists");'
+    "p_.scrollTop+=l_.getBoundingClientRect().top-p_.getBoundingClientRect().top;"
+)
+
+
 def run(module: str, *args: object) -> None:
     """One of the package's commands, as the command line runs it."""
     subprocess.run(
@@ -158,7 +183,21 @@ def example(table: Path, crash_map: str) -> tuple[pd.Series, str, int]:
     return best
 
 
+def route_pictures(built: Path) -> None:
+    """The route map pictures, from ``ROUTE_PAGE`` under the built site ``built``."""
+    page = built / ROUTE_PAGE
+    if not page.is_file():
+        raise SystemExit(f"no route page at {page}: build the site with the real config first")
+    shot(page, "route-layers", (WIDE, 800), "", ROUTE_BOX)
+    shot(page, "route-danger", (WIDE, 800), "", ROUTE_ON)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--routes", type=Path, help="a site built with the real config")
+    routes = parser.parse_args().routes
+    if routes:
+        route_pictures(routes)
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         tables, out = work / "data" / "processed", work / "out"
