@@ -3903,7 +3903,8 @@ def test_a_diagram_is_faded_by_where_it_is_drawn() -> None:
         "T_.view(17,{s:34.0595,w:-118.051,n:34.0615,e:-118.049});"
         "console.log(JSON.stringify(T_.crashes().map(x=>x.o.opacity)));",
     )
-    assert found == [0.5]
+    # 0.75, not 0.5 (Geoff, 2026-12-08): at half strength the thin arrows washed out.
+    assert found == [0.75]
 
 
 @pytest.mark.parametrize(
@@ -4210,3 +4211,26 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     assert "return th>0&&fh>0?h>720-th-6-fh-8-4:h>mh;};" in TEMPLATE
     assert "body.printing #pfoot{display:block;" in TEMPLATE
     assert "body.printing #ptitle{width:10in}" in TEMPLATE
+
+
+def test_a_crash_beyond_the_city_line_says_so_in_its_pop_up() -> None:
+    # Its fade is easy to miss, so a crash drawn beyond the line says where it is. It is
+    # not called uncounted: the area's margin includes it in the map's counts. CITY is
+    # HTML-escaped when the page is filled (MB-01), so it is not escaped again here.
+    assert (
+        'const out=outside(r)?`<div class="meta"><b>Outside the ${CITY} city line</b>, '
+        'within ${MARGIN} m of it.</div>`:"";' in TEMPLATE
+    )
+    assert '<h3>${esc(r.st||"Location not named")}</h3>${out}' in TEMPLATE
+
+
+def test_the_outside_note_escapes_the_city_name_once() -> None:
+    # MB-01: a city name with "&" reaches the pop-up as "&amp;", shown as "&", not as
+    # "&amp;amp;", which shows a literal "&amp;".
+    script = _margin_page([_crash(34.07, -118.05)])
+    filled = f'CITY="{html.escape(CONFIG.city)}"'
+    assert script.count(filled) == 1
+    script = script.replace(filled, 'CITY="Example &amp; Junction"')
+    found = _node(script, "console.log(JSON.stringify(popup(DATA[0])));")
+    assert "Outside the Example &amp; Junction city line" in found
+    assert "&amp;amp;" not in found
