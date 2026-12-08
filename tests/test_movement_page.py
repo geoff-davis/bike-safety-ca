@@ -3628,3 +3628,11 @@ def test_openstreetmap_tiles_are_lighter_and_carry_their_own_street_names() -> N
     assert ".leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}" in TEMPLATE
     assert "fillOpacity:map.hasLayer(osm)?.55:.4" in TEMPLATE
     assert "labs.clearLayers();if(!map.hasLayer(builtin))return;" in TEMPLATE
+
+
+def test_the_two_years_wrap_as_one() -> None:
+    # "Years 2014" and "to 2025" were split across the toolbar's rows at 1100 px.
+    assert (
+        '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
+        '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
+    )
