@@ -68,7 +68,7 @@ main{flex:1;display:flex;min-height:0}
 #panel button.rb{border:0;border-radius:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}#panel button.go{color:var(--link);text-decoration:underline}
 #panel:focus{outline:none}
 .sevdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:baseline}
-#ptitle,#pkey{display:none}
+#ptitle,#pkey,#pside,#pfoot{display:none}
 .leaflet-control-layers{font-size:12px}
 .leaflet-control-layers-toggle,.leaflet-retina .leaflet-control-layers-toggle{background-size:26px 26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23444' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E")}
 .leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}
@@ -138,35 +138,42 @@ main{flex:1;display:flex;min-height:0}
   .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link{padding:0 7px;font-size:14px}}
 body.printing #credits{display:none}
-body.printing main{display:block}
-body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
+body.printing main{display:grid;grid-template-columns:6.5in 3.25in;gap:0 .25in;align-items:start}
+body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}
 body.printing .leaflet-control-attribution{display:none}
+body.printing #ptitle{display:block;margin:0 0 6px}body.printing #ptitle .ph{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding-bottom:3px}
+body.printing #ptitle h1{font-size:20pt;margin:0}body.printing #psite{font-size:12pt;font-weight:700}body.printing #pfilters{margin-top:5px;font-size:12pt}
+body.printing #pfoot{display:block;grid-column:1/-1;border-top:1px solid #111;margin-top:8px;padding-top:4px;font-size:9.5pt;line-height:1.3}body.printing #pfoot p{margin:0 0 2px}
+body.printing #ptitle{width:10in}
+body.printing #pside{display:block;width:3.25in;font-size:9.5pt;line-height:1.25}body.printing #pside div{color:#222!important}
+body.printing #pside h2{font-size:11.5pt;margin:0 0 4px}body.printing #ppats table{border-collapse:collapse;width:100%;margin-top:4px}
+body.printing #ppats td{border-bottom:1px solid #999;padding:2px 0;vertical-align:top}body.printing #ppats td.n{font-weight:700;text-align:right;padding-right:6px;width:1.6em}
+body.printing #pkey{display:block;margin-bottom:10px}body.printing #pkey .sevdot{box-shadow:0 0 0 1px #111}
+body.printing #pkey b{display:block;margin-top:3px;break-after:avoid}body.printing #pkey svg{vertical-align:middle;margin-right:3px}
+body.printing #pkey .howto{display:block!important}body.printing #pkey .lk{display:none}body.printing #pkey .row{display:flex;flex-wrap:wrap;gap:0 8px}
+body.printing #pkey .sw{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}
 span[data-tip]{border-bottom:1px dotted var(--muted);cursor:help}
 #tip{position:fixed;z-index:2000;max-width:20rem;background:var(--fg);color:var(--bg);padding:.4rem .6rem;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
 @media print{
-  #tip{display:none!important}[data-tip]{border:0}
-  @page{size:landscape;margin:.35in}
+  #tip{display:none!important}[data-tip]{border:0}span[data-tip]{border:0}
+  @page{size:letter landscape;margin:.5in}
   html,body{height:auto;display:block;background:#fff}
   header,#credits,.leaflet-control-layers,.leaflet-control-zoom{display:none!important}
-  #ptitle{display:block;margin:0 0 6px;font-size:12px}#ptitle h1{font-size:15px;margin:0 0 2px}
+  body{font-size:12pt;color:#111}.note{color:#222}
   .warn{padding:4px 8px}
-  main{display:block}
-  #map{width:10.2in;height:5.5in;flex:none}
-  #panel{width:auto;max-height:none;overflow:visible;border:0;padding:8px 0 0;font-size:11px}
+  #map{width:6.5in;height:4.85in;flex:none}
+  .leaflet-control-scale-line{font-size:9pt}
+  #panel{grid-column:1/-1;break-before:page;width:auto;max-height:none;overflow:visible;border:0;padding:0;font-size:10pt}
   #panel tr{break-inside:avoid}
   .leaflet-popup-pane,.leaflet-control-container .legend{display:none!important}
-  #pkey{display:block;columns:4;column-gap:14px;font-size:10px;line-height:1.3;margin-top:5px}
   #panel h2{break-after:avoid}
-  #pkey b{display:block;margin-top:3px;break-after:avoid}#pkey svg{vertical-align:middle;margin-right:3px}
-  #pkey .howto{display:block!important}#pkey .lk{display:none}#pkey .row{display:flex;flex-wrap:wrap;gap:0 8px}
-  #pkey .sw{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}
 }
 body.printing .screen,body.printing .hl{display:none}@media print{.screen,.hl{display:none}}
-body.printing #panel table.st th{font-size:11.5px}@media print{#panel table.st th{font-size:11.5px}}
+body.printing #panel table.st th{font-size:12px}@media print{#panel table.st th{font-size:12px}}
 body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#panel button.go{color:inherit;text-decoration:none}}
 </style></head><body>
 /*WARN*/
-<div id="ptitle"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
+<div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
 <span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
@@ -189,7 +196,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span id="count" role="status"></span>
 <span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><div id="map"></div><div id="pkey"></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
+<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p><p id="pwhere"></p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
@@ -761,10 +768,12 @@ const renumber=()=>{const at=shown()+map.getZoom();if(at===numbersAt)return;numb
 const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};
 // The corner tables show their first TOP rows, and a button for the rest (on paper, all of them); opened, the focus goes to
 // the first new row (see panel). A figure: one decimal place, "under 0.1" below 0.05, a dash where there is none.
+// On paper each list gives its first PRINTN rows and says how many more the map has: in a big city a full list runs to pages.
+const PRINTN=10,onMap=n=>`<div class="note">and ${n} more, on the map.</div>`;
 const TOP=5,figure=x=>x===null||x===undefined?"–":x<.05?"under 0.1":x.toFixed(1);
-const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk:":"un:")+list[TOP].c;return inPrint||open.has(id)?list:list.slice(0,TOP);};
+const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk:":"un:")+list[TOP].c;return inPrint?list.slice(0,PRINTN):open.has(id)?list:list.slice(0,TOP);};
 // Capped (the unusual corners past UCAP have no number on the map, so none in the list), the button offers the top n, not all.
-const showAll=(id,n,capped)=>n>TOP&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
+const showAll=(id,n,capped)=>inPrint?(n>PRINTN?onMap(n-PRINTN):""):n>TOP?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
 const unusualTable=()=>`<h2>${tip(`Corners with unusually many crashes: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Both for ${esc(UNUSUAL.y)}. The badge's colour is the circle's: dark purple, very unlikely to be chance alone; light purple, unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
 const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the corners that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Expected",TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Both for ${esc(CIRCLES.y||"the years used")}.${CIRCLES.u&&CIRCLES.u!==`over the years used`?` The circles and the pop-ups give the expected crashes ${esc(CIRCLES.u)}.`:""} Click a corner for what the model saw there.</div>`;
 const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.getElementById(id);
@@ -948,7 +957,7 @@ function draw(){
   if(lv<2){
     const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=hi&&!rs.some(r=>r.pk===hi);if(!near.has(rs[0].si))continue;
-      mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?edge(worst(rs)):"#555",weight:lv===0?1.2:1.4,
+      mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?(inPrint?"#111":edge(worst(rs))):"#555",weight:lv===0?1.2:1.4,
         fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:beyond([s.lat,s.lon])?.45:.85):0,opacity:dim?.3:1,dashArray:lv===0&&beyond([s.lat,s.lon])?"3 2":null}),s,()=>sitePopup(s,rs));
       // Zoomed out, an intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
       // /*CHILD*/ was in one of them, as a child's own dot is outlined. Closer in, each crash has its dot again.
@@ -956,7 +965,7 @@ function draw(){
       if(lv===1&&rs.length>1)L_.marker([s.lat,s.lon],{interactive:false,keyboard:false,icon:L_.divIcon({className:"ct",iconSize:[24,12],iconAnchor:[12,radius(rs.length)+13],html:String(rs.length)})}).addTo(layer);}
     for(const r of rows){if(lv===0&&r.si!==null&&SITE[r.si])continue;
       // A child's dot is a little larger with an outline in its own colour, so the injury colour still shows inside.
-      mark(L_.circleMarker([r.lat,r.lon],{renderer:dots,radius:4.5+(r.child?1:0),color:r.child?css("--child"):edge(r.sv),weight:r.child?2:1,
+      mark(L_.circleMarker([r.lat,r.lon],{renderer:dots,radius:4.5+(r.child?1:0),color:r.child?css("--child"):inPrint?"#111":edge(r.sv),weight:r.child?2:1,
         fillColor:sevc(r.sv),fillOpacity:faded(r)?.15:outside(r)?.5:.95,opacity:faded(r)?.2:outside(r)?.7:1,dashArray:outside(r)?"3 2":null}),r,()=>popup(r));}
   }else{
     for(const s of Object.values(bySite(rows)).map(rs=>SITE[rs[0].si]))
@@ -1003,15 +1012,17 @@ const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("w
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
-  const pats=counted(rows.filter(r=>!solo(r)),r=>r.pk).filter(([,n])=>n>1),alone=counted(rows.filter(solo),r=>r.pk),na=alone.reduce((t,[,n])=>t+n,0);
+  const pats=counted(rows.filter(r=>!solo(r)),r=>r.pk).filter(([,n])=>n>1);
+  if(inPrint)$("ppats").innerHTML=pats.length&&shown()==="crashes"?`<h2>Most repeated patterns</h2><table>${pats.slice(0,5).map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k.charAt(0).toUpperCase()+k.slice(1))}</td></tr>`).join("")}</table>`:"";
+  const alone=counted(rows.filter(solo),r=>r.pk),na=alone.reduce((t,[,n])=>t+n,0);
   // Patterns are relative; within one intersection, also say which approaches they came from.
   const ways=k=>{if(ns!==1)return "";const by=counted(rows.filter(r=>r.pk===k&&r.pd),r=>r.pd);return by.length>1||(by.length===1&&by[0][1]<rows.filter(r=>r.pk===k).length)?" ("+by.map(([d,c])=>`${d} ${c}`).join(", ")+")":by.length===1?` (all ${by[0][0]})`:"";};
   // A pattern is a button with its count and a bar as long as its share of the list's largest count.
   const patRow=(k,n,label,most)=>`<li class="pat${k===hi?" on":""}" data-k="${esc(k)}"><button type="button" class="rb" data-f="k:${esc(k)}" aria-pressed="${k===hi}"><span class="pn">${n}</span><span>${esc(label+ways(k))}</span><span class="bar" style="width:${+(100*n/most).toFixed(1)}%" aria-hidden="true"></span></button></li>`;
   // The first PATS of a list, and a button for the rest (and back); on paper, the whole list.
   const patList=(ps,label,id)=>{const all=inPrint||open.has(id),most=ps.length?ps[0][1]:1,more=ps.length-PATS;if(more>0)firstHidden[id]="k:"+ps[PATS][0];
-    return `<ul class="pats">${(all?ps:ps.slice(0,PATS)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
-      (more>0&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:"");};
+    return `<ul class="pats">${(inPrint?ps.slice(0,PRINTN):all?ps:ps.slice(0,PATS)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
+      (more>0&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:inPrint&&ps.length>PRINTN?onMap(ps.length-PRINTN):"");};
   // The header counts every crash that matches the filters; this counts those in the window.
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
@@ -1035,22 +1046,22 @@ function panel(lv,rows,all=rows,more=0){
   if((pats.length||na)&&!hi)h+=`<div class="note">Click a pattern to pick out its crashes.</div>`;
   const pat=piece(at);at=h.length;
   // Corridors: streets with several crashes in view, and what their crashes have in common.
-  const busy=counted(rows.flatMap(r=>(r.cs||[]).map(c=>({c}))),x=>x.c).filter(([,n])=>n>=3),streets=busy.slice(0,12);
+  const busy=counted(rows.flatMap(r=>(r.cs||[]).map(c=>({c}))),x=>x.c).filter(([,n])=>n>=3),streets=busy.slice(0,inPrint?PRINTN:12);
   if(streets.length){
     h+=`<h2>Streets in view</h2><div class="note">Streets with 3 or more crashes in view. A crash at an intersection counts for both streets. Under each street: its most common pattern and cause, where one repeats.</div><table class="st"><tr><th class="n">Crashes</th><th>Street</th><th class="n">/*CHILD*/</th><th class="n">${tip("Fatal or serious",TIPS.serious)}</th><th class="n">${tip("Wrong-side riding",TIPS.wrong)}</th><th class="n">${tip("Cited, party unclear",TIPS.wrong)}</th></tr>${streets.map(([c,n])=>{const t=street(rows.filter(r=>(r.cs||[]).includes(c)));
-      return `<tr class="top"><td class="n">${n}</td><td>${esc(c)}</td><td class="n">${t.child}</td><td class="n">${t.serious}</td><td class="n">${t.wrong}</td><td class="n">${t.unclear}</td></tr><tr class="sub"><td></td><td colspan="5">${esc(t.common||"nothing repeats")}</td></tr>`;}).join("")}</table>${busy.length>12?`<div class="note">and ${busy.length-12} more street${busy.length===13?"":"s"} with 3 or more crashes.</div>`:""}<div class="note">Wrong-side riding: coded for the cyclist, or suggested by the movements. Cited, party unclear: the cause is wrong side of road, but no cyclist is recorded as at fault. A crash is in one column at most.</div>`;}
+      return `<tr class="top"><td class="n">${n}</td><td>${esc(c)}</td><td class="n">${t.child}</td><td class="n">${t.serious}</td><td class="n">${t.wrong}</td><td class="n">${t.unclear}</td></tr><tr class="sub"><td></td><td colspan="5">${esc(t.common||"nothing repeats")}</td></tr>`;}).join("")}</table>${busy.length>streets.length?`<div class="note">and ${busy.length-streets.length} more street${busy.length-streets.length===1?"":"s"} with 3 or more crashes.</div>`:""}<div class="note">Wrong-side riding: coded for the cyclist, or suggested by the movements. Cited, party unclear: the cause is wrong side of road, but no cyclist is recorded as at fault. A crash is in one column at most.</div>`;}
   const sts=piece(at);
   if(lv<2)h+=chk+pat+sts;
-  if(lv===0){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,40);listed=Object.fromEntries(top);
+  if(lv===0){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,inPrint?PRINTN:40);listed=Object.fromEntries(top);
     h+=`<h2>Intersections, most crashes first</h2><table><tr><th class="n">Crashes</th><th>Intersection</th><th>Worst</th><th class="n">Dark</th></tr>${top.map(([i,rs])=>`<tr data-si="${i}"><td class="n">${rs.length}</td><td><button type="button" class="rb go" data-f="si:${i}">${esc(SITE[i].n||"unnamed")}</button></td><td><span class="sevdot" style="background:${sevc(worst(rs))}"></span>${esc(SEV[worst(rs)]||"not recorded")}</td><td class="n">${rs.filter(dark).length}</td></tr>`).join("")}</table>${ns>top.length?`<div class="note">and ${ns-top.length} more${inPrint?" intersections, none with more crashes than the last one listed.":"; zoom in to list them."}</div>`:""}`;}
   else if(lv===2){const list=rows.slice().sort((a,b)=>when(b)-when(a)),all=inPrint||open.has("morecr"),more=list.length-CROWS;
     if(more>0)firstHidden.morecr="cr:"+IDX.get(list[CROWS]);
-    h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note">Choose a crash to pick out its diagram on the map.</div><ul class="crows">${list.slice(0,inPrint?50:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
+    h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note">Choose a crash to pick out its diagram on the map.</div><ul class="crows">${list.slice(0,inPrint?PRINTN:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
       return `<li class="crow" data-cr="${i}"><button type="button" class="rb go" data-f="cr:${i}"><span class="l1"><span class="sevdot" style="background:${sevc(r.sv)}"></span><b>${esc(r.ym)}, ${hour(r)}</b> · ${esc(r.sv&&SEV[r.sv]?up(SEV[r.sv]):"Injury not stated")}${dark(r)?" · after dark":""}</span><span class="l2">${esc(up(String(r.pk||r.coll||"")))}</span></button></li>`;}).join("")}</ul>`+
       (more>0&&!inPrint?`<button type="button" class="lk" id="morecr" data-f="morecr" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:"")+
-      (inPrint&&list.length>50?`<div class="note">and ${list.length-50} more crashes in view, not listed.</div>`:""):`<div class="note">No crash in view.</div>`);
+      (inPrint&&list.length>PRINTN?onMap(list.length-PRINTN):""):`<div class="note">No crash in view.</div>`);
     h+=sec("secpat","Repeated patterns"+(pats.length?` (${pats.length})`:""),pat)+sec("secst",`Streets in view (${busy.length})`,sts)+sec("secchk","Diagram check",chk);}
-  else{const list=rows.slice().sort((a,b)=>String(a.si!==null&&SITE[a.si]?SITE[a.si].n:"~"+a.st).localeCompare(String(b.si!==null&&SITE[b.si]?SITE[b.si].n:"~"+b.st))||b.y-a.y),cap=inPrint?50:400; // on paper, the first 50: a full list runs to pages
+  else{const list=rows.slice().sort((a,b)=>String(a.si!==null&&SITE[a.si]?SITE[a.si].n:"~"+a.st).localeCompare(String(b.si!==null&&SITE[b.si]?SITE[b.si].n:"~"+b.st))||b.y-a.y),cap=inPrint?PRINTN:400; // on paper, the first PRINTN
     h+=`<h2>Crashes in view</h2><table><tr><th>When</th><th>Where</th><th>${tip("Severity, light",TIPS.light)}</th><th>${tip("Pattern",TIPS.pattern)}</th></tr>${list.slice(0,cap).map(r=>`<tr data-cr="${IDX.get(r)}"><td>${esc(r.ym)}, ${hour(r)}</td><td><button type="button" class="rb go" data-f="cr:${IDX.get(r)}">${esc(r.si!==null&&SITE[r.si]?SITE[r.si].n:(r.st||"not named"))}</button></td><td><span class="sevdot" style="background:${sevc(r.sv)}"></span>${r.sv?tip(esc(SEV[r.sv]),SEVTIP[r.sv]):"not stated"}${r.lt?", "+esc(LIGHT[r.lt]):""}</td><td>${esc(r.pk||r.coll)}</td></tr>`).join("")}</table>${list.length>cap?`<div class="note">and ${list.length-cap} more${inPrint?" crashes in view, not listed.":"; zoom in to list them."}</div>`:""}`;}
   // Years that no crash can match: the reason, in place of "0 of the 0 crashes" over empty tables.
   const bad=yearFault().says;if(bad)h=`<h2>No crashes to show</h2><div>${esc(bad)} "Reset filters", under More filters, puts every filter back.</div>`;
@@ -1070,18 +1081,39 @@ function panel(lv,rows,all=rows,more=0){
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
 }
 map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
-function filters(){const when=`printed ${new Date().toLocaleDateString()}`;
-  if(shown()!=="crashes")return when; // the model's corners: no filter had a part in them
-  const t=[`${$("y0").value}–${$("y1").value}`,$("who").selectedOptions[0].text==="all ages"?"cyclists of all ages":"cyclists "+$("who").selectedOptions[0].text,$("area").selectedOptions[0].text];
+function filters(){if(shown()!=="crashes")return ""; // the model's corners: no filter had a part in them
+  const n=DATA.filter(r=>keep(r)).length;
+  const t=[`${n} bike crash${n===1?"":"es"} recorded by police`,`${$("y0").value}–${$("y1").value}`,$("who").selectedOptions[0].text==="all ages"?"cyclists of all ages":"cyclists "+$("who").selectedOptions[0].text,$("area").selectedOptions[0].text];
   if($("com").checked)t.push("school commute hours only");if($("dk").checked)t.push("after dark only");
   if($("mv").value)t.push("other party: "+$("mv").selectedOptions[0].text);if($("ws").value)t.push("wrong side: "+$("ws").selectedOptions[0].text);
   if(hi)t.push("pattern: "+hi);
-  return [...t,when].join(" · ");}
-function toPrint(){if(saved)return;const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
-  saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,""); // the copy without the key's ids
+  return t.join(" · ");}
+// The paper's foot: the reporting warning and what the records miss, the sources (in the markup), the address of this
+// view and the date. On the site the page's name is the site's, beside the title.
+const onPaper=()=>{const f=filters(),i=f.indexOf(" recorded");$("pfilters").innerHTML=i>0?`<b>${esc(f.slice(0,i))}</b>${esc(f.slice(i))}`:"";
+  $("psite").hidden=!byId("site-bar");$("ppats").innerHTML="";
+  $("pwarn").innerHTML=REPORTING.map(w=>`<b>${esc(w.slice(0,w.indexOf(". ")+1||w.length))}</b> `).join("")+esc(MISSEDTEXT);
+  const u=/^https?:/.test(location.protocol||"")?location.host+location.pathname+location.search+location.hash:"";
+  $("pwhere").textContent=(u?`This view: ${u} · `:"")+`printed ${new Date().toLocaleDateString()}`;};
+// The paper map is smaller than most screens': the view keeps its centre and zooms out by as much as it takes for what the
+// screen showed to fit on paper (never in).
+const mapBox=()=>{const r=byId("map").getBoundingClientRect?byId("map").getBoundingClientRect():null;return r&&r.width>0&&r.height>0?r:null;};
+function toPrint(){if(saved)return;const was=mapBox();const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
+  saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];onPaper();
   $("ptitleh").textContent=titled();
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
-  if(refit())fitRanked();else if(refitOdd())fitOdd();else place(saved[0],saved[1]);draw();}
+  if(refit())fitRanked();else if(refitOdd())fitOdd();else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
+  // The key is copied once the paper has its own zoom (MPR-01): crossing a level there changes what the key explains.
+  // The copy is without the key's ids, and without the caveat, which goes to the foot.
+  legend();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
+  // The print is one sheet, its foot included (MPR-02): a side column taller than the map gives up the diagrams' how-to,
+  // then the pattern table.
+  const tall=()=>{const s=byId("pside"),m=byId("map");if(!s||!m||!s.getBoundingClientRect||!m.getBoundingClientRect)return false;const h=s.getBoundingClientRect().height,mh=m.getBoundingClientRect().height;if(!(mh>0))return false;
+    // The room on the sheet: Letter landscape's 7.5 in less the title (and its 6 px margin), the foot (and its 8 px
+    // margin) and 4 px to spare. The side column may run past the map's foot while the foot still fits.
+    const t=byId("ptitle"),f=byId("pfoot"),th=t&&t.getBoundingClientRect?t.getBoundingClientRect().height:0,fh=f&&f.getBoundingClientRect?f.getBoundingClientRect().height:0;
+    return th>0&&fh>0?h>720-th-6-fh-8-4:h>mh;};
+  if(tall()){const h=$("pkey").querySelector&&$("pkey").querySelector(".howto");if(h)h.remove();}if(tall())$("ppats").innerHTML="";}
 function fromPrint(){if(!saved)return;const [c,z,[x,y,list],row,of]=saved;inPrint=false;document.body.classList.remove("printing");map.invalidateSize({animate:false});place(c,z);saved=null;want=row;draw();
   const m=of&&layer.getLayers().find(m=>m.of===of),el=m&&m.getElement&&m.getElement();if(el)el.focus({preventScroll:true});
   byId("panel").scrollTop=list;scrollTo(x,y);}
@@ -1089,7 +1121,7 @@ $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print()
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
 const lg=L_.control({position:"bottomleft"});let legendLevel=-1;
 // What the recorded crashes leave out, said in the key itself: a link to the map skips the city page that says it.
-const MISSED="<div style='margin-bottom:4px;color:#5d646c'>Police reports miss most falls and many crashes with no car involved: a street with no dots is not shown to be safe.</div>";
+const MISSEDTEXT="Police reports miss most falls and many crashes with no car involved: a street with no dots is not shown to be safe.",MISSED=`<div style='margin-bottom:4px;color:#5d646c'>${MISSEDTEXT}</div>`;
 // The key's city line entry.
 const cityKey=lv=>{if(!cityRings.length)return "";const sw=`<svg width="26" height="22" viewBox="-13 -11 26 22"><path d="M-11,0 L11,0" stroke="${css("--cityline")}" stroke-width="1.5"/></svg>`;
   if(!LINE_IS_CITY)return `<div>${sw}Edge of the area this map covers</div>`;
