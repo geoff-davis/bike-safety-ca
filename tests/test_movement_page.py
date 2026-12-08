@@ -4039,3 +4039,17 @@ def test_on_a_phone_the_key_is_a_button_that_opens_a_sheet() -> None:
     assert ".leaflet-bottom.keyup{z-index:1050}" in sheet
     assert style.rindex("@media screen and (max-width:480px){", 0, style.index(sheet)) > 0
     assert ".legend .kx{display:none}" in style
+
+
+def test_on_a_phone_under_the_sites_bar_the_maps_title_is_for_screen_readers_only() -> None:
+    # Redesign section 14: on the site, a phone's 52 px bar names the map and the city,
+    # so below 480 px the map's own heading leaves the screen. It is hidden visually,
+    # not with display:none, so the page keeps its h1 for screen readers. A map
+    # without the bar (opened on its own) keeps its heading in view.
+    phone = TEMPLATE[TEMPLATE.index("@media screen and (max-width:480px){") :]
+    rule = (
+        "#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;"
+        "clip:rect(0 0 0 0);white-space:nowrap}"
+    )
+    assert rule in phone and phone.index(rule) < phone.index("}}")
+    assert TEMPLATE.count("#site-bar") == 1
