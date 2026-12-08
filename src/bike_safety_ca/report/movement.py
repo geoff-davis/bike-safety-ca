@@ -869,6 +869,12 @@ def build(
     beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
     area with no city limit, which the key then names as such.
     """
+    # The records' last month is read from every crash in the area, before the view keeps
+    # the city and its margin, as the city's page counts it (the area's summary): not the
+    # city's last crash, which can be months before the records end, and not one outside
+    # the area kept only for its corner inside (``at_edge``), which no summary counts.
+    edge = crashes["at_edge"].fillna(False).astype(bool) if "at_edge" in crashes else None
+    ends = records_to(crashes if edge is None else crashes[~edge])
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
@@ -897,7 +903,7 @@ def build(
         circles=circles,
         view_label=view_label,
         margin_m=margin_m,
-        records_to=records_to(crashes),
+        records_to=ends,
         warnings=warnings,
         city_line=rings(line if line is not None else area, streets.crs),
         line_is_city=line_is_city,
