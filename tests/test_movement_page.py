@@ -720,9 +720,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # framed on the city's own crashes now, no closer than the city view (zoom 14): it is
     # the one framing made, where a framing on these corners would stop at 16 (see below).
     assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == [14]
-    assert seen["opened"]["menu"] == (
-        '<option value="unusual">corners with unusually many crashes</option>'
-    )
+    assert seen["opened"]["menu"] == ('<option value="unusual">stand-out corners</option>')
     assert seen["opened"]["shown"]
     # Chosen, it is the one layer on the map, with a circle for each corner: the bigger
     # for the more extra crashes, the darker for the surer.
@@ -744,7 +742,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
         " Also rank 1 among the risky intersections. See this corner's crashes"
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
-    assert "Corners with unusually many crashes: 2" in seen["panel"]
+    assert "More crashes than similar corners: 2" in seen["panel"]
     assert (
         "more bike crashes on record in 2019–2024 than is typical for a corner like it"
         in seen["panel"]
@@ -787,7 +785,7 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     note = " · the crash filters do not apply to this view"
     for view, line in (
         ("risk", "the model's top 1 corner listed"),
-        ("unusual", "2 corners with unusually many crashes"),
+        ("unusual", "2 stand-out corners"),
     ):
         [(shown, count, printed, sized)] = bar[view]
         assert not shown and count == line + note and sized == [shown, count]
@@ -1800,7 +1798,7 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
     titles = [
         "Bike crashes, Los Altos",
         "Risky intersections: the model's top corners, Los Altos",
-        "Corners with unusually many bike crashes, Los Altos",
+        "More crashes than similar corners, Los Altos",
     ]
     assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
     assert found[4] == titles[1]  # the printed heading says the same
@@ -3116,7 +3114,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "unusual",
             "elm and pine",
             [34.07, -118.03, 16],
-            "Elm Avenue / Pine Lane Not one of the corners with unusually many crashes.",
+            "Elm Avenue / Pine Lane Not one of the stand-out corners.",
         ),
     ],
 )
@@ -3923,7 +3921,7 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     for full, short in (
         ("Recorded crashes", "Crashes"),
         ("Risky intersections", "Risky"),
-        ("Unusual corners", "Unusual"),
+        ("Stand-out corners", "Stand-out"),
     ):
         assert f'<span class="lg">{full}</span><span class="sh">{short}</span></button>' in TEMPLATE
     assert "#seg .sh{display:none}" in TEMPLATE
@@ -4362,3 +4360,58 @@ def test_the_map_is_positioned_whatever_layout_it_started_in() -> None:
     # and scale were placed against the page: a pale box over the sheet's title, dots above
     # the map's frame and the scale under the foot.
     assert "#map{flex:1;min-height:300px;background:var(--ground);position:relative}" in TEMPLATE
+
+
+def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> None:
+    # Redesign section 14: the lowered sheet shows the headline count, then the data warning
+    # in one line. The count's block is drawn first on a phone (it follows the warning in
+    # the markup, which a desktop keeps); its heading is hidden from sight while lowered.
+    assert 'let h=`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
+    assert "body:not(.printing) #panel .ivb{order:-1}" in TEMPLATE
+    assert "body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;" in TEMPLATE
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;"
+        "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" in TEMPLATE
+    )
+    # MPK-02: while lowered, the count is one line and its breakdown (with the margin's
+    # "Show them") waits for the raised sheet, so "Read more" stays in the peek at 320 px.
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}"
+        in TEMPLATE
+    )
+    # MPK-01: "Read more" in the lowered sheet also raises it, so the warning is in sight.
+    # Lowering the sheet, or entering the phone layout lowered, closes the warning again, so
+    # the peek never says "Show less".
+    assert (
+        'shut=()=>{if(mq.matches&&!document.body.classList.contains("sheet-up")&&open.has("warnmore")){open.delete("warnmore");draw();}}'
+        in TEMPLATE
+    )
+    assert 'if(!up&&phone()&&open.has("warnmore")){open.delete("warnmore");draw();}}' in TEMPLATE
+    assert (
+        'const raise=phone()&&!document.body.classList.contains("sheet-up")&&'
+        '!open.has("warnmore");f();if(raise)lay(true);' in TEMPLATE
+    )
+
+
+def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
+    # Between 481 and 800 px the three view buttons wrapped, and at 680 to 760 px the search
+    # box squeezed them into a column: up to 800 px they keep their width on one row, and up
+    # to 640 px they take the phone's short labels.
+    assert (
+        "@media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}"
+        "#rkw .seg button{white-space:nowrap}}" in TEMPLATE
+    )
+    assert (
+        "@media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}"
+        in (TEMPLATE)
+    )
+
+
+def test_the_stand_out_corners_are_named_as_geoff_chose() -> None:
+    # #132: the full name in headings, the key and the printed title; "Stand-out corners"
+    # where space is tight; the model's anchor stays (the docs keep the old id alive).
+    assert "return `<b>More crashes than similar corners</b>`+" in TEMPLATE
+    assert '<span class="lg">Stand-out corners</span><span class="sh">Stand-out</span>' in TEMPLATE
+    assert 'unusual:"More crashes than similar corners, "' in TEMPLATE
+    assert "/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" in TEMPLATE

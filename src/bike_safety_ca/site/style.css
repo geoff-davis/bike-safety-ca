@@ -160,8 +160,6 @@ section.study div.lists li .sub { display: block; font-size: 14px; }
 section.study details.sources { margin: 0; padding: .6rem 1.5rem; border-top: 1px solid var(--line);
   font-size: 14px; color: var(--muted); }
 section.study details.sources summary { font-weight: 400; }
-div.nostudy { border: 1px solid var(--line); border-radius: 6px; padding: .25rem 1.25rem;
-  margin: 2rem 0; max-width: 52em; }
 /* The hospital figures, which lead away from the city's page. */
 section.callout { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem;
   background: var(--soft); border-radius: 6px; padding: 1.75rem; margin: 2.5rem 0; }

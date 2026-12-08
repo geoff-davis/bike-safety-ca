@@ -6,9 +6,10 @@
 
 `uv sync --locked`, then `make hooks` once per clone (commit and push hooks).
 Work on a branch and merge through a pull request: the hooks refuse commits to
-`main`, and `main` on GitHub requires the CI checks `quality`, `test (3.12)`
-and `test (3.14)`. Those are matched by job name, so renaming a CI job or
-changing the Python matrix needs a branch-protection update too.
+`main`, and `main` on GitHub requires the CI checks `quality` and
+`test (3.15)`. Those are matched by job name, so renaming a CI job or
+changing the Python matrix needs a branch-protection update too. The project
+runs on Python 3.15 alone, pinned in `.python-version`.
 
 | Task | Command |
 | --- | --- |
@@ -24,6 +25,17 @@ pre-push hook skips the tests when the files it would test are the same
 (`scripts/tested_tree.py`). The hook tests the staged files and untracked ones
 (pre-commit sets unstaged edits aside), so committing what `make check` passed
 skips them, and any other change runs them. CI runs every test regardless.
+
+Use `scripts/gh` in place of `gh`: it runs as the `geoff-davis` account,
+whichever account gh has active. Once the user has said to merge a pull request,
+run `uv run --locked python scripts/merge_when_green.py <PR> --head <SHA>` from
+the main checkout, in the background, in place of a polling loop, with the
+commit you pushed as `<SHA>`. It merges only the head commit CI passed, stops
+if the head becomes any commit but that one or GitHub's own update of it from
+main, stops on a failed check or a conflict, and deletes the remote branch once
+GitHub reads the pull request as merged. It never touches the local side: then
+remove your worktree and branch yourself (`git worktree remove` deletes ignored
+files in it too).
 
 ## Before every commit
 

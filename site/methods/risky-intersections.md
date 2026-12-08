@@ -9,7 +9,7 @@ So the model asks a different question of each corner: how many bike crashes wou
 Two lists come out of this, and they answer different questions:
 
 - **Risky intersections:** the corners where the most bike crashes are expected. These are mostly busy corners.
-- **Corners with unusually many crashes:** the corners with more on record than a corner like them would usually have, busy or not.
+- **More crashes than similar corners** (on the crash map, **Stand-out corners**): the corners with more on record than a corner like them would usually have, busy or not.
 
 ![The Risky intersections part of a city's page, with both lists of corners](../images/how-to/two-lists.png)
 
@@ -101,7 +101,7 @@ These used the **rank score**: the chance that an intersection with a later bike
 
 The gain is mostly below the very top of the list. In five cities past bike crashes alone match or beat the model's top 25, though over all 27 cities the model's top 25 corners held 1,923 later crashes against 1,685.
 
-## Corners with unusually many crashes
+## More crashes than similar corners
 
 The ranking puts first the corners where the most bike crashes are expected, and those are mostly busy corners. A second list on each city's page answers a different question: which corners have more bike crashes on record than a corner like them would usually have?
 
@@ -109,7 +109,7 @@ Take two made-up corners with 5 bike crashes each. The first is on busy streets,
 
 **How a corner gets on the list.** The background (step 2 of the method) is worked out before the corner's own bike crashes are used. From the background and the corner's count, the model gives the chance that the corner's own rate is above its background. A corner is listed when that chance is at least 90% and it has two or more bike crashes on record. The listed corners are in order of the extra crashes the model expects there: its estimate less the background. So the chance decides whether a corner is listed, and the extra crashes decide its place.
 
-**Where to see them.** The city's page lists the first five, each with the kind of collision that two or more of its crashes on the crash map share, if any. The crash map shows all of them: choose **corners with unusually many crashes** under **Show**. A bigger circle is a corner with more extra crashes, and a darker one a corner where the excess is surer.
+**Where to see them.** The city's page lists the first five, each with the kind of collision that two or more of its crashes on the crash map share, if any. The crash map shows all of them: choose **Stand-out corners**. A bigger circle is a corner with more extra crashes, and a darker one a corner where the excess is surer.
 
 **What the page shows.** For each corner, the bike crashes on record beside the background, both for the years of the ranking: "5 bike crashes recorded in 2014–2025, where about 0.2 is typical for a corner like it over those years." A corner with a chance of 95% or more is described as "very unlikely to be chance alone", and the others as "unlikely to be chance alone".
 
@@ -127,7 +127,7 @@ Take two made-up corners with 5 bike crashes each. The first is on busy streets,
 - **One crash is not enough.** Quiet corners with a single crash often have a high chance, but they went on to record well under half of what the model estimated. That is why the list asks for two.
 - **The very highest estimates run high.** Taking every corner, those the model put at more than four times their background together went on to record about half of what it estimated for them, though still about three times their background. The listed corners as a whole match the model's estimates.
 
-Two parts of the test were not passed. To judge the listed corners city by city, the plan counted only cities whose listed corners' background gave at least two later crashes. Only 4 cities qualified, and the plan asked for 5. All 4 were above their background, but under the plan's rules a part that cannot be judged counts as not passed, so the persistence test did not formally pass. We read it as passed on the other two bars; that reading was decided after the result was seen. And the serious-crash bar was not passed, as above. The full account, with every figure and the plan, is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-corners-with-unusually-many-crashes).
+Two parts of the test were not passed. To judge the listed corners city by city, the plan counted only cities whose listed corners' background gave at least two later crashes. Only 4 cities qualified, and the plan asked for 5. All 4 were above their background, but under the plan's rules a part that cannot be judged counts as not passed, so the persistence test did not formally pass. We read it as passed on the other two bars; that reading was decided after the result was seen. And the serious-crash bar was not passed, as above. The full account, with every figure and the plan, is in [section 5.6 of the technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-more-crashes-than-similar-corners).
 
 **An earlier test.** Before that, in 23 of the development cities and the three windows above, the listed corners went on to record 2.8 times what their backgrounds would give (1,167 against 418), and close to the model's estimate (1,118). That test was not written down in advance, and those cities' later years had already been used to test the ranking.
 
