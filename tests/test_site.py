@@ -325,7 +325,17 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # The crash map gets the bar at the top of its page, off printouts, the map kept.
     crash = (out / "exampleton" / "crash-map.html").read_text()
     assert crash.startswith('<html><body><div id="site-bar"><style>#site-bar{')
-    assert crash.endswith("</nav></div>map</body></html>")
+    assert crash.endswith("</nav></details></div>map</body></html>")
+    # On a phone the bar is the map's header: back to the city, the map's title with the
+    # city below it, and the site's links behind a menu button (spec v2, section 14).
+    assert (
+        '<div class="map-head"><a class="back" href="index.html" aria-label="Back to Exampleton">'
+        in crash
+    )
+    assert "<p>Crash map<span>Exampleton</span></p></div>" in crash
+    assert crash.count('<span class="visually-hidden">Menu</span></summary>') == 1
+    assert "@media (max-width:480px){#site-bar{height:52px;box-sizing:border-box;" in crash
+    assert "#site-bar .map-head,#site-bar .menu{display:none}" in crash
     assert (
         f'<a href="../index.html">{_home("../")}</a> › <a href="index.html">Exampleton</a>'
         " › <b>Crash map</b>" in crash
@@ -817,6 +827,9 @@ def test_a_study_links_each_destination_s_own_map(tmp_path: Path) -> None:
         f'<a href="../../index.html">{_home("../../")}</a> › <a href="../index.html">Exampleton</a> › '
         '<a href="map.html">Routes to all schools</a> › <b>Elm Elementary</b>'
     ) in elm
+    # A school's map goes back to the map of all the routes on a phone; the city is below.
+    assert '<a class="back" href="map.html" aria-label="Back to Routes to all schools">' in elm
+    assert "<p>Elm Elementary<span>Exampleton</span></p>" in elm
     assert (folder / "oak.html").read_text() == "<html><body>oak</body></html>"
     city = (out / "exampleton" / "index.html").read_text()
     # The map of all the routes is the study's button; each school's map is folded away.
