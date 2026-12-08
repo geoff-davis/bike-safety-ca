@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -342,3 +344,20 @@ def test_the_printed_local_cleanup_keeps_newer_commits(
     out = capsys.readouterr().out
     assert "git update-ref -d refs/heads/task aaaaaaa1" in out
     assert "branch -D" not in out
+
+
+def test_the_printed_local_cleanup_quotes_the_branch(
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # GH-009
+    name = "x;touch-y$(id)`z`'q'&w"  # git allows it (git check-ref-format --branch)
+    assert go(Fake([dict(view("CLEAN", state="MERGED"), headRefName=name)])) == 0
+    out = capsys.readouterr().out
+    command = re.search(r"then (git update-ref .*?), which", out)
+    assert command is not None
+    assert shlex.split(command.group(1)) == [
+        "git",
+        "update-ref",
+        "-d",
+        f"refs/heads/{name}",
+        "aaaaaaa1",
+    ]

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import subprocess
 import sys
 import time
@@ -116,9 +117,11 @@ def remove_branch(view: dict, sh: Runner) -> bool:
         else:
             print(f"could not delete the remote branch {branch}")
             return False
+    # Quoted for pasting into a shell: git allows ; $ ` ' & and more in branch names.
+    ref = shlex.quote(f"refs/heads/{branch}")
     print(
         f"the local side is yours to tidy: git worktree remove <its path> (it also deletes"
-        f" ignored files), then git update-ref -d refs/heads/{branch} {head}, which deletes"
+        f" ignored files), then git update-ref -d {ref} {head}, which deletes"
         " the branch only while it is still at the merged commit"
     )
     return True
