@@ -321,6 +321,28 @@ def test_streets_meeting_end_to_end_are_drawn_as_one_line() -> None:
     assert len(lines["L"]) == 2 and not any(lines[key] for key in "MTSP")
 
 
+def test_the_records_last_month_counts_the_crashes_beyond_the_view(
+    crashes: gpd.GeoDataFrame, tmp_path: Path
+) -> None:
+    # The map said "records to October" where the city's page, reading the area's
+    # download, said November: the map now reads its month before keeping to the view.
+    view = box(*_at(-200, -60), *_at(200, 60))  # holds crash a, not crash b at (0, 150)
+    inside = crashes.geometry.within(view)
+    dated = crashes.assign(
+        date=pd.to_datetime(
+            pd.Series("2026-10-04", index=crashes.index).where(inside, "2026-11-20")
+        )
+    )
+    kept = movement.build(dated, PARTIES, STREETS, CONFIG, tmp_path / "b.html", view=view)
+    assert "records to November 2026" in kept.read_text()
+    assert "records to October 2026" not in kept.read_text()
+    # MR-01: a crash outside the area, kept only for its corner inside (at_edge), is not
+    # in the area's summary, so its later month is not the records' end either.
+    edged = dated.assign(at_edge=~inside)
+    page = movement.build(edged, PARTIES, STREETS, CONFIG, tmp_path / "c.html", view=view)
+    assert "records to October 2026" in page.read_text()
+
+
 def test_a_view_keeps_the_map_to_the_streets_and_crashes_inside_it(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
