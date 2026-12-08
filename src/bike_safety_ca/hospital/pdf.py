@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from html import escape
 from pathlib import Path
 
 import markdown as md
@@ -20,46 +21,64 @@ import markdown as md
 CREDIT = "Source: California Department of Public Health, EpiCenter – California Injury Data Online"
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
 
+# The site's look (``site/style.css``): its type, Public Sans, then the device's own
+# interface font, and its colours: ink, muted text, rules, the green accent and its
+# pale ground.
+FONT = '"Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+INK, MUTED, LINE, ACCENT, SOFT = "#14202b", "#55636e", "#d0d7d4", "#17643a", "#eef3ee"
+# The font file the site serves, which the printed copy loads from here.
+FONT_FILE = Path(__file__).resolve().parent.parent / "site" / "fonts" / "public-sans-latin.woff2"
+
 STYLE = (
     """
 @page {
   size: Letter; margin: 15mm 19mm 16mm;
-  @bottom-left { content: "%s"; font: 7.5pt "Helvetica Neue", Arial, sans-serif; color: #566772; }
+  @bottom-left { content: "%(credit)s"; font: 7.5pt %(font)s; color: %(muted)s; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages);
-                  font: 7.5pt "Helvetica Neue", Arial, sans-serif; color: #566772; }
+                  font: 7.5pt %(font)s; color: %(muted)s; }
 }
-body { font: 10pt/1.4 "Helvetica Neue", Arial, sans-serif; color: #16222a; margin: 0; }
-h1 { font-size: 20pt; line-height: 1.2; margin: 0 0 8pt; padding-top: 8pt;
-     border-top: 3pt solid #0a6657; }
-h2 { font-size: 13pt; margin: 14pt 0 4pt; break-after: avoid; }
+body { font: 10pt/1.45 %(font)s; color: %(ink)s; margin: 0; }
+h1 { font-size: 21pt; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8pt; padding-top: 8pt;
+     border-top: 3pt solid %(accent)s; }
+h2 { font-size: 13.5pt; line-height: 1.2; letter-spacing: -0.01em; margin: 14pt 0 4pt;
+     break-after: avoid; }
 h3 { font-size: 10.5pt; margin: 8pt 0 3pt; break-after: avoid; }
 p, ul, ol { margin: 0 0 6pt; }
 ul, ol { padding-left: 16pt; break-inside: avoid; } li { margin-bottom: 3pt; break-inside: avoid; }
 p { orphans: 3; widows: 3; }
-.box { background: #eef4f2; border-left: 3pt solid #0a6657; border-radius: 3pt;
+a { color: %(accent)s; }
+.box { background: %(soft)s; border: 0.75pt solid %(line)s; border-radius: 4pt;
        padding: 9pt 14pt 3pt; margin: 10pt 0 10pt; break-inside: avoid; }
 .box h2 { margin-top: 0; font-size: 11.5pt; }
 table { border-collapse: collapse; width: 100%%; font-size: 9pt; margin: 4pt 0 10pt;
         font-variant-numeric: tabular-nums; break-inside: avoid; }
-th, td { border-bottom: 0.5pt solid #c3ced4; padding: 2pt 6pt; text-align: right; }
-th { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #566772;
-     border-bottom: 1pt solid #16222a; vertical-align: bottom; }
+th, td { border-bottom: 0.5pt solid %(line)s; padding: 2pt 6pt; text-align: right; }
+th { font-size: 8.5pt; font-weight: 600; color: %(muted)s;
+     border-bottom: 1pt solid %(ink)s; vertical-align: bottom; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; font-weight: 600;
                                  white-space: nowrap; }
 figure { margin: 4pt 0 6pt; break-inside: avoid; }
 .keep { break-inside: avoid; }
 table + p { break-before: avoid; }
 figure svg { display: block; width: 74%%; height: auto; }
-figcaption { margin-top: 4pt; }
-blockquote { margin: 6pt 0 10pt; padding: 7pt 12pt; background: #f3f5f6;
-             border-left: 3pt solid #c3ced4; break-inside: avoid; }
+figcaption { margin-top: 4pt; color: %(muted)s; }
+blockquote { margin: 6pt 0 10pt; padding: 7pt 12pt; background: %(soft)s;
+             border-left: 3pt solid %(line)s; break-inside: avoid; }
 blockquote p { margin: 0 0 3pt; }
-em { color: #566772; font-style: normal; font-size: 9pt; }
-.appendix { border-top: 1pt solid #16222a; margin-top: 26pt; }
+em { color: %(muted)s; font-style: normal; font-size: 9pt; }
+.appendix { border-top: 1pt solid %(ink)s; margin-top: 26pt; }
 .appendix + h2 { margin-top: 12pt; }
 code { font-size: 9pt; }
 """  # noqa: UP031 - the CSS is full of braces, which str.format would need doubled
-    % CREDIT
+    % {
+        "credit": CREDIT,
+        "font": FONT,
+        "ink": INK,
+        "muted": MUTED,
+        "line": LINE,
+        "accent": ACCENT,
+        "soft": SOFT,
+    }
 )
 
 # What stays on one page where it fits: a chart or table with the headings over it, a chart
@@ -132,9 +151,32 @@ def write(name: str, text: str, charts: dict[str, str], out: Path, credit: str =
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"{name}.pdf"
     source = out / f"{name}.html"
-    source.write_text(page(text, charts, credit))
-    print_url(source.resolve().as_uri(), target)
+    kept = page(text, charts, credit)
+    source.write_text(kept)
+    # The printed copy loads the site's font from this checkout; the kept page does not
+    # name a local file, since the site shows it and gives it the font itself. The copy
+    # is printed from elsewhere, so a base keeps ``out`` as where anything the page
+    # names by a relative address (a picture beside it) is found, as for the kept page.
+    with tempfile.TemporaryDirectory() as tmp:
+        printed = Path(tmp) / f"{name}.html"
+        printed.write_text(kept.replace("<style>", _print_head(out), 1))
+        print_url(printed.as_uri(), target)
     return target
+
+
+def _print_head(out: Path) -> str:
+    """What the printed copy adds before the page's style: ``out`` as the base for
+    relative addresses, and the site's font from its file here."""
+    return f'<base href="{escape(out.resolve().as_uri(), quote=True)}/">' + _font_face()
+
+
+def _font_face() -> str:
+    """The site's font, from its file here, for a page Chrome prints."""
+    return (
+        '<style>@font-face { font-family: "Public Sans"; font-style: normal; '
+        f'font-weight: 400 700; src: url("{FONT_FILE.as_uri()}") format("woff2"); }}</style>'
+        "<style>"
+    )
 
 
 def print_url(url: str, target: Path, wait_ms: int = 0) -> Path:

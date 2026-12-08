@@ -13,10 +13,11 @@ from collections.abc import Callable
 
 import pandas as pd
 
-INK, MUTED, GRID, SURFACE = "#16222a", "#566772", "#d5dde2", "#ffffff"
+INK, MUTED, GRID, SURFACE = "#14202b", "#55636e", "#d0d7d4", "#ffffff"
 FIRST, SECOND = "#2a78b5", "#c46b1d"
 WIDTH = 640
-FONT = 'font-family="Helvetica Neue, Arial, sans-serif"'
+# The site's type, Public Sans, where the page has it (the site's pages and the PDFs).
+FONT = 'font-family="Public Sans, system-ui, Helvetica Neue, Arial, sans-serif"'
 
 
 def _text(x: float, y: float, words: str, anchor: str = "middle", strong: bool = False) -> str:
