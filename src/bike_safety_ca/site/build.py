@@ -1087,13 +1087,17 @@ def city_page(
     dates = (f"Crash data {period}{upto} · " if period else "") + f"built {e(site.built)}"
     # The lead and the on-page links name only what this city's page has.
     lead = f"Where cyclists are hurt in {e(city.name)}"
+    # The trips it names are those the city's own studies cover (#195).
+    trips = " and ".join(
+        {"schools": "to school", "stations": "to stations"}.get(k, "around town")
+        for k in _study_kinds(studies)
+    )
     if top and studies:
-        lead += ", which corners the crash model flags, and how people walk and bike to"
-        lead += " school and around town"
+        lead += f", which corners the crash model flags, and how people walk and bike {trips}"
     elif top:
         lead += " and which corners the crash model flags"
     elif studies:
-        lead += ", and how people walk and bike to school and around town"
+        lead += f", and how people walk and bike {trips}"
     cards = []
     if look.years:
         cards.append(
@@ -1221,10 +1225,11 @@ def city_page(
         )
 
     if studies:
-        nouns = {_noun(study) for study in studies}
-        to = [w for n, w in (("schools", "a school"), ("stations", "a station")) if n in nouns]
-        if nouns - {"schools", "stations"}:
-            to.append("places around town")
+        kinds = _study_kinds(studies)
+        to = [
+            {"schools": "a school", "stations": "a station"}.get(k, "places around town")
+            for k in kinds
+        ]
         draft = (
             " A study marked draft is not final: its maps show potential trips, not counts of"
             " people, and its lists may change."
@@ -1246,7 +1251,7 @@ def city_page(
                     "Guide: looking at routes to a school",
                     "../",
                 )
-                if "schools" in nouns
+                if "schools" in kinds
                 else "",
                 f'<a href="../{MAPS_GUIDE}">How to use the route maps</a>'
                 if route_guide(site)
@@ -2698,6 +2703,14 @@ def _noun(study: dict[str, Any]) -> str:
     kinds = {d.get("kind") for d in study.get("destinations", [])}
     only = kinds.pop() if len(kinds) == 1 else None
     return PLURALS.get(str(only), "destinations")
+
+
+def _study_kinds(studies: Sequence[dict[str, Any]]) -> list[str]:
+    """The kinds of trip a city's studies cover, in a fixed order: "schools",
+    "stations", then "other" for any study of another or of mixed kinds."""
+    nouns = {_noun(study) for study in studies}
+    kinds = [n for n in ("schools", "stations") if n in nouns]
+    return kinds + (["other"] if nouns - {"schools", "stations"} else [])
 
 
 def _route_links(study: dict[str, Any], slug: str) -> str:
