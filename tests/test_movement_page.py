@@ -4152,8 +4152,8 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     # Redesign section 17: Letter landscape with half-inch margins; the title with the
     # site's name over a 2 px rule; one line of the count and the filters; the map at two
     # thirds of the width beside the key and the five most repeated patterns; a foot with
-    # the warning, what the records miss, the sources, this view's address and the date.
-    # The lists follow from a new page.
+    # the warning, what the records miss, a short credit, this view's address and the date.
+    # The full sources, then the lists, follow from a new page.
     assert "@page{size:letter landscape;margin:.5in}" in TEMPLATE
     assert (
         '<div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1>'
@@ -4163,13 +4163,18 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     assert "border-bottom:2px solid #111" in TEMPLATE
     assert (
         '<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats">'
-        '</div></div><div id="pfoot"><p id="pwarn"></p><p>Data:' in TEMPLATE
+        '</div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p>'
+        in TEMPLATE
     )
+    # Geoff (2026-12-08): the full sources, long, start page 2, ahead of the lists; the
+    # sheet's foot keeps a short credit, so a lone sheet still names the records.
+    assert '<p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets' in TEMPLATE
+    assert "#pcred{break-before:page}" in TEMPLATE
     assert "body.printing main{display:grid;grid-template-columns:6.5in 3.25in;" in TEMPLATE
     assert "body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}" in (
         TEMPLATE
     )
-    assert "#panel{grid-column:1/-1;break-before:page;" in TEMPLATE
+    assert "#panel{grid-column:1/-1;width:auto;" in TEMPLATE
     assert '$("psite").hidden=!byId("site-bar");' in TEMPLATE
     assert "pats.slice(0,5)" in TEMPLATE and 'pats.length&&shown()==="crashes"?' in TEMPLATE
     # The caveat leaves the key's copy for the foot.
@@ -4234,3 +4239,17 @@ def test_the_outside_note_escapes_the_city_name_once() -> None:
     found = _node(script, "console.log(JSON.stringify(popup(DATA[0])));")
     assert "Outside the Example &amp; Junction city line" in found
     assert "&amp;amp;" not in found
+
+
+def test_the_printed_short_credit_follows_the_records() -> None:
+    # PC-01: the sheet's short credit names TIMS and CCRS for real records, and says the
+    # demo city's crashes are made up, as its full credit on page 2 does.
+    def foot(config: settings.Config) -> str:
+        page = movement.page([], {key: [] for key in "MTLSP"}, [], config, (34.05, -118.05))
+        return page[page.index('<div id="pfoot">') : page.index('<div id="pcred">')]
+
+    real = foot(CONFIG)
+    assert "Crash records: TIMS and CCRS. All sources are on page 2." in real
+    made_up = foot(replace(CONFIG, synthetic=True))
+    assert "Crashes: made up, not real records. All sources are on page 2." in made_up
+    assert "TIMS" not in made_up and "CCRS" not in made_up

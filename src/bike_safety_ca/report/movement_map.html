@@ -68,7 +68,7 @@ main{flex:1;display:flex;min-height:0}
 #panel button.rb{border:0;border-radius:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}#panel button.go{color:var(--link);text-decoration:underline}
 #panel:focus{outline:none}
 .sevdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:baseline}
-#ptitle,#pkey,#pside,#pfoot{display:none}
+#ptitle,#pkey,#pside,#pfoot,#pcred{display:none}
 .leaflet-control-layers{font-size:12px}
 .leaflet-control-layers-toggle,.leaflet-retina .leaflet-control-layers-toggle{background-size:26px 26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23444' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 12 10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E")}
 .leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}
@@ -143,6 +143,7 @@ body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}
 body.printing .leaflet-control-attribution{display:none}
 body.printing #ptitle{display:block;margin:0 0 6px}body.printing #ptitle .ph{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding-bottom:3px}
 body.printing #ptitle h1{font-size:20pt;margin:0}body.printing #psite{font-size:12pt;font-weight:700}body.printing #pfilters{margin-top:5px;font-size:12pt}
+body.printing #pcred{display:block;grid-column:1/-1;font-size:9.5pt;line-height:1.3;margin:0 0 8px}body.printing #pcred p{margin:0}
 body.printing #pfoot{display:block;grid-column:1/-1;border-top:1px solid #111;margin-top:8px;padding-top:4px;font-size:9.5pt;line-height:1.3}body.printing #pfoot p{margin:0 0 2px}
 body.printing #ptitle{width:10in}
 body.printing #pside{display:block;width:3.25in;font-size:9.5pt;line-height:1.25}body.printing #pside div{color:#222!important}
@@ -163,7 +164,8 @@ span[data-tip]{border-bottom:1px dotted var(--muted);cursor:help}
   .warn{padding:4px 8px}
   #map{width:6.5in;height:4.85in;flex:none}
   .leaflet-control-scale-line{font-size:9pt}
-  #panel{grid-column:1/-1;break-before:page;width:auto;max-height:none;overflow:visible;border:0;padding:0;font-size:10pt}
+  #pcred{break-before:page}
+  #panel{grid-column:1/-1;width:auto;max-height:none;overflow:visible;border:0;padding:0;font-size:10pt}
   #panel tr{break-inside:avoid}
   .leaflet-popup-pane,.leaflet-control-container .legend{display:none!important}
   #panel h2{break-after:avoid}
@@ -196,7 +198,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span id="count" role="status"></span>
 <span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p><p id="pwhere"></p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
+<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
