@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import types
 from collections.abc import Callable
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -235,14 +236,15 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "not yet studied" not in plain.lower() and "nostudy" not in plain
     assert "Walking and cycling routes" not in plain and "route map" not in plain.lower()
     assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
-    assert "walk and bike to school and around town.</p>" in city
+    # Exampleton's one study names no kind of destination, so its lead, like its routes
+    # section, says around town and not to school (#195).
+    assert "walk and bike around town.</p>" in city and "bike to school" not in city
     assert "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
     assert (
-        '<a href="plainville-unusual-corners.pdf">Corners with unusually many crashes map</a>'
-        ' <span class="sub">PDF, '
+        '<a href="plainville-unusual-corners.pdf">Stand-out corners map</a> <span class="sub">PDF, '
     ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
@@ -1291,7 +1293,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # A ranking with no background has no such list, and no card for it. Its years are
     # not recorded, so its estimates are over the years used, not per 10 years (RC-001).
     first = (out / "exampleton" / "index.html").read_text()
-    assert "unusually many" not in first
+    assert "similar corners" not in first and "stand-out" not in first.lower()
     assert "by bike crashes expected over the years used." in first
 
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -1306,7 +1308,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     city = (out / "exampleton" / "index.html").read_text()
     assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
     assert "by bike crashes expected per 10 years." in city
-    assert ">Corners with unusually many crashes</h3>" in city
+    assert ">More crashes than similar corners</h3>" in city
     assert "more bike crashes on record, 2019–2020, than is typical for a corner like them" in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
@@ -1400,7 +1402,10 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     city = (out / "exampleton" / "index.html").read_text()
     assert "No corner in the city stands out this way." in city
     # A list with no corner in it is a figure all the same: zero (RC-002).
-    assert "<b>0</b><span>corners with unusually many bike crashes</span>" in city
+    assert (
+        "<b>0</b><span>stand-out corners, with more bike crashes than corners like them</span>"
+        in city
+    )
     # So is a column of young cyclists that counts none; with no such column, no card.
     summary = tmp_path / "out" / "exampleton" / "summary" / "exampleton_crashes_by_year.csv"
     counts = pd.read_csv(summary)
@@ -2098,9 +2103,12 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     from bike_safety_ca import links
 
     page = tmp_path / "crash-map.html"
+    new, old = "#56-more-crashes-than-similar-corners", "#56-corners-with-unusually-many-crashes"
     page.write_text(
         f'<a href="{links.MODEL_DOC}">How the model works</a>'
-        f'<a href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes">How these corners</a>'
+        f'<a href="{links.MODEL_DOC}{new}">How these corners</a>'
+        # A map made before the section was renamed (#132) links to its old heading.
+        f'<a href="{links.MODEL_DOC}{old}">How these corners</a>'
     )
     before = page.read_text()
     methods = (Path(__file__).parents[1] / "site/methods/risky-intersections.md").read_text()
@@ -2108,23 +2116,43 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     text = page.read_text()
     assert links.MODEL_DOC not in text
     assert 'href="../methods/risky-intersections.html"' in text
-    assert 'href="../methods/risky-intersections.html#corners-with-unusually-many-crashes"' in text
+    there = 'href="../methods/risky-intersections.html#more-crashes-than-similar-corners"'
+    assert text.count(there) == 2
+    # Links to the section's old id, on the site and in the write-up, still find it.
+    from html.parser import HTMLParser
+
+    class Ids(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.found: list[tuple[str, str]] = []
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            self.found += [(tag, v or "") for k, v in attrs if k == "id"]
+
+    ids = Ids()
+    ids.feed(site._render(methods))
+    held = [tag for tag, id_ in ids.found if id_ == "corners-with-unusually-many-crashes"]
+    assert held == ["span"] and ("h2", "more-crashes-than-similar-corners") in ids.found
+    # Raw HTML in a page's Markdown is still shown as text, not made an element.
+    assert "&lt;a id=" in site._render('<a id="x"></a>\n\n## More crashes than similar corners\n')
+    write_up = (Path(__file__).parents[1] / "docs/forecasting_model.md").read_text()
+    assert '<a id="56-corners-with-unusually-many-crashes"></a>' in write_up
     # A methods page without the section: that link keeps going to the write-up's,
     # rather than to a place on the page that is not there.
     for source in (
         "# Ranking\n\n## The idea\n",
         # A bare "##" before the words is an empty heading, not this section.
-        "# Ranking\n\n##\nCorners with unusually many crashes\n",
+        "# Ranking\n\n##\nMore crashes than similar corners\n",
     ):
         page.write_text(before)
         site.local_model_links(page, "../", source)
         text = page.read_text()
         assert 'href="../methods/risky-intersections.html"' in text
-        assert f'href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes"' in text
+        assert f'href="{links.MODEL_DOC}{new}"' in text and f'href="{links.MODEL_DOC}{old}"' in text
     # The heading written another way, with the same id once published, is found.
     for source in (
-        "# Ranking\n\nCorners with unusually many crashes\n-----\n",
-        "# Ranking\n\n## Corners with *unusually* many crashes\n",
+        "# Ranking\n\nMore crashes than similar corners\n-----\n",
+        "# Ranking\n\n## More crashes than *similar* corners\n",
     ):
         page.write_text(before)
         site.local_model_links(page, "../", source)
@@ -2164,7 +2192,7 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     undated.to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert ">Corners with unusually many crashes</h3>" in city
+    assert ">More crashes than similar corners</h3>" in city
     assert "not the risky intersections' figure" not in city
     # The hospital figures follow the crash counts, and say so.
     assert "not to be added to the police counts above." in city
@@ -2566,3 +2594,47 @@ def test_a_phone_gets_a_menu_and_labelled_corners() -> None:
     # Any other table is left alone.
     other = "<table><tr><td>1</td></tr></table>"
     assert site._labelled(other) == other
+
+
+def test_phone_counts_and_corner_rows_fit_the_column() -> None:
+    """On phones a four-digit count keeps its gap and lines its label up with the
+    others (#192), and a stacked corner row wraps its figures (#193)."""
+    css = (resources.files("bike_safety_ca.site") / "style.css").read_text()
+    phone = css[css.index("@media (max-width: 480px)") :]
+    assert ".cards .card b { font-size: 22px; flex: none; min-width: 5ch; }" in phone
+    assert "table.corners tbody td.n { white-space: normal; }" in phone
+
+
+@pytest.mark.parametrize(
+    ("kinds", "trips"),
+    [
+        (["station", "station"], "to stations"),
+        (["downtown"], "around town"),
+        (["station", "library"], "around town"),
+    ],
+)
+def test_a_city_s_lead_names_the_trips_its_studies_cover(
+    tmp_path: Path, kinds: list[str], trips: str
+) -> None:
+    # Every city with a study once read "to school and around town", whatever it
+    # studied: a city with only a rail-station study among them (#195).
+    places = [{"id": f"d{i}", "name": f"Place {i}", "kind": k} for i, k in enumerate(kinds)]
+    config = _outputs(tmp_path, {**ROUTES, "destinations": places})
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    lead = (
+        "Where cyclists are hurt in Exampleton, which corners the crash model flags,"
+        f" and how people walk and bike {trips}."
+    )
+    assert f">{lead}</p>" in city
+    assert f'<meta name="description" content="{lead}">' in city
+
+
+def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
+    def study(kind: str) -> dict[str, Any]:
+        return {**ROUTES, "destinations": [{"id": "d", "kind": kind}]}
+
+    kinds = site._study_kinds([study("downtown"), study("station"), study("school")])
+    assert kinds == ["schools", "stations", "other"]
+    assert site._study_kinds([study("school"), study("school")]) == ["schools"]

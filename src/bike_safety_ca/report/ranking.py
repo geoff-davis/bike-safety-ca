@@ -45,7 +45,10 @@ TESTED = (
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
 # "very likely" more crashes than chance would give; the others "likely".
 VERY_LIKELY = crash_history.VERY_LIKELY
-UNUSUAL = "Corners with unusually many crashes"
+# The unusual corners' name where readers see it, and its short form where space is tight
+# (#132); "expected" belongs to the risky intersections alone.
+UNUSUAL = "More crashes than similar corners"
+UNUSUAL_SHORT = "Stand-out corners"
 UNUSUAL_HINT = (
     "Corners with more bike crashes on record than is typical for a corner like them, "
     "judged from their car crashes and from the bike crashes along their streets."
