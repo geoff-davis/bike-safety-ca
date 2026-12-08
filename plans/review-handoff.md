@@ -19,7 +19,7 @@ Updated in place each round.
 
 - Loop ID and round: `<task>-1`, round 1 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer<-N>` (Claude), pane `<id>`, worktree `<path>`
-- Reviewer: `bsc-reviewer` (Codex), pane `<id>`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` or `bsc-reviewer-2` (Codex), pane `<id>`
 - Authorized scope: review requests and replies only
 - Expires (UTC): `<start + 60 min>`
 

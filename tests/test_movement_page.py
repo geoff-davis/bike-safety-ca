@@ -3623,6 +3623,76 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     assert "Show the top 50" in unusual and "Show all" not in unusual
 
 
+def test_roads_are_lighter_at_collision_diagram_zoom() -> None:
+    # Redesign section 12: at intersection zoom (level 2) local streets and arterials are
+    # paler, so the diagrams and street names read on top of a wide road.
+    assert 'const SW_NEAR={S:"#e1e5e7",L:"#e1e5e7",T:"#cdd3d7",M:"#cdd3d7"};' in TEMPLATE
+    assert "color:level()===2&&SW_NEAR[k]||SW[k][1]" in TEMPLATE
+
+
+def test_diagram_arrows_are_wider_with_a_white_casing() -> None:
+    # About 1.5px wider than before (3 and 2.4), with 2.5px of white on each side; the
+    # injury dot at the arrowhead carries the same casing.
+    assert 'w=p.k==="bicycle"?4.5:3.9' in TEMPLATE
+    assert 'stroke="#fff" stroke-width="${w+5}"' in TEMPLATE
+    assert (
+        'dot=`<circle r="4.2" fill="${sevc(r.sv)}" stroke="#fff" stroke-width="2.5"/>`' in TEMPLATE
+    )
+
+
+def test_the_diagram_key_is_compact_with_the_glyphs_behind_a_button() -> None:
+    # Who was moving and the worst injury in rows, one sentence, and the movement glyphs
+    # and long explanation behind "How to read a diagram", which are printed.
+    for text in (
+        "<b>Who was moving</b>",
+        "Worst injury, at the arrowhead",
+        "A dot on the tail: at fault. Dotted cyclist: drawn against traffic.",
+        'id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button>',
+        '<div class="howto" id="howtobox" hidden>',
+        ".legend.near .kb{max-width:330px;",
+        "#pkey .howto{display:block!important}#pkey .lk{display:none}",
+    ):
+        assert text in TEMPLATE, text
+    howto = TEMPLATE.index('id="howtobox"')
+    assert TEMPLATE.index("going straight</div>") > howto
+    assert TEMPLATE.index("Each road user is drawn keeping right") > howto
+
+
+def test_the_printed_key_drops_the_diagram_keys_ids() -> None:
+    # The printed key is a copy of the key's body: without the button's ids, which
+    # would otherwise appear twice on the page.
+    assert '.innerHTML.replace(/ id="howto(box)?"/g,"")' in TEMPLATE
+
+
+def test_fallback_diagram_arrows_match_the_planned_ones() -> None:
+    # MZ-01: a party drawn from its direction alone (paths that do not meet, or another
+    # party's direction missing) has the same widths and white casing as arrow().
+    start = TEMPLATE.index("function glyph(p,i,n)")
+    body = TEMPLATE[start : TEMPLATE.index("\n}\n", start)]
+    assert 'w=p.k==="bicycle"?4.5:3.9' in body
+    assert body.count('stroke="#fff" stroke-width="${w+5}"') == 2
+    assert "w+2.5" not in TEMPLATE
+
+
+def test_only_the_diagram_key_is_widened() -> None:
+    # MZ-02: the wide key class follows the current view and zoom before any branch
+    # returns, so a model key opened from diagram zoom keeps its usual width.
+    body = TEMPLATE[TEMPLATE.index("function legendBody()") :]
+    toggle = body.index('box.classList.toggle("near",lv===2);')
+    assert toggle < body.index('if(lv==="risk")') < body.index('if(lv==="unusual")')
+    assert 'classList.add("near")' not in TEMPLATE
+    assert 'classList.remove("near")' not in TEMPLATE
+
+
+def test_openstreetmap_tiles_are_lighter_and_carry_their_own_street_names() -> None:
+    # Redesign section 13: the tiles are pale grey, so the markers stand out; the veil
+    # outside the city line is stronger over them, and our street names are left off
+    # (the tiles have their own).
+    assert ".leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}" in TEMPLATE
+    assert "fillOpacity:map.hasLayer(osm)?.55:.4" in TEMPLATE
+    assert "labs.clearLayers();if(!map.hasLayer(builtin))return;" in TEMPLATE
+
+
 def test_the_two_years_wrap_as_one() -> None:
     # "Years 2014" and "to 2025" were split across the toolbar's rows at 1100 px.
     assert (
