@@ -57,7 +57,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","warnmore","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -536,11 +536,15 @@ def _unusual_page(asked: str = "") -> Any:
         "c": [
             {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
             | {
-                "w": "3 bike crashes recorded, where a corner like it would usually have about 0.4."
+                "o": 3,
+                "t": 0.4,
+                "w": "3 bike crashes recorded, where a corner like it would usually have about 0.4.",
             },
             {"c": 2, "si": 8, "n": "C / D", "lat": 34.06, "lon": -118.04, "x": 0.3, "v": False}
             | {
-                "w": "2 bike crashes recorded, where a corner like it would usually have about 0.3."
+                "o": 2,
+                "t": 0.03,
+                "w": "2 bike crashes recorded, where a corner like it would usually have about 0.3.",
             },
         ],
     }
@@ -645,8 +649,11 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
         "more bike crashes on record in 2019–2024 than is typical for a corner like it"
         in seen["panel"]
     )
-    assert seen["panel"].index("1 A / B 3 bike crashes") < seen["panel"].index("2 C / D 2 bike")
-    assert f"3 of its 3 bike crashes on this map: {RIGHT_TURN}." in seen["panel"]
+    # Redesign: No. · Corner · Recorded · Typical; what the crashes share is in the pop-up.
+    assert seen["panel"].index("1 , very unlikely to be chance alone A / B 3 0.4") < seen[
+        "panel"
+    ].index("2 , unlikely to be chance alone C / D 2 under 0.1")
+    assert f"3 of its 3 bike crashes on this map: {RIGHT_TURN}." in popup
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
     assert "very unlikely to be chance alone" in seen["key"] and "not a finding" not in seen["key"]
@@ -787,7 +794,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
     # of the list are for the screen, where the key may be closed.
     template = (Path(movement.__file__).parent / "movement_map.html").read_text()
     assert '$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`' in template
-    assert '<div class="note screen">${UNNOTE}</div><table>' in template
+    assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
     assert template.count('<div class="note">${UNNOTE}</div>') == 0
 
 
@@ -1221,9 +1228,11 @@ LAYERS = (
     "const g_=window.L.layerGroup;"
     "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});"
 )
-RANKED = [{"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"}]
+RANKED = [
+    {"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "o": 2, "e": 1.4, "w": "why"}
+]
 ODD = {"c": 1, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05, "x": 1.2, "v": True}
-UNUSUAL = {"y": "2019–2024", "c": [ODD | {"w": "3 bike crashes recorded."}]}
+UNUSUAL = {"y": "2019–2024", "c": [ODD | {"o": 3, "t": 0.4, "w": "3 bike crashes recorded."}]}
 # A click on a row of a list, by a pointer (detail 1) or by Enter or Space on its button (0).
 ROW = (
     "const row=(kind,id,detail)=>T_.ids.panel.listeners.click.forEach(f=>f({detail,"
@@ -1421,7 +1430,7 @@ def test_each_row_of_a_list_holds_a_button() -> None:
         f'<tr data-rk="1" style="cursor:pointer"><td class="n">1</td><td>{button} go" data-f="rk:1">C / D<'
         in found["risk"]
     )
-    assert f'<td class="n">1</td><td>{button} go" data-f="un:1">A / B<' in found["unusual"]
+    assert f'chance alone</span></td><td>{button} go" data-f="un:1">A / B<' in found["unusual"]
     for panel in found.values():
         assert '<a href="#"' not in panel
 
@@ -3522,3 +3531,91 @@ def test_the_police_reporting_warning_is_at_the_top_of_the_panel_in_every_view()
         and "Read more" not in paper
         and "Show less" not in paper
     )
+
+
+def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
+    # Redesign: Rank · Corner · Recorded · Expected, the top five and "Show all 7", which
+    # gives the focus to the sixth row; the unusual corners likewise. On paper, every row.
+    ranked = [
+        {
+            "r": i,
+            "c": i,
+            "n": f"K{i} / L",
+            "lat": 34.05 + i / 1000,
+            "lon": -118.05,
+            "o": 8 - i,
+            "e": None if i == 7 else round(3 - i / 4, 1),
+            "w": "why",
+        }
+        for i in range(1, 8)
+    ]
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            ODD
+            | {
+                "c": i,
+                "n": f"U{i} / V",
+                "lat": 34.05 + i / 1000,
+                "x": 2 - i / 10,
+                "v": i < 3,
+                "o": 9 - i,
+                "t": 0.03 if i == 6 else 0.5,
+            }
+            for i in range(1, 7)
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=ranked, unusual=corners),
+        "const f=()=>T_.focused&&(T_.focused.dataset.f||T_.focused.id),out=[];"
+        "T_.set('view','risk');out.push(T_.panel());T_.ids.allrk.onclick();out.push(T_.panel(),f());"
+        "T_.ids.allrk.onclick();out.push(T_.panel(),f());"
+        "T_.set('view','unusual');out.push(T_.panel(),T_.ids.panel.innerHTML);T_.ids.allun.onclick();out.push(f());"
+        "inPrint=true;T_.set('view','risk');out.push(T_.panel());console.log(JSON.stringify(out));",
+    )
+    few, every, opened, again, closed, unusual, markup, unopened, paper = found
+    assert "Rank Corner Recorded Expected" in few
+    assert "K5 / L 3 1.8" in few and "K6 / L" not in few and "Show all 7" in few
+    assert "K7 / L 1 –" in every and "Show the first 5" in every  # no estimate: a dash
+    assert opened == "rk:6" and closed == "allrk" and again == few
+    assert "No. Corner Recorded Typical" in unusual and "U6 / V" not in unusual
+    assert "Show all 6" in unusual and unopened == "un:6"
+    # The badge is the circle's colour: dark purple with a white number, light with ink.
+    assert '<span class="badge" style="background:#54278f;color:#fff">1</span>' in markup
+    assert '<span class="badge" style="background:#bcb4dd;color:var(--ink)">3</span>' in markup
+    assert "K7 / L" in paper and "Show all" not in paper and "Show the first" not in paper
+
+
+def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
+    # MTBL-001: the rank in the wider area goes under the city's rank, not in a column of
+    # its own, and the tables scroll inside the panel at worst.  MTBL-002: 0.0499 is
+    # "under 0.1", as the pop-up says.  MTBL-003: past the 50 numbered on the map the
+    # button offers the top 50, not "all".
+    ranked = [RANKED[0] | {"r": 11}]
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            ODD
+            | {
+                "c": i,
+                "n": f"U{i}",
+                "lat": 34.05 + i / 1000,
+                "x": 3 - i / 100,
+                "o": 2,
+                "t": 0.0499 if i == 1 else 0.5,
+            }
+            for i in range(1, 52)
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=ranked, unusual=corners),
+        "const out=[];T_.set('view','risk');out.push(T_.ids.panel.innerHTML);"
+        "T_.set('view','unusual');out.push(T_.panel());console.log(JSON.stringify(out));",
+    )
+    risk, unusual = found
+    assert '<div class="tw"><table>' in risk and "Rank in area" not in risk
+    assert '<td class="n">1<span class="sub">11 in area</span></td>' in risk
+    assert "U1 2 under 0.1" in unusual
+    assert "Show the top 50" in unusual and "Show all" not in unusual
