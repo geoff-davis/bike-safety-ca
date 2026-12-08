@@ -236,7 +236,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "not yet studied" not in plain.lower() and "nostudy" not in plain
     assert "Walking and cycling routes" not in plain and "route map" not in plain.lower()
     assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
-    assert "walk and bike to school and around town.</p>" in city
+    # Exampleton's one study names no kind of destination, so its lead, like its routes
+    # section, says around town and not to school (#195).
+    assert "walk and bike around town.</p>" in city and "bike to school" not in city
     assert "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
@@ -2601,3 +2603,38 @@ def test_phone_counts_and_corner_rows_fit_the_column() -> None:
     phone = css[css.index("@media (max-width: 480px)") :]
     assert ".cards .card b { font-size: 22px; flex: none; min-width: 5ch; }" in phone
     assert "table.corners tbody td.n { white-space: normal; }" in phone
+
+
+@pytest.mark.parametrize(
+    ("kinds", "trips"),
+    [
+        (["station", "station"], "to stations"),
+        (["downtown"], "around town"),
+        (["station", "library"], "around town"),
+    ],
+)
+def test_a_city_s_lead_names_the_trips_its_studies_cover(
+    tmp_path: Path, kinds: list[str], trips: str
+) -> None:
+    # Every city with a study once read "to school and around town", whatever it
+    # studied: a city with only a rail-station study among them (#195).
+    places = [{"id": f"d{i}", "name": f"Place {i}", "kind": k} for i, k in enumerate(kinds)]
+    config = _outputs(tmp_path, {**ROUTES, "destinations": places})
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    lead = (
+        "Where cyclists are hurt in Exampleton, which corners the crash model flags,"
+        f" and how people walk and bike {trips}."
+    )
+    assert f">{lead}</p>" in city
+    assert f'<meta name="description" content="{lead}">' in city
+
+
+def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
+    def study(kind: str) -> dict[str, Any]:
+        return {**ROUTES, "destinations": [{"id": "d", "kind": kind}]}
+
+    kinds = site._study_kinds([study("downtown"), study("station"), study("school")])
+    assert kinds == ["schools", "stations", "other"]
+    assert site._study_kinds([study("school"), study("school")]) == ["schools"]
