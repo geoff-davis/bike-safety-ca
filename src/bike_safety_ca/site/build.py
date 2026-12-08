@@ -2166,7 +2166,7 @@ REPORT = re.compile(
 )
 CHART = re.compile(r"<figure>(<svg\b.*?</svg>)(.*?</figure>)", re.S)
 SIDES = re.compile(r"\b(?:Left|Right):|\bon the (?:left|right)\b")  # not "are left out"
-TABLE = re.compile(r"<table>.*?</table>", re.S)
+TABLE = re.compile(r"<table\b[^>]*>.*?</table>", re.S)  # also pdf.page's table.long
 
 
 def _for_screen(body: str) -> str:
