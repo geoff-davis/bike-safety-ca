@@ -59,7 +59,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -3843,3 +3843,175 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
         "#ftog .fx{display:none}#print{order:1}"
         "#filters:not(.open):not([hidden])~#print{display:none}}" in phone
     )
+
+
+# A made-up city for redesign 8.1: a square from 34.04 to 34.06 north and -118.06 to
+# -118.04 east, as ``rings`` writes it ([lat, lon, ...], closed).
+SQUARE = [34.04, -118.06, 34.06, -118.06, 34.06, -118.04, 34.04, -118.04, 34.04, -118.06]
+
+
+def _margin_page(rows: list[dict[str, Any]], **kw: Any) -> str:
+    return _page_script(rows, city_line=[SQUARE], margin_m=300, **kw)
+
+
+def test_a_map_with_a_margin_opens_on_it_with_crashes_beyond_the_line_faded() -> None:
+    # Redesign 8.1: where the map shows the city and a margin round it, it opens on both.
+    # A mark drawn beyond the city line is at half strength with a dashed outline,
+    # whatever city the report names (MA-01): here one named for a neighbour is drawn
+    # inside the line, and one named for the city beyond it.
+    rows = [_crash(34.05, -118.05, la=False), _crash(34.07, -118.05)]
+    found = _node(
+        _margin_page(rows),
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "console.log(JSON.stringify({area:T_.ids.area.value,"
+        "dots:T_.crashes().map(x=>[x.at[0],x.o.fillOpacity,x.o.dashArray]),panel:T_.panel()}));",
+    )
+    assert found["area"] == "all"
+    assert sorted(found["dots"]) == [[34.05, 0.95, None], [34.07, 0.5, "3 2"]]
+    assert "1 beyond the city line, faded" in found["panel"]
+
+
+def test_at_the_city_view_a_crash_at_a_corner_goes_by_its_circle() -> None:
+    # At the city view a crash at an intersection is drawn as part of the corner's
+    # circle: the circle is faded when the corner is beyond the line, and the panel's
+    # count follows the circle, not the crash's own point (MA-04).
+    show = (
+        "T_.view(13,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "console.log(JSON.stringify({c:T_.crashes().map(x=>[x.o.fillOpacity,x.o.dashArray]),"
+        "p:T_.panel()}));"
+    )
+    inside = _node(_margin_page([_crash(34.07, -118.05, si=7)], sites=[CORNER]), show)
+    assert inside["c"] == [[0.85, None]] and "beyond the city line" not in inside["p"]
+    far = {**CORNER, "lat": 34.07}
+    outside = _node(_margin_page([_crash(34.05, -118.05, si=7)], sites=[far]), show)
+    assert outside["c"] == [[0.45, "3 2"]] and "1 beyond the city line, faded" in outside["p"]
+
+
+def test_a_diagram_is_faded_by_where_it_is_drawn() -> None:
+    # MA-01: at diagram zoom a crash at an intersection is drawn by its corner, so its
+    # own recorded point does not decide.
+    show = (
+        "T_.view(17,{s:34.049,w:-118.051,n:34.051,e:-118.049});"
+        "console.log(JSON.stringify(T_.crashes().map(x=>x.o.opacity)));"
+    )
+    assert _node(_margin_page([_crash(34.07, -118.05, si=7)], sites=[CORNER]), show) == [1]
+    far = {**CORNER, "lat": 34.0605}
+    found = _node(
+        _margin_page([_crash(34.05, -118.05, si=7)], sites=[far]),
+        "T_.view(17,{s:34.0595,w:-118.051,n:34.0615,e:-118.049});"
+        "console.log(JSON.stringify(T_.crashes().map(x=>x.o.opacity)));",
+    )
+    assert found == [0.5]
+
+
+@pytest.mark.parametrize(
+    "lat, lon",
+    [(34.04, -118.05), (34.06, -118.05), (34.05, -118.06), (34.05, -118.04), (34.06, -118.04)],
+    ids=["south", "north", "west", "east", "corner"],
+)
+def test_a_crash_on_the_city_line_is_inside_on_every_side(lat: float, lon: float) -> None:
+    # MA-05: on the line is inside, whichever side; a step of about a metre out is beyond.
+    show = (
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "console.log(JSON.stringify(T_.crashes().map(x=>x.o.fillOpacity)));"
+    )
+    assert _node(_margin_page([_crash(lat, lon)]), show) == [0.95]
+    out_lat = lat + (0.00001 if lat == 34.06 else -0.00001 if lat == 34.04 else 0)
+    out_lon = lon + (0.00001 if lon == -118.04 else -0.00001 if lon == -118.06 else 0)
+    assert _node(_margin_page([_crash(out_lat, out_lon)]), show) == [0.5]
+
+
+def test_a_circle_and_the_panel_agree_on_a_corner_just_beyond_the_line() -> None:
+    # MA-04: a corner a hair beyond the line, closer than a pixel at the city view, is
+    # faded, and its two crashes are counted as faded, both tested at the corner itself.
+    # Leaflet rounds a point to whole pixels, as the stub does not: here it does, so a
+    # point read back from the screen would land on the line.
+    near = {**CORNER, "lat": 34.05, "lon": -118.039999}
+    found = _node(
+        _margin_page(
+            [_crash(34.05, -118.05, si=7), _crash(34.05, -118.05, si=7, pk="o")], sites=[near]
+        ),
+        "{const f=T_.map.latLngToContainerPoint.bind(T_.map),"
+        "pt=(x,y)=>({x,y,add:([dx,dy])=>pt(x+(dx||0),y+(dy||0))});"
+        "T_.map.latLngToContainerPoint=ll=>{const q=f(ll);return pt(Math.round(q.x),Math.round(q.y));};}"
+        "T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "console.log(JSON.stringify({c:T_.crashes().map(x=>[x.o.fillOpacity,x.o.dashArray]),"
+        "p:T_.panel()}));",
+    )
+    assert found["c"] == [[0.45, "3 2"]]
+    assert "2 beyond the city line, faded" in found["p"]
+
+
+def test_with_the_city_alone_the_panel_offers_the_margins_crashes() -> None:
+    rows = [_crash(34.05, -118.05), _crash(34.07, -118.05, la=False)]
+    found = _node(
+        _margin_page(rows),
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});T_.set('area','la');"
+        "const out={city:T_.ids.panel.innerHTML,n:T_.crashes().length};T_.ids.widen.onclick();"
+        "out.area=T_.ids.area.value;out.n2=T_.crashes().length;console.log(JSON.stringify(out));",
+    )
+    assert "<br>1 more within 300 m of the city line. " in found["city"]
+    assert 'id="widen" data-f="widen">Show them</button>' in found["city"]
+    assert found["n"] == 1 and found["area"] == "all" and found["n2"] == 2
+
+
+def test_the_offer_counts_margin_crashes_where_the_wider_choice_draws_them() -> None:
+    # MA-02: at the city view a crash at an intersection is drawn at the corner, so the
+    # offer counts it when the corner is in view though its own point is not, and not
+    # the other way round.
+    view = "T_.view(13,{s:34.04,w:-118.06,n:34.06,e:-118.04});T_.set('area','la');"
+    say = "console.log(JSON.stringify(T_.ids.panel.innerHTML.includes('more within 300 m')));"
+    corner_in = _crash(34.09, -118.09, si=7, la=False)
+    assert _node(_margin_page([corner_in], sites=[CORNER]), view + say) is True
+    far = {**CORNER, "lat": 34.09, "lon": -118.09}
+    point_in = _crash(34.05, -118.05, si=7, la=False)
+    assert _node(_margin_page([point_in], sites=[far]), view + say) is False
+
+
+@pytest.mark.parametrize("first", ["margin", "city"])
+def test_at_diagram_zoom_the_offer_matches_what_show_them_adds(first: str) -> None:
+    # MA-02: diagrams at one corner fan out in the order the crashes come, so the offer
+    # lays them out as the wider choice will, in its order. With the window's edge
+    # passed across the corner in small steps, the offer says each time how many crashes
+    # in the margin clicking Show them brings into view, as drawn then. (Not the change
+    # in the In view count: the city's diagram can move over to make room, out of view.)
+    margin, city = _crash(si=7, la=False), _crash(si=7, pk="other")
+    rows = [margin, city] if first == "margin" else [city, margin]
+    found = _node(
+        _margin_page(rows, sites=[CORNER]),
+        "{const said=[],added=[],sz=T_.map.getSize(),inWin=r=>{const q=drawnPx(r);"
+        "return q.x>=0&&q.y>=0&&q.x<=sz.x&&q.y<=sz.y;};"
+        "for(let k=-12;k<=12;k++){const d=k*0.00001;"
+        "for(const b of [{s:34.0495,w:-118.0510,n:34.0505,e:-118.05+d},{s:34.0495,w:-118.05+d,n:34.0505,e:-118.0490}]){"
+        "T_.set('area','la');T_.view(17,b);const h=T_.ids.panel.innerHTML;"
+        "said.push((/<br>(\\d+) more within/.exec(h)||[0,0])[1]*1);"
+        "T_.set('area','all');T_.view(17,b);added.push(DATA.filter(r=>!r.la&&inWin(r)).length);}}"
+        "console.log(JSON.stringify({said,added}));}",
+    )
+    assert found["said"] == found["added"]
+    assert 1 in found["said"] and 0 in found["said"]
+
+
+def test_a_map_without_a_margin_opens_on_the_city() -> None:
+    # No margin: the page leaves the area menu as the HTML has it (the city first), and
+    # nothing is faded or said about the city line. (The stub's menu starts at "all"
+    # whatever the HTML says, so the opening choice is read from the page itself.)
+    rows = [_crash(34.05, -118.05), _crash(34.07, -118.05, la=False)]
+    assert "const MARGIN=null;" in _page_script(rows, city_line=[SQUARE])
+    assert "const MARGIN=300;" in _margin_page(rows)
+    found = _node(
+        _page_script(rows, city_line=[SQUARE]),
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        "console.log(JSON.stringify([T_.crashes().map(x=>x.o.fillOpacity),"
+        "T_.ids.panel.innerHTML.includes('city line')]));",
+    )
+    assert found == [[0.95, 0.95], False]
+
+
+def test_the_key_says_the_margins_crashes_are_faded_in_the_crash_view_only() -> None:
+    # MA-03: the two model views draw no faded crashes, so their keys say "City line".
+    assert (
+        'if(MARGIN&&$("area").value==="all"&&typeof lv==="number")return `<div>${sw}City line: '
+        "crashes beyond it, within ${MARGIN} m, are faded</div>`;" in TEMPLATE
+    )
+    assert 'k.innerHTML=cityKey(shown()==="crashes"?level():shown());' in TEMPLATE

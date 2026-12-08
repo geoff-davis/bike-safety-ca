@@ -748,6 +748,7 @@ def page(
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
     view_label: str = "whole area",
+    margin_m: float | None = None,
     records_to: str = "",
     warnings: list[str] | None = None,
     city_line: list[list[float]] | None = None,
@@ -757,7 +758,9 @@ def page(
 
     ``offline`` builds the map library into the page instead of loading it
     from the internet.  Only the demo city has a banner, saying its crashes
-    are made up.  ``view_label`` is the area menu's name for everything shown, and
+    are made up.  ``margin_m``, where the shown area is the city and a margin, opens
+    the map on that area, with marks drawn beyond ``city_line`` faded.
+    ``view_label`` is the area menu's name for everything shown, and
     ``records_to`` the last month the records cover, said with their credit.
     ``warnings`` are lasting falls in police reporting, shown under the year filter.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
@@ -799,6 +802,7 @@ def page(
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
         "/*CITY*/": html.escape(config.city),
         "/*AREA*/": html.escape(view_label),
+        "/*MARGIN*/": json.dumps(margin_m),
         "/*CHILD*/": html.escape(f"{config.child_max_age} or under"),
     }
     # One pass, so a mark inside a street name or record is not filled in turn.
@@ -840,6 +844,7 @@ def build(
     unusual: dict[str, Any] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
+    margin_m: float | None = None,
     warnings: list[str] | None = None,
     line: BaseGeometry | None = None,
     line_is_city: bool = True,
@@ -887,6 +892,7 @@ def build(
         unusual=unusual,
         circles=circles,
         view_label=view_label,
+        margin_m=margin_m,
         records_to=records_to(crashes),
         warnings=warnings,
         city_line=rings(line if line is not None else area, streets.crs),

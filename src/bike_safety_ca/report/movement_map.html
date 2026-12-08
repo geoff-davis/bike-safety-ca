@@ -727,6 +727,22 @@ const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.g
  if(DATA.length)TIPS.age+=` ${none} of the ${DATA.length} crashes on this map have no age recorded.`;}
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
+// Redesign 8.1: where the map has a margin round the city (MARGIN metres), it opens on the city and that margin, the
+// crashes outside the line drawn faded; the city alone is one choice away. Set before START, so it is the default.
+const MARGIN=/*MARGIN*/;if(MARGIN)$("area").value="all";
+// Beyond the city line as the map draws it, by the even-odd rule over its rings (separate parts and holes included).
+// A point on the line, within ON degrees of it (about a centimetre), is inside, on every side alike.
+// A mark is tested where it is drawn at this zoom, and from the same point for a mark and the panel's count: at the
+// city view a crash at an intersection by the corner (its circle), else by its own point; closer in by its dot; at
+// diagram zoom by its diagram as placed on the screen. Not the city named on the report (la), which the area menu's
+// city choice follows.
+const ON=1e-7;
+const onLine=(la,lo,a,b,c,d)=>{const dy=c-a,dx=d-b,n=dx*dx+dy*dy,t=n?Math.max(0,Math.min(1,((lo-b)*dx+(la-a)*dy)/n)):0,ey=a+t*dy-la,ex=b+t*dx-lo;return ey*ey+ex*ex<=ON*ON;};
+const inCity=([la,lo])=>{let k=false;for(const g of cityRings)for(let i=0,j=g.length-1;i<g.length;j=i++){const [a,b]=g[i],[c,d]=g[j];
+  if(onLine(la,lo,a,b,c,d))return true;if((a>la)!==(c>la)&&lo<(d-b)*(la-a)/(c-a)+b)k=!k;}return k;};
+const beyond=ll=>!!MARGIN&&LINE_IS_CITY&&cityRings.length>0&&!inCity(ll);
+const markAt=r=>{const lv=level();if(lv===0)return where(r);if(lv===1)return [r.lat,r.lon];const p=map.containerPointToLatLng(drawnPx(r));return [p.lat,p.lng];};
+const outside=r=>!!MARGIN&&beyond(markAt(r));
 const FILTERS=["who","area","y0","y1","com","mv","ws","dk"],BOXES=["com","dk"],asIs=i=>BOXES.includes(i)?$(i).checked:String($(i).value),START=FILTERS.map(i=>[i,asIs(i)]);
 $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();legend();}); // the key's city line words follow the area
 // "Show every crash here" (see seeAt): every filter but Area as the page opens with it, and no picked pattern; the map stays where it
@@ -764,10 +780,12 @@ const yearFault=()=>{const says=[],faulty=[];if(!DATA.length)return {says:"",fau
 function fit(r){ // how the diagram fits the movements (see plan): stored on each crash by diagram.fit, worked out here only if missing
   if(r.fit===undefined){const q=plan(r,1);r.fit=!q?null:q.nomeet?"nomeet":q.inferred?"against":"fits";}
   return r.fit;}
-function keep(r){
+// keep is a filter's callback, so it takes the crash alone (filter passes the index second); passes can leave the area out.
+function keep(r){return passes(r,false);}
+function passes(r,anyArea){
   const w=$("who").value,m=$("mv").value;
   if(w==="child"&&!r.child||w==="adult"&&!r.adult)return false;
-  if($("area").value==="la"&&!r.la)return false;
+  if(!anyArea&&$("area").value==="la"&&!r.la)return false;
   const y0=String($("y0").value).trim(),y1=String($("y1").value).trim(); // an empty year is not year 0
   if(y0===""||y1===""||!inYears(+y0)||!inYears(+y1)||r.y<+y0||r.y>+y1)return false; // years at fault are not applied: see yearFault
   if($("com").checked&&!r.com)return false;
@@ -871,12 +889,18 @@ function draw(){
   // Drawing reaches a margin further, so a mark at the edge is whole; the margin is never counted.
   // While the page is laid out for printing, the mark whose pop-up is open is drawn wherever it is (stay): out of paper's reach it would take its pop-up with it.
   const stay=pop&&saved?old.of:null;
+  // With the city alone chosen, the crashes in the margin that the wider choice would add in view, found where that
+  // drawing would put them: at diagram zoom laid out as it would lay them out (its crashes, in its order), then the
+  // city's laid out again for this drawing.
+  let more=0;
+  if(MARGIN&&$("area").value==="la"){const wider=DATA.filter(r=>passes(r,true)),wide=wider.filter(r=>!r.la);
+    if(wide.length){if(lv===2)layout(wider);more=wide.filter(r=>within(r,0,0)).length;if(lv===2)layout(all);}}
   const seen=all.filter(r=>within(r,0,0)),rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
     const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=hi&&!rs.some(r=>r.pk===hi);if(!near.has(rs[0].si))continue;
       mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?edge(worst(rs)):"#555",weight:lv===0?1.2:1.4,
-        fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:.85):0,opacity:dim?.3:1}),s,()=>sitePopup(s,rs));
+        fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:beyond([s.lat,s.lon])?.45:.85):0,opacity:dim?.3:1,dashArray:lv===0&&beyond([s.lat,s.lon])?"3 2":null}),s,()=>sitePopup(s,rs));
       // Zoomed out, an intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
       // /*CHILD*/ was in one of them, as a child's own dot is outlined. Closer in, each crash has its dot again.
       if(lv===0&&rs.some(r=>r.child))L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length)+2.5,color:css("--child"),weight:2,fill:false,opacity:dim?.3:1,interactive:false}).addTo(layer);
@@ -884,12 +908,12 @@ function draw(){
     for(const r of rows){if(lv===0&&r.si!==null&&SITE[r.si])continue;
       // A child's dot is a little larger with an outline in its own colour, so the injury colour still shows inside.
       mark(L_.circleMarker([r.lat,r.lon],{renderer:dots,radius:4.5+(r.child?1:0),color:r.child?css("--child"):edge(r.sv),weight:r.child?2:1,
-        fillColor:sevc(r.sv),fillOpacity:faded(r)?.15:.95,opacity:faded(r)?.2:1}),r,()=>popup(r));}
+        fillColor:sevc(r.sv),fillOpacity:faded(r)?.15:outside(r)?.5:.95,opacity:faded(r)?.2:outside(r)?.7:1,dashArray:outside(r)?"3 2":null}),r,()=>popup(r));}
   }else{
     for(const s of Object.values(bySite(rows)).map(rs=>SITE[rs[0].si]))
       L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:5,color:"#555",weight:1,fillColor:"#fff",fillOpacity:.9,interactive:false}).addTo(layer);
     // A diagram is reached by Tab and opened by Enter, named by its street and date. (Leaflet gives circles and dots no such way: the lists are theirs.)
-    for(const r of rows)mark(L_.marker(where(r),{icon:diagram(r),title:`${r.st||"Location not named"}, ${r.ym}`,opacity:faded(r)?.2:1}),r,()=>popup(r));
+    for(const r of rows)mark(L_.marker(where(r),{icon:diagram(r),title:`${r.st||"Location not named"}, ${r.ym}`,opacity:faded(r)?.2:outside(r)?.5:1}),r,()=>popup(r));
   }
   // The focus goes to the new diagram of the same crash, or to the map if that crash is no longer drawn: never back to the top of the page.
   if(held){const m=layer.getLayers().find(m=>m.of===held.of),el=m&&m.getElement&&m.getElement();(el||byId("map")).focus({preventScroll:true});}
@@ -901,7 +925,7 @@ function draw(){
     if(m&&(!k||saved||says)){pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(m.html);pop.options.autoPan=true;
       if(m instanceof L_.Marker)m.on("preclick",L_.DomEvent.stopPropagation);} // as on a diagram whose pop-up was opened by a click: the next click on it closes the pop-up
     else{shut(pop);if(says)listPopup(o,says,k);}}
-  panel(lv,seen,all);
+  panel(lv,seen,all,more);
   // A pop-up placed by hand (see listPopup) has no mark to go with. A corner's is given what it now says, where it now fits; one crash's
   // stays while its crash matches the filters. Closed with the focus in it, it gives the focus to the map, as at a change of size (see shut).
   // A model corner's pop-up closes when its corner leaves the window: the address names a corner only there.
@@ -928,7 +952,7 @@ const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("w
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
   return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}`+
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
-function panel(lv,rows,all=rows){
+function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
   const pats=counted(rows.filter(r=>!solo(r)),r=>r.pk).filter(([,n])=>n>1),alone=counted(rows.filter(solo),r=>r.pk),na=alone.reduce((t,[,n])=>t+n,0);
   // Patterns are relative; within one intersection, also say which approaches they came from.
@@ -940,7 +964,10 @@ function panel(lv,rows,all=rows){
     return `<ul class="pats">${(all?ps:ps.slice(0,PATS)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
       (more>0&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:"");};
   // The header counts every crash that matches the filters; this counts those in the window.
-  let h=`<h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block</div>`;
+  // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
+  const out=rows.filter(outside).length;
+  const beyond=(out?` · ${out} beyond the city line, faded`:"")+(more?`<br>${more} more within ${MARGIN} m of the city line. <button type="button" class="lk" id="widen" data-f="widen">Show them</button>`:"");
+  let h=`<h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block${beyond}</div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${rows.filter(r=>r.pk===hi).length} in view. Other crashes are drawn faint.<br><button id="unpick" type="button">Show every crash</button></div>`;
   // At collision-diagram zoom the diagram check, the patterns and the streets are collapsed sections under the crashes:
@@ -987,6 +1014,7 @@ function panel(lv,rows,all=rows){
   // focus stays on its button. Either is scrolled into view: the rows above it may have grown or shrunk.
   if(reveal){reveal=false;const f=document.activeElement;if(f&&f!==p&&f.scrollIntoView)f.scrollIntoView({block:"nearest"});}
   for(const tr of p.querySelectorAll(".pat"))tr.addEventListener("click",()=>{hi=hi===tr.dataset.k?"":tr.dataset.k;draw();});
+  {const wb=$("widen");if(wb)wb.onclick=()=>{$("area").value="all";want="";draw();legend();};} // the margin's crashes, shown
   // A section's open or closed, as the reader leaves it. One drawn open for paper fires its toggle late, after printing: not theirs.
   for(const d of p.querySelectorAll?p.querySelectorAll("details.sec"):[])d.ontoggle=()=>{if(inPrint||d.dataset.print)return;if(d.open)open.add(d.dataset.sec);else open.delete(d.dataset.sec);};
   for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
@@ -1017,6 +1045,7 @@ const MISSED="<div style='margin-bottom:4px;color:#5d646c'>Police reports miss m
 const cityKey=lv=>{if(!cityRings.length)return "";const sw=`<svg width="26" height="22" viewBox="-13 -11 26 22"><path d="M-11,0 L11,0" stroke="${css("--cityline")}" stroke-width="1.5"/></svg>`;
   if(!LINE_IS_CITY)return `<div>${sw}Edge of the area this map covers</div>`;
   // Only "City line": a crash counted for the city is drawn where its diagram or its corner puts it, which can be just beyond the line.
+  if(MARGIN&&$("area").value==="all"&&typeof lv==="number")return `<div>${sw}City line: crashes beyond it, within ${MARGIN} m, are faded</div>`;
   return `<div>${sw}City line</div>`;};
 function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");let k=d.querySelector(".cityk");
   if(!k){d.insertAdjacentHTML("beforeend",'<div class="cityk"></div>');k=d.querySelector(".cityk");}k.innerHTML=cityKey(shown()==="crashes"?level():shown());}
