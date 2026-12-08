@@ -6,9 +6,10 @@
 
 `uv sync --locked`, then `make hooks` once per clone (commit and push hooks).
 Work on a branch and merge through a pull request: the hooks refuse commits to
-`main`, and `main` on GitHub requires the CI checks `quality`, `test (3.12)`
-and `test (3.14)`. Those are matched by job name, so renaming a CI job or
-changing the Python matrix needs a branch-protection update too.
+`main`, and `main` on GitHub requires the CI checks `quality` and
+`test (3.15)`. Those are matched by job name, so renaming a CI job or
+changing the Python matrix needs a branch-protection update too. The project
+runs on Python 3.15 alone, pinned in `.python-version`.
 
 | Task | Command |
 | --- | --- |
@@ -18,6 +19,12 @@ changing the Python matrix needs a branch-protection update too.
 | Tests without the slow ones | `make test` |
 | Every test (as CI runs them) | `make test-all` |
 | Everything before a commit | `make check` |
+
+A passing `make test` (so `make check`) records the files it tested, and the
+pre-push hook skips the tests when the files it would test are the same
+(`scripts/tested_tree.py`). The hook tests the staged files and untracked ones
+(pre-commit sets unstaged edits aside), so committing what `make check` passed
+skips them, and any other change runs them. CI runs every test regardless.
 
 ## Before every commit
 
