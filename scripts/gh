@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# gh as the repository owner's account, whichever account gh has active:
+#     scripts/gh pr view 12
+# Several accounts are signed in on the development machine, and plain gh used
+# another one (it reported main as unprotected). A GH_TOKEN already set is kept;
+# BSC_GH_USER names another signed-in account.
+set -euo pipefail
+if [ -z "${GH_TOKEN:-}" ]; then
+    GH_TOKEN=$(gh auth token --user "${BSC_GH_USER:-geoff-davis}")
+    export GH_TOKEN
+fi
+exec gh "$@"

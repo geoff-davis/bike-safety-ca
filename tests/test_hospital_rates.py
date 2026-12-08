@@ -418,6 +418,18 @@ def test_charts_draw_every_year_and_every_age_group():
     assert drawn.count('rx="4"') == 3  # no bar where nothing was treated
 
 
+def test_a_table_too_long_for_a_page_may_run_over_a_break():
+    from bike_safety_ca.hospital import pdf
+
+    def table(rows: int) -> str:
+        return "# T\n\n| A | B |\n|---:|:---|\n" + "".join(f"| {i} | x |\n" for i in range(rows))
+
+    assert '<table class="long">' in pdf.page(table(pdf.LONG + 1), {})
+    short = pdf.page(table(pdf.LONG), {})
+    assert '<table class="long">' not in short and '<div class="keep"><table>' in short
+    assert "table.long" in pdf.STYLE and "white-space: nowrap; }" in pdf.STYLE
+
+
 def test_the_page_puts_charts_where_the_text_marks_them():
     from bike_safety_ca.hospital import pdf
 
