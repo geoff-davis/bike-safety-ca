@@ -365,7 +365,8 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-A second check follows the corners with unusually many crashes into the later
+A second check follows the stand-out corners (the site's "More crashes than
+similar corners") into the later
 years. For each window it picks them from the early years by the site's rule and
 compares the bike crashes recorded at them afterwards with what their
 backgrounds and the model's estimates would each give. It takes the same
@@ -476,9 +477,9 @@ rank first.
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
 | `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
-| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site among the corners with unusually many crashes. Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar corners". Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
-| `unusual` | Whether the site lists it among the corners with unusually many crashes: two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
+| `unusual` | Whether the site lists it under "More crashes than similar corners": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
 | `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
@@ -656,12 +657,12 @@ command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
 prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
 and, if the city has corners with unusually many crashes,
 `unusual_corners.pdf` (that view with its list); this needs Google Chrome or
-Chromium. The site publishes the last as "Corners with unusually many crashes
-map". Opening the map with `?view=risk` after
+Chromium. The site publishes the last as "Stand-out corners map" (the list is "More
+crashes than similar corners" on the city page). Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
-menu has a third choice, corners with unusually many crashes: a circle for
+menu has a third choice, stand-out corners: a circle for
 each corner of the city's list (`ranking.unusual`), the bigger for the more
 extra crashes and the darker where the excess is very likely more than
 chance, with the list in the panel. A corner's pop-up gives its record, the

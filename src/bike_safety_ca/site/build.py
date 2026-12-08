@@ -254,8 +254,8 @@ def load(path: Path, root: Path) -> Site:
             if framing.name in {*RESERVED, "predicted-risk"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
-                    " the site gives the risk map, the corner list or the map of the corners"
-                    " with unusually many crashes"
+                    " the site gives the risk map, the corner list or the map of the"
+                    f" {ranking.UNUSUAL_SHORT.lower()}"
                 )
     return Site(
         title=raw["title"],
@@ -1118,7 +1118,11 @@ def city_page(
         if look.child_label:
             cards.append(_card(f"{look.child:,}", f"involved a cyclist {e(look.child_label)}"))
     if odd is not None:
-        cards.append(_card(f"{len(odd):,}", "corners with unusually many bike crashes"))
+        cards.append(
+            _card(
+                f"{len(odd):,}", "stand-out corners, with more bike crashes than corners like them"
+            )
+        )
     parts = [
         f"<h1>{e(city.name)}</h1>",
         f'<p class="lead">{lead}.</p>',
@@ -1381,7 +1385,7 @@ def _pdf_label(published: str, city: City) -> str:
     fixed = {
         "risky-intersections": "Risky intersections map",
         "top-corners": "Risky intersections list",
-        "unusual-corners": "Corners with unusually many crashes map",
+        "unusual-corners": f"{ranking.UNUSUAL_SHORT} map",
     }
     if name in fixed:
         return fixed[name]
@@ -1653,7 +1657,22 @@ def _render(text: str) -> str:
     body = body.replace("<table>", '<div class="wide"><table>').replace(
         "</table>", "</table></div>"
     )
-    return _ids(body)
+    return _legacy_ids(_ids(body))
+
+
+# A heading's former ids, by its id now: a link made before it was renamed still lands
+# on it. Each is an empty element of its own just before the heading.
+LEGACY_IDS = {"more-crashes-than-similar-corners": ("corners-with-unusually-many-crashes",)}
+
+
+def _legacy_ids(body: str) -> str:
+    """``body`` with each renamed heading's former ids (``LEGACY_IDS``) kept before it."""
+    for now, before in LEGACY_IDS.items():
+        found = re.search(rf'<h[1-6] id="{re.escape(now)}"', body)
+        if found and not any(f'id="{old}"' in body for old in before):
+            kept = "".join(f'<span id="{old}"></span>' for old in before)
+            body = body[: found.start()] + kept + body[found.start() :]
+    return body
 
 
 # How many sections a page has before it gets a list of them at its head.
@@ -2509,10 +2528,16 @@ def add_bar(
 # crash map's links to the model's write-up (``links.MODEL_DOC``, on GitHub) go there.
 # Each is (the link on the map, the section's id on the site's page, or None for the page).
 MODEL_PAGE = "risky-intersections"
+# The section was renamed (#132); both documents keep an anchor with its old id, so the
+# map's link to the old heading (the one it makes) and any to the new one both go there.
 MODEL_LINKS = [
     (
+        f'href="{links.MODEL_DOC}#56-more-crashes-than-similar-corners"',
+        "more-crashes-than-similar-corners",
+    ),
+    (
         f'href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes"',
-        "corners-with-unusually-many-crashes",
+        "more-crashes-than-similar-corners",
     ),
     (f'href="{links.MODEL_DOC}"', None),
 ]

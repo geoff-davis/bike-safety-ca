@@ -21,7 +21,7 @@ Start from the [list of cities](../index.html). Each city has one page, with up 
 | Part of the city's page | What it shows | What it is good for |
 | --- | --- | --- |
 | **Crash map** | Every injury crash involving a cyclist that police recorded, on a map you can filter | Seeing what has happened on a street or at a corner, and how |
-| **Risky intersections** | The corners a crash model ranks highest, from each corner's own record and the record of corners like it. Below them, the corners with unusually many crashes: more on record than is typical for a corner like them | Finding corners worth a look, including busy corners with no bike crash on record and quiet corners with more crashes than expected |
+| **Risky intersections** | The corners a crash model ranks highest, from each corner's own record and the record of corners like it. Below them, **More crashes than similar corners**: the corners with more on record than is typical for a corner like them | Finding corners worth a look, including busy corners with no bike crash on record and quiet corners with more crashes than is typical for a corner like them |
 | **Walking and cycling routes** | Where people would walk or cycle to a school or a downtown, and where those routes meet traffic | Finding the streets and crossings that many routes share, and the changes that would open better routes |
 | **Bike injuries treated in hospital** | Emergency visits and admissions for bicycle injuries, for the county and the state | Showing how many people are hurt, including in the falls and crashes that police reports miss |
 
@@ -54,9 +54,9 @@ The crash map is the record: what police wrote down, crash by crash. It shows th
 
     In the picture, a bigger and darker blue circle is a corner where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. The panel lists the top five with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. Click a corner for what the model saw there.
 
-    The third button is **Unusual corners**. Busy corners lead the risky intersections. This view shows the corners with more crashes than a corner like them would usually have, busy or not.
+    The third button is **Stand-out corners**. Busy corners lead the risky intersections. This view shows the corners with more crashes than a corner like them would usually have, busy or not.
 
-    ![The crash map showing corners with unusually many crashes, with one corner's pop-up open](../images/how-to/unusual.png)
+    ![The crash map showing the stand-out corners, with one corner's pop-up open](../images/how-to/unusual.png)
 
     In these two views the filters are put away, with a note that they do not apply: they choose among recorded crashes and do not change the model's corners. They come back as you left them when you return to **Recorded crashes**.
 
@@ -91,7 +91,7 @@ The lines on a route map are potential trips: where trips would go if people too
 A city's page has two lists of corners, and they answer different questions.
 
 - **Risky intersections** asks where the most bike crashes are expected: the model's estimate, given as bike crashes per 10 years at a corner like this. Busy corners lead it, because more people ride and drive through them.
-- **Corners with unusually many crashes** asks where there are more crashes than is typical for a corner like it. A busy corner with five crashes may be ordinary. A quiet one with three is not.
+- **More crashes than similar corners** asks where there are more crashes than is typical for a corner like it. A busy corner with five crashes may be ordinary. A quiet one with three is not.
 
 A corner on the second list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
@@ -101,7 +101,7 @@ In the picture, Miramar Avenue / North Mills Avenue is third on the second list:
 
 1. Read **Risky intersections** on the city's page. It names the top corners, with the bike crashes recorded at each and the number the model expects at a corner like it. "The top 5, and why" (the number differs by city) gives the reasons for each. Where a corner's name is a link, it opens that corner on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
-3. Read **Corners with unusually many crashes**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than is typical for a corner like them, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner. Where two or more of a corner's crashes on the crash map were the same kind of collision, the line names it.
+3. Read **More crashes than similar corners**, just below. The top corners are mostly the busy ones. This second list names corners with more bike crashes on record than is typical for a corner like them, and many of them are quieter corners that the first list leaves out. Each line gives the crashes recorded beside the number usual for such a corner. Where two or more of a corner's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those corners on the map. Click a corner for its record, then **See this corner's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.
 5. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them.
 
