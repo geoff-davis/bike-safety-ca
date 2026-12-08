@@ -79,7 +79,7 @@ main{flex:1;display:flex;min-height:0}
 .legend .kb{overflow-y:auto}
 .legend.near .kb{max-width:330px;width:min(330px,calc(100vw - 72px))}.legend .row{display:flex;flex-wrap:wrap;gap:2px 12px}.legend .row>span{white-space:nowrap}
 .legend .mut{color:#5d646c;margin-top:4px}.legend .lk{background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
-.legend .howto{margin-top:4px}
+.legend .howto{margin-top:4px}.legend .kx{display:none}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .legend svg{vertical-align:middle;margin-right:4px}
 .cr{background:none;border:none}.cr svg{overflow:visible;pointer-events:none}.cr .hit{pointer-events:all;cursor:pointer}
@@ -109,7 +109,7 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}
   .leaflet-control-layers-toggle,.leaflet-touch .leaflet-control-layers-toggle{width:44px;height:44px}
   .leaflet-control-layers-expanded label{display:flex;align-items:center}
-  .legend summary{position:relative}.legend summary::after{content:"";position:absolute;inset:-13px -8px}
+  .legend summary{position:relative}.legend summary::after{content:"";position:absolute;inset:-13px -8px}.legend .kx{width:44px;height:44px;line-height:44px}
   .leaflet-container a.leaflet-popup-close-button::after{content:"";position:absolute;inset:-10px}
   .leaflet-popup-content a[data-see]{display:inline-block;position:relative}.leaflet-popup-content a[data-see]::after{content:"";position:absolute;inset:-14px 0}
   .leaflet-control-attribution{white-space:nowrap}.cw{display:none}.cs{display:inline}.leaflet-bottom.leaflet-left{bottom:18px}
@@ -118,6 +118,13 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}}
+@media screen and (max-width:480px){
+  .legend:not(.open){border-radius:20px;padding:0}.legend:not(.open) .k1{display:none}.legend:not(.open) summary{list-style:none;padding:10px 18px;font-size:15px}
+  .legend summary::-webkit-details-marker{display:none}.legend.open summary{list-style:none;font-size:16px;padding:14px 0 8px}
+  .legend.open{position:fixed;left:0;right:0;bottom:0;margin:0!important;z-index:1050;border-radius:14px 14px 0 0;padding:6px 16px 16px;box-shadow:0 -2px 12px rgba(0,0,0,.25);font-size:14px}
+  .legend.open summary::before{content:"";position:absolute;top:2px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
+  .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:60vh!important}
+  .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link{padding:0 7px;font-size:14px}}
 body.printing #credits{display:none}
 body.printing main{display:block}
@@ -1104,7 +1111,13 @@ function unusualLegend(){
     `<div><a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a></div>`;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a tall, wide screen; on a small or narrow one the key would cover the map, so it starts closed.
-  d.innerHTML=`<details${innerHeight>=800&&!(innerWidth<=760)?" open":""}><summary>Key</summary><div class="kb"></div></details><div class="k1"></div>`;
+  d.innerHTML=`<details${innerHeight>=800&&!(innerWidth<=760)?" open":""}><summary>Key</summary><button type="button" class="kx" aria-label="Close the key">&times;</button><div class="kb"></div></details><div class="k1"></div>`;
+  // On a phone (redesign 14) the closed key is a "Key" button, and the open one a sheet across the bottom of the screen
+  // with its own close button: the class says which, for the styles. Its corner of the map is lifted with it, over the
+  // credits in the other corner.
+  const det=d.querySelector("details"),up=()=>{d.classList.toggle("open",det.open);if(d.parentNode)d.parentNode.classList.toggle("keyup",det.open);};
+  det.addEventListener("toggle",up);up();
+  d.querySelector(".kx").addEventListener("click",()=>{det.open=false;det.querySelector("summary").focus();});
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);return d;};
 // The open key is no taller than the room between the background chooser above it and the credits under it. Taller,
 // its "Key" line left the map on a small screen and it could not be closed. 64: the key's frame and that line, and a gap above and below.
