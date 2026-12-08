@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import types
 from collections.abc import Callable
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -2591,3 +2592,12 @@ def test_a_phone_gets_a_menu_and_labelled_corners() -> None:
     # Any other table is left alone.
     other = "<table><tr><td>1</td></tr></table>"
     assert site._labelled(other) == other
+
+
+def test_phone_counts_and_corner_rows_fit_the_column() -> None:
+    """On phones a four-digit count keeps its gap and lines its label up with the
+    others (#192), and a stacked corner row wraps its figures (#193)."""
+    css = (resources.files("bike_safety_ca.site") / "style.css").read_text()
+    phone = css[css.index("@media (max-width: 480px)") :]
+    assert ".cards .card b { font-size: 22px; flex: none; min-width: 5ch; }" in phone
+    assert "table.corners tbody td.n { white-space: normal; }" in phone
