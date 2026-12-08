@@ -199,8 +199,9 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
     intersection (``si``, as the map's crashes name theirs; ``None`` if the ranking
     does not record it), its streets and place, the
     extra crashes the list is ordered by (``x``: the circle's size), whether it is very
-    likely or likely above its background (``v``: the circle's colour) and its record
-    in the words of the city's page (``w``).  ``y`` is the ranking's years.  No corners
+    likely or likely above its background (``v``: the circle's colour), its bike crashes
+    recorded (``o``) and typical (``t``), and its record in the words of the city's page
+    (``w``).  ``y`` is the ranking's years.  No corners
     when the ranking has no background, or none stands out.
     """
     listed = unusual(path)
@@ -216,6 +217,8 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
                 "v": bool(float(row.chance_above_background) >= VERY_LIKELY),
+                "o": int(row.observed_bike_crashes),
+                "t": float(row.background_bike_crashes),  # unrounded: "under 0.1" is judged on it
                 "w": stands_out(row, years),
             }
             for place, (_, row) in enumerate(rows)
@@ -348,8 +351,16 @@ def _line(row: pd.Series) -> str:
     return " On the city line."
 
 
+def _estimate(value: Any) -> float | None:
+    """An expected count as the ranking gives it, unrounded, so the map's "under 0.1" is
+    judged on the estimate itself, as the pop-ups' words are; ``None`` where there is none."""
+    return float(value) if isinstance(value, int | float) and not math.isnan(value) else None
+
+
 def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[dict[str, Any]]:
-    """The corners as the crash map draws them: rank, name, place and why."""
+    """The corners as the crash map draws them: rank, name, place and why, with the bike
+    crashes recorded (``o``) and expected (``e``, ``None`` for a corner ranked by the blend),
+    both over the ranking's years so the side panel's columns compare directly."""
     return [
         {
             "r": int(row["rank"]),
@@ -357,6 +368,8 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
             "n": named(row.streets),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
+            "o": int(row.observed_bike_crashes),
+            "e": _estimate(row.expected_bike_crashes),
             "w": why(row, years),
         }
         for place, (_, row) in enumerate(table.iterrows())

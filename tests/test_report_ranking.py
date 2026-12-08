@@ -91,8 +91,11 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
         "n": "Elm Street / Oak Avenue",
         "lat": 34.05,
         "lon": -118.05,
+        "o": 1,  # the bike crashes recorded and expected over the years: the panel's columns
+        "e": 4.25,  # unrounded: the map judges "under 0.1" on it
         "w": ranking.why(top.iloc[0], (2015, 2024)),
     }
+    assert marks[1]["e"] is None  # the blend makes no estimate
 
 
 def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> None:
@@ -291,6 +294,9 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     ]
     assert (drawn["c"][0]["lat"], drawn["c"][0]["lon"]) == (34.05, -118.05)
     assert drawn["c"][1]["w"] == ranking.stands_out(found.iloc[1], (2019, 2024))
+    # Recorded and typical, for the side panel's columns: the figures the words give.
+    assert drawn["c"][0]["o"] == int(found.iloc[0].observed_bike_crashes)
+    assert drawn["c"][0]["t"] == float(found.iloc[0].background_bike_crashes)  # unrounded
     table.assign(intersection=[11, 12, 13, 14, 15]).to_csv(path, index=False)
     assert [k["si"] for k in ranking.standouts(path, None)["c"]] == [11, 13]
     assert ranking.standouts(path, None)["y"] == "the years used"
