@@ -3680,3 +3680,20 @@ def test_only_the_diagram_key_is_widened() -> None:
     assert toggle < body.index('if(lv==="risk")') < body.index('if(lv==="unusual")')
     assert 'classList.add("near")' not in TEMPLATE
     assert 'classList.remove("near")' not in TEMPLATE
+
+
+def test_openstreetmap_tiles_are_lighter_and_carry_their_own_street_names() -> None:
+    # Redesign section 13: the tiles are pale grey, so the markers stand out; the veil
+    # outside the city line is stronger over them, and our street names are left off
+    # (the tiles have their own).
+    assert ".leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}" in TEMPLATE
+    assert "fillOpacity:map.hasLayer(osm)?.55:.4" in TEMPLATE
+    assert "labs.clearLayers();if(!map.hasLayer(builtin))return;" in TEMPLATE
+
+
+def test_the_two_years_wrap_as_one() -> None:
+    # "Years 2014" and "to 2025" were split across the toolbar's rows at 1100 px.
+    assert (
+        '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
+        '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
+    )
