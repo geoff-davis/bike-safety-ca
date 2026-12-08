@@ -75,11 +75,14 @@ REAL_CREDIT = (
     " and Education Center, University of California, Berkeley; and California Crash"
     " Reporting System (CCRS), California Highway Patrol, via data.ca.gov"
 )
+# The printed sheet's short credit; the full credit starts the printout's page 2.
+REAL_SHORT = "Crash records: TIMS and CCRS."
 # (banner, map credit) for the made-up demo city.
 SYNTHETIC_NOTICE = (
     "Synthetic data. Every crash here is made up and placed on real streets; none is a real crash.",
     "crashes: made up by bike_safety_ca.demo, not real records",
 )
+SYNTHETIC_SHORT = "Crashes: made up, not real records."
 MOTOR = (codes.CAR, codes.MOTORCYCLE, codes.OTHER)
 STREET_CLASSES = {
     "M": "motorway|trunk|primary|secondary",
@@ -782,6 +785,7 @@ def page(
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
+        "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else REAL_SHORT),
         "/*REPORTING*/": compact(warnings or []),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
