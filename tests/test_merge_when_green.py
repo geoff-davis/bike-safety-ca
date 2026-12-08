@@ -1,0 +1,344 @@
+"""scripts/merge_when_green.py, with gh and git replaced by scripted answers."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "merge_when_green.py"
+_spec = importlib.util.spec_from_file_location("merge_when_green", SCRIPT)
+assert _spec is not None and _spec.loader is not None
+mwg = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mwg)
+
+OK = {"name": "quality", "status": "COMPLETED", "conclusion": "SUCCESS"}
+
+
+def view(
+    merge_state: str, head: str = "aaaaaaa1", state: str = "OPEN", checks: list | None = None
+) -> dict:
+    return {
+        "state": state,
+        "baseRefName": "main",
+        "mergeStateStatus": merge_state,
+        "headRefName": "task",
+        "headRefOid": head,
+        "statusCheckRollup": [OK] if checks is None else checks,
+    }
+
+
+@pytest.mark.parametrize(
+    ("v", "action"),
+    [
+        (view("CLEAN", state="MERGED"), "done"),
+        (view("CLEAN", state="CLOSED"), "stop"),
+        (view("CLEAN"), "merge"),
+        (view("BEHIND"), "update"),
+        (
+            view(
+                "BLOCKED",
+                checks=[{"name": "test (3.12)", "status": "IN_PROGRESS", "conclusion": None}],
+            ),
+            "wait",
+        ),
+        (view("UNKNOWN"), "wait"),
+        (view("DIRTY"), "stop"),
+        (view("UNSTABLE"), "stop"),
+        (view("BLOCKED", checks=[{"name": "test (3.12)", "conclusion": "FAILURE"}]), "stop"),
+        (view("BLOCKED", checks=[{"context": "legacy", "state": "ERROR"}]), "stop"),
+        (view("BLOCKED", checks=[{"name": "test (3.14)", "conclusion": "CANCELLED"}]), "stop"),
+    ],
+)
+def test_decide(v: dict, action: str) -> None:
+    assert mwg.decide(v, set())[0] == action
+
+
+def test_a_branch_is_updated_once_per_head() -> None:
+    assert mwg.decide(view("BEHIND"), {"aaaaaaa1"})[0] == "wait"
+    assert mwg.decide(view("BEHIND", head="bbbbbbb2"), {"aaaaaaa1"})[0] == "update"
+
+
+def test_failed_checks_are_named() -> None:
+    checks = [
+        OK,
+        {"name": "test (3.12)", "conclusion": "FAILURE"},
+        {"context": "ci/x", "state": "ERROR"},
+    ]
+    assert (
+        mwg.decide(view("BLOCKED", checks=checks), set())[1] == "checks failed: ci/x, test (3.12)"
+    )
+
+
+class Fake:
+    """gh and git: answers pr view from a script of views and records every other call.
+
+    remote and local are where the branch is when the deletion runs ("HEAD" for the
+    merged head, None for gone), so a value other than "HEAD" is a branch that moved
+    or vanished after the merge.
+    """
+
+    def __init__(
+        self,
+        views: list[dict],
+        remote: str | None = "HEAD",
+        local: str = "HEAD",
+        push_fails: bool = False,
+        lookup_fails: bool = False,
+        commits: dict[str, str] | None = None,
+        lock_held: bool = False,
+    ) -> None:
+        self.views, self.remote, self.local = views, remote, local
+        self.push_fails, self.lookup_fails = push_fails, lookup_fails
+        self.commits, self.lock_held = commits or {}, lock_held
+        self.compare: dict[str, str] = {}
+        self.merge_conflict = False
+        self.calls: list[list[str]] = []
+
+    def at(self, where: str | None) -> str | None:
+        return str(self.views[-1]["headRefOid"]) if where == "HEAD" else where
+
+    def gh(self, args: list[str]) -> str:
+        call = args[1:]
+        self.calls.append(call)
+        if call[:2] == ["pr", "view"]:
+            return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
+        if call[0] == "api" and "/compare/" in call[1]:
+            second = call[1].rsplit("/", 1)[1].split("...")[0]
+            return self.compare.get(second, "ahead") + "\n"
+        if call[0] == "api" and "/commits/" in call[1]:
+            return self.commits.get(call[1].rsplit("/", 1)[1], "someone tttt 1111111") + "\n"
+        return ""
+
+    def sh(self, args: list[str]) -> str:
+        self.calls.append(args)
+        head = str(self.views[-1]["headRefOid"])
+        if args[:2] == ["git", "push"]:
+            if self.push_fails or self.at(self.remote) != head:  # the lease, or no access
+                raise subprocess.CalledProcessError(1, args, "", "rejected")
+            self.remote = None
+        if args[:2] == ["git", "ls-remote"]:
+            if self.lookup_fails:
+                raise subprocess.CalledProcessError(128, args, "", "network")
+            sha = self.at(self.remote)
+            return f"{sha}\trefs/heads/task\n" if sha else ""
+        if args[:3] == ["git", "worktree", "list"]:
+            tip = self.at(self.local)
+            return f"worktree /w/main\nHEAD 1\nbranch refs/heads/main\n\nworktree /w/task\nHEAD {tip}\nbranch refs/heads/task\n"
+        if args[:2] == ["git", "merge-tree"]:
+            if self.merge_conflict:
+                raise subprocess.CalledProcessError(1, args, "", "conflict")
+            return "tttt\n"  # the clean merge's tree
+        if args[:2] == ["git", "-C"] and args[3:] == ["rev-parse", "HEAD"]:
+            return f"{self.at(self.local)}\n"
+        if args[:3] == ["git", "update-ref", "-d"]:
+            if self.lock_held or self.at(self.local) != args[4]:
+                raise subprocess.CalledProcessError(1, args, "", "cannot lock ref")
+            self.local = None  # type: ignore[assignment]
+        if args[:2] == ["git", "rev-parse"]:
+            if self.at(self.local) is None:
+                raise subprocess.CalledProcessError(1, args, "", "")
+            return f"{self.at(self.local)}\n"
+        return ""
+
+
+def go(fake: Fake, *extra: str) -> int:
+    clock = iter(range(0, 10**6, 30))
+    return mwg.main(
+        ["7", *extra], gh=fake.gh, sh=fake.sh, sleep=lambda s: None, now=lambda: next(clock)
+    )
+
+
+def acts(fake: Fake) -> list[list[str]]:
+    return [c for c in fake.calls if c[:2] != ["pr", "view"]]
+
+
+def deletions(fake: Fake) -> list[list[str]]:
+    return [
+        c
+        for c in fake.calls
+        if c[:2] == ["git", "push"]
+        or c[:3] in (["git", "worktree", "remove"], ["git", "update-ref", "-d"])
+    ]
+
+
+def test_waits_updates_merges_the_head_it_saw_then_cleans_up(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = Fake(
+        [
+            view("BLOCKED"),
+            view("BEHIND"),
+            view("BLOCKED", head="ccccccc3"),
+            view("CLEAN", head="ccccccc3"),
+            view("CLEAN", head="ccccccc3", state="MERGED"),
+        ]
+    )
+    assert go(fake) == 0
+    assert acts(fake) == [
+        ["pr", "update-branch", "7"],
+        ["pr", "merge", "7", "--squash", "--match-head-commit", "ccccccc3"],
+        [
+            "git",
+            "push",
+            "--quiet",
+            "--force-with-lease=refs/heads/task:ccccccc3",
+            "origin",
+            ":refs/heads/task",
+        ],
+    ]
+    out = capsys.readouterr().out
+    assert "#7 ccccccc merge: checks passed" in out
+    assert "git worktree remove" in out  # printed for the owner, never run
+
+
+def test_the_local_side_is_never_touched() -> None:  # GH-002
+    fake = Fake([view("CLEAN", state="MERGED")])
+    assert go(fake) == 0
+    assert not any(
+        c[:2] == ["git", "worktree"] or c[:2] == ["git", "update-ref"] for c in fake.calls
+    )
+    with pytest.raises(SystemExit):
+        go(fake, "--remove-worktree")  # the option is gone
+
+
+def test_a_forks_branch_is_left_alone() -> None:  # GH-001
+    fake = Fake([dict(view("CLEAN", state="MERGED"), isCrossRepository=True)])
+    assert go(fake) == 0
+    assert acts(fake) == []
+
+
+def test_a_remote_branch_that_moved_is_left_alone(
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # GH-002
+    # The deletion carries the merged head, so a branch that moved after any lookup is refused.
+    fake = Fake([view("CLEAN", state="MERGED")], remote="bbbbbbb9")
+    assert go(fake) == 0
+    assert fake.remote == "bbbbbbb9"
+    assert "left alone" in capsys.readouterr().out
+
+
+def test_a_branch_deleted_by_someone_else_is_fine(
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # GH-003
+    fake = Fake([view("CLEAN", state="MERGED")], remote=None)
+    assert go(fake) == 0
+    assert "already gone" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("kw", [{"push_fails": True}, {"push_fails": True, "lookup_fails": True}])
+def test_a_failed_remote_deletion_is_a_failure(kw: dict) -> None:  # GH-003
+    fake = Fake([view("CLEAN", state="MERGED")], **kw)
+    assert go(fake) == 1
+
+
+def test_a_github_merge_of_a_commit_not_on_main_is_not_taken_for_the_update() -> None:  # GH-005
+    fake = Fake(
+        [view("BEHIND"), view("CLEAN", head="ccccccc3")],
+        commits={"ccccccc3": "web-flow tttt aaaaaaa1 9999999"},
+    )
+    fake.compare["9999999"] = "diverged"
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
+
+
+def test_stops_on_a_failed_check_without_merging() -> None:
+    fake = Fake(
+        [
+            view("BLOCKED"),
+            view("BLOCKED", checks=[{"name": "test (3.12)", "conclusion": "FAILURE"}]),
+        ]
+    )
+    assert go(fake) == 1
+    assert all(c[:2] == ["pr", "view"] for c in fake.calls)
+
+
+def test_times_out_while_checks_never_finish(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = Fake([view("BLOCKED")])
+    assert go(fake, "--timeout-min", "1") == 3
+    assert "timed out after 1 minutes" in capsys.readouterr().out
+
+
+def test_no_merge_after_the_deadline() -> None:  # GH-004
+    fake = Fake([view("BLOCKED"), view("BLOCKED"), view("BLOCKED"), view("CLEAN")])
+    assert go(fake, "--timeout-min", "1") == 3
+    assert acts(fake) == []
+
+
+def test_a_sent_merge_is_waited_for_not_timed_out_or_resent() -> None:  # GH-004
+    fake = Fake([view("CLEAN"), view("CLEAN"), view("CLEAN"), view("CLEAN", state="MERGED")])
+    assert go(fake, "--timeout-min", "0.5") == 0
+    assert [c for c in acts(fake) if c[:2] == ["pr", "merge"]] == [
+        ["pr", "merge", "7", "--squash", "--match-head-commit", "aaaaaaa1"]
+    ]
+
+
+UPDATE = {"ccccccc3": "web-flow tttt aaaaaaa1 0000000"}  # GitHub's merge of main into the head
+
+
+def test_a_pinned_head_allows_its_own_update_but_stops_on_a_push() -> None:  # RP-003
+    fake = Fake(
+        [view("BEHIND"), view("BLOCKED", head="ccccccc3"), view("CLEAN", head="ddddddd4")],
+        commits=UPDATE,
+    )
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
+
+
+def test_a_pinned_head_merges_after_its_own_update() -> None:
+    fake = Fake(
+        [
+            view("BEHIND"),
+            view("CLEAN", head="ccccccc3"),
+            view("CLEAN", head="ccccccc3", state="MERGED"),
+        ],
+        commits=UPDATE,
+    )
+    assert go(fake, "--head", "aaaaaaa1") == 0
+    assert ["pr", "merge", "7", "--squash", "--match-head-commit", "ccccccc3"] in fake.calls
+
+
+@pytest.mark.parametrize(
+    "commit",
+    [
+        "geoff-davis tttt aaaaaaa1 0000000",  # a merge pushed by a person
+        "web-flow tttt bbbbbbb2 0000000",  # GitHub's merge, but of another head
+        "web-flow tttt aaaaaaa1",
+        "web-flow eeee aaaaaaa1 0000000",  # GitHub's merge with a tree the clean merge lacks  # one parent: not a merge
+    ],
+)
+def test_a_push_right_after_an_update_is_not_taken_for_it(commit: str) -> None:  # GH-005
+    fake = Fake([view("BEHIND"), view("CLEAN", head="ccccccc3")], commits={"ccccccc3": commit})
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
+
+
+def test_a_pinned_head_that_never_matched_stops_without_merging() -> None:
+    fake = Fake([view("CLEAN", head="ddddddd4")])
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert acts(fake) == []
+
+
+def test_an_update_whose_clean_merge_conflicts_is_not_accepted() -> None:  # GH-005
+    fake = Fake([view("BEHIND"), view("CLEAN", head="ccccccc3")], commits=UPDATE)
+    fake.merge_conflict = True  # so GitHub's merge had a hand-made resolution
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
+
+
+def test_a_retargeted_pull_request_stops_without_merging() -> None:  # GH-008
+    fake = Fake([view("BLOCKED"), dict(view("CLEAN"), baseRefName="release")])
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
+
+
+def test_the_printed_local_cleanup_keeps_newer_commits(
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # GH-007
+    assert go(Fake([view("CLEAN", state="MERGED")])) == 0
+    out = capsys.readouterr().out
+    assert "git update-ref -d refs/heads/task aaaaaaa1" in out
+    assert "branch -D" not in out

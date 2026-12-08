@@ -393,11 +393,12 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
         "",
     ]
     # Ranks are the city's own, 1 to n; the area's rank is shown too when it differs.
+    # The words are aligned left, as text is; the ranks right, as numbers are.
     gaps = _gaps(table)
     lines += (
-        ["| Rank | Rank in area | Intersection | What the model saw |", "|---:|---:|---|---|"]
+        ["| Rank | Rank in area | Intersection | What the model saw |", "|---:|---:|:---|:---|"]
         if gaps
-        else ["| Rank | Intersection | What the model saw |", "|---:|---|---|"]
+        else ["| Rank | Intersection | What the model saw |", "|---:|:---|:---|"]
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""

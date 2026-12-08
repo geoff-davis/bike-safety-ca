@@ -16,10 +16,13 @@ lint: ## lint, check formatting and check the notebook
 	uv run --locked marimo check --strict notebooks/walkthrough.py
 typecheck: ## run mypy
 	uv run --locked mypy
+# A pass records the files tested (scripts/tested_tree.py), so the pre-push hook
+# skips the tests when those same files are pushed. CI runs every test anyway.
+TESTED_TREE = uv run --locked python scripts/tested_tree.py
 test: ## run the tests with coverage, without the slow ones
-	uv run --locked pytest -q -n 4 --cov
+	$(TESTED_TREE) run uv run --locked pytest -q -n 4 --cov
 test-all: ## run every test, the slow ones too (as CI does)
-	uv run --locked pytest -q -n 4 --cov -m ''
+	$(TESTED_TREE) run uv run --locked pytest -q -n 4 --cov -m ''
 # Separate recursive calls keep this order under make -j: a failed cheap check
 # stops before the tests start.
 check: ## all local quality gates

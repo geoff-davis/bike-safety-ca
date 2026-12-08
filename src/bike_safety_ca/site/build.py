@@ -1030,22 +1030,6 @@ def _counted(why: str) -> tuple[str, str]:
     return (seen.group(1) if seen else "", f"about {expected.group(1)}" if expected else "")
 
 
-def _no_routes(site: Site, city: City) -> str:
-    """For a city with no route study: a slim box that says so, how many cities have
-    one, and the ones in the same county, to see what a study shows."""
-    studied = [c for c in site.cities if c.routes]
-    near = [c for c in studied if c.county == city.county and c.id != city.id]
-    names = ", ".join(f'<a href="../{c.id}/index.html#routes">{e(c.name)}</a>' for c in near)
-    county = site.counties[city.county].name
-    nearby = f" In {e(county)}: {names}." if near else ""
-    how = _how_link(site, "routes", "How the route maps are made", "../")
-    return (
-        f'<div class="nostudy"><p><b>Walking and cycling routes: not yet studied for'
-        f" {e(city.name)}.</b> {len(studied)} of the site's {len(site.cities)} cities have"
-        f" a study.{nearby}</p>{_more(how)}</div>"
-    )
-
-
 def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
     """One route study as a card: its map's preview beside its title and links, its
     priorities by mode in two columns, then its sources, folded away."""
@@ -1269,8 +1253,7 @@ def city_page(
                 else "",
             )
         )
-    else:
-        parts.append(_no_routes(site, city))
+    # A city with no route study has no routes section at all (#89).
 
     # County figures, which link away from the page, come after the city's own.
     parts.append(
@@ -2202,7 +2185,7 @@ REPORT = re.compile(
 )
 CHART = re.compile(r"<figure>(<svg\b.*?</svg>)(.*?</figure>)", re.S)
 SIDES = re.compile(r"\b(?:Left|Right):|\bon the (?:left|right)\b")  # not "are left out"
-TABLE = re.compile(r"<table>.*?</table>", re.S)
+TABLE = re.compile(r"<table\b[^>]*>.*?</table>", re.S)  # also pdf.page's table.long
 
 
 def _for_screen(body: str) -> str:

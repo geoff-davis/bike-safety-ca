@@ -231,8 +231,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     plain = (out / "plainville" / "index.html").read_text()
     # A city with no route study has no routes section, button or clause in its lead.
     assert "Not yet mapped" not in plain and 'id="routes"' not in plain
-    # Instead, a slim box: not yet studied, how many cities are, and a link to one nearby.
-    assert "Walking and cycling routes: not yet studied for Plainville.</b> 1 of the" in plain
+    # Nor a box saying it is not yet studied, nor any word of routes (#89).
+    assert "not yet studied" not in plain.lower() and "nostudy" not in plain
+    assert "Walking and cycling routes" not in plain and "route map" not in plain.lower()
     assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
     assert "walk and bike to school and around town.</p>" in city
     assert "Where risk is highest" not in plain
