@@ -212,7 +212,7 @@ def _when(text: pd.Series) -> pd.Series:
     """Dates and times, read value by value so that differing precision is no obstacle."""
     try:
         return pd.to_datetime(text, errors="coerce", format="ISO8601")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return pd.to_datetime(text, errors="coerce", format="mixed")
 
 

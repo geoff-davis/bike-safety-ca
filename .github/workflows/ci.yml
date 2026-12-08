@@ -1,8 +1,9 @@
 name: CI
 
-# Required checks on main are matched by job name: `quality`, `test (3.12)` and
-# `test (3.14)`. Renaming a job or changing the matrix needs a branch-protection
-# update too.
+# Required checks on main are matched by job name: `quality` and `test (3.15)`.
+# Renaming a job or changing the matrix needs a branch-protection update too.
+# One Python, the one the project runs on (.python-version): nothing installs or
+# runs it on an older one.
 on:
   push:
     branches: [main]
@@ -32,7 +33,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Sync locked environment
         run: |
@@ -59,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.15"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -83,7 +84,7 @@ jobs:
       # were slower even on a 32-core laptop. conftest.py gives each worker one
       # numerical thread.
       - name: Test, the slow tests included
-        run: uv run --locked pytest -q -n 4 --cov -m ''
+        run: uv run --locked pytest -q -n 4 -m '' --cov
 
       - name: Hold-out check on the synthetic city
         run: uv run --locked python -m bike_safety_ca.checks.holdout --synthetic
