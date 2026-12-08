@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 main{flex:1;display:flex;min-height:0}
 #map{flex:1;min-height:300px;background:var(--ground)}
 .sl span{position:absolute;white-space:nowrap;font-size:11.5px;font-weight:600;color:#3c4852;-webkit-text-stroke:3px var(--ground);paint-order:stroke fill;pointer-events:none}
-#panel{width:400px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
+#grab{display:none}#panel{width:400px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
 #panel h2{font-size:13px;margin:12px 0 4px}#panel h2:first-child{margin-top:0}
 #panel h3{font-size:12.5px;margin:10px 0 4px}#panel details.sec{border-top:1px solid var(--line,#d0d7d4);margin-top:10px}
 #panel details.sec>summary{cursor:pointer;padding:8px 0 2px}#panel details.sec>summary h2{display:inline;margin:0}
@@ -109,7 +109,7 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}
   .leaflet-control-layers-toggle,.leaflet-touch .leaflet-control-layers-toggle{width:44px;height:44px}
   .leaflet-control-layers-expanded label{display:flex;align-items:center}
-  .legend summary{position:relative}.legend summary::after{content:"";position:absolute;inset:-13px -8px}
+  .legend summary{position:relative}.legend summary::after{content:"";position:absolute;inset:-13px -8px}#grab{--g:44px}
   .leaflet-container a.leaflet-popup-close-button::after{content:"";position:absolute;inset:-10px}
   .leaflet-popup-content a[data-see]{display:inline-block;position:relative}.leaflet-popup-content a[data-see]::after{content:"";position:absolute;inset:-14px 0}
   .leaflet-control-attribution{white-space:nowrap}.cw{display:none}.cs{display:inline}.leaflet-bottom.leaflet-left{bottom:18px}
@@ -118,6 +118,18 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}}
+@media screen and (max-width:480px){
+  body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
+  body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
+  body:not(.printing) #map{position:absolute;left:0;right:0;top:0;bottom:var(--peek);height:auto;min-height:0}
+  body:not(.printing) #panel{position:absolute;left:0;right:0;bottom:0;height:var(--peek);overflow:hidden;z-index:1001;border:0;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.2);padding-top:40px;box-sizing:border-box}
+  body.sheet-up:not(.printing) #panel{height:100%;overflow:auto;overscroll-behavior:contain}
+  body:not(.printing) #grab{display:block;position:absolute;left:0;right:0;bottom:calc(var(--peek) - var(--g));height:var(--g);z-index:1002;border:0;background:none;cursor:grab;touch-action:none}
+  body.sheet-up:not(.printing) #grab{bottom:auto;top:0}
+  body:not(.printing):not(.sheet-up) #credits{display:none}
+  body.filtering:not(.printing){--peek:0px}body.filtering:not(.printing) #panel,body.filtering:not(.printing) #grab{display:none}
+  body:not(.printing) #filters.open{max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain}
+  #grab::before{content:"";position:absolute;left:50%;top:9px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link{padding:0 7px;font-size:14px}}
 body.printing #credits{display:none}
 body.printing main{display:block}
@@ -171,7 +183,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span id="count" role="status"></span>
 <span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><div id="map"></div><div id="pkey"></div><aside id="panel"></aside></main>
+<main><div id="map"></div><div id="pkey"></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
@@ -633,7 +645,33 @@ if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
 // Recorded crashes, risky intersections or corners with unusually many crashes: one layer on the map at a time.
 const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual";
 // A row of a list shows its corner on the map. On a narrow screen the map is above the list, out of sight: bring it back.
-const toMap=()=>{const m=byId("map");if(m.scrollIntoView&&m.getBoundingClientRect().top<0)m.scrollIntoView({block:"start"});};
+// On a phone (redesign 14) the panel is a sheet over the map's foot: a peek of its head, or, pulled up or its handle
+// pressed, the whole height under the controls. A row that finds something on the map lowers it again.
+const phone=()=>!!(window.matchMedia&&matchMedia("(max-width:480px)").matches);
+// The reader lowering the sheet (its handle: a drag, a tap, Enter, Escape) with the focus in the lists: the focus moves to
+// the handle, in sight at the peek's top, so it is not left on a row below the peek. toMap() keeps its own way to the map.
+const lay=up=>{const had=!up&&phone()&&byId("panel").contains(document.activeElement);sheet(up);if(had)byId("grab").focus({preventScroll:true});};
+const sheet=up=>{document.body.classList.toggle("sheet-up",up);const g=byId("grab");if(!g)return;g.setAttribute("aria-expanded",String(up));
+  g.setAttribute("aria-label",up?"Hide the lists":"Show the lists");byId("panel").style.height="";if(!up)byId("panel").scrollTop=0;};
+{const g=byId("grab"),pl=byId("panel");let y0=null,h0=0,moved=false;
+  if(g&&g.addEventListener){
+    g.addEventListener("pointerdown",e=>{y0=e.clientY;h0=pl.getBoundingClientRect().height;moved=false;if(g.setPointerCapture)g.setPointerCapture(e.pointerId);});
+    g.addEventListener("pointermove",e=>{if(y0===null)return;const dy=y0-e.clientY;if(Math.abs(dy)>6)moved=true;
+      if(moved)pl.style.height=Math.max(120,Math.min(pl.parentNode.getBoundingClientRect().height,h0+dy))+"px";});
+    const end=e=>{if(y0===null)return;const was=document.body.classList.contains("sheet-up"),dy=y0-e.clientY;y0=null;
+      if(!moved){lay(!was);return;}lay(was?dy>-80:dy>60);};
+    g.addEventListener("pointerup",end);g.addEventListener("pointercancel",e=>{y0=null;pl.style.height="";});
+    g.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("sheet-up"))lay(false);});
+    g.addEventListener("click",e=>{if(e.detail===0)lay(!document.body.classList.contains("sheet-up"));});
+    // Tabbing into the lowered sheet raises it, so the peek is never scrolled away from its head while it says it is
+    // closed. Focus the page puts back (after a drawing, or a pop-up closing) does not: the sheet stays as it is, and the
+    // peek is kept at its head.
+    let tabbed=false;document.addEventListener("keydown",e=>{if(e.key==="Tab"){tabbed=true;setTimeout(()=>{tabbed=false;},0);}},true);
+    pl.addEventListener("focusin",()=>{if(!phone()||document.body.classList.contains("sheet-up"))return;
+      if(tabbed)sheet(true);else requestAnimationFrame(()=>{if(!document.body.classList.contains("sheet-up"))pl.scrollTop=0;});});}}
+// Lowering the sheet, the focus leaves the list for the map (a pop-up opened after may take it).
+const toMap=()=>{const was=document.body.classList.contains("sheet-up");sheet(false);
+  if(was&&phone()&&byId("panel").contains(document.activeElement))byId("map").focus({preventScroll:true});const m=byId("map");if(m.scrollIntoView&&m.getBoundingClientRect().top<0)m.scrollIntoView({block:"start"});};
 const swap=()=>{for(const [k,l] of [["crashes",layer],["risk",rkLayer],["unusual",unLayer]])if(k===shown())l.addTo(map);else l.remove();};
 // A row of the ranked list finds its corner on the map.
 // A listed intersection opens its own popup at the site. The list holds the intersections in view, so the
@@ -664,6 +702,9 @@ const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
 // A pop-up chosen in the search field (key "find") goes back to that field. This is for a pop-up the reader closes (Escape, its cross); one the page closes is another matter (see shut).
 const refocus=(key,still)=>{if(key==="find"){byId("q").focus({preventScroll:still});return;}
   const p=byId("panel"),el=key&&[...p.querySelectorAll("[data-f]")].find(x=>x.dataset.f===key);
+  // On a phone, a pop-up closed (Escape, its cross) going back to a row in the lowered sheet raises it first: the row may
+  // lie below the peek, out of sight. A redraw putting the focus back (`still`) leaves the sheet as the reader left it.
+  if(el&&!still&&phone()&&!document.body.classList.contains("sheet-up"))sheet(true);
   if(el)el.focus({preventScroll:still});else{p.tabIndex=-1;p.focus({preventScroll:still});}};
 // A pop-up chosen from a list by keyboard (a click with no pointer: e.detail is 0) takes the focus, so that it is read out;
 // Escape, or its cross, closes it and goes back to its row. `hold` gives a pop-up its row's key and those ways back and,
@@ -702,7 +743,7 @@ byId("view").addEventListener("change",()=>{spot="";showView(shown());});
 const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";spot=key;showView("crashes",[ll,18]);};
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();seeAt(a.dataset.see.split(",").map(Number));});
 // The short credit line of a narrow map leads to the whole credits, without changing the address.
-document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();sheet(true); // on a phone the credits are under the raised sheet
   byId("credits").scrollIntoView({block:"end"});byId("credits").focus({preventScroll:true});});
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
 const UCAP=50,UNNOTE=`Each circle is a corner with more bike crashes on record in ${esc(UNUSUAL.y)} than is typical for a corner like it, judged from its car crashes and from the bike crashes along its streets. Bigger: more extra crashes. A place to look first, not a finding that the corner is unsafe: more people may ride through it than its streets suggest.`;
@@ -765,7 +806,9 @@ document.addEventListener("click",e=>{if(!$("morebox").hidden&&e.target&&e.targe
 // Focus goes back to the button only when Escape was pressed inside the menu; pressed elsewhere (in Search), it stays there.
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden)return;const a=document.activeElement,inside=!!(a&&a.closest&&a.closest("#more"));
   moreOpen(false);if(inside)$("moretog").focus();});
-$("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));});
+// On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
+$("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
+  document.body.classList.toggle("filtering",open);if(open)sheet(false);});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
 // least and greatest: so empty or not a number, not a whole year, before the first, after the last), and both are when
@@ -837,7 +880,7 @@ const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
-  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("nofilt").hidden=shown()==="crashes";seg();
+  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";document.body.classList.toggle("filtering",shown()==="crashes"&&$("filters").classList.contains("open"));$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("nofilt").hidden=shown()==="crashes";seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
   if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
@@ -1151,6 +1194,10 @@ const CK=(v=>v.length===2&&v.every(isFinite)?at(v[0],v[1]):"")((ASK.get("corner"
 if(CAME&&shown()==="crashes"&&!OPEN){spot=CK;if(!HASHED&&$("area").value==="la"&&crashesAt(CK).some(r=>!r.la))$("area").value="all";}
 head(DATA.filter(keep).length,level());
 // The key goes on the map before the map is framed, with the view's own contents: the framing leaves room for it (see clear).
+// On a phone the map's box changes with the page around it (Filters opening, the credits under the raised sheet), with no
+// window resize to tell Leaflet: watched here, the map is told its size and drawn again. Not while printing, which sizes it.
+if(typeof ResizeObserver!=="undefined"){let was="";new ResizeObserver(()=>{const r=byId("map").getBoundingClientRect(),k=Math.round(r.width)+"x"+Math.round(r.height);
+  if(k===was)return;was=k;if(inPrint||sizing||!phone())return;map.invalidateSize({animate:false});draw();}).observe(byId("map"));}
 lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legend);map.on("resize",keyRoom);legend();keyRoom();
 // A framing given in the address (#lat,lon,zoom) is kept, in every view. But a corner whose pop-up the address has open is not
 // left out of the window (a narrower window than the address was written in): the map is put on it, as close as the address says.
