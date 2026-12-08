@@ -662,10 +662,10 @@ const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
 // Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[+k.v],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
-if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">corners with unusually many crashes</option>');
-  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false"><span class="lg">Unusual corners</span><span class="sh">Unusual</span></button>');}
+if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">stand-out corners</option>');
+  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false"><span class="lg">Stand-out corners</span><span class="sh">Stand-out</span></button>');}
 if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
-// Recorded crashes, risky intersections or corners with unusually many crashes: one layer on the map at a time.
+// Recorded crashes, risky intersections or stand-out corners (more crashes than similar corners): one layer on the map at a time.
 const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual";
 // A row of a list shows its corner on the map. On a narrow screen the map is above the list, out of sight: bring it back.
 // On a phone (redesign 14) the panel is a sheet over the map's foot: a peek of its head, or, pulled up or its handle
@@ -785,7 +785,7 @@ const TOP=5,figure=x=>x===null||x===undefined?"–":x<.05?"under 0.1":x.toFixed(
 const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk:":"un:")+list[TOP].c;return inPrint?list.slice(0,PRINTN):open.has(id)?list:list.slice(0,TOP);};
 // Capped (the unusual corners past UCAP have no number on the map, so none in the list), the button offers the top n, not all.
 const showAll=(id,n,capped)=>inPrint?(n>PRINTN?onMap(n-PRINTN):""):n>TOP?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
-const unusualTable=()=>`<h2>${tip(`Corners with unusually many crashes: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Both for ${esc(UNUSUAL.y)}. The badge's colour is the circle's: dark purple, very unlikely to be chance alone; light purple, unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
+const unusualTable=()=>`<h2>${tip(`More crashes than similar corners: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Both for ${esc(UNUSUAL.y)}. The badge's colour is the circle's: dark purple, very unlikely to be chance alone; light purple, unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
 const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the corners that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Expected",TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Both for ${esc(CIRCLES.y||"the years used")}.${CIRCLES.u&&CIRCLES.u!==`over the years used`?` The circles and the pop-ups give the expected crashes ${esc(CIRCLES.u)}.`:""} Click a corner for what the model saw there.</div>`;
 const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.getElementById(id);
 // The month of the latest crash on record, and how many crashes have no age, for the definitions at the filters.
@@ -902,7 +902,7 @@ const UNFILTERED=" · the crash filters do not apply to this view";
 // The header's height changes with what it holds, and the map's with it. Leaflet learns its new size only when told;
 // the "moved" it may send on being told must not start a second drawing inside the one in hand (see draw).
 let sizing=false;
-const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"Corners with unusually many bike crashes, "},titled=()=>VIEWS[shown()]+CITY;
+const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"More crashes than similar corners, "},titled=()=>VIEWS[shown()]+CITY;
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
@@ -914,7 +914,7 @@ function head(n,lv){
   // At a corner the reader came to for its crashes (see seeAt), filters still on may hide some: said beside the count, with the way to all of them. Area was seen to on the way.
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed${UNFILTERED}`
-    :odd()?`${UNUSUAL.c.length} corner${UNUSUAL.c.length===1?"":"s"} with unusually many crashes${UNFILTERED}`
+    :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}${UNFILTERED}`
     :bad||`${n} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
 // The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view
@@ -1189,7 +1189,7 @@ function riskLegend(){
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
 function unusualLegend(){
   const xs=UNUSUAL.c.map(k=>k.x),lo=Math.min(...xs),hi=Math.max(...xs);
-  return `<b>Corners with unusually many crashes</b>`+
+  return `<b>More crashes than similar corners</b>`+
     (hi>lo?`<div>${udot(lo,true)} ${udot(hi,true)} bigger: more extra bike crashes</div>`:"")+
     `<div>${udot(lo,true)} very unlikely to be chance alone</div><div>${udot(lo,false)} unlikely to be chance alone</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
     `<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`+
@@ -1304,7 +1304,7 @@ const sHas=(name,asked)=>asked.every(a=>name.some(n=>n.startsWith(a))); // each 
 const sGroups=pts=>{const gs=[];for(const p of pts){const near=gs.filter(g=>g.some(o=>Math.abs(o[0]-p[0])<.011&&Math.abs(o[1]-p[1])<.014));
   if(!near.length)gs.push([p]);else{near[0].push(p);for(const g of near.slice(1)){near[0].push(...g);gs.splice(gs.indexOf(g),1);}}}return gs;};
 // The streets and the intersections to search, made when the search is first used. An intersection known in several ways (a crash's, a
-// circle of each view) is one entry, which remembers each: its site (si), its circle among the risky intersections (risk) and among the corners with unusually many crashes (unusual).
+// circle of each view) is one entry, which remembers each: its site (si), its circle among the risky intersections (risk) and among the stand-out corners (unusual).
 let sAll=null;
 const sIndex=()=>{if(sAll)return sAll;const by=new Map(),streets=[],corners=[],seen=new Map(),circled=new Set(CIRCLES.c.map(c=>at(c[0],c[1])));
   for(const [n,la,lo,ang] of LABELS){if(!by.has(n))by.set(n,[]);by.get(n).push([la,lo,ang]);}
@@ -1348,7 +1348,7 @@ const goCorner=(x,keys)=>{const v=shown(),ll=[x.la,x.lo];let p;
   if(v==="crashes"){const s=(x.si===undefined?null:SITE[x.si])||{lat:x.la,lon:x.lo},k=at(s.lat,s.lon);spot="";putAt([ll,16]);draw();
     const says=cornerSays(k);if(says)p=listPopup(s,says,k);}
   else{const c=(v==="risk"?rkAt:unAt).get(x[v]);putAt([c?c.getLatLng():ll,Math.max(16,map.getZoom())]);draw();
-    if(c){c.openPopup();p=c.getPopup();}else p=listPopup({lat:x.la,lon:x.lo},`<b>${esc(x.n)}</b><br>${v==="risk"?"The model shows no circle at this corner.":"Not one of the corners with unusually many crashes."}`);}
+    if(c){c.openPopup();p=c.getPopup();}else p=listPopup({lat:x.la,lon:x.lo},`<b>${esc(x.n)}</b><br>${v==="risk"?"The model shows no circle at this corner.":"Not one of the stand-out corners."}`);}
   if(keys)hold(p,"find",true);};
 // The field is a combo box: typing lists the matches under it; the arrow keys go through them and Enter takes the one marked, or
 // the first; a click or a tap takes one. Escape puts the list away, and then empties the field. The list goes when the focus leaves.
