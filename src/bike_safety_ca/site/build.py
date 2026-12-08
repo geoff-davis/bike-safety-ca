@@ -290,6 +290,15 @@ def records_to(city: City) -> str:
     The area's and the city's tables come from one download; the later is taken, since a
     small city's last crash can be months before the records end.
     """
+    last = _records_end(city)
+    if not last:
+        return ""
+    year, month = (int(v) for v in last.split("-"))
+    return f"{date(year, month, 1):%B %Y}"
+
+
+def _records_end(city: City) -> str:
+    """``records_to``'s month as YYYY-MM; "" if not known."""
     found = []
     for prefix in ("area", city.summary):
         table = city.folder / "summary" / f"{prefix}_records.csv"
@@ -297,10 +306,7 @@ def records_to(city: City) -> str:
             last = str(pd.read_csv(table, dtype=str).get("last", pd.Series([""])).iloc[0])
             if re.fullmatch(r"\d{4}-\d{2}", last):
                 found.append(last)
-    if not found:
-        return ""
-    year, month = (int(v) for v in max(found).split("-"))
-    return f"{date(year, month, 1):%B %Y}"
+    return max(found, default="")
 
 
 def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
@@ -366,13 +372,24 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
 
 
+def _drops(city: City) -> pd.DataFrame | None:
+    """The city's table of falls in police reporting (``report`` writes it), if any."""
+    path = city.folder / "summary" / f"{city.summary}_reporting.csv"
+    return pd.read_csv(path, dtype={"reporting_agency": str}) if path.exists() else None
+
+
 def reporting_notes(city: City) -> list[str]:
     """Warnings of lasting falls in police reporting for the city (``report`` writes the
     table, ``checks.reporting.drop_notes`` words them); none without the table."""
-    path = city.folder / "summary" / f"{city.summary}_reporting.csv"
-    if not path.exists():
-        return []
-    return reporting.drop_notes(pd.read_csv(path, dtype={"reporting_agency": str}), city.name)
+    drops = _drops(city)
+    return [] if drops is None else reporting.drop_notes(drops, city.name)
+
+
+def reports_stopped(city: City) -> bool:
+    """Whether the page's date line points out a department that stopped filing
+    (``reporting.stopped``, #191)."""
+    drops = _drops(city)
+    return drops is not None and reporting.stopped(drops, _records_end(city))
 
 
 def by_year(city: City) -> list[tuple[int, int]]:
@@ -1084,6 +1101,10 @@ def city_page(
     odd = unusual(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     upto = f", records to {look.to}" if look.to else ""
+    # Records that end before a department's year without reports say, where the end is
+    # given, that it stopped (a fact, not the cause of the end), linking to the warning.
+    if upto and reports_stopped(city):
+        upto += ' (<a href="#crashes">one police agency stopped reporting</a>)'
     dates = (f"Crash data {period}{upto} · " if period else "") + f"built {e(site.built)}"
     # The lead and the on-page links name only what this city's page has.
     lead = f"Where cyclists are hurt in {e(city.name)}"
