@@ -523,6 +523,16 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
             # The year of records the stop is seen in starts eleven months before its last.
             # Only that year is judged, so the change came by then, perhaps well before.
             begins = month - pd.DateOffset(months=11)
+            if after == 0:
+                # None at all (#191): the agency has stopped filing. Only its reports are
+                # missing, and the first sentence, all a collapsed warning shows, says so.
+                notes.append(
+                    "One police agency appears to have stopped filing crash reports in"
+                    f" {city} by {_around(begins)}. It has filed none there in the 12 months"
+                    f" to {month:%B %Y}, against about {before:,.0f} a year before."
+                    " Crashes it would have recorded are missing, so recent years read low." + who
+                )
+                continue
             notes.append(
                 f"Police reporting appears to have changed by {_around(begins)}. Far"
                 f" fewer crash reports in {city} have come from one police agency since then:"
@@ -539,6 +549,23 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
             " across the change." + who
         )
     return notes
+
+
+def stopped(drops: pd.DataFrame, records_end: str) -> bool:
+    """Whether to point out a stopped department beside the city's records-end month.
+
+    ``drops`` is ``city_drops``'s table and ``records_end`` (YYYY-MM) the last month of the
+    city's records.  It holds when a department filed nothing in the year of records to
+    its ``to_month`` and the city's records end before that month.  It places a note; it
+    does not show why the records end there, so the note says only that one department
+    stopped (AR-01).  A department that stops while the records run to the stop's last
+    month gets no note there; the warning still says its reports are missing.
+    """
+    if drops.empty or "to_month" not in drops or not re.fullmatch(r"\d{4}-\d{2}", records_end):
+        return False
+    to = drops.to_month.astype("string").fillna("")
+    stop = to.str.fullmatch(r"\d{4}-\d{2}") & pd.to_numeric(drops.after, errors="coerce").eq(0)
+    return bool((stop & to.gt(records_end)).any())
 
 
 def last_year_ends(crashes: pd.DataFrame) -> str | None:
