@@ -60,8 +60,10 @@ STILL = ".leaflet-popup{opacity:1!important;transition:none!important}"
 PART = """
 const main=document.querySelector("main"),kids=[...main.children];
 const at=id=>kids.findIndex(k=>k.id===id);
-// The section heading after the one named: the city's page leaves out a section it has nothing for.
-const next=id=>{const i=at(id),j=kids.findIndex((k,n)=>n>i&&k.tagName==="H2");return j<0?kids.length:j;};
+// Where the part after the heading named ends: the next section heading, or a card or credit
+// line, which may come without one (the city's page leaves out a section it has nothing for).
+const ends=k=>k.tagName==="H2"||k.tagName==="SECTION"||k.matches(".nostudy,.credit");
+const next=id=>{const i=at(id),j=kids.findIndex((k,n)=>n>i&&ends(k));return j<0?kids.length:j;};
 const first=%(first)s,last=%(last)s;
 kids.forEach((k,i)=>{if(i<first||i>=last)k.remove();});
 document.querySelector("footer").remove();
