@@ -4053,3 +4053,93 @@ def test_on_a_phone_under_the_sites_bar_the_maps_title_is_for_screen_readers_onl
     )
     assert rule in phone and phone.index(rule) < phone.index("}}")
     assert TEMPLATE.count("#site-bar") == 1
+
+
+def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
+    # Redesign section 14: below 480 px the panel is a sheet with a 170 px peek under
+    # the map, which ends where the sheet begins (so the key and the credits stay over
+    # the map). Its handle, a button outside the panel (which each drawing rewrites),
+    # raises it to the full height under the controls and lowers it again, by a tap,
+    # Enter or a drag; Escape lowers it. Every rule waits while the page is laid out
+    # for printing, which sizes the map itself.
+    assert (
+        '<button type="button" id="grab" aria-controls="panel" aria-expanded="false" '
+        'aria-label="Show the lists"></button><aside id="panel"></aside></main>' in TEMPLATE
+    )
+    style = TEMPLATE[: TEMPLATE.index("</style>")]
+    block = style[style.index("body:not(.printing){height:100vh;") :]
+    block = block[: block.index("}}") + 2]
+    assert style.rindex("@media screen and (max-width:480px){", 0, style.index(block)) > 0
+    for rule in (
+        "body:not(.printing) #map{position:absolute;left:0;right:0;top:0;bottom:var(--peek);",
+        "body:not(.printing) #panel{position:absolute;left:0;right:0;bottom:0;height:var(--peek);",
+        "body.sheet-up:not(.printing) #panel{height:100%;overflow:auto;",
+        "body:not(.printing):not(.sheet-up) #credits{display:none}",
+        # The page no longer scrolls, so a long open Filters panel scrolls itself.
+        "body:not(.printing) #filters.open{max-height:45vh;max-height:45dvh;overflow-y:auto;",
+    ):
+        assert rule in block
+    assert "#grab{display:none}#panel{width:400px;" in style
+    # A row that finds something on the map lowers the sheet; the map's "Data credits"
+    # raises it, the credits being at its foot.
+    assert (
+        'const toMap=()=>{const was=document.body.classList.contains("sheet-up");sheet(false);'
+        in TEMPLATE
+    )
+    # MPS-05: lowering it, the focus goes from the list to the map.
+    assert (
+        'if(was&&phone()&&byId("panel").contains(document.activeElement))'
+        'byId("map").focus({preventScroll:true});' in TEMPLATE
+    )
+    assert "e.preventDefault();sheet(true); // on a phone the credits" in TEMPLATE
+    assert 'g.addEventListener("click",e=>{if(e.detail===0)lay(' in TEMPLATE
+    assert (
+        'if(e.key==="Escape"&&document.body.classList.contains("sheet-up"))lay(false);' in TEMPLATE
+    )
+    # MPS-01, MPS-05: Tab into the lowered sheet raises it; focus the page puts back
+    # (a drawing, a pop-up closing) does not, and the peek is kept at its head.
+    assert 'if(e.key==="Tab"){tabbed=true;setTimeout(()=>{tabbed=false;},0);}},true);' in TEMPLATE
+    assert (
+        "if(tabbed)sheet(true);else requestAnimationFrame(()=>{if(!document.body.classList"
+        '.contains("sheet-up"))pl.scrollTop=0;});' in TEMPLATE
+    )
+    # MPS-06: the sheet steps aside only while Filters is open and shown: the model
+    # views hide Filters, and their lists stay reachable.
+    assert (
+        'document.body.classList.toggle("filtering",shown()==="crashes"&&'
+        '$("filters").classList.contains("open"));' in TEMPLATE
+    )
+    # MPS-02: the handle's 44 px target lies inside the sheet, clear of the map's credits.
+    assert "bottom:calc(var(--peek) - var(--g));height:var(--g);" in block
+    assert "padding-top:40px;" in block and "#grab{--g:44px}" in style
+    # MPS-04: with Filters open the sheet steps aside, leaving the filters reachable.
+    assert "body.filtering:not(.printing){--peek:0px}" in block
+    assert 'document.body.classList.toggle("filtering",open);if(open)sheet(false);' in TEMPLATE
+    # MPS-03: the map is told when its box changes with no window resize.
+    assert (
+        "if(inPrint||sizing||!phone())return;map.invalidateSize({animate:false});draw();})"
+        '.observe(byId("map"));' in TEMPLATE
+    )
+    # MPS-07: a pop-up closed by Escape or its cross sends the focus back to its row; on
+    # a phone with the sheet lowered, the sheet is raised first so the row is in sight.
+    assert (
+        'if(el&&!still&&phone()&&!document.body.classList.contains("sheet-up"))sheet(true);\n'
+        "  if(el)el.focus({preventScroll:still});" in TEMPLATE
+    )
+    # MPS-08: a redraw's focus restore (refocus(key, true)) never raises the sheet, so a
+    # sheet dragged down after a pop-up closed stays down.
+    assert "if(was||key)refocus(key,true)" in TEMPLATE
+    # MPS-09: lowering the sheet by its handle with the focus in the lists moves the
+    # focus to the handle, in sight, not left on a row below the peek.
+    assert "if(!moved){lay(!was);return;}lay(was?dy>-80:dy>60);};" in TEMPLATE
+    assert 'sheet(up);if(had)byId("grab").focus({preventScroll:true});};' in TEMPLATE
+    # MPS-10: on a phone the open key lowers the list's sheet and makes it, its handle
+    # and the map's credits inert, so the keyboard cannot reach what the key covers.
+    assert "const modal=det.open&&phone();if(modal)sheet(false);" in TEMPLATE
+    assert (
+        'for(const el of [byId("panel"),byId("grab"),map.attributionControl&&'
+        "map.attributionControl.getContainer()])if(el)el.inert=modal;};" in TEMPLATE
+    )
+    # MPS-11: crossing the phone width with the key open runs the same sync.
+    assert 'const mq=matchMedia("(max-width:480px)");if(mq.addEventListener)' in TEMPLATE
+    assert 'mq.addEventListener("change",up);' in TEMPLATE
