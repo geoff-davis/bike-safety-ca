@@ -36,8 +36,8 @@ The user authorizes direct review requests and replies through Herdr; no
 manual relay is needed. This covers message delivery only: a review verdict
 does not authorize a commit, push or merge, which still wait for the user.
 
-Live agent names, in the bike-safety-ca workspace: one reviewer,
-`bsc-reviewer` (Codex), and any number of implementers (Claude),
+Live agent names, in the bike-safety-ca workspace: two reviewers (Codex),
+`bsc-reviewer` and `bsc-reviewer-2`, and any number of implementers (Claude),
 `bsc-implementer`, `bsc-implementer-2`, `bsc-implementer-3` and so on. A new
 Claude takes the lowest free number (`herdr agent rename <pane> <name>`).
 Before each send check `HERDR_ENV=1` and `herdr agent list` (name, agent kind,
@@ -51,10 +51,13 @@ Several implementers at once:
   in another's checkout, so staged changes do not mix. `data/` and `output/`
   stay in the main checkout; point commands at them by path.
 - Task names are unique, so handoff files and snapshot paths never collide.
-- The reviewer takes one request at a time, enforced by a lock file. Seeing
-  the reviewer idle is not enough: two implementers can both see it idle,
-  and Herdr accepts prompts to a working agent. The 60-minute loop clock
-  starts when the request is sent.
+- Each reviewer takes one request at a time, enforced by its own lock file:
+  `/tmp/bsc-review/reviewer.lock` for `bsc-reviewer`,
+  `/tmp/bsc-review/reviewer-2.lock` for `bsc-reviewer-2`. Seeing a reviewer
+  idle is not enough: two implementers can both see it idle, and Herdr
+  accepts prompts to a working agent. The 60-minute loop clock starts when
+  the request is sent.
+- Every round of a loop goes to the same reviewer, which the handoff names.
 - The handoff names the requesting implementer and pane, and the reviewer
   replies to that name only.
 
@@ -86,26 +89,41 @@ rule the reviewer keeps: it does not open files outside the snapshot.
   commit, snapshot path, what the change is meant to do, checks run,
   settled decisions. The record is committed with
   the change, so it holds no record data either.
-- Take the reviewer lock. Creating the file with `noclobber` (O_EXCL)
+- Take a reviewer's lock. Creating the file with `noclobber` (O_EXCL)
   succeeds for exactly one implementer; `mkdir` is not used because it let
-  several contenders win inside the agent sandbox (tested 2026-11-22).
+  several contenders win inside the agent sandbox (tested 2026-11-22). For a
+  new loop take whichever reviewer is free, `bsc-reviewer` first; for a later
+  round take the lock of the reviewer the handoff names.
 
   ```bash
-  L=/tmp/bsc-review/reviewer.lock; mkdir -p /tmp/bsc-review
-  ( set -o noclobber; echo "<your name> <task> $(date -u +%FT%TZ)" > "$L" ) 2>/dev/null \
-      && echo taken || echo "held: $(cat "$L")"
+  # A reviewer can still be working after its last requester released the lock:
+  # take its lock, then check it is idle or done, and if not let go and try the next.
+  ready() { herdr agent list | python3 -c 'import json, sys
+  s = {a.get("name"): a["agent_status"] for a in json.load(sys.stdin)["result"]["agents"]}
+  sys.exit(s.get(sys.argv[1]) not in ("idle", "done"))' "$1"; }
+  mkdir -p /tmp/bsc-review; RV=""
+  for n in "" -2; do   # bsc-reviewer, then bsc-reviewer-2
+      L=/tmp/bsc-review/reviewer$n.lock
+      if ( set -o noclobber; echo "<your name> <task> $(date -u +%FT%TZ)" > "$L" ) 2>/dev/null; then
+          ready bsc-reviewer$n && { RV=bsc-reviewer$n; break; }
+          rm "$L"   # the lock just taken, so never another's
+      fi
+  done
+  [ -n "$RV" ] && echo "taken: $RV ($L)" || echo "none free: $(cat /tmp/bsc-review/*.lock 2>/dev/null)"
   ```
 
-  If it is held, try again every minute or two. Never remove another
-  implementer's lock; if it is more than 60 minutes old or its holder is not
-  in `herdr agent list`, tell the user.
-- Holding the lock, check that the reviewer is idle or done, then
-  `herdr agent prompt bsc-reviewer "<absolute handoff path, snapshot path,
-  round, your name>"`, without `--wait`.
+  For a later round, loop over that reviewer's suffix alone (`""` or `-2`). If
+  the lock you need is held, try again every minute or two. Never remove
+  another implementer's lock; if it is more than 60 minutes old or its holder
+  is not in `herdr agent list`, tell the user.
+- Holding the lock (the command above has checked that its reviewer is idle
+  or done), name the reviewer in the handoff, then `herdr agent prompt "$RV"
+  "<absolute handoff path, snapshot path, round, your name>"`, without
+  `--wait`.
 - Poll the handoff file about once a minute for a verdict naming this
   round, until the loop's expiry. Agent states are hints only. If the
   reviewer is blocked or settles with no verdict, look with
-  `herdr agent read bsc-reviewer`; do not resend. At expiry tell the user.
+  `herdr agent read "$RV"`; do not resend. At expiry tell the user.
 - Keep the lock until the reviewer has appended its verdict for your round,
   then release it, also at expiry or if you abandon the request:
   `[ "$(cut -d' ' -f1 "$L")" = "<your name>" ] && rm "$L"`. Take it again
@@ -115,8 +133,9 @@ rule the reviewer keeps: it does not open files outside the snapshot.
 
 ### When reviewing
 
-- Before starting, check that `/tmp/bsc-review/reviewer.lock` names the
-  requesting implementer. If it names someone else or is missing, reply to
+- Before starting, check that your own lock file names the requesting
+  implementer: `/tmp/bsc-review/reviewer.lock` if you are `bsc-reviewer`,
+  `/tmp/bsc-review/reviewer-2.lock` if you are `bsc-reviewer-2`. If it names someone else or is missing, reply to
   the requester that it does not hold the lock, and do nothing more.
 - Work only in the snapshot named in the prompt. Read-only: never edit,
   stage, stash or reset the implementer's tree. The one file written outside
