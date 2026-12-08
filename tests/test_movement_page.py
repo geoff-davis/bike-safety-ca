@@ -60,7 +60,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -432,6 +432,104 @@ def test_a_picked_pattern_is_named_with_a_way_out_after_its_row_has_gone() -> No
     assert found["again"] == 4 and found["filtered"] == 0  # a new filter drops the picked pattern
 
 
+def test_picking_a_pattern_or_dropping_it_is_said_once() -> None:
+    rows = [_crash(), _crash(lat=34.09)] + [_crash(pk="other")]
+    said = "T_.ids.said.textContent"
+    found = _run(
+        rows,
+        f"const out={{opened:{said}}};T_.view(15);out.drawn={said};"
+        f"T_.pick({json.dumps(HOOK)});out.picked={said};T_.ids.said.textContent='';"
+        f"T_.view(15,{{s:34.0,w:-118.1,n:34.07,e:-118.0}});out.moved={said};"
+        f"document.getElementById('unpick').fire('click');out.dropped={said};"
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        f"T_.pick({json.dumps(HOOK)});T_.set('who','adult');out.filtered={said};"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["opened"] == "" and found["drawn"] == ""  # nothing picked: nothing to say
+    assert found["picked"] == f"Picked pattern: {HOOK}. 2 in view. Other crashes are drawn faint."
+    assert found["moved"] == ""  # the same pattern still picked: not said again as the map moves
+    assert found["dropped"] == "Every crash is drawn again."
+    assert found["filtered"] == "Every crash is drawn again."  # a new filter drops it
+
+
+@pytest.mark.parametrize("on_phone", [False, True], ids=["wide", "phone"])
+def test_the_skip_link_takes_the_focus_past_the_map_to_the_lists(on_phone: bool) -> None:
+    raise_on_phone = (
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});" if on_phone else ""
+    )
+    found = _run(
+        [_crash()],
+        f"{raise_on_phone}let stopped=false;"
+        "T_.ids.skipmap.fire('click',{preventDefault(){stopped=true;}});const p=T_.ids.panel,out={"
+        "stopped,focused:document.activeElement===p,outlined:p.classList.contains('skipped'),"
+        "raised:document.body.classList.contains('sheet-up')};"
+        "p.blur();out.after=p.classList.contains('skipped');console.log(JSON.stringify(out));",
+    )
+    assert found == {
+        "stopped": True,  # the address is not changed
+        "focused": True,
+        "outlined": True,
+        "raised": on_phone,  # on a phone the lists are a sheet, raised to show them
+        "after": False,  # the outline goes with the focus
+    }
+
+
+@pytest.mark.parametrize("cover", ["filters", "key"])
+def test_on_a_phone_the_skip_link_first_puts_away_what_hides_the_lists(cover: str) -> None:
+    # Filters open take the sheet off the screen (body.filtering); the open key makes it inert.
+    open_it = (
+        "T_.ids.ftog.click=()=>T_.ids.ftog.fire('click');T_.ids.ftog.click();"
+        if cover == "filters"
+        else "const k=lg.getContainer().querySelector('details');k.open=true;T_.ids.panel.inert=true;"
+    )
+    found = _run(
+        [_crash()],
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});"
+        f"{open_it}T_.ids.skipmap.fire('click',{{preventDefault(){{}}}});const p=T_.ids.panel;"
+        "console.log(JSON.stringify({focused:document.activeElement===p,inert:!!p.inert,"
+        "filtering:document.body.classList.contains('filtering'),"
+        "filters:T_.ids.filters.classList.contains('open'),"
+        "key:!!lg.getContainer().querySelector('details').open,"
+        "raised:document.body.classList.contains('sheet-up')}));",
+    )
+    assert found == {
+        "focused": True,
+        "inert": False,
+        "filtering": False,
+        "filters": False,
+        "key": False,
+        "raised": True,
+    }
+
+
+def test_a_pattern_kept_from_the_address_is_said_only_in_the_view_it_changes() -> None:
+    # A shared address can carry a pattern into the risky intersections, which do not draw it.
+    rows = [_crash(), _crash(lat=34.051)]
+    found = _node(
+        f"location.search={json.dumps('?view=risk&pattern=' + HOOK.replace(' ', '%20'))};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        _page_script(
+            rows, ranked=[{"r": 1, "c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "w": "why"}]
+        ),
+        "const out={risk:T_.ids.said.textContent,view:shown()};T_.set('view','crashes');"
+        "out.crashes=T_.ids.said.textContent;console.log(JSON.stringify(out));",
+    )
+    assert found["view"] == "risk" and found["risk"] == ""
+    assert found["crashes"].startswith(f"Picked pattern: {HOOK}.")
+
+
+def test_the_map_and_the_lists_are_named_and_the_skip_link_comes_before_the_map() -> None:
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    main = page[page.index("<main>") : page.index("</main>")]
+    assert main.index('<a href="#panel" id="skipmap"') < main.index('<div id="map"')
+    assert re.search(r'<div id="map" role="region" aria-label="Map\. [^"]+"', main)
+    assert '<aside id="panel" aria-label="Lists">' in main
+    assert '<div id="said" class="vh" role="status" data-hi=""></div>' in page
+    # Off paper: the link is a screen thing only.
+    assert 'id="skipmap" class="screen"' in main
+
+
 def test_the_key_lists_only_what_is_drawn_at_each_zoom() -> None:
     rows = [_crash(child=True, adult=False)]
     found = _run(
@@ -622,9 +720,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # framed on the city's own crashes now, no closer than the city view (zoom 14): it is
     # the one framing made, where a framing on these corners would stop at 16 (see below).
     assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == [14]
-    assert seen["opened"]["menu"] == (
-        '<option value="unusual">corners with unusually many crashes</option>'
-    )
+    assert seen["opened"]["menu"] == ('<option value="unusual">stand-out corners</option>')
     assert seen["opened"]["shown"]
     # Chosen, it is the one layer on the map, with a circle for each corner: the bigger
     # for the more extra crashes, the darker for the surer.
@@ -646,7 +742,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
         " Also rank 1 among the risky intersections. See this corner's crashes"
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
-    assert "Corners with unusually many crashes: 2" in seen["panel"]
+    assert "More crashes than similar corners: 2" in seen["panel"]
     assert (
         "more bike crashes on record in 2019–2024 than is typical for a corner like it"
         in seen["panel"]
@@ -689,7 +785,7 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     note = " · the crash filters do not apply to this view"
     for view, line in (
         ("risk", "the model's top 1 corner listed"),
-        ("unusual", "2 corners with unusually many crashes"),
+        ("unusual", "2 stand-out corners"),
     ):
         [(shown, count, printed, sized)] = bar[view]
         assert not shown and count == line + note and sized == [shown, count]
@@ -1702,7 +1798,7 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
     titles = [
         "Bike crashes, Los Altos",
         "Risky intersections: the model's top corners, Los Altos",
-        "Corners with unusually many bike crashes, Los Altos",
+        "More crashes than similar corners, Los Altos",
     ]
     assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
     assert found[4] == titles[1]  # the printed heading says the same
@@ -3018,7 +3114,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "unusual",
             "elm and pine",
             [34.07, -118.03, 16],
-            "Elm Avenue / Pine Lane Not one of the corners with unusually many crashes.",
+            "Elm Avenue / Pine Lane Not one of the stand-out corners.",
         ),
     ],
 )
@@ -3825,7 +3921,7 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     for full, short in (
         ("Recorded crashes", "Crashes"),
         ("Risky intersections", "Risky"),
-        ("Unusual corners", "Unusual"),
+        ("Stand-out corners", "Stand-out"),
     ):
         assert f'<span class="lg">{full}</span><span class="sh">{short}</span></button>' in TEMPLATE
     assert "#seg .sh{display:none}" in TEMPLATE
@@ -4067,7 +4163,8 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # for printing, which sizes the map itself.
     assert (
         '<button type="button" id="grab" aria-controls="panel" aria-expanded="false" '
-        'aria-label="Show the lists"></button><aside id="panel"></aside></main>' in TEMPLATE
+        'aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main>'
+        in TEMPLATE
     )
     style = TEMPLATE[: TEMPLATE.index("</style>")]
     block = style[style.index("body:not(.printing){height:100vh;") :]
@@ -4161,10 +4258,12 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
         in TEMPLATE
     )
     assert "border-bottom:2px solid #111" in TEMPLATE
-    assert (
-        '<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats">'
-        '</div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p>'
-        in TEMPLATE
+    # The skip link before the map is a screen thing only (class "screen"), not on paper.
+    assert re.search(
+        r'<main><a href="#panel" id="skipmap" class="screen">[^<]*</a><div id="map"[^>]*></div>'
+        r'<div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot">'
+        r'<p id="pwarn"></p><p>/\*SHORT\*/ All sources are on page 2\.</p>',
+        TEMPLATE,
     )
     # Geoff (2026-12-08): the full sources, long, start page 2, ahead of the lists; the
     # sheet's foot keeps a short credit, so a lone sheet still names the records.
@@ -4261,3 +4360,58 @@ def test_the_map_is_positioned_whatever_layout_it_started_in() -> None:
     # and scale were placed against the page: a pale box over the sheet's title, dots above
     # the map's frame and the scale under the foot.
     assert "#map{flex:1;min-height:300px;background:var(--ground);position:relative}" in TEMPLATE
+
+
+def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> None:
+    # Redesign section 14: the lowered sheet shows the headline count, then the data warning
+    # in one line. The count's block is drawn first on a phone (it follows the warning in
+    # the markup, which a desktop keeps); its heading is hidden from sight while lowered.
+    assert 'let h=`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
+    assert "body:not(.printing) #panel .ivb{order:-1}" in TEMPLATE
+    assert "body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;" in TEMPLATE
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;"
+        "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" in TEMPLATE
+    )
+    # MPK-02: while lowered, the count is one line and its breakdown (with the margin's
+    # "Show them") waits for the raised sheet, so "Read more" stays in the peek at 320 px.
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}"
+        in TEMPLATE
+    )
+    # MPK-01: "Read more" in the lowered sheet also raises it, so the warning is in sight.
+    # Lowering the sheet, or entering the phone layout lowered, closes the warning again, so
+    # the peek never says "Show less".
+    assert (
+        'shut=()=>{if(mq.matches&&!document.body.classList.contains("sheet-up")&&open.has("warnmore")){open.delete("warnmore");draw();}}'
+        in TEMPLATE
+    )
+    assert 'if(!up&&phone()&&open.has("warnmore")){open.delete("warnmore");draw();}}' in TEMPLATE
+    assert (
+        'const raise=phone()&&!document.body.classList.contains("sheet-up")&&'
+        '!open.has("warnmore");f();if(raise)lay(true);' in TEMPLATE
+    )
+
+
+def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
+    # Between 481 and 800 px the three view buttons wrapped, and at 680 to 760 px the search
+    # box squeezed them into a column: up to 800 px they keep their width on one row, and up
+    # to 640 px they take the phone's short labels.
+    assert (
+        "@media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}"
+        "#rkw .seg button{white-space:nowrap}}" in TEMPLATE
+    )
+    assert (
+        "@media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}"
+        in (TEMPLATE)
+    )
+
+
+def test_the_stand_out_corners_are_named_as_geoff_chose() -> None:
+    # #132: the full name in headings, the key and the printed title; "Stand-out corners"
+    # where space is tight; the model's anchor stays (the docs keep the old id alive).
+    assert "return `<b>More crashes than similar corners</b>`+" in TEMPLATE
+    assert '<span class="lg">Stand-out corners</span><span class="sh">Stand-out</span>' in TEMPLATE
+    assert 'unusual:"More crashes than similar corners, "' in TEMPLATE
+    assert "/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" in TEMPLATE

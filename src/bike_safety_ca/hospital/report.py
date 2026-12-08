@@ -357,7 +357,7 @@ def markdown(
     """The report's Markdown and its charts (SVG), for ``pdf.write``."""
     yearly, visits, admissions, state = _data(folder, residents, county, years)
     lines = [
-        f"# Bicycle injuries treated in hospital: {county} County",
+        f"# Bike injuries treated in hospital: {county} County",
         "",
         f"**{SHARING}**",
         "",
