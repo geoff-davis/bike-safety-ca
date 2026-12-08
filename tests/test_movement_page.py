@@ -53,11 +53,13 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
   fire(t,e){(this.listeners[t]||[]).slice().forEach(f=>f(e||{}));},
   querySelector(sel){return this._kids[sel]=this._kids[sel]||Object.assign(T_.el(sel),{inside:this});},
   querySelectorAll(sel){ // table rows or list items of one class, with their data-k; or ("[data-f]") whatever has a key to be found again by, with its data-f
+    if(sel==="details.sec"){if(!this._rows[sel]){const out=[],re=/<details class="sec" data-sec="([^"]*)"( open)?>/g;let m; // the collapsed sections, with their id and whether open
+      while((m=re.exec(this._h))){const e=T_.el(sel);e.dataset.sec=m[1];e.open=!!m[2];out.push(e);}this._rows[sel]=out;}return this._rows[sel];}
     if(!this._rows[sel]){const out=[],keyed=sel==="[data-f]",re=keyed?/ data-f="([^"]*)"/g:new RegExp('<(?:tr|li) class="'+sel.slice(1)+'[^"]*" data-k="([^"]*)"',"g");let m;
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -1105,7 +1107,7 @@ def test_a_model_corner_s_pop_up_fits_the_map_it_opens_in(view: str, row: str) -
         # The window is made a phone's after the page has opened; then a row of the list.
         f"T_.set('view','{view}');T_.map._size={{x:320,y:420}};"
         "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
-        f'target:{{closest:q=>q==="tr[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
+        f'target:{{closest:q=>q==="tr[data-{row}]"||q==="[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
         "const p=T_.map._popup,out={open:p.open,said:T_.text(p.said),"
         "size:[p.options.maxWidth,p.options.maxHeight]};"
         # And every other mark with a pop-up, in whichever view it is drawn.
@@ -1138,7 +1140,7 @@ def test_an_open_pop_up_is_laid_out_again_when_the_map_changes_size(view: str, r
         script,
         f"T_.set('view','{view}');"
         "T_.ids.panel.listeners.click.forEach(f=>f({preventDefault(){},"
-        f'target:{{closest:q=>q==="tr[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
+        f'target:{{closest:q=>q==="tr[data-{row}]"||q==="[data-{row}]"?{{dataset:{{{row}:"1"}}}}:null}}}}));'
         "const wide=T_.map._popup,out={wide:wide.options.maxWidth,said:T_.text(wide.said)};"
         "T_.map._size={x:380,y:600};T_.map.fire('resize');const p=T_.map._popup;"
         "out.open=p.open;out.narrow=p.options.maxWidth;out.same=T_.text(p.said)===out.said;"
@@ -1236,7 +1238,7 @@ UNUSUAL = {"y": "2019–2024", "c": [ODD | {"o": 3, "t": 0.4, "w": "3 bike crash
 # A click on a row of a list, by a pointer (detail 1) or by Enter or Space on its button (0).
 ROW = (
     "const row=(kind,id,detail)=>T_.ids.panel.listeners.click.forEach(f=>f({detail,"
-    "preventDefault(){},target:{closest:q=>q==='tr[data-'+kind+']'?{dataset:{[kind]:String(id)}}:null}}));"
+    "preventDefault(){},target:{closest:q=>q==='tr[data-'+kind+']'||q==='[data-'+kind+']'?{dataset:{[kind]:String(id)}}:null}}));"
     "const keyed=k=>T_.ids.panel.querySelectorAll('[data-f]').find(e=>e.dataset.f===k);"
 )
 
@@ -3697,3 +3699,89 @@ def test_the_two_years_wrap_as_one() -> None:
         '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
         '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
     )
+
+
+def _diagram_panel(rows: list[dict[str, Any]], then: str = "") -> dict[str, Any]:
+    """The side panel at collision-diagram zoom (18), and after ``then``."""
+    return _node(
+        _page_script(rows, sites=[CORNER]),
+        ROW,
+        "const out={};T_.view(18);out.near=T_.ids.panel.innerHTML;"
+        + then
+        + "out.after=T_.ids.panel.innerHTML;console.log(JSON.stringify(out));",
+    )
+
+
+def test_at_diagram_zoom_the_crashes_come_first_then_collapsed_sections() -> None:
+    # Redesign section 12: the in-view count; the crashes in view as rows (injury dot,
+    # date and injury, the pattern below), each opening its crash; then "Repeated
+    # patterns", "Streets in view" and "Diagram check", collapsed, in that order.
+    rows = [
+        _crash(si=7, y=2019, ym="Dec 2019", h=11),
+        _crash(si=7, y=2022, ym="Mar 2022", h=17, sv="2", lt="C"),
+        _crash(si=7, y=2022, ym="Mar 2022", h=8),
+        _crash(si=7, y=2021, ym="Sep 2021", h=9, pk="other"),
+    ]
+    panel = _diagram_panel(rows)["near"]
+    order = [
+        panel.index("<h2>In view</h2>"),
+        panel.index("<h2>Crashes in view</h2>"),
+        panel.index('<details class="sec" data-sec="secpat">'),
+        panel.index('<details class="sec" data-sec="secst">'),
+    ]
+    assert order == sorted(order)
+    assert "<table><tr><th>When</th>" not in panel  # the crash table is one zoom out
+    assert '<summary data-f="sec:secpat"><h2>Repeated patterns (1)</h2></summary>' in panel
+    assert "<details" in panel and " open>" not in panel  # all collapsed
+    # Newest first: 5 pm before 8 am on the same month.
+    first = panel.index('<li class="crow"')
+    assert panel.index("Mar 2022, 5 pm</b>", first) < panel.index("Mar 2022, 8 am</b>", first)
+    assert panel.index("Mar 2022, 8 am</b>", first) < panel.index("Sep 2021, 9 am</b>", first)
+    assert panel.index("Sep 2021, 9 am</b>", first) < panel.index("Dec 2019, 11 am</b>", first)
+    assert (
+        '<li class="crow" data-cr="1"><button type="button" class="rb go" data-f="cr:1">'
+        '<span class="l1"><span class="sevdot"'
+    ) in panel
+    assert "<b>Mar 2022, 5 pm</b> · Serious injury · after dark</span>" in panel
+    assert f'<span class="l2">{html.escape(HOOK[0].upper() + HOOK[1:])}</span>' in panel
+
+
+def test_at_diagram_zoom_five_crashes_show_then_the_rest_on_request() -> None:
+    rows = [_crash(si=7, y=2010 + i, ym=f"Mar {2010 + i}") for i in range(8)]
+    found = _diagram_panel(rows, "T_.ids.morecr.onclick();")
+    assert found["near"].count('<li class="crow"') == 5
+    assert 'id="morecr" data-f="morecr" aria-expanded="false">and 3 more</button>' in found["near"]
+    assert found["after"].count('<li class="crow"') == 8
+    assert 'aria-expanded="true">Show fewer</button>' in found["after"]
+
+
+def test_a_section_opened_at_diagram_zoom_stays_open_when_the_panel_is_redrawn() -> None:
+    found = _diagram_panel(
+        [*AT_CORNER, _crash(si=7)],
+        "const d=T_.ids.panel.querySelectorAll('details.sec')[0];d.open=true;d.ontoggle();"
+        "T_.view(18);",
+    )
+    assert '<details class="sec" data-sec="secpat" open>' in found["after"]
+
+
+def test_an_hour_not_stated_sorts_within_its_own_month() -> None:
+    # MPZ-01: a crash in January with no hour sorted as the last hour of December.
+    rows = [
+        _crash(si=7, y=2024, ym="Dec 2024", h=23),
+        _crash(si=7, y=2025, ym="Jan 2025", h=None),
+    ]
+    panel = _diagram_panel(rows)["near"]
+    assert panel.index("<b>Jan 2025, hour not stated</b>") < panel.index("<b>Dec 2024, 11 pm</b>")
+
+
+def test_a_section_opened_for_paper_is_not_kept_open_after_printing() -> None:
+    # MPZ-02: on paper every section is drawn open; the browser fires their toggle
+    # events after printing, which recorded them as opened by the reader.
+    found = _diagram_panel(
+        [*AT_CORNER, _crash(si=7)],
+        "inPrint=true;T_.view(18);out.paper=T_.ids.panel.innerHTML;"
+        "const ds=T_.ids.panel.querySelectorAll('details.sec');inPrint=false;"
+        "for(const d of ds){d.dataset.print='1';d.ontoggle();}T_.view(18);",
+    )
+    assert '<details class="sec" data-sec="secpat" data-print="1" open>' in found["paper"]
+    assert " open>" not in found["after"]
