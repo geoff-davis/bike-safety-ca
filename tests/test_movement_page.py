@@ -4261,3 +4261,49 @@ def test_the_map_is_positioned_whatever_layout_it_started_in() -> None:
     # and scale were placed against the page: a pale box over the sheet's title, dots above
     # the map's frame and the scale under the foot.
     assert "#map{flex:1;min-height:300px;background:var(--ground);position:relative}" in TEMPLATE
+
+
+def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> None:
+    # Redesign section 14: the lowered sheet shows the headline count, then the data warning
+    # in one line. The count's block is drawn first on a phone (it follows the warning in
+    # the markup, which a desktop keeps); its heading is hidden from sight while lowered.
+    assert 'let h=`<div class="ivb"><h2>In view</h2><p class="iv">' in TEMPLATE
+    assert "body:not(.printing) #panel .ivb{order:-1}" in TEMPLATE
+    assert "body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;" in TEMPLATE
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;"
+        "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" in TEMPLATE
+    )
+    # MPK-02: while lowered, the count is one line and its breakdown (with the margin's
+    # "Show them") waits for the raised sheet, so "Read more" stays in the peek at 320 px.
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}"
+        in TEMPLATE
+    )
+    # MPK-01: "Read more" in the lowered sheet also raises it, so the warning is in sight.
+    # Lowering the sheet, or entering the phone layout lowered, closes the warning again, so
+    # the peek never says "Show less".
+    assert (
+        'shut=()=>{if(mq.matches&&!document.body.classList.contains("sheet-up")&&open.has("warnmore")){open.delete("warnmore");draw();}}'
+        in TEMPLATE
+    )
+    assert 'if(!up&&phone()&&open.has("warnmore")){open.delete("warnmore");draw();}}' in TEMPLATE
+    assert (
+        'const raise=phone()&&!document.body.classList.contains("sheet-up")&&'
+        '!open.has("warnmore");f();if(raise)lay(true);' in TEMPLATE
+    )
+
+
+def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
+    # Between 481 and 800 px the three view buttons wrapped, and at 680 to 760 px the search
+    # box squeezed them into a column: up to 800 px they keep their width on one row, and up
+    # to 640 px they take the phone's short labels.
+    assert (
+        "@media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}"
+        "#rkw .seg button{white-space:nowrap}}" in TEMPLATE
+    )
+    assert (
+        "@media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}"
+        in (TEMPLATE)
+    )

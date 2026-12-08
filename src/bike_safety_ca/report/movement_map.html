@@ -115,6 +115,8 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-control-attribution{white-space:nowrap}.cw{display:none}.cs{display:inline}.leaflet-bottom.leaflet-left{bottom:18px}
   #credits{display:block;padding:8px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);background:var(--panel)}}
 #seg .sh{display:none}
+@media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}#rkw .seg button{white-space:nowrap}}
+@media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}}
@@ -127,6 +129,10 @@ main{flex:1;display:flex;min-height:0}
   body:not(.printing) #grab{display:block;position:absolute;left:0;right:0;bottom:calc(var(--peek) - var(--g));height:var(--g);z-index:1002;border:0;background:none;cursor:grab;touch-action:none}
   body.sheet-up:not(.printing) #grab{bottom:auto;top:0}
   body:not(.printing):not(.sheet-up) #credits{display:none}
+  body:not(.printing) #panel{display:flex;flex-direction:column}body:not(.printing) #panel>*{flex:none}body:not(.printing) #panel .ivb{order:-1}
+  body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}
+  body:not(.printing):not(.sheet-up) #panel .callout{display:flex;align-items:baseline;gap:8px}body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .callout p+p{display:none}body:not(.printing):not(.sheet-up) #panel .callout .lk{flex:none}
   body.filtering:not(.printing){--peek:0px}body.filtering:not(.printing) #panel,body.filtering:not(.printing) #grab{display:none}
   body:not(.printing) #filters.open{max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain}
   #grab::before{content:"";position:absolute;left:50%;top:9px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
@@ -669,7 +675,8 @@ const phone=()=>!!(window.matchMedia&&matchMedia("(max-width:480px)").matches);
 // the handle, in sight at the peek's top, so it is not left on a row below the peek. toMap() keeps its own way to the map.
 const lay=up=>{const had=!up&&phone()&&byId("panel").contains(document.activeElement);sheet(up);if(had)byId("grab").focus({preventScroll:true});};
 const sheet=up=>{document.body.classList.toggle("sheet-up",up);const g=byId("grab");if(!g)return;g.setAttribute("aria-expanded",String(up));
-  g.setAttribute("aria-label",up?"Hide the lists":"Show the lists");byId("panel").style.height="";if(!up)byId("panel").scrollTop=0;};
+  g.setAttribute("aria-label",up?"Hide the lists":"Show the lists");byId("panel").style.height="";if(!up)byId("panel").scrollTop=0;
+  if(!up&&phone()&&open.has("warnmore")){open.delete("warnmore");draw();}}; // lowered, the warning is one line again: its button says "Read more" and opens it in one tap (MPK-01)
 {const g=byId("grab"),pl=byId("panel");let y0=null,h0=0,moved=false;
   if(g&&g.addEventListener){
     g.addEventListener("pointerdown",e=>{y0=e.clientY;h0=pl.getBoundingClientRect().height;moved=false;if(g.setPointerCapture)g.setPointerCapture(e.pointerId);});
@@ -1031,7 +1038,7 @@ function panel(lv,rows,all=rows,more=0){
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
   const beyond=(out?` · ${out} beyond the city line, faded`:"")+(more?`<br>${more} more within ${MARGIN} m of the city line. <button type="button" class="lk" id="widen" data-f="widen">Show them</button>`:"");
-  let h=`<h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block${beyond}</div>`;
+  let h=`<div class="ivb"><h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block${beyond}</div></div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${rows.filter(r=>r.pk===hi).length} in view. Other crashes are drawn faint.<br><button id="unpick" type="button">Show every crash</button></div>`;
   // At collision-diagram zoom the diagram check, the patterns and the streets are collapsed sections under the crashes:
@@ -1082,6 +1089,8 @@ function panel(lv,rows,all=rows,more=0){
   // A section's open or closed, as the reader leaves it. One drawn open for paper fires its toggle late, after printing: not theirs.
   for(const d of p.querySelectorAll?p.querySelectorAll("details.sec"):[])d.ontoggle=()=>{if(inPrint||d.dataset.print)return;if(d.open)open.add(d.dataset.sec);else open.delete(d.dataset.sec);};
   for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
+  // In the lowered phone sheet the warning is one line: "Read more" also raises the sheet, so what it opens is in sight (MPK-01).
+  {const wm=$("warnmore");if(wm){const f=wm.onclick;wm.onclick=()=>{const raise=phone()&&!document.body.classList.contains("sheet-up")&&!open.has("warnmore");f();if(raise)lay(true);};}}
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
 }
 map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
@@ -1201,6 +1210,8 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   det.addEventListener("toggle",up);up();
   // The same when the screen crosses the phone width with the key open (a rotated phone, a resized window).
   if(window.matchMedia){const mq=matchMedia("(max-width:480px)");if(mq.addEventListener)mq.addEventListener("change",up);else if(mq.addListener)mq.addListener(up);}
+  // Entering the phone layout with the sheet lowered and the warning open (a rotated phone, a resized window): the warning is one line again, as when the sheet is lowered (MPK-01).
+  if(window.matchMedia){const mq=matchMedia("(max-width:480px)"),shut=()=>{if(mq.matches&&!document.body.classList.contains("sheet-up")&&open.has("warnmore")){open.delete("warnmore");draw();}};if(mq.addEventListener)mq.addEventListener("change",shut);else if(mq.addListener)mq.addListener(shut);}
   d.querySelector(".kx").addEventListener("click",()=>{det.open=false;det.querySelector("summary").focus();});
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);return d;};
 // The open key is no taller than the room between the background chooser above it and the credits under it. Taller,
