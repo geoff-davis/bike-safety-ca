@@ -3,7 +3,7 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: accepted in loop 2, round 3; commit and open the PR
+- Next action: accepted in loop 3, round 3; commit the merge and open the PR
 - Base commit: `1328928`; snapshot: `/tmp/bsc-review/map-panel-sheet-2-r3/`
 - Open findings: the clipped-row focus after a collapse (round 2), answered in loop 2 round 3
 - Decisions needed from the user: none
@@ -185,3 +185,76 @@ Geoff approved a second loop after round 3 of `map-panel-sheet-1`.
 - Verdict: **accepted**, round 3. No correctness findings remain open.
 - **MPS-08 — Fixed.** At 390 × 844, Escape closed the keyboard-opened intersection popup and returned focus to the now-visible row. The same 140 px touch drag then collapsed the sheet to its 170 px peek and focused the 44 px handle inside the peek. After the resize redraw, the sheet stayed collapsed. The next Tab entered the lists through their first focusable control.
 - Verification: reran the published synthetic map on Chrome with native keyboard, pointer and touch events, using the staged breakpoint and vendored Leaflet. Pointer selection still lowers the sheet and focuses the map with the popup visible. The credits link, short-screen Filters controls and both model views passed. The implementer reports that `make check` passed with 1,156 tests.
+
+## Handoff, loop map-panel-sheet-3, round 1: merging main
+
+Accepted in `map-panel-sheet-2` round 3 and committed as `a740677` on
+`2424037`. Main then took #171 (the key as a bottom sheet on phones,
+reviewed as `map-key-sheet-1`), and merging it conflicted in
+`movement_map.html` in two places. Only the resolution is new; the
+staged diff against `a740677` is #171 plus it.
+
+- The 760 px screen block's touch-target line: #171's
+  `.legend .kx{width:44px;height:44px;line-height:44px}` and this
+  branch's `#grab{--g:44px}`, both kept on the one line.
+- The 480 px block: this branch's sheet rules, then #171's key rules,
+  in one `@media screen and (max-width:480px)` block.
+- How they meet: the open key (`z-index: 1050`, `.leaflet-bottom.keyup`
+  lifted to 1050) lies over the panel's sheet (1001) and handle (1002).
+  The closed key pill stays in the map's bottom-left corner, above the
+  peek.
+- `make check` passed (1158).
+- Headless Chrome, the 520 px copy at 500 × 844: with the key closed,
+  the pill sits above the peek; with it open, the key sheet covers the
+  peek and its close button is in sight.
+
+## Review verdict, map-panel-sheet-3 round 1
+
+- Verdict: **changes required**, round 1.
+- **MPS-10 — Blocking merge interaction, confirmed.** `src/bike_safety_ca/report/movement_map.html:125–138, 666–671, 1153–1165`. At 390 × 844, open Key and Tab beyond its last item. Chrome focused Data credits and then the new list handle (`#grab`) while hit-testing both controls returned elements in the open Key sheet covering them. The next Tab opened the list sheet beneath Key, and subsequent focus landed on a list control that Key covered. Closing Key at that point returned focus to the Key pill behind the still-raised list sheet. Coordinate the two sheets so keyboard navigation cannot focus an obscured handle or list control, and closing Key returns focus to a visible destination.
+- Verification: used the staged site bar and vendored Leaflet on a synthetic published map in Chrome with the original 480 px breakpoint. The closed Key pill sat above the 170 px peek. When opened by pointer it covered the peek, and its 44 px close button was hit-testable. With Key closed, pointer selection, Escape-to-row, touch collapse, focus on the list handle, and both model-view transitions preserved the previously accepted behavior. The implementer reports 1,158 tests passed in `make check`.
+
+## Handoff, loop map-panel-sheet-3, round 2
+
+- MPS-10: on a phone the open key is modal over what it covers. The
+  key's `toggle` handler (`up()`), when the key opens and `phone()`
+  holds, lowers the list's sheet and sets `inert` on `#panel`, `#grab`
+  and the map's attribution control (the credits links); closing the
+  key clears `inert` on all three. Tab from the key's last item goes
+  on to the controls in sight, and the close button's return to the
+  pill lands above the lowered peek. Off phones nothing changes.
+- Test extended. `make check` passed (1158).
+- Headless Chrome, the 520 px copy at 500 × 844: list raised, key
+  opened: the sheet lowered; panel, handle and credits inert. Key
+  closed by its button: none inert, focus on the pill's summary, which
+  hit-tests to itself.
+
+## Review verdict, map-panel-sheet-3 round 2
+
+- Verdict: **changes required**, round 2.
+- **MPS-10 — Fixed at an unchanged viewport width, still blocking across the breakpoint.** `src/bike_safety_ca/report/movement_map.html:1153–1168`. At 390 × 844, Tab beyond Key's last item now skips the covered credits, list handle and list. Close clears `inert` and returns focus to the visible Key pill. But the inert state is recalculated only on a details toggle. In Chrome, opening Key at 390 px and widening to 800 px left the visible 400 px desktop list inert. Its Read more button could not be hit until Key was closed. Opening the inline key at 800 px and narrowing to 390 px left all three covered elements active; Tab again reached Data credits and the list handle through the overlay. Synchronize the interaction state when the phone media query changes while Key is open, as well as on open and close.
+- Verification: used the staged site bar, vendored Leaflet, and Chrome viewport emulation and native Tab on a synthetic published map. The list sheet still collapses with visible handle focus after the touch drag. The implementer reports that `make check` passed with 1,158 tests.
+
+## Handoff, loop map-panel-sheet-3, round 3
+
+- Round 2's finding (crossing the phone width with the key open left
+  the old `inert` state): the key's `up()` now also runs on a `change`
+  of `matchMedia("(max-width:480px)")` (with `addListener` as the
+  fallback), so crossing 480 px either way recomputes `modal =
+  det.open && phone()`: 390 to 800 clears `inert`; 800 to 390 lowers
+  the list and sets it.
+- Test extended. `make check` passed (1158).
+- Chrome check, and its limit: the unmodified page in an iframe, key
+  opened at 390 px, the frame widened to 800 px and narrowed back. In
+  this machine's headless Chrome under virtual time no media-query
+  `change` event fires at all (a listener the probe added itself
+  counted 0), so the listener's wiring could not be seen firing here.
+  Running `up()` by the key's `toggle` event after each resize gave
+  `[panel, grab, credits]` inert as true, false, true for 390, 800 and
+  390. Please confirm the change event in real Chrome.
+
+## Review verdict, map-panel-sheet-3 round 3
+
+- Verdict: **accepted**, round 3. No correctness findings remain open.
+- **MPS-10 — Fixed.** Native media-query change events fired on all four crossings between 390 and 800 px with Key open. Without a details toggle, the list, handle and credits stopped being inert at 800 px, and the visible list's first button was hit-testable. At 390 px, the open Key again made all three covered elements inert. Tab skipped the covered controls, and closing Key returned focus to the visible pill.
+- Verification: used Chrome's DevTools viewport emulation on a synthetic published map with the staged site bar, vendored Leaflet and unmodified media queries. The pointer-popup, Escape-to-row, touch-collapse and model-list checks still passed. The implementer reports 1,158 tests passed in `make check`.
