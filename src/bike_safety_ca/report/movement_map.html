@@ -114,6 +114,11 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-popup-content a[data-see]{display:inline-block;position:relative}.leaflet-popup-content a[data-see]::after{content:"";position:absolute;inset:-14px 0}
   .leaflet-control-attribution{white-space:nowrap}.cw{display:none}.cs{display:inline}.leaflet-bottom.leaflet-left{bottom:18px}
   #credits{display:block;padding:8px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);background:var(--panel)}}
+#seg .sh{display:none}
+@media screen and (max-width:480px){
+  h1{font-size:17px}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
+  #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}}
+@media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link{padding:0 7px;font-size:14px}}
 body.printing #credits{display:none}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
@@ -146,7 +151,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="ptitle"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><div id="pfilters"></div><div class="note">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</div></div>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
-<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true">Recorded crashes</button><button type="button" id="v-risk" data-v="risk" aria-pressed="false">Risky intersections</button></span><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
+<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <span id="filters">
@@ -623,7 +628,7 @@ const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set
 // Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[+k.v],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
 if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">corners with unusually many crashes</option>');
-  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false">Unusual corners</button>');}
+  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false"><span class="lg">Unusual corners</span><span class="sh">Unusual</span></button>');}
 if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
 // Recorded crashes, risky intersections or corners with unusually many crashes: one layer on the map at a time.
 const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual";
@@ -814,7 +819,7 @@ const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
-  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").textContent="Filters"+(set?` (${set} set)`:"");$("nofilt").hidden=shown()==="crashes";seg();
+  $("filters").hidden=$("ftog").hidden=shown()!=="crashes";$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("nofilt").hidden=shown()==="crashes";seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.
   if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
