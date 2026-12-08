@@ -3619,3 +3619,11 @@ def test_the_corner_tables_fit_a_phone_and_agree_with_the_pop_ups() -> None:
     assert '<td class="n">1<span class="sub">11 in area</span></td>' in risk
     assert "U1 2 under 0.1" in unusual
     assert "Show the top 50" in unusual and "Show all" not in unusual
+
+
+def test_the_two_years_wrap_as_one() -> None:
+    # "Years 2014" and "to 2025" were split across the toolbar's rows at 1100 px.
+    assert (
+        '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
+        '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
+    )
