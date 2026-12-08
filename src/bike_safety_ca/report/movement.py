@@ -779,9 +779,7 @@ def page(
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
-        "/*REPORTING*/": "".join(
-            f'<div class="rwarn">⚠ {html.escape(w)}</div>' for w in warnings or []
-        ),
+        "/*REPORTING*/": compact(warnings or []),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
