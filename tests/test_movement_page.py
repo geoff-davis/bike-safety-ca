@@ -4015,3 +4015,17 @@ def test_the_key_says_the_margins_crashes_are_faded_in_the_crash_view_only() -> 
         "crashes beyond it, within ${MARGIN} m, are faded</div>`;" in TEMPLATE
     )
     assert 'k.innerHTML=cityKey(shown()==="crashes"?level():shown());' in TEMPLATE
+
+
+def test_on_a_phone_under_the_sites_bar_the_maps_title_is_for_screen_readers_only() -> None:
+    # Redesign section 14: on the site, a phone's 52 px bar names the map and the city,
+    # so below 480 px the map's own heading leaves the screen. It is hidden visually,
+    # not with display:none, so the page keeps its h1 for screen readers. A map
+    # without the bar (opened on its own) keeps its heading in view.
+    phone = TEMPLATE[TEMPLATE.index("@media screen and (max-width:480px){") :]
+    rule = (
+        "#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;"
+        "clip:rect(0 0 0 0);white-space:nowrap}"
+    )
+    assert rule in phone and phone.index(rule) < phone.index("}}")
+    assert TEMPLATE.count("#site-bar") == 1
