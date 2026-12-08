@@ -822,15 +822,16 @@ def _bar(up: str, trail: Trail, links: str) -> str:
     return f'<header>{_wordmark(up)}<nav class="site">{links}</nav>{_menu(links)}</header>{crumbs}'
 
 
-def _menu(links: str) -> str:
-    """The site's links again, behind a Menu button: a phone shows this in place of the
-    row of links (spec v2, section 14), a wider screen hides it. It closes when the
-    keyboard leaves it, or on Escape, so it never covers what has the focus next."""
+def _menu(links: str, button: str = "Menu") -> str:
+    """The site's links again, behind a Menu button (``button``, its contents): a phone
+    shows this in place of the row of links (spec v2, section 14), a wider screen hides
+    it. It closes when the keyboard leaves it, or on Escape, so it never covers what has
+    the focus next."""
     leave = "if(!this.contains(event.relatedTarget))this.open=false"
     escape = "if(event.key==='Escape'&&this.open){this.open=false;this.firstChild.focus()}"
     return (
         f'<details class="menu" onfocusout="{e(leave)}" onkeydown="{e(escape)}">'
-        "<summary>Menu</summary>"
+        f"<summary>{button}</summary>"
         f'<nav class="site-menu" aria-label="Site">{links}</nav></details>'
     )
 
@@ -2419,6 +2420,57 @@ BAR_STYLE = (
 )
 
 
+# On a phone (spec v2, section 14) the bar is the map's header instead, 52px high: a back
+# arrow to the step before the map, the map's title with its place below, and the site's
+# links behind a menu button. The map's own title row gives way to it (the map's job).
+# Every rule is under #site-bar, because the map page has its own styles and not the
+# site's; the menu opens over the map, above Leaflet's panes and controls.
+ICON = (
+    '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none"'
+    ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="{}"></path></svg>'
+)
+BACK_ICON, MENU_ICON = ICON.format("M13 5l-6 6 6 6"), ICON.format("M3 6h16M3 11h16M3 16h16")
+MAP_HEADER_STYLE = (
+    "<style>#site-bar .map-head,#site-bar .menu{display:none}"
+    "@media (max-width:480px){#site-bar{height:52px;box-sizing:border-box;flex-wrap:nowrap;"
+    "align-items:center;gap:4px;padding:0 4px 0 8px;position:relative;z-index:1100}"
+    "#site-bar nav.crumbs,#site-bar nav.site{display:none}"
+    "#site-bar .map-head{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:0}"
+    "#site-bar .map-head a.back,#site-bar .menu summary{width:44px;height:44px;flex:none;"
+    "display:inline-flex;align-items:center;justify-content:center;color:#14202b}"
+    "#site-bar .map-head p{margin:0;min-width:0;font-size:16px;font-weight:700;line-height:1.2;"
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+    "#site-bar .map-head p span{display:block;font-size:12px;font-weight:400;color:#55636e;"
+    "overflow:hidden;text-overflow:ellipsis}"
+    "#site-bar .menu{display:block}#site-bar .menu summary{list-style:none;cursor:pointer}"
+    "#site-bar .menu summary::-webkit-details-marker{display:none}"
+    "#site-bar .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;"
+    "clip:rect(0 0 0 0);white-space:nowrap}"
+    "#site-bar .menu[open] .site-menu{position:absolute;left:0;right:0;top:100%;"
+    f"display:flex;flex-direction:column;background:#fff;border-bottom:3px solid {ACCENT};"
+    "box-shadow:0 6px 12px rgba(0,0,0,.12)}"
+    "#site-bar .site-menu a{padding:12px 20px;font-size:16px;border-top:1px solid #d0d7d4}}"
+    "</style>"
+)
+
+
+def _map_head(trail: Trail, links: str) -> str:
+    """The bar's phone form (``MAP_HEADER_STYLE``): back to the step before the map, the
+    map's title (the trail's last step) with the city below it, and the menu."""
+    title = trail[-1][0] if trail else ""
+    back_label, back = (trail[-2][0], trail[-2][1]) if len(trail) > 1 else ("Home", None)
+    place = trail[0][0] if len(trail) > 1 else ""
+    city = f"<span>{e(place)}</span>" if place else ""
+    arrow = (
+        f'<a class="back" href="{e(back)}" aria-label="Back to {e(back_label)}">{BACK_ICON}</a>'
+        if back
+        else ""
+    )
+    menu = _menu(links, f'{MENU_ICON}<span class="visually-hidden">Menu</span>')
+    return f'<div class="map-head">{arrow}<p>{e(title)}{city}</p></div>{menu}'
+
+
 SLOT = '<div id="site-bar"></div>'
 
 
@@ -2436,7 +2488,10 @@ def add_bar(
     """
     text = page.read_text()
     links = _links(up, guide, section=section)
-    inner = f'{BAR_STYLE}{_crumbs(up, trail)}<nav class="site">{links}</nav>'
+    inner = (
+        f"{BAR_STYLE}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
+        f'<nav class="site">{links}</nav>{_map_head(trail, links)}'
+    )
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
     elif SLOT in text:
