@@ -10,7 +10,7 @@ from bike_safety_ca.hospital import pdf, population, report, sample
 def test_the_sample_report_says_it_is_made_up_and_credits_no_one(tmp_path):
     before = (population.COUNTIES, population.NAMES, pdf.STYLE)
     text, charts = sample.markdown(tmp_path)
-    assert text.startswith("# Bicycle injuries treated in hospital: Sample County")
+    assert text.startswith("# Bike injuries treated in hospital: Sample County")
     assert text.count(sample.NOTICE) == 2  # under the title, and as the source
     assert "California Department of Public Health" not in text
     assert "as published by EpiCenter" not in text

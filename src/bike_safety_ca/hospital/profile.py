@@ -1033,7 +1033,7 @@ def _markdown(
     place = f"{county} County" if county else "California"
     who = f"residents of {place}" if county else "all California residents"
     lines = [
-        f"# Bicycle injuries treated in hospital: {place}, {span}",
+        f"# Bike injuries treated in hospital: {place}, {span}",
         "",
         f"**{SHARING}**",
         "",
@@ -1048,7 +1048,7 @@ def _markdown(
         "",
         f"**{RANGES}**",
         "",
-        "## Bicycle injuries treated in hospital, by age",
+        "## Bike injuries treated in hospital, by age",
         "",
         *points["totals"],
         "",
@@ -1059,7 +1059,7 @@ def _markdown(
         "in admission counts once, as an admission). Right: the share of those that were "
         f"admissions. {CHART_NOTE} {CREDIT}",
         "",
-        "## Bicycle injuries treated in hospital, by age and sex",
+        "## Bike injuries treated in hospital, by age and sex",
         "",
         *points["sexes"],
         "",
