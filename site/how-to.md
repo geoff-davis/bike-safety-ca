@@ -45,22 +45,22 @@ The crash map is the record: what police wrote down, crash by crash. It shows th
 
     Zoomed in, each crash is drawn with a line for each party, up to where they met: red for the cyclist, blue for a car or truck. In the picture, five of the six crashes look the same. A cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, five times, is something to show an engineer.
 
-2. Narrow the crashes with the filters: the cyclist's age, the years, school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means, and the one beside **To year** gives the month the records run to: the latest year is partial.
-3. Change **Show** from **recorded crashes** to **risky intersections** to see how the crash model rates the corners nearby.
+2. Narrow the crashes with the filters: the cyclist's age and the years, and under **More filters** school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side. The **More filters** button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means, and the one beside the years gives the month the records run to: the latest year is partial.
+3. The map opens on **Recorded crashes**. Press **Risky intersections**, beside it at the left of the controls, to see how the crash model rates the corners nearby.
 
-    ![The crash map's controls, with the Show menu boxed](../images/how-to/show-controls.png)
+    ![The crash map's controls, with the three view buttons boxed](../images/how-to/show-controls.png)
 
     ![The crash map showing risky intersections, with the model's top corners listed](../images/how-to/risk.png)
 
-    In the picture, a bigger and redder circle is a corner where the model expects more bike crashes. The corners with a dark outline are the city's top 20, listed in the panel with what the model saw at each.
+    In the picture, a bigger and darker blue circle is a corner where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. The panel lists the top five with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. Click a corner for what the model saw there.
 
-    The third choice under **Show** is **corners with unusually many crashes**. Busy corners lead the risky intersections. This view shows the corners with more crashes than a corner like them would usually have, busy or not.
+    The third button is **Unusual corners**. Busy corners lead the risky intersections. This view shows the corners with more crashes than a corner like them would usually have, busy or not.
 
     ![The crash map showing corners with unusually many crashes, with one corner's pop-up open](../images/how-to/unusual.png)
 
-    In these two views the filters are put away, because they choose among recorded crashes and do not change the model's corners. They come back as you left them when you return to **recorded crashes**.
+    In these two views the filters are put away, with a note that they do not apply: they choose among recorded crashes and do not change the model's corners. They come back as you left them when you return to **Recorded crashes**.
 
-    In the picture, a bigger circle is a corner with more extra crashes, and a darker one is a corner where the excess is surer. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. **See this corner's crashes** in the pop-up goes to the collision diagrams.
+    In the picture, a bigger circle is a corner with more extra crashes, and a dark purple one is a corner where the excess is surer than a light purple one. The panel numbers them in the same colours. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. **See this corner's crashes** in the pop-up goes to the collision diagrams.
 
 4. If the city has route maps, open one and look at the same place under **Where routes meet risk**.
 

@@ -88,9 +88,9 @@ CLOSE = (
     # In the window's own unit: Chrome lays the page out again, taller, for the picture.
     'm_.style.height="calc(100vh - "+m_.getBoundingClientRect().top+"px)";map.invalidateSize();'
 )
-# The crash map: a box round the "Show" menu.
+# The crash map: a box round the three view buttons.
 BOX = (
-    'document.getElementById("rkw").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
+    'document.getElementById("seg").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
 )
 
 
