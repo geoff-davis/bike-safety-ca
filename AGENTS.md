@@ -6,9 +6,10 @@
 
 `uv sync --locked`, then `make hooks` once per clone (commit and push hooks).
 Work on a branch and merge through a pull request: the hooks refuse commits to
-`main`, and `main` on GitHub requires the CI checks `quality`, `test (3.12)`
-and `test (3.14)`. Those are matched by job name, so renaming a CI job or
-changing the Python matrix needs a branch-protection update too.
+`main`, and `main` on GitHub requires the CI checks `quality` and
+`test (3.15)`. Those are matched by job name, so renaming a CI job or
+changing the Python matrix needs a branch-protection update too. The project
+runs on Python 3.15 alone, pinned in `.python-version`.
 
 | Task | Command |
 | --- | --- |
