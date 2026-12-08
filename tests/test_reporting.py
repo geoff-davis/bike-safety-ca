@@ -566,6 +566,8 @@ def test_records_to_the_last_day_of_a_year_keep_every_full_year_before_it() -> N
             "to_month": "2026-12",
         }
     ]
+    # The other department files to the year's end, so the records do not end early (AR-01).
+    assert not reporting.stopped(found, "2026-12")
 
 
 def test_a_stop_is_worded_with_the_last_month_of_records() -> None:
@@ -587,6 +589,43 @@ def test_a_stop_is_worded_with_the_last_month_of_records() -> None:
         " crashes, so take care comparing years across the change. (The agency is police"
         " agency 1001, which filed 70% of the city's reports.)"
     )
+
+
+def test_a_stop_to_nothing_says_the_reports_stopped_and_the_records_end_early() -> None:
+    # #191: none at all in the last 12 months is a stop, not a fall, and the city's records
+    # end early because of it.
+    drops = pd.DataFrame(
+        {
+            "reporting_agency": ["1001"],
+            "share": [0.9],
+            "from_year": [2025],
+            "before": [150.0],
+            "after": [0.0],
+            "to_month": ["2026-10"],
+        }
+    )
+    (note,) = reporting.drop_notes(drops, "Town")
+    assert note == (
+        "One police agency appears to have stopped filing crash reports in Town by late 2025."
+        " It has filed none there in the 12 months to October 2026, against about 150 a year"
+        " before. Crashes it would have recorded are missing, so recent years read low."
+        " (The agency is police agency 1001, which filed 90% of the city's reports.)"
+    )
+    # The crash map's collapsed warning shows the text to the first ". ": it alone says one
+    # agency stopped, not police reporting as a whole (AR-01).
+    assert note[: note.index(". ") + 1] == (
+        "One police agency appears to have stopped filing crash reports in Town by late 2025."
+    )
+    # The date line points this out only when the records end before the stop's last month:
+    # with records to October, only this one's reports are missing and there is no note.
+    assert reporting.stopped(drops, "2025-08")
+    assert not reporting.stopped(drops, "2026-10")
+    # A stop with a few reports left, a lasting step, no falls, no known end: not stopped.
+    assert not reporting.stopped(drops.assign(after=[2.0]), "2025-08")
+    assert not reporting.stopped(drops.assign(to_month=[""]), "2025-08")
+    assert not reporting.stopped(drops.drop(columns="to_month"), "2025-08")
+    assert not reporting.stopped(drops.iloc[0:0], "2025-08")
+    assert not reporting.stopped(drops, "")
 
 
 def test_the_warning_says_what_fell_and_names_the_agency_by_code() -> None:

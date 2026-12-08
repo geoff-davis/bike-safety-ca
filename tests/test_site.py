@@ -2436,6 +2436,48 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
 
 
+def test_a_city_page_whose_police_stopped_filing_says_so_where_its_records_end(
+    tmp_path: Path,
+) -> None:
+    # #191: the records end early because a department stopped filing; the date line says
+    # so beside the end month and points to the warning. A stop while other departments file
+    # to its last month does not (AR-01): the records do not end early, only its reports
+    # are missing, which the warning says.
+    config = _outputs(tmp_path)
+    for name, last in (("exampleton", "2021-03"), ("plainville", "2021-12")):
+        folder = tmp_path / "out" / name / "summary"
+        pd.DataFrame({"span": ["all"], "first": ["2020-01"], "last": [last]}).to_csv(
+            folder / f"{name}_records.csv", index=False
+        )
+        pd.DataFrame(
+            {
+                "reporting_agency": ["0042"],
+                "share": [0.8],
+                "from_year": [2021],
+                "before": [120.0],
+                "after": [0.0],
+                "to_month": ["2021-12"],
+            }
+        ).to_csv(folder / f"{name}_reporting.csv", index=False)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert (
+        'records to March 2021 (<a href="#crashes">one police agency stopped reporting</a>)'
+        " · built" in city
+    )
+    assert (
+        "One police agency appears to have stopped filing crash reports in Exampleton by early"
+        " 2021." in city
+    )
+    plain = (out / "plainville" / "index.html").read_text()
+    assert "records to December 2021 · built" in plain and "stopped reporting" not in plain
+    assert (
+        "One police agency appears to have stopped filing crash reports in Plainville by early"
+        " 2021." in plain
+    )
+
+
 def test_a_published_crash_map_takes_the_site_s_link_colour(tmp_path: Path) -> None:
     """RT-002 (Codex, restyle-tokens round 1): the map's own links, not only its bar."""
     page = tmp_path / "crash-map.html"
