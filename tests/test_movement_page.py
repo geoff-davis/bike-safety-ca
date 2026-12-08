@@ -52,12 +52,12 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
   insertAdjacentHTML(where,h){this._h+=h;},
   fire(t,e){(this.listeners[t]||[]).slice().forEach(f=>f(e||{}));},
   querySelector(sel){return this._kids[sel]=this._kids[sel]||Object.assign(T_.el(sel),{inside:this});},
-  querySelectorAll(sel){ // table rows of one class, with their data-k; or ("[data-f]") whatever has a key to be found again by, with its data-f
-    if(!this._rows[sel]){const out=[],keyed=sel==="[data-f]",re=keyed?/ data-f="([^"]*)"/g:new RegExp('<tr class="'+sel.slice(1)+'[^"]*" data-k="([^"]*)"',"g");let m;
+  querySelectorAll(sel){ // table rows or list items of one class, with their data-k; or ("[data-f]") whatever has a key to be found again by, with its data-f
+    if(!this._rows[sel]){const out=[],keyed=sel==="[data-f]",re=keyed?/ data-f="([^"]*)"/g:new RegExp('<(?:tr|li) class="'+sel.slice(1)+'[^"]*" data-k="([^"]*)"',"g");let m;
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","warnmore","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -219,7 +219,11 @@ def test_in_view_is_the_visible_window_at_every_zoom(zoom: int) -> None:
 def test_a_single_crash_reads_as_one() -> None:
     found = _run([_crash()], "console.log(JSON.stringify([T_.count(),T_.panel()]));")
     assert found[0].startswith("1 bike crash matches the filters")
-    assert "1 of the 1 crash that matches the filters is in view. 0 at 0 intersections." in found[1]
+    # The redesign splits the count: intersections · mid-block, on a line of its own.
+    assert (
+        "1 of the 1 crash that matches the filters is in view. 0 at 0 intersections · 1 mid-block"
+        in found[1]
+    )
 
 
 # The wrong-side tests below take their rows from the real row generation (``describe`` and
@@ -452,7 +456,8 @@ def test_long_tables_say_how_many_rows_were_left_out() -> None:
     panel = _run(rows, "console.log(JSON.stringify(T_.panel()));")
     assert "and 2 more streets with 3 or more crashes." in panel
     assert "S11 Street" in panel and "S12 Street" not in panel  # ties go by name, not record order
-    assert "and 2 more repeated patterns." in panel
+    # The redesign shows the first six patterns and a button for the other eleven.
+    assert "and 11 more" in panel
 
 
 def test_what_a_streets_crashes_have_in_common_has_a_row_of_its_own() -> None:
@@ -1397,7 +1402,11 @@ def test_each_row_of_a_list_holds_a_button() -> None:
     )
     hook = html.escape(HOOK)
     button = '<button type="button" class="rb'
-    assert f'{button}" data-f="k:{hook}" aria-pressed="false">{hook}' in found["city"]
+    # A pattern's button holds its count, its words and a bar (redesign).
+    assert (
+        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{hook}'
+        in found["city"]
+    )
     assert (
         f'<tr data-si="7"><td class="n">3</td><td>{button} go" data-f="si:7">A / B<'
         in found["city"]
@@ -3454,3 +3463,62 @@ def test_more_filters_is_placed_again_when_its_label_changes() -> None:
         "T_.set('dk',true);out.push(n);T_.set('y0',2019);out.push(n);console.log(JSON.stringify(out));",
     )
     assert found == [1, 2, 2]
+
+
+def test_the_repeated_patterns_open_to_the_whole_list_and_back() -> None:
+    # Redesign: six patterns, each a button with its count and a bar as long as its share
+    # of the largest; "and N more" opens the list, "Show fewer" closes it.
+    rows = [_crash(cs=[], pk=f"pattern {i:02d}") for i in range(8) for _ in range(2 + (i == 0) * 2)]
+    found = _node(
+        _page_script(rows),
+        "const f=()=>T_.focused&&(T_.focused.dataset.f||T_.focused.id);"
+        "const out=[T_.panel()];T_.ids.morepats.onclick();out.push(T_.panel(),f());"
+        "T_.ids.morepats.onclick();out.push(T_.panel(),f(),T_.ids.panel.innerHTML);console.log(JSON.stringify(out));",
+    )
+    few, every, opened, again, closed, markup = found
+    # Opened, the focus goes to the first new row, so Tab goes on through the new rows
+    # (MPNL-001); closed, it stays on the button.
+    assert opened == "k:pattern 06" and closed == "morepats"
+    assert "pattern 05" in few and "pattern 06" not in few and "and 2 more" in few
+    assert "pattern 07" in every and "Show fewer" in every and "and 2 more" not in every
+    assert again == few
+    assert 'style="width:100%"' in markup and 'style="width:50%"' in markup  # 4 crashes, then 2
+
+
+def test_the_bars_are_in_proportion_and_a_lone_movement_is_listed() -> None:
+    # MPNL-003: no floor on a bar's length, 2 against 100 is 2%.  MPNL-002: with no other
+    # party, a movement seen once is listed too, not only counted.
+    rows = [_crash(cs=[], pk="pattern a") for _ in range(100)] + [_crash(cs=[], pk="pattern b")] * 2
+    markup = _node(_page_script(rows), "console.log(JSON.stringify(T_.ids.panel.innerHTML));")
+    assert 'style="width:100%"' in markup and 'style="width:2%"' in markup
+    solo = _crash(cs=[], pk="cyclist fell; no other party")
+    panel = _node(_page_script([solo]), "console.log(JSON.stringify(T_.panel()));")
+    assert (
+        "No other party recorded: 1" in panel
+        and "cyclist fell" in panel
+        and "one crash each" not in panel
+    )
+
+
+def test_the_police_reporting_warning_is_at_the_top_of_the_panel_in_every_view() -> None:
+    # Redesign: the warning moved from a band above the map to the top of the side panel,
+    # its first sentence in bold and the rest behind "Read more"; on paper all of it.
+    notes = ["Police reporting appears to have changed by late 2025. Far fewer reports since."]
+    found = _node(
+        LAYERS,
+        _page_script([AWAY], ranked=RANKED, unusual=UNUSUAL, warnings=notes),
+        "const out=[T_.ids.panel.innerHTML];T_.ids.warnmore.onclick();out.push(T_.ids.panel.innerHTML);"
+        "T_.set('view','risk');out.push(T_.ids.panel.innerHTML);"
+        "inPrint=true;T_.set('view','crashes');out.push(T_.ids.panel.innerHTML);console.log(JSON.stringify(out));",
+    )
+    short, full, risky, paper = found
+    head = '<div class="callout" role="note"><p><b>⚠ Police reporting appears to have changed by late 2025.</b>'
+    assert all(page.startswith(head) for page in found)
+    assert "Far fewer" not in short and ">Read more</button>" in short
+    assert "Far fewer reports since." in full and ">Show less</button>" in full
+    assert "Far fewer reports since." in risky  # still open in the risky view
+    assert (
+        "Far fewer reports since." in paper
+        and "Read more" not in paper
+        and "Show less" not in paper
+    )

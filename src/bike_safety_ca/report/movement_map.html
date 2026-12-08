@@ -12,7 +12,7 @@
 a,.leaflet-container a{color:var(--link)}.leaflet-container .leaflet-bar a{color:#222}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
-.rwarn{flex-basis:100%;background:var(--warn-bg);color:var(--warn-fg);padding:4px 8px;font-size:12px;border-radius:3px}
+.callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p+p{margin-top:6px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 #more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
 #morebox .f{max-width:100%;flex-wrap:wrap}#morebox select{max-width:100%;min-width:0}
 #nofilt{color:var(--muted)}
-header .rwarn{order:10}#count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
+#count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 #fon{color:var(--muted);font-size:13px}#fon button{margin-left:6px}
 #find,#lk{position:relative;display:inline-flex;max-width:100%}
@@ -52,6 +52,11 @@ main{flex:1;display:flex;min-height:0}
 #panel tr.top td{border-bottom:0;padding-bottom:0}#panel tr.sub td{color:var(--muted);padding-top:0}
 #panel .picked{margin:6px 0;padding:5px 8px;background:var(--hi);border-radius:5px}#panel .picked button{margin-top:3px;font-size:12px}
 .pat{cursor:pointer}.pat:hover td{background:var(--bg)}.pat.on td{background:var(--hi)}
+#panel .iv{margin:0}#panel .iv b{font-size:22px;font-weight:700;}#panel .split{color:var(--muted)}
+#panel ul.pats{list-style:none;margin:4px 0;padding:0}#panel li.pat{padding:3px 4px;border-radius:3px}#panel li.pat:hover{background:var(--bg)}#panel li.pat.on{background:var(--hi)}
+#panel li.pat button.rb{display:grid;grid-template-columns:2.4em 1fr;column-gap:6px;width:100%}#panel .pn{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#panel .bar{grid-column:2;display:block;height:4px;margin-top:3px;border-radius:2px;background:var(--link)}
+#panel button.lk{border:0;background:none;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
 #panel button.rb{border:0;border-radius:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}#panel button.go{color:var(--link);text-decoration:underline}
 #panel:focus{outline:none}
 .sevdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:baseline}
@@ -137,7 +142,6 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <label>Area <select id="area"><option value="la">/*CITY*/</option><option value="all">/*AREA*/</option></select></label>
 <label>Years <input type="number" id="y0" aria-label="From year"></label>
 <span class="f"><label>to <input type="number" id="y1" aria-label="To year"></label><button type="button" class="def" data-term="years" aria-label="Why the latest year is partial">?</button></span>
-/*REPORTING*/
 <span id="more"><button id="moretog" type="button" aria-expanded="false" aria-controls="morebox">More filters</button><span id="morebox" hidden>
 <span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 <span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
@@ -156,7 +160,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="tip" role="tooltip" hidden></div>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
-const DATA=/*DATA*/;const RANKED=/*RANKED*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
+const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const RANKED=/*RANKED*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
 const SITE={};for(const s of SITES)SITE[s.i]=s;
 const COL={"bicycle":"--bicycle","car or truck":"--car","motorcycle":"--moto","pedestrian":"--ped","bus or other":"--other"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -875,14 +879,26 @@ function draw(){
   else if(up&&sel&&!inWin(sel))shut(cp);
   address();
 }
+// The police-reporting warnings, at the top of the panel in every view: the first sentence of each, and the rest behind
+// "Read more" (all of it on paper). The panel's lists that are cut short, and these, remember being opened (open).
+const PATS=6,open=new Set(),firstHidden={};let reveal=false;
+const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
+  const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
+  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}`+
+    (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
   const pats=counted(rows.filter(r=>!solo(r)),r=>r.pk).filter(([,n])=>n>1),alone=counted(rows.filter(solo),r=>r.pk),na=alone.reduce((t,[,n])=>t+n,0);
   // Patterns are relative; within one intersection, also say which approaches they came from.
   const ways=k=>{if(ns!==1)return "";const by=counted(rows.filter(r=>r.pk===k&&r.pd),r=>r.pd);return by.length>1||(by.length===1&&by[0][1]<rows.filter(r=>r.pk===k).length)?" ("+by.map(([d,c])=>`${d} ${c}`).join(", ")+")":by.length===1?` (all ${by[0][0]})`:"";};
-  const patRow=(k,n,label)=>`<tr class="pat${k===hi?" on":""}" data-k="${esc(k)}"><td class="n">${n}</td><td><button type="button" class="rb" data-f="k:${esc(k)}" aria-pressed="${k===hi}">${esc(label+ways(k))}</button></td></tr>`;
+  // A pattern is a button with its count and a bar as long as its share of the list's largest count.
+  const patRow=(k,n,label,most)=>`<li class="pat${k===hi?" on":""}" data-k="${esc(k)}"><button type="button" class="rb" data-f="k:${esc(k)}" aria-pressed="${k===hi}"><span class="pn">${n}</span><span>${esc(label+ways(k))}</span><span class="bar" style="width:${+(100*n/most).toFixed(1)}%" aria-hidden="true"></span></button></li>`;
+  // The first PATS of a list, and a button for the rest (and back); on paper, the whole list.
+  const patList=(ps,label,id)=>{const all=inPrint||open.has(id),most=ps.length?ps[0][1]:1,more=ps.length-PATS;if(more>0)firstHidden[id]="k:"+ps[PATS][0];
+    return `<ul class="pats">${(all?ps:ps.slice(0,PATS)).map(([k,n])=>patRow(k,n,label(k),most)).join("")}</ul>`+
+      (more>0&&!inPrint?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:"");};
   // The header counts every crash that matches the filters; this counts those in the window.
-  let h=`<h2>In view</h2><div>${rows.length} of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view. ${rows.length-mid} at ${ns} intersection${ns===1?"":"s"}. ${mid} away from an intersection.</div>`;
+  let h=`<h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block</div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${rows.filter(r=>r.pk===hi).length} in view. Other crashes are drawn faint.<br><button id="unpick" type="button">Show every crash</button></div>`;
   if(lv===2){ // how the collision diagrams fit the reported movements (see plan)
@@ -892,8 +908,8 @@ function panel(lv,rows,all=rows){
       line(inf,"Cyclist drawn against traffic (dotted). The reported movements meet only that way.")+
       line(nm,"Reported movements do not meet. Drawn beside the corner; the dot is not where they met.")+
       line(un,"Wrong side cited, party unclear. No cyclist is drawn against traffic.")+"</table>";}
-  h+=`<h2>${tip("Repeated patterns",TIPS.repeated)}</h2>`+(pats.length?`<table>${pats.slice(0,15).map(([k,n])=>patRow(k,n,k)).join("")}</table>${pats.length>15?`<div class="note">and ${pats.length-15} more repeated pattern${pats.length===16?"":"s"}.</div>`:""}`:`<div class="note">No pattern with another party repeats in view.</div>`);
-  if(na)h+=`<h2>No other party recorded: ${na}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div><table>${alone.filter(([,n])=>n>1).map(([k,n])=>patRow(k,n,k.slice(0,-SOLO.length))).join("")}</table>${alone.some(([,n])=>n===1)?`<div class="note">and ${alone.filter(([,n])=>n===1).length} more, one crash each.</div>`:""}`;
+  h+=`<h2>${tip("Repeated patterns",TIPS.repeated)}</h2>`+(pats.length?patList(pats,k=>k,"morepats"):`<div class="note">No pattern with another party repeats in view.</div>`);
+  if(na)h+=`<h2>No other party recorded: ${na}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;
   if((pats.length||na)&&!hi)h+=`<div class="note">Click a pattern to pick out its crashes.</div>`;
   // Corridors: streets with several crashes in view, and what their crashes have in common.
   const busy=counted(rows.flatMap(r=>(r.cs||[]).map(c=>({c}))),x=>x.c).filter(([,n])=>n>=3),streets=busy.slice(0,12);
@@ -909,9 +925,13 @@ function panel(lv,rows,all=rows){
   // The list is rebuilt at every drawing. If the focus was in it, it goes to the same row of the new list (by its key),
   // or to the list itself where that row has gone: not to the top of the page, where a rebuilt list used to leave it.
   const p=$("panel"),a=document.activeElement,was=!!a&&a!==p&&!!p.contains&&p.contains(a),key=want||(was&&a.dataset&&a.dataset.f)||"";want="";
-  p.innerHTML=risk()?rankTable():odd()?unusualTable():h;
+  p.innerHTML=warnBox()+(risk()?rankTable():odd()?unusualTable():h);
   if(was||key)refocus(key,true);
+  // Opened, a list gives the focus to the first of its new rows, so Tab goes on through them to "Show fewer"; closed, the
+  // focus stays on its button. Either is scrolled into view: the rows above it may have grown or shrunk.
+  if(reveal){reveal=false;const f=document.activeElement;if(f&&f!==p&&f.scrollIntoView)f.scrollIntoView({block:"nearest"});}
   for(const tr of p.querySelectorAll(".pat"))tr.addEventListener("click",()=>{hi=hi===tr.dataset.k?"":tr.dataset.k;draw();});
+  for(const id of ["morepats","morealone","warnmore"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
 }
 map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
