@@ -790,6 +790,7 @@ def page(
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
+        "/*CRASH_DOC*/": links.CRASH_DOC,
         "/*SITES*/": compact(sites or []),
         "/*RANKED*/": compact(ranked or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),

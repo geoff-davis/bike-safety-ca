@@ -11,6 +11,8 @@ def doc(name: str) -> str:
 
 
 MODEL_DOC = doc("forecasting_model.md")
+# The site's plain-language page on the crash map, as its source reads on GitHub.
+CRASH_DOC = f"{REPO}/blob/main/site/methods/crashes.md"
 SHOWN = REPO.removeprefix("https://")  # how the address reads on paper
 # Readers do not know the project's name: the line says what the address leads to.
 MADE_WITH = f"*Source code, free and open source: [{SHOWN}]({REPO}).*"

@@ -43,7 +43,7 @@ Nearness does not count when the report names two streets and neither meets at t
 
 ## The filters and terms on the map
 
-Every filter applies to bike crashes. The count at the top right says how many match.
+The filters apply to the recorded crashes, the view the map opens on. The count at the top right says how many match them in the area chosen; the side panel says how many of those are in the map's window. The **?** beside a filter or the view buttons says what it means, and pressing it leaves the filter as it was.
 
 | Filter | What it does |
 |---|---|
@@ -54,7 +54,7 @@ Every filter applies to bike crashes. The count at the top right says how many m
 | **Other party** | What the other vehicle or person was doing just before the crash: turning, going straight, stopped or parked, or no other party (a cyclist alone on the report). |
 | **Wrong side** | Coded for the cyclist; suggested by movements only; coded or suggested; or cited, party unclear. See the next section. |
 | **After dark only** | Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn do not count. |
-| **Show** | Appears when the city has a ranking. Switches between recorded crashes and "risky intersections", the crash model's estimate for each corner (explained on the model's own page). |
+| **Show** | The view buttons, at the left of the controls, when the city has a ranking. **Recorded crashes**: each crash, with the filters. **Risky intersections**: the corners where the crash model expects the most bike crashes, busy corners first. **Stand-out corners**, where a city has any: corners with more bike crashes on record than is typical for a corner like them, busy or not. Both model views are explained on [the model's own page](risky-intersections.md), and the filters do not apply to them. |
 | **Print this view** | Prints what is on screen on a landscape page, with the filters, the key, a scale bar, the data credits and the side panel's tables. |
 
 **What the map shows at each zoom.** Zoomed out, each intersection is a circle sized by its crash count and coloured by its worst injury. In the middle range each crash is a dot; a crash with a cyclist 18 or under has an outlined dot. Zoomed in to a corner, the crashes become a **collision diagram**: a sketch of each crash drawn from each party's reported direction and movement, not a reconstruction. Each road user is drawn keeping right (a cyclist near the kerb), and the crash is placed where their paths first meet. A ring marks a crash after dark, and a dot on the tail of an arrow marks the party at fault.
