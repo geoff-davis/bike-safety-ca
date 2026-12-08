@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Bike safety">
-  <path d="M32 2 L58 10 V30 C58 46 47 57 32 62 C17 57 6 46 6 30 V10 Z" fill="#0a6657"/>
+  <path d="M32 2 L58 10 V30 C58 46 47 57 32 62 C17 57 6 46 6 30 V10 Z" fill="#17643a"/>
   <g transform="translate(3.2 -1.2) scale(0.9)" fill="none" stroke="#fff" stroke-width="4.2"
      stroke-linecap="round" stroke-linejoin="round">
     <circle cx="19" cy="38" r="10"/>
