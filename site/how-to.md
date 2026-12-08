@@ -10,7 +10,7 @@ Pick what you came to do:
 - **[Find bicycle injury figures](#find-bicycle-injury-figures):** how many people are hurt, from hospital records.
 - **[Taking it to a meeting](#taking-it-to-a-meeting):** prints, links and sources.
 
-The pictures are of a demo city, Claremont. Its streets are real, but every crash, count and rank in them is made up. The route maps' own guide uses a different demo town, where the streets are made up too.
+The pictures are of a demo city, Claremont. Its streets are real, but every crash, count and rank in them is made up. The route maps have no demo here, so their pictures are of a published route study, Berkeley's schools, which is still a draft. The route maps' own guide uses a different demo town, where the streets are made up too.
 
 ## What is on the site
 
@@ -74,11 +74,18 @@ The route maps show which streets the trips to a school would share, and where t
 
 The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
 
-1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools". If the study has no such list, its page offers **Open the routes map** instead: choose that.
-2. The map opens with **Trips** ticked: a thicker line is a street that more routes share. Choose walking or cycling with **Getting there by**. The boxes a map offers depend on that choice.
-3. Tick **Where routes meet risk**. It marks the streets and crossings to look at first, each with its reasons, such as "no marked crosswalk on the map" or "35 mph or faster". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
+1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools". If the study has no such list, its page offers **Open the route map** instead: choose that.
+2. Across the top, choose **Walking**, **Cycling** or **Driving**, and with **Longest trip** how long a trip may take. The map opens with **Trips** ticked under **Layers**: a thicker line is a street that more routes share. The layers a map offers depend on how people get there.
+3. Tick **Where routes meet traffic danger**.
+
+    ![A school's route map with the Layers box open and Where routes meet traffic danger boxed](../images/how-to/route-layers.png)
+
+    It marks the streets (S) and crossings (C) to look at first, numbered by rank, and the panel beside the map lists them, each with its reasons, such as "high traffic stress for cycling" or "no marked crosswalk on the map". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
+
+    ![The same map with the layer on: the streets and crossings marked on the map and listed beside it](../images/how-to/route-danger.png)
+
 4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
-5. Then open the city's crash map, choose **18 or under** and tick **school commute hours only**, and look at the same streets.
+5. Then open the city's crash map, choose **18 or under** for the cyclists and, under **More filters**, tick **school commute hours only**, and look at the same streets.
 
 The lines on a route map are potential trips: where trips would go if people took the routes that research says people prefer. They are not counts of people.
 
