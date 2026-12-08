@@ -401,7 +401,7 @@ def _revision() -> str:
             check=True,
             cwd=Path(__file__).resolve().parent,
         )
-    except (OSError, subprocess.CalledProcessError):
+    except OSError, subprocess.CalledProcessError:
         return "unknown"
     return found.stdout.strip()
 
