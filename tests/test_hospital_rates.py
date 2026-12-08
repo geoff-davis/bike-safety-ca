@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -432,6 +433,13 @@ def test_the_page_puts_charts_where_the_text_marks_them():
         "<title>Title</title><style>"
     )
     assert "</style></head><body><h1>Title</h1>" in page and page.endswith("</body></html>")
+    # The site's look, and no local file named in a page the site will show.
+    assert '"Public Sans"' in page and pdf.ACCENT in page and "file:" not in page
+    assert "#0a6657" not in page and pdf.FONT_FILE.is_file()
+    assert pdf.FONT_FILE.as_uri() in pdf._font_face()
+    # The printed copy, made elsewhere, still finds what sits beside the kept page.
+    out = Path("/reports/a b")
+    assert pdf._print_head(out).startswith('<base href="file:///reports/a%20b/">')
     assert "<title>A &amp; B, 2024</title>" in pdf.page("# A & *B*, 2024\n", {})
     assert "<title>Report</title>" in pdf.page("No heading.\n", {})
     with pytest.raises(ValueError, match="no place"):
