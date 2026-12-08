@@ -45,6 +45,12 @@ main{flex:1;display:flex;min-height:0}
 .sl span{position:absolute;white-space:nowrap;font-size:11.5px;font-weight:600;color:#3c4852;-webkit-text-stroke:3px var(--ground);paint-order:stroke fill;pointer-events:none}
 #panel{width:400px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
 #panel h2{font-size:13px;margin:12px 0 4px}#panel h2:first-child{margin-top:0}
+#panel h3{font-size:12.5px;margin:10px 0 4px}#panel details.sec{border-top:1px solid var(--line,#d0d7d4);margin-top:10px}
+#panel details.sec>summary{cursor:pointer;padding:8px 0 2px}#panel details.sec>summary h2{display:inline;margin:0}
+#panel ul.crows{list-style:none;margin:4px 0;padding:0}#panel .crow .rb{display:block;width:100%;text-align:left;padding:5px 0;border-bottom:1px solid #eef1f0}
+#panel .crow .l1,#panel .crow .l2{display:block}#panel .crow .l2{color:#5d646c;font-size:12px}
+#panel .crow .rb.go,#panel .crow .rb.go *{color:inherit;text-decoration:none}#panel .crow .rb.go .l2{color:#5d646c}#panel .crow .rb.go:hover b{text-decoration:underline}
+#panel .crow .rb.go:hover{background:#f4f6f5}#panel .crow .rb.go .sevdot{margin-right:6px}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;border-bottom:1px solid #eeece8}
 #panel th{font-weight:600;color:var(--muted)}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
 #panel .note{color:var(--muted)}
@@ -662,7 +668,7 @@ byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.cl
   const i=tr.dataset.si;if(spot){spot="";draw();} // the corner come to gives way to this one (see sel): the header is settled before the pop-up is placed
   const s=SITE[i],says=s&&listed[i]?cornerSays(at(s.lat,s.lon)):"";if(!says)return;toMap();read(e,listPopup(s,says,at(s.lat,s.lon)),"si:"+i);});
 // A row of "Crashes in view" opens its crash's pop-up where the crash is drawn, as a row of the list of intersections does: the map stays where it is.
-byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-cr]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
+byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("[data-cr]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
   const r=DATA[+tr.dataset.cr];if(!r)return;toMap();read(e,listPopup(drawnAt(r),popup(r),undefined,r),"cr:"+tr.dataset.cr);});
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
@@ -893,6 +899,16 @@ function draw(){
 // The police-reporting warnings, at the top of the panel in every view: the first sentence of each, and the rest behind
 // "Read more" (all of it on paper). The panel's lists that are cut short, and these, remember being opened (open).
 const PATS=6,open=new Set(),firstHidden={};let reveal=false;
+// At collision-diagram zoom: the crashes in view, newest first, CROWS of them before "and N more"; the sections under them
+// are collapsed (open on paper), each remembered open or closed across redrawings by its id in "open".
+const CROWS=5,MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+// 25 places an hour: an hour not stated is the month's first (0), not the last hour of the month before.
+const when=r=>(r.y*12+Math.max(0,MON.indexOf(String(r.ym).slice(0,3))))*25+(r.h===null?0:r.h+1),up=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// A section from a piece that starts with its <h2>: the heading becomes the summary (its definition, if it had one, a note
+// under it, so the summary holds nothing else to click), and a heading inside drops a level. No piece: no section.
+const sec=(id,title,x)=>{if(!x)return "";const m=x.match(/^<h2>(?:<span tabindex="0" data-tip="([^"]*)">)?[\s\S]*?<\/h2>/),def=m&&m[1];
+  const body=(m?x.slice(m[0].length):x).replace(/<h2>/g,"<h3>").replace(/<\/h2>/g,"</h3>");
+  return `<details class="sec" data-sec="${id}"${inPrint?' data-print="1" open':open.has(id)?" open":""}><summary data-f="sec:${id}"><h2>${esc(title)}</h2></summary>${def?`<div class="note">${def}</div>`:""}${body}</details>`;};
 const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
   return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}`+
@@ -912,6 +928,9 @@ function panel(lv,rows,all=rows){
   let h=`<h2>In view</h2><p class="iv"><b>${rows.length}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${rows.length-mid} at ${ns} intersection${ns===1?"":"s"} · ${mid} mid-block</div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
   if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${rows.filter(r=>r.pk===hi).length} in view. Other crashes are drawn faint.<br><button id="unpick" type="button">Show every crash</button></div>`;
+  // At collision-diagram zoom the diagram check, the patterns and the streets are collapsed sections under the crashes:
+  // each is built as before, then taken out of h as a piece.
+  const piece=at=>{const x=h.slice(at);h=h.slice(0,at);return x;};let at=h.length;
   if(lv===2){ // how the collision diagrams fit the reported movements (see plan)
     const inf=rs=>rs.filter(r=>r.plan&&r.plan.inferred).length,nm=rs=>rs.filter(r=>r.nomeet).length,un=rs=>rs.filter(r=>side(r)==="unclear").length;
     const line=(f,text)=>f(all)?`<tr><td class="n">${f(rows)}</td><td class="n">${f(all)}</td><td>${text}</td></tr>`:"";
@@ -919,16 +938,27 @@ function panel(lv,rows,all=rows){
       line(inf,"Cyclist drawn against traffic (dotted). The reported movements meet only that way.")+
       line(nm,"Reported movements do not meet. Drawn beside the corner; the dot is not where they met.")+
       line(un,"Wrong side cited, party unclear. No cyclist is drawn against traffic.")+"</table>";}
+  const chk=piece(at);at=h.length;
   h+=`<h2>${tip("Repeated patterns",TIPS.repeated)}</h2>`+(pats.length?patList(pats,k=>k,"morepats"):`<div class="note">No pattern with another party repeats in view.</div>`);
   if(na)h+=`<h2>No other party recorded: ${na}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;
   if((pats.length||na)&&!hi)h+=`<div class="note">Click a pattern to pick out its crashes.</div>`;
+  const pat=piece(at);at=h.length;
   // Corridors: streets with several crashes in view, and what their crashes have in common.
   const busy=counted(rows.flatMap(r=>(r.cs||[]).map(c=>({c}))),x=>x.c).filter(([,n])=>n>=3),streets=busy.slice(0,12);
   if(streets.length){
     h+=`<h2>Streets in view</h2><div class="note">Streets with 3 or more crashes in view. A crash at an intersection counts for both streets. Under each street: its most common pattern and cause, where one repeats.</div><table class="st"><tr><th class="n">Crashes</th><th>Street</th><th class="n">/*CHILD*/</th><th class="n">${tip("Fatal or serious",TIPS.serious)}</th><th class="n">${tip("Wrong-side riding",TIPS.wrong)}</th><th class="n">${tip("Cited, party unclear",TIPS.wrong)}</th></tr>${streets.map(([c,n])=>{const t=street(rows.filter(r=>(r.cs||[]).includes(c)));
       return `<tr class="top"><td class="n">${n}</td><td>${esc(c)}</td><td class="n">${t.child}</td><td class="n">${t.serious}</td><td class="n">${t.wrong}</td><td class="n">${t.unclear}</td></tr><tr class="sub"><td></td><td colspan="5">${esc(t.common||"nothing repeats")}</td></tr>`;}).join("")}</table>${busy.length>12?`<div class="note">and ${busy.length-12} more street${busy.length===13?"":"s"} with 3 or more crashes.</div>`:""}<div class="note">Wrong-side riding: coded for the cyclist, or suggested by the movements. Cited, party unclear: the cause is wrong side of road, but no cyclist is recorded as at fault. A crash is in one column at most.</div>`;}
+  const sts=piece(at);
+  if(lv<2)h+=chk+pat+sts;
   if(lv===0){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,40);listed=Object.fromEntries(top);
     h+=`<h2>Intersections, most crashes first</h2><table><tr><th class="n">Crashes</th><th>Intersection</th><th>Worst</th><th class="n">Dark</th></tr>${top.map(([i,rs])=>`<tr data-si="${i}"><td class="n">${rs.length}</td><td><button type="button" class="rb go" data-f="si:${i}">${esc(SITE[i].n||"unnamed")}</button></td><td><span class="sevdot" style="background:${sevc(worst(rs))}"></span>${esc(SEV[worst(rs)]||"not recorded")}</td><td class="n">${rs.filter(dark).length}</td></tr>`).join("")}</table>${ns>top.length?`<div class="note">and ${ns-top.length} more${inPrint?" intersections, none with more crashes than the last one listed.":"; zoom in to list them."}</div>`:""}`;}
+  else if(lv===2){const list=rows.slice().sort((a,b)=>when(b)-when(a)),all=inPrint||open.has("morecr"),more=list.length-CROWS;
+    if(more>0)firstHidden.morecr="cr:"+IDX.get(list[CROWS]);
+    h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note">Choose a crash to pick out its diagram on the map.</div><ul class="crows">${list.slice(0,inPrint?50:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
+      return `<li class="crow" data-cr="${i}"><button type="button" class="rb go" data-f="cr:${i}"><span class="l1"><span class="sevdot" style="background:${sevc(r.sv)}"></span><b>${esc(r.ym)}, ${hour(r)}</b> · ${esc(r.sv&&SEV[r.sv]?up(SEV[r.sv]):"Injury not stated")}${dark(r)?" · after dark":""}</span><span class="l2">${esc(up(String(r.pk||r.coll||"")))}</span></button></li>`;}).join("")}</ul>`+
+      (more>0&&!inPrint?`<button type="button" class="lk" id="morecr" data-f="morecr" aria-expanded="${all}">${all?"Show fewer":`and ${more} more`}</button>`:"")+
+      (inPrint&&list.length>50?`<div class="note">and ${list.length-50} more crashes in view, not listed.</div>`:""):`<div class="note">No crash in view.</div>`);
+    h+=sec("secpat","Repeated patterns"+(pats.length?` (${pats.length})`:""),pat)+sec("secst",`Streets in view (${busy.length})`,sts)+sec("secchk","Diagram check",chk);}
   else{const list=rows.slice().sort((a,b)=>String(a.si!==null&&SITE[a.si]?SITE[a.si].n:"~"+a.st).localeCompare(String(b.si!==null&&SITE[b.si]?SITE[b.si].n:"~"+b.st))||b.y-a.y),cap=inPrint?50:400; // on paper, the first 50: a full list runs to pages
     h+=`<h2>Crashes in view</h2><table><tr><th>When</th><th>Where</th><th>${tip("Severity, light",TIPS.light)}</th><th>${tip("Pattern",TIPS.pattern)}</th></tr>${list.slice(0,cap).map(r=>`<tr data-cr="${IDX.get(r)}"><td>${esc(r.ym)}, ${hour(r)}</td><td><button type="button" class="rb go" data-f="cr:${IDX.get(r)}">${esc(r.si!==null&&SITE[r.si]?SITE[r.si].n:(r.st||"not named"))}</button></td><td><span class="sevdot" style="background:${sevc(r.sv)}"></span>${r.sv?tip(esc(SEV[r.sv]),SEVTIP[r.sv]):"not stated"}${r.lt?", "+esc(LIGHT[r.lt]):""}</td><td>${esc(r.pk||r.coll)}</td></tr>`).join("")}</table>${list.length>cap?`<div class="note">and ${list.length-cap} more${inPrint?" crashes in view, not listed.":"; zoom in to list them."}</div>`:""}`;}
   // Years that no crash can match: the reason, in place of "0 of the 0 crashes" over empty tables.
@@ -942,7 +972,9 @@ function panel(lv,rows,all=rows){
   // focus stays on its button. Either is scrolled into view: the rows above it may have grown or shrunk.
   if(reveal){reveal=false;const f=document.activeElement;if(f&&f!==p&&f.scrollIntoView)f.scrollIntoView({block:"nearest"});}
   for(const tr of p.querySelectorAll(".pat"))tr.addEventListener("click",()=>{hi=hi===tr.dataset.k?"":tr.dataset.k;draw();});
-  for(const id of ["morepats","morealone","warnmore","allrk","allun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
+  // A section's open or closed, as the reader leaves it. One drawn open for paper fires its toggle late, after printing: not theirs.
+  for(const d of p.querySelectorAll?p.querySelectorAll("details.sec"):[])d.ontoggle=()=>{if(inPrint||d.dataset.print)return;if(d.open)open.add(d.dataset.sec);else open.delete(d.dataset.sec);};
+  for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
 }
 map.on("zoomend moveend",draw);FILTERS.forEach(i=>$(i).addEventListener("change",()=>{hi="";draw();})); // a new filter drops the picked pattern, whose crashes may no longer be shown
