@@ -205,6 +205,7 @@ def main() -> None:
             unusual=standouts,
             view=view,
             view_label=view_label,
+            margin_m=config.map_margin_m if view is not None else None,
             line=city if city is not None else outline,
             line_is_city=city is not None,
             warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
