@@ -22,6 +22,8 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 .def{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font-size:12px;line-height:1;color:var(--muted);cursor:help}
 #filters{display:contents}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#skipmap{position:absolute;left:8px;top:8px;z-index:1100;padding:10px 14px;background:var(--panel);color:var(--link);font-weight:600;border:2px solid var(--link);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#skipmap:not(:focus){width:1px;height:1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}main{position:relative}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{border:0;border-radius:0;padding:3px 10px}
 .seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--link);color:#fff}
 #more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
@@ -66,7 +68,7 @@ main{flex:1;display:flex;min-height:0}
 #panel .badge{display:inline-block;min-width:1.8em;height:1.8em;line-height:1.8em;padding:0 .25em;box-sizing:border-box;border-radius:.9em;text-align:center;font-weight:700;font-size:12px}
 #panel button.lk{border:0;background:none;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
 #panel button.rb{border:0;border-radius:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}#panel button.go{color:var(--link);text-decoration:underline}
-#panel:focus{outline:none}
+#panel:focus{outline:none}#panel.skipped:focus{outline:2px solid var(--link);outline-offset:-2px}
 .sevdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:baseline}
 #ptitle,#pkey,#pside,#pfoot,#pcred{display:none}
 .leaflet-control-layers{font-size:12px}
@@ -204,7 +206,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <span id="count" role="status"></span>
 <span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel"></aside></main>
+<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and corners, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main><div id="said" class="vh" role="status" data-hi=""></div>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
@@ -769,6 +771,14 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.targe
 // The short credit line of a narrow map leads to the whole credits, without changing the address.
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();sheet(true); // on a phone the credits are under the raised sheet
   byId("credits").scrollIntoView({block:"end"});byId("credits").focus({preventScroll:true});});
+// The skip link takes the focus past the map and its controls to the lists (on a phone, the sheet raised), so that Tab
+// goes on from the lists' first row. The lists are outlined until the focus leaves them. On a phone, what hides the lists
+// is put away first: Filters open (the sheet is not shown) or the key open (the sheet is inert under it).
+{const sk=byId("skipmap");if(sk)sk.addEventListener("click",e=>{e.preventDefault();const p=byId("panel");
+  if(phone()){if(byId("filters").classList.contains("open"))byId("ftog").click();
+    const k=lg.getContainer().querySelector("details");if(k&&k.open){k.open=false;for(const el of [p,byId("grab")])if(el)el.inert=false;} // its toggle event comes later
+    sheet(true);}
+  p.tabIndex=-1;p.classList.add("skipped");p.addEventListener("blur",()=>p.classList.remove("skipped"),{once:true});p.focus();});}
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
 const UCAP=50,UNNOTE=`Each circle is a corner with more bike crashes on record in ${esc(UNUSUAL.y)} than is typical for a corner like it, judged from its car crashes and from the bike crashes along its streets. Bigger: more extra crashes. A place to look first, not a finding that the corner is unsafe: more people may ride through it than its streets suggest.`;
 const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
@@ -1081,6 +1091,9 @@ function panel(lv,rows,all=rows,more=0){
   const p=$("panel"),a=document.activeElement,was=!!a&&a!==p&&!!p.contains&&p.contains(a),key=want||(was&&a.dataset&&a.dataset.f)||"";want="";
   p.innerHTML=warnBox()+(risk()?rankTable():odd()?unusualTable():h);
   if(was||key)refocus(key,true);
+  // Picking a pattern, or dropping it, is said aloud: its row's pressed state does not say what the map now shows. Only
+  // in the recorded crashes, the one view a pattern changes; one kept from the address is said on coming back to it.
+  {const s=$("said");if(s&&shown()==="crashes"&&(s.dataset.hi||"")!==hi){s.dataset.hi=hi;s.textContent=hi?`Picked pattern: ${hi}. ${rows.filter(r=>r.pk===hi).length} in view. Other crashes are drawn faint.`:"Every crash is drawn again.";}}
   // Opened, a list gives the focus to the first of its new rows, so Tab goes on through them to "Show fewer"; closed, the
   // focus stays on its button. Either is scrolled into view: the rows above it may have grown or shrunk.
   if(reveal){reveal=false;const f=document.activeElement;if(f&&f!==p&&f.scrollIntoView)f.scrollIntoView({block:"nearest"});}

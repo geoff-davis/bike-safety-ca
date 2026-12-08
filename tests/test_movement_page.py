@@ -60,7 +60,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -430,6 +430,104 @@ def test_a_picked_pattern_is_named_with_a_way_out_after_its_row_has_gone() -> No
     assert "Show every crash" in found["panel"]
     assert found["cleared"] == 0
     assert found["again"] == 4 and found["filtered"] == 0  # a new filter drops the picked pattern
+
+
+def test_picking_a_pattern_or_dropping_it_is_said_once() -> None:
+    rows = [_crash(), _crash(lat=34.09)] + [_crash(pk="other")]
+    said = "T_.ids.said.textContent"
+    found = _run(
+        rows,
+        f"const out={{opened:{said}}};T_.view(15);out.drawn={said};"
+        f"T_.pick({json.dumps(HOOK)});out.picked={said};T_.ids.said.textContent='';"
+        f"T_.view(15,{{s:34.0,w:-118.1,n:34.07,e:-118.0}});out.moved={said};"
+        f"document.getElementById('unpick').fire('click');out.dropped={said};"
+        "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
+        f"T_.pick({json.dumps(HOOK)});T_.set('who','adult');out.filtered={said};"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["opened"] == "" and found["drawn"] == ""  # nothing picked: nothing to say
+    assert found["picked"] == f"Picked pattern: {HOOK}. 2 in view. Other crashes are drawn faint."
+    assert found["moved"] == ""  # the same pattern still picked: not said again as the map moves
+    assert found["dropped"] == "Every crash is drawn again."
+    assert found["filtered"] == "Every crash is drawn again."  # a new filter drops it
+
+
+@pytest.mark.parametrize("on_phone", [False, True], ids=["wide", "phone"])
+def test_the_skip_link_takes_the_focus_past_the_map_to_the_lists(on_phone: bool) -> None:
+    raise_on_phone = (
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});" if on_phone else ""
+    )
+    found = _run(
+        [_crash()],
+        f"{raise_on_phone}let stopped=false;"
+        "T_.ids.skipmap.fire('click',{preventDefault(){stopped=true;}});const p=T_.ids.panel,out={"
+        "stopped,focused:document.activeElement===p,outlined:p.classList.contains('skipped'),"
+        "raised:document.body.classList.contains('sheet-up')};"
+        "p.blur();out.after=p.classList.contains('skipped');console.log(JSON.stringify(out));",
+    )
+    assert found == {
+        "stopped": True,  # the address is not changed
+        "focused": True,
+        "outlined": True,
+        "raised": on_phone,  # on a phone the lists are a sheet, raised to show them
+        "after": False,  # the outline goes with the focus
+    }
+
+
+@pytest.mark.parametrize("cover", ["filters", "key"])
+def test_on_a_phone_the_skip_link_first_puts_away_what_hides_the_lists(cover: str) -> None:
+    # Filters open take the sheet off the screen (body.filtering); the open key makes it inert.
+    open_it = (
+        "T_.ids.ftog.click=()=>T_.ids.ftog.fire('click');T_.ids.ftog.click();"
+        if cover == "filters"
+        else "const k=lg.getContainer().querySelector('details');k.open=true;T_.ids.panel.inert=true;"
+    )
+    found = _run(
+        [_crash()],
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});"
+        f"{open_it}T_.ids.skipmap.fire('click',{{preventDefault(){{}}}});const p=T_.ids.panel;"
+        "console.log(JSON.stringify({focused:document.activeElement===p,inert:!!p.inert,"
+        "filtering:document.body.classList.contains('filtering'),"
+        "filters:T_.ids.filters.classList.contains('open'),"
+        "key:!!lg.getContainer().querySelector('details').open,"
+        "raised:document.body.classList.contains('sheet-up')}));",
+    )
+    assert found == {
+        "focused": True,
+        "inert": False,
+        "filtering": False,
+        "filters": False,
+        "key": False,
+        "raised": True,
+    }
+
+
+def test_a_pattern_kept_from_the_address_is_said_only_in_the_view_it_changes() -> None:
+    # A shared address can carry a pattern into the risky intersections, which do not draw it.
+    rows = [_crash(), _crash(lat=34.051)]
+    found = _node(
+        f"location.search={json.dumps('?view=risk&pattern=' + HOOK.replace(' ', '%20'))};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});",
+        _page_script(
+            rows, ranked=[{"r": 1, "c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "w": "why"}]
+        ),
+        "const out={risk:T_.ids.said.textContent,view:shown()};T_.set('view','crashes');"
+        "out.crashes=T_.ids.said.textContent;console.log(JSON.stringify(out));",
+    )
+    assert found["view"] == "risk" and found["risk"] == ""
+    assert found["crashes"].startswith(f"Picked pattern: {HOOK}.")
+
+
+def test_the_map_and_the_lists_are_named_and_the_skip_link_comes_before_the_map() -> None:
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    main = page[page.index("<main>") : page.index("</main>")]
+    assert main.index('<a href="#panel" id="skipmap"') < main.index('<div id="map"')
+    assert re.search(r'<div id="map" role="region" aria-label="Map\. [^"]+"', main)
+    assert '<aside id="panel" aria-label="Lists">' in main
+    assert '<div id="said" class="vh" role="status" data-hi=""></div>' in page
+    # Off paper: the link is a screen thing only.
+    assert 'id="skipmap" class="screen"' in main
 
 
 def test_the_key_lists_only_what_is_drawn_at_each_zoom() -> None:
@@ -4065,7 +4163,8 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # for printing, which sizes the map itself.
     assert (
         '<button type="button" id="grab" aria-controls="panel" aria-expanded="false" '
-        'aria-label="Show the lists"></button><aside id="panel"></aside></main>' in TEMPLATE
+        'aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main>'
+        in TEMPLATE
     )
     style = TEMPLATE[: TEMPLATE.index("</style>")]
     block = style[style.index("body:not(.printing){height:100vh;") :]
@@ -4159,10 +4258,12 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
         in TEMPLATE
     )
     assert "border-bottom:2px solid #111" in TEMPLATE
-    assert (
-        '<main><div id="map"></div><div id="pside"><div id="pkey"></div><div id="ppats">'
-        '</div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p>'
-        in TEMPLATE
+    # The skip link before the map is a screen thing only (class "screen"), not on paper.
+    assert re.search(
+        r'<main><a href="#panel" id="skipmap" class="screen">[^<]*</a><div id="map"[^>]*></div>'
+        r'<div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot">'
+        r'<p id="pwarn"></p><p>/\*SHORT\*/ All sources are on page 2\.</p>',
+        TEMPLATE,
     )
     # Geoff (2026-12-08): the full sources, long, start page 2, ahead of the lists; the
     # sheet's foot keeps a short credit, so a lone sheet still names the records.
