@@ -4015,3 +4015,27 @@ def test_the_key_says_the_margins_crashes_are_faded_in_the_crash_view_only() -> 
         "crashes beyond it, within ${MARGIN} m, are faded</div>`;" in TEMPLATE
     )
     assert 'k.innerHTML=cityKey(shown()==="crashes"?level():shown());' in TEMPLATE
+
+
+def test_on_a_phone_the_key_is_a_button_that_opens_a_sheet() -> None:
+    # Redesign section 14: below 480 px the closed key is a "Key" button over the map's
+    # bottom left, and the open key a sheet across the bottom of the screen, with a
+    # close button (a 44 px target, kept to the screen rules) that hands the focus back
+    # to "Key". Its corner of the map is lifted over the credits in the other corner.
+    assert (
+        '<summary>Key</summary><button type="button" class="kx" aria-label="Close the key">'
+        "&times;</button>" in TEMPLATE
+    )
+    assert 'det.addEventListener("toggle",up);up();' in TEMPLATE
+    assert 'd.parentNode.classList.toggle("keyup",det.open)' in TEMPLATE
+    assert '{det.open=false;det.querySelector("summary").focus();}' in TEMPLATE
+    style = TEMPLATE[: TEMPLATE.index("</style>")]
+    sheet = style[style.index(".legend:not(.open){border-radius:20px") :]
+    sheet = sheet[: sheet.index("}}") + 2]
+    assert ".legend.open{position:fixed;left:0;right:0;bottom:0;" in sheet
+    # MKS-01: the closed key's one-line strip (the movement colours, at diagram zoom)
+    # would stretch the button; on a phone it waits in the sheet.
+    assert ".legend:not(.open) .k1{display:none}" in sheet
+    assert ".leaflet-bottom.keyup{z-index:1050}" in sheet
+    assert style.rindex("@media screen and (max-width:480px){", 0, style.index(sheet)) > 0
+    assert ".legend .kx{display:none}" in style
