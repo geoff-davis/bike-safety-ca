@@ -97,7 +97,7 @@ def test_a_report_for_a_made_up_county(tmp_path, monkeypatch):
     _county_tables(tmp_path / "alder")
     _residents(tmp_path / "pep", monkeypatch)
     text, drawn = report.markdown(tmp_path / "alder", tmp_path / "pep", "Alder")
-    assert text.startswith("# Bicycle injuries treated in hospital: Alder County")
+    assert text.startswith("# Bike injuries treated in hospital: Alder County")
     assert "EpiCenter@cdph.ca.gov" in text and "Santa Clara" not in text
     assert f"]({links.REPO})" in text and f"]({links.doc('county_rates_method.md')})" in text
     assert "| 2016 | 100 |" in text and "| 2024 | 140 |" in text
@@ -585,6 +585,42 @@ def _figure(low: float, high: float) -> str:
     return f"{low:.2f} to {high:.2f}"
 
 
+def test_a_figure_beside_the_longest_bar_stays_inside_its_panel():
+    import re
+
+    from bike_safety_ca.hospital import charts
+    from bike_safety_ca.hospital.profile import _percent
+
+    ages = ["10-14", "65+"]
+    # The case review found clipped: a share near 100% whose interval nearly reaches it.
+    near_all = pd.DataFrame(
+        {"low": [0.5, 0.1], "high": [0.99, 0.2], "ci_low": [0.4, 0.05], "ci_high": [0.995, 0.3]},
+        index=pd.Index(ages),
+    )
+    counts = _ranges([400, 90], ages)
+    series = [("f", "Female", charts.FIRST)]
+    bars = charts.ranged(
+        [("Treated", {"f": counts}, _figure, False), ("Admitted", {"f": near_all}, _percent, True)],
+        series,
+    )
+    # Panels as charts.ranged lays them out: 64 for the rows' names, 50 at the right, 30
+    # between, so each is 248 wide.
+    ends = (64 + 248, 64 + 2 * 248 + 30)
+    found = re.findall(r'<text x="([0-9.]+)"[^>]*font-size="11.5">([^<]+)</text>', bars)
+    assert any(words == _percent(0.5, 0.99) for _x, words in found)
+    for x, words in found:
+        end = next(e for e in ends if float(x) < e)
+        # About 7 units a character at this size, generous for digits and "%".
+        assert float(x) + 7 * len(words) <= end, (x, words)
+    # The bars keep to the axis drawn under them: in the Admitted panel the solid bar
+    # of 50% ends halfway from 0% to 100%.
+    found_ticks = re.findall(r'<text x="([0-9.]+)"[^>]*>([0-9]+%)</text>', bars)
+    ticks = {words: float(x) for x, words in found_ticks}
+    solid = re.findall(r'<rect x="([0-9.]+)" y="[0-9.]+" width="([0-9.]+)"', bars)
+    bar_ends = {round(float(x) + float(w), 1) for x, w in solid}
+    assert round((ticks["0%"] + ticks["100%"]) / 2, 1) in bar_ends
+
+
 def test_a_chart_of_panels_comes_apart_into_one_chart_per_panel():
     from bike_safety_ca.hospital import charts
 
@@ -606,7 +642,7 @@ def test_a_chart_of_panels_comes_apart_into_one_chart_per_panel():
         # As wide as the last panel with its margin, after the rows' names: 64 + 640 - 342.
         assert part.startswith('<svg viewBox="0 0 362 ') and part.endswith("</svg>")
     # Every bar's interval and figure is in one of them, half in each.
-    for mark in ("<path", 'font-size="9.5"'):
+    for mark in ("<path", 'font-size="11.5"'):
         assert first.count(mark) == second.count(mark) == 6 and bars.count(mark) == 12
     # The second is moved to where the first was drawn, beside the rows' names.
     assert '<g transform="translate(-278.0 0)">' in second and "<g" not in first

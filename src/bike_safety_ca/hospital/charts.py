@@ -273,14 +273,30 @@ def ranged(
             highest = 1.0
         step = _step(highest)
         last = math.ceil(highest / step) * step
+        # Room at the right for the longest figure written beside a bar (about 7 units
+        # a character at the labels' size), so no label runs past the panel or the page.
+        said = [
+            label(float(low), float(high))
+            for f in frames.values()
+            for low, high in zip(f["low"], f["high"], strict=True)
+            if not (math.isnan(float(low)) or math.isnan(float(high)))
+        ]
+        room = 7 * max((len(t) for t in said), default=0) + 10
+        span = max(width - room, width / 2)
 
-        def x(value: float, start: float = start, last: float = last, k: int = factor) -> float:
-            return start + width * value * k / last
+        def x(
+            value: float,
+            start: float = start,
+            last: float = last,
+            k: int = factor,
+            span: float = span,
+        ) -> float:
+            return start + span * value * k / last
 
         parts.append(_text(start, top - 14, title, "start", strong=True))
         for t in range(int(round(last / step)) + 1):
             value = t * step
-            at = start + width * value / last
+            at = start + span * value / last
             tick = (_label(value) if value else "0") + ("%" if percent else "")
             parts.append(
                 f'<line x1="{at:.1f}" x2="{at:.1f}" y1="{top - 6}" y2="{height - 24}" '
@@ -310,8 +326,11 @@ def ranged(
                     f'<path d="M{one:.1f},{mid - 3:.1f}v6M{one:.1f},{mid:.1f}H{two:.1f}'
                     f'M{two:.1f},{mid - 3:.1f}v6" stroke="{INK}" stroke-width="1" fill="none"/>'
                 )
+                # Past whichever ends further right, the whisker or the range's pale bar,
+                # so the figure never sits on either.
+                clear = max(two, x(r.high) if r.high > r.low else x(r.low)) + 6
                 parts.append(
-                    f'<text x="{two + 4:.1f}" y="{mid + 3.5:.1f}" fill="{MUTED}" font-size="9.5">'
+                    f'<text x="{clear:.1f}" y="{mid + 4:.1f}" fill="{MUTED}" font-size="11.5">'
                     f"{label(r.low, r.high)}</text>"
                 )
     return "".join(parts) + "</svg>"

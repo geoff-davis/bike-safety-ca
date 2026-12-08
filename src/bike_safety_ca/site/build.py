@@ -1581,8 +1581,19 @@ def state_page(site: Site) -> str:
     body = (
         f"<h1>{e(_injuries('California'))}</h1><p>Bicycle injuries treated in emergency"
         " departments and admitted"
-        f" to hospital, statewide.</p><ul>{items}</ul><p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
+        f" to hospital, statewide.</p><ul>{items}</ul>"
     )
+    counties = [k for k in site.counties.values() if k.hospital]
+    if counties:
+        body += (
+            "<h2>By county</h2><ul>"
+            + "".join(
+                f'<li><a href="../county/{k.id}/index.html">{e(_injuries(k.name))}</a></li>'
+                for k in sorted(counties, key=lambda k: k.name)
+            )
+            + "</ul>"
+        )
+    body += f"<p class='credit'>{e(HOSPITAL_CREDIT)}</p>"
     body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
         site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
@@ -2096,7 +2107,7 @@ SCREEN = (
     "p.place{font-size:20px;color:#55636e;margin:.4rem 0 0}"
     ".share{margin:1.5rem 0 0;background:#eef3ee;border:1px solid #d0d7d4;border-radius:6px;"
     "padding:14px 16px;max-width:46em}"
-    "dl.about{margin:1.5rem 0 0;display:grid;grid-template-columns:90px minmax(0,1fr);"
+    "dl.about{margin:1.5rem 0;display:grid;grid-template-columns:90px minmax(0,1fr);"
     "gap:10px 16px;max-width:46em;font-size:15px}dl.about dt{font-weight:700}"
     "dl.about dd{margin:0}"
     "main.report .text :where(p,ul,ol){max-width:44em}"
@@ -2218,7 +2229,7 @@ def _rail(sections: list[tuple[str, str]], after: str = "") -> str:
 def _sections(body: str, topic: str = "") -> tuple[str, list[tuple[str, str]]]:
     """``body`` with an id on each ``<h2>``, and the (id, label) of each for the rail;
     a heading that starts with the page's ``topic`` is labelled by the rest of it
-    ("Bicycle injuries treated in hospital, by age": "By age")."""
+    ("Bike injuries treated in hospital, by age": "By age")."""
     found: list[tuple[str, str]] = []
 
     def mark(match: re.Match[str]) -> str:
