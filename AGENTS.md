@@ -20,6 +20,12 @@ runs on Python 3.15 alone, pinned in `.python-version`.
 | Every test (as CI runs them) | `make test-all` |
 | Everything before a commit | `make check` |
 
+A passing `make test` (so `make check`) records the files it tested, and the
+pre-push hook skips the tests when the files it would test are the same
+(`scripts/tested_tree.py`). The hook tests the staged files and untracked ones
+(pre-commit sets unstaged edits aside), so committing what `make check` passed
+skips them, and any other change runs them. CI runs every test regardless.
+
 ## Before every commit
 
 1. Run `make format FILES="..."` on every touched Python file and restage

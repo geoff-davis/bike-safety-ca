@@ -38,9 +38,11 @@ repos:
         language: system
         pass_filenames: false
         files: ^(pyproject\.toml|uv\.lock)$
+      # Skipped when `make test` or `make test-all` has passed on the same files
+      # (scripts/tested_tree.py); CI runs every test regardless.
       - id: pytest
         name: pytest (without the slow tests; CI runs them)
-        entry: uv run --locked pytest -q -n 4
+        entry: uv run --locked python scripts/tested_tree.py skip-if-tested uv run --locked pytest -q -n 4
         language: system
         pass_filenames: false
         always_run: true

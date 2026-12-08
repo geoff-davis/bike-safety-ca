@@ -4253,3 +4253,11 @@ def test_the_printed_short_credit_follows_the_records() -> None:
     made_up = foot(replace(CONFIG, synthetic=True))
     assert "Crashes: made up, not real records. All sources are on page 2." in made_up
     assert "TIMS" not in made_up and "CCRS" not in made_up
+
+
+def test_the_map_is_positioned_whatever_layout_it_started_in() -> None:
+    # Leaflet makes the map positioned only if it starts static. On a phone it starts
+    # absolute, so printed (or turned wider) it fell back to static, and its layers, key
+    # and scale were placed against the page: a pale box over the sheet's title, dots above
+    # the map's frame and the scale under the foot.
+    assert "#map{flex:1;min-height:300px;background:var(--ground);position:relative}" in TEMPLATE
