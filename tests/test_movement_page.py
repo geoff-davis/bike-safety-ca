@@ -1251,7 +1251,7 @@ def test_on_a_phone_the_filters_wait_behind_a_button() -> None:
         LAYERS,
         _page_script([AWAY, _crash()], ranked=RANKED),
         "const f=T_.ids.filters,b=T_.ids.ftog,is=()=>[f.classList.contains('open'),"
-        "b.attrs['aria-expanded']||'false',b.textContent,b.hidden,f.hidden];const out=[is()];"
+        "b.attrs['aria-expanded']||'false',b.innerHTML.replace(/<[^>]*>/g,''),b.hidden,f.hidden];const out=[is()];"
         "b.fire('click');out.push(is());T_.set('dk',true);T_.set('who','adult');out.push(is());"
         "b.fire('click');out.push(is());T_.set('view','risk');out.push(is());"
         "console.log(JSON.stringify(out));",
@@ -1377,7 +1377,7 @@ def test_reset_filters_puts_every_filter_back() -> None:
     found = _node(
         _page_script(rows),
         "const ids=['who','area','y0','y1','mv','ws'],is=()=>[ids.map(i=>String(T_.ids[i].value)),"
-        "[T_.ids.com.checked,T_.ids.dk.checked],T_.count(),T_.ids.ftog.textContent,"
+        "[T_.ids.com.checked,T_.ids.dk.checked],T_.count(),T_.ids.ftog.innerHTML.replace(/<[^>]*>/g,''),"
         "T_.crashes().filter(x=>x.o.fillOpacity<.5).length,hi];const out=[is()];T_.view(15);"
         f"T_.pick({json.dumps(HOOK)});out.push(is());T_.ids.reset.fire('click');out.push(is());"
         "T_.set('who','adult');T_.set('area','la');T_.set('y0',2021);T_.set('y1',2023);"
@@ -1766,7 +1766,7 @@ MOVES = (
 # are drawn each as a mark of its own (by their place in the page's data).
 READ = (
     "const page_=()=>{const c=T_.map.getCenter(),p=T_.map._popup;return {url:T_.url,view:shown(),"
-    "count:T_.count(),ftog:T_.ids.ftog.textContent,filters:FILTERS.map(asIs),hi,zoom:T_.map.getZoom(),"
+    "count:T_.count(),ftog:T_.ids.ftog.innerHTML.replace(/<[^>]*>/g,''),filters:FILTERS.map(asIs),hi,zoom:T_.map.getZoom(),"
     "centre:[+c.lat.toFixed(5),+c.lng.toFixed(5)],went:T_.went.slice(),"
     "pop:p&&p.open?T_.text(p.said):'',fon:T_.ids.fon.hidden?'':T_.ids.fonsay.textContent,"
     "drawn:T_.crashes().map(m=>DATA.indexOf(m.of)).filter(i=>i>=0).sort()};};"
@@ -3814,3 +3814,32 @@ def test_a_section_opened_for_paper_is_not_kept_open_after_printing() -> None:
     )
     assert '<details class="sec" data-sec="secpat" data-print="1" open>' in found["paper"]
     assert " open>" not in found["after"]
+
+
+def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
+    # Redesign section 14: below 480 px the three view buttons say "Crashes", "Risky"
+    # and "Unusual" (only the shown words name the button), and with Filters and Print
+    # they fit one row down to 320 px.
+    for full, short in (
+        ("Recorded crashes", "Crashes"),
+        ("Risky intersections", "Risky"),
+        ("Unusual corners", "Unusual"),
+    ):
+        assert f'<span class="lg">{full}</span><span class="sh">{short}</span></button>' in TEMPLATE
+    assert "#seg .sh{display:none}" in TEMPLATE
+    phone = TEMPLATE[TEMPLATE.index("@media screen and (max-width:480px){") :]
+    assert phone.index("#seg .lg{display:none}#seg .sh{display:inline}") < phone.index("}}")
+    assert "@media screen and (max-width:380px){" in TEMPLATE
+    # MPH-01: a filter set made "Filters (1 set)" wide enough to push Print off the
+    # row. On a phone the button says "Filters (1)", and Print moves to the end of the
+    # Filters panel (MPH-02): shown, and reachable, whenever the panel is open.
+    # The two model views hide Filters (the panel carries hidden), so there Print stays
+    # in the row.
+    assert (
+        '$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");'
+        in TEMPLATE
+    )
+    assert (
+        "#ftog .fx{display:none}#print{order:1}"
+        "#filters:not(.open):not([hidden])~#print{display:none}}" in phone
+    )

@@ -132,7 +132,7 @@ Each part has a methods page that explains how it is made and how far it has bee
 
 ## Taking it to a meeting
 
-- **Print a map.** Every map has a "Print this view" button, which prints the map as you have set it. On the crash map it is in the row of controls. On a route map it is under **More options**, which starts closed: open it first. A route map prints the map with its key and the panel beside it.
+- **Print a map.** Every map has a "Print this view" button, which prints the map as you have set it. On the crash map it is in the row of controls; on a phone, in the recorded crashes view, it is at the end of **Filters**: open Filters first. On a route map it is under **More options**, which starts closed: open it first. A route map prints the map with its key and the panel beside it.
 - **Use the ready-made prints.** A city's page ends with "Printable maps and lists (PDF, for meetings)": the crash map, the risky intersections as a map and as a list, and a map of each top corner.
 - **Send a link.** On the crash map, **Copy link to this view** copies an address that opens the map as you have it: the place, what it shows, the filters you have set, the background, and an open pop-up, a corner's or one crash's with its collision diagram. Every route map has the same button, and its link opens the route map as you have it: the place, the route model and time limit, and the layers.
 - **Say where the figures come from.** If you reuse a figure or a map, give its sources, which are on the [credits page](../credits/index.html).
