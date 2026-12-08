@@ -71,6 +71,9 @@ main{flex:1;display:flex;min-height:0}
 .legend b{display:block;margin-top:4px}.legend b:first-child{margin-top:0}
 .legend summary{cursor:pointer;font-weight:700;list-style-position:inside}.legend details[open] summary{margin-bottom:4px}
 .legend .kb{overflow-y:auto}
+.legend.near .kb{max-width:330px;width:min(330px,calc(100vw - 72px))}.legend .row{display:flex;flex-wrap:wrap;gap:2px 12px}.legend .row>span{white-space:nowrap}
+.legend .mut{color:#5d646c;margin-top:4px}.legend .lk{background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
+.legend .howto{margin-top:4px}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .legend svg{vertical-align:middle;margin-right:4px}
 .cr{background:none;border:none}.cr svg{overflow:visible;pointer-events:none}.cr .hit{pointer-events:all;cursor:pointer}
@@ -126,6 +129,7 @@ span[data-tip]{border-bottom:1px dotted var(--muted);cursor:help}
   #pkey{display:block;columns:4;column-gap:14px;font-size:10px;line-height:1.3;margin-top:5px}
   #panel h2{break-after:avoid}
   #pkey b{display:block;margin-top:3px;break-after:avoid}#pkey svg{vertical-align:middle;margin-right:3px}
+  #pkey .howto{display:block!important}#pkey .lk{display:none}#pkey .row{display:flex;flex-wrap:wrap;gap:0 8px}
   #pkey .sw{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}
 }
 body.printing .screen,body.printing .hl{display:none}@media print{.screen,.hl{display:none}}
@@ -172,21 +176,21 @@ const TURN={D:"R",E:"L",M:"T",F:"U"},STILL={A:1,O:1},L=34;
 const KERB={L:"out",K:"in"},DRIFT={J:1,P:1},LEAD={A:1,H:1}; // KERB: entering traffic or parking, from or to the kerb; DRIFT: changing lanes or merging; LEAD: stopped or slowing, so ahead in a rear end
 // Zoom levels: 0 intersections sized by their crashes, 1 one dot per crash, 2 collision diagrams.
 const level=()=>{const z=map.getZoom();return z<=14?0:z<=16?1:2;},LEVEL=["city","neighbourhood","intersection"];
-function glyph(p,i,n){
-  const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?3:2.4;
+function glyph(p,i,n){ // a party drawn from its direction alone: the same widths and casing as arrow()
+  const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?4.5:3.9;
   if(p.b===null){ // no direction recorded: ring beside the centre
     const a=i*2*Math.PI/Math.max(n,1),x=(9*Math.cos(a)).toFixed(1),y=(9*Math.sin(a)).toFixed(1);
     return `<circle cx="${x}" cy="${y}" r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`;}
   const dash=p.m==="G"?' stroke-dasharray="4 3"':"",t=TURN[p.m];let d,head;
   if(STILL[p.m]){ // stopped or parked: short stub ending in a bar
-    return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="M0,${L-8} L0,14" stroke="#fff" stroke-width="${w+2.5}" stroke-linecap="round" fill="none"/><path d="M0,${L-8} L0,14" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/><rect x="-6" y="8" width="12" height="5" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2"/>${p.f?`<circle cx="0" cy="${L-8}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;}
+    return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="M0,${L-8} L0,14" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="M0,${L-8} L0,14" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/><rect x="-6" y="8" width="12" height="5" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2"/>${p.f?`<circle cx="0" cy="${L-8}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;}
   if(t==="R"){d=`M0,${L} L0,12 Q0,2 12,2`;head="M12,-3 L21,2 L12,7 Z";}
   else if(t==="L"){d=`M0,${L} L0,12 Q0,2 -12,2`;head="M-12,-3 L-21,2 L-12,7 Z";}
   else if(t==="U"){d=`M0,${L} L0,10 A5 5 0 0 0 -10,10 L-10,18`;head="M-15,18 L-10,27 L-5,18 Z";}
   else if(t==="T"){d=`M0,${L} L0,12 M-12,4 Q0,2 0,12 Q0,2 12,4`;head="";} // a turn, side not recorded: a fork
   else if(p.m==="-"){d=`M0,${L} L0,6`;head="M-5,5 L5,5 L5,8 L-5,8 Z";} // movement not stated: no arrowhead, a flat end
   else{d=`M0,${L} L0,8`;head="M-5,9 L0,-1 L5,9 Z";}
-  return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="${d}" stroke="#fff" stroke-width="${w+2.5}" stroke-linecap="round" fill="none"/><path d="${head}" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"${dash}/><path d="${head}" fill="${c}"/>${p.f?`<circle cx="0" cy="${L}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;
+  return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="${d}" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="${head}" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"${dash}/><path d="${head}" fill="${c}"/>${p.f?`<circle cx="0" cy="${L}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;
 }
 // Collision diagrams. Each road user follows a path in its own right-hand lane through a
 // schematic intersection turned to the real streets and sized to them: each street is as
@@ -350,7 +354,8 @@ function plan(r,k=scale(),side){ // the crash point, from the intersection centr
   return {x:end[0],y:end[1],paths,k,inferred};
 }
 function arrow(p,pts,x0,y0,dotted=false){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped)
-  const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?3:2.4,q=pts.map(([x,y])=>[x-x0,y-y0]);
+  // Wide lines with a 2.5px white casing on each side, so a diagram reads on top of a road and a street name.
+  const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?4.5:3.9,q=pts.map(([x,y])=>[x-x0,y-y0]);
   if(q.length<2)return ""; // a path with no length (the crash point is where the party's path begins) has no way to point: nothing is drawn for it. An arrowhead was asked of it, and the error stopped the whole map's drawing, leaving it empty.
   const d="M"+q.map(([x,y])=>x.toFixed(1)+","+y.toFixed(1)).join(" L"),[a,b]=[q[q.length-2],q[q.length-1]];
   const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dash=p.m==="G"?' stroke-dasharray="4 3"':dotted?' stroke-dasharray="0.1 5" stroke-linecap="round"':"";
@@ -358,10 +363,10 @@ function arrow(p,pts,x0,y0,dotted=false){ // a party's path as an SVG polyline e
     :STILL[p.m]||p.m==="-"?`<rect x="-3" y="-6" width="5" height="12" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`
     :`<path d="M-9,-5 L1,0 L-9,5 Z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`;
   const fault=p.f?`<circle cx="${q[0][0].toFixed(1)}" cy="${q[0][1].toFixed(1)}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:"";
-  return `<path d="${d}" stroke="#fff" stroke-width="${w+2.5}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"${dash}/>${head}${fault}`;
+  return `<path d="${d}" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"${dash}/>${head}${fault}`;
 }
 function diagram(r){ // one crash: each party's path up to the crash point, its severity there and a ring if after dark
-  const ring=dark(r)?`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/>`:"",dot=`<circle r="4.2" fill="${sevc(r.sv)}" stroke="#fff" stroke-width="1.2"/>`;
+  const ring=dark(r)?`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/>`:"",dot=`<circle r="4.2" fill="${sevc(r.sv)}" stroke="#fff" stroke-width="2.5"/>`;
   let g="",half=48;
   if(r.plan){const keep=TRAIL;
     for(const [p,pts] of r.plan.paths)g+=arrow(p,trail(pts,keep),r.plan.x,r.plan.y,r.plan.inferred&&p.k==="bicycle");
@@ -475,6 +480,8 @@ const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
 // Street lines are whole numbers: each point is the step from the one before, in 1/100000 of a degree, carried on from line to line.
 const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
 const SW={P:[.8,"#c4cfbb"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.svg({padding:.4});
+// At collision-diagram zoom the roads are wide: lighter there, so the diagrams and street names read on top of them.
+const SW_NEAR={S:"#e1e5e7",L:"#e1e5e7",T:"#cdd3d7",M:"#cdd3d7"};
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 // On a narrow map the credits ran to five lines, over the scale bar: there the map carries one short line, which leads to the whole credits under the lists.
@@ -494,7 +501,7 @@ const textWidth=(s,px=11.5,wt=600)=>{if(!measure)return s.length*px*.63;measure.
 const LABEL_FROM={M:13,T:15,L:17,S:18},LABEL_ORDER={M:0,T:1,L:2,S:3};
 const BYCLASS=[...LABELS].sort((a,b)=>LABEL_ORDER[a[4]]-LABEL_ORDER[b[4]]);
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
-  for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
+  for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f),color:level()===2&&SW_NEAR[k]||SW[k][1]});
   labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05),placed=[],named=new Map();
   for(const [nm,la,lo,ang,k] of BYCLASS){if(z<(LABEL_FROM[k]??18)||!b.contains([la,lo]))continue;
     const s=shortName(nm),p=map.latLngToContainerPoint([la,lo]),c=Math.abs(Math.cos(ang*Math.PI/180)),sn=Math.abs(Math.sin(ang*Math.PI/180)),w=textWidth(s),h=14;
@@ -955,7 +962,7 @@ function filters(){const when=`printed ${new Date().toLocaleDateString()}`;
   if(hi)t.push("pattern: "+hi);
   return [...t,when].join(" · ");}
 function toPrint(){if(saved)return;const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
-  saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML;
+  saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];$("pfilters").textContent=filters();$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`:lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,""); // the copy without the key's ids
   $("ptitleh").textContent=titled();
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
   if(refit())fitRanked();else if(refitOdd())fitOdd();else place(saved[0],saved[1]);draw();}
@@ -975,19 +982,21 @@ const cityKey=lv=>{if(!cityRings.length)return "";const sw=`<svg width="26" heig
 function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");let k=d.querySelector(".cityk");
   if(!k){d.insertAdjacentHTML("beforeend",'<div class="cityk"></div>');k=d.querySelector(".cityk");}k.innerHTML=cityKey(shown()==="crashes"?level():shown());}
 function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
+  box.classList.toggle("near",lv===2); // the compact, wider key is the diagrams' only: a model key keeps its own width
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
   if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
   // The key lists only what is drawn at this zoom: after dark is marked on collision diagrams, a child's outline on dots.
   const party=Object.entries(COL).map(([k,v])=>`<span><span class="sw" style="background:${css(v)}"></span>${k}</span>`);
   box.querySelector(".k1").innerHTML=lv===2?"Arrows: "+party.join(" "):""; // shown while the key is closed
   const child=where=>`<div>${a(`<circle r="5.5" fill="${sevc("4")}" stroke="${css("--child")}" stroke-width="2"/>`)}outlined dot: cyclist /*CHILD*/${where}</div>`;
-  d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
-  (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
-    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+child(" (small dots only)")+
-    `<div style='color:#5d646c'>Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
-  lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
-  `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
-  "<b>Party</b>"+party.map(x=>`<div>${x}</div>`).join("")+
+  // At collision-diagram zoom the key is compact: who was moving, the worst injury and one sentence. The movement glyphs and the
+  // long explanation open behind "How to read a diagram"; on paper they are printed.
+  if(lv===2){
+    d.innerHTML=MISSED+"<b>Who was moving</b>"+`<div class="row">${party.join("")}</div>`+
+    tip("<b>Worst injury, at the arrowhead</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).sort(([a],[b])=>(a==="0")-(b==="0")).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+
+    `<div class="mut">Arrows show each movement before the crash. A dot on the tail: at fault. Dotted cyclist: drawn against traffic. A ring round the injury dot: after dark. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
+    `<div class="howto" id="howtobox" hidden>`+
+    `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
   tip("<b>Movement before the crash</b>",TIPS.movement)+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}going straight</div>`+
   `<div>${a(`<path d="M-9,6 L-2,6 Q4,6 4,0" stroke="${c}" stroke-width="2.4" fill="none"/><path d="M-1,0 L4,-9 L9,0 Z" fill="${c}"/>`)}turning (left or right)</div>`+
@@ -998,7 +1007,15 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
   `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
-  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>");}
+  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+"</div>";
+    const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
+    hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};
+    return;}
+  d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
+  (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
+    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+child(" (small dots only)")+
+    `<div style='color:#5d646c'>Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
+  lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:"");}
 // The risky intersections view's key: what the circles' size, colour and outline mean.
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" stroke="${css("--ink")}" stroke-width="1.8"/></svg>`;
