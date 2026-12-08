@@ -14,7 +14,7 @@ The pictures are of a demo city, Claremont. Its streets are real, but every cras
 
 ## What is on the site
 
-![The top of a city's page, with a button for each part of the page](../images/how-to/city-page.png)
+![The top of a city's page: its counts, and a link to each part of the page](../images/how-to/city-page.png)
 
 Start from the [list of cities](../index.html). Each city has one page, with up to four parts.
 
