@@ -35,7 +35,7 @@ STYLE = (
   size: Letter; margin: 15mm 19mm 16mm;
   @bottom-left { content: "%(credit)s"; font: 7.5pt %(font)s; color: %(muted)s; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages);
-                  font: 7.5pt %(font)s; color: %(muted)s; }
+                  font: 7.5pt %(font)s; color: %(muted)s; white-space: nowrap; }
 }
 body { font: 10pt/1.45 %(font)s; color: %(ink)s; margin: 0; }
 h1 { font-size: 21pt; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8pt; padding-top: 8pt;
@@ -59,6 +59,11 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; font-weight:
                                  white-space: nowrap; }
 figure { margin: 4pt 0 6pt; break-inside: avoid; }
 .keep { break-inside: avoid; }
+/* A table too long for one page (LONG) runs on from where it starts, a row never split,
+   its head repeated over each page's part, rather than all going to the next page. */
+table.long, .keep:has(table.long) { break-inside: auto; }
+table.long tr { break-inside: avoid; }
+table.long thead { display: table-header-group; }
 table + p { break-before: avoid; }
 figure svg { display: block; width: 74%%; height: auto; }
 figcaption { margin-top: 4pt; color: %(muted)s; }
@@ -80,6 +85,9 @@ code { font-size: 9pt; }
         "soft": SOFT,
     }
 )
+
+# A table with more rows than this may run over a page break (``table.long``).
+LONG = 15
 
 # What stays on one page where it fits: a chart or table with the headings over it, a chart
 # with the headings and the one paragraph or list between them, a table with its chart above
@@ -128,6 +136,16 @@ def page(text: str, charts: dict[str, str], credit: str = CREDIT) -> str:
         r"</figure>\s*<p>(.*?)</p>", r"<figcaption>\1</figcaption></figure>", body, flags=re.S
     )
     body = KEPT.sub(r'<div class="keep">\g<0></div>', body)
+    body = re.sub(
+        _block("table"),
+        lambda m: (
+            m.group(0).replace("<table>", '<table class="long">', 1)
+            if m.group(0).count("<tr") > LONG + 1
+            else m.group(0)
+        ),
+        body,
+        flags=re.S,
+    )
     if "<!-- chart:" in body:
         raise ValueError("the text asks for a chart that was not supplied")
     for marker, tag in (

@@ -106,6 +106,7 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     # Numbered 1 to 3 in the city, with the area's ranks 1, 3 and 4 beside them.
     assert "| 1 | 1 | Elm Street / Oak Avenue |" in text and "| 3 | 4 | B / C |" in text
     assert "| Rank | Rank in area |" in text
+    assert "|---:|---:|:---|:---|" in text  # the words left, the ranks right
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
     # The estimate's period and meaning, and how the order was tested, are stated.
