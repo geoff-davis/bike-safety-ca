@@ -3627,3 +3627,32 @@ def test_the_two_years_wrap_as_one() -> None:
         '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
         '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
     )
+
+
+def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crashes() -> None:
+    # Redesign 8.2: zoomed out, an intersection's crashes are one circle, and the outline
+    # that marks a cyclist 18 or under on a dot was lost. A ring in the child colour just
+    # outside the circle says so; one zoom in, each crash has its own outlined dot again.
+    rows = [_crash(si=7, child=True, adult=False), _crash(si=7), _crash(34.03, -118.07, si=None)]
+    found = _node(
+        _page_script(rows, sites=[CORNER]),
+        "const rings=()=>T_.groups.flatMap(g=>g._items).filter(x=>x.kind==='circle'&&x.o.color==='--child'&&x.o.fill===false)"
+        ".map(x=>({at:x.at,r:x.o.radius,click:x.o.interactive}));const out={};"
+        "T_.view(14);out.city=rings();out.key=T_.key();T_.view(15);out.near=rings();"
+        "console.log(JSON.stringify(out));",
+    )
+    assert len(found["city"]) == 1
+    ring = found["city"][0]
+    assert ring["at"] == [34.05, -118.05] and ring["click"] is False
+    assert found["near"] == []
+    assert "ring: a cyclist 18 or under in one of its crashes" in found["key"]
+    assert "outlined dot: cyclist 18 or under (a crash away from an intersection)" in found["key"]
+
+
+def test_an_intersection_with_no_young_cyclist_has_no_ring() -> None:
+    found = _node(
+        _page_script([_crash(si=7), _crash(si=7)], sites=[CORNER]),
+        "T_.view(14);console.log(JSON.stringify(T_.groups.flatMap(g=>g._items)"
+        ".filter(x=>x.o.color==='--child').length));",
+    )
+    assert found == 0

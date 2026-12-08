@@ -859,6 +859,9 @@ function draw(){
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=hi&&!rs.some(r=>r.pk===hi);if(!near.has(rs[0].si))continue;
       mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?edge(worst(rs)):"#555",weight:lv===0?1.2:1.4,
         fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:.85):0,opacity:dim?.3:1}),s,()=>sitePopup(s,rs));
+      // Zoomed out, an intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
+      // /*CHILD*/ was in one of them, as a child's own dot is outlined. Closer in, each crash has its dot again.
+      if(lv===0&&rs.some(r=>r.child))L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length)+2.5,color:css("--child"),weight:2,fill:false,opacity:dim?.3:1,interactive:false}).addTo(layer);
       if(lv===1&&rs.length>1)L_.marker([s.lat,s.lon],{interactive:false,keyboard:false,icon:L_.divIcon({className:"ct",iconSize:[24,12],iconAnchor:[12,radius(rs.length)+13],html:String(rs.length)})}).addTo(layer);}
     for(const r of rows){if(lv===0&&r.si!==null&&SITE[r.si])continue;
       // A child's dot is a little larger with an outline in its own colour, so the injury colour still shows inside.
@@ -982,7 +985,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   const child=where=>`<div>${a(`<circle r="5.5" fill="${sevc("4")}" stroke="${css("--child")}" stroke-width="2"/>`)}outlined dot: cyclist /*CHILD*/${where}</div>`;
   d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
-    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+child(" (small dots only)")+
+    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+`<div>${a(`<circle r="5" fill="${sevc("3")}" stroke="#fff"/><circle r="7.5" fill="none" stroke="${css("--child")}" stroke-width="2"/>`)}ring: a cyclist /*CHILD*/ in one of its crashes</div>`+child(" (a crash away from an intersection)")+
     `<div style='color:#5d646c'>Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
   lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
   `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
