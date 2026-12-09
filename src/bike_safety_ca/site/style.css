@@ -330,8 +330,10 @@ main.page tbody tr > :first-child { font-weight: 600; }
   /* The count never shrinks into its label, and up to "9,999" it fills the same width
      in every card, so the labels line up (#192). */
   .cards .card b { font-size: 22px; flex: none; min-width: 5ch; }
-  nav.actions { flex-wrap: nowrap; overflow-x: auto; gap: .5rem; padding-bottom: .25rem; }
-  nav.actions a { flex: 0 0 auto; white-space: nowrap; border: 1px solid var(--line);
+  /* The chips wrap onto a second line rather than scroll sideways with the last one cut
+     off, which hid that there was more (#229). */
+  nav.actions { gap: .5rem; }
+  nav.actions a { flex: 0 1 auto; max-width: 100%; border: 1px solid var(--line);
     border-radius: 999px; padding: .35rem .8rem; min-height: 0; }
   table.corners, table.corners tbody { display: block; min-width: 0; }
   table.corners thead { position: absolute; width: 1px; height: 1px; overflow: hidden;

@@ -4593,3 +4593,44 @@ def test_an_intersection_s_pop_up_zooms_straight_to_its_collision_diagrams() -> 
     assert ".pop .zoom{text-align:right}" in TEMPLATE
     assert ".leaflet-popup-content:has(a[data-zoom]){min-width:min(300px," in TEMPLATE
     assert ".legend .kb{max-width:220px}" in TEMPLATE  # the key's width that the 300px allows for
+
+
+def test_counts_carry_thousands_separators_as_the_city_pages_do() -> None:
+    # #229: the map wrote "1672 bike crashes match", the city page 1,672.
+    found = _node(
+        _page_script([AWAY]), "console.log(JSON.stringify([crashes(1672),crashes(1),num(15416)]));"
+    )
+    assert found == ["1,672 crashes", "1 crash", "15,416"]
+    assert ":bad||`${num(n)} bike crash" in TEMPLATE
+    assert '<p class="iv"><b>${num(rows.length)}</b> of the' in TEMPLATE
+    # Every crash count the map writes reads the same way, on screen and on paper.
+    for shown in (
+        "${num(none)} of the ${num(DATA.length)} crashes on this map",
+        '<span class="pn">${num(n)}</span>',
+        "${num(rows.length-mid)} at ${num(ns)} intersection",
+        "${num(mid)} mid-block",
+        "${num(out)} beyond the city line",
+        "${num(more)} more within",
+        "const t=[`${num(n)} bike crash",
+        '<h2>Most repeated patterns</h2><table>${pats.slice(0,5).map(([k,n])=>`<tr><td class="n">${num(n)}',
+        "${num(rows.filter(r=>r.pk===hi).length)} in view",
+        "`${d} ${num(c)}`",
+        '<td class="n">${num(f(rows))}</td><td class="n">${num(f(all))}</td>',
+        "No other party recorded: ${num(na)}</h2>",
+        "and ${num(more)} more",
+        "` (${num(pats.length)})`",
+        "`Streets in view (${num(busy.length)})`",
+        "and ${num(list.length-cap)} more",
+        "and ${num(ns-top.length)} more",
+        "and ${num(busy.length-streets.length)} more",
+        "and ${num(n)} more, on the map.",
+        "`${SMOST} of ${num(n)} shown",
+        "`${num(n)} found.`",
+        "`${num(same.length)} found.`",
+    ):
+        assert shown in TEMPLATE, shown
+    # The picked pattern says its count the same way on screen and to a screen reader.
+    assert TEMPLATE.count("${num(rows.filter(r=>r.pk===hi).length)} in view") == 2
+    assert "${rows.filter(r=>r.pk===hi).length}" not in TEMPLATE
+    # Defined before the first line that runs it at load (the age definition).
+    assert TEMPLATE.index("const num=") < TEMPLATE.index("${num(none)}")
