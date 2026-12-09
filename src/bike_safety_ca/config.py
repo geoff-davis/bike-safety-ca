@@ -97,6 +97,9 @@ class Config:
     # of the city limit, not across the whole area. The model and rankings still use
     # the whole area. Keeps the map of a city with a wide study area to the city.
     map_margin_m: float | None = None
+    # Optional: a YAML list of dated changes at corners, from local knowledge, drawn on
+    # the crash timeline of the corner each is at (``report.events``).
+    timeline_events: Path | None = None
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
@@ -334,7 +337,13 @@ def load(path: str | Path) -> Config:
     raw["municipality_aliases"] = {
         str(k).upper(): str(v).upper() for k, v in raw.get("municipality_aliases", {}).items()
     }
-    for key in ("area_file", "city_limit_file", "area_points_file", "streets_file"):
+    for key in (
+        "area_file",
+        "city_limit_file",
+        "area_points_file",
+        "streets_file",
+        "timeline_events",
+    ):
         if raw.get(key) is not None:
             raw[key] = (Path(path).parent / raw[key]).resolve()
             if not raw[key].exists():
