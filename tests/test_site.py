@@ -2123,6 +2123,49 @@ def test_pages_name_what_the_code_does_not_the_project(tmp_path: Path) -> None:
         assert "walkbike-routes project" not in text, page
 
 
+def test_the_crash_map_s_worked_example_link_goes_to_the_site_s_methods_page(
+    tmp_path: Path,
+) -> None:
+    # #100: the key's link to the worked example names the method page's source on
+    # GitHub; on the site it opens the site's own page at that section.
+    from bike_safety_ca import links
+
+    page = tmp_path / "crash-map.html"
+    page.write_text(
+        f'<a href="{links.CRASH_DOC}#a-worked-example">A worked example</a>'
+        f'<a href="{links.CRASH_DOC}">How the map is made</a>'
+    )
+    methods = (Path(__file__).parents[1] / "site/methods/crashes.md").read_text()
+    site.local_crash_links(page, "../", methods)
+    text = page.read_text()
+    assert links.CRASH_DOC not in text
+    assert 'href="../methods/crashes.html#a-worked-example"' in text
+    assert 'href="../methods/crashes.html"' in text
+    # A page without the section keeps the link to GitHub, where it still goes somewhere.
+    page.write_text(f'<a href="{links.CRASH_DOC}#a-worked-example">A worked example</a>')
+    site.local_crash_links(page, "../", "# How the crash map is made\n\n## Limits\n")
+    assert f'href="{links.CRASH_DOC}#a-worked-example"' in page.read_text()
+
+
+def test_a_method_page_s_link_to_another_works_on_github_and_on_the_site() -> None:
+    # CH-003: crashes.md linked to risky-intersections.html, which the site has but the
+    # repository does not, so the link was broken where the Markdown is read on GitHub.
+    folder = Path(__file__).parents[1] / "site/methods"
+    named = re.findall(r"\]\(([\w-]+\.(?:md|html))[#)]", (folder / "crashes.md").read_text())
+    assert named == ["risky-intersections.md"]
+    assert all((folder / n).is_file() for n in named)
+    pages = {"crashes": ("", ""), "risky-intersections": ("", "")}
+    body = (
+        '<a href="risky-intersections.md">a</a><a href="crashes.md#limits">b</a>'
+        '<a href="elsewhere.md">c</a><a href="https://example.org/risky-intersections.md">d</a>'
+    )
+    assert site._sibling_links(body, pages) == (
+        '<a href="risky-intersections.html">a</a><a href="crashes.html#limits">b</a>'
+        # A file the site has no page for, and a link to anywhere else, are kept.
+        '<a href="elsewhere.md">c</a><a href="https://example.org/risky-intersections.md">d</a>'
+    )
+
+
 def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Path) -> None:
     # "How the model works" opened the technical write-up on GitHub; on the site it opens
     # the plain-language methods page, which links on to the write-up.

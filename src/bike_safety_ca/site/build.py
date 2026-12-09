@@ -1987,6 +1987,16 @@ def _route_steps(pages: Mapping[str, tuple[str, str]], name: str) -> tuple[Trail
     return trail, f'<nav class="steps" aria-label="Parts of this method">{"".join(steps)}</nav>'
 
 
+SIBLING = re.compile(r'href="([\w-]+)\.md(#[^"]*)?"')
+
+
+def _sibling_links(body: str, pages: Mapping[str, tuple[str, str]]) -> str:
+    """A method page's links to another (``risky-intersections.md``), written so they
+    work where the Markdown is read on GitHub, as the site's page of that name. A
+    file the site has no page for is left as it is."""
+    return SIBLING.sub(lambda m: f'href="{m[1]}.html{m[2] or ""}"' if m[1] in pages else m[0], body)
+
+
 def method_page(site: Site, name: str) -> str:
     pages = methods(site)
     title, text = pages[name]
@@ -1994,7 +2004,7 @@ def method_page(site: Site, name: str) -> str:
     return shell(
         site,
         title,
-        _text(_reading(_render(text)) + steps),
+        _text(_reading(_sibling_links(_render(text), pages)) + steps),
         depth=1,
         trail=trail,
         part="methods",
@@ -2570,11 +2580,36 @@ def local_model_links(page: Path, up: str, source: str) -> None:
     links on to the write-up.  ``source`` is that page's Markdown: a link to a
     section that the page, as published, has no heading id for keeps going to
     the write-up (the ids are read from the page as rendered, as for the guide)."""
+    _local_links(page, up, MODEL_PAGE, MODEL_LINKS, source)
+
+
+# The site's page on how the crash map is made, and the crash map's links to its source
+# on GitHub (``links.CRASH_DOC``): the key's link to the worked example, from a crash's
+# report to its diagram.
+CRASH_PAGE = "crashes"
+CRASH_LINKS = [
+    (f'href="{links.CRASH_DOC}#a-worked-example"', "a-worked-example"),
+    (f'href="{links.CRASH_DOC}"', None),
+]
+
+
+def local_crash_links(page: Path, up: str, source: str) -> None:
+    """Point a crash map's links to the crash map's method page on GitHub at the
+    site's copy of that page, as ``local_model_links`` does for the model's."""
+    _local_links(page, up, CRASH_PAGE, CRASH_LINKS, source)
+
+
+def _local_links(
+    page: Path, up: str, name: str, pairs: Sequence[tuple[str, str | None]], source: str
+) -> None:
+    """Replace each link in ``pairs`` (the link on the map, the section's id on the
+    site's page ``name``, or None for the page) with one to the site's page, if the
+    page as rendered from ``source`` has that section."""
     text = page.read_text()
     ids = set(re.findall(r'<h[1-6] id="([^"]+)"', _render(source)))
-    for old, section in MODEL_LINKS:
+    for old, section in pairs:
         if section is None or section in ids:
-            to = f"methods/{MODEL_PAGE}.html" + (f"#{section}" if section else "")
+            to = f"methods/{name}.html" + (f"#{section}" if section else "")
             text = text.replace(old, f'href="{up}{to}"')
     page.write_text(text)
 
@@ -2878,6 +2913,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         dress_crash_map(out / city.id / "crash-map.html")
         if MODEL_PAGE in methods(site):
             local_model_links(out / city.id / "crash-map.html", "../", methods(site)[MODEL_PAGE][1])
+        if CRASH_PAGE in methods(site):
+            local_crash_links(out / city.id / "crash-map.html", "../", methods(site)[CRASH_PAGE][1])
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
