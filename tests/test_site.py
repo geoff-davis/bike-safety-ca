@@ -1705,6 +1705,81 @@ def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
     assert "aria-current" not in site.shell(made, "A city", "", 1, [("A city", None)])
 
 
+def test_a_published_picture_gives_its_size_as_a_browser_shows_it(tmp_path: Path) -> None:
+    from PIL import Image
+
+    Image.new("RGB", (120, 80)).save(tmp_path / "map.png")
+    Image.new("RGB", (460, 170)).save(tmp_path / "other.png")
+    Image.new("RGB", (30, 20)).save(tmp_path / "a&b.png")
+    (tmp_path / "map.svg").write_text("<svg/>")
+    # Photos whose EXIF says to turn them a quarter turn: browsers turn a JPEG but not
+    # a WebP, so neither is given a size.
+    turned = Image.new("RGB", (480, 240))
+    exif = turned.getexif()
+    exif[0x0112] = 6
+    for name in ("turned.jpg", "turned.webp"):
+        turned.save(tmp_path / name, exif=exif)
+    as_stored = Image.new("RGB", (480, 240))
+    exif = as_stored.getexif()
+    exif[0x0112] = 1
+    as_stored.save(tmp_path / "upright.webp", exif=exif)
+    published = {
+        "images/map.png": tmp_path / "map.png",
+        "images/map.svg": tmp_path / "map.svg",
+        "images/turned.jpg": tmp_path / "turned.jpg",
+        "images/turned.webp": tmp_path / "turned.webp",
+        "images/upright.webp": tmp_path / "upright.webp",
+        "images/a&b.png": tmp_path / "a&b.png",
+        "how-to/images/guide/x.png": tmp_path / "other.png",
+    }
+
+    def read(body: str) -> str:
+        return site._reading(body, "how-to", published)
+
+    shown = read('<p><img alt="A map" src="../images/map.png" /></p>')
+    assert '<img width="120" height="80" alt="A map" src="../images/map.png" />' in shown
+    assert shown.startswith('<p><a class="enlarge" href="../images/map.png">')
+    for name in ("turned.jpg", "turned.webp"):
+        assert "width=" not in read(f'<img alt="A" src="../images/{name}" />')
+    assert '<img width="480" height="240"' in read('<img alt="A" src="../images/upright.webp" />')
+    # The address as the page writes it: escaped for HTML, or for a URL.
+    assert '<img width="30" height="20"' in read('<img alt="A" src="../images/a&amp;b.png" />')
+    assert '<img width="30" height="20"' in read('<img alt="A" src="../images/a%26b.png" />')
+    # The size comes from the file the address opens in the built site: images/guide/x.png
+    # beside the page, not a file of that name anywhere else.
+    assert '<img width="460" height="170"' in read('<img alt="A" src="images/guide/x.png" />')
+    assert "width=" not in read('<img alt="A" src="../images/guide/x.png" />')
+    # Inside a link it is sized too, but not linked again.
+    linked = read('<a href="x.html"><img alt="A" src="../images/map.png" /></a>')
+    assert (
+        linked
+        == '<a href="x.html"><img width="120" height="80" alt="A" src="../images/map.png" /></a>'
+    )
+    # Left as they are: a picture the build does not publish, a vector picture, one
+    # that gives a size, one elsewhere on the web, and any picture when the page's
+    # folder and the published pictures are not given.
+    for src, kept in (
+        ("../images/none.png", '<img alt="A" src="../images/none.png" />'),
+        ("../images/map.svg", '<img alt="A" src="../images/map.svg" />'),
+        ("../images/map.png", '<img alt="A" src="../images/map.png" width="50" />'),
+        ("https://example.org/map.png", '<img alt="A" src="https://example.org/map.png" />'),
+    ):
+        assert read(kept) == f'<a class="enlarge" href="{src}">{kept}</a>'
+    assert "width=" not in site._reading('<img alt="A" src="../images/map.png" />')
+
+
+def test_the_published_pictures_are_the_ones_the_build_copies(tmp_path: Path) -> None:
+    from PIL import Image
+
+    images = tmp_path / "site" / "images"
+    (images / "how-to").mkdir(parents=True)
+    Image.new("RGB", (10, 10)).save(images / "how-to" / "a.png")
+    (images / "notes.txt").write_text("not a picture")
+    made = site.Site("T", "", (), {}, (), images=images)
+    assert site.published_pictures(made) == {"images/how-to/a.png": images / "how-to" / "a.png"}
+    assert site.published_pictures(site.Site("T", "", (), {}, ())) == {}
+
+
 def test_a_long_page_lists_its_sections_and_its_pictures_open_at_full_size() -> None:
     sections = "".join(f'<h2 id="s{n}">Part <code>{n}</code></h2><p>text</p>' for n in range(4))
     page = site._reading(f'<h1 id="t">Title</h1><p>Lead.</p>{sections}')

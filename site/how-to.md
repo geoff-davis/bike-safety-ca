@@ -10,7 +10,7 @@ Pick what you came to do:
 - **[Find bicycle injury figures](#find-bicycle-injury-figures):** how many people are hurt, from hospital records.
 - **[Taking it to a meeting](#taking-it-to-a-meeting):** prints, links and sources.
 
-The pictures are of a demo city, Claremont. Its streets are real, but every crash, count and rank in them is made up. The route maps have no demo here, so their pictures are of a published route study, Berkeley's schools, which is still a draft. The route maps' own guide uses a different demo town, where the streets are made up too.
+The pictures are of a demo city, Claremont. Its streets are real, but every crash, count and rank in them is made up. The route maps have no demo here, so their pictures are of a published route study, Berkeley's schools, which is still a draft. The route maps' own guide uses a different demo town, where the streets are made up too. Click or tap a picture to open it full size.
 
 ## What is on the site
 
@@ -139,9 +139,9 @@ Each part has a methods page that explains how it is made and how far it has bee
 
 ## Taking it to a meeting
 
-- **Print a map.** Every map has a "Print this view" button, which prints the map as you have set it. On the crash map it is in the row of controls; on a phone, in the recorded crashes view, it is at the end of **Filters**: open Filters first. On a route map it is under **More options**, which starts closed: open it first. A route map prints the map with its key and the panel beside it.
+- **Print a map.** Every map has a print button, which prints the map as you have set it on a landscape page. On the crash map it is **Print this view**, in the row of controls; on a phone it is **Print**, and in the recorded crashes view it is at the end of **Filters**: open Filters first. The crash map prints the map with the filters, the key, a scale bar, the data credits and the side panel's tables. On a route map it is **Print**, at the right of the row above the map; on a phone it is inside **Filters**, which starts closed: open it first. A route map prints the map with its key and the top priority places beside it, and the notices, sources, the view's link and the date at the foot; the side panel and the menus are left out.
 - **Use the ready-made prints.** A city's page ends with "Printable maps and lists (PDF, for meetings)": the crash map, the risky intersections as a map and as a list, and a map of each top corner.
-- **Send a link.** On the crash map, **Copy link to this view** copies an address that opens the map as you have it: the place, what it shows, the filters you have set, the background, and an open pop-up, a corner's or one crash's with its collision diagram. Every route map has the same button, and its link opens the route map as you have it: the place, the route model and time limit, and the layers.
+- **Send a link.** Every crash map and every route map, the map of all of a study's destinations and each destination's own, has a button that copies a link to the map as you have it. The printable maps (PDF) do not. On the crash map it is **Copy link to this view** (**Copy link** on a phone): its link opens the place, what the map shows, the filters you have set, the background, and an open pop-up, a corner's or one crash's with its collision diagram. On a route map it is **Copy link**, beside **Print** (on a phone, inside **Filters**): its link opens the destination, the way of getting there, the route model and longest trip counted, where the map is, the layers, the background and an open pop-up.
 - **Say where the figures come from.** If you reuse a figure or a map, give its sources, which are on the [credits page](../credits/index.html).
 
 ## Questions and corrections

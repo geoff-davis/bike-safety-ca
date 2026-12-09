@@ -36,7 +36,7 @@ from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path
 from typing import Any, TypeGuard
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import markdown as md
 import pandas as pd
@@ -1703,9 +1703,40 @@ SECTION = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>', re.S)
 LINK_OR_PICTURE = re.compile(r'<a\b[^>]*>|</a>|<img\b[^>]*\bsrc="([^"]+)"[^>]*>')
 
 
-def _enlargeable(body: str) -> str:
+def _sized(picture: str, src: str, here: str, pictures: Mapping[str, Path]) -> str:
+    """A picture's tag with its width and height, so the page keeps its place as
+    pictures load.
+
+    ``here`` is the page's folder in the built site and ``pictures`` every picture the
+    build publishes, by its path there, so the size is read from the very file the
+    address opens. A picture the build does not publish, a vector picture, one that
+    already gives a size or cannot be read, and one whose EXIF says to turn or flip it
+    are left as they are: browsers apply that orientation to some formats and not
+    others (Chrome turns a JPEG but not a WebP), so no one size is right for both."""
+    if re.search(r"\s(width|height)=", picture) or "://" in src or src.startswith("/"):
+        return picture
+    address = unquote(html.unescape(src).split("#")[0].split("?")[0])
+    file = pictures.get(posixpath.normpath(posixpath.join(here, address)))
+    if file is None or file.suffix.lower() == ".svg":
+        return picture
+    from PIL import Image
+
+    try:
+        with Image.open(file) as found:
+            width, height = found.size
+            if found.getexif().get(0x0112, 1) != 1:  # 0x0112: Orientation; 1 is as stored
+                return picture
+    except OSError:  # not a picture Pillow can read
+        return picture
+    return re.sub(r"<img\b", f'<img width="{width}" height="{height}"', picture, count=1)
+
+
+def _enlargeable(
+    body: str, here: str | None = None, pictures: Mapping[str, Path] | None = None
+) -> str:
     """Each picture as a link to its own file, unless it is already inside a link,
-    whatever else that link holds."""
+    whatever else that link holds; with its size when the page's folder and the
+    published pictures (see ``_sized``) are given."""
     inside = 0
 
     def tag(found: re.Match[str]) -> str:
@@ -1715,22 +1746,27 @@ def _enlargeable(body: str) -> str:
             inside = max(0, inside - 1)
         elif text.startswith("<a"):
             inside += 1
-        elif not inside:
-            return f'<a class="enlarge" href="{found.group(1)}">{text}</a>'
+        else:
+            if here is not None and pictures:
+                text = _sized(text, found.group(1), here, pictures)
+            if not inside:
+                return f'<a class="enlarge" href="{found.group(1)}">{text}</a>'
         return text
 
     return LINK_OR_PICTURE.sub(tag, body)
 
 
-def _reading(body: str) -> str:
+def _reading(body: str, here: str | None = None, pictures: Mapping[str, Path] | None = None) -> str:
     """A rendered Markdown page made easier to read through.
 
     Each picture becomes a link to its own file, so a screenshot too small to read on
-    a phone can be opened and enlarged; one already in a link is left alone. A page of
-    ``CONTENTS_FROM`` sections or more gets a list of them under its title (and
-    whatever introduces it, up to the first section), and a link back to it at its foot.
+    a phone can be opened and enlarged; one already in a link is left alone. Given
+    ``here``, the page's folder in the built site, and the pictures the build
+    publishes (``published_pictures``), each picture also gets its width and height. A page of ``CONTENTS_FROM`` sections
+    or more gets a list of them under its title (and whatever introduces it, up to the
+    first section), and a link back to it at its foot.
     """
-    body = _enlargeable(body)
+    body = _enlargeable(body, here, pictures)
     sections = SECTION.findall(body)
     if len(sections) < CONTENTS_FROM:
         return body
@@ -1828,6 +1864,42 @@ def route_guide(site: Site) -> tuple[str, Path, list[Path]] | None:
     ]
     title = str(item.get("title") or "How to use the route maps")
     return title, newest["_folder"] / source, [newest["_folder"] / i for i in images]
+
+
+def _folder(page: str) -> str:
+    """A page's folder in the built site, from its path there ("" at the root)."""
+    return posixpath.dirname(page)
+
+
+def _site_pictures(site: Site) -> dict[str, Path]:
+    """The site's own pictures (``site/images``): path in the built site to file."""
+    if not site.images:
+        return {}
+    return {
+        posixpath.join(IMAGES, source.relative_to(site.images).as_posix()): source
+        for source in sorted(site.images.rglob("*"))
+        if source.is_file() and source.suffix.lower() in PICTURES
+    }
+
+
+def _guide_pictures(site: Site) -> dict[str, Path]:
+    """The route maps guide's pictures, beside its page at the addresses the guide
+    names: path in the built site to file."""
+    found = route_guide(site)
+    if not found:
+        return {}
+    _, source, images = found
+    return {
+        posixpath.join(_folder(MAPS_GUIDE), image.relative_to(source.parent).as_posix()): image
+        for image in images
+    }
+
+
+def published_pictures(site: Site) -> dict[str, Path]:
+    """Every picture the build copies into the site, by its path there: what a page's
+    picture address opens. A guide picture at the same path as one of the site's own
+    replaces it, as its copy is written later."""
+    return {**_site_pictures(site), **_guide_pictures(site)}
 
 
 def localise(site: Site, text: str, here: str) -> str:
@@ -2004,7 +2076,10 @@ def method_page(site: Site, name: str) -> str:
     return shell(
         site,
         title,
-        _text(_reading(_sibling_links(_render(text), pages)) + steps),
+        _text(
+            _reading(_sibling_links(_render(text), pages), "methods", published_pictures(site))
+            + steps
+        ),
         depth=1,
         trail=trail,
         part="methods",
@@ -2020,7 +2095,7 @@ def guide_page(site: Site) -> str:
     return shell(
         site,
         title,
-        _text(_reading(_tasks(_render(text)))),
+        _text(_reading(_tasks(_render(text)), _folder(GUIDE_PAGE), published_pictures(site))),
         depth=1,
         trail=[(title, None)],
         part="guide",
@@ -2039,7 +2114,11 @@ def maps_guide_page(site: Site) -> str:
         own = _heading(site.guide.read_text(), "How to use this site")
         trail.insert(0, (own, "index.html"))
     body = (
-        _reading(_render(localise(site, source.read_text(), "how-to")))
+        _reading(
+            _render(localise(site, source.read_text(), "how-to")),
+            _folder(MAPS_GUIDE),
+            published_pictures(site),
+        )
         + '<p class="how">Written with the route model:'
         + f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
     )
@@ -2858,10 +2937,8 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
 
     for name in ("style.css", SEARCH_SCRIPT, *ICONS, *FONTS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
-    if site.images:
-        for source in sorted(site.images.rglob("*")):
-            if source.is_file() and source.suffix.lower() in PICTURES:
-                _copy(source, out / IMAGES / source.relative_to(site.images))
+    for address, source in _site_pictures(site).items():
+        _copy(source, out / address)
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:
@@ -2973,12 +3050,10 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
     page("credits/index.html", credits_page(site))
     if site.guide:
         page(GUIDE_PAGE, guide_page(site))
-    found_guide = route_guide(site)
-    if found_guide:
-        _, source, images = found_guide
+    if route_guide(site):
         page(MAPS_GUIDE, maps_guide_page(site))
-        for image in images:
-            _copy(image, out / posixpath.dirname(MAPS_GUIDE) / image.relative_to(source.parent))
+        for address, image in _guide_pictures(site).items():
+            _copy(image, out / address)
     # Always written: every page's bar links it.
     page("methods/index.html", methods_index(site))
     for name in methods(site):
