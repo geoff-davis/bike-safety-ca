@@ -5,8 +5,23 @@
 # another one (it reported main as unprotected). A GH_TOKEN already set is kept;
 # BSC_GH_USER names another signed-in account.
 set -euo pipefail
+# The real gh: the first on PATH that is not a copy of this wrapper (this one, a
+# link to it, or another worktree's, of any version), so a PATH with scripts/
+# first never makes wrappers call themselves or each other forever. Every
+# version starts with the same first comment line: keep it as it is.
+real=""
+while IFS= read -r found; do
+    if ! grep -qF "# gh as the repository owner's account, whichever" "$found"; then
+        real=$found
+        break
+    fi
+done < <(type -ap gh)
+if [ -z "$real" ]; then
+    echo "scripts/gh: no gh on PATH other than copies of this wrapper" >&2
+    exit 127
+fi
 if [ -z "${GH_TOKEN:-}" ]; then
-    GH_TOKEN=$(gh auth token --user "${BSC_GH_USER:-geoff-davis}")
+    GH_TOKEN=$("$real" auth token --user "${BSC_GH_USER:-geoff-davis}")
     export GH_TOKEN
 fi
-exec gh "$@"
+exec "$real" "$@"
