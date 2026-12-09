@@ -647,8 +647,11 @@ def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | 
     }
     # Only where the study says no crosswalk is mapped: a crossing it flags for its traffic
     # alone is not answered by the crosswalk already there.
-    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or ""):
-        out.update(_crossing_check(osm, p["lat"], p["lon"], ALREADY["crosswalk"]))
+    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or "").lower():
+        # A crossing mapped at a signal (a footway crossing tagged with the signal, no
+        # signal node of its own) answers it too; barriers keep ALREADY as it is.
+        needs = (*ALREADY["crosswalk"], "signal_crossings")
+        out.update(_crossing_check(osm, p["lat"], p["lon"], needs))
     return out
 
 
@@ -1043,6 +1046,17 @@ def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
         for change in item["changes"]:
             if change.get("cutoff") not in ("confirmed", "planned"):
                 raise ValueError(f"{path}: {item['streets']}: cutoff is confirmed or planned")
+            # A planned change may say when it was likely done by, as its sources suggest.
+            done = change.get("likely_done_by")
+            if done is not None and not (
+                change["cutoff"] == "planned"
+                and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(done))
+                and str(done) >= str(change["month"])
+            ):
+                raise ValueError(
+                    f"{path}: {item['streets']}: likely_done_by is YYYY-MM, on a planned"
+                    " change, not before its month"
+                )
         found.append(item)
     return found
 
@@ -1176,6 +1190,11 @@ def redesigns(
                     "what": item["what"],
                     "changes": [
                         {k: str(c[k]) for k in ("month", "cutoff", "label", "source")}
+                        | (
+                            {"likely_done_by": str(c["likely_done_by"])}
+                            if c.get("likely_done_by")
+                            else {}
+                        )
                         for c in item["changes"]
                     ],
                     "crash_months": crashes,

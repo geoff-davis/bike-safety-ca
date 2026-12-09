@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: loop 2 accepted in round 3
+- Status: loop 3 accepted in round 3 (loops 1-3 accepted)
 - Next action: commit and push; no merge
 - Base commit: `b6c031a` (branch `city-report-design`, PR #250); snapshot:
   `/tmp/bsc-review/city-report-feedback-r3/`
@@ -205,3 +205,91 @@ Accepted for city-report-feedback-2, round 3.
 CRF-07 is closed. The loader rejects the original list-valued note text and numeric source, including when each invalid value is paired with a valid string for the other key. I also verified that a valid note is trimmed and rendered once with its corridor member and source, while the dated redesign's figure ID stays the same.
 
 CRF-08 through CRF-10 remain closed. All 198 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot.
+
+## Loop 3
+
+- Loop ID and round: `city-report-feedback-3`, round 3 of at most 3
+- Base commit: `16af245`; snapshot: `/tmp/bsc-review/city-report-feedback-3-r3/`
+- Implementer: `bsc-implementer-4` (Claude), pane `wF:p9`; reviewer:
+  `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): 2026-12-10 00:38
+
+## Handoff, loop 3, round 1
+
+- Tier: Standard
+- Intended behavior, from the owner's next round of feedback:
+  1. After the list of crashes since a redesign, when there was more than one
+     change and every listed crash came after the last, say so ("Both came
+     after both changes"). A planned last change counts from its new optional
+     `likely_done_by` (YYYY-MM, planned changes only, not before the month,
+     validated) when given, else from its planned month (a crash in that month
+     counts as after only without `likely_done_by`). Casita / Jardin's second
+     change gets `likely_done_by: 2024-12` (the council accepted the 2024
+     resurfacing as complete in December 2024; already the yaml's comment).
+  2. A route-study crossing that says "no marked crosswalk" where OSM maps one
+     (or a signal): the study's claim is removed from its reasons and never
+     printed beside the map's; the remaining reasons are kept, and the line
+     says the map shows the crosswalk, so those reasons are what still make it
+     hard; with no other reason, it asks for a check on site. (Cause, checked
+     by me: the study reads only the junction's centre node, so it misses
+     crosswalks mapped metres away; OSM and 2022 imagery both show them.)
+     Barriers' "already maps" wording is unchanged.
+  3. The separate "Children's routes to school" section is removed: each card
+     already says which schools' routes pass and the potential trips.
+  4. "What the crashes share" moves directly after the listed corners and is
+     titled "What the crashes at these corners share".
+- Changed areas: `actions/facts.py` (`street_changes`, redesign record),
+  `site/city_report.py` (`_after_all`, `_since`, `_place`, `body`, `_patterns`,
+  `_kids` removed), `config/streets/changes.yaml`, `docs/guide.md`,
+  `tests/test_actions.py`.
+- Verification: `make check` | staged tree | 1378 passed | bsc-implementer-4.
+
+## Verdict, city-report-feedback-3, round 1
+
+Changes required for city-report-feedback-3, round 1.
+
+- **CRF-11 (confirmed)** — `src/bike_safety_ca/site/city_report.py:182–195`. Give a planned change both `month: 2018-01` and `likely_done_by: 2018-01`, with an earlier confirmed change and a single crash in January 2018. The YAML validates and the report says the crash came after January 2018. Apply the strict cutoff whenever the completion month is explicit, including when the two dates agree.
+- **CRF-12 (confirmed)** — `src/bike_safety_ca/site/city_report.py:318–332`. With a mapped crosswalk and the study text “crossing Main Street: no marked crosswalk on the map (+1)”, the remaining text is just the street prefix. The report says the other reasons still make it hard to cross and skips the requested on-site check. Adding “4 lanes” as a second reason yields “crossing Main Street:; 4 lanes.” Use the reasons after the location prefix to decide whether to ask for an on-site check, and preserve the prefix punctuation when reasons remain.
+- **CRF-13 (confirmed)** — `src/bike_safety_ca/actions/facts.py:650` and `src/bike_safety_ca/site/city_report.py:319–323`. A route-study crossing reason “No marked crosswalk on the map (+1)” with an OSM-marked crosswalk skips the lookup and still prints the disputed claim. Match the study phrase case-insensitively in both steps.
+- **CRF-14 (confirmed)** — `src/bike_safety_ca/site/city_report.py:186`. A corner with three later crashes prints “All 3 came after both changes” by counting rows in the renderer. This introduces a displayed count outside the facts file’s figure registry. Use “All of them” or render a figure the facts file supplies.
+
+All 201 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot. Synthetic cases reproduced the findings above.
+
+## Handoff, loop 3, round 2
+
+- CRF-11: with `likely_done_by` given, a crash counts as after only in a later
+  month, even when it equals the planned month.
+- CRF-12: the "crossing X: " prefix is split off first; whether reasons remain
+  is judged on what follows it. No reason left: the prefix alone, then the
+  check-on-site sentence; reasons left: the prefix as it was, then them.
+- CRF-13: the study's phrase is matched case-insensitively in the facts and
+  on the page.
+- CRF-14: three or more read "All of them"; no count made on the page.
+
+Checks: `make check` (1378 passed); new cases in
+`test_a_crossing_already_mapped_is_said` and `test_redesign_periods`.
+
+## Verdict, city-report-feedback-3, round 2
+
+Changes required for city-report-feedback-3, round 2.
+
+- **CRF-15 (confirmed)** — `src/bike_safety_ca/actions/facts.py:77,650–651`. An OSM footway crossing tagged `highway=footway`, `footway=crossing`, and `crossing=traffic_signals` can be mapped without a separate signal node. In a synthetic map, the nearby crossing way yielded `signal_crossings: true` but the priority crossing's lookup left `already: false`. The report still printed “no marked crosswalk on the map” and omitted the mapped signalized crossing. Include `signal_crossings` in the route-study priority crossing check so the report can say the map shows crossings at the signal. The barrier check can keep its current behavior.
+
+CRF-11 through CRF-14 are closed. Synthetic checks confirmed the strict cutoff for an explicit completion month, the inclusive cutoff for a planned month alone, the phrasing for three later crashes, and the crossing behavior with a location prefix, capitalized reasons, a marked crosswalk, and a standalone signal node. All 201 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot.
+
+## Handoff, loop 3, round 3
+
+- CRF-15: a route study's priority crossing is also answered by
+  `signal_crossings` (a crossing mapped at a signal without a signal node);
+  the page then says the map shows crossings at the signal. Barriers keep
+  `ALREADY` unchanged. New case in `test_a_crossing_already_mapped_is_said`.
+
+Checks: `make lint`, `make typecheck`, `tests/test_actions.py`.
+
+## Verdict, city-report-feedback-3, round 3
+
+Accepted for city-report-feedback-3, round 3.
+
+CRF-15 is closed. A synthetic OSM footway crossing tagged `crossing=traffic_signals` with no separate signal node now yields “maps crossings at the signal.” The report drops the disputed claim, retains a lane-count reason when present, and asks for an on-site check when no other reason remains. The separate barrier screen still uses its existing criteria for a marked crosswalk. CRF-11 through CRF-14 remain closed.
+
+All 218 tests in `tests/test_actions.py`, `tests/test_facilities.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot.

@@ -169,7 +169,34 @@ def _since(record: Mapping[str, Any]) -> str:
         + "</li>"
         for c in since["crashes"]
     )
-    return f'<p>Recorded since {first}:</p><ul class="since">{rows}</ul>'
+    return f'<p>Recorded since {first}:</p><ul class="since">{rows}</ul>{_after_all(record)}'
+
+
+def _after_all(record: Mapping[str, Any]) -> str:
+    """Whether every crash since came after the last change too, said plainly when there
+    was more than one change; a planned last change counts from when it was likely done
+    by, if the sources say, else from its planned month."""
+    changes, crashes = record.get("changes", []), record["since"]["crashes"]
+    if len(changes) < 2:
+        return ""
+    last = changes[-1]
+    end = last.get("likely_done_by") or last["month"]
+    # After a stated finish month means the month after it; a planned month alone is
+    # when the change starts, so a crash in it counts as after.
+    if not all(
+        c["month"] > end if last.get("likely_done_by") else c["month"] >= end for c in crashes
+    ):
+        return ""
+    who = "It" if len(crashes) == 1 else "Both" if len(crashes) == 2 else "All of them"
+    what = "both changes" if len(changes) == 2 else "every change"
+    line = f"{who} came after {what}"
+    if last["cutoff"] == "planned":
+        line += (
+            f", and after {_month(end)}, by when the last was likely finished"
+            if last.get("likely_done_by")
+            else f" as planned ({_month(end)}); when it was finished is not confirmed"
+        )
+    return f"<p>{line}.</p>"
 
 
 def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -292,9 +319,34 @@ def _place(facts: Facts, place: Mapping[str, Any]) -> str:
         url = routes_link(facts, place, str(place["tag"]))
         if url:
             where = f" {_linked(url, where.strip() or 'on the route map')}"
+    why = _plain(str(place.get("why") or ""))
+    mapped = facts_module.NO_CROSSWALK in why.lower() and _already(facts, place)
+    if mapped:
+        # The map shows a crosswalk (or signal) the study's own check missed: its claim of
+        # none is dropped, never printed beside the map's, and the rest is what is left.
+        # The reasons follow a "crossing Main Street: " prefix, kept as it is.
+        prefix = re.match(r"crossing [^:;]*:\s*", why)
+        head = prefix.group(0) if prefix else ""
+        reasons = why[len(head) :]
+        left = [
+            r.strip()
+            for r in reasons.split(";")
+            if r.strip() and facts_module.NO_CROSSWALK not in r.lower()
+        ]
+        why = head + "; ".join(left) if left else head.strip(" :")
+        found = _and(_crossing(place["existing"]))
+        return (
+            f"{_study(place)} {what}{where}" + (f": {e(why)}" if why else "") + "."
+            f" OpenStreetMap ({_as_of(facts)}) maps {found} there"
+            + (
+                ", so the other reasons the study gives are what still make it hard to cross."
+                if left
+                else ": check on site what the finding still asks for."
+            )
+        )
     return (
         f"{_study(place)} {what}{where}"
-        + (f": {e(_plain(str(place['why'])))}" if place.get("why") else "")
+        + (f": {e(why)}" if why else "")
         + f".{_already(facts, place)}"
     )
 
@@ -569,28 +621,10 @@ def _patterns(facts: Facts) -> str:
             " listed here.</li>"
         )
     return (
-        '<section class="patterns"><h2>What the crashes share</h2>'
-        "<p>Each is shared by at least three of the listed corners, or half of them.</p>"
+        '<section class="patterns"><h2>What the crashes at these corners share</h2>'
+        "<p>Across the bike crashes at the corners listed above, each pattern is shared by"
+        " at least three of the corners, or half of them.</p>"
         f'<ul class="patterns">{rows}</ul></section>'
-    )
-
-
-def _kids(facts: Facts, has_routes: bool) -> str:
-    if not has_routes:
-        return ""
-    on_routes = [x for x in facts.held["entries"] if (x.get("routes") or {}).get("schools")]
-    if on_routes:
-        line = (
-            "Listed places on modelled routes to school: "
-            + _and([f"{e(x['name'])} ({e(_and(x['routes']['schools']))})" for x in on_routes])
-            + "."
-        )
-    else:
-        line = "None of the listed places is on a modelled route to school."
-    return (
-        '<section class="kids"><h2>Children\'s routes to school</h2>'
-        f"<p>{line} Route counts are potential trips from a model of where children live"
-        " and how they would go, not counts of real trips.</p></section>"
     )
 
 
@@ -669,7 +703,7 @@ def body(
 ) -> str:
     """The report's page body from the city's facts. ``pictures`` maps an entry's id to
     its picture's address beside the page; ``has_routes``: the city has a routes study,
-    so the page has a section on children's routes. ``credits``: the sources to list, by
+    so the page points to the route studies' sources. ``credits``: the sources to list, by
     default the facts file's."""
     facts = Facts(held)
     city = e(held["city"]["name"])
@@ -698,8 +732,9 @@ def body(
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"<p>The places in {city} where more bike crashes were recorded than"
         " at corners like them, most first. Each name opens the crash map there.</p>"
-        f'<ol class="corners">{listed}</ol>{_watch(facts)}{left_line}{_risk(facts, names)}'
-        f"{_findings(facts, spots)}{_kids(facts, has_routes)}{_patterns(facts)}"
+        f'<ol class="corners">{listed}</ol>{_patterns(facts)}{_watch(facts)}{left_line}'
+        f"{_risk(facts, names)}"
+        f"{_findings(facts, spots)}"
         f"{_steps(facts, names)}"
         f"{_limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'

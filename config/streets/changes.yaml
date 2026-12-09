@@ -4,7 +4,8 @@
 # counted before, between and after the changes. Each change starts on the first
 # of its month (YYYY-MM); cutoff is "confirmed" when a source says the change
 # was in place by then, "planned" when it gives only the planned window. Say
-# only what the sources say.
+# only what the sources say. A planned change may add likely_done_by (YYYY-MM):
+# the month by which its sources suggest it was done, though none confirms it.
 - city: los-altos
   streets: [Casita Way, Jardin Drive]
   what: Jardin Drive, beside Los Altos High School, was redesigned twice.
@@ -17,6 +18,7 @@
       source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
     - month: 2024-08
       cutoff: planned
+      likely_done_by: 2024-12
       # No source found confirms when it was finished. The council accepted the
       # 2024 street resurfacing project as complete on December 10, 2024, without
       # naming its streets (minutes:

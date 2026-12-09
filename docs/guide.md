@@ -1080,7 +1080,9 @@ hand-kept list of street redesigns with their public sources, also gets its
 crashes counted before, between and after the changes (`recent_redesigns`, a
 list with a record for each such corner), with a caution that a few crashes
 cannot show a change in the rate. Each crash from the first change on is listed
-on its own (`since`): its month, severity and kind, nothing more.
+on its own (`since`): its month, severity and kind, nothing more. When there was more than one change and every one of those crashes came after
+the last, the report says so; a planned last change counts from
+`likely_done_by` where the sources suggest when it was done.
 An item of that file with `notes` in place of `changes` is context for a corner
 with no dated change to count around (painted lanes only, say, or a project
 planned but not funded): each note is a sentence with its public source, shown
@@ -1121,7 +1123,11 @@ kind that helps the most people. The barrier screen is read from the data the st
 carries, since the export's `site.json` does not list it; without that page the
 barriers are left out. Where a study points to a crossing that OpenStreetMap
 already maps (a crosswalk where the study says none is mapped, or a signal it
-would add), the report says so and asks for a check on site.
+would add), the report says so and asks for a check on site. It then leaves out
+the study's "no marked crosswalk" and keeps its other reasons (traffic, lanes to
+cross), which are what still make the crossing hard: the study reads only the
+junction's own map node, so it misses a crosswalk mapped a few metres along the
+road.
 
 Beside the stand-out corners, the facts hold the model's five riskiest
 intersections in the city (`modelled_risk`, the crash map's risky intersections
