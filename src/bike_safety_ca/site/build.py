@@ -1250,7 +1250,8 @@ def city_page(
             )
             + f"<details><summary>The top {len(top)}, and why</summary>"
             "<div class='wide'><table><tr><th class='n'>Rank</th><th>Intersection</th>"
-            f"<th>What the model saw</th></tr>{why}</table></div></details>"
+            f"<th>What the model saw</th></tr>{why}</table></div>"
+            f'<p class="caveat">{ranking.ROADS_GLOSS}</p></details>'
             f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
             f" {ranking.TESTED} What to change at a corner is for an engineer who has looked"
             " at it.</p>" + _unusual(city)

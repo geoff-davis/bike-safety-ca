@@ -18,6 +18,7 @@ import pandas as pd
 import pytest
 
 from bike_safety_ca.hospital import charts, pdf
+from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
 
 CONFIG = """
@@ -190,6 +191,11 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     )
     # The table holds every top corner, more than the list above it, and says so.
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
+    # The road words in the reasons are said under them, once (#227).
+    why = city[city.index("and why</summary>") :]
+    why = why[: why.index("</details>")]
+    assert f'<p class="caveat">{ranking.ROADS_GLOSS}</p>' in why
+    assert city.count(ranking.ROADS_GLOSS) == 1
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
     # The city's own sections come first; the county hospital figures, which link away
@@ -2904,4 +2910,17 @@ def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> No
     )
     assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
         "about 2.6"
+    )
+
+
+def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
+    # #227: four labelled figures ran together into one hard-to-scan sentence.
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    phone = style[style.index("@media (max-width: 480px)") :]
+    assert (
+        "table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+3) { display: block;" in phone
+    )
+    assert (
+        'tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {\n    content: attr(data-label) " "; }'
+        in phone
     )
