@@ -17,12 +17,13 @@
       source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
     - month: 2024-08
       cutoff: planned
+      # No source found confirms when it was finished. The council accepted the
+      # 2024 street resurfacing project as complete on December 10, 2024, without
+      # naming its streets (minutes:
+      # https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf),
+      # so done by December 2024 is likely but unconfirmed.
       label: >-
-        Second redesign: the city's final design plan is dated June 25, 2024,
-        and construction was planned for June to August 2024, opening in August.
-        No source found confirms when it was finished. The council accepted the
-        2024 street resurfacing project as complete on December 10, 2024, without
-        naming its streets, so complete by December 2024 at the latest is
-        likely but unconfirmed. Minutes:
-        https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf
+        Second redesign, planned for June to August 2024 (final design dated June
+        25, 2024); when it was finished is not confirmed, though likely by
+        December 2024.
       source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-

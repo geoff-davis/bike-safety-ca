@@ -57,6 +57,7 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 # not blocked (no robots.txt): a crawler has to fetch a page to see the header.
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
+CHANGES = "config/streets/changes.yaml"  # beside site/, in the repository
 REDIRECTS = "_redirects"  # Cloudflare Pages: old addresses sent on to new ones
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
 GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
@@ -186,6 +187,9 @@ class City:
     routes: tuple[Path, ...] = ()  # walkbike-routes exports, each a folder with site.json
     # The map framings its config lists; None when it names no config (then found by name).
     prints: tuple[Print, ...] | None = None
+    # Whether the build may write its printable report of priority corners
+    # (``<city>/report/``); written only when the build is asked for reports.
+    report: bool = False
 
 
 @dataclass(frozen=True)
@@ -207,6 +211,8 @@ class Site:
     guide: Path | None = None
     # The folder of pictures those pages show (``site/images``), if there is one.
     images: Path | None = None
+    # The known street redesigns (``config/streets/changes.yaml``) the city reports note.
+    changes: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -228,6 +234,7 @@ def load(path: Path, root: Path) -> Site:
             routes=tuple(root / r for r in c.get("routes", [])),
             # The city config is in this repository: relative to cities.yaml, not --root.
             prints=prints_of(path.parent / c["config"]) if c.get("config") else None,
+            report=_switch(path, c, "report"),
         )
         for c in raw["cities"]
     )
@@ -270,7 +277,15 @@ def load(path: Path, root: Path) -> Site:
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
         images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
+        changes=path.parent.parent / CHANGES if (path.parent.parent / CHANGES).is_file() else None,
     )
+
+
+def _switch(path: Path, item: Mapping[str, Any], key: str) -> bool:
+    value = item.get(key, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"{path}: {item.get('name')}: {key} must be true or false, not {value!r}")
+    return value
 
 
 # --- what a city page shows -------------------------------------------------
@@ -1102,8 +1117,9 @@ def city_page(
     route_thumbs: Collection[str] = (),
     on_map: int | None = None,
     at_edge: int | None = None,
+    report: bool = False,
 ) -> str:
-    """A city's page. ``on_map`` is the number of the city's bike crashes its crash
+    """A city's page; ``report``: the build wrote its printable report. ``on_map`` is the number of the city's bike crashes its crash
     map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
     when they are known (``map_count``, ``map_at_edge``)."""
     county = site.counties[city.county]
@@ -1175,6 +1191,9 @@ def city_page(
     # For a council member or an advocate on the way to a meeting: what to print, how to
     # credit the page and the guide's advice, near the top rather than only at the foot (#228).
     meeting = [
+        '<a href="report/index.html">print a two-page report of its priority corners</a>'
+        if report
+        else "",
         '<a href="#prints">print its maps and lists</a>' if downloads else "",
         '<a href="#cite">credit this page</a>',
         _guide_link(site, "taking-it-to-a-meeting", "the guide's tips", "../"),
@@ -3012,8 +3031,50 @@ def _fresh(out: Path) -> None:
     (out / MARKER).write_text("made by python -m bike_safety_ca.site\n")
 
 
-def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
-    """Write the site to ``out`` and check it; returns the pages written."""
+def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str:
+    """The city's printable report (``site/city_report.py``) from its facts, with a
+    picture of the crash map at each listed place. Taken before the map is dressed for
+    the site, so the pictures show the map alone."""
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.site import city_report
+
+    held = action_facts.facts(city, changes=action_facts.street_changes(site.changes, city.id))
+    pictures = {}
+    (out / city.id / "report").mkdir(parents=True, exist_ok=True)
+    for entry in held["entries"]:
+        first = entry["corners"][0]
+        name = f"{entry['id'].replace('.', '-')}.webp"
+        if thumbnails and small_map(
+            out / city.id / "crash-map.html",
+            out / city.id / "report" / name,
+            view=city_report.view(first["lat"], first["lon"]),
+            window=city_report.WINDOW,
+            size=city_report.PICTURE,
+        ):
+            pictures[entry["id"]] = name
+    credits = [CRASH_CREDIT, OSM_CREDIT]
+    body = city_report.body(
+        held,
+        site.built,
+        pictures,
+        has_routes=bool(route_studies(city)),
+        # The crash and street credits; the routes studies' many sources are on
+        # the city's page, which the report names, so the two pages print in full.
+        credits=credits,
+    )
+    return shell(
+        site,
+        f"{city.name}: places to start",
+        body,
+        depth=2,
+        trail=[(city.name, "../index.html"), ("Report", None)],
+        kind="report",
+    )
+
+
+def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:
+    """Write the site to ``out`` and check it; returns the pages written. With
+    ``reports``, also each city's printable report where cities.yaml switches it on."""
     _fresh(out)
     written: list[Path] = []
 
@@ -3065,6 +3126,9 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                 size=CITY_MAP,
             )
         }
+        report = None
+        if reports and city.report:
+            report = city_report_page(site, city, out, thumbnails)
         # After the previews, so they show the map alone.
         add_bar(
             out / city.id / "crash-map.html",
@@ -3107,8 +3171,18 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         map_text = crash_map.read_text() if crash_map.is_file() else ""
         page(
             f"{city.id}/index.html",
-            city_page(site, city, thumb, routes, map_count(map_text), map_at_edge(map_text)),
+            city_page(
+                site,
+                city,
+                thumb,
+                routes,
+                map_count(map_text),
+                map_at_edge(map_text),
+                report=report is not None,
+            ),
         )
+        if report is not None:
+            page(f"{city.id}/report/index.html", report)
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
@@ -3276,9 +3350,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--root", type=Path, default=Path("."), help="where output/ paths start")
     parser.add_argument("--out", type=Path, default=Path("output/site"))
     parser.add_argument("--no-thumbnails", action="store_true", help="skip the map screenshots")
+    parser.add_argument(
+        "--reports",
+        action="store_true",
+        help="also write the printable city reports cities.yaml switches on (local builds)",
+    )
     args = parser.parse_args(argv)
     site = load(args.config, args.root)
-    pages = build(site, args.out, thumbnails=not args.no_thumbnails)
+    pages = build(site, args.out, thumbnails=not args.no_thumbnails, reports=args.reports)
     print(f"wrote {len(pages)} pages to {args.out}")
     if not site.public:
         print(f"not public: search engines are told not to index it ({HEADERS})")

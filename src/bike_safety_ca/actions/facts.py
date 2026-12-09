@@ -20,7 +20,10 @@ Corners are compared within the city only, never across cities. Each is scored
 by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
 fatal or serious-injury crash; every record is an injury crash, so the weight
 goes to the most severe. A corner whose standing rests on ``FEW`` crashes or
-fewer is left out unless one was fatal or serious. Use by school routes only
+fewer is not listed unless one was fatal or serious: up to ``WATCH`` of those are
+places to watch, those with the most potential walking and cycling first. One is
+heavily used when its potential trips are at least the median over all the city's
+stand-out corners (within the city only). Use by school routes only
 breaks ties. At most ``MOST`` corners are kept, and ``CORRIDOR`` or more of them
 on one street become one corridor entry.
 """
@@ -31,6 +34,7 @@ import argparse
 import json
 import math
 import re
+import statistics
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -54,10 +58,12 @@ SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
 # one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
 SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
+WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
 MOST = 10  # the most corners a report lists
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
+SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
 
 # The steps a report may suggest, and nothing else: process steps a resident, an
@@ -194,6 +200,7 @@ class RouteUse:
     # (study folder, destination id) -> {"walk": people, "bike": people}, potential trips
     destinations: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict)
     names: dict[tuple[str, str], str] = field(default_factory=dict)
+    kinds: dict[tuple[str, str], str] = field(default_factory=dict)  # school, downtown, ...
     schools: set[tuple[str, str]] = field(default_factory=set)  # those of them that count
     priority: list[dict[str, Any]] = field(default_factory=list)
 
@@ -207,6 +214,11 @@ class RouteUse:
     @property
     def school_names(self) -> set[str]:
         return {self.names[key] for key in self.schools}
+
+    @property
+    def demand(self) -> float:
+        """Potential walking and cycling trips through the corner, to every destination."""
+        return self.people("walk") + self.people("bike")
 
     @property
     def kid_people(self) -> float:
@@ -269,6 +281,7 @@ def route_use(
                         continue
                     found[i].destinations.setdefault(key, {})[mode] = people
                     found[i].names[key] = str(dest.get("name") or dest.get("id"))
+                    found[i].kinds[key] = str(dest.get("kind") or "other")
                     if dest.get("kind") == "school" and people >= KID_PEOPLE:
                         found[i].schools.add(key)
         for place in study.get("priority", []):
@@ -335,25 +348,30 @@ class Corner:
 
 def choose(
     corners: Iterable[Corner], most: int = MOST
-) -> tuple[list[Corner], list[dict[str, str]]]:
-    """The corners a report lists, best first, and those left out with why."""
+) -> tuple[list[Corner], list[Corner], list[dict[str, str]]]:
+    """The corners a report lists, best first; the places to watch (corners resting on
+    ``FEW`` crashes or fewer, none severe), most walking and cycling first; and those
+    left out of both with why."""
     if not 1 <= most <= MOST:
         raise ValueError(f"a report lists 1 to {MOST} corners, not {most}")
-    kept, left = [], []
+    kept: list[Corner] = []
+    weak: list[Corner] = []
+    left: list[dict[str, str]] = []
     for corner in corners:
-        if corner.bike <= FEW and corner.severe == 0:
-            left.append(
-                {
-                    "name": corner.name,
-                    "why": f"rests on {count(corner.bike, 'crash', 'crashes')}, none severe",
-                }
-            )
-        else:
-            kept.append(corner)
+        (weak if corner.bike <= FEW and corner.severe == 0 else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
+    weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
     for corner in kept[most:]:
         left.append({"name": corner.name, "why": f"below the first {most}"})
-    return kept[:most], left
+    for corner in weak[WATCH:]:
+        left.append(
+            {
+                "name": corner.name,
+                "why": f"rests on {count(corner.bike, 'crash', 'crashes')}, none severe,"
+                f" and is not among the {WATCH} places to watch",
+            }
+        )
+    return kept[:most], weak[:WATCH], left
 
 
 def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner]]:
@@ -500,6 +518,49 @@ def _route_facts(numbers: Numbers, key: str, members: Sequence[Corner]) -> dict[
     return out
 
 
+def heavy_use(corners: Sequence[Corner]) -> float | None:
+    """The potential trips a day that mark a place to watch as heavily used: the median
+    over the city's stand-out corners; None when the city has no route study's trips."""
+    if not any(c.routes.destinations for c in corners):
+        return None
+    return float(statistics.median(c.routes.demand for c in corners))
+
+
+def _watch(numbers: Numbers, n: int, corner: Corner, heavy: float | None) -> dict[str, Any]:
+    """A place to watch: a corner whose crashes alone are weak evidence, with the
+    walking and cycling the route studies estimate through it. ``heavy``: the trips
+    that mark heavy use (``heavy_use``)."""
+    key = f"watch.{n}"
+    use = corner.routes
+    kinds = sorted({use.kinds.get(k, "other") for k in use.destinations})
+    out: dict[str, Any] = {
+        "id": key,
+        "place": n,
+        "name": corner.name,
+        "lat": round(float(corner.row.latitude), 6),
+        "lon": round(float(corner.row.longitude), 6),
+        "intersection": int(corner.row.intersection),
+        "bike_crashes": numbers.add(
+            f"{key}.bike_crashes", corner.bike, unit="police-recorded bike crashes"
+        ),
+        "child_crashes": numbers.add(
+            f"{key}.child_crashes",
+            sum(bool(c.get("child")) for c in corner.crashes),
+            unit="crashes with a child cyclist",
+        ),
+        "destination_kinds": kinds,
+        "destinations": sorted({use.names[k] for k in use.destinations}),
+        "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
+    }
+    if use.destinations:
+        out["trips"] = numbers.add(
+            f"{key}.trips",
+            round(use.demand),
+            unit="potential walking and cycling trips through it a day (modelled, not counted)",
+        )
+    return out
+
+
 def _roads(row: pd.Series) -> list[str]:
     found = []
     for value in (row.major, row.minor):
@@ -557,6 +618,11 @@ def patterns(
             }
         )
     numbers.add("patterns.total_crashes", total, unit="bike crashes at the listed corners")
+    numbers.add(
+        "patterns.left",
+        max(0, len(found) - SHOWN_PATTERNS),
+        unit=f"more patterns found than the {SHOWN_PATTERNS} a report lists",
+    )
     return found
 
 
@@ -709,7 +775,7 @@ def facts(
     uses = route_use(studies, [(float(c.row.latitude), float(c.row.longitude)) for c in found])
     for corner, use in zip(found, uses, strict=True):
         corner.routes = use
-    kept, left = choose(found, most)
+    kept, weak, left = choose(found, most)
     numbers = Numbers()
     numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
     numbers.add("city.listed", len(kept), unit="corners in the report")
@@ -763,6 +829,15 @@ def facts(
                 ),
             }
         entries.append(entry)
+    heavy = heavy_use(found)
+    if heavy is not None:
+        numbers.add(
+            "city.heavy_use_trips",
+            round(heavy),
+            unit="potential walking and cycling trips a day that mark heavy use: the median"
+            " at the city's stand-out corners (modelled, not counted)",
+        )
+    watch = [_watch(numbers, n, corner, heavy) for n, corner in enumerate(weak, start=1)]
     found_patterns = patterns(numbers, grouped)
     next_steps = steps(entries)
     for entry in entries:
@@ -779,10 +854,19 @@ def facts(
             f"Stand-out corners in {city.name} only, never compared with other cities, in"
             " order of their extra bike crashes (recorded minus typical for a corner like"
             f" them) plus {SEVERE_WEIGHT:g} for each fatal or serious-injury crash. Corners"
-            f" with {FEW} bike crashes or fewer are left out unless one was fatal or serious."
+            f" with {FEW} bike crashes or fewer are not listed unless one was fatal or serious"
+            " (see the places to watch)."
             " Use by school routes only breaks ties."
         ),
         "entries": entries,
+        "watch": watch,
+        "watch_rule": (
+            f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
+            f" fatal or serious: weak evidence on its own. Up to {WATCH}, those with the most"
+            " potential walking and cycling trips through them first (modelled routes to"
+            " schools and other destinations). Heavily used: at least as many potential"
+            " trips as half of the city's stand-out corners."
+        ),
         "left_out": left,
         "patterns": found_patterns,
         "next_steps": next_steps,

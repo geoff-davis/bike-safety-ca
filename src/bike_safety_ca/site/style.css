@@ -370,3 +370,32 @@ main.page tbody tr > :first-child { font-weight: 600; }
    minimum height leaves the bar, main and footer their usual widths (a flex column
    would shrink them to their content). */
 body > main { min-height: calc(100vh - 14rem); }
+/* A city's printable report of its priority corners (site/city_report.py): two pages. */
+main.report { max-width: 760px; }
+.report ol.corners { list-style: none; padding: 0; margin: 0; }
+.report li.corner { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.report li.corner h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.report li.corner p { margin: 0 0 4px; }
+.report a.pic img { display: block; width: 160px; height: auto; border: 1px solid var(--line); }
+.report .routes { color: var(--muted); }
+.report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
+.report ul.patterns { padding-left: 20px; }
+.report section.credits p { font-size: 0.8em; color: var(--muted); }
+@media (max-width: 480px) {
+  .report li.corner { flex-direction: column; }
+  .report a.pic img { width: 100%; }
+}
+@media print {
+  main.report { max-width: none; padding: 0; font-size: 8.5pt; line-height: 1.25; }
+  .report :is(p, ul, ol) { max-width: none; }
+  .report ul, .report ol:not(.corners) { margin: 2px 0; padding-left: 16px; }
+  main.report + footer { display: none; }
+  .report h1 { font-size: 15pt; margin: 0 0 4px; }
+  .report h2 { font-size: 11pt; margin: 10px 0 4px; }
+  .report li.corner { break-inside: avoid; padding: 4px 0; gap: 10px; }
+  .report a.pic img { width: 96px; }
+  .report li.corner h3 { font-size: 10pt; margin: 0 0 2px; }
+  .report li.corner p { margin: 0 0 2px; }
+  .report a { color: inherit; text-decoration: none; }
+  .report section.credits p { font-size: 6.5pt; line-height: 1.2; }
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 from typing import Any
@@ -171,9 +172,11 @@ def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
     # Corner 4 rests on two crashes, neither severe; corner 7 does not stand out.
     assert "Ash Street / Birch Street" not in names
     assert "Pine Street / Oak Street" not in names
-    assert found["left_out"] == [
-        {"name": "Ash Street / Birch Street", "why": "rests on 2 crashes, none severe"}
-    ]
+    # It is a place to watch instead, with its weak evidence said.
+    assert found["left_out"] == []
+    assert [w["name"] for w in found["watch"]] == ["Ash Street / Birch Street"]
+    assert found["numbers"][found["watch"][0]["bike_crashes"]]["value"] == 2
+    assert "2 bike crashes or fewer" in found["watch_rule"]
     # Three listed corners on Main Street make one corridor entry, at its best corner's place.
     assert found["entries"][0]["kind"] == "corridor"
     assert found["entries"][0]["name"] == "Main Street"
@@ -282,6 +285,18 @@ def test_patterns_count_corners_not_names(tmp_path: Path) -> None:
     assert broadside["at"] == ["corridor.1"]
 
 
+@pytest.mark.parametrize(("shared", "left"), [(F.SHOWN_PATTERNS, 0), (11, 3)])
+def test_patterns_left_out_are_counted(
+    monkeypatch: pytest.MonkeyPatch, shared: int, left: int
+) -> None:
+    # Every crash shares the same made-up traits, so each is a pattern.
+    monkeypatch.setattr(F, "traits", lambda crash: [("type", f"t{n}") for n in range(shared)])
+    numbers = F.Numbers()
+    held = F.patterns(numbers, [(f"corner.{n}", [_corner(n, 3, 0.1, 0)]) for n in (1, 2, 3)])
+    assert len(held) == shared
+    assert numbers.held["patterns.left"]["value"] == left
+
+
 def test_most_is_checked(tmp_path: Path) -> None:
     for most in (0, -1, F.MOST + 1):
         with pytest.raises(ValueError, match="1 to"):
@@ -371,6 +386,8 @@ def _corner(si: int, seen: int, typical: float, severe: int) -> F.Corner:
             "observed_bike_crashes": seen,
             "background_bike_crashes": typical,
             "place": si,
+            "latitude": 37.0,
+            "longitude": -122.0,
         }
     )
     crashes = [_crash(si, 2020, sv="2" if n < severe else "3") for n in range(seen)]
@@ -383,7 +400,7 @@ def test_a_serious_crash_does_not_outweigh_two_more_crashes() -> None:
     four = _corner(1, 4, 0.2, 0)
     two_serious = _corner(2, 2, 0.1, 1)
     four_serious = _corner(3, 4, 0.1, 1)
-    kept, _ = F.choose([two_serious, four, four_serious])
+    kept, _, _ = F.choose([two_serious, four, four_serious])
     assert [c.name for c in kept] == ["Corner 3", "Corner 1", "Corner 2"]
     assert F.SEVERE_WEIGHT == 1.0
 
@@ -534,3 +551,101 @@ def test_redesign_counts_only_covered_months(tmp_path: Path) -> None:
     after = record["periods"][-1]
     assert after["covered"] == "2018-01 to 2018-12 only"
     assert numbers.held[after["crashes"]]["value"] == 0
+
+
+def test_places_to_watch_by_walking_and_cycling() -> None:
+    # Weak corners go to the watch list, most potential trips first, up to WATCH; one
+    # with at least the city's median trips is marked; the rest are left out with why.
+    weak = [_corner(si, 2, 0.1, 0) for si in range(1, F.WATCH + 3)]
+    for corner, trips in zip(weak, [0, 10, 300, 49, 50, 5, 1], strict=True):
+        if trips:
+            corner.routes.destinations[("s", str(corner.row.intersection))] = {"bike": trips}
+            corner.routes.names[("s", str(corner.row.intersection))] = "A school"
+            corner.routes.kinds[("s", str(corner.row.intersection))] = "school"
+    strong = _corner(99, 4, 0.1, 0)
+    kept, watch, left = F.choose([*weak, strong])
+    assert [c.name for c in kept] == ["Corner 99"]
+    assert [c.name for c in watch] == ["Corner 3", "Corner 5", "Corner 4", "Corner 2", "Corner 6"]
+    assert [x["name"] for x in left] == ["Corner 7", "Corner 1"]
+    assert "not among the 5 places to watch" in left[0]["why"]
+    numbers = F.Numbers()
+    heavy = F.heavy_use([*weak, strong])
+    assert heavy == 7.5  # the median of 0, 10, 300, 49, 50, 5, 1 and 0
+    marked = [F._watch(numbers, n, c, heavy) for n, c in enumerate(watch, start=1)]
+    assert [m["heavy_use"] for m in marked] == [True, True, True, True, False]
+    assert F.heavy_use(weak[:1]) is None  # no route study's trips at all
+    assert marked[0]["destination_kinds"] == ["school"]
+    assert numbers.held[marked[0]["trips"]]["value"] == 300
+
+
+def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    page = city_report.body(held, "December 2026", {"corner.2": "corner-2.webp"})
+    for entry in held["entries"]:
+        assert html.escape(entry["name"]) in page
+    assert 'src="corner-2.webp"' in page
+    # Figures appear in the facts' own words.
+    first = held["entries"][0]["figures"]
+    assert f"{held['numbers'][first['bike_crashes']]['text']} bike crashes" in page
+    assert "Places to watch" in page and "Ash Street / Birch Street" in page
+    assert "Changed recently." in page and "planned date" in page
+    assert "Too few crashes to tell" in page
+    # No routes study: no section on children's routes.
+    assert "Children's routes" not in page
+    assert "Children's routes" in city_report.body(held, "December 2026", has_routes=True)
+    assert "compared with others in the city only" in page
+    # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
+    assert held["entries"][0]["kind"] == "corridor"
+    assert "Corners like these would together typically see" in page
+    assert f"over {held['years']}" in page
+    # CRP-01: patterns are counted in corners, not places.
+    if held["patterns"]:
+        assert "of the listed corners," in page and "listed places," not in page
+    # CRP-04: a priority place with its optional words missing still renders.
+    held["entries"][0]["routes"]["priority_places"] = [
+        {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
+    ]
+    assert "A priority place in the route study (S1)." in city_report.body(held, "December 2026")
+    # Two places in one study with no location but distinct tags are both said.
+    held["entries"][0]["routes"]["priority_places"] = [
+        {"study": "s", "mode": "bike", "tag": tag, "where": None, "why": "busy"}
+        for tag in ("W1", "W2")
+    ]
+    both = city_report.body(held, "December 2026")
+    assert "(W1)" in both and "(W2)" in both
+    # More patterns than shown: the page gives the count the facts hold.
+    one = {
+        "id": "pattern.x",
+        "kind": "k",
+        "label": "dusk",
+        "corners": "c",
+        "crashes": "c",
+        "share": "s",
+        "at": [],
+    }
+    held["numbers"].update(
+        {
+            "c": {"value": 3, "text": "3"},
+            "s": {"value": 0.5, "text": "50%"},
+            "patterns.left": {"value": 3, "text": "3"},
+        }
+    )
+    held["patterns"] = [one] * (city_report.PATTERNS + 3)
+    page = city_report.body(held, "December 2026")
+    assert page.count("<strong>Dusk</strong>") == city_report.PATTERNS
+    assert "3 more patterns were found but not listed here." in page
+    held["patterns"] = [one] * (city_report.PATTERNS + 1)
+    held["numbers"]["patterns.left"] = {"value": 1, "text": "1"}
+    assert "1 more pattern was found but not listed here." in city_report.body(
+        held, "December 2026"
+    )
+    held["patterns"] = [one] * city_report.PATTERNS
+    assert "not listed here" not in city_report.body(held, "December 2026")
+    # A figure the facts do not hold is an error, never a number made up on the page.
+    del held["numbers"][first["bike_crashes"]]
+    with pytest.raises(KeyError, match="the facts hold no figure"):
+        city_report.body(held, "December 2026")

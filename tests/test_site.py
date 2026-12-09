@@ -2957,3 +2957,42 @@ def test_city_page_chips_wrap_on_a_phone_rather_than_scroll() -> None:
     phone = style[style.index("nav.actions { gap: .5rem; }") :]
     assert "nav.actions { flex-wrap: nowrap; overflow-x: auto;" not in style
     assert phone.startswith("nav.actions { gap: .5rem; }\n  nav.actions a { flex: 0 1 auto;")
+
+
+def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    assert [c.report for c in loaded.cities] == [False, True]
+    asked: list[str] = []
+
+    def report(_site: site.Site, city: site.City, _out: Path, _thumbs: bool) -> str:
+        asked.append(city.id)
+        return f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+
+    monkeypatch.setattr(site, "city_report_page", report)
+    out = tmp_path / "site"
+    # A build not asked for reports writes none and links to none.
+    site.build(loaded, out, thumbnails=False)
+    assert asked == [] and not (out / "plainville" / "report").exists()
+    assert "report/index.html" not in (out / "plainville" / "index.html").read_text()
+    # Asked for, only the city switched on gets one, linked from its page.
+    site.build(loaded, out, thumbnails=False, reports=True)
+    assert asked == ["plainville"]
+    assert (out / "plainville" / "report" / "index.html").is_file()
+    assert not (out / "exampleton" / "report").exists()
+    assert 'href="report/index.html"' in (out / "plainville" / "index.html").read_text()
+    assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
+    # Still kept out of search engines.
+    assert (out / "_headers").read_text() == site.NO_INDEX
+
+
+def test_a_city_report_switch_is_true_or_false(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(
+        CONFIG.replace("summary: plainville}", "summary: plainville, report: yes please}")
+    )
+    with pytest.raises(ValueError, match="report must be true or false"):
+        site.load(config, tmp_path)
