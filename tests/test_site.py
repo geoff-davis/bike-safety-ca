@@ -1376,7 +1376,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
         '<td class="n" data-label="Typical for a corner like it">about 0.2</td>'
-        '<td data-label="Chance alone?">Very unlikely</td></tr></tbody>'
+        '<td data-label="Could it be chance?">Very unlikely</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
     assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
@@ -1402,7 +1402,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        '<td data-label="Chance alone?">Very unlikely</td>'
+        '<td data-label="Could it be chance?">Very unlikely</td>'
         f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
     )
     found = with_corner(elm | {"p": [2, 3, hook]})
@@ -1413,8 +1413,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # column. A corner the map holds under no matching number and streets is not said to
     # share nothing, nor to be missing from the map, which may list it under another
     # number (RC-003): its pattern is not available.
-    alone = '<td data-label="Chance alone?">Very unlikely</td></tr>'
-    absent = '<td data-label="Chance alone?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
+    alone = '<td data-label="Could it be chance?">Very unlikely</td></tr>'
+    absent = '<td data-label="Could it be chance?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
     for corner, row in (
         (elm, alone),
         (elm | {"c": 2, "p": [2, 3, hook]}, absent),
@@ -1433,7 +1433,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
     assert (
-        '<td data-label="Chance alone?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
+        '<td data-label="Could it be chance?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
         in page
     )
     assert "Not on the crash map" not in page
