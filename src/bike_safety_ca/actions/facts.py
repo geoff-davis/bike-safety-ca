@@ -62,6 +62,7 @@ SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
 MOST = 10  # the most corners a report lists
+RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
@@ -918,6 +919,60 @@ def patterns(
     return found
 
 
+def modelled_risk(
+    numbers: Numbers,
+    city: build.City,
+    years: tuple[int, int] | None,
+    found: Sequence[Corner],
+    grouped: Sequence[tuple[str, Sequence[Corner]]],
+    n: int = RISK_TOP,
+) -> list[dict[str, Any]]:
+    """The model's riskiest intersections in the city, the crash map's "risky intersections"
+    view: the most bike crashes expected at a corner like each, a figure driven mostly by
+    how busy it is. Each says whether it is also a stand-out corner, and the report's
+    entry (``grouped``: entry key and its corners) that lists it, if one does."""
+    # The report needs the ranking (``candidates``), so it is there.
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    standout = {int(c.row.intersection) for c in found}
+    listed = {int(c.row.intersection): key for key, members in grouped for c in members}
+    out = []
+    for place, (_, row) in enumerate(ranking.top(path, n).iterrows(), start=1):
+        key = f"risk.{place}"
+        expected = ranking._per(ranking._estimate(row.expected_bike_crashes), years)
+        item: dict[str, Any] = {
+            "id": key,
+            "rank": int(row["rank"]),
+            "name": ranking.named(row.streets),
+            "lat": round(float(row.latitude), 6),
+            "lon": round(float(row.longitude), 6),
+            "bike_crashes": numbers.add(
+                f"{key}.bike_crashes",
+                int(row.observed_bike_crashes),
+                unit="police-recorded bike crashes in the ranking's years",
+            ),
+            "standout": int(row.intersection) in standout,
+            "listed": int(row.intersection) in listed,
+            "entry": listed.get(int(row.intersection)),
+            "per": ranking.unit(years),
+            # A corner on the city line counts for the city, as on its page and map.
+            "city_line": ranking._line(row).strip(),
+        }
+        if expected is not None:
+            item["expected"] = numbers.add(
+                f"{key}.expected",
+                expected,
+                ranking.shown(expected),
+                unit=f"bike crashes expected at a corner like this {ranking.unit(years)}",
+            )
+        out.append(item)
+    numbers.add(
+        "risk.standout",
+        sum(1 for r in out if r["standout"]),
+        unit="of the model's riskiest intersections in the report that are stand-out corners",
+    )
+    return out
+
+
 def _order(key: str) -> tuple[int, str]:
     tail = key.rsplit(".", 1)[-1]
     return (int(tail), key) if tail.isdigit() else (0, key)
@@ -985,6 +1040,41 @@ def _month_before(month: str) -> str:
     return f"{year - 1}-12" if n == 1 else f"{year}-{n - 1:02d}"
 
 
+def _since(
+    crashes: Sequence[dict[str, Any]], first: str, covered: tuple[str, str] | None
+) -> dict[str, Any] | None:
+    """Each crash recorded from the first change on, by month, with only its severity and
+    kind, so a reader can see what happened after the street changed: ``from``, the
+    month the list starts (the first change, or the records' first month if later), and
+    ``crashes``. Only months the records cover count; ``None`` when they end before the
+    first change. Without known months (``covered`` None) crashes are still listed, but
+    an empty list proves nothing."""
+    if covered is not None and first > covered[1]:
+        return None
+    start = max(first, covered[0]) if covered is not None else first
+    out = []
+    for crash in crashes:
+        month = _month(str(crash["ym"]))
+        if month < start or (covered is not None and month > covered[1]):
+            continue
+        conflict = movement.conflict(str(crash.get("pk") or ""))
+        kind = str(crash.get("coll") or "")
+        out.append(
+            {
+                "month": month,
+                "severity": codes.SEVERITY.get(str(crash.get("sv")), "severity not recorded"),
+                "kind": conflict
+                or (f"{kind} crash" if kind and kind not in ("not stated", "other") else ""),
+            }
+        )
+    # ``known``: the records' months are known, so an empty list means none was recorded.
+    return {
+        "from": start,
+        "crashes": sorted(out, key=lambda c: c["month"]),
+        "known": covered is not None,
+    }
+
+
 def redesigns(
     numbers: Numbers,
     key: str,
@@ -1048,6 +1138,7 @@ def redesigns(
                     ],
                     "crash_months": crashes,
                     "periods": periods,
+                    "since": _since(member.crashes, months[0], covered),
                     "caution": (
                         "Too few crashes to tell whether the redesign changed the crash rate;"
                         " say only whether crashes were recorded after it. A planned cutoff is"
@@ -1196,6 +1287,7 @@ def facts(
             for s in studies
         ],
         "route_findings": findings,
+        "modelled_risk": modelled_risk(numbers, city, years, found, grouped),
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,

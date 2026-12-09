@@ -404,7 +404,9 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report ol.watch .routes { display: block; padding-left: .8em; text-indent: -.8em; }
 .report ol.watch .routes::before { content: "– "; }
 .report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
-.report :is(ul.patterns, ul.findings) { padding-left: 20px; }
+.report :is(ul.patterns, ul.findings, ol.risk) { padding-left: 20px; }
+.report ul.since { padding-left: 18px; margin: 2px 0 4px; }
+.report .risk .how { color: var(--muted); }
 .report .findings h3 { font-size: 1rem; margin: 10px 0 2px; }
 .report .findings .at { color: var(--muted); font-weight: 600; }
 .report section.credits p { font-size: 0.8em; color: var(--muted); }
@@ -438,7 +440,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   .report li.corner p { margin: 0 0 2px; }
   .report ul.stats { margin: 1px 0 3px; gap: 2px 4px; }
   .report ul.stats li { font-size: 7.5pt; padding: 0 4px; }
-  .report .watch li, .report .findings li { break-inside: avoid; }
+  .report .watch li, .report .findings li, .report .risk li { break-inside: avoid; }
   .report .sub { font-size: 8pt; }
   .report a { color: inherit; text-decoration: none; }
   .report section.credits p { font-size: 6.5pt; line-height: 1.2; }
