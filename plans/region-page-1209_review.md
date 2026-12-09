@@ -83,3 +83,19 @@ older maps. The implementer reported `make check` passing 1,288 tests.
 - RP1209-03: the screen-only sentence now reads "A linked name opens the
   corner on its city's crash map."
 - Verification: `make check` on the staged tree: all checks passed, 1288 passed.
+
+## Verdict, round 2
+
+Loop `region-page-1209-1`. **Accepted.**
+
+- RP1209-01 resolved. The rendered lead explains how the page displays
+  each city's own lists and makes no claim about the fit area or the
+  availability of expected counts.
+- RP1209-02 resolved. The home link follows the table and appears when
+  the home page lists multiple eligible cities.
+- RP1209-03 resolved. The screen instruction refers to linked names.
+  Linked and plain-text corners both passed the synthetic render check.
+
+The staged renderers also passed the three-corner cutoff, city filtering
+and both map link types. The implementer reported `make check` passing
+1,288 tests.
