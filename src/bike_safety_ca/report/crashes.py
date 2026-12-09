@@ -25,8 +25,9 @@ DETAIL = [
     "PCF_VIOL_CATEGORY",
     "TYPE_OF_COLLISION",
 ]
-# Read when present: tables built before it was kept lack it.
-OPTIONAL_DETAIL = ["LIGHTING"]
+# Read when present: tables built before they were kept lack them.  ``source`` (tims or
+# ccrs) places the latest months that only CCRS has yet (``movement.timeline``).
+OPTIONAL_DETAIL = ["LIGHTING", "source"]
 
 
 Day = tuple[int, int]
