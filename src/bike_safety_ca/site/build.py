@@ -1049,8 +1049,8 @@ def _more(*links: str) -> str:
 def _counted(why: str) -> tuple[str, str]:
     """A corner's recorded and expected bike crashes, from the model's note (``why``)."""
     seen = re.search(r"(\d+) bike crash(?:es)?", why)
-    expected = re.search(r"about ([\d.]+) bike crashes", why)
-    return (seen.group(1) if seen else "", f"about {expected.group(1)}" if expected else "")
+    expected = re.search(r"(about [\d.]+|under 0\.1) bike crashes", why)
+    return (seen.group(1) if seen else "", expected.group(1) if expected else "")
 
 
 def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
@@ -1221,15 +1221,20 @@ def city_page(
             for c in top
         )
         opens = NAMES_OPEN.removeprefix(". ") if "<td><a " in rows else ""
-        unit = ranking.unit(ranked_years(city))
-        per = f", by bike crashes expected {unit}" if expects else ""
+        years = ranked_years(city)
+        unit = ranking.unit(years)
+        # The years beside the recorded counts, which are not per 10 years (#216).
+        beside = (
+            f", beside the bike crashes recorded there in {ranking._period(years)}" if years else ""
+        )
+        per = f", by bike crashes expected {unit}{beside}" if expects else ""
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
             f"<p>The corners the crash model ranks highest{per}. Places worth a closer look,"
             f" not verdicts.{' ' + opens if opens else ''}</p>"
             '<div class="wide"><table class="corners"><thead><tr><th class="n">Rank</th>'
             '<th>Corner</th><th class="n">Recorded</th>'
-            + ('<th class="n">Expected</th>' if expects else "")
+            + (f'<th class="n">Expected {unit}</th>' if expects else "")
             + f"</tr></thead><tbody>{rows}</tbody></table></div>"
             + _more(
                 '<a href="crash-map.html?view=risk">See the risky intersections on the map</a>',

@@ -1334,7 +1334,11 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
-    assert "by bike crashes expected per 10 years." in city
+    assert (
+        "by bike crashes expected per 10 years, beside the bike crashes recorded there in"
+        " 2019–2020." in city
+    )
+    assert '<th class="n">Expected per 10 years</th>' in city
     assert ">More crashes than similar corners</h3>" in city
     assert "more bike crashes on record, 2019–2020, than is typical for a corner like them" in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
@@ -2848,3 +2852,15 @@ def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
     kinds = site._study_kinds([study("downtown"), study("station"), study("school")])
     assert kinds == ["schools", "stations", "other"]
     assert site._study_kinds([study("school"), study("school")]) == ["schools"]
+
+
+def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> None:
+    # The why says "under 0.1" for a tiny estimate, as the map's table does (REW-01).
+    why = "Main roads meet. Recorded in 2015–2024: 0 bike crashes and 3 car-only crashes."
+    assert site._counted(why + " Expected at a corner like this: under 0.1 bike crashes") == (
+        "0",
+        "under 0.1",
+    )
+    assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
+        "about 2.6"
+    )

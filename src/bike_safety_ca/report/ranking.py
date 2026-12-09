@@ -338,9 +338,18 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
         seen += (
-            f" Expected at a corner like this: about {expected * scale(years):.1f}"
+            f" Expected at a corner like this: {shown(expected * scale(years))}"
             f" bike crashes {unit(years)}."
         )
+        # Fewer bike crashes recorded here than the model expects over the same years: the
+        # estimate is pulled up by the corner's car crashes and the bike crashes along its
+        # streets, which the line says, so a corner with few bike crashes of its own near the
+        # top is not read as a mistake. It does not say they make up most of the estimate.
+        if row.observed_bike_crashes < expected:
+            seen += (
+                " Fewer bike crashes are recorded here than the model expects: its car crashes"
+                " and the bike crashes along its streets raise the estimate above its own count."
+            )
     return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row)}"
 
 
@@ -360,10 +369,28 @@ def _estimate(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) and not math.isnan(value) else None
 
 
+def shown(value: float) -> str:
+    """An expected figure as every page writes it: "under 0.1" below 0.05, else "about"
+    and one decimal place, the map's rule (``figure`` in the crash map) too."""
+    return "under 0.1" if value < 0.05 else f"about {value:.1f}"
+
+
+def _per(value: float | None, years: tuple[int, int] | None) -> float | None:
+    """An estimate over ``years`` as one per ``PER`` years, rounded here to the one decimal
+    place the pages show, so the map's table rounds it as the pop-up's words do (a tie such
+    as 4.25 is not rounded one way in Python and the other in the browser). Below 0.05 it
+    is left as it is, for the map's "under 0.1"; ``None`` stays ``None``."""
+    if value is None:
+        return None
+    scaled = value * scale(years)
+    return scaled if scaled < 0.05 else float(f"{scaled:.1f}")
+
+
 def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[dict[str, Any]]:
     """The corners as the crash map draws them: rank, name, place and why, with the bike
-    crashes recorded (``o``) and expected (``e``, ``None`` for a corner ranked by the blend),
-    both over the ranking's years so the side panel's columns compare directly."""
+    crashes recorded over the ranking's years (``o``) and expected per ``PER`` years
+    (``e``, ``None`` for a corner ranked by the blend), the same figure as the pop-ups,
+    the circles and the city page give, so a corner has one expected figure everywhere."""
     return [
         {
             "r": int(row["rank"]),
@@ -372,7 +399,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "o": int(row.observed_bike_crashes),
-            "e": _estimate(row.expected_bike_crashes),
+            "e": _per(_estimate(row.expected_bike_crashes), years),
             "w": why(row, years),
         }
         for place, (_, row) in enumerate(table.iterrows())
