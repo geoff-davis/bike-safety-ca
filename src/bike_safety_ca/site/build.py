@@ -1035,6 +1035,11 @@ def cite(site: Site, city: City, look: Glance) -> str:
     )
 
 
+def _sentence(items: list[str]) -> str:
+    """Items as a sentence's list: "a", "a and b", "a, b and c"."""
+    return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 2 else items)
+
+
 def _card(number: str, label: str) -> str:
     """One of a city page's figures, in a bordered card."""
     return f'<div class="card"><b>{number}</b><span>{label}</span></div>'
@@ -1069,7 +1074,8 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
         f"<details open><summary>{e(name)} priorities ({n})</summary>{items}</details>"
         for name, items, n in _priorities(list(study.get("priority", [])))
     )
-    credits = [str(c) for c in study.get("credits", [])]
+    # Each source once, as the credits page counts them, so the two totals agree (#228).
+    credits = list(dict.fromkeys(str(c) for c in study.get("credits", [])))
     sources = "".join(f"<li>{e(c)}</li>" for c in credits)
     return (
         f'<section class="study"><div class="top">{preview}<div class="about">'
@@ -1166,6 +1172,18 @@ def city_page(
     )
 
     downloads = pdfs(city)
+    # For a council member or an advocate on the way to a meeting: what to print, how to
+    # credit the page and the guide's advice, near the top rather than only at the foot (#228).
+    meeting = [
+        '<a href="#prints">print its maps and lists</a>' if downloads else "",
+        '<a href="#cite">credit this page</a>',
+        _guide_link(site, "taking-it-to-a-meeting", "the guide's tips", "../"),
+    ]
+    parts.append(
+        '<p class="sub meeting">Taking this to a meeting? '
+        + _sentence([link for link in meeting if link])
+        + ".</p>"
+    )
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
     notes = reporting_notes(city)
@@ -1326,8 +1344,14 @@ def city_page(
             "<p>PDFs to print or hand out at a meeting.</p>"
             f'<ul class="prints">{links}</ul>'
         )
+    # The line to paste is a section of its own, where the meeting line above points,
+    # not small grey text after the data credits (#228).
+    parts.append(
+        '<h2 id="cite">Credit this page</h2>'
+        "<p>Where you use its figures or maps, a line to paste:</p>"
+        f'<p class="cite">{e(cite(site, city, look))}</p>'
+    )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
-    parts.append(f'<p class="credit">To credit this page: {e(cite(site, city, look))}</p>')
     return shell(site, city.name, _labelled("".join(parts)), depth=1, trail=[(city.name, None)])
 
 
@@ -2194,12 +2218,32 @@ def credits_page(site: Site) -> str:
         if lists[1:]
         else []
     )
+
+    # Each count says it is the study's own and what it comes to with the shared ones,
+    # which is the count its city's page gives ("Sources for this study"), so the two
+    # do not seem to disagree (#228).
+    def counted(extra: list[str], credits: list[str]) -> str:
+        mine = f"{len(extra)} source{'s' if len(extra) > 1 else ''}"
+        total = len(dict.fromkeys(credits))
+        return f"{mine} of its own, {total} in all" if shared else mine
+
     own = "".join(
         f"<details><summary>{e(city.name)}: {e(str(study['study']))}"
-        f" ({len(extra)} source{'s' if len(extra) > 1 else ''})</summary><ul>{''.join(_credit(c) for c in extra)}</ul></details>"
+        f" ({counted(extra, credits)})</summary><ul>{''.join(_credit(c) for c in extra)}</ul></details>"
         for (city, study), credits in zip(studies, lists, strict=True)
         if (extra := [c for c in dict.fromkeys(credits) if c not in shared])
     )
+    # A study with no sources beyond the shared ones is named, so it is not missed.
+    only = [
+        f"{city.name}: {study['study']}"
+        for (city, study), credits in zip(studies, lists, strict=True)
+        if credits and all(c in shared for c in credits)
+    ]
+    # (When every study has only the shared ones, the list of them says it all.)
+    alone = (
+        f'<p class="sub">Only the shared sources: {e("; ".join(only))}.</p>' if only and own else ""
+    )
+
     routes = (
         (
             "<h2>Walking and cycling routes</h2>"
@@ -2212,6 +2256,7 @@ def credits_page(site: Site) -> str:
                 else "<p>Each study's sources:</p>"
             )
             + own
+            + alone
         )
         if studies
         else ""

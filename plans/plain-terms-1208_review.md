@@ -5,15 +5,15 @@ other's text. Move to `plans/archive/` when the task completes.
 
 ## Current state
 
-- Status: complete (accepted in round 1)
+- Status: complete (accepted in round 2)
 - Next action: bsc-reviewer-2 reviews round 1
-- Base commit: `e30358db8bc97704b60c76d2c373164702a0a588`; snapshot: `/tmp/bsc-review/plain-terms-1208-r1/`
+- Base commit: `e30358db8bc97704b60c76d2c373164702a0a588`; snapshot: `/tmp/bsc-review/plain-terms-1208-r2/`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `plain-terms-1208-1`, round 1 of at most 3
+- Loop ID and round: `plain-terms-1208-1`, round 2 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-thread-review2` (Claude), no pane (polls this file), worktree `~/Projects/personal/bike-safety-ca-plain-terms-1208`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
@@ -59,3 +59,21 @@ Loop `plain-terms-1208-1`, reviewed by `bsc-reviewer-2`. No blocking findings.
 
 - The city page renders the four plain-language road descriptions once, directly after the reasons table inside “The top N, and why.” The descriptions follow the road classes used by the ranking.
 - Offline Chromium with synthetic rows and the staged CSS confirmed that stand-out rows give each labelled figure its own line at 320, 390 and 480 px, with or without a pattern column. Risk rows keep their inline figures. At 481 and 1,000 px, both retain the regular table layout.
+
+## Handoff, round 2
+
+- Why another round: after round 1 was accepted, #236 merged first and
+  GitHub reported a conflict, so `origin/main` (971e899) was merged into
+  the branch. The only conflict was `tests/test_site.py`, where both sides
+  added a test at the end of the file; both are kept, unchanged. No other
+  file needed a hand resolution.
+- Snapshot: the merge as staged, with `staged.diff` taken against
+  `origin/main` so it shows only this branch's change.
+- Checks: `make check` on the merged tree, 1286 passed.
+
+## Verdict, round 2 — accepted
+
+Loop `plain-terms-1208-1`, reviewed by `bsc-reviewer-2`. No blocking findings.
+
+- The merge resolution retains both the stand-out table test and the city navigation chip test. The staged glossary still appears once below the reasons table.
+- Offline Chromium with synthetic city rows and the merged CSS confirmed that the navigation chips wrap and the stand-out figures stack with their labels at 320, 390 and 480 px. Risk figures stay inline at those widths. Both lists use regular table cells at 481 and 1,000 px.
