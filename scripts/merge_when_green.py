@@ -18,6 +18,8 @@ Run it only once the user has said to merge, and in the background: it waits for
   the new run;
 - stops on a failed or cancelled check, a conflict, a closed pull request or the
   timeout, and says which;
+- when GitHub refuses a merge or update request (main moved since the look, say),
+  prints why and looks again, stopping after five refusals in a row;
 - after the merge, checks the pull request reads MERGED, then deletes the remote
   branch only while it still points at the merged head commit (a branch from a fork
   is left alone), and prints the commands for the local worktree and branch, which
@@ -135,9 +137,15 @@ class LookFailed(Exception):
 
 
 def _failure(e: subprocess.CalledProcessError) -> str:
-    """The last line of what a failed call printed on stderr, or the error itself."""
-    lines = (e.stderr or "").strip().splitlines()
-    return lines[-1] if lines else str(e)
+    """The telling line of what a failed call printed on stderr, or the error itself.
+
+    That is the first line git or ssh marks as the error ("ssh: ...", "fatal: ...",
+    "error: ..."), as git ends a failed fetch with advice ("... and the repository
+    exists."); otherwise the last line.
+    """
+    lines = [line.strip() for line in (e.stderr or "").splitlines() if line.strip()]
+    marked = [x for x in lines if x.lower().startswith(("ssh:", "fatal:", "error:"))]
+    return (marked or lines or [str(e)])[0 if marked else -1]
 
 
 def not_the_update(sha: str, allowed: set[str], base: str, gh: Runner, sh: Runner) -> str:
@@ -212,6 +220,7 @@ def main(
     grace = 0
     allowed, update_pending = {a.head} if a.head else set(), False
     failures = 0  # failed checks in a row of whether the head is GitHub's update
+    refused = 0  # merge or update requests GitHub refused (or that failed) in a row
     base = ""  # the target branch first seen: a retargeted pull request stops the script
     while True:
         view = json.loads(gh([GH, "pr", "view", str(a.pr), "--json", FIELDS]))
@@ -234,7 +243,7 @@ def main(
                     why = f"{e} ({failures} of {LOOKS} tries)"
             if update_pending and not why:
                 allowed.add(sha)  # our own update from main
-                update_pending = False
+                update_pending, refused = False, 0  # so a request went through after all
             elif update_pending and failures and failures < LOOKS:
                 action, reason = "wait", f"could not check it is GitHub's update: {why}"
             else:
@@ -261,14 +270,28 @@ def main(
         if now() > deadline:
             print(f"timed out after {a.timeout_min:g} minutes, last: {reason}")
             return 3
-        if action == "merge":
-            head = view["headRefOid"]
-            gh([GH, "pr", "merge", str(a.pr), "--squash", "--match-head-commit", head])
-            merge_sent = head
-        elif action == "update":
-            gh([GH, "pr", "update-branch", str(a.pr)])
-            updated.add(view["headRefOid"])
-            update_pending = True
+        try:
+            if action == "merge":
+                head = view["headRefOid"]
+                gh([GH, "pr", "merge", str(a.pr), "--squash", "--match-head-commit", head])
+                merge_sent, refused = head, 0
+            elif action == "update":
+                # Pending even if the request fails: it may have reached GitHub regardless.
+                update_pending = True
+                gh([GH, "pr", "update-branch", str(a.pr)])
+                updated.add(view["headRefOid"])
+                refused = 0
+        except subprocess.CalledProcessError as e:
+            # Most often main moved since the look: look again rather than stop.
+            refused += 1
+            print(
+                f"{datetime.now():%H:%M:%S} #{a.pr} {action} refused ({refused} of {LOOKS}):"
+                f" {_failure(e)}",
+                flush=True,
+            )
+            if refused >= LOOKS:
+                return 1
+            last = None  # print the next look even if it reads as before
         sleep(a.interval if action == "wait" else 5)
 
 
