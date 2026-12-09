@@ -71,12 +71,29 @@
     var got = index.filter(function (e) {
       return matches(e, q);
     });
-    // A name that begins with what was typed comes before one that only has it later.
+    // The name exactly as typed comes first, then a name that begins with all of it, then
+    // one whose first word begins with its first word, then one that only has it later (#221).
+    // The key is worked out once for each match, from the words the index already holds.
+    var typed = q.join(" ");
+    var near = new Map();
+    got.forEach(function (e) {
+      var n = e.w.join(" ");
+      near.set(e, n === typed ? 0 : n.indexOf(typed) === 0 ? 1 : 2);
+    });
+    var close = function (e) {
+      return near.get(e);
+    };
     var starts = function (e) {
       return (e.w[0] || "").indexOf(q[0]) === 0 ? 0 : 1;
     };
     got.sort(function (a, b) {
-      return a.rank - b.rank || starts(a) - starts(b) || a.n.localeCompare(b.n) || a.sub.localeCompare(b.sub);
+      return (
+        a.rank - b.rank ||
+        close(a) - close(b) ||
+        starts(a) - starts(b) ||
+        a.n.localeCompare(b.n) ||
+        a.sub.localeCompare(b.sub)
+      );
     });
     got.slice(0, MAX).forEach(function (e) {
       var li = document.createElement("li"),
