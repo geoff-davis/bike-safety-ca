@@ -2930,3 +2930,11 @@ def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> No
     assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
         "about 2.6"
     )
+
+
+def test_city_page_chips_wrap_on_a_phone_rather_than_scroll() -> None:
+    # #229: at 390 px the chips scrolled sideways and the third was cut off.
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    phone = style[style.index("nav.actions { gap: .5rem; }") :]
+    assert "nav.actions { flex-wrap: nowrap; overflow-x: auto;" not in style
+    assert phone.startswith("nav.actions { gap: .5rem; }\n  nav.actions a { flex: 0 1 auto;")
