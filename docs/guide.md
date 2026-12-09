@@ -686,6 +686,50 @@ and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
 from there for the city page's list, so the page and the map say the same;
 a corner is matched by its number in the list and its streets.
 
+### Changes at a corner
+
+A ranked or stand-out corner's pop-up has a timeline of its bike crashes: a
+dot per crash by month, coloured by worst injury. Bars under the years mark
+citywide spans when counts read low for reasons that are not the corner's:
+COVID-19, a low year, a fall in police reporting, an agency that stopped
+filing, and recent months still coming in (`movement.timeline`). The
+timeline claims nothing about a trend.
+
+Local knowledge can add dated changes at a corner, such as a protected lane
+opening, a signal retimed or a crossing rebuilt. A city's config names its
+file:
+
+```yaml
+timeline_events: events/los_altos.yaml   # relative to the config
+```
+
+The file is a list of changes. `config/events/example.yaml` shows the
+format, with made-up places:
+
+| Key | What it is |
+| --- | --- |
+| `corner` | The intersection's name, for people reading the file (not matched on) |
+| `at` | `[latitude, longitude]` of the intersection |
+| `date` | When the change was made: `YYYY-MM` or `YYYY-MM-DD` |
+| `until` | Optional: when a change that took time ended (construction, say) |
+| `label` | What changed, in at most 80 characters, shown in the pop-up |
+| `kind` | `bike_lane`, `protected_bike_lane`, `signal`, `crossing`, `traffic_calming`, `road_diet`, `construction` or `other` |
+| `source` | A web address where anyone can check the change |
+
+How a change appears:
+
+- It goes to the nearest corner the map lists, ranked or stand-out, within
+  40 m of `at`. A change with none that near is logged as a warning and left
+  off, since the corner may not be listed in this ranking.
+- On that corner's timeline, a numbered dashed green line marks its month.
+  A change that took time also gets a green bar above the citywide ones.
+- Under the chart, a list gives each change with its source. It says the map
+  does not judge what any change did.
+
+Any mistake in the file stops the map with an error naming the entry. People
+who don't edit files can suggest a change with the "Crash timeline: a change
+at a corner" issue form. A maintainer checks the source before adding it.
+
 To print the same views every time, list them under `prints:` in the city's
 config; `report map --pdf` prints each as `<name>.pdf`, with or without a
 ranking:
