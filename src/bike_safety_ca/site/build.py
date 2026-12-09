@@ -82,7 +82,8 @@ WORDMARK = "Bike Safety CA"
 # The site's colour for links, buttons and the rule under the bar (style.css: --accent).
 ACCENT = "#17643a"
 # Without Public Sans (a page opened offline, or before the font loads), the device's
-# own interface font; a map page, which does not load the font, uses that alone.
+# own interface font. A map page's own text keeps the map's font (a route map asks for
+# Public Sans itself); the site's bar on it loads Public Sans (see add_bar).
 SYSTEM_STACK = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'
 FONT_STACK = f'"Public Sans",{SYSTEM_STACK}'
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
@@ -2461,7 +2462,7 @@ def small_map(
 # column layout whose map fills what is left, so a bar at the top takes its own height.
 BAR_STYLE = (
     "<style>#site-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;"
-    f"padding:5px 16px;font:14px/1.4 {SYSTEM_STACK};background:#fff;"
+    f"padding:5px 16px;font:14px/1.4 {FONT_STACK};background:#fff;"
     f"border-bottom:3px solid {ACCENT}}}#site-bar a{{color:{ACCENT}}}#site-bar nav.site{{display:flex;"
     "gap:1rem}@media print{#site-bar{display:none}}body.printing #site-bar{display:none}"
     + away("#site-bar")
@@ -2538,7 +2539,7 @@ def add_bar(
     text = page.read_text()
     links = _links(up, guide, section=section)
     inner = (
-        f"{BAR_STYLE}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
+        f"{BAR_STYLE}{_font_face(up)}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
         f'<nav class="site">{links}</nav>{_map_head(trail, links)}'
     )
     if text.count(SLOT) == 1:
@@ -2918,7 +2919,12 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
             maps = destination_maps(study)
-            joint = f"Routes to all {_noun(study)}" if maps else str(study["study"])
+            # What the map calls itself in its heading (``map_name``, added within version 1);
+            # for an older export, a name of the site's own.
+            joint = str(
+                study.get("map_name")
+                or (f"Routes to all {_noun(study)}" if maps else study["study"])
+            )
             add_bar(folder / "map.html", "../../", [home, (joint, None)], guide=bool(site.guide))
             for name, _, page_name in maps:
                 add_bar(
