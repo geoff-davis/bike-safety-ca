@@ -1493,6 +1493,18 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     assert home.index("New here?") < home.index("<h2")
 
 
+def test_phones_show_each_city_s_years_on_a_line_of_their_own() -> None:
+    """Phones hid the years, so a city whose records end early looked current (#225).
+    They get their own line under the name, sharing no column with a link."""
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    row = "table.index tbody tr:not(.county) > "
+    years = style[style.index(row + ":nth-child(3)") :]
+    years = years[: years.index("}")]
+    assert "display: none" not in years
+    assert "grid-row: 2; grid-column: 1 / 5;" in years
+    assert row + ":nth-child(n+4) { grid-row: 3;" in style
+
+
 def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box() -> None:
     """Stacking the cells hid the row of headings, so a row of figures said nothing
     about what each one was. A table keeps its columns and scrolls sideways itself."""
