@@ -115,6 +115,10 @@ class Fake:
         self.calls.append(call)
         if call[:2] == ["pr", "view"]:
             return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
+        if call[:2] == ["pr", "merge"]:
+            self.broken("merge", args)
+        if call[:2] == ["pr", "update-branch"]:
+            self.broken("update", args)
         if call[0] == "api" and "/compare/" in call[1]:
             self.broken("compare", args)
             second = call[1].rsplit("/", 1)[1].split("...")[0]
@@ -444,3 +448,87 @@ def test_a_stop_on_an_updated_head_stands_while_lookups_fail(
     assert go(fake, "--head", "aaaaaaa1") == 1
     assert not any(c[:2] == ["pr", "merge"] for c in fake.calls)
     assert f"ccccccc stop: {reason}" in capsys.readouterr().out
+
+
+MERGE_CALL = ["pr", "merge", "7", "--squash", "--match-head-commit", "aaaaaaa1"]
+
+
+def test_a_refused_merge_is_reported_and_tried_again(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = Fake([view("CLEAN"), view("CLEAN"), view("CLEAN", state="MERGED")])
+    fake.fails["merge"] = 1  # main moved between the look and the merge, say
+    assert go(fake, "--head", "aaaaaaa1") == 0
+    assert fake.calls.count(MERGE_CALL) == 2
+    assert "#7 merge refused (1 of 5): fatal: network down" in capsys.readouterr().out
+
+
+def test_a_merge_refused_again_and_again_stops(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = Fake([view("CLEAN")])
+    fake.fails["merge"] = 99
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert fake.calls.count(MERGE_CALL) == mwg.LOOKS
+    assert "merge refused (5 of 5)" in capsys.readouterr().out
+
+
+def test_a_refused_update_is_asked_again() -> None:
+    fake = Fake(
+        [
+            view("BEHIND"),
+            view("BEHIND"),
+            view("CLEAN", head="ccccccc3"),
+            view("CLEAN", head="ccccccc3", state="MERGED"),
+        ],
+        commits=UPDATE,
+    )
+    fake.fails["update"] = 1
+    assert go(fake, "--head", "aaaaaaa1") == 0
+    assert fake.calls.count(["pr", "update-branch", "7"]) == 2
+
+
+def test_an_update_whose_request_failed_but_went_through_is_still_recognised() -> None:
+    fake = Fake(
+        [
+            view("BEHIND"),
+            view("CLEAN", head="ccccccc3"),
+            view("CLEAN", head="ccccccc3", state="MERGED"),
+        ],
+        commits=UPDATE,
+    )
+    fake.fails["update"] = 1  # the reply was lost, but GitHub made the update
+    assert go(fake, "--head", "aaaaaaa1") == 0
+    assert ["pr", "merge", "7", "--squash", "--match-head-commit", "ccccccc3"] in fake.calls
+
+
+def test_a_failed_fetch_is_reported_by_its_error_line_not_gits_advice() -> None:
+    stderr = (
+        "ssh: connect to host github.com port 22: Connection timed out\n"
+        "fatal: Could not read from remote repository.\n\n"
+        "Please make sure you have the correct access rights\nand the repository exists.\n"
+    )
+    e = subprocess.CalledProcessError(128, ["git", "fetch"], "", stderr)
+    assert mwg._failure(e) == "ssh: connect to host github.com port 22: Connection timed out"
+    plain = subprocess.CalledProcessError(1, ["gh"], "", "HTTP 405: not mergeable\n")
+    assert mwg._failure(plain) == "HTTP 405: not mergeable"
+
+
+def test_refusals_count_across_waiting_looks() -> None:  # MR-01
+    fake = Fake([view("CLEAN"), view("BLOCKED")] * 6)
+    fake.fails["merge"] = 99  # refused every time; the waits between are no success
+    assert go(fake, "--head", "aaaaaaa1") == 1
+    assert fake.calls.count(MERGE_CALL) == mwg.LOOKS
+
+
+def test_an_update_seen_to_go_through_counts_as_a_request_that_did() -> None:  # MR-01
+    fake = Fake(
+        [
+            *[view("BEHIND")] * 4,
+            *[view("CLEAN", head="ccccccc3")] * 2,
+            view("CLEAN", head="ccccccc3", state="MERGED"),
+        ],
+        commits=UPDATE,
+    )
+    fake.fails["update"] = 4  # four replies lost, the last request made by GitHub
+    fake.fails["merge"] = 1
+    assert go(fake, "--head", "aaaaaaa1") == 0
+    assert (
+        fake.calls.count(["pr", "merge", "7", "--squash", "--match-head-commit", "ccccccc3"]) == 2
+    )
