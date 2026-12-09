@@ -434,7 +434,12 @@ def years_chart(city: City, to: str = "") -> str:
             f'<text x="{x + width / 2}" y="{height + 34}">{year}</text>'
         )
     span = len(counts) * (width + gap) - gap
-    said = f"Injury crashes recorded by police in {city.name}, by year{part}"
+    # Every injury crash, not only bike crashes: a gap in an agency's reporting shows in
+    # all of its reports, and a reader beside the page's bike count is told which (#220).
+    said = (
+        f"Injury crashes of every kind, not only bike crashes, recorded by police in"
+        f" {city.name}, by year{part}"
+    )
     words = ", ".join(f"{year}: {n}" for year, n in counts)
     # A phone's column is too narrow for the bars side by side at a size their figures
     # read at: there the same counts are a bar per line, the year and the count beside
@@ -1496,8 +1501,8 @@ def _city_row(city: City) -> str:
         f'<td class="n">{look.cyclist:,}</td>' if look.years else '<td class="n"></td>',
         f'<td class="sub">{years}</td>',
         f"<td>{door('Map', 'crashes')}</td>",
-        f"<td>{door('Intersections', 'model') if ranked else none('Not yet ranked')}</td>",
-        f"<td>{door('Routes', 'routes') if city.routes else none('Not yet studied')}</td>",
+        f"<td>{door('Intersections', 'model') if ranked else none('Intersections not yet ranked')}</td>",
+        f"<td>{door('Routes', 'routes') if city.routes else none('Routes not yet studied')}</td>",
     ]
     return f"<tr>{''.join(cells)}</tr>"
 

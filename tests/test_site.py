@@ -272,8 +272,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert 'href="plainville/index.html#model"' not in home  # no ranking
     plain_row = home[home.index('<a href="plainville/index.html">') :]
     plain_row = plain_row[: plain_row.index("</tr>")]
-    assert '<span class="sub">Not yet ranked</span>' in plain_row
-    assert '<span class="sub">Not yet studied</span>' in plain_row
+    # Said in full, as on a phone the column headings are not shown (#225).
+    assert '<span class="sub">Intersections not yet ranked</span>' in plain_row
+    assert '<span class="sub">Routes not yet studied</span>' in plain_row
     assert (
         home.index("<h3>Example County</h3>")
         < home.index(
@@ -2489,6 +2490,26 @@ REPORT = (
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_search_lists_the_name_as_typed_before_others_that_start_alike() -> None:
+    # Alphabetically Market Avenue and Market Drive come first; typed "market street",
+    # the street of that name leads (#221).
+    index = {
+        "cities": [],
+        "places": [],
+        "streets": [
+            ["Aton", "aton/crash-map.html", ["Market Avenue", "Market Drive"]],
+            ["Beeton", "beeton/crash-map.html", ["Market Street", "Market Street East"]],
+        ],
+    }
+    got = _search_run(
+        index, "box.on.focus();box.value='market street';box.on.input();release();" + REPORT
+    )
+    names = [h.split("#")[0] for h in got["found"]]
+    assert names[0].startswith("beeton/") and len(names) == 4
+    assert got["say"] == "4 matches."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_an_enter_waiting_for_the_search_is_dropped_when_the_field_changes() -> None:
     index = {
         "cities": [["Oakton", "oakton/index.html"]],
@@ -2575,7 +2596,10 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     # Beside it, the city's injury crashes of every kind by year, the second year's
     # records running to the summary's last month when that is known.
     assert '<figure class="years"><svg' in city
-    assert "Injury crashes recorded by police in Exampleton, by year" in city
+    assert (
+        "Injury crashes of every kind, not only bike crashes, recorded by police in Exampleton, by year"
+        in city
+    )
     assert "2020: 15, 2021: 18." in city
     assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
 
@@ -2702,7 +2726,7 @@ def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
     assert "2020: 3, 2021: 4, 2022: 0, 2023: 5, 2024: 0, 2025: 0." in chart
     assert "by year (2025 to October)." in chart
     # For a phone the same counts as a bar per line, the longest the full width (RP-004).
-    assert '<ol class="years-list" aria-label="Injury crashes recorded by police in' in chart
+    assert '<ol class="years-list" aria-label="Injury crashes of every kind' in chart
     assert (
         '<li><span class="y">2023</span><span class="bar"><span style="width:100%"></span>'
         '</span><span class="n">5</span></li>'
@@ -2714,7 +2738,7 @@ def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
     # Records said to end before the summary's first year add no years before it, and
     # make no claim about the last year (RN-002, round 2).
     early = site.years_chart(city, "October 2018")
-    assert "Injury crashes recorded by police in Exampleton, by year. 2020: 3," in early
+    assert "not only bike crashes, recorded by police in Exampleton, by year. 2020: 3," in early
     assert "2018" not in early and "2019" not in early and "(2023 to" not in early
 
 
