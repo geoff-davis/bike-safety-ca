@@ -72,6 +72,22 @@ user what was merged. Still ask first:
   has said to wait;
 - before pushing to `main` directly or force-pushing a branch someone else uses.
 
+This approval stands for every change the user has asked for. It needs no word
+relayed from another agent and no agreed merge order. When several pull
+requests are accepted at once, each implementer starts the merge script for
+its own as soon as its review is accepted, without waiting for the others.
+When a script sees its pull request behind `main`, because another merged
+first, it asks GitHub once to update the branch at that head, and waits for
+the updated head's CI run (a head it has already asked about only waits). Each
+merge of another pull request after that can put the updated head behind
+again, so one pull request can need several updates while others merge, at a
+CI run each. Give the script `--timeout-min 120` or more when several are
+waiting. A merge GitHub refuses (`main` moved between the script's last look
+and its merge) stops the script like a failed check. A pull request the user
+has said to hold is left alone until the user releases it. When a script
+stops, tell the user why it stopped, and do not merge that pull request by
+hand.
+
 Live agent names, in the bike-safety-ca workspace: two reviewers (Codex),
 `bsc-reviewer` and `bsc-reviewer-2`, and any number of implementers (Claude),
 `bsc-implementer`, `bsc-implementer-2`, `bsc-implementer-3` and so on. A new
