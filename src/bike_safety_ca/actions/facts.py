@@ -47,7 +47,9 @@ from bike_safety_ca.site import build
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
 SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
-SEVERE_WEIGHT = 2.0  # added to a corner's score for each fatal or serious-injury crash
+# Added to a corner's score for each fatal or serious-injury crash: severity counts, but
+# one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
+SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
 MOST = 10  # the most corners a report lists
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry

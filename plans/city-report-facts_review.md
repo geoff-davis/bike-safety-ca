@@ -196,3 +196,41 @@ stand-in. The implementer reported clean lint and type checks and 19
 passing action-report tests.
 
 Reviewed under the fresh round 3 request and lock.
+
+## Loop 2
+
+- Loop ID and round: `city-report-facts-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-4` (Claude), pane `wF:p9`; polls this file,
+  append the verdict as `## Verdict, loop 2 round 1`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-09T18:27Z`
+- Base commit: `361fe152e0587c261c2f02986595d356d943c1d8` (the accepted loop 1
+  commit on this branch); snapshot: `/tmp/bsc-review/city-report-facts-l2r1/`
+
+## Handoff, loop 2 round 1
+
+- Tier: Small
+- Intended behavior: Geoff's decision (2026-12-09): one fatal or serious crash
+  adds 1 to a corner's score, not 2, so one serious crash no longer outweighs
+  two more crashes. `SEVERE_WEIGHT` 2.0 → 1.0; the facts' `rule` text reads
+  the constant; `plans/city-reports.md` updated.
+- Test: `test_a_serious_crash_does_not_outweigh_two_more_crashes` (4 crashes,
+  0.2 typical beats 2 crashes with one serious; fails at weight 2, checked);
+  the comment in `test_choose_rank_and_leave_out` updated (its order holds at
+  either weight).
+- Verification: `make lint`, `make typecheck` clean; `uv run pytest
+  tests/test_actions.py` 20 passed. Both pilot cities re-run.
+- Settled decisions (do not re-report): the weight itself is the user's choice.
+
+## Verdict, loop 2 round 1
+
+Loop `city-report-facts-2`. **Accepted.**
+
+The staged scorer adds one point per fatal or serious-injury crash.
+In the synthetic comparison, four crashes with 0.2 typical score 3.8
+and beat two crashes with 0.1 typical and one serious crash, which
+score 2.9. At weight two the order reverses. The same checks verified
+that fatal and serious crashes each contribute, that a low-count
+corner without a severe crash is excluded, and that the facts' rule
+text matches the new weight. The implementer reported clean lint
+and type checks and 20 passing action-report tests.

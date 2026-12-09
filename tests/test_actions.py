@@ -182,7 +182,7 @@ def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
         "Main Street / Oak Street",
         "Main Street / Pine Street",
     ]
-    # Corner 5: 2 crashes, 1.9 extra, plus 2 for its fatal crash, above corner 6's 2.7.
+    # Corner 5: 2 crashes, 1.9 extra, plus 1 for its fatal crash, above corner 6's 2.7.
     assert names[1:] == ["Cedar Street / Fir Street", "Cedar Street / Elm Street"]
 
 
@@ -361,3 +361,28 @@ def test_destinations_kept_apart_by_id(tmp_path: Path) -> None:
     routes = found["entries"][0]["routes"]
     assert routes["schools"] == ["Elm School"]
     assert found["numbers"][routes["school_bike_trips"]]["value"] == 30
+
+
+def _corner(si: int, seen: int, typical: float, severe: int) -> F.Corner:
+    row = pd.Series(
+        {
+            "intersection": si,
+            "streets": f"Corner {si}",
+            "observed_bike_crashes": seen,
+            "background_bike_crashes": typical,
+            "place": si,
+        }
+    )
+    crashes = [_crash(si, 2020, sv="2" if n < severe else "3") for n in range(seen)]
+    return F.Corner(row, crashes)
+
+
+def test_a_serious_crash_does_not_outweigh_two_more_crashes() -> None:
+    # Four crashes beat two with one serious (3.8 against 2.9; at 2 a crash it would be
+    # 3.9 and the two would win); a serious crash still lifts an even count (4.9).
+    four = _corner(1, 4, 0.2, 0)
+    two_serious = _corner(2, 2, 0.1, 1)
+    four_serious = _corner(3, 4, 0.1, 1)
+    kept, _ = F.choose([two_serious, four, four_serious])
+    assert [c.name for c in kept] == ["Corner 3", "Corner 1", "Corner 2"]
+    assert F.SEVERE_WEIGHT == 1.0

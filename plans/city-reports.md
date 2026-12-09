@@ -21,7 +21,9 @@ every figure the text cites.
 ## Settled
 
 - Corners are ranked within a city only, never across cities: extra crashes
-  (recorded minus typical) plus 2 for each fatal or serious-injury crash.
+  (recorded minus typical) plus 1 for each fatal or serious-injury crash
+  (lowered from 2 on 2026-12-09, so one serious crash does not outweigh two
+  more crashes).
   Corners resting on two crashes or fewer are left out unless one was fatal or
   serious. School-route use breaks ties only. 5 to 10 corners; 3 or more on
   one street become a corridor entry.
