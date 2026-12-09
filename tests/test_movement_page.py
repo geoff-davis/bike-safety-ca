@@ -787,7 +787,10 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     # (The stand-in map then says it has moved, as Leaflet does: were that to start a
     # second drawing inside the first, this page would not have run to its end.)
     assert sized == [shown, count]
-    note = " · the crash filters do not apply to this view"
+    # #224: the sentence above the map says the filters do not apply; the count line
+    # no longer says it a second time.
+    note = ""
+    assert TEMPLATE.count("filters do not apply to this view") == 1
     for view, line in (
         ("risk", "the model's top 1 corner listed"),
         ("unusual", "2 stand-out corners"),
@@ -1046,6 +1049,28 @@ def test_a_pop_up_from_the_list_of_intersections_opens_inside_the_map() -> None:
     assert found["3"]["said"].startswith("Mid / Way 1 bike crash, 2022")
     # The map was not moved, and a later drawing leaves the pop-up open.
     assert found["moved"] == 0 and found["after"]
+
+
+def test_a_control_a_pop_up_lies_under_is_put_away_until_it_is_clear() -> None:
+    # #224: on a phone a pop-up spans the map, and one above its corner lay under the
+    # zoom buttons, which hid its first line.  The map is not moved for it (a pan
+    # could take the corner out of a short map); the control it covers is put away
+    # instead, out of sight and of the Tab order, and checked again whenever the
+    # pop-up opens, closes, is placed or the map moves.
+    assert ".leaflet-control.covered{visibility:hidden}" in TEMPLATE
+    assert (
+        'map.on("popupopen",e=>{openPop=e.popup;uncover();})'
+        '.on("popupclose",e=>{if(e.popup===openPop)openPop=null;uncover();})'
+        '.on("moveend zoomend resize",uncover);' in TEMPLATE
+    )
+    assert "uncover();return p;}" in TEMPLATE  # after fitPop places a pop-up
+    # CL-03: a control holding the focus stays (Enter on Zoom out could otherwise hide
+    # the button and drop the focus); it is checked again when the focus moves.
+    assert "!c.contains(document.activeElement)" in TEMPLATE
+    assert 'document.addEventListener("focusin",uncover);' in TEMPLATE
+    assert "map.getSize().x<=760" in TEMPLATE[TEMPLATE.index("const uncover=") :][:200]
+    # The page runs with it in the stand-in, where nothing is laid out.
+    _node(_page_script([AWAY]), "T_.map.fire('moveend');console.log('{}');")
 
 
 def test_a_pop_up_is_no_wider_than_a_narrow_map() -> None:
@@ -3997,8 +4022,16 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     )
     assert (
         "#ftog .fx{display:none}#print{order:1}"
-        "#filters:not(.open):not([hidden])~#print{display:none}}" in phone
+        "#filters:not(.open):not([hidden])~#print{display:none}\n" in phone
     )
+    # #224: in the model views Print sat alone on a row under the search field. It
+    # comes after Copy link, before the count line, and the field gives up room for
+    # both; on the narrowest phones the field has a row and the two buttons the next.
+    assert (
+        "#filters[hidden]~#find{flex-basis:13em}"
+        "#filters[hidden]~#count,#filters[hidden]~#fon{order:2}" in phone
+    )
+    assert "#filters[hidden]~#find{flex-basis:100%}}" in TEMPLATE
 
 
 # A made-up city for redesign 8.1: a square from 34.04 to 34.06 north and -118.06 to
