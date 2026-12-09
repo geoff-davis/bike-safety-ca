@@ -854,7 +854,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, Claremont</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
 <h1 id="title">Bike crashes, Claremont</h1>
-<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
+<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <span id="filters">
@@ -1101,6 +1101,7 @@ const TIPS={
  expected:"Bike crashes the model expects at a corner like this over the same years, from its streets and its car crashes. A dash: this corner was ranked without an estimate.",
  typical:"Bike crashes typical for a corner like this over the same years, judged from its car crashes and from the bike crashes along its streets.",
  ranked:"The intersections in the city that the crash model ranks highest, from each corner's police-recorded bike and car crashes and the roads that meet there. The number is the rank; 1 is highest. A place worth a closer look, not a finding.",
+ views:"Recorded crashes: each bike crash police reported, narrowed by the filters.",
  age:"A crash whose report gives no age for the cyclist counts under all ages only, never as a child's or an adult's. The newest reports often lack the age, so the latest year's child counts run low.",
  years:"The latest year is partial: it may not be over, and reports keep arriving for months after a crash, so its counts will grow.",
  commute:"Weekdays outside the summer break, with the crash in the hours starting 7 or 8 am or 2, 3 or 4 pm (7:00 to 8:59 am, 2:00 to 4:59 pm). A rough flag: other school holidays are not known.",
@@ -1493,6 +1494,12 @@ const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.g
 {const MON="JanFebMarAprMayJunJulAugSepOctNovDec",at=r=>r.y*12+MON.indexOf(String(r.ym).slice(0,3))/3,last=DATA.reduce((m,r)=>at(r)>at(m)?r:m,DATA[0]),none=DATA.filter(r=>!r.child&&!r.adult).length;
  if(last)TIPS.years=`The crashes on record run to ${last.ym}. ${TIPS.years}`;
  if(DATA.length)TIPS.age+=` ${none} of the ${DATA.length} crashes on this map have no age recorded.`;}
+// What each of the views offered beside the view buttons shows, and that the filters are for recorded crashes alone. The
+// Risky button is in the switch whenever the switch is shown, even with no top list (--top 0), so it is always described.
+TIPS.views=[TIPS.views,
+  "Risky intersections: the corners where the crash model expects the most bike crashes, from their streets and their crashes. Busy corners lead.",
+  UNUSUAL.c.length?"Stand-out corners: corners with more bike crashes on record than is typical for a corner like them, busy or not.":"",
+  "The filters apply to recorded crashes only."].filter(Boolean).join(" ");
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
 // Redesign 8.1: where the map has a margin round the city (MARGIN metres), it opens on the city and that margin, the
@@ -1878,7 +1885,8 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
   `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
-  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+"</div>";
+  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
+  `<div><a href="https://github.com/geoff-davis/bike-safety-ca/blob/main/site/methods/crashes.md#a-worked-example" target="_blank" rel="noopener">A worked example: one crash, from its report to its diagram</a></div>`+"</div>";
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};
     return;}
@@ -2102,7 +2110,10 @@ document.querySelectorAll("[data-term]").forEach(function(e){e.dataset.tip=TIPS[
 function show(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(!el)return;
 t.textContent=el.dataset.tip;t.hidden=false;var r=el.getBoundingClientRect();
 t.style.left=Math.max(8,Math.min(r.left,innerWidth-t.offsetWidth-8))+"px";
-t.style.top=(r.bottom+6+t.offsetHeight>innerHeight?r.top-6-t.offsetHeight:r.bottom+6)+"px";}
+t.style.top=tipTop(r,t.offsetHeight,innerHeight)+"px";}
+// Below the term if it fits, else above; a tip too tall for either side, as in a short phone held sideways, is kept on
+// the screen, over the term if need be (it takes no clicks), from the top edge if it is taller than the window.
+function tipTop(r,h,H){if(r.bottom+6+h<=H-8)return r.bottom+6;if(r.top-6-h>=8)return r.top-6-h;return Math.max(8,H-h-8);}
 function hide(){t.hidden=true;held=null;}
 document.addEventListener("click",function(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(el&&held!==el){show(e);held=el;}else hide();});
 ["mouseover","focusin"].forEach(function(n){document.addEventListener(n,show);});

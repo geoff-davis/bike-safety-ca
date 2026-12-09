@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point
 
-from bike_safety_ca import ADULT
+from bike_safety_ca import ADULT, links
 from bike_safety_ca import config as settings
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.crashes import describe
@@ -1694,6 +1694,57 @@ def test_a_collision_diagram_is_reached_by_tab_and_keeps_the_focus() -> None:
     )
 
 
+def test_the_view_buttons_say_what_each_view_shows_and_that_the_filters_are_for_crashes() -> None:
+    # #100: nothing beside the view buttons said what the two model views were, or that
+    # the filters choose among recorded crashes only.
+    say = "console.log(JSON.stringify(TIPS.views));"
+    both = _node(_page_script([AWAY], ranked=RANKED, unusual=UNUSUAL), say)
+    assert both.startswith("Recorded crashes: each bike crash police reported, narrowed by")
+    assert "Risky intersections: the corners where the crash model expects" in both
+    assert "Stand-out corners: corners with more bike crashes on record" in both
+    assert both.endswith("The filters apply to recorded crashes only.")
+    # A view the city does not have is not described. The Risky button is always in the
+    # switch, even with stand-out corners and no top list (--top 0), so it is described too.
+    ranked = _node(_page_script([AWAY], ranked=RANKED), say)
+    assert "Risky intersections" in ranked and "Stand-out" not in ranked
+    odd = _node(_page_script([AWAY], unusual=UNUSUAL), say)
+    assert "Stand-out corners" in odd and "Risky intersections" in odd
+    assert 'id="v-risk" data-v="risk"' in TEMPLATE  # the button that is not optional
+    # The button is inside the view switch, so it is hidden with it where there is none.
+    rkw = TEMPLATE[TEMPLATE.index('<span id="rkw"') : TEMPLATE.index('<span id="nofilt"')]
+    assert 'data-term="views" aria-label="What each view shows"' in rkw
+
+
+def test_a_tip_too_tall_for_either_side_of_its_term_stays_on_the_screen() -> None:
+    # CH-001: the views tip is long. In a 256px-tall window it fit neither below nor above
+    # its button, and was put above at y=-118, mostly off the screen.
+    line = next(x for x in TEMPLATE.splitlines() if x.startswith("function tipTop("))
+    cases = [
+        ({"top": 60, "bottom": 80}, 50, 800),  # fits below
+        ({"top": 700, "bottom": 720}, 171, 800),  # fits above only
+        ({"top": 60, "bottom": 80}, 171, 256),  # fits neither: CH-001
+        ({"top": 60, "bottom": 80}, 300, 256),  # taller than the window
+    ]
+    say = f"console.log(JSON.stringify({json.dumps(cases)}.map(c=>tipTop(c[0],c[1],c[2]))));"
+    assert _node(line, say) == [86, 523, 77, 8]
+    # The tip takes no clicks, so one laid over its own term hides nothing it needs.
+    assert "pointer-events:none" in TEMPLATE[TEMPLATE.index("#tip{") :].split("}")[0]
+
+
+def test_the_key_s_diagram_help_links_to_the_worked_example() -> None:
+    # #100: the key explained the diagrams' marks but led nowhere for a whole crash read
+    # from its report to its drawing.
+    assert '<a href="/*CRASH_DOC*/#a-worked-example"' in TEMPLATE
+    howto = TEMPLATE[TEMPLATE.index('id="howtobox"') : TEMPLATE.index('d.querySelector("#howto")')]
+    assert "/*CRASH_DOC*/#a-worked-example" in howto
+    page = movement.page([AWAY], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05))
+    assert "/*CRASH_DOC*/" not in page
+    assert f'href="{links.CRASH_DOC}#a-worked-example"' in page
+    # The section is there to link to.
+    methods = (Path(__file__).parents[1] / "site/methods/crashes.md").read_text()
+    assert "\n## A worked example\n" in methods
+
+
 def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> None:
     # The underlined terms were inside their filters' labels, so a tap on "school commute
     # hours" to read what it means ticked the box, and one on "Other party" went to the menu.
@@ -1704,6 +1755,7 @@ def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> No
         r'<(\w+) type="button" class="def" data-term="(\w+)" aria-label="([^"]+)">', bar
     )
     assert [(tag, term) for tag, term, _ in terms] == [
+        ("button", "views"),  # beside the view buttons (#100), first in the bar
         ("button", "age"),
         ("button", "years"),
         ("button", "commute"),
@@ -1711,11 +1763,11 @@ def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> No
         ("button", "wrong"),
         ("button", "dark"),
     ]
-    assert bar.count("data-term") == 6
+    assert bar.count("data-term") == 7
     # The filter is still named by its words, and the button by the term it explains.
     assert '<label><input type="checkbox" id="com"> school commute hours only</label>' in bar
     assert '<label for="mv">Other party</label>' in bar and '<select id="mv">' in bar
-    assert terms[2][2] == "What school commute hours means"
+    assert terms[3][2] == "What school commute hours means"
     # A tap or a click shows the meaning, as hover and focus do: a touch screen has no hover.
     script = TEMPLATE[TEMPLATE.rindex("(function(){var t=document.getElementById") :]
     assert 'document.addEventListener("click",function(e){var el=e.target.closest' in script
