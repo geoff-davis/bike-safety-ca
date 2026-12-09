@@ -136,16 +136,20 @@ def _config() -> Any:
 
 def _timeline_js() -> str:
     start = TEMPLATE.index("function timeline(")
-    end = TEMPLATE.index("</div></div>`;}", start) + len("</div></div>`;}")
-    return TEMPLATE[start:end]
+    end = TEMPLATE.index("${list}</div>`;}", start) + len("${list}</div>`;}")
+    esc = re.search(r"^const esc=.*$", TEMPLATE, re.M)
+    assert esc
+    return esc.group(0) + "\n" + TEMPLATE[start:end]
 
 
-def _draw(rows: list[dict[str, Any]], marks: dict[str, Any] | None) -> str:
+def _draw(
+    rows: list[dict[str, Any]], marks: dict[str, Any] | None, ev: list[list[Any]] | None = None
+) -> str:
     script = "\n".join(
         [
             _timeline_js(),
             f"console.log(JSON.stringify(timeline({json.dumps(rows)},{json.dumps(marks)},"
-            'v=>"#"+(v||"0"),v=>"#000")));',
+            f'v=>"#"+(v||"0"),v=>"#000",{json.dumps(ev)})));',
         ]
     )
     out = subprocess.run([NODE or "node", "-"], input=script, capture_output=True, text=True)

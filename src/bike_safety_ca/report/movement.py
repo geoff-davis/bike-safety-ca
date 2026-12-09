@@ -44,6 +44,7 @@ from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import codes, diagram
+from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
 
 PARTY_COLUMNS = [
@@ -839,6 +840,7 @@ def page(
     city_line: list[list[float]] | None = None,
     line_is_city: bool = True,
     marks: dict[str, Any] | None = None,
+    events: list[list[Any]] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -853,7 +855,8 @@ def page(
     ``shared``), for its pop-up and its row here and for the city's page on the site.
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
-    ``marks`` is what each listed corner's timeline is drawn against (``timeline``).
+    ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
+    ``events`` the changes at listed corners drawn on it (``events.attach``).
     """
 
     def compact(value: Any) -> str:
@@ -872,6 +875,7 @@ def page(
         "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else REAL_SHORT),
         "/*REPORTING*/": compact(warnings or []),
         "/*TIMELINE*/": compact(marks),
+        "/*EVENTS*/": compact(events or []),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
@@ -956,7 +960,8 @@ def build(
     beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
     area with no city limit, which the key then names as such.
 
-    ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline.
+    ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
+    and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
     """
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
@@ -969,6 +974,14 @@ def build(
     if "in_city" in town:
         town = town[town.in_city.fillna(False).astype(bool)]
     marks = timeline(town, drops, config.first_year)
+    # Changes at corners from local knowledge (#252), each at the listed corner it is at.
+    events: list[list[Any]] = []
+    if config.timeline_events is not None:
+        listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
+        events = local.attach(
+            local.load(config.timeline_events, config.latitude, config.longitude),
+            [(k["lat"], k["lon"]) for k in listed],
+        )
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
@@ -1002,6 +1015,7 @@ def build(
         city_line=rings(line if line is not None else area, streets.crs),
         line_is_city=line_is_city,
         marks=marks,
+        events=events,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

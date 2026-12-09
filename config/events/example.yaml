@@ -1,0 +1,18 @@
+# The format of a city's timeline events file (#252). Not used by any city: the
+# places, dates and links below are made up. A city's config names its own file,
+#   timeline_events: events/<city>.yaml
+# and each change there is real, with a source anyone can check. See
+# "Changes at a corner" in docs/guide.md.
+- corner: First St and Elm Ave      # for people reading the file; not matched on
+  at: [37.4000, -122.1000]          # latitude, longitude of the intersection
+  date: 2021-03                     # YYYY-MM or YYYY-MM-DD
+  label: Example - protected bike lane opened on First St
+  kind: protected_bike_lane         # see the list in docs/guide.md
+  source: https://example.org/council-minutes-2021-03
+- corner: First St and Elm Ave
+  at: [37.4000, -122.1000]
+  date: 2023-05
+  until: 2023-09                    # optional: the end of a change that took time
+  label: Example - crossing rebuilt, one lane closed
+  kind: construction
+  source: https://example.org/project-page

@@ -95,8 +95,8 @@ main{flex:1;display:flex;min-height:0}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:6px}.pop td{padding:2px 8px 2px 0;vertical-align:top;font-size:12.5px}
 .pop .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .pop .meta{color:var(--muted);font-size:12.5px}
-.tl{margin:6px 0 2px}.tl svg{display:block;overflow:visible}.tl text{font-size:10px;fill:var(--muted)}.tl-key{color:var(--muted);font-size:11.5px;line-height:1.35;max-width:260px}
-.tl-key span{white-space:nowrap}.tl-key i{display:inline-block;width:12px;height:4px;margin:0 3px 0 6px;vertical-align:2px}
+.tl{margin:6px 0 2px}.tl svg{display:block;overflow:visible}.tl text{font-size:10px;fill:var(--muted)}.tl text.tl-n{fill:#2e7d4f;font-weight:600}.tl-key{color:var(--muted);font-size:11.5px;line-height:1.35;max-width:260px}
+.tl-ev{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:11.5px;line-height:1.35;max-width:242px}.tl-ev li{margin:1px 0}.tl-key span{white-space:nowrap}.tl-key i{display:inline-block;width:12px;height:4px;margin:0 3px 0 6px;vertical-align:2px}
 .pop .zoom{text-align:right}.leaflet-popup-content:has(a[data-zoom]){min-width:min(300px,calc(100vw - 100px))}
 .leaflet-popup.under .leaflet-popup-tip-container{top:-19px;transform:rotate(180deg)}
 @media (max-width:760px){html,body{height:auto}body{display:block}main{display:block}#map{height:60vh;height:60svh;min-height:300px}
@@ -216,7 +216,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="tip" role="tooltip" hidden></div>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
-const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const RANKED=/*RANKED*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
+const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const RANKED=/*RANKED*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
 const SITE={};for(const s of SITES)SITE[s.i]=s;
 const COL={"bicycle":"--bicycle","car or truck":"--car","motorcycle":"--moto","pedestrian":"--ped","bus or other":"--other"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -660,6 +660,8 @@ const rkNums=L_.layerGroup().addTo(rkLayer),numR=new Map(),numC=new Map(); // nu
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
 const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map(RANKED.map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
 // The bike crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
+// Changes at a corner from local knowledge (#252), by the corner they are at, in date order.
+const EV=new Map();for(const e of EVENTS){const k=at(e[0],e[1]);if(!EV.has(k))EV.set(k,[]);EV.get(k).push(e);}
 const crashesAt=key=>DATA.filter(r=>{const w=where(r);return at(w[0],w[1])===key;});
 // A model corner's pop-up leads to its recorded crashes. A corner with none on this map says so, and offers no way to an empty map.
 const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},${lo}">See this corner's crashes</a>`:`<br><span style="color:#5d646c">No bike crash at this corner is on this map.</span>`;
@@ -668,26 +670,42 @@ const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},
 // one row each, so spans that overlap stay readable. It draws; it claims nothing about a trend. Dots too close to sit side by side stack,
 // the worst injury lowest (the map's order, no injury and none stated last). The line runs on to a crash the corner has after the
 // city's records end (one beyond the city line, at_edge). T is TIMELINE; fill and stroke colour a dot.
-function timeline(rs,T,fill,stroke){if(!T)return "";const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mon=s=>{const [y,m]=s.split("-").map(Number);return y*12+m-1;},of=r=>{const [m,y]=String(r.ym||"").split(" "),i=M.indexOf(m);return i<0||!(+y)?null:+y*12+i;},RANK={"1":0,"2":1,"3":2,"4":3,"0":4},rank=r=>r.sv in RANK?RANK[r.sv]:5,W=260,P=6,R=4,G=8.5,BAR=4,ROW=7,C={covid:"#8f969c",low:"#d9a400",drop:"#d4622a",stop:"#7a1f1f",ccrs:"#3d7cc9"},K={covid:"COVID-19",low:"a low year",drop:"police reporting fell",stop:"an agency stopped filing",ccrs:"reports still coming in"};
-  const ds=rs.map(r=>({r,m:of(r)})).filter(d=>d.m!==null&&d.m>=mon(T.a));if(!ds.length)return "";
+function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mon=s=>{const [y,m]=s.split("-").map(Number);return y*12+m-1;},of=r=>{const [m,y]=String(r.ym||"").split(" "),i=M.indexOf(m);return i<0||!(+y)?null:+y*12+i;},RANK={"1":0,"2":1,"3":2,"4":3,"0":4},rank=r=>r.sv in RANK?RANK[r.sv]:5,W=260,P=6,R=4,G=8.5,BAR=4,ROW=7,C={covid:"#8f969c",low:"#d9a400",drop:"#d4622a",stop:"#7a1f1f",ccrs:"#3d7cc9"},K={covid:"COVID-19",low:"a low year",drop:"police reporting fell",stop:"an agency stopped filing",ccrs:"reports still coming in"},EVC="#2e7d4f";
+  // The changes here, listed under the chart with their sources, each numbered as it is on the chart. The map says nothing of what any did.
+  const fm=s=>{const [y,m]=s.split("-");return `${M[+m-1]} ${y}`;},list=ev.length?`<div class="tl-key">Changes here, from local knowledge (the map does not judge what any change did):</div><ol class="tl-ev">${ev.map(e=>`<li>${fm(e[2])}${e[3]&&e[3]!==e[2]?`–${fm(e[3])}`:e[3]?" (within the month)":""}: ${esc(e[4])} (<a href="${esc(e[5])}" target="_blank" rel="noopener">source</a>)</li>`).join("")}</ol>`:"";
+  if(!T)return list?`<div class="tl">${list}</div>`:"";
+  const ds=rs.map(r=>({r,m:of(r)})).filter(d=>d.m!==null&&d.m>=mon(T.a));if(!ds.length)return list?`<div class="tl">${list}</div>`:"";
   const a=mon(T.a),b=Math.max(mon(T.b),...ds.map(d=>d.m))+1,px=m=>P+(m-a)/(b-a)*(W-2*P),f=v=>v.toFixed(1);
   // Worst first. A dot goes above every worse dot it overlaps, so a milder crash never sits under a worse one it touches,
   // even where the worse one clears a dot further along (CT-01); above that, in the lowest row where it overlaps no dot
   // already placed, so crashes of one severity share rows rather than climbing a step each (CT-06).
   const put=[];for(const d of [...ds].sort((p,q)=>rank(p.r)-rank(q.r)||p.m-q.m)){d.x=px(d.m+.5);const near=put.filter(o=>Math.abs(d.x-o.x)<2*R+.5);
     let l=near.reduce((n,o)=>rank(o.r)<rank(d.r)?Math.max(n,o.l+1):n,0);while(near.some(o=>o.l===l))l++;d.l=l;put.push(d);}
-  const y0=(Math.max(...put.map(d=>d.l))+1)*G+4,spans=T.s.filter(s=>K[s[2]]),H=y0+15+spans.length*ROW;
-  const bars=spans.map(([s,t,k],i)=>`<rect x="${f(px(mon(s)))}" y="${f(y0+15+i*ROW)}" width="${f(Math.max(2,px(mon(t)+1)-px(mon(s))))}" height="${BAR}" fill="${C[k]}"><title>${K[k]}</title></rect>`).join("");
+  // A change on the axis: a dashed line up through the dots at its month; one that took time (an end, even in the same month: TE-04)
+  // also a bar, above the city's. Every change on the axis is numbered above the dots as in the list, at its line or, for a range
+  // begun before the axis, at its bar's start; numbers that would touch share one label, "1,2" (TE-03).
+  const on=ev.map((e,i)=>({e,i,s:mon(e[2]),t:mon(e[3]||e[2])})).filter(o=>o.t>=a&&o.s<b),lines=on.filter(o=>o.s>=a),ranges=on.filter(o=>o.e[3]),TOP=on.length?12:0;
+  // Labels are grouped by their drawn width (at most 6.5 px a character at this size, with 3 px between), and a group that grows
+  // into the one before joins it, so no two labels touch however many share a month (TE-03, round 2). Changes are numbered in date
+  // order, but one in the list alone (before the axis) leaves a gap: so only consecutive numbers, three or more, read "4–9", and
+  // the rest stay apart, "1,3,4" (loop 2, round 2); each label is kept inside the chart (loop 2).
+  const tx=n=>n.reduce((r,v)=>{const q=r[r.length-1];q&&v===q[q.length-1]+1?q.push(v):r.push([v]);return r;},[]).map(q=>q.length>2?`${q[0]}–${q[q.length-1]}`:q.join(",")).join(","),lw=n=>tx(n).length*6.5,mid=g=>Math.min(W-P-lw(g.n)/2,Math.max(P+lw(g.n)/2,(g.x0+g.x1)/2)),touch=(g,h)=>mid(h)-lw(h.n)/2<mid(g)+lw(g.n)/2+3,nums=[];
+  for(const o of [...on].sort((p,q)=>Math.max(a,p.s)-Math.max(a,q.s)||p.i-q.i)){const x=px(Math.max(a,o.s)+.5);let h={x0:x,x1:x,n:[o.i+1]};
+    while(nums.length&&touch(nums[nums.length-1],h)){const g=nums.pop();h={x0:g.x0,x1:h.x1,n:[...g.n,...h.n]};}nums.push(h);}
+  const y0=TOP+(Math.max(...put.map(d=>d.l))+1)*G+4,spans=T.s.filter(s=>K[s[2]]),H=y0+15+(ranges.length+spans.length)*ROW;
+  const rb=(s,t,i,col,title)=>`<rect x="${f(px(s))}" y="${f(y0+15+i*ROW)}" width="${f(Math.max(2,px(t+1)-px(s)))}" height="${BAR}" fill="${col}"><title>${title}</title></rect>`;
+  const marks=lines.map(o=>{const x=f(px(o.s+.5));return `<line x1="${x}" x2="${x}" y1="${f(TOP-1)}" y2="${f(y0)}" stroke="${EVC}" stroke-width="1.5" stroke-dasharray="3 2"><title>${esc(o.e[4])}</title></line>`;}).join("")+nums.map(g=>`<text class="tl-n" x="${f(mid(g))}" y="${f(TOP-3)}" text-anchor="middle">${tx(g.n)}</text>`).join("");
+  const bars=ranges.map((o,i)=>rb(Math.max(a,o.s),Math.min(b-1,o.t),i,EVC,`${o.i+1}. ${esc(o.e[4])}`)).join("")+spans.map(([s,t,k],i)=>rb(mon(s),mon(t),ranges.length+i,C[k],K[k])).join("");
   const A=Math.floor(a/12),B=Math.floor((b-1)/12);let ticks="";
   for(let y=A+1;y<=B;y++)ticks+=`<line x1="${f(px(y*12))}" x2="${f(px(y*12))}" y1="${f(y0)}" y2="${f(y0+3)}" stroke="#8a9096"/>`;
   const label=(y,anchor,at)=>`<text x="${f(at)}" y="${f(y0+12)}" text-anchor="${anchor}">${y}</text>`;
   ticks+=label(A,"start",P)+label(B,"end",W-P);for(let y=A+1;y<B;y++)if(y%5===0&&y-A>=2&&B-y>=2)ticks+=label(y,"middle",px(y*12));
   const dots=ds.map(d=>`<circle cx="${f(d.x)}" cy="${f(y0-R-1-d.l*G)}" r="${R}" fill="${fill(d.r.sv)}" stroke="${stroke(d.r.sv)}" stroke-width="1"/>`).join("");
   const by={};for(const d of [...ds].sort((p,q)=>p.m-q.m)){const y=Math.floor(d.m/12);by[y]=(by[y]||0)+1;}
-  const said=`Bike crashes at this corner by year: ${Object.entries(by).map(([y,c])=>`${y}: ${c}`).join("; ")}.`;
+  const said=`Bike crashes at this corner by year: ${Object.entries(by).map(([y,c])=>`${y}: ${c}`).join("; ")}.${ev.length?` ${ev.length===1?"One change":ev.length+" changes"} here, listed below.`:""}`;
   const kinds=[...new Set(spans.map(s=>s[2]))],key=kinds.map(k=>`<span><i style="background:${C[k]}"></i>${K[k]}</span>`).join(" ");
-  return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month, coloured by its worst injury.${key?" Bars under the years, across the city: "+key:""}</div></div>`;}
-const riskPop=(n,e,k,la,lo)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge):""}${see(la,lo)}`;
+  return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month, coloured by its worst injury.${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
+const riskPop=(n,e,k,la,lo)=>`<b>${k?`Rank ${k.c}${GAPS?` (${k.r} in the area)`:""}: `:""}${esc(n)}</b><br>${k?esc(k.w):`Expected at a corner like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.`}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
 const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
 // Biggest first, so a small circle is never hidden under a larger neighbour.
@@ -702,7 +720,7 @@ const ur=x=>Math.max(13.5,24*Math.sqrt(Math.max(0,x)/(UMAX||1))); // never under
 // What the corner's crashes on this map have in common: the conflict that the most share (the other party and its movement, or no other party), if two or more do.
 // What a corner's crashes on this map share: worked out when the page is made (movement.shared), so that the city's page on the site says the same.
 const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} bike crashes on this map: ${k.p[2]}.`:"";
-const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}${timeline(crashesAt(at(k.lat,k.lon)),TIMELINE,sevc,edge)}${see(k.lat,k.lon)}`;};
+const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon));return `<b>${k.c}. ${esc(k.n)}</b><br>${esc(k.w)}${s?`<br>${esc(s)}`:""}${top?`<br>Also rank ${top.c} among the risky intersections.`:""}${timeline(crashesAt(at(k.lat,k.lon)),TIMELINE,sevc,edge,EV.get(at(k.lat,k.lon)))}${see(k.lat,k.lon)}`;};
 // Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
 const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}

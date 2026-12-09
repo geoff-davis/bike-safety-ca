@@ -1,0 +1,243 @@
+"""Dated changes at corners, from local knowledge, for the crash timeline (#252).
+
+A city config's ``timeline_events`` names a YAML list of events; see
+``plans/timeline-events-252.md`` and "Changes at a corner" in ``docs/guide.md``.  Each
+event is checked here, then placed at the nearest corner the page lists, and drawn on
+that corner's timeline with its source.  Nothing here judges what a change did.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import logging
+import math
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import yaml
+
+KINDS = (
+    "bike_lane",
+    "protected_bike_lane",
+    "signal",
+    "crossing",
+    "traffic_calming",
+    "road_diet",
+    "construction",
+    "other",
+)
+REQUIRED = ("corner", "at", "date", "label", "kind", "source")
+KEYS = frozenset((*REQUIRED, "until"))
+LABEL_MAX = 80
+# How far an event's point may be from the corner it is drawn at: within an intersection's
+# own width, so an event is not drawn at the next corner along.
+MATCH_M = 40.0
+
+
+class _Loader(yaml.SafeLoader):
+    """YAML as text for dates: an unquoted date or time reaches ``_when`` as written, so every
+    form is checked alike and a bad one is reported with its file and entry (TE-01)."""
+
+
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, rule) for tag, rule in rules if tag != "tag:yaml.org,2002:timestamp"]
+    for first, rules in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+
+
+def _as_text(loader: yaml.SafeLoader, node: yaml.Node) -> str:
+    return str(loader.construct_scalar(node))  # type: ignore[arg-type]
+
+
+# One tagged as a timestamp (``!!timestamp 2021-02-29``) is kept as text too (TE-01, round 2).
+_Loader.add_constructor("tag:yaml.org,2002:timestamp", _as_text)
+
+
+@dataclass(frozen=True)
+class Event:
+    corner: str
+    lat: float
+    lon: float
+    start: str  # YYYY-MM or YYYY-MM-DD
+    until: str | None
+    label: str
+    kind: str
+    source: str
+
+
+def _when(value: object, where: str, key: str) -> str:
+    """``value`` as YYYY-MM or YYYY-MM-DD.
+
+    ``load`` reads every date as text; a date object (from ``load_entries`` called with YAML
+    read another way) is taken as its day, and a date with a time of day is refused (TE-01).
+    """
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value.isoformat()
+    text = str(value) if isinstance(value, str) else ""
+    wanted = f"{where}: {key}: must be YYYY-MM or YYYY-MM-DD, not {value!r}"
+    if not re.fullmatch(r"\d{4}-\d\d(-\d\d)?", text):
+        raise ValueError(wanted)
+    try:
+        date.fromisoformat(text if len(text) == 10 else f"{text}-01")
+    except ValueError:
+        raise ValueError(f"{wanted}: no such date") from None
+    return text
+
+
+# A host name's parts: letters (any script), digits and hyphens, not at either end (TE-02,
+# loop 2); the address is then one a browser opens, not one it refuses (``exam|ple.org``).
+_LABEL = re.compile(r"(?!-)[^\W_]+(?:-+[^\W_]+)*")
+
+
+def _host(host: str) -> bool:
+    """Whether ``host`` is a host name of such parts, or an IP address."""
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    parts = host.removesuffix(".").split(".")
+    # A name whose last part is a number (or 0x hex) is read by a browser as an IPv4 address, so
+    # one that is not a whole valid address is refused, not passed as a name (``192.168.0.999``).
+    if re.fullmatch(r"\d+|0[xX][0-9a-fA-F]*", parts[-1]):
+        return False
+    return (
+        bool(host) and len(host) <= 253 and all(_LABEL.fullmatch(p) and len(p) <= 63 for p in parts)
+    )
+
+
+def _web(source: object) -> bool:
+    """Whether ``source`` is a whole http(s) address with a host, and no spaces (TE-02)."""
+    if not isinstance(source, str) or not re.fullmatch(r"\S+", source.strip()):
+        return False
+    try:
+        parts = urlsplit(source.strip())
+        parts.port  # noqa: B018 - raises for a port that is not a number from 0 to 65535
+        return parts.scheme in ("http", "https") and _host(parts.hostname or "")
+    except ValueError:  # a malformed address: an unclosed [, a bad port (TE-02, round 2)
+        return False
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def load(
+    path: str | Path,
+    latitude: tuple[float, float] = (-90.0, 90.0),
+    longitude: tuple[float, float] = (-180.0, 180.0),
+) -> tuple[Event, ...]:
+    """Read and check an events file; any mistake is an error naming the file and entry.
+
+    ``latitude`` and ``longitude`` are the city config's box, which every event lies in.
+    """
+    try:
+        raw = yaml.load(Path(path).read_text(), Loader=_Loader)  # noqa: S506 - a SafeLoader
+    except yaml.YAMLError as error:
+        raise ValueError(f"{path}: not readable as YAML: {error}") from None
+    return load_entries(raw, path, latitude, longitude)
+
+
+def load_entries(
+    raw: object,
+    path: str | Path,
+    latitude: tuple[float, float] = (-90.0, 90.0),
+    longitude: tuple[float, float] = (-180.0, 180.0),
+) -> tuple[Event, ...]:
+    """Check events as read from a file (``load``); ``path`` names the file in errors."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise ValueError(f"{path}: an events file is a list of events, one `- corner: ...` each")
+    found = []
+    for n, entry in enumerate(raw, 1):
+        where = f"{path}: event {n}"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{where}: each event is a mapping of keys, not {entry!r}")
+        unknown = sorted(str(k) for k in set(entry) - KEYS)
+        if unknown:
+            raise ValueError(
+                f"{where}: unknown key {', '.join(unknown)}; the keys are {', '.join(sorted(KEYS))}"
+            )
+        missing = [k for k in REQUIRED if entry.get(k) in (None, "")]
+        if missing:
+            raise ValueError(f"{where}: missing {', '.join(missing)}")
+        for key in ("corner", "label"):
+            if not isinstance(entry[key], str) or not entry[key].strip():
+                raise ValueError(f"{where}: {key}: must be text, not {entry[key]!r}")
+        label = " ".join(entry["label"].split())
+        if len(label) > LABEL_MAX:
+            raise ValueError(f"{where}: label: at most {LABEL_MAX} characters, not {len(label)}")
+        at = entry["at"]
+        if not (isinstance(at, list) and len(at) == 2 and all(_number(v) for v in at)):
+            raise ValueError(f"{where}: at: must be [latitude, longitude], not {at!r}")
+        lat, lon = float(at[0]), float(at[1])
+        if not (latitude[0] <= lat <= latitude[1] and longitude[0] <= lon <= longitude[1]):
+            raise ValueError(
+                f"{where}: at: {at!r} is outside the city config's box (latitude {list(latitude)}, "
+                f"longitude {list(longitude)}); it is [latitude, longitude], latitude first"
+            )
+        start = _when(entry["date"], where, "date")
+        until = None if entry.get("until") is None else _when(entry["until"], where, "until")
+        if until is not None and until < start:
+            raise ValueError(f"{where}: until: {until} is before date {start}")
+        if entry["kind"] not in KINDS:
+            raise ValueError(
+                f"{where}: kind: must be one of {', '.join(KINDS)}, not {entry['kind']!r}"
+            )
+        source = entry["source"]
+        if not _web(source):
+            raise ValueError(
+                f"{where}: source: must be a web address (http or https), not {source!r}"
+            )
+        found.append(
+            Event(
+                entry["corner"].strip(),
+                lat,
+                lon,
+                start,
+                until,
+                label,
+                entry["kind"],
+                source.strip(),
+            )
+        )
+    return tuple(found)
+
+
+def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Distance between two (lat, lon) points, flat-earth: fine within a city."""
+    north = (a[0] - b[0]) * 111_320.0
+    east = (a[1] - b[1]) * 111_320.0 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(north, east)
+
+
+def attach(events: tuple[Event, ...], corners: list[tuple[float, float]]) -> list[list[Any]]:
+    """Each event at the nearest of ``corners`` (lat, lon) within ``MATCH_M``, in date order.
+
+    Each is ``[corner lat, corner lon, start month, end month or null, label, source]``,
+    months as YYYY-MM, with the corner's own coordinates as the page has them, so the page
+    finds its corner by the key it makes from them.  An event with no corner that near is
+    logged and left out: its corner may not be listed by this ranking.
+    """
+    placed: list[list[Any]] = []
+    for event in sorted(events, key=lambda e: (e.start, e.until or "")):
+        here = (event.lat, event.lon)
+        near = min(corners, key=lambda c: _metres(c, here), default=None)
+        if near is None or _metres(near, here) > MATCH_M:
+            logging.warning(
+                "timeline event %r at %s is not within %g m of a listed corner: not drawn",
+                event.label,
+                event.corner,
+                MATCH_M,
+            )
+            continue
+        # A range stays a range even within one month (TE-04); only no ``until``, or one the
+        # same as ``date``, is a single day or month.
+        until = event.until[:7] if event.until and event.until != event.start else None
+        placed.append([near[0], near[1], event.start[:7], until, event.label, event.source])
+    return placed
