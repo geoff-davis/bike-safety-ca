@@ -1002,7 +1002,9 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
     """The city's known street redesigns (``config/streets/changes.yaml``); none without
-    the file. Months are real calendar months, each later than the one before."""
+    the file. Months are real calendar months, each later than the one before. An item
+    with ``notes`` in place of ``changes`` is context for a corner with no dated change
+    to count around: each note a sentence and its public source."""
     if path is None or not path.exists():
         return []
     found = []
@@ -1011,6 +1013,22 @@ def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
             continue
         if not item.get("streets") or not all(street_key(str(x)) for x in item["streets"]):
             raise ValueError(f"{path}: {item.get('streets')}: name at least one street")
+        if "notes" in item:
+            if "changes" in item:
+                raise ValueError(f"{path}: {item['streets']}: give changes or notes, not both")
+            notes = item["notes"]
+            if (
+                not isinstance(notes, list)
+                or not notes
+                or not all(
+                    isinstance(n, dict)
+                    and all(isinstance(n.get(k), str) and n[k].strip() for k in ("text", "source"))
+                    for n in notes
+                )
+            ):
+                raise ValueError(f"{path}: {item['streets']}: each note needs text and source")
+            found.append(item)
+            continue
         months = [str(c["month"]) for c in item["changes"]]
         try:
             for month in months:
@@ -1075,6 +1093,28 @@ def _since(
     }
 
 
+def street_notes(
+    members: Sequence[Corner], changes: Sequence[dict[str, Any]]
+) -> list[dict[str, str]]:
+    """The hand-kept notes (``notes`` items of the changes file) for the entry's corners:
+    the corner, the sentence and its source, each note once."""
+    found: list[dict[str, str]] = []
+    for member in members:
+        streets = set(member.streets)
+        for item in changes:
+            if "notes" not in item or not {street_key(s) for s in item["streets"]} <= streets:
+                continue
+            for note in item["notes"]:
+                said = {
+                    "corner": member.name,
+                    "text": str(note["text"]).strip(),
+                    "source": str(note["source"]).strip(),
+                }
+                if said not in found:  # exact repeats only
+                    found.append(said)
+    return found
+
+
 def redesigns(
     numbers: Numbers,
     key: str,
@@ -1091,7 +1131,9 @@ def redesigns(
     for member in members:
         streets = set(member.streets)
         si = int(member.row.intersection)
-        for i, item in enumerate(changes, start=1):
+        # Numbered among the dated items only, so adding notes never renumbers a figure.
+        dated = [item for item in changes if "changes" in item]
+        for i, item in enumerate(dated, start=1):
             if not {street_key(s) for s in item["streets"]} <= streets:
                 continue
             months = [str(c["month"]) for c in item["changes"]]
@@ -1224,6 +1266,9 @@ def facts(
         changed = redesigns(numbers, key, members, changes, covered)
         if changed:
             entry["recent_redesigns"] = changed
+        notes = street_notes(members, changes)
+        if notes:
+            entry["street_notes"] = notes
         if shared >= CORRIDOR and shared * 2 >= len(crashes):
             entry["shared_conflict"] = {
                 "conflict": conflict,

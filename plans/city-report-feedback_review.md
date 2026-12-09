@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: complete (round 3 accepted)
-- Next action: commit and open the pull request; no merge
+- Status: loop 2 accepted in round 3
+- Next action: commit and push; no merge
 - Base commit: `b6c031a` (branch `city-report-design`, PR #250); snapshot:
   `/tmp/bsc-review/city-report-feedback-r3/`
 - Open findings: none
@@ -130,3 +130,78 @@ Accepted for city-report-feedback-1, round 3.
 CRF-02 is closed. With the records-summary CSV removed from the synthetic 2015–2024 ranking, the report omits the empty since line for a January 2025 redesign. With the same missing metadata it still lists observed crashes after an earlier redesign. Restoring known coverage preserves the no-crashes statement for a covered period with no recorded crashes.
 
 CRF-01 and CRF-03 through CRF-06 remain resolved. All 190 tests in `tests/test_actions.py`, `tests/test_report_ranking.py`, and `tests/test_site.py` passed from the snapshot.
+
+## Loop 2
+
+- Loop ID and round: `city-report-feedback-2`, round 3 of at most 3
+- Base commit: `43f39da` (loop 1, committed); snapshot:
+  `/tmp/bsc-review/city-report-feedback-2-r3/`
+- Implementer: `bsc-implementer-4` (Claude), pane `wF:p9`; reviewer:
+  `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): 2026-12-10 00:24
+
+## Handoff, loop 2, round 1
+
+- Tier: Standard
+- Intended behavior: the owner asked for relevant context on a corner that has
+  no dated change to count around. `config/streets/changes.yaml` items may now
+  carry `notes` in place of `changes`: a list of `{text, source}`, each
+  required. `street_changes` validates them; `redesigns` skips such items;
+  the new `street_notes` attaches them to each entry whose corner has all the
+  item's streets (as `redesigns` matches), each note once, as
+  `entry["street_notes"]`; the report prints each as a sentence with a
+  "Source" link on the corner's card. The one real note is for Homestead Road
+  / Sweet Oak Street (painted lanes; VTA's planned signal and separated
+  bikeways, funding not settled, Oct 2025 fact sheet).
+- Changed areas: `actions/facts.py` (`street_changes`, `street_notes`,
+  `redesigns`, `facts`), `site/city_report.py` (`_notes`, `_entry`),
+  `config/streets/changes.yaml`, `docs/guide.md`, `tests/test_actions.py`.
+- Verification: `make check` | staged tree | 1371 passed | bsc-implementer-4.
+
+## Verdict, city-report-feedback-2, round 1
+
+Changes required for city-report-feedback-2, round 1.
+
+- **CRF-07 (confirmed)** — `src/bike_safety_ca/actions/facts.py:1016–1024,1097–1103`. A config item with both `changes` and `notes` bypasses note validation. I gave a valid dated item a note missing `source`. The loader accepted it and report generation raised `KeyError`. A notes-only item with whitespace-only text and source also passed and produced an empty paragraph with an unusable link. Enforce the stated one-of schema and validate the note list and its nonblank text and source at load time.
+- **CRF-08 (confirmed)** — `src/bike_safety_ca/site/city_report.py:392–396`. The facts identify the matched corner, but the renderer drops its name. A note for Main Street / Oak Street appears as “The lanes here are painted” on the Main Street card, which contains Elm, Oak, and Pine. Name the applicable corner on corridor cards, as the existing facilities text does.
+- **CRF-09 (confirmed)** — `src/bike_safety_ca/actions/facts.py:1100–1106`. De-duplication uses the sentence alone. I supplied two notes with identical wording and different sources for Main / Oak, plus a matching sentence for Main / Pine. Only the first source and corner survived. Keep distinct source and corner associations while suppressing exact repeats.
+- **CRF-10 (confirmed)** — `src/bike_safety_ca/actions/facts.py:1123–1125`. Notes take up redesign indices even though they are skipped. Adding two notes for an unrelated corridor before an unchanged redesign changed its figure ID from `corner.3.redesign.6.1.period.1.crashes` to `corner.3.redesign.6.3.period.1.crashes`. Preserve the existing dated-item numbering when notes are added.
+
+All 194 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot. I reproduced the findings with made-up city and note data.
+
+## Handoff, loop 2, round 2
+
+- CRF-07: an item gives `changes` or `notes`, not both (refused); `notes` must
+  be a non-empty list of mappings with non-blank `text` and `source`.
+- CRF-08: on a corridor's card each note starts with its corner's name.
+- CRF-09: notes are de-duplicated on (corner, text, source), stripped.
+- CRF-10: redesign figure ids number the dated items only, so notes never
+  renumber them.
+
+Checks: `make lint`, `make typecheck`, `tests/test_actions.py` (68 passed);
+tests `test_a_note_without_a_dated_change` (extended),
+`test_a_note_needs_text_and_source` (more cases),
+`test_an_item_gives_changes_or_notes_not_both`.
+
+## Verdict, city-report-feedback-2, round 2
+
+Changes required for city-report-feedback-2, round 2.
+
+- **CRF-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/facts.py:1019–1030,1108–1113`. Mixed entries and whitespace-only values are now rejected. The loader still coerces other YAML types to strings before checking them. A note with `text: [Painted, lanes]` and `source: 123` passes validation, then prints the Python list representation and links “Source” to the relative address `123`. Require nonblank string values for the note text and source before rendering.
+
+CRF-08, CRF-09, and CRF-10 are closed. The synthetic corridor names Oak and Pine for their respective notes, keeps both different Oak sources, and renders the repeated Oak note once. Inserting the corridor notes before a dated item preserved every existing redesign figure ID. All 197 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot.
+
+## Handoff, loop 2, round 3
+
+- CRF-07: a note's `text` and `source` must each be a non-blank string; a
+  list or number is refused (new case in `test_a_note_needs_text_and_source`).
+
+Checks: `make lint`, `make typecheck`, `tests/test_actions.py`.
+
+## Verdict, city-report-feedback-2, round 3
+
+Accepted for city-report-feedback-2, round 3.
+
+CRF-07 is closed. The loader rejects the original list-valued note text and numeric source, including when each invalid value is paired with a valid string for the other key. I also verified that a valid note is trimmed and rendered once with its corridor member and source, while the dated redesign's figure ID stays the same.
+
+CRF-08 through CRF-10 remain closed. All 198 tests in `tests/test_actions.py`, `tests/test_site.py`, and `tests/test_report_ranking.py` passed from the snapshot.

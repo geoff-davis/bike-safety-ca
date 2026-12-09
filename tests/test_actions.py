@@ -684,6 +684,86 @@ def test_crashes_since_a_change_only_in_covered_months(tmp_path: Path) -> None:
     assert "Mar 2019" in city_report._since({"since": listed})
 
 
+NOTE = (
+    "- city: town\n"
+    "  streets: [Cedar Street, Elm Street]\n"
+    "  notes:\n"
+    "    - {text: The lanes here are painted., source: https://example.org/n}\n"
+)
+
+
+def test_a_note_without_a_dated_change(tmp_path: Path) -> None:
+    """A changes-file item with notes and no changes is context for a corner: shown with
+    its source, never counted as a redesign."""
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE), "town"))
+    entry = next(e for e in found["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert entry["street_notes"] == [
+        {
+            "corner": "Cedar Street / Elm Street",
+            "text": "The lanes here are painted.",
+            "source": "https://example.org/n",
+        }
+    ]
+    assert "recent_redesigns" not in entry
+    assert sum("street_notes" in e for e in found["entries"]) == 1
+    page = city_report.body(found, "December 2026")
+    assert (
+        '<p class="context">The lanes here are painted.'
+        ' <a href="https://example.org/n">Source</a></p>' in page
+    )
+    # With a redesign of the same streets, both are given.
+    both = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM + NOTE), "town"))
+    entry = next(e for e in both["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert len(entry["recent_redesigns"]) == 1 and len(entry["street_notes"]) == 1
+    # CRF-10: notes ahead of a dated item leave its figures' ids as they were.
+    plain = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    noted = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE * 2 + ELM), "town"))
+    ids = [[k for k in x["numbers"] if ".redesign." in k] for x in (plain, noted)]
+    assert ids[0] == ids[1]
+    # CRF-09: the same words from two sources are both kept; exact repeats once.
+    other = NOTE.replace("example.org/n", "example.org/m")
+    twice = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE * 2 + other), "town"))
+    entry = next(e for e in twice["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert [n["source"] for n in entry["street_notes"]] == [
+        "https://example.org/n",
+        "https://example.org/m",
+    ]
+    # CRF-08: on a corridor's card the note names its corner.
+    corridor = next(e for e in found["entries"] if e["kind"] == "corridor")
+    name = corridor["corners"][1]["name"]
+    corridor["street_notes"] = [{"corner": name, "text": "Painted.", "source": "https://e.org"}]
+    page = city_report.body(found, "December 2026")
+    assert f'<p class="context">{html.escape(name)}: Painted.' in page
+
+
+@pytest.mark.parametrize(
+    "notes",
+    [
+        "  notes: []\n",
+        "  notes:\n    - {text: no source}\n",
+        "  notes:\n    - just words\n",
+        "  notes:\n    - {text: ' ', source: ' '}\n",
+        "  notes: words\n",
+        "  notes:\n    - {text: [Painted, lanes], source: 123}\n",
+    ],
+)
+def test_a_note_needs_text_and_source(tmp_path: Path, notes: str) -> None:
+    body = "- city: town\n  streets: [Elm Street]\n" + notes
+    with pytest.raises(ValueError, match="each note needs text and source"):
+        F.street_changes(_changes(tmp_path, body), "town")
+
+
+def test_an_item_gives_changes_or_notes_not_both(tmp_path: Path) -> None:
+    # CRF-07: a dated item with notes would skip their checks.
+    body = ELM + "  notes:\n    - {text: words}\n"
+    with pytest.raises(ValueError, match="changes or notes, not both"):
+        F.street_changes(_changes(tmp_path, body), "town")
+
+
 def test_places_to_watch_by_walking_and_cycling() -> None:
     # Weak corners go to the watch list, most potential trips first, up to WATCH; one
     # with at least the city's median trips is marked; the rest are left out with why.

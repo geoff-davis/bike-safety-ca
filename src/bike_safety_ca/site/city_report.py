@@ -389,6 +389,17 @@ def _existing(facts: Facts, entry: Mapping[str, Any]) -> str:
     )
 
 
+def _notes(entry: Mapping[str, Any]) -> str:
+    """Hand-kept context for a corner from public sources, each with its source; a
+    corridor's names the corner it is about."""
+    corridor = entry.get("kind") == "corridor"
+    return "".join(
+        f'<p class="context">{e(n["corner"]) + ": " if corridor else ""}{e(n["text"])}'
+        f' <a href="{e(n["source"])}">Source</a></p>'
+        for n in entry.get("street_notes", [])
+    )
+
+
 def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) -> str:
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
@@ -411,7 +422,7 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
         f"{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
-        f"{_existing(facts, entry)}{redesigns}</div></li>"
+        f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
 

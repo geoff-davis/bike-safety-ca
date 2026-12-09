@@ -1080,7 +1080,11 @@ hand-kept list of street redesigns with their public sources, also gets its
 crashes counted before, between and after the changes (`recent_redesigns`, a
 list with a record for each such corner), with a caution that a few crashes
 cannot show a change in the rate. Each crash from the first change on is listed
-on its own (`since`): its month, severity and kind, nothing more. The rules for choosing and ordering corners
+on its own (`since`): its month, severity and kind, nothing more.
+An item of that file with `notes` in place of `changes` is context for a corner
+with no dated change to count around (painted lanes only, say, or a project
+planned but not funded): each note is a sentence with its public source, shown
+on the corner's card (`street_notes`), and nothing is counted. The rules for choosing and ordering corners
 are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
 the city only. The file holds counts for single corners, like the crash map:
 read it before passing it on.
