@@ -1057,6 +1057,35 @@ as its panels one under the other, and a chart of one panel or a table too
 wide for the screen scrolls sideways in its own box. The stored page is not
 changed, so a report need not be made again for any of this.
 
+## City action reports: the facts file
+
+A city's action report (in progress; plans/city-reports.md) is written from one
+file of facts, so its text can only repeat figures the data gives:
+
+```bash
+uv run python -m bike_safety_ca.actions los-altos mountain-view \
+    --root ../bike-safety-ca --out output/reports
+```
+
+It reads what the site build reads for each city in `site/cities.yaml`: the
+stand-out corners from the ranking, the crashes at each from the city's crash
+map, and the city's walkbike-routes studies (each destination's routes under
+its mode's first route model, from the run folder beside each export's
+`site/`). It writes `output/reports/<city>/facts.json`: the corners in order,
+their crash counts, the schools whose routes pass within 30 m, the study's
+priority places there, what the corners' crashes share, the next steps from a
+fixed menu, and every figure under an id such as `corner.3.injury_crashes`
+with its words. The rules for choosing and ordering corners are in the module's
+docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
+the city only. The file holds counts for single corners, like the crash map:
+read it before passing it on.
+
+`python -m bike_safety_ca.actions.plan_check FACTS PLAN --ranking CSV` is an
+internal check, not published: it tags each listed corner as in, near or not in
+the city's own plan, from a hand-made table of the plan's projects kept outside
+the repository, and lists the plan's top-tier projects that no listed corner
+is near.
+
 ## Crash records
 
 This repository holds no crash, party or victim record tables, and its tests

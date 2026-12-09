@@ -1,0 +1,363 @@
+"""City action report facts and the plan check, on made-up data (no real records)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import geopandas as gpd
+import pandas as pd
+import pytest
+from shapely.geometry import LineString
+
+from bike_safety_ca.actions import facts as F
+from bike_safety_ca.actions import plan_check as P
+from bike_safety_ca.report import ranking
+from bike_safety_ca.site import build
+
+# Made-up corners in a made-up town: (intersection, streets, street keys, observed,
+# background, chance, lat, lon).
+CORNERS = [
+    (1, "Elm Street / Main Street", "ELM STREET; MAIN STREET", 6, 1.0, 0.99, 37.0000, -122.0000),
+    (2, "Main Street / Oak Street", "MAIN STREET; OAK STREET", 4, 0.5, 0.97, 37.0000, -122.0020),
+    (3, "Main Street / Pine Street", "MAIN STREET; PINE STREET", 3, 0.4, 0.95, 37.0000, -122.0040),
+    (4, "Ash Street / Birch Street", "ASH STREET; BIRCH STREET", 2, 0.1, 0.99, 37.0100, -122.0100),
+    (5, "Cedar Street / Fir Street", "CEDAR STREET; FIR STREET", 2, 0.1, 0.98, 37.0200, -122.0200),
+    (6, "Cedar Street / Elm Street", "CEDAR STREET; ELM STREET", 3, 0.3, 0.96, 37.0300, -122.0300),
+    # Not a stand-out corner: too likely to be chance.
+    (7, "Pine Street / Oak Street", "OAK STREET; PINE STREET", 3, 2.5, 0.40, 37.0400, -122.0400),
+]
+
+
+def _ranking(folder: Path) -> Path:
+    rows = [
+        {
+            "rank": n,
+            "intersection": si,
+            "streets": streets,
+            "street_keys": keys,
+            "major": "Arterial",
+            "minor": "Local",
+            "in_city": True,
+            "on_city_line": False,
+            "shared_with": "",
+            "score": seen,
+            "expected_bike_crashes": typical + 0.5,
+            "background_bike_crashes": typical,
+            "chance_above_background": chance,
+            "observed_bike_crashes": seen,
+            "car_crashes": 10,
+            "first_year": 2015,
+            "last_year": 2024,
+            "latitude": lat,
+            "longitude": lon,
+        }
+        for n, (si, streets, keys, seen, typical, chance, lat, lon) in enumerate(CORNERS, start=1)
+    ]
+    path = folder / "ranking" / "intersection_ranking.csv"
+    path.parent.mkdir(parents=True)
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def _crash(si: int | None, year: int, **kw: Any) -> dict[str, Any]:
+    base = {"si": si, "y": year, "sv": "3", "coll": "broadside", "h": 8, "lt": "A", "pk": ""}
+    return {**base, **kw}
+
+
+def _crashes() -> list[dict[str, Any]]:
+    out = []
+    for si, _, _, seen, *_ in CORNERS:
+        for i in range(seen):
+            out.append(_crash(si, 2016 + i, child=si == 3))
+    out[0]["sv"] = "2"  # a serious-injury crash at corner 1
+    # Corner 5's second crash was fatal: kept despite resting on two crashes.
+    out[[n for n, c in enumerate(out) if c["si"] == 5][1]]["sv"] = "1"
+    out.append(_crash(1, 2012))  # before the ranking's years: not counted
+    out.append(_crash(None, 2020))  # mid-block
+    return out
+
+
+def _sites(swap: bool = False) -> list[dict[str, Any]]:
+    """The crash map's intersections, at the ranked corners; ``swap`` gives corners 1 and
+    6 each other's number, as a map from another build might."""
+    found = [{"i": si, "lat": lat, "lon": lon} for si, *_, lat, lon in CORNERS]
+    if swap:
+        found[0]["i"], found[5]["i"] = found[5]["i"], found[0]["i"]
+    return found
+
+
+def _page(
+    page: Path, crashes: list[dict[str, Any]], sites: list[dict[str, Any]] | None = None
+) -> None:
+    page.write_text(
+        "<script>const DATA="
+        + json.dumps(crashes)
+        + ";const SITES="
+        + json.dumps(_sites() if sites is None else sites)
+        + ";</script>"
+    )
+
+
+def _city(tmp: Path, routes: tuple[Path, ...] = ()) -> build.City:
+    folder = tmp / "out" / "town"
+    _ranking(folder)
+    page = folder / "crash_movement_map.html"
+    _page(page, _crashes())
+    (folder / "summary").mkdir()
+    (folder / "summary" / "area_records.csv").write_text("first,last\n2015-01,2024-11\n")
+    return build.City("town", "Exampleton", "example", folder, "town", "town", routes)
+
+
+def _study(tmp: Path, crs: str = "EPSG:26910", station: float = 0.0, north_m: float = 0.0) -> Path:
+    """A made-up walkbike-routes run with one school, its routes along Main Street, in
+    ``crs``. With ``station``, a station of the same name, not a school, has that many
+    cycling trips along the same street. ``north_m`` moves the routes that far north
+    of the corners, on the ground."""
+    run = tmp / "routes" / "town_schools"
+    site = run / "site"
+    site.mkdir(parents=True)
+    (run / "manifest.json").write_text(
+        json.dumps({"settings": {"presets": {"walk": ["child"], "bike": ["kid", "adult"]}}})
+    )
+    (site / "site.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "study": "Town schools",
+                "synthetic": False,
+                "destinations": [
+                    {"id": "elm", "name": "Elm School", "kind": "school"},
+                    *([{"id": "stn", "name": "Elm School", "kind": "station"}] if station else []),
+                ],
+                "priority": [
+                    {
+                        "mode": "bike",
+                        "tag": "C1",
+                        "where": "Main Street and Oak Street",
+                        "why": "busy crossing (+3)",
+                        "people": 40,
+                        "at": [37.0001, -122.0020],
+                    }
+                ],
+                "credits": ["Streets: made up"],
+            }
+        )
+    )
+    lat = 37.0 + north_m / 111_000  # about 111 km to a degree of latitude here
+    line = gpd.GeoSeries([LineString([(-122.0045, lat), (-122.0015, lat)])], crs="EPSG:4326")
+    # A busy route about 900 m off, which a buffer in degrees would reach.
+    far = gpd.GeoSeries([LineString([(-122.01, 37.008), (-122.0, 37.008)])], crs="EPSG:4326")
+    flows = [("elm", "walk", "child", 12.0), ("elm", "bike", "kid", 30.0)]
+    if station:
+        flows.append(("stn", "bike", "kid", station))
+    for dest, mode, preset, people in flows:
+        target = run / dest / f"{mode}-{preset}" / "flows.parquet"
+        target.parent.mkdir(parents=True)
+        gpd.GeoDataFrame(
+            {"physical_edge_id": ["a", "b", "c"], "potential_flow": [people, 0.0, 999.0]},
+            geometry=[line.to_crs(crs).iloc[0]] * 2 + [far.to_crs(crs).iloc[0]],
+            crs=crs,
+        ).to_parquet(target)
+    # The second bike model must not be read.
+    (run / "elm" / "bike-adult").mkdir()
+    return site
+
+
+def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
+    found = F.facts(_city(tmp_path))
+    names = [e["name"] for e in found["entries"]]
+    # Corner 4 rests on two crashes, neither severe; corner 7 does not stand out.
+    assert "Ash Street / Birch Street" not in names
+    assert "Pine Street / Oak Street" not in names
+    assert found["left_out"] == [
+        {"name": "Ash Street / Birch Street", "why": "rests on 2 crashes, none severe"}
+    ]
+    # Three listed corners on Main Street make one corridor entry, at its best corner's place.
+    assert found["entries"][0]["kind"] == "corridor"
+    assert found["entries"][0]["name"] == "Main Street"
+    assert [c["name"] for c in found["entries"][0]["corners"]] == [
+        "Elm Street / Main Street",
+        "Main Street / Oak Street",
+        "Main Street / Pine Street",
+    ]
+    # Corner 5: 2 crashes, 1.9 extra, plus 2 for its fatal crash, above corner 6's 2.7.
+    assert names[1:] == ["Cedar Street / Fir Street", "Cedar Street / Elm Street"]
+
+
+def test_figures_have_ids_and_words(tmp_path: Path) -> None:
+    found = F.facts(_city(tmp_path))
+    held = found["numbers"]
+    corridor = found["entries"][0]["figures"]
+    assert held[corridor["bike_crashes"]]["value"] == 13  # the 2012 crash is not counted
+    assert held[corridor["severe_crashes"]]["value"] == 1
+    assert held[corridor["child_crashes"]]["value"] == 3
+    assert held["corridor.1.typical_crashes"]["text"] == "about 1.9"
+    assert held["corner.2.fatal_crashes"]["value"] == 1
+    assert found["records_through"] == "November 2024"
+    assert found["years"] == "2015–2024"
+    # Every id an entry, pattern or step points at is a held figure.
+    for entry in found["entries"]:
+        assert set(entry["figures"].values()) <= set(held)
+    for pattern in found["patterns"]:
+        assert {pattern["corners"], pattern["crashes"], pattern["share"]} <= set(held)
+
+
+def test_numbers_refuse_a_repeated_id() -> None:
+    numbers = F.Numbers()
+    numbers.add("corner.1.bike_crashes", 3)
+    with pytest.raises(ValueError, match="two figures"):
+        numbers.add("corner.1.bike_crashes", 4)
+
+
+def test_patterns_need_enough_corners(tmp_path: Path) -> None:
+    found = F.facts(_city(tmp_path))
+    labels = {p["label"] for p in found["patterns"]}
+    # Every crash is a morning broadside: at all five listed corners.
+    assert {"broadside crash", "6 to 9 am"} <= labels
+    # Child cyclists only at one corner, the fatal crash at one: not patterns.
+    assert "child cyclist" not in labels
+    # The severe crashes are at two corners of five: below three.
+    assert "fatal or serious injury" not in labels
+
+
+def test_routes_joined_and_steps(tmp_path: Path) -> None:
+    city = _city(tmp_path, (_study(tmp_path),))
+    found = F.facts(city)
+    corridor = found["entries"][0]
+    routes = corridor["routes"]
+    assert routes["schools"] == ["Elm School"]
+    assert found["numbers"][routes["school_bike_trips"]]["value"] == 30
+    assert found["numbers"][routes["school_walk_trips"]]["value"] == 12
+    assert [p["tag"] for p in routes["priority_places"]] == ["C1"]
+    steps = {s["step"]: s["for"] for s in found["next_steps"]}
+    assert steps["corridor_study"] == ["corridor.1"]
+    assert steps["safety_study"] == ["corner.2", "corner.3"]
+    assert steps["severe_crash_review"] == ["corridor.1", "corner.2"]
+    assert steps["plan_check"] == ["city"]
+    assert "srts_funding" not in steps  # the only school-route corners are in the corridor
+    assert "Streets: made up" in found["credits"]
+
+
+def test_map_and_ranking_must_agree(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    page = city.folder / "crash_movement_map.html"
+    _page(page, _crashes()[1:])
+    with pytest.raises(ValueError, match="remake one"):
+        F.facts(city)
+
+
+def test_map_sites_must_be_at_the_corners(tmp_path: Path) -> None:
+    # Two intersection numbers swapped between builds: the counts could still agree
+    # (CRF-01), so the places are checked too.
+    city = _city(tmp_path)
+    _page(city.folder / "crash_movement_map.html", _crashes(), _sites(swap=True))
+    with pytest.raises(ValueError, match="not at the ranked corner"):
+        F.facts(city)
+
+
+def test_wrong_side_coded_or_suggested() -> None:
+    coded = {p for _, p in F.traits(_crash(1, 2020, wc=True)) if "against" in p}
+    suggested = {p for _, p in F.traits(_crash(1, 2020, ws="against")) if "against" in p}
+    fitted = {p for _, p in F.traits(_crash(1, 2020, fit="against")) if "against" in p}
+    unclear = {p for _, p in F.traits(_crash(1, 2020, wu=True, ws="x")) if "against" in p}
+    assert coded == {"cyclist riding against traffic (in the police report)"}
+    assert suggested == fitted
+    assert next(iter(suggested)).startswith("cyclist possibly riding against traffic")
+    assert unclear == set()
+
+
+def test_patterns_count_corners_not_names(tmp_path: Path) -> None:
+    # Three corners of one name in a corridor are three corners (CRF-03).
+    city = _city(tmp_path)
+    found, _ = F.candidates(city)
+    for corner in found[:3]:
+        corner.row = corner.row.copy()
+        corner.row["streets"] = "Main Street"
+    numbers = F.Numbers()
+    held = F.patterns(numbers, [("corridor.1", found[:3])])
+    broadside = next(p for p in held if p["label"] == "broadside crash")
+    assert numbers.held[broadside["corners"]]["value"] == 3
+    assert broadside["at"] == ["corridor.1"]
+
+
+def test_most_is_checked(tmp_path: Path) -> None:
+    for most in (0, -1, F.MOST + 1):
+        with pytest.raises(ValueError, match="1 to"):
+            F.facts(_city(tmp_path / str(most)), most)
+    with pytest.raises(SystemExit):
+        F.main(["town", "--most", "11"])
+
+
+def test_hour_bands() -> None:
+    assert F.hour_band(7) == "6 to 9 am"
+    assert F.hour_band(23) == "7 pm to 6 am"
+    assert F.hour_band(2) == "7 pm to 6 am"
+    assert F.hour_band(None) == ""
+
+
+def test_write(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    target = F.write(city, tmp_path / "reports")
+    assert target == tmp_path / "reports" / "town" / "facts.json"
+    assert json.loads(target.read_text())["format"] == F.FORMAT
+
+
+def test_plan_check(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    found = F.facts(city)
+    plan = tmp_path / "plan.csv"
+    pd.DataFrame(
+        [
+            # A segment along Main Street from Elm to Pine: the corridor's corners are on it.
+            ["P1", "High", "segment", "Main St", "Elm St", "Pine St", "bike lanes"],
+            # A spot 0.01 degrees from Cedar / Fir: well over 150 m.
+            ["P2", "High", "spot", "Ash St", "Birch St", "", "crossing"],
+            ["P3", "Low", "spot", "Pine Street", "Oak Street", "", "crossing"],
+            ["P4", "High", "spot", "Nowhere Road", "Elm Street", "", "unknown"],
+        ],
+        columns=list(P.COLUMNS),
+    ).to_csv(plan, index=False)
+    table = pd.read_csv(path)
+    projects = P.read_plan(plan, P.intersections(table))
+    standouts = ranking.unusual(path)
+    assert standouts is not None
+    result = P.check(found, projects, standouts)
+    tags = {c["name"]: c["tag"] for c in result["corners"]}
+    assert tags["Main Street / Oak Street"] == "in plan"
+    assert tags["Cedar Street / Fir Street"] == "not in plan"
+    unflagged = {p["plan_id"]: p for p in result["top_tier_not_flagged"]}
+    assert set(unflagged) == {"P2"}  # P3 is not top tier, P4 could not be placed
+    # P2's spot is the stand-out corner left out for resting on two crashes.
+    assert [s["name"] for s in unflagged["P2"]["standout_corners_near"]] == [
+        "Ash Street / Birch Street"
+    ]
+    assert [p["plan_id"] for p in result["not_placed"]] == ["P4"]
+    assert "not for publishing" in P.summary(result)
+
+
+# Degrees, US feet, and Web Mercator's metres (a third longer than ground metres here).
+@pytest.mark.parametrize("crs", ["EPSG:4326", "EPSG:2227", "EPSG:3857", "EPSG:26910"])
+def test_routes_measured_in_ground_metres(tmp_path: Path, crs: str) -> None:
+    # CRF-05: a school's routes 27 m from the corners on the ground are at them, in any
+    # of these systems, and a busy route about 900 m off is not.
+    found = F.facts(_city(tmp_path, (_study(tmp_path, crs=crs, north_m=27.0),)))
+    routes = found["entries"][0]["routes"]
+    assert routes["schools"] == ["Elm School"]
+    assert found["numbers"][routes["school_bike_trips"]]["value"] == 30
+    assert "school_walk_trips" not in found["entries"][1]["routes"]
+
+
+def test_routes_beyond_30_m_are_not_at_the_corner(tmp_path: Path) -> None:
+    found = F.facts(_city(tmp_path, (_study(tmp_path, crs="EPSG:3857", north_m=34.0),)))
+    assert found["entries"][0]["routes"]["schools"] == []
+
+
+def test_destinations_kept_apart_by_id(tmp_path: Path) -> None:
+    # A station named like the school is not the school (CRF-04).
+    found = F.facts(_city(tmp_path, (_study(tmp_path, station=200.0),)))
+    routes = found["entries"][0]["routes"]
+    assert routes["schools"] == ["Elm School"]
+    assert found["numbers"][routes["school_bike_trips"]]["value"] == 30
