@@ -261,7 +261,13 @@ region-wide fall such as 2020 is not flagged, and a change in one agency is
 never flagged against another. They excuse only part of a large move: the
 agency's ratio is divided by the others' ratio, and that divisor is held
 between 0.6 and 1.67. So a shared dip to about half is not flagged, and
-agencies that collapse together still are. An agency needs a typical
+agencies that collapse together still are. Bike crashes are too few at
+the other agencies to show a shared fall, so for them the other agencies'
+injury crashes can also excuse a year's fall as shared (they never add a
+mark). The unfinished last year is marked only for a full `fall`, as its
+latest months are thin while late reports arrive, and a rise in the years
+before a collapse is judged again against the level before it, which can
+only weaken or clear it. An agency needs a typical
 year of at least 20 injury crashes (8 bike crashes) to be judged, and a
 count that chance alone would rarely give. It also shows the share of each
 agency's crashes found only in CCRS.
