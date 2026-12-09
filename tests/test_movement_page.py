@@ -320,7 +320,7 @@ def test_wrong_side_cited_with_the_cyclist_not_at_fault_leaves_the_cyclist_with_
     found = _run(rows, DRAWN)
     assert found["sides"] == [[1]] and found["side"] == ["unclear"]
     assert found["n"] == {"coded": 0, "inf": 0, "either": 0, "unclear": 1}
-    assert "Wrong side cited, party unclear:" in found["popup"][0]
+    assert "Wrong side: cited, but not against the cyclist." in found["popup"][0]
     assert "wrong-side or sidewalk riding" not in found["popup"][0]
     # The same movements with another cause are suggested by the movements, drawn dotted.
     (other,) = _records([(UNSAFE_SPEED, [cyclist, DRIVER_TURNING])])
@@ -372,8 +372,13 @@ def test_three_cited_crashes_on_a_street_are_three_unclear_and_no_riding() -> No
     rows = _records([(WRONG_SIDE, [CYCLIST_NORTH, DRIVER_TURNING])] * 3)
     found = _run(rows, DRAWN)
     assert found["sides"] == [[1]] * 3
-    assert "Wrong-side riding Cited, party unclear 3 Oak Avenue 0 0 0 3" in found["panel"]
-    assert "3 3 Wrong side cited, party unclear." in found["panel"]  # in view, all matching
+    # The main table has no wrong-side columns: they are in the section under it (#99).
+    assert "Fatal or serious 3 Oak Avenue 0 0" in found["panel"]
+    assert (
+        "Wrong side, by street Street Report says Directions suggest Cited, not the cyclist"
+        " Oak Avenue 0 0 3"
+    ) in found["panel"]
+    assert "3 3 Wrong side cited, but not against the cyclist." in found["panel"]  # in view, all
     assert found["n"] == {"coded": 0, "inf": 0, "either": 0, "unclear": 3}
 
 
@@ -564,7 +569,7 @@ def test_what_a_streets_crashes_have_in_common_has_a_row_of_its_own() -> None:
     page = _run(
         [_crash() for _ in range(3)], "console.log(JSON.stringify(T_.ids.panel.innerHTML));"
     )
-    assert f'<tr class="sub"><td></td><td colspan="5">{HOOK} (3; 3 sideswipe)' in page
+    assert f'<tr class="sub"><td></td><td colspan="3">{HOOK} (3; 3 sideswipe)' in page
     assert "<th>In common</th>" not in page
 
 
@@ -1724,11 +1729,12 @@ def test_a_phone_s_controls_are_big_enough_to_tap() -> None:
     assert "input[type=checkbox],.leaflet-control-layers-selector{width:22px;height:22px;" in PHONE
     assert ".def{width:44px;height:44px;" in PHONE
     assert ".leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;" in PHONE
-    # The key's "Key" line, a pop-up's cross and its "See this corner's crashes" keep their
-    # size, with 44 pixels to tap: a taller pop-up would not fit a phone's map.
+    # The key's "Key" line, a pop-up's cross, its "See this corner's crashes" and its "Zoom in
+    # to its collision diagrams" keep their size, with 44 pixels to tap: a taller pop-up would
+    # not fit a phone's map.
     assert (
-        '.leaflet-popup-content a[data-see]::after{content:"";position:absolute;inset:-14px 0}'
-        in PHONE
+        '.leaflet-popup-content a:is([data-see],[data-zoom])::after{content:"";position:absolute;'
+        "inset:-14px 0}" in PHONE
     )
     assert '.legend summary::after{content:"";position:absolute;inset:-13px -8px}' in PHONE
     assert 'a.leaflet-popup-close-button::after{content:"";position:absolute;inset:-10px}' in PHONE
@@ -4415,3 +4421,90 @@ def test_the_stand_out_corners_are_named_as_geoff_chose() -> None:
     assert '<span class="lg">Stand-out corners</span><span class="sh">Stand-out</span>' in TEMPLATE
     assert 'unusual:"More crashes than similar corners, "' in TEMPLATE
     assert "/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" in TEMPLATE
+
+
+@pytest.mark.parametrize(
+    ("parties", "at_fault"),
+    [
+        ([CYCLIST_NORTH, ("1", "Y", "N", "D", "A")], "2. car or truck"),
+        ([("4", "Y", "N", "B", "L"), ("1", "N", "S", "D", "A")], "1. bicycle"),
+    ],
+)
+def test_a_crash_s_pop_up_leads_with_what_happened_then_what_the_police_recorded(
+    parties: list[tuple[str, ...]], at_fault: str
+) -> None:
+    # When, where, the worst injury and every party's movement come first; then fault and cause,
+    # labelled as the officer's, whichever party is at fault; and the drawing is said to be a
+    # sketch (#99).
+    found = _run(_records([(UNSAFE_SPEED, parties)]), DRAWN)
+    text = found["popup"][0]
+    assert text.count("At fault") == 1, text
+    order = [
+        "Worst injury",
+        "1. bicycle",
+        "2. car or truck",
+        "At fault in the officer's view",
+        f": {at_fault}.",
+        "Collision type:",
+        "Cause recorded by police",
+        "The collision diagram is a sketch from the reported directions and movements",
+    ]
+    places = [text.find(words) for words in order]
+    assert -1 not in places and places == sorted(places), text
+    assert "cause coded" not in text
+
+
+def test_a_pop_up_names_a_crash_s_wrong_side_category_as_the_filter_does() -> None:
+    # Made-up crashes, one or more in each category, and one in none (see the test above
+    # that the page and Python agree on the category).
+    rows = _records(
+        [
+            (WRONG_SIDE, [CYCLIST_NORTH, DRIVER_TURNING]),
+            (WRONG_SIDE, [("4", "Y", "N", "B", "L"), DRIVER_TURNING]),
+            (UNSAFE_SPEED, [("4", "N", "N", "Q", "L"), DRIVER_TURNING]),
+            (UNSAFE_SPEED, [CYCLIST_NORTH, DRIVER_TURNING]),
+            (UNSAFE_SPEED, [CYCLIST_NORTH, ("1", "Y", "S", "B", "A")]),
+            (UNSAFE_SPEED, [CYCLIST_NORTH, ("1", "Y", "N", "D", "A")]),
+        ]
+    )
+    found = _run(rows, DRAWN)
+    page = movement.page([_crash()], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05), [])
+    filter_says = {
+        "coded": "the report says the cyclist",
+        "suggested": "the directions suggest the cyclist",
+        "unclear": "cited, but not against the cyclist",
+    }
+    for value, words in [("coded", filter_says["coded"]), ("inf", filter_says["suggested"])]:
+        assert f'<option value="{value}">{words}</option>' in page
+    assert f'<option value="unclear">{filter_says["unclear"]}</option>' in page
+    for side, text in zip(found["side"], found["popup"], strict=True):
+        named = [k for k, words in filter_says.items() if f"Wrong side: {words}." in text]
+        assert named == ([side] if side else []), text
+    # A movement pattern says which; paths that meet only against traffic say that.
+    assert "the movements point to it:" in found["popup"][3]
+    assert "meet only with the cyclist on the wrong side" in found["popup"][4]
+    # The streets table splits them the same way: 2 coded, 2 suggested, 1 cited.
+    assert "Cited, not the cyclist Oak Avenue 2 2 1" in found["panel"]
+
+
+def test_an_intersection_s_pop_up_zooms_straight_to_its_collision_diagrams() -> None:
+    rows = [_crash(), _crash()]
+    found = _run(
+        rows,
+        "T_.view(14);const s={n:'Elm Street and Oak Avenue',lat:34.05,lon:-118.05},far=sitePopup(s,DATA);"
+        "T_.view(17);"
+        "const near=sitePopup(s,DATA);T_.view(14);"
+        "T_.doc.click.forEach(f=>f({preventDefault(){},target:{closest:q=>q==='a[data-zoom]'?"
+        "{dataset:{zoom:s.lat+','+s.lon}}:null}}));"
+        "console.log(JSON.stringify({far,near,zoom:map.getZoom(),at:[s.lat,s.lon]}));",
+    )
+    assert f'data-zoom="{found["at"][0]},{found["at"][1]}"' in found["far"]
+    assert "Zoom in to its collision diagrams" in found["far"]
+    assert "data-zoom" not in found["near"]  # already at the diagrams
+    assert found["zoom"] == 17
+    # The open desktop key reaches 250px into the map and is drawn over pop-ups: the link ends
+    # at the right of a pop-up at least 300px wide, so some of it is always clear of the key.
+    assert '<div class="meta zoom">' in found["far"]
+    assert ".pop .zoom{text-align:right}" in TEMPLATE
+    assert ".leaflet-popup-content:has(a[data-zoom]){min-width:min(300px," in TEMPLATE
+    assert ".legend .kb{max-width:220px}" in TEMPLATE  # the key's width that the 300px allows for
