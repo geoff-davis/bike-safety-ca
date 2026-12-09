@@ -113,7 +113,45 @@ def _city(tmp: Path, routes: tuple[Path, ...] = ()) -> build.City:
     return build.City("town", "Exampleton", "example", folder, "town", "town", routes)
 
 
-def _study(tmp: Path, crs: str = "EPSG:26910", station: float = 0.0, north_m: float = 0.0) -> Path:
+def _screen(label: str, key: str, rank: int, helped: float, **at: Any) -> dict[str, Any]:
+    return {
+        "label": label,
+        "treatment": key.replace("_", " "),
+        "key": key,
+        "rank": rank,
+        "helped": helped,
+        "lines": at.get("lines", []),
+        "points": at.get("points", []),
+    }
+
+
+# A made-up route map page's data: the barrier screen of each run.
+SCREENS = {
+    "bike-kid": [
+        _screen(
+            "Main Street (2 sections)",
+            "bike_lane",
+            1,
+            50.4,
+            lines=[[[37.0, -122.0045], [37.0, -122.0015]]],
+        ),
+        _screen("Main Street and Oak Street", "signal", 1, 20.2, points=[[37.0001, -122.0020]]),
+        _screen("Ash Street", "bike_lane", 2, 9.0, lines=[[[37.02, -122.03], [37.021, -122.03]]]),
+    ],
+    "bike-adult": [_screen("Never Street", "signal", 1, 999.0, points=[[37.0, -122.003]])],
+    "walk-child": [
+        _screen("Far Street and Elm Street", "crosswalk", 1, 8.0, points=[[37.01, -122.01]])
+    ],
+}
+
+
+def _study(
+    tmp: Path,
+    crs: str = "EPSG:26910",
+    station: float = 0.0,
+    north_m: float = 0.0,
+    screens: bool = False,
+) -> Path:
     """A made-up walkbike-routes run with one school, its routes along Main Street, in
     ``crs``. With ``station``, a station of the same name, not a school, has that many
     cycling trips along the same street. ``north_m`` moves the routes that far north
@@ -145,9 +183,15 @@ def _study(tmp: Path, crs: str = "EPSG:26910", station: float = 0.0, north_m: fl
                     }
                 ],
                 "credits": ["Streets: made up"],
+                **({"files": {"map": "map.html"}} if screens else {}),
             }
         )
     )
+    if screens:
+        runs = [{"id": run, "screen": items} for run, items in SCREENS.items()]
+        (site / "map.html").write_text(
+            '<script id="map-data">\nconst D=' + json.dumps({"runs": runs}) + ";\n</script>"
+        )
     lat = 37.0 + north_m / 111_000  # about 111 km to a degree of latitude here
     line = gpd.GeoSeries([LineString([(-122.0045, lat), (-122.0015, lat)])], crs="EPSG:4326")
     # A busy route about 900 m off, which a buffer in degrees would reach.
@@ -611,7 +655,9 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
     ]
-    assert "A priority place in the route study (S1)." in city_report.body(held, "December 2026")
+    assert "The route study marks a priority place for cycling (S1)." in city_report.body(
+        held, "December 2026"
+    )
     # Two places in one study with no location but distinct tags are both said.
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": "s", "mode": "bike", "tag": tag, "where": None, "why": "busy"}
@@ -704,3 +750,287 @@ def test_facts_and_page_say_what_is_mapped_and_how_old_the_map_is(tmp_path: Path
     shown = city_report._existing(city_report.Facts(partial), corridor)
     assert "maps no signal" not in shown
     assert f"{html.escape(corridor['corners'][0]['name'])}: no signal" in shown
+
+
+def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path, (_study(tmp_path, screens=True),)))
+    near = found["entries"][0]["routes"]["barriers"]
+    # The corridor's two changes from the first bike model, each once though they reach
+    # several of its corners; the second bike model's screen is never read.
+    assert [(b["label"], b["run"], b["along"]) for b in near] == [
+        ("Main Street (2 sections)", "bike-kid", True),
+        ("Main Street and Oak Street", "bike-kid", False),
+    ]
+    assert found["numbers"][near[0]["helped"]]["value"] == 50
+    assert found["watch"][0]["barriers"][0]["label"] == "Far Street and Elm Street"
+    city = found["route_findings"]
+    assert [p["tag"] for p in city["places"]] == ["C1"]
+    # CRL-04: the corner reached, not only its corridor.
+    assert city["places"][0]["near"] == [{"id": "corridor.1", "corner": "Main Street / Oak Street"}]
+    # Each kind's best, most helped first: the second-ranked lane is left out.
+    assert [b["label"] for b in city["barriers"]] == [
+        "Main Street (2 sections)",
+        "Main Street and Oak Street",
+        "Far Street and Elm Street",
+    ]
+    assert [n["id"] for n in city["barriers"][2]["near"]] == ["watch.1"]
+    assert found["route_studies"] == [
+        {"study": "Town schools", "page": "routes-town-schools/map.html"}
+    ]
+    page = city_report.body(found, "December 2026", has_routes=True)
+    # Full addresses on the published site, so a saved PDF's links work; on paper, the
+    # one address printed is the crash map's with the stand-out corners shown.
+    assert "../crash-map.html" not in page and 'href="../' not in page
+    printed = "bikesafetyca.org/town/crash-map.html?view=unusual"
+    assert f">{printed}</a>" in page
+    assert f'href="https://{printed}#37.' in page
+    lane = (
+        "https://bikesafetyca.org/town/routes-town-schools/map.html"
+        "#37.00000,-122.00200,17,bike-kid,b:bike_lane:1"
+    )
+    assert f'href="{lane}"' in page
+    assert "a bike lane on <a" in page and "a signal at <a" in page
+    assert "flags a crossing for cycling <a" in page
+    assert ">(C1, Main Street and Oak Street)</a>" in page
+    assert "What the route studies found" in page
+    assert "(at place to watch 1)" in page
+    assert "(at place 1 (Main Street / Oak Street))" in page
+
+
+def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bike_safety_ca.site import city_report
+
+    mapped = {
+        "signal": False,
+        "all_way_stop": False,
+        "marked_crossings": True,
+        "signal_crossings": 0,
+        "bike_lanes": ["Main Street"],
+        "unnamed_bike_lanes": False,
+        "shared_lanes": [],
+        "bike_paths": [],
+    }
+    monkeypatch.setattr(F, "_existing", lambda osm, lat, lon: mapped)
+    numbers = F.Numbers()
+    walk = {
+        "study": "s",
+        "mode": "walk",
+        "run": "walk-child",
+        "label": "A and B",
+        "treatment": "marked crosswalk",
+        "key": "crosswalk",
+        "rank": 1,
+        "helped": 8.0,
+        "at": (37.0, -122.0),
+        "lines": [],
+        "points": [(37.0, -122.0)],
+    }
+    assert F._barrier(numbers, "b.1", walk, {})["already"] is True
+    signal = {**walk, "key": "signal", "treatment": "signal or crossing beacon"}
+    assert F._barrier(numbers, "b.2", signal, {})["already"] is False
+    place = {
+        "study": "s",
+        "mode": "walk",
+        "run": "walk-child",
+        "where": "A and B",
+        "lat": 37.0,
+        "lon": -122.0,
+        "people": 4,
+    }
+    said = F._place(
+        numbers, "p.1", {**place, "tag": "C1", "why": "no marked crosswalk on the map"}, {}
+    )
+    assert said["already"] is True
+    # A crossing flagged for its traffic alone is not answered by a crosswalk.
+    busy = F._place(numbers, "p.2", {**place, "tag": "C2", "why": "4 or more lanes to cross"}, {})
+    assert "already" not in busy
+    held = {
+        "city": {"id": "town"},
+        "numbers": numbers.held,
+        "osm_facilities": {"as_of": "2026-11-15", "within_m": 30.0},
+    }
+    text = city_report._barrier(city_report.Facts(held), F._barrier(numbers, "b.3", walk, {}))
+    # Only what is mapped for crossing, not the bike lanes there.
+    assert "already maps marked crosswalks there: check on site" in text
+    assert "bike lanes" not in text
+
+
+def test_barrier_screen_missing_or_unreadable(tmp_path: Path) -> None:
+    site = _study(tmp_path, screens=True)
+    study = {**json.loads((site / "site.json").read_text()), "_folder": site}
+    runs = {"bike": "bike-kid"}
+    assert len(F.barriers(study, runs)) == 3
+    (site / "map.html").write_text('<script id="map-data">\nconst D={"runs": [;</script>')
+    assert F.barriers(study, runs) == []
+    (site / "map.html").unlink()
+    assert F.barriers(study, runs) == []
+    assert F.barriers({"_folder": site}, runs) == []
+
+
+def test_reaches_measures_to_the_line_not_its_ends() -> None:
+    item = {"points": [], "lines": [[(37.0, -122.01), (37.0, -121.99)]]}
+    assert F.reaches(item, (37.0002, -122.0))  # about 22 m off the middle
+    assert not F.reaches(item, (37.0004, -122.0))  # about 44 m off
+
+
+def test_city_wide_places_are_each_studys_first_by_kind_and_mode(tmp_path: Path) -> None:
+    def place(mode: str, tag: str) -> dict[str, Any]:
+        return {
+            "mode": mode,
+            "tag": tag,
+            "where": tag,
+            "why": "",
+            "people": 1,
+            "at": [37.0, -122.0],
+        }
+
+    # A study can list all its walking places before its cycling ones.
+    priority = [place("walk", "C1"), place("walk", "C2"), place("walk", "S1"), place("bike", "C1")]
+    study = {"study": "s", "priority": priority, "_folder": tmp_path / "site"}
+    found = F.route_findings(F.Numbers(), [study], None, [])
+    assert [(p["mode"], p["tag"]) for p in found["places"]] == [
+        ("walk", "C1"),
+        ("walk", "S1"),
+        ("bike", "C1"),
+    ]
+    assert found["barriers"] == []
+
+
+def _export(tmp: Path, runs: Any, manifest: bool = True) -> dict[str, Any]:
+    """A study dict whose route map page carries ``runs`` (raw JSON text when a str)."""
+    site = _study(tmp, screens=True)
+    if not manifest:
+        (site.parent / "manifest.json").unlink()
+    text = runs if isinstance(runs, str) else json.dumps({"runs": runs})
+    (site / "map.html").write_text('<script id="map-data">\nconst D=' + text + ";</script>")
+    return {**json.loads((site / "site.json").read_text()), "_folder": site}
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        '{"runs": null}',
+        [{"id": "bike-kid", "screen": [{"rank": 1, "points": [["x", 1]]}]}],
+        [{"id": "bike-kid", "screen": [{"rank": 1, "lines": 5}]}],
+        [{"id": "bike-kid", "screen": ["not an entry"]}],
+        [{"id": "bike-kid", "screen": {"not": "a list"}}],
+        ["not a run"],
+        # Values the JSON decoder accepts that are no amount or place.
+        '{"runs": [{"id": "bike-kid", "screen": [{"rank": 1e999, "points": [[37, -122]]}]}]}',
+        '{"runs": [{"id": "bike-kid", "screen": [{"rank": 1, "helped": 1e999, "points": [[37, -122]]}]}]}',
+        [{"id": "bike-kid", "screen": [{"rank": 1, "helped": "NaN", "points": [[37, -122]]}]}],
+        [{"id": "bike-kid", "screen": [{"rank": 1, "points": [["NaN", -122]]}]}],
+    ],
+)
+def test_malformed_screen_drops_barriers_not_the_report(tmp_path: Path, runs: Any) -> None:
+    # CRL-01
+    assert F.barriers(_export(tmp_path, runs), {"bike": "bike-kid"}) == []
+
+
+def test_unreadable_page_drops_barriers(tmp_path: Path) -> None:
+    study = _export(tmp_path, [])
+    (study["_folder"] / "map.html").write_bytes(b'<script id="map-data">const D={"runs": "\xff"}')
+    assert F.barriers(study, {"bike": "bike-kid"}) == []
+
+
+def test_map_found_by_name_as_the_site_finds_it(tmp_path: Path) -> None:
+    # CRL-02: a path in files.map is read by its name in the export folder.
+    study = {**_export(tmp_path, [{"id": "bike-kid", "screen": SCREENS["bike-kid"]}])}
+    study["files"] = {"map": "previous-output/map.html"}
+    assert len(F.barriers(study, {"bike": "bike-kid"})) == 3
+
+
+def test_one_change_of_each_kind_per_study(tmp_path: Path) -> None:
+    # CRL-03: a walking and a cycling crosswalk are one kind: the more helped is kept.
+    def spot(key: str, helped: float) -> dict[str, Any]:
+        return _screen(f"{key} {helped}", key, 1, helped, points=[[37.0, -122.0]])
+
+    runs = [
+        {"id": "walk-child", "screen": [spot("crosswalk", 90.0)]},
+        {
+            "id": "bike-kid",
+            "screen": [
+                spot("crosswalk", 100.0),
+                spot("bike_lane", 80.0),
+                spot("signal", 70.0),
+                spot("path", 60.0),
+            ],
+        },
+    ]
+    found = F.route_findings(F.Numbers(), [_export(tmp_path, runs)], None, [])
+    assert [b["label"] for b in found["barriers"]] == [
+        "crosswalk 100.0",
+        "bike_lane 80.0",
+        "signal 70.0",
+        "path 60.0",
+    ]
+
+
+def test_mode_from_the_run_id_without_a_manifest(tmp_path: Path) -> None:
+    # CRL-06, round 2: runs that do not repeat their mode.
+    runs = [{"id": "walk-child"}, {"id": "bike-kid@10"}, {"id": "bike-kid"}, {"id": "car-x"}]
+    assert F.first_runs(_export(tmp_path, runs, manifest=False)) == {
+        "walk": "walk-child",
+        "bike": "bike-kid",
+    }
+
+
+def test_runs_from_the_map_without_a_manifest(tmp_path: Path) -> None:
+    # CRL-06: each mode's first full-length run on the map.
+    runs = [
+        {"id": "walk-a", "mode": "walk"},
+        {"id": "bike-b@10", "mode": "bike"},
+        {"id": "bike-b", "mode": "bike"},
+        {"id": "bike-c", "mode": "bike"},
+    ]
+    assert F.first_runs(_export(tmp_path, runs, manifest=False)) == {
+        "walk": "walk-a",
+        "bike": "bike-b",
+    }
+
+
+def test_a_walking_and_a_cycling_place_are_both_said(tmp_path: Path) -> None:
+    # CRL-05
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path, (_study(tmp_path, screens=True),)))
+    one = {
+        "study": "s",
+        "tag": "C1",
+        "where": "A and B",
+        "why": "busy",
+        "lat": 37.0,
+        "lon": -122.0,
+        "kind": "crossing",
+    }
+    found["entries"][0]["routes"]["priority_places"] = [
+        {**one, "mode": "walk", "run": "walk-child"},
+        {**one, "mode": "bike", "run": "bike-kid"},
+    ]
+    page = city_report.body(found, "December 2026")
+    assert "flags a crossing for walking" in page and "flags a crossing for cycling" in page
+
+
+def test_two_places_with_the_same_words_are_both_said(tmp_path: Path) -> None:
+    # CRL-05, round 2: told apart by where they are; one place met again is said once.
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path, (_study(tmp_path, screens=True),)))
+    one = {
+        "study": "Town schools",
+        "mode": "bike",
+        "run": "bike-kid",
+        "where": "Main Street",
+        "why": "busy",
+        "kind": "street",
+    }
+    found["entries"][0]["routes"]["priority_places"] = [
+        {**one, "tag": "S1", "lat": 37.0, "lon": -122.002},
+        {**one, "tag": "S1", "lat": 37.0, "lon": -122.002},
+        {**one, "tag": "S2", "lat": 37.0, "lon": -122.004},
+    ]
+    page = city_report.body(found, "December 2026")
+    assert page.count(">(S1, Main Street)</a>") == 1
+    assert page.count(">(S2, Main Street)</a>") == 1

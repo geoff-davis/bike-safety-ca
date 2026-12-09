@@ -14,7 +14,8 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 - the crashes at each corner, from the city's crash map (the page the site
   publishes), for their severity, kind, hour, light and parties;
 - the city's walkbike-routes studies: each destination's routes under its
-  mode's first route model, and the study's priority places.
+  mode's first route model, the study's priority places, and its barrier screen
+  (where a change would open new routes), which its route map page carries.
 
 Corners are compared within the city only, never across cities. Each is scored
 by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
@@ -36,7 +37,7 @@ import math
 import re
 import statistics
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -66,6 +67,13 @@ NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
+TOP_PLACES = 1  # city-wide, each study's first priority places listed, of each kind and mode
+TOP_BARRIERS = 4  # city-wide, the barrier changes listed: each kind's best, most helped first
+PLACE_KINDS = {"C": "crossing", "S": "street"}  # a priority place's kind, by its tag's letter
+# A barrier change a crossing already there would make, by the screen's key: what
+# OpenStreetMap must show for it to be there already (``facilities.at``'s fields).
+NO_CROSSWALK = "no marked crosswalk"  # a route study's words where its map shows none
+ALREADY = {"signal": ("signal",), "crosswalk": ("signal", "marked_crossings")}
 
 # The steps a report may suggest, and nothing else: process steps a resident, an
 # advocate or staff can take, never a particular engineering treatment.
@@ -204,6 +212,7 @@ class RouteUse:
     kinds: dict[tuple[str, str], str] = field(default_factory=dict)  # school, downtown, ...
     schools: set[tuple[str, str]] = field(default_factory=set)  # those of them that count
     priority: list[dict[str, Any]] = field(default_factory=list)
+    barriers: list[dict[str, Any]] = field(default_factory=list)
 
     def people(self, mode: str, schools_only: bool = False) -> float:
         return sum(
@@ -234,6 +243,125 @@ def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(dx, dy)
 
 
+def _segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Distance from ``p`` to the segment a-b, all (lat, lon), near enough at a city's scale."""
+    scale = 111_320 * math.cos(math.radians(p[0]))
+
+    def xy(q: tuple[float, float]) -> tuple[float, float]:
+        return ((q[1] - p[1]) * scale, (q[0] - p[0]) * 111_320)
+
+    (ax, ay), (bx, by) = xy(a), xy(b)
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def reaches(item: dict[str, Any], point: tuple[float, float], near: float = NEAR_M) -> bool:
+    """Whether a barrier change's lines or points come within ``near`` metres of ``point``."""
+    if any(metres(point, q) <= near for q in item["points"]):
+        return True
+    return any(
+        _segment_m(point, a, b) <= near for line in item["lines"] for a, b in zip(line, line[1:])
+    )
+
+
+MAP_DATA = re.compile(r'<script id="map-data">\s*const D=')
+
+
+def map_data(study: dict[str, Any]) -> dict[str, Any] | None:
+    """The data a study's route map page carries, or None when the page is missing or
+    unreadable. The page is found as the site build finds it: by the file's name alone,
+    in the export folder (``files.map``)."""
+    name = (study.get("files") or {}).get("map")
+    if not name:
+        return None
+    page = study["_folder"] / Path(str(name)).name
+    try:
+        text = page.read_text(encoding="utf-8")
+        start = MAP_DATA.search(text)
+        data = json.JSONDecoder().raw_decode(text, start.end())[0] if start else None
+    except OSError, UnicodeDecodeError, ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _map_runs(data: dict[str, Any] | None) -> list[dict[str, Any]]:
+    runs = data.get("runs") if data else None
+    return [r for r in runs if isinstance(r, dict)] if isinstance(runs, list) else []
+
+
+def first_runs(study: dict[str, Any]) -> dict[str, str]:
+    """Each mode's first route model in a study (its run id, such as ``walk-child``): the
+    model its priority places and barrier screen are listed under. From the run's
+    manifest; without one, each mode's first full-length run on the study's route map."""
+    manifest = study["_folder"].parent / "manifest.json"
+    presets = (
+        json.loads(manifest.read_text()).get("settings", {}).get("presets", {})
+        if manifest.exists()
+        else {}
+    )
+    if presets:
+        return {m: f"{m}-{presets[m][0]}" for m in ("walk", "bike") if presets.get(m)}
+    found: dict[str, str] = {}
+    for run in _map_runs(map_data(study)):
+        id_ = str(run.get("id") or "")
+        # A run's id starts with its mode ("bike-kid"), where the map does not say it.
+        mode = run.get("mode") or id_.split("-")[0]
+        if mode in ("walk", "bike") and id_ and "@" not in id_:  # "@10": a limited run
+            found.setdefault(str(mode), id_)
+    return found
+
+
+def _spots(raw: Any) -> list[tuple[float, float]]:
+    """(lat, lon) pairs from a route map's list; ValueError when it is not one."""
+    if not isinstance(raw, list):
+        raise ValueError("not a list")
+    out = [(float(q[0]), float(q[1])) for q in raw]
+    if not all(math.isfinite(v) for q in out for v in q):
+        raise ValueError("not a finite place")
+    return out
+
+
+def barriers(study: dict[str, Any], runs: dict[str, str]) -> list[dict[str, Any]]:
+    """The study's barrier screen under each mode's first route model: the changes that
+    would open new routes, ranked within their kind. Read from the data the study's route
+    map page carries, since the export's site.json does not list them; none when the page
+    or its data is missing, and an entry that cannot be read is left out."""
+    out = []
+    modes = {run: mode for mode, run in runs.items()}
+    for run in _map_runs(map_data(study)):
+        mode = modes.get(str(run.get("id")))
+        screen = run.get("screen") if mode else None
+        for s in screen if isinstance(screen, list) else []:
+            try:
+                lines = [line for line in map(_spots, s.get("lines") or []) if line]
+                points = _spots(s.get("points") or [])
+                rank, helped = int(s.get("rank", 0)), float(s.get("helped") or 0.0)
+                if not math.isfinite(helped):
+                    raise ValueError("not a finite amount")
+            except AttributeError, IndexError, OverflowError, TypeError, ValueError:
+                continue
+            if not lines and not points:
+                continue
+            middle = lines[len(lines) // 2] if lines else []
+            out.append(
+                {
+                    "study": study.get("study", ""),
+                    "mode": mode,
+                    "run": run["id"],
+                    "label": str(s.get("label", "")),
+                    "treatment": str(s.get("treatment", "")),
+                    "key": str(s.get("key", "")),
+                    "rank": rank,
+                    "helped": helped,
+                    "at": points[0] if points else middle[len(middle) // 2],
+                    "lines": lines,
+                    "points": points,
+                }
+            )
+    return out
+
+
 def route_use(
     studies: Sequence[dict[str, Any]], points: Sequence[tuple[float, float]], near: float = NEAR_M
 ) -> list[RouteUse]:
@@ -247,18 +375,12 @@ def route_use(
     for study in studies:
         folder: Path = study["_folder"]
         run = folder.parent
-        manifest = run / "manifest.json"
-        presets = (
-            json.loads(manifest.read_text()).get("settings", {}).get("presets", {})
-            if manifest.exists()
-            else {}
-        )
+        runs = first_runs(study)
         for dest in study.get("destinations", []):
             key = (str(folder), str(dest.get("id")))
             for mode in ("walk", "bike"):
-                first = (presets.get(mode) or [None])[0]
-                flows = run / str(dest.get("id")) / f"{mode}-{first}" / "flows.parquet"
-                if first is None or not flows.exists():
+                flows = run / str(dest.get("id")) / str(runs.get(mode)) / "flows.parquet"
+                if mode not in runs or not flows.exists():
                     continue
                 links = gpd.read_parquet(flows)
                 links = links[pd.to_numeric(links.potential_flow, errors="coerce") > 0]
@@ -294,9 +416,16 @@ def route_use(
                     found[i].priority.append(
                         {
                             "study": study.get("study", ""),
+                            "run": runs.get(str(place.get("mode")), ""),
                             **{k: place.get(k) for k in ("mode", "tag", "where", "why", "people")},
+                            "lat": round(float(at[0]), 6),
+                            "lon": round(float(at[1]), 6),
                         }
                     )
+        for item in barriers(study, runs):
+            for i, point in enumerate(points):
+                if reaches(item, point, near):
+                    found[i].barriers.append({**item, "near": point})
     return found
 
 
@@ -493,7 +622,164 @@ def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> di
     return ids
 
 
-def _route_facts(numbers: Numbers, key: str, members: Sequence[Corner]) -> dict[str, Any]:
+def _crossing_check(
+    osm: dict[str, Any] | None, lat: float, lon: float, needs: Sequence[str]
+) -> dict[str, Any]:
+    """What OpenStreetMap shows where a route study points to a crossing, and whether it
+    already shows what the finding is about (any of ``needs``, ``facilities.at``'s
+    fields). Nothing when the map was not cut there."""
+    existing = _existing(osm, lat, lon)
+    if existing is None:
+        return {}
+    return {"existing": existing, "already": any(bool(existing[n]) for n in needs)}
+
+
+def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | None) -> dict:
+    out = {
+        **{k: p[k] for k in ("study", "mode", "run", "tag", "where", "why", "lat", "lon")},
+        "kind": PLACE_KINDS.get(str(p.get("tag") or "")[:1], "other"),
+        "people": numbers.add(
+            f"{key}.people",
+            int(p["people"] or 0),
+            unit="potential trips on the routes using it (modelled, not counted)",
+        ),
+    }
+    # Only where the study says no crosswalk is mapped: a crossing it flags for its traffic
+    # alone is not answered by the crosswalk already there.
+    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or ""):
+        out.update(_crossing_check(osm, p["lat"], p["lon"], ALREADY["crosswalk"]))
+    return out
+
+
+def _barrier(
+    numbers: Numbers,
+    key: str,
+    b: dict[str, Any],
+    osm: dict[str, Any] | None,
+    at: tuple[float, float] | None = None,
+) -> dict[str, Any]:
+    """A barrier change, located at ``at`` (a listed corner it reaches) or its own spot."""
+    lat, lon = at or b["at"]
+    out = {
+        **{k: b[k] for k in ("study", "mode", "run", "label", "treatment", "key", "rank")},
+        "along": bool(b["lines"]),  # a change along a street, not at one spot
+        "lat": round(float(lat), 6),
+        "lon": round(float(lon), 6),
+        "helped": numbers.add(
+            f"{key}.helped",
+            round(b["helped"]),
+            unit="people whose modelled route the change would make easier (modelled, not counted)",
+        ),
+    }
+    if b["key"] in ALREADY:
+        out.update(_crossing_check(osm, b["at"][0], b["at"][1], ALREADY[b["key"]]))
+    return out
+
+
+def _route_items(
+    numbers: Numbers, key: str, uses: Sequence[RouteUse], osm: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The route studies' priority places and barrier changes at a listed place."""
+    places = [p for u in uses for p in u.priority]
+    seen: set[tuple[Any, ...]] = set()
+    found = []
+    for u in uses:
+        for b in u.barriers:
+            said = (b["study"], b["run"], b["key"], b["rank"])
+            if said not in seen:
+                seen.add(said)
+                found.append(b)
+    return {
+        "priority_places": [
+            _place(numbers, f"{key}.route_place.{i}", p, osm) for i, p in enumerate(places, start=1)
+        ],
+        "barriers": [
+            _barrier(numbers, f"{key}.barrier.{i}", b, osm, b["near"])
+            for i, b in enumerate(found, start=1)
+        ],
+    }
+
+
+def route_findings(
+    numbers: Numbers,
+    studies: Sequence[dict[str, Any]],
+    osm: dict[str, Any] | None,
+    spots: Sequence[tuple[str, str, float, float]],
+) -> dict[str, Any]:
+    """City-wide, what the route studies rank first: each study's first ``TOP_PLACES``
+    priority crossings and streets for each mode, in its own order, and the change of each kind that
+    helps the most people, up to ``TOP_BARRIERS``. ``spots``: the listed corners and
+    places to watch, (entry id, corner name, lat, lon), named where an item reaches one."""
+    places = []
+    for study in studies:
+        runs = first_runs(study)
+        taken: Counter[tuple[str, Any]] = Counter()
+        for place in study.get("priority", []):
+            kind = PLACE_KINDS.get(str(place.get("tag") or "")[:1])
+            at = place.get("at")
+            if kind is None or not (isinstance(at, list) and len(at) == 2):
+                continue
+            # By mode too: a study can list all its walking places before its cycling ones.
+            if taken[kind, place.get("mode")] >= TOP_PLACES:
+                continue
+            taken[kind, place.get("mode")] += 1
+            places.append(
+                {
+                    "study": study.get("study", ""),
+                    "run": runs.get(str(place.get("mode")), ""),
+                    **{k: place.get(k) for k in ("mode", "tag", "where", "why", "people")},
+                    "lat": round(float(at[0]), 6),
+                    "lon": round(float(at[1]), 6),
+                }
+            )
+    # One change of each kind from each study: its rank-1 change helping the most people,
+    # over the modes (a walking and a cycling crosswalk are one kind).
+    best: dict[tuple[Any, str], dict[str, Any]] = {}
+    for study in studies:
+        for b in barriers(study, first_runs(study)):
+            which = (study.get("study", ""), b["key"])
+            if b["rank"] == 1 and (which not in best or b["helped"] > best[which]["helped"]):
+                best[which] = b
+    ranked = sorted(best.values(), key=lambda b: -b["helped"])
+
+    def reached(hit: Callable[[float, float], bool]) -> list[dict[str, str]]:
+        # The corner itself, not only its entry: a corridor's corners are told apart.
+        return [{"id": n, "corner": name} for n, name, lat, lon in spots if hit(lat, lon)]
+
+    out_places = []
+    for i, p in enumerate(places, start=1):
+        item = _place(numbers, f"routes.place.{i}", p, osm)
+        at = (float(p["lat"]), float(p["lon"]))
+
+        def by_place(lat: float, lon: float, at: tuple[float, float] = at) -> bool:
+            return metres((lat, lon), at) <= NEAR_M
+
+        item["near"] = reached(by_place)
+        out_places.append(item)
+    out_barriers = []
+    for i, b in enumerate(ranked[:TOP_BARRIERS], start=1):
+        item = _barrier(numbers, f"routes.barrier.{i}", b, osm)
+
+        def by_change(lat: float, lon: float, b: dict[str, Any] = b) -> bool:
+            return reaches(b, (lat, lon))
+
+        item["near"] = reached(by_change)
+        out_barriers.append(item)
+    return {
+        "places": out_places,
+        "barriers": out_barriers,
+        "rule": (
+            "From each route study: its first priority crossing and its first priority street"
+            " for walking and for cycling, in the study's own order, and the change of each"
+            " kind that would make routes easier for the most people, most first. The studies"
+            " do not rank one kind of change against another."
+        ),
+    }
+
+
+def _route_facts(
+    numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
+) -> dict[str, Any]:
     schools = sorted({s for m in members for s in m.routes.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
     for mode, word in (("walk", "walking"), ("bike", "cycling")):
@@ -504,18 +790,7 @@ def _route_facts(numbers: Numbers, key: str, members: Sequence[Corner]) -> dict[
                 round(people),
                 unit=f"potential {word} trips to school through it a school day (modelled, not counted)",
             )
-    places = [p for m in members for p in m.routes.priority]
-    out["priority_places"] = [
-        {
-            **{k: p[k] for k in ("study", "mode", "tag", "where", "why")},
-            "people": numbers.add(
-                f"{key}.route_place.{i}.people",
-                int(p["people"] or 0),
-                unit="potential trips on the routes using it (modelled, not counted)",
-            ),
-        }
-        for i, p in enumerate(places, start=1)
-    ]
+    out.update(_route_items(numbers, key, [m.routes for m in members], osm))
     return out
 
 
@@ -562,6 +837,7 @@ def _watch(
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
         out["existing"] = existing
+    out.update(_route_items(numbers, key, [use], osm))
     if use.destinations:
         out["trips"] = numbers.add(
             f"{key}.trips",
@@ -831,7 +1107,7 @@ def facts(
                 for m in members
             ],
             "figures": _corner_figures(numbers, key, members),
-            "routes": _route_facts(numbers, key, members),
+            "routes": _route_facts(numbers, key, members, osm),
             "shared_conflict": None,
             "_severe": sum(m.severe for m in members) > 0,
         }
@@ -859,6 +1135,9 @@ def facts(
             " at the city's stand-out corners (modelled, not counted)",
         )
     watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
+    spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
+    spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
+    findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
     next_steps = steps(entries)
     for entry in entries:
@@ -894,6 +1173,14 @@ def facts(
             if osm is not None
             else None
         ),
+        "route_studies": [
+            {
+                "study": str(s.get("study", "")),
+                "page": f"routes-{build._slug(str(s['study']))}/map.html",
+            }
+            for s in studies
+        ],
+        "route_findings": findings,
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,
