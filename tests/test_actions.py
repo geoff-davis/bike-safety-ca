@@ -386,3 +386,151 @@ def test_a_serious_crash_does_not_outweigh_two_more_crashes() -> None:
     kept, _ = F.choose([two_serious, four, four_serious])
     assert [c.name for c in kept] == ["Corner 3", "Corner 1", "Corner 2"]
     assert F.SEVERE_WEIGHT == 1.0
+
+
+def _changes(tmp: Path, body: str) -> Path:
+    path = tmp / "changes.yaml"
+    path.write_text(body)
+    return path
+
+
+ELM = (
+    "- city: town\n"
+    "  streets: [Cedar Street, Elm Street]\n"
+    "  what: Elm Street was redesigned.\n"
+    "  changes:\n"
+    "    - {month: 2017-06, cutoff: confirmed, label: first, source: https://example.org/a}\n"
+    "    - {month: 2018-01, cutoff: planned, label: second, source: https://example.org/b}\n"
+)
+
+
+def _with_months(city: build.City) -> None:
+    crashes = _crashes()
+    months = iter(["Jan 2016", "Jun 2017", "Mar 2019"])  # corner 6's three crashes
+    for crash in crashes:
+        crash["ym"] = next(months) if crash["si"] == 6 else f"Jan {crash['y']}"
+    _page(city.folder / "crash_movement_map.html", crashes)
+
+
+def found_standouts(city: build.City) -> pd.DataFrame:
+    table = ranking.unusual(city.folder / "ranking" / "intersection_ranking.csv")
+    assert table is not None
+    return table
+
+
+def test_redesign_periods(tmp_path: Path) -> None:
+    other = (
+        "- city: elsewhere\n  streets: [Main Street]\n  what: not this town\n"
+        "  changes: [{month: 2016-01, cutoff: confirmed, label: x, source: s}]\n"
+    )
+    changes = _changes(tmp_path, ELM + other)
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(changes, "town"))
+    entry = next(e for e in found["entries"] if e["name"] == "Cedar Street / Elm Street")
+    (redesign,) = entry["recent_redesigns"]
+    held = found["numbers"]
+    assert [held[p["crashes"]]["value"] for p in redesign["periods"]] == [1, 1, 1]
+    assert [(p["from"], p["before"]) for p in redesign["periods"]] == [
+        (None, "2017-06"),
+        ("2017-06", "2018-01"),
+        ("2018-01", None),
+    ]
+    # The records run 2015-01 to 2024-11: each open end names the months it counts.
+    assert [p["covered"] for p in redesign["periods"]] == [
+        "2015-01 to 2017-05 only",
+        "full",
+        "2018-01 to 2024-11 only",
+    ]
+    assert [c["cutoff"] for c in redesign["changes"]] == ["confirmed", "planned"]
+    assert redesign["crash_months"] == ["2016-01", "2017-06", "2019-03"]
+    assert "Too few crashes" in redesign["caution"]
+    assert sum("recent_redesigns" in e for e in found["entries"]) == 1
+    note = P.summary(P.check(found, [], found_standouts(city)))
+    assert "2018-01 (planned)" in note and "2019-03" in note
+
+
+def test_redesign_after_the_records_has_no_count(tmp_path: Path) -> None:
+    # CRD-04: a change after the records end leaves the period after it uncounted.
+    late = ELM.replace("2018-01", "2025-01")
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, late), "town"))
+    entry = next(e for e in found["entries"] if e["name"] == "Cedar Street / Elm Street")
+    after = entry["recent_redesigns"][0]["periods"][-1]
+    assert after["covered"] == "none" and "crashes" not in after
+
+
+def test_redesign_for_each_corner_and_by_street_type(tmp_path: Path) -> None:
+    # CRD-02: two redesigned corners in the corridor each get their own record.
+    # CRD-03: "Main Place" is not "Main Street".
+    body = (
+        "- city: town\n  streets: [Elm Street, Main Street]\n  what: a\n"
+        "  changes: [{month: 2018-01, cutoff: confirmed, label: a, source: s}]\n"
+        "- city: town\n  streets: [Main Street, Oak Street]\n  what: b\n"
+        "  changes: [{month: 2018-01, cutoff: confirmed, label: b, source: s}]\n"
+        "- city: town\n  streets: [Main Place, Pine Street]\n  what: c\n"
+        "  changes: [{month: 2018-01, cutoff: confirmed, label: c, source: s}]\n"
+    )
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, body), "town"))
+    corridor = found["entries"][0]
+    assert [r["corner"] for r in corridor["recent_redesigns"]] == [
+        "Elm Street / Main Street",
+        "Main Street / Oak Street",
+    ]
+    ids = [p["crashes"] for r in corridor["recent_redesigns"] for p in r["periods"]]
+    assert len(ids) == len(set(ids)) == 4
+
+
+@pytest.mark.parametrize(
+    "months",
+    [("2018-01", "2017-01"), ("2018-01", "2018-01"), ("2024-13",), ("2024-00",), ("2024-1",)],
+)
+def test_redesign_months_checked(tmp_path: Path, months: tuple[str, ...]) -> None:
+    items = "".join(f"    - {{month: {m}, cutoff: planned, label: a, source: s}}\n" for m in months)
+    changes = _changes(
+        tmp_path, f"- city: town\n  streets: [Elm Street]\n  what: x\n  changes:\n{items}"
+    )
+    with pytest.raises(ValueError, match="each later"):
+        F.street_changes(changes, "town")
+    assert F.street_changes(tmp_path / "missing.yaml", "town") == []
+
+
+def test_redesign_cutoff_named(tmp_path: Path) -> None:
+    changes = _changes(tmp_path, ELM.replace("cutoff: planned", "cutoff: maybe"))
+    with pytest.raises(ValueError, match="confirmed or planned"):
+        F.street_changes(changes, "town")
+
+
+def test_redesign_needs_a_street(tmp_path: Path) -> None:
+    # CRD-06: an empty street list would match every corner.
+    changes = _changes(tmp_path, ELM.replace("[Cedar Street, Elm Street]", "[]"))
+    with pytest.raises(ValueError, match="at least one street"):
+        F.street_changes(changes, "town")
+
+
+def test_redesign_coverage_unknown(tmp_path: Path) -> None:
+    # CRD-04: without the records' months, coverage is unknown, not full.
+    city = _city(tmp_path)
+    _with_months(city)
+    found, _years = F.candidates(city)
+    corner = next(c for c in found if c.name == "Cedar Street / Elm Street")
+    changes = F.street_changes(_changes(tmp_path, ELM), "town")
+    (record,) = F.redesigns(F.Numbers(), "corner.1", [corner], changes, None)
+    assert {p["covered"] for p in record["periods"]} == {"unknown"}
+
+
+def test_redesign_counts_only_covered_months(tmp_path: Path) -> None:
+    # CRD-04: a crash after the records' stated end is not counted in the period.
+    city = _city(tmp_path)
+    _with_months(city)
+    found, _years = F.candidates(city)
+    corner = next(c for c in found if c.name == "Cedar Street / Elm Street")
+    changes = F.street_changes(_changes(tmp_path, ELM), "town")
+    numbers = F.Numbers()
+    (record,) = F.redesigns(numbers, "corner.1", [corner], changes, ("2015-01", "2018-12"))
+    after = record["periods"][-1]
+    assert after["covered"] == "2018-01 to 2018-12 only"
+    assert numbers.held[after["crashes"]]["value"] == 0

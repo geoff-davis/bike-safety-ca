@@ -34,13 +34,16 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
 import pandas as pd
+import yaml
 from shapely.geometry import Point
 
+from bike_safety_ca.network.junctions import street_key
 from bike_safety_ca.report import codes, movement, ranking
 from bike_safety_ca.site import build
 
@@ -584,7 +587,122 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def facts(city: build.City, most: int = MOST) -> dict[str, Any]:
+def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
+    """The city's known street redesigns (``config/streets/changes.yaml``); none without
+    the file. Months are real calendar months, each later than the one before."""
+    if path is None or not path.exists():
+        return []
+    found = []
+    for item in yaml.safe_load(path.read_text()) or []:
+        if item.get("city") != city:
+            continue
+        if not item.get("streets") or not all(street_key(str(x)) for x in item["streets"]):
+            raise ValueError(f"{path}: {item.get('streets')}: name at least one street")
+        months = [str(c["month"]) for c in item["changes"]]
+        try:
+            for month in months:
+                if datetime.strptime(month, "%Y-%m").strftime("%Y-%m") != month:
+                    raise ValueError(month)
+        except ValueError:
+            months = []
+        if not months or any(a >= b for a, b in zip(months, months[1:], strict=False)):
+            raise ValueError(
+                f"{path}: {item['streets']}: months must be YYYY-MM, each later than the last"
+            )
+        for change in item["changes"]:
+            if change.get("cutoff") not in ("confirmed", "planned"):
+                raise ValueError(f"{path}: {item['streets']}: cutoff is confirmed or planned")
+        found.append(item)
+    return found
+
+
+def _month(text: str) -> str:
+    """A crash's month as the map writes it ("Apr 2025") as YYYY-MM."""
+    return datetime.strptime(text, "%b %Y").strftime("%Y-%m")
+
+
+def _month_before(month: str) -> str:
+    """The calendar month before a YYYY-MM month."""
+    year, n = int(month[:4]), int(month[5:])
+    return f"{year - 1}-12" if n == 1 else f"{year}-{n - 1:02d}"
+
+
+def redesigns(
+    numbers: Numbers,
+    key: str,
+    members: Sequence[Corner],
+    changes: Sequence[dict[str, Any]],
+    covered: tuple[str, str] | None,
+) -> list[dict[str, Any]]:
+    """Each known redesign at one of the entry's corners: the corner's crashes before,
+    between and after the changes, with the sources. ``covered`` is the first and last
+    month the crash records cover: a period outside them gets no count, one partly
+    outside names the months it is counted over, and without ``covered`` the coverage
+    is "unknown". Too few crashes to claim a rate change."""
+    found = []
+    for member in members:
+        streets = set(member.streets)
+        si = int(member.row.intersection)
+        for i, item in enumerate(changes, start=1):
+            if not {street_key(s) for s in item["streets"]} <= streets:
+                continue
+            months = [str(c["month"]) for c in item["changes"]]
+            crashes = sorted(_month(str(c["ym"])) for c in member.crashes)
+            bounds: list[str | None] = [None, *months, None]
+            periods = []
+            for n, (start, end) in enumerate(zip(bounds, bounds[1:], strict=False), start=1):
+                period: dict[str, Any] = {"from": start, "before": end}
+                if covered and (
+                    (start is not None and start > covered[1])
+                    or (end is not None and end <= covered[0])
+                ):
+                    period["covered"] = "none"
+                else:
+                    inside = [
+                        c
+                        for c in crashes
+                        if (start is None or c >= start)
+                        and (end is None or c < end)
+                        and (covered is None or covered[0] <= c <= covered[1])
+                    ]
+                    if covered is None:
+                        period["covered"] = "unknown"
+                    else:
+                        lo = covered[0] if start is None or start < covered[0] else start
+                        last = _month_before(end) if end is not None else covered[1]
+                        hi = min(last, covered[1])
+                        partial = end is None or last > covered[1] or lo != start
+                        period["covered"] = f"{lo} to {hi} only" if partial else "full"
+                    period["crashes"] = numbers.add(
+                        f"{key}.redesign.{si}.{i}.period.{n}.crashes",
+                        len(inside),
+                        unit="bike crashes recorded in the period",
+                    )
+                periods.append(period)
+            found.append(
+                {
+                    "corner": member.name,
+                    "intersection": si,
+                    "what": item["what"],
+                    "changes": [
+                        {k: str(c[k]) for k in ("month", "cutoff", "label", "source")}
+                        for c in item["changes"]
+                    ],
+                    "crash_months": crashes,
+                    "periods": periods,
+                    "caution": (
+                        "Too few crashes to tell whether the redesign changed the crash rate;"
+                        " say only whether crashes were recorded after it. A planned cutoff is"
+                        " when the work was meant to be done, not a confirmed finish."
+                    ),
+                }
+            )
+    return found
+
+
+def facts(
+    city: build.City, most: int = MOST, changes: Sequence[dict[str, Any]] = ()
+) -> dict[str, Any]:
     """The facts for the city's report, as ``facts.json`` holds them."""
     found, years = candidates(city)
     studies = build.route_studies(city)
@@ -599,6 +717,10 @@ def facts(city: build.City, most: int = MOST) -> dict[str, Any]:
         numbers.add("city.first_year", years[0], str(years[0]))
         numbers.add("city.last_year", years[1], str(years[1]))
     entries: list[dict[str, Any]] = []
+    # Month coverage only where the city's records say when they end: a ranking's
+    # last year alone does not show the records reach December.
+    last = build._records_end(city)
+    covered = (f"{years[0]}-01", min(last, f"{years[1]}-12")) if years and last else None
     grouped = []
     for n, members in enumerate(corridors(kept), start=1):
         corridor = len(members) > 1
@@ -630,6 +752,9 @@ def facts(city: build.City, most: int = MOST) -> dict[str, Any]:
             "shared_conflict": None,
             "_severe": sum(m.severe for m in members) > 0,
         }
+        changed = redesigns(numbers, key, members, changes, covered)
+        if changed:
+            entry["recent_redesigns"] = changed
         if shared >= CORRIDOR and shared * 2 >= len(crashes):
             entry["shared_conflict"] = {
                 "conflict": conflict,
@@ -666,8 +791,8 @@ def facts(city: build.City, most: int = MOST) -> dict[str, Any]:
     }
 
 
-def write(city: build.City, out: Path, most: int = MOST) -> Path:
-    found = facts(city, most)
+def write(city: build.City, out: Path, most: int = MOST, changes: Path | None = None) -> Path:
+    found = facts(city, most, street_changes(changes, city.id))
     target = out / city.id / "facts.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")
@@ -681,6 +806,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--root", type=Path, default=Path("."), help="where output/ paths start")
     parser.add_argument("--out", type=Path, default=Path("output/reports"))
     parser.add_argument("--most", type=int, default=MOST, help="the most corners a report lists")
+    parser.add_argument(
+        "--changes",
+        type=Path,
+        default=Path("config/streets/changes.yaml"),
+        help="known street redesigns (skipped if the file is missing)",
+    )
     args = parser.parse_args(argv)
     if not 1 <= args.most <= MOST:
         parser.error(f"--most must be 1 to {MOST}")
@@ -690,5 +821,5 @@ def main(argv: list[str] | None = None) -> None:
         if wanted not in by_id:
             parser.error(f"no city {wanted!r} in {args.config}")
     for wanted in args.cities:
-        target = write(by_id[wanted], args.out, args.most)
+        target = write(by_id[wanted], args.out, args.most, args.changes)
         print(f"wrote {target}")

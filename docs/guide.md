@@ -1075,8 +1075,12 @@ its mode's first route model, from the run folder beside each export's
 their crash counts, the schools whose routes pass within 30 m, the study's
 priority places there, what the corners' crashes share, the next steps from a
 fixed menu, and every figure under an id such as `corner.3.injury_crashes`
-with its words. The rules for choosing and ordering corners are in the module's
-docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
+with its words. A listed corner named in `config/streets/changes.yaml`, a
+hand-kept list of street redesigns with their public sources, also gets its
+crashes counted before, between and after the changes (`recent_redesigns`, a
+list with a record for each such corner), with a caution that a few crashes
+cannot show a change in the rate. The rules for choosing and ordering corners
+are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
 the city only. The file holds counts for single corners, like the crash map:
 read it before passing it on.
 

@@ -174,8 +174,20 @@ def check(
                 "standout_corners_near": standing,
             }
         )
+    redesigned = [
+        {
+            "entry": entry["id"],
+            "corner": r["corner"],
+            "what": r["what"],
+            "crash_months": r["crash_months"],
+            "changes": [f"{c['month']} ({c['cutoff']})" for c in r["changes"]],
+        }
+        for entry in facts["entries"]
+        for r in entry.get("recent_redesigns", [])
+    ]
     return {
         "city": facts["city"],
+        "redesigned": redesigned,
         "rule": f"in plan: within {IN_M:g} m of a plan project; near plan: within {NEAR_M:g} m",
         "corners": corners,
         "top_tier_not_flagged": unflagged,
@@ -199,6 +211,13 @@ def summary(found: dict[str, Any]) -> str:
             f"- {p['plan_id']} {p['street']} ({p['kind']}): {p['description']}"
             + (f" — near {standing}" if standing else " — no stand-out corner near")
         )
+    if found.get("redesigned"):
+        lines += ["", "## Listed corners the city has redesigned", ""]
+        lines += [
+            f"- {r['entry']} {r['corner']}: {r['what']} Changes from {', '.join(r['changes'])};"
+            f" crashes recorded in {', '.join(r['crash_months'])}."
+            for r in found["redesigned"]
+        ]
     if found["not_placed"]:
         lines += ["", "## Plan rows not placed", ""]
         lines += [f"- {p['plan_id']}: {p['why']}" for p in found["not_placed"]]

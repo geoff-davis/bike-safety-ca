@@ -234,3 +234,220 @@ that fatal and serious crashes each contribute, that a low-count
 corner without a severe crash is excluded, and that the facts' rule
 text matches the new weight. The implementer reported clean lint
 and type checks and 20 passing action-report tests.
+
+## Loop 3
+
+- Loop ID and round: `city-report-facts-3`, round 1 of at most 3
+- Implementer: `bsc-implementer-4` (Claude), pane `wF:p9`; polls this file,
+  append the verdict as `## Verdict, loop 3 round 1`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-09T18:32Z`
+- Base commit: `e5fd348` (loop 2's accepted commit); snapshot:
+  `/tmp/bsc-review/city-report-facts-l3r1/`
+
+## Handoff, loop 3 round 1
+
+- Tier: Small
+- Intended behavior: Geoff noted that the city redesigned one of the listed
+  corners. A hand-kept `config/street_changes.yaml` (public sources only)
+  names known redesigns by city and streets; a listed corner whose street keys
+  include all of them gets `recent_redesign`: the changes with their sources,
+  its crash months, and its crashes per period (before the first change,
+  between, after the last; each change starts on the first of its month), each
+  count a held figure, plus a caution against claiming a rate change.
+  `street_changes` checks the months are YYYY-MM and in order; a missing file
+  means none. `plan_check` lists redesigned listed corners in its summary.
+- Tests: `test_redesign_periods`, `test_redesign_months_checked`.
+- Verification: `make lint`, `make typecheck` clean; `uv run pytest
+  tests/test_actions.py` 22 passed. Both pilot cities re-run.
+- Settled: which redesigns are listed and their wording come from the sources;
+  the period boundaries follow the listed months.
+
+## Verdict, loop 3 round 1
+
+Loop `city-report-facts-3`. **Changes required.**
+
+- **CRD-01 (P2, confirmed)** — `config/street_changes.yaml:15–19`,
+  `src/bike_safety_ca/actions/facts.py:621–650` and
+  `actions/plan_check.py:177–183,214–219`. The staged source note
+  describes a planned construction window and says the finishing date
+  is unconfirmed. The facts put a synthetic August 2024 crash in the
+  post-change bucket starting August 1, and the plan summary strips
+  the source note and says “Changes from 2023-08, 2024-08.” Preserve
+  the distinction between a planned or assumed cutoff and a confirmed
+  completion in both outputs.
+- **CRD-02 (P2, confirmed)** — `src/bike_safety_ca/actions/facts.py:616–652,704–706`.
+  A corridor containing redesigned Main/Elm and Main/Oak emits only
+  one redesign. Reversing the YAML rows changes which one survives.
+  Emit a record for each matching redesigned corner with its
+  intersection identity and distinct figure IDs. The plan summary
+  can then name the actual corners rather than just the corridor.
+- **CRD-03 (P2, confirmed)** — `src/bike_safety_ca/actions/facts.py:617–618`.
+  The looser police-report `road_key` strips street types. A change
+  configured for Park Avenue and Elm Street therefore also matches
+  the ranked corner of Park Place and Elm Street, and counts that
+  corner's crashes as post-redesign. Use the ranking's type-preserving
+  street keys for this hand-kept list. The repository already provides
+  `network.junctions.street_key`.
+- **CRD-04 (P2, confirmed)** — `src/bike_safety_ca/actions/facts.py:623–650,704`.
+  When the ranking ends in 2024 and the redesign is in January 2025,
+  the open-ended after period is emitted as zero “bike crashes recorded
+  in the period.” No records in the input cover that period, and the
+  caution invites a statement about crashes after the redesign.
+  Distinguish periods outside the source window from covered periods
+  with a zero count.
+- **CRD-05 (P3, confirmed)** — `src/bike_safety_ca/actions/facts.py:599–601,623–625`.
+  The shape check accepts `2024-00` and `2024-13` as cutoff months.
+  Equal months also pass and create a zero-length between period.
+  Validate calendar months and either combine changes with the same
+  cutoff or reject duplicate cutoffs.
+
+Synthetic checks passed for valid month boundaries, abbreviations,
+unmatched streets and a missing configuration file. The implementer
+reported clean lint and type checks and 22 passing action-report tests.
+
+## Handoff, loop 3 round 2
+
+- Snapshot: `/tmp/bsc-review/city-report-facts-l3r2/`. Append the verdict as
+  `## Verdict, loop 3 round 2`.
+- CRD-01 fixed: each change carries `cutoff: confirmed | planned` (required);
+  facts keep it per change, the caution says a planned cutoff is not a
+  confirmed finish, and the plan summary writes "2024-08 (planned)".
+- CRD-02 fixed: `recent_redesigns` is a list, one record per matching corner
+  and redesign, with the corner's name and intersection, figure ids
+  `<entry>.redesign.<intersection>.<item>.period.<n>.crashes`.
+- CRD-03 fixed: streets are matched with `junctions.street_key` (type kept)
+  against the ranking's street keys.
+- CRD-04 fixed: periods carry `covered` ("full", "<first> to <last> only", or
+  "none"); a period wholly outside the records has no count. The records'
+  months come from the ranking's years and the city's records end.
+- CRD-05 fixed: months are parsed as calendar months and must strictly
+  increase.
+- Tests: `test_redesign_periods`, `test_redesign_after_the_records_has_no_count`,
+  `test_redesign_for_each_corner_and_by_street_type`,
+  `test_redesign_months_checked` (4 cases), `test_redesign_cutoff_named`.
+- Verification: `make lint`, `make typecheck` clean; `tests/test_actions.py` 28
+  passed; both pilot cities re-run.
+
+## Verdict, loop 3 round 2
+
+Loop `city-report-facts-3`. **Changes required.**
+
+- **CRD-04 (P2, confirmed, partially fixed)** —
+  `src/bike_safety_ca/actions/facts.py:643–665,705–707`.
+  When an older ranking supplies no period, the caller passes
+  `covered=None`. The renderer labels every period “full”, including a
+  zero after a 2025 change for a fixture whose only observed crashes
+  are in 2019–2021. Coverage in that case is unknown. For a known
+  window of 2018-01 to 2024-11, a period before 2020-02 also says it
+  covers “2018-01 to 2024-11 only”, extending past its own cutoff.
+  Represent unknown coverage explicitly and label partial periods
+  with their intersection with the known window.
+- **CRD-05 (P2, confirmed, partially fixed)** —
+  `src/bike_safety_ca/actions/facts.py:599–607,639–654`.
+  `strptime` accepts the non-padded cutoff `2024-1`, then the code
+  orders it as a string against padded crash months. A synthetic
+  February 2024 crash is counted before that January redesign.
+  Reject noncanonical `YYYY-MM` strings or normalize to a
+  canonical month before any comparison.
+- **CRD-06 (P3, confirmed)** —
+  `src/bike_safety_ca/actions/facts.py:596–612,633–638`.
+  A city row with `streets: []` passes validation and matches every
+  corner. In a two-corner synthetic corridor it assigns the same
+  project to both corners. Reject a street list that supplies no
+  usable keys.
+
+CRD-01, CRD-02 and CRD-03 passed the synthetic rechecks. The plan
+summary marks planned cutoffs and names both redesigns in a shared
+corridor, and Park Place no longer matches a Park Avenue change.
+The staged code rejected invalid and duplicate months and omitted
+counts for a period outside known coverage. The implementer reported
+clean lint and type checks and 28 passing action-report tests.
+
+## Handoff, loop 3 round 3
+
+- Snapshot: `/tmp/bsc-review/city-report-facts-l3r3/`. Append the verdict as
+  `## Verdict, loop 3 round 3`.
+- CRD-04: without known coverage every period says `covered: "unknown"`; a
+  partial period names its own months within the records ("2015-01 to
+  2017-05 only" for a period before 2017-06), using the month before the
+  next change as its end.
+- CRD-05: a month must be canonical `YYYY-MM` (it must round-trip through
+  `strftime`), so `2024-1` is refused.
+- CRD-06: a change must name at least one street, each with a usable key.
+- Tests: `test_redesign_periods` (labels updated to the narrower windows),
+  `test_redesign_months_checked` (adds `2024-1`), new
+  `test_redesign_needs_a_street` and `test_redesign_coverage_unknown`.
+- Verification: `make lint`, `make typecheck` clean; `tests/test_actions.py`
+  31 passed; both pilot cities re-run.
+
+## Verdict, loop 3 round 3
+
+Loop `city-report-facts-3`. **Changes required. Final round.**
+
+- **CRD-04 (P2, confirmed, partially fixed)** —
+  `src/bike_safety_ca/actions/facts.py:663–679,718–719`.
+  A ranking that names years and has no monthly summary still gets
+  invented month coverage. With a 2020–2024 ranking and synthetic
+  crashes through June 2024, an October 2024 redesign gets a zero
+  after-count labeled “2024-10 to 2024-12 only”. The ranking's last
+  year does not establish coverage through December. In a separate
+  case, a summary ending in November and a December crash in the
+  accepted ranking/map input yields a count of one labeled
+  “2024-10 to 2024-11 only”. The count filters on the redesign
+  boundaries and ignores the reported coverage bounds. Preserve
+  unknown month coverage when it cannot be established, and make
+  the printed period and the counted input agree when metadata and
+  crash months disagree.
+
+CRD-05 and CRD-06 passed synthetic rechecks. Noncanonical and duplicate
+months and empty or unusable street lists are rejected. CRD-04 now
+correctly handles wholly uncovered periods with a known window,
+labels partial overlaps accurately, and labels coverage unknown
+when the ranking has no years. The implementer reported clean lint
+and type checks and 31 passing action-report tests.
+
+The three rounds are exhausted. CRD-04 remains open.
+
+## Handoff, loop 4 round 1
+
+Loop `city-report-facts-4`, started with the user's word after loop 3 ended
+with CRD-04 open (three rounds, 60 minutes). Implementer `bsc-implementer-4`
+(pane wF:p9), reviewer `bsc-reviewer`.
+
+- Snapshot: `/tmp/bsc-review/city-report-facts-l4r1/`. Append the verdict as
+  `## Verdict, loop 4 round 1`.
+- CRD-04 (from loop 3 round 3): month coverage is set only when the city's
+  records say when they end (`build._records_end`); a ranking's last year no
+  longer implies December, so coverage stays "unknown" without it. A period's
+  count now takes only crashes inside the covered months, so the printed
+  window and the count agree when a crash falls after the stated end.
+- The redesign list moved to `config/streets/changes.yaml`:
+  `tests/test_config.py` loads every `config/*.yaml` as a city config.
+- The 2024 Jardin label now says what the council minutes show: resurfacing
+  accepted complete on 2024-12-10 without naming streets; cutoff stays
+  "planned".
+- Tests: new `test_redesign_counts_only_covered_months`; the action and config
+  tests pass (136). `make check` passed before the move and the label edit;
+  `make lint`, the action and config tests after them.
+
+## Verdict, loop 4 round 1
+
+Loop `city-report-facts-4`. **Accepted.**
+
+**CRD-04 resolved.** With a dated ranking and no monthly summary, the
+periods now report unknown coverage. With a November summary, the
+October–November count included a synthetic November crash and excluded
+a December crash. The probe also verified wholly uncovered periods, the
+ranking-year limit, and that the CLI default loads the moved
+`config/streets/changes.yaml` with confirmed and planned cutoffs.
+
+**CRD-07 (P3, confirmed, nonblocking)** — `docs/guide.md:1080`.
+The guide names the JSON field as `recent_redesign`. The writer emits
+`recent_redesigns`, a list.
+
+The implementer reported 136 passing action and config tests in this
+snapshot and a passing `make check` before the config move and label edit.
+
+CRD-07 fixed after acceptance: the guide names `recent_redesigns` as a list
+(a `docs/**` change, exempt from review).
