@@ -9,6 +9,7 @@ Every page carries the credit the EpiCenter agreement asks for.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -20,6 +21,18 @@ import markdown as md
 
 CREDIT = "Source: California Department of Public Health, EpiCenter – California Injury Data Online"
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
+
+
+def chrome_env(home: str) -> dict[str, str]:
+    """The environment for a headless Chrome whose profile and temp files go in ``home``.
+
+    With no session bus, Chrome never asks the desktop portal for settings: the portal
+    otherwise keeps every request a short-lived Chrome abandons, and grows without
+    bound over many prints and screenshots. Its temp files go in ``home`` rather than
+    /tmp, so they are removed with it.
+    """
+    return {**os.environ, "TMPDIR": home, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+
 
 # The site's look (``site/style.css``): its type, Public Sans, then the device's own
 # interface font, and its colours: ink, muted text, rules, the green accent and its
@@ -207,14 +220,14 @@ def print_url(url: str, target: Path, wait_ms: int = 0) -> Path:
     browser = next((found for b in BROWSERS if (found := shutil.which(b))), None)
     if browser is None:
         raise RuntimeError("printing a PDF needs Google Chrome or Chromium")
-    with tempfile.TemporaryDirectory() as profile:
+    with tempfile.TemporaryDirectory(prefix="chrome-", ignore_cleanup_errors=True) as home:
         subprocess.run(
             [
                 browser,
                 "--headless=new",
                 "--disable-gpu",
                 "--no-first-run",
-                f"--user-data-dir={profile}",
+                f"--user-data-dir={home}/profile",
                 "--no-pdf-header-footer",
                 *([f"--virtual-time-budget={wait_ms}"] if wait_ms else []),
                 f"--print-to-pdf={target}",
@@ -224,5 +237,6 @@ def print_url(url: str, target: Path, wait_ms: int = 0) -> Path:
             capture_output=True,
             stdin=subprocess.DEVNULL,
             timeout=300,
+            env=chrome_env(home),
         )
     return target
