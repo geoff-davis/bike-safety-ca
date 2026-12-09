@@ -18,6 +18,7 @@ import pandas as pd
 import pytest
 
 from bike_safety_ca.hospital import charts, pdf
+from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
 
 CONFIG = """
@@ -190,6 +191,11 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     )
     # The table holds every top corner, more than the list above it, and says so.
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
+    # The road words in the reasons are said under them, once (#227).
+    why = city[city.index("and why</summary>") :]
+    why = why[: why.index("</details>")]
+    assert f'<p class="caveat">{ranking.ROADS_GLOSS}</p>' in why
+    assert city.count(ranking.ROADS_GLOSS) == 1
     assert f'<h2 id="model">{site._icon("model", 22)}Risky intersections</h2>' in city
     assert "predicted risk" not in city
     # The city's own sections come first; the county hospital figures, which link away
@@ -205,6 +211,12 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and '<span class="draft">Draft</span>' in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
+    # Near the top, the way to a meeting: what to print, how to credit, the guide (#228).
+    meeting = city[city.index('<p class="sub meeting">') :]
+    meeting = meeting[: meeting.index("</p>")]
+    assert '<a href="#cite">credit this page</a>' in meeting
+    assert city.index('<p class="sub meeting">') < city.index('<h2 id="crashes"')
+    assert '<h2 id="cite">Credit this page</h2>' in city
     credits = (out / "credits" / "index.html").read_text()
     assert (
         "<summary>Exampleton: Exampleton schools (1 source)</summary><ul>"
@@ -2155,11 +2167,29 @@ def test_the_credits_page_lists_sources_the_studies_share_once(tmp_path: Path) -
     credits = (out / "credits" / "index.html").read_text()
     assert credits.count(f"<li>{shared}</li>") == 1
     assert "Every routes study uses these:</p><ul><li>Streets: OpenStreetMap</li></ul>" in credits
-    assert f"Exampleton schools (1 source)</summary><ul><li>{local}</li>" in credits
-    assert "Exampleton stations (1 source)</summary><ul><li>Rail map</li>" in credits
+    # Each count is the study's own, with the total its city's page gives (#228).
+    assert (
+        f"Exampleton schools (1 source of its own, 2 in all)</summary><ul><li>{local}</li>"
+        in credits
+    )
+    assert (
+        "Exampleton stations (1 source of its own, 2 in all)</summary><ul><li>Rail map</li>"
+        in credits
+    )
+    assert "Only the shared sources" not in credits
     # A city's page still lists each study's sources in full.
     city = (out / "exampleton" / "index.html").read_text()
     assert city.count(shared) >= 2 and local in city and "Rail map" in city
+    # The schools study's export lists the shared source twice: its city card counts it
+    # once, as the credits page does, so both say 2 (#228).
+    assert "<summary>Sources for this study (2)</summary>" in city
+    # A study with only the shared sources is named, not left out.
+    stations["credits"] = [shared]
+    (second / "site.json").write_text(json.dumps(stations))
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    credits = (out / "credits" / "index.html").read_text()
+    assert '<p class="sub">Only the shared sources: Exampleton: Exampleton stations.</p>' in credits
+    assert "Exampleton stations (" not in credits
 
 
 def test_studies_with_the_same_sources_have_no_list_of_their_own(tmp_path: Path) -> None:
@@ -2362,7 +2392,8 @@ def test_a_city_page_says_where_the_records_end_and_how_to_credit_it(tmp_path: P
     site.build(built, out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "Crash data 2020–2021, records to September 2021 · built" in city
-    assert "To credit this page: Bike crashes in Exampleton" in city
+    # The line to paste has a section of its own (#228), not "To credit this page:".
+    assert '<p class="cite">Bike crashes in Exampleton' in city
     assert "from crash records 2020 to September 2021 in TIMS" in city
     # With no table of months the page says only the years, and credits by year.
     plain = (out / "plainville" / "index.html").read_text()
@@ -2904,6 +2935,19 @@ def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> No
     )
     assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
         "about 2.6"
+    )
+
+
+def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
+    # #227: four labelled figures ran together into one hard-to-scan sentence.
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    phone = style[style.index("@media (max-width: 480px)") :]
+    assert (
+        "table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+3) { display: block;" in phone
+    )
+    assert (
+        'tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {\n    content: attr(data-label) " "; }'
+        in phone
     )
 
 

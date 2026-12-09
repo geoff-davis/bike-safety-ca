@@ -104,6 +104,7 @@ table.index a { display: inline-block; padding: .6rem 0; }
 .draft { font-size: 13px; font-weight: 600; background: #fbeebf; color: #5c4400; border-radius: 3px;
          padding: 0 .4rem; }
 .credit, footer { color: var(--muted); font-size: 14px; }
+p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
@@ -185,6 +186,7 @@ a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   header, div.crumbs, nav.actions { display: none; }
+  p.meeting { display: none; }
   /* On paper the index fits the page and wraps, rather than being cut at its edge. */
   .wide { overflow: visible; }
   table.index { min-width: 0; }
@@ -349,6 +351,12 @@ main.page tbody tr > :first-child { font-weight: 600; }
   table.corners tbody td:nth-child(n+3)::before { content: attr(data-label) " ";
     color: var(--muted); }
   table.corners tbody td:nth-child(n+4)::before { content: " · " attr(data-label) " "; }
+  /* A row with three or more figures (the stand-out corners) puts each on its own
+     line: run together they read as one sentence (#227). */
+  table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+3) { display: block;
+    width: auto; text-align: left; }
+  table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {
+    content: attr(data-label) " "; }
   .wide:has(> table.corners) { overflow: visible; }
   a.button { display: flex; justify-content: center; align-items: center; width: 100%;
     min-height: 48px; box-sizing: border-box; }

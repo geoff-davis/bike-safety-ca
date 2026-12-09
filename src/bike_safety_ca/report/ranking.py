@@ -313,6 +313,16 @@ ROAD_WORDS = {
 }
 
 
+# What those words mean, said under the list that uses them (#227). The classes come
+# from OpenStreetMap's road types (``network.junctions.HIGHWAY_RANK``).
+ROADS_GLOSS = (
+    "Road types are from OpenStreetMap. A major road is one of the city's biggest through "
+    "routes; a main road carries traffic between parts of the city; a connecting street "
+    "links neighbourhoods to the main roads; a local street serves the homes and shops "
+    "along it."
+)
+
+
 def _road(value: Any) -> str:
     """A road class as the city page says it."""
     word = str(value).lower()
