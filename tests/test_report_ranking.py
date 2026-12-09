@@ -71,12 +71,17 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
         "A major road meets a main road. Recorded in 2015–2024: 1 bike crash and "
         "16 car-only crashes. Expected at a corner like this: about 4.2 bike crashes "
-        "per 10 years."
+        "per 10 years. Fewer bike crashes are recorded here than the model expects: its car"
+        " crashes and the bike crashes along its streets raise the estimate above its own count."
     )
     # Five years of records: the estimate over them is doubled to make ten.
-    assert ranking.why(top.iloc[0], (2020, 2024)).endswith("about 8.5 bike crashes per 10 years.")
+    assert "about 8.5 bike crashes per 10 years." in ranking.why(top.iloc[0], (2020, 2024))
     # Years unknown: nothing to scale by, so the estimate is over the years used.
-    assert ranking.why(top.iloc[0]).endswith("about 4.2 bike crashes over the years used.")
+    assert "about 4.2 bike crashes over the years used." in ranking.why(top.iloc[0])
+    # As many bike crashes recorded as expected: the rank needs no word on its streets.
+    busy = top.iloc[0].copy()
+    busy["observed_bike_crashes"] = 5
+    assert "along its streets" not in ranking.why(busy, (2015, 2024))
     # No estimate (the blend) and no second road class: none is made up.
     assert ranking.why(top.iloc[1], (2015, 2024)) == (
         "Connecting streets meet. Recorded in 2015–2024: 2 bike crashes and 1 car-only crash."
@@ -91,11 +96,22 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
         "n": "Elm Street / Oak Avenue",
         "lat": 34.05,
         "lon": -118.05,
-        "o": 1,  # the bike crashes recorded and expected over the years: the panel's columns
-        "e": 4.25,  # unrounded: the map judges "under 0.1" on it
+        "o": 1,  # the bike crashes recorded over the years
+        "e": 4.2,  # per 10 years (these are ten), rounded as the pop-up's "about 4.2" is
         "w": ranking.why(top.iloc[0], (2015, 2024)),
     }
     assert marks[1]["e"] is None  # the blend makes no estimate
+    # Five years of records: the panel's expected figure is per 10 years, as the pop-up's.
+    assert ranking.markers(top, (2020, 2024))[0]["e"] == 8.5
+    # One rule for the figure on every page: a tie rounds as the words do, and a tiny
+    # estimate is "under 0.1" in the words as the map's table writes it (REW-01).
+    assert ranking.shown(4.25) == "about 4.2" and ranking.shown(0.04) == "under 0.1"
+    tiny = top.iloc[0].copy()
+    tiny["expected_bike_crashes"] = 0.04
+    assert "Expected at a corner like this: under 0.1 bike crashes" in ranking.why(
+        tiny, (2015, 2024)
+    )
+    assert ranking.markers(top.assign(expected_bike_crashes=0.04), (2015, 2024))[0]["e"] == 0.04
 
 
 def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> None:
