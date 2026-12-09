@@ -2631,14 +2631,14 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
     browser = next((found for b in pdf.BROWSERS if (found := shutil.which(b))), None)
     if browser is None:
         return False
-    with tempfile.TemporaryDirectory() as profile:
+    with tempfile.TemporaryDirectory(prefix="chrome-", ignore_cleanup_errors=True) as home:
         subprocess.run(
             [
                 browser,
                 "--headless=new",
                 "--disable-gpu",
                 "--no-first-run",
-                f"--user-data-dir={profile}",
+                f"--user-data-dir={home}/profile",
                 f"--window-size={size}",
                 "--hide-scrollbars",
                 "--virtual-time-budget=8000",
@@ -2649,6 +2649,7 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
             capture_output=True,
             stdin=subprocess.DEVNULL,
             timeout=300,
+            env=pdf.chrome_env(home),
         )
     return target.exists()
 
