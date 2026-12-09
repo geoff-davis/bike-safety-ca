@@ -351,6 +351,12 @@ main.page tbody tr > :first-child { font-weight: 600; }
   table.corners tbody td:nth-child(n+3)::before { content: attr(data-label) " ";
     color: var(--muted); }
   table.corners tbody td:nth-child(n+4)::before { content: " · " attr(data-label) " "; }
+  /* A row with three or more figures (the stand-out corners) puts each on its own
+     line: run together they read as one sentence (#227). */
+  table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+3) { display: block;
+    width: auto; text-align: left; }
+  table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {
+    content: attr(data-label) " "; }
   .wide:has(> table.corners) { overflow: visible; }
   a.button { display: flex; justify-content: center; align-items: center; width: 100%;
     min-height: 48px; box-sizing: border-box; }
