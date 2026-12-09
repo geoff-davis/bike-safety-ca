@@ -142,16 +142,24 @@ def _redesign(facts: Facts, record: Mapping[str, Any]) -> str:
 
 def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
     f = entry["figures"]
-    parts = [f"{_crashes(facts, f['bike_crashes'])} recorded"]
+    # The counts as a row of figures, the most severe marked; the words follow.
+    stats = [
+        f"<li><b>{facts.text(f['bike_crashes'])}</b>"
+        f" bike crash{'' if facts.value(f['bike_crashes']) == 1 else 'es'}</li>",
+        f"<li><b>{facts.text(f['injury_crashes'])}</b> with injuries</li>",
+    ]
+    if facts.value(f["severe_crashes"]):
+        stats.append(
+            f'<li class="sev"><b>{facts.text(f["severe_crashes"])}</b> fatal or serious</li>'
+        )
+    if facts.value(f["child_crashes"]):
+        stats.append(f"<li><b>{facts.text(f['child_crashes'])}</b> with a child cyclist</li>")
+    line = "Recorded"
     if "first_year" in f and "last_year" in f:
         first, last = facts.text(f["first_year"]), facts.text(f["last_year"])
-        parts[0] += f" from {first} to {last}" if first != last else f" in {first}"
-    details = [f"{facts.text(f['injury_crashes'])} with injuries"]
-    if facts.value(f["severe_crashes"]):
-        details.append(f"{facts.text(f['severe_crashes'])} fatal or serious")
-    if facts.value(f["child_crashes"]):
-        details.append(f"{facts.text(f['child_crashes'])} with a child cyclist")
-    line = f"{parts[0]} ({', '.join(details)})."
+        line += f" from {first} to {last}." if first != last else f" in {first}."
+    else:
+        line += "."
     if "typical_crashes" in f and "extra_crashes" in f:
         # The comparison is over the ranking's years, and for a corridor it is the
         # typical count of its corners together.
@@ -168,7 +176,7 @@ def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
     shared = entry.get("shared_conflict")
     if shared:
         line += f" {facts.text(shared['crashes'])} of them involved a {e(shared['conflict'])}."
-    return f"<p>{line}</p>"
+    return f'<ul class="stats">{"".join(stats)}</ul><p>{line}</p>'
 
 
 def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -354,6 +362,7 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
         else ""
     )
     title = f'<a href="{crash_link(facts, first["lat"], first["lon"])}">{e(entry["name"])}</a>'
+    severe = facts.value(entry["figures"]["severe_crashes"]) > 0
     corners = (
         f'<p class="sub">Corners: {e(_and([c["name"] for c in entry["corners"]]))}.</p>'
         if entry["kind"] == "corridor"
@@ -361,8 +370,9 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
     )
     redesigns = "".join(_redesign(facts, r) for r in entry.get("recent_redesigns", []))
     return (
-        f'<li class="corner" id="{e(entry["id"])}">{figure}<div>'
-        f"<h3>{e(str(entry['place']))}. {title}</h3>{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
+        f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
+        f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
+        f"{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{redesigns}</div></li>"
     )
 
@@ -414,8 +424,12 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
     items += [(_barrier(facts, x), x) for x in found.get("barriers", [])]
     if not items:
         return ""
-    rows = []
+    # Grouped under each study's name, so each line starts with what it found.
+    groups: dict[str, list[str]] = {}
     for text, item in items:
+        lead = f"{_study(item)} "
+        if item.get("study") and text.startswith(lead):
+            text = text[len(lead)].upper() + text[len(lead) + 1 :]
         near = []
         for hit in item.get("near", []):
             said = names.get(hit["id"])
@@ -424,16 +438,20 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
                 said += f" ({e(hit['corner'])})"
             if said and said not in near:
                 near.append(said)
-        rows.append(
+        groups.setdefault(str(item.get("study") or ""), []).append(
             f"<li>{text}"
-            + (f' <span class="sub">(at {_and(near)})</span>' if near else "")
+            + (f' <span class="at">(at {_and(near)})</span>' if near else "")
             + "</li>"
         )
+    lists = "".join(
+        (f"<h3>{e(study)}</h3>" if study else "") + f'<ul class="findings">{"".join(rows)}</ul>'
+        for study, rows in groups.items()
+    )
     return (
         '<section class="findings"><h2>What the route studies found</h2>'
         f"<p>{e(found['rule'])} These are the studies' findings from modelled routes, not"
         " designs: what a street needs is for the city's engineers to decide.</p>"
-        f'<ul class="findings">{"".join(rows)}</ul></section>'
+        f"{lists}</section>"
     )
 
 
@@ -530,6 +548,23 @@ def _limits(facts: Facts) -> str:
     )
 
 
+def _headline(facts: Facts) -> str:
+    """Two or three figures for the top of the first page, from the facts."""
+    # (figure, words for several, words for one, marked as severity)
+    figures = [
+        ("city.listed_places", "places listed", "place listed", False),
+        ("city.listed_bike_crashes", "bike crashes at them", "bike crash at them", False),
+        ("city.listed_severe_crashes", "fatal or serious", "fatal or serious", True),
+    ]
+    tiles = [
+        f"<li{' class="sev"' if severe else ''}><b>{facts.text(key)}</b>"
+        f"<span>{one if facts.value(key) == 1 else many}</span></li>"
+        for key, many, one, severe in figures
+        if key in facts.numbers
+    ]
+    return f'<ul class="headline">{"".join(tiles)}</ul>' if tiles else ""
+
+
 def body(
     held: Mapping[str, Any],
     built: str,
@@ -559,9 +594,11 @@ def body(
     listed = "".join(_entry(facts, x, pictures or {}) for x in entries)
     sources = " · ".join(e(c) for c in (held.get("credits", []) if credits is None else credits))
     return (
-        f'<div class="report"><h1>Bike safety in {city}: places to start</h1>'
+        f'<div class="report"><div class="band"><p class="kicker">Bike safety briefing</p>'
+        f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
         f' · <a href="{e(_site(facts, "index.html"))}">the city\'s page</a></p>'
+        f"{_headline(facts)}</div>"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"<p>The places in {city} where more bike crashes were recorded than"

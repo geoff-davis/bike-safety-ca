@@ -636,7 +636,25 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert 'src="corner-2.webp"' in page
     # Figures appear in the facts' own words.
     first = held["entries"][0]["figures"]
-    assert f"{held['numbers'][first['bike_crashes']]['text']} bike crashes" in page
+    # The counts as a row of figures; the corner with a fatal or serious crash marked.
+    assert f"<b>{held['numbers'][first['bike_crashes']]['text']}</b> bike crashes" in page
+    assert 'class="corner severe"' in page and '<li class="sev"><b>' in page
+    # The first page's headline figures are the facts' own.
+    listed = held["numbers"]["city.listed_bike_crashes"]
+    assert listed["value"] == sum(
+        held["numbers"][x["figures"]["bike_crashes"]]["value"] for x in held["entries"]
+    )
+    assert f"<li><b>{listed['text']}</b><span>bike crashes at them</span></li>" in page
+    severe = held["numbers"]["city.listed_severe_crashes"]["text"]
+    assert f'<li class="sev"><b>{severe}</b><span>fatal or serious</span></li>' in page
+    # CRD-01: places as the cards number them, a corridor one place.
+    places = held["numbers"]["city.listed_places"]
+    assert places["value"] == len(held["entries"]) < held["numbers"]["city.listed"]["value"]
+    assert f"<li><b>{places['text']}</b><span>places listed</span></li>" in page
+    # CRD-03: without the severity figure no other tile is marked.
+    trimmed = {**held, "numbers": dict(held["numbers"])}
+    del trimmed["numbers"]["city.listed_severe_crashes"]
+    assert 'class="sev"><b>' not in city_report._headline(city_report.Facts(trimmed))
     assert "Places to watch" in page and "Ash Street / Birch Street" in page
     assert "Changed recently." in page and "planned date" in page
     assert "Too few crashes to tell" in page
@@ -796,6 +814,8 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert ">(C1, Main Street and Oak Street)</a>" in page
     assert "What the route studies found" in page
     assert "(at place to watch 1)" in page
+    # City-wide, grouped under the study's name: each line starts with what it found.
+    assert '<h3>Town schools</h3><ul class="findings"><li>Flags a crossing for cycling <a' in page
     assert "(at place 1 (Main Street / Oak Street))" in page
 
 

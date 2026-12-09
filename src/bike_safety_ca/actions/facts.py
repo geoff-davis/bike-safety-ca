@@ -1072,6 +1072,21 @@ def facts(
     numbers = Numbers()
     numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
     numbers.add("city.listed", len(kept), unit="corners in the report")
+    numbers.add(
+        "city.listed_places",
+        len(corridors(kept)),
+        unit="places in the report: its corners, three or more on one street as one corridor",
+    )
+    numbers.add(
+        "city.listed_bike_crashes",
+        sum(c.bike for c in kept),
+        unit="police-recorded bike crashes at the corners in the report",
+    )
+    numbers.add(
+        "city.listed_severe_crashes",
+        sum(c.severe for c in kept),
+        unit="fatal or serious-injury bike crashes at the corners in the report",
+    )
     if years:
         numbers.add("city.first_year", years[0], str(years[0]))
         numbers.add("city.last_year", years[1], str(years[1]))
