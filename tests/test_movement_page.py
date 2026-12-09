@@ -1436,9 +1436,9 @@ YEARS = [_crash(y=year) for year in (2020, 2021, 2022, 2023, 2024)]
         ),
         (2019, 2024, "From year 2019 is before the records.", "first"),
         (2020, 2025, "To year 2025 is after the records.", "last"),
-        ("", 2024, "Give a From year.", "first"),
-        (2021, "", "Give a To year.", "last"),
-        ("abc", 2024, "Give a From year.", "first"),
+        ("", 2024, "The From year is missing.", "first"),
+        (2021, "", "The To year is missing.", "last"),
+        ("abc", 2024, "The From year is not a number.", "first"),
         ("2020.5", 2024, "From year 2020.5 is not a whole year.", "first"),
     ],
     ids=["reversed", "both outside", "before", "after", "no first", "no last", "no number", "part"],
@@ -2568,7 +2568,7 @@ def test_a_corner_s_pop_up_says_what_matches_the_filters_as_they_now_are(
     # A year that is no year: no crash is shown and the pop-up closes.  (Such a year is
     # not in the address, so a fresh tab has every year; it has no pop-up either.)
     empty = _places(asked, "#34.05,-118.05,16" if asked else "", way + "T_.set('y0','');", MIXED)
-    assert empty["pop"] == "" and empty["count"].startswith("Give a From year.")
+    assert empty["pop"] == "" and empty["count"].startswith("The From year is missing.")
     assert "corner" not in empty["url"] and _reopened(empty, rows=MIXED)["pop"] == ""
 
 
@@ -4140,7 +4140,8 @@ def test_with_the_city_alone_the_panel_offers_the_margins_crashes() -> None:
         "const out={city:T_.ids.panel.innerHTML,n:T_.crashes().length};T_.ids.widen.onclick();"
         "out.area=T_.ids.area.value;out.n2=T_.crashes().length;console.log(JSON.stringify(out));",
     )
-    assert "<br>1 more within 300 m of the city line. " in found["city"]
+    # The button, and the space before it, are screen-only (#228): paper keeps the count.
+    assert '<br>1 more within 300 m of the city line.<span class="screen"> <button' in found["city"]
     assert 'id="widen" data-f="widen">Show them</button>' in found["city"]
     assert found["n"] == 1 and found["area"] == "all" and found["n2"] == 2
 
@@ -4634,3 +4635,23 @@ def test_counts_carry_thousands_separators_as_the_city_pages_do() -> None:
     assert "${rows.filter(r=>r.pk===hi).length}" not in TEMPLATE
     # Defined before the first line that runs it at load (the age definition).
     assert TEMPLATE.index("const num=") < TEMPLATE.index("${num(none)}")
+
+
+def test_screen_only_instructions_stay_off_paper() -> None:
+    # #228: a print-out kept "Click a circle ..." and "Zoom in for ..." from the screen.
+    assert '<div class="note screen">Click a pattern to pick out its crashes.</div>' in TEMPLATE
+    assert TEMPLATE.count('<span class="screen">Zoom in for ${tip("collision diagrams"') == 2
+    assert (
+        '<span class="screen">Click a circle for the corner\'s streets and its estimate.'
+        in TEMPLATE
+    )
+    assert '<span class="screen">Click a circle for the corner\'s record.' in TEMPLATE
+    assert "@media print{.screen,.hl{display:none}}" in TEMPLATE
+    # The panel's actions and directions too; what they act on stays on paper.
+    for marked in (
+        '<span class="screen"> <button type="button" class="lk" id="widen"',
+        '<span class="screen"><br><button id="unpick" type="button">Show every crash</button></span>',
+        '<div class="note screen">Choose a crash to pick out its diagram on the map.</div>',
+        '<span class="screen"> "Reset filters", under More filters, puts every filter back.</span>',
+    ):
+        assert marked in TEMPLATE, marked
