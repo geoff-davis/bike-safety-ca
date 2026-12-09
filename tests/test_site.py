@@ -364,6 +364,32 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert pdf.CREDIT in county
 
 
+def test_hospital_pages_lead_with_figures_and_link_to_their_cities(tmp_path: Path) -> None:
+    """#226: the state page was a list of links, and a county's page did not lead to
+    the site's pages for its cities."""
+    config = _outputs(tmp_path)
+    (tmp_path / "out" / "hospital" / "hospital_profile_california.md").write_text(
+        "# Bike injuries treated in hospital: California, 2023–2024\n\n**Purpose.** x\n\n"
+        "## By age\n\n- **Highest at ages 10–14:** 200 per 100,000.\n- Not a finding.\n"
+        "- **Admitted most at 85+:** 29%.\n\n## By sex\n\n- **Not this one:** 3 times.\n"
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    state = (out / "state" / "index.html").read_text()
+    assert "Bicycle" not in state[: state.index("<ul>")]
+    lead = state[state.index("Headline figures") : state.index("Read the full report")]
+    assert "<strong>Highest at ages 10–14:</strong> 200 per 100,000." in lead
+    assert "<strong>Admitted most at 85+:</strong> 29%." in lead
+    assert "Not a finding" not in lead and "Not this one" not in lead
+    assert '<a href="hospital_profile_california.html">Read the full report</a>' in state
+    county = (out / "county" / "example" / "index.html").read_text()
+    cities = county[county.index("City pages in this county") :]
+    assert '<a href="../../exampleton/index.html">Exampleton</a>' in cities
+    assert "plainville" not in cities  # another county's city
+    # A report with no findings to lead with leaves the page as it was.
+    assert site._headline([tmp_path / "missing"]) == ""
+
+
 def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -960,8 +986,11 @@ def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path
     county = (out / "county" / "example" / "index.html").read_text()
     assert (
         '<a class="how" href="../../methods/hospital.html">How these figures are made</a>'
-        '</aside><div class="text">' in county
+        '<p class="rail-head">City pages in this county</p>' in county  # then its cities (#226)
     )
+    # HP1208-01: with the city links the rail can be taller than the window, so it
+    # scrolls in itself rather than leaving links below the window.
+    assert "position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow-y:auto}}" in county
     assert ".rail,.site-foot{display:none}" in county
     assert 'href="../methods/hospital.html"' in (out / "state" / "index.html").read_text()
     assert 'href="methods/index.html">How it is all made' in (out / "index.html").read_text()

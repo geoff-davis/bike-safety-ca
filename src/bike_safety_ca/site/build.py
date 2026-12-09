@@ -1620,9 +1620,9 @@ def state_page(site: Site) -> str:
         for p in site.state_reports
     )
     body = (
-        f"<h1>{e(_injuries('California'))}</h1><p>Bicycle injuries treated in emergency"
+        f"<h1>{e(_injuries('California'))}</h1><p>Bike injuries treated in emergency"
         " departments and admitted"
-        f" to hospital, statewide.</p><ul>{items}</ul>"
+        f" to hospital, statewide.</p>{_headline(site.state_reports)}<ul>{items}</ul>"
     )
     counties = [k for k in site.counties.values() if k.hospital]
     if counties:
@@ -1638,6 +1638,34 @@ def state_page(site: Site) -> str:
     body += _how(site, "hospital", "How these figures are made", "../")
     return shell(
         site, _injuries("California"), body, depth=1, trail=[(_injuries("California"), None)]
+    )
+
+
+def _county_cities(site: Site, county: str) -> str:
+    """Links from a county's hospital page to the site's pages for its cities (#226)."""
+    links = "".join(
+        f'<li><a href="../../{c.id}/index.html">{e(c.name)}</a></li>'
+        for c in sorted(site.cities, key=lambda c: c.name)
+        if c.county == county
+    )
+    return f'<p class="rail-head">City pages in this county</p><ul class="cities">{links}</ul>'
+
+
+def _headline(stems: Sequence[Path]) -> str:
+    """The state page's headline figures: the findings that open the first report's
+    first section (its bold-led bullets), with a link to read on (#226).  Empty when
+    the report has none, so the page is then the list of reports alone."""
+    if not stems or not stems[0].with_suffix(".md").exists():
+        return ""
+    text = stems[0].with_suffix(".md").read_text()
+    first = re.search(r"^## .+?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    found = re.findall(r"^- (\*\*.+)$", first.group(1), re.M) if first else []
+    if not found:
+        return ""
+    items = _render("\n".join(f"- {line}" for line in found))
+    return (
+        f'<div class="headline"><h2>Headline figures</h2>{items}'
+        f'<p><a href="{stems[0].name}.html">Read the full report</a></p></div>'
     )
 
 
@@ -2278,7 +2306,9 @@ SCREEN = (
     "@media screen and (min-width:641px){main.report{display:grid;"
     "grid-template-columns:minmax(0,1fr) 220px;gap:40px;align-items:start}"
     "main.report>.text{grid-area:1/1}main.report>.rail{grid-area:1/2;"
-    "border-left:1px solid #d0d7d4;padding-left:24px;position:sticky;top:1rem}}"
+    "border-left:1px solid #d0d7d4;padding-left:24px;position:sticky;top:1rem;"
+    # A rail taller than the window (a county's city links, #226) scrolls in itself.
+    "max-height:calc(100vh - 2rem);overflow-y:auto}}"
     "@media screen and (max-width:640px){body{padding:0 16px 2rem}"
     ".site-nav{margin:0 -16px;padding:.3rem 16px}.site-nav nav.site{gap:0 .9rem;font-size:15px}"
     "h1,main.report h1{font-size:34px}h2{font-size:24px}"
@@ -2392,7 +2422,9 @@ def _sections(body: str, topic: str = "") -> tuple[str, list[tuple[str, str]]]:
     return H2.sub(mark, body), found
 
 
-def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail = ()) -> str:
+def report_page(
+    site: Site, stem: Path, depth: int, printed: str, trail: Trail = (), cities: str = ""
+) -> str:
     """A hospital report's own page: the page the report printed, with what the site's
     other pages have (a title, the icon, the bar, the footer) and, under its heading, a
     link to its PDF, which sits beside the page as ``printed``.
@@ -2448,7 +2480,7 @@ def report_page(site: Site, stem: Path, depth: int, printed: str, trail: Trail =
     )
     rail = _rail(
         sections,
-        f'<a class="pdf-link" href="{e(printed)}">Download this report (PDF)</a>{how}',
+        f'<a class="pdf-link" href="{e(printed)}">Download this report (PDF)</a>{how}{cities}',
     )
     # A phone has no room for the rail beside the text: the same links stand before
     # the first section instead, where they come in reading and keyboard order, and
@@ -3041,6 +3073,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
                     depth=2,
                     printed="report.pdf",
                     trail=[(_injuries(county.name), None)],
+                    cities=_county_cities(site, county.id),
                 ),
             )
             _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
