@@ -706,7 +706,7 @@ def _unusual(city: City) -> str:
         )
     head = (
         '<tr><th class="n">Rank</th><th>Corner</th><th class="n">Recorded</th>'
-        '<th class="n">Typical for a corner like it</th><th>Chance alone?</th>'
+        '<th class="n">Typical for a corner like it</th><th>Could it be chance?</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
     )
@@ -2036,8 +2036,8 @@ def methods_index(site: Site) -> str:
             else parts
         )
         body += (
-            "<h2>Walking and cycling routes</h2><p>Written with the route model:"
-            f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
+            "<h2>Walking and cycling routes</h2><p>The route maps are made with the"
+            f' walkbike-routes model, whose <a href="{ROUTES_CODE}">source code</a> is public.</p>'
             f"<ul>{items}</ul>"
         )
     return shell(
@@ -2129,8 +2129,8 @@ def maps_guide_page(site: Site) -> str:
             _folder(MAPS_GUIDE),
             published_pictures(site),
         )
-        + '<p class="how">Written with the route model:'
-        + f' <a href="{ROUTES_CODE}">its source code</a>.</p>'
+        + '<p class="how">The route maps are made with the walkbike-routes model, whose'
+        + f' <a href="{ROUTES_CODE}">source code</a> is public.</p>'
     )
     return shell(site, title, _text(body), depth=1, trail=trail, part="guide", kind="page")
 
