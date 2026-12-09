@@ -28,7 +28,7 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 .seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--link);color:#fff}
 #more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
 #morebox .f{max-width:100%;flex-wrap:wrap}#morebox select{max-width:100%;min-width:0}
-#nofilt{color:var(--muted)}
+#nofilt{color:var(--muted)}.leaflet-control.covered{visibility:hidden}
 #count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 #fon{color:var(--muted);font-size:13px}#fon button{margin-left:6px}
@@ -123,7 +123,8 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
-  #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}}
+  #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
+  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}}
 @media screen and (max-width:480px){
   body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
   body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
@@ -146,7 +147,7 @@ main{flex:1;display:flex;min-height:0}
   .legend.open summary::before{content:"";position:absolute;top:2px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
   .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:60vh!important}
   .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
-@media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link{padding:0 7px;font-size:14px}}
+@media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link,#print{padding:0 7px;font-size:14px}#filters[hidden]~#find{flex-basis:100%}}
 body.printing #credits{display:none}
 body.printing main{display:grid;grid-template-columns:6.5in 3.25in;gap:0 .25in;align-items:start}
 body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}
@@ -732,10 +733,20 @@ function fitPop(p,html){
   // The key, in the lower left corner, is drawn over pop-ups: one it would cover moves right of it, where the map has room.
   const kr=lg.getContainer().getBoundingClientRect(),r=el.getBoundingClientRect(),right=byId("map").getBoundingClientRect().right-E;
   if(kr.width&&r.left<kr.right&&r.right>kr.left&&r.top<kr.bottom&&r.bottom>kr.top&&kr.right+E+r.width<=right)shift(p,el,dx+Math.round(kr.right+E-r.left),under?h+33:7);
-  return p;}
+  uncover();return p;}
 function shift(p,el,dx,dy){ // a pop-up dx sideways, its tip kept on its corner as near as its width allows
   const reach=Math.max(0,el.offsetWidth/2-24);el.querySelector(".leaflet-popup-tip-container").style.marginLeft=(Math.max(-reach,Math.min(reach,-dx))-20)+"px";
   p.options.offset=[dx,dy];p.update();}
+// On a narrow map a pop-up spans most of the map, so one above its corner can lie under the zoom buttons or the layers button, which
+// hide its first line (#224). While the open pop-up lies under a control in the map's top corners, that control is put away (covered:
+// out of sight, out of the Tab order); it comes back when the pop-up closes or moves off it. The map is not moved for it.
+// A control that holds the focus is never put away (the next key press would be lost): it waits until the focus has left it.
+let openPop=null;
+const uncover=()=>{const el=openPop&&openPop.getElement&&openPop.getElement(),r=el&&map.getSize().x<=760?el.getBoundingClientRect():null;
+  for(const c of byId("map").querySelectorAll(".leaflet-top .leaflet-control")){const q=r&&!c.contains(document.activeElement)&&c.getBoundingClientRect();
+    c.classList.toggle("covered",!!q&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top);}};
+map.on("popupopen",e=>{openPop=e.popup;uncover();}).on("popupclose",e=>{if(e.popup===openPop)openPop=null;uncover();}).on("moveend zoomend resize",uncover);
+document.addEventListener("focusin",uncover);
 function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of}).setLatLng([s.lat,s.lon]);p.again=()=>listPopup(s,p.html,corner,of);return fitPop(p,html);}
 // What a corner's pop-up says among the recorded crashes: its crashes that match the filters or, where none does, that none does.
 // Nothing ("") where it has no pop-up: among the collision diagrams, which show its crashes themselves; out of the window; and while
@@ -937,7 +948,6 @@ function layout(rows){ // collision diagrams: each crash at its crash point (see
     if(n>1){const a=(n-2)*2.4;r.ox=Math.round(44*Math.cos(a));r.oy=Math.round(44*Math.sin(a));}else{r.ox=0;r.oy=0;}}
 }
 const crashes=n=>n+" crash"+(n===1?"":"es");
-const UNFILTERED=" · the crash filters do not apply to this view";
 // The header for the view in hand, given how many crashes match the filters and the level of the map.
 // The filters choose among the recorded crashes. The other two views show the model's corners, which no filter
 // changes: there the filters are put away, to come back as they were left with the recorded crashes.
@@ -955,8 +965,8 @@ function head(n,lv){
   for(const i of ["y0","y1"])$(i).setAttribute("aria-invalid",String(faulty.includes(i)));
   // At a corner the reader came to for its crashes (see seeAt), filters still on may hide some: said beside the count, with the way to all of them. Area was seen to on the way.
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
-  $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed${UNFILTERED}`
-    :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}${UNFILTERED}`
+  $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed`
+    :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}`
     :bad||`${n} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
 // The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view

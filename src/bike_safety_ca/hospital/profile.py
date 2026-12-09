@@ -1130,7 +1130,7 @@ def _markdown(
         "",
         "## Appendix: the figures as tables",
         "",
-        "### Bicycle injuries treated in hospital, all riders",
+        "### Bike injuries treated in hospital, all riders",
         "",
         "| Age | ED visits per 100,000 | Admissions per 100,000 | Both per 100,000 | "
         "Share admitted |",
@@ -1147,7 +1147,7 @@ def _markdown(
         '*Rates are per resident a year; each visit is counted once. "Suppressed" marks a '
         f"count the source hides (under 11), entered as 1 to 10. {TABLE_NOTE}* " + CREDIT,
         "",
-        "### Bicycle injuries treated in hospital, by sex",
+        "### Bike injuries treated in hospital, by sex",
         "",
         "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
         "Share admitted, male |",
