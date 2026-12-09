@@ -40,6 +40,7 @@ exaggerates declines.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -104,6 +105,8 @@ def reporting_agency(
 
 
 FALL, RISE, POSSIBLE_FALL, POSSIBLE_RISE = "fall", "rise", "possible fall", "possible rise"
+# How strong a mark is, to keep the weaker of two judgements of the same year.
+STRENGTH = {"": 0, POSSIBLE_FALL: 1, POSSIBLE_RISE: 1, FALL: 2, RISE: 2}
 # A last year whose records reach this share of it (about 13 December) is taken as whole.
 FULL_YEAR = 0.95
 
@@ -138,6 +141,7 @@ def agency_reporting_gaps(
     reassignments: Sequence[Reassignment] = (),
     span: tuple[int, int] | None = None,
     records_to: pd.Timestamp | None = None,
+    region_from: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Per reporting agency (see reporting_agency) and year, mark counts far from the agency's typical year.
 
@@ -179,11 +183,62 @@ def agency_reporting_gaps(
     says so, and it is left out of the typical year; where it is the only
     year there is no baseline and nothing is marked.  That date is only a guess at where the records end: if
     they run later, reporting stopped early and the year is worse than it
-    looks.  Rises are not marked in an unfinished year.
+    looks.  Rises are not marked in an unfinished year, nor possible falls: its
+    latest months are thin as well as short, as reports arrive late, so only a
+    "fall" is strong enough to read there.
+
+    A rise marked before an agency's first fall or possible fall is judged
+    again against the typical year of the years before that fall, as a long
+    collapse pulls the typical year down and would make the ordinary years
+    before it look high.  It is kept, made a possible rise or cleared, never
+    strengthened, and cleared where that typical year is under
+    ``min_baseline``.  A row whose mark that weakens reports that typical year
+    as ``expected``, its ratios against it, and says so in ``basis``;
+    ``baseline`` stays the all-years typical year.  A row it does not weaken
+    keeps its first judgement's figures.
+
+    ``region_from`` (agency by year, an ``agency_ratio`` table such as the
+    ``region_ratio`` of all injury crashes) gives a second region's move to
+    excuse against, beside the other agencies' median in ``crashes`` itself:
+    for bike crashes, whose other agencies have too few a year to show that a
+    fall such as 2020's was shared.  Of the two, the one that excuses more (the
+    nearer the agency's own move) is used and reported as ``region_ratio``.
+    The years are judged without ``region_from`` as well, and each year keeps
+    the row with the weaker mark, so it never adds one, not even a rise judged
+    again against a fall that it excuses.
 
     ``span`` gives the first and last year to judge, for a subset of crashes
     (bike crashes, say) whose own last year may come before the records
     end: without it, years with none at all after that would go unjudged."""
+    found = _judge_gaps(
+        crashes, min_relative_ratio, min_baseline, look_ratio, chance, reassignments, span,
+        records_to, region_from,
+    )  # fmt: skip
+    if region_from is None or found.empty:
+        return found
+    # region_from may only weaken a mark, a rise judged again against a fall it excuses
+    # too: judge without it as well, and keep for each year the row with the weaker mark.
+    alone = _judge_gaps(
+        crashes, min_relative_ratio, min_baseline, look_ratio, chance, reassignments, span,
+        records_to, None,
+    )  # fmt: skip
+    weaker = alone.change.map(STRENGTH).lt(found.change.map(STRENGTH))
+    found.loc[weaker] = alone.loc[weaker]
+    return found
+
+
+def _judge_gaps(
+    crashes: pd.DataFrame,
+    min_relative_ratio: float,
+    min_baseline: float,
+    look_ratio: float,
+    chance: float,
+    reassignments: Sequence[Reassignment],
+    span: tuple[int, int] | None,
+    records_to: pd.Timestamp | None,
+    region_from: pd.DataFrame | None,
+) -> pd.DataFrame:
+    """agency_reporting_gaps for one source of the region's move (see there)."""
     from scipy.stats import poisson
 
     columns = [
@@ -235,7 +290,10 @@ def agency_reporting_gaps(
     ratios = counts.div(typical.where(typical > 0), axis=0).div(scale, axis=1)
     large = typical.ge(min_baseline).to_numpy()
     table, levels, parts = ratios.to_numpy(float), typical.to_numpy(float), scale.to_numpy(float)
-    rows = []
+    rows: list[dict] = []
+    shares: list[float] = []
+    # The region's move from another table, where it has one (see region_from).
+    moves = {} if region_from is None else region_from.astype(float).stack().dropna().to_dict()
     for i, (agency, series) in enumerate(counts.iterrows()):
         baseline = float(levels[i])
         others = table[large & (np.arange(len(table)) != i)]
@@ -244,9 +302,16 @@ def agency_reporting_gaps(
             expected = baseline * float(parts[j])
             own = float(table[i, j])
             region = float(np.median(others[:, j])) if len(others) else float("nan")
+            # region_from may only excuse: of the two moves, the one nearer the agency's own.
+            if not pd.isna(moved := moves.get((agency, year), float("nan"))) and (
+                pd.isna(region)
+                or abs(math.log(_held(own, look_ratio) / _held(moved, look_ratio)))
+                < abs(math.log(_held(own, look_ratio) / _held(region, look_ratio)))
+            ):
+                region = moved
             alone = pd.isna(region)
             # The others excuse a shared move only as far as the "possible" line.
-            shared = 1.0 if alone else min(max(region, look_ratio), 1 / look_ratio)
+            shared = 1.0 if alone else _held(region, look_ratio)
             relative = own / shared
             change = ""
             if baseline >= min_baseline and not pd.isna(own):
@@ -255,7 +320,7 @@ def agency_reporting_gaps(
                     rare = poisson.cdf(n, expected) < chance
                     if rare and mildest < min_relative_ratio:
                         change = FALL
-                    elif rare and mildest < look_ratio:
+                    elif rare and mildest < look_ratio and (year != years[-1] or part == 1):
                         change = POSSIBLE_FALL
                 elif year != years[-1] or part == 1:
                     mildest = min(own, relative)
@@ -280,7 +345,70 @@ def agency_reporting_gaps(
                     "reporting_gap": change == FALL,
                 }
             )
+            shares.append(shared)
+        _recheck_rises(
+            rows[-len(years) :],
+            shares[-len(years) :],
+            min_baseline,
+            min_relative_ratio,
+            look_ratio,
+            chance,
+        )
     return pd.DataFrame(rows, columns=columns).astype({"reporting_gap": bool})
+
+
+def _held(ratio: float, look_ratio: float) -> float:
+    """``ratio`` held between ``look_ratio`` and its inverse (nan stays nan)."""
+    return min(max(ratio, look_ratio), 1 / look_ratio) if not pd.isna(ratio) else ratio
+
+
+def _recheck_rises(
+    rows: list[dict],
+    shares: list[float],
+    min_baseline: float,
+    min_relative_ratio: float,
+    look_ratio: float,
+    chance: float,
+) -> None:
+    """Judge one agency's rises before its first fall against the years before that fall.
+
+    ``rows`` are the agency's years in order, as ``agency_reporting_gaps`` builds them,
+    and ``shares`` the region's move each was divided by.  A rise is kept, made a
+    possible one or cleared, never strengthened: it stays only as far as it is still
+    beyond the lines against that typical year (with the same chance test), and is
+    cleared where that typical year is under ``min_baseline``.  A row whose mark this
+    weakens reports that year as ``expected`` and its ratios against it, and says so
+    in ``basis``; ``baseline`` stays the all-years typical year.  A row it would not
+    weaken is left as it was, figures and all."""
+    from scipy.stats import poisson
+
+    first = next((k for k, r in enumerate(rows) if r["change"] in (FALL, POSSIBLE_FALL)), None)
+    if first is None or first < 3:  # too few years before it to set a level by
+        return
+    level = typical_year(pd.Series([r["crashes"] for r in rows[:first]]), band=look_ratio)
+    if not level:
+        return
+    for row, shared in zip(rows[:first], shares[:first], strict=True):
+        if row["change"] not in (RISE, POSSIBLE_RISE):
+            continue
+        n = row["crashes"]
+        own = n / level
+        mildest = min(own, own / shared)
+        rare = poisson.sf(n - 1, level) < chance
+        change = ""
+        if level < min_baseline:
+            change = ""
+        elif rare and mildest > 1 / min_relative_ratio:
+            change = RISE
+        elif rare and mildest > 1 / look_ratio:
+            change = POSSIBLE_RISE
+        if STRENGTH[change] >= STRENGTH[row["change"]]:
+            continue  # the first judgement is as weak: it stands, with its own figures
+        row["change"] = change
+        row["expected"] = round(level, 1)
+        row["agency_ratio"] = round(own, 3)
+        row["relative_ratio"] = round(own / shared, 3)
+        row["basis"] += "; judged against the years before its first fall"
 
 
 def _latest_batch(

@@ -1378,13 +1378,14 @@ crashes per year by severity, which shows regrading.
   about 0.6 of their earlier level, and no single year is marked as a fall
   (the level table lists it).
 - A steady decline is marked at one end or both, depending on where the
-  median falls; after a long collapse the ordinary years before it can be
+  median falls. After a long collapse the ordinary years before it are
+  judged against the level before the collapse, so they are no longer
   marked "possible rise" (Palo Alto police 2015–2019, issue #1).
 - A real fall with no one to compare with: in a city where one agency files
   nearly everything, a region-wide year such as 2020 can be marked.
-- The unfinished last year can be marked "possible fall" when its latest
-  months are thin as well as short (Long Beach and Oakland in 2026, issue
-  #1).
+- The unfinished last year is marked only for a "fall", not a "possible
+  fall", because its latest months are thin as well as short (Long Beach and
+  Oakland in 2026, issue #1). A smaller shortfall there goes unmarked.
 - A gap that opens and closes again may give no lasting step (San Mateo
   police, 2015–2016 and 2021–2022).
 - A department that files under another agency's code looks like a fall in
