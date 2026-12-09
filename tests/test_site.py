@@ -805,6 +805,32 @@ def test_a_routes_export_the_build_cannot_trust_stops_it(
         site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
 
 
+def test_a_route_map_s_breadcrumb_names_it_as_the_map_does(tmp_path: Path) -> None:
+    # An export from 2026-12-08e on gives the name the map calls itself (map_name); an older
+    # one is named by the site (the test above). The bar loads the site's font from the site.
+    routes = {
+        **ROUTES,
+        "map_name": "All schools",
+        "destinations": [
+            {"id": "elm", "name": "Elm Elementary", "kind": "school"},
+            {"id": "oak", "name": "Oak Middle", "kind": "school"},
+        ],
+        "files": {"map": "map.html", "destinations": {"elm": "elm.html"}},
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "elm.html").write_text('<html><body><div id="site-bar"></div>elm</body></html>')
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    folder = out / "exampleton" / "routes-exampleton-schools"
+    elm = (folder / "elm.html").read_text()
+    assert '<a href="map.html">All schools</a> › <b>Elm Elementary</b>' in elm
+    assert 'aria-label="Back to All schools"' in elm
+    assert "Routes to all" not in elm
+    assert "src:url(../../fonts/public-sans-latin.woff2)" in elm
+    assert 'font:14px/1.4 "Public Sans",' in elm
+
+
 def test_a_study_links_each_destination_s_own_map(tmp_path: Path) -> None:
     routes = {
         **ROUTES,
