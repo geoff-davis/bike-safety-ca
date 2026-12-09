@@ -1607,6 +1607,12 @@ def home_page(site: Site) -> str:
         '<th scope="col">Crash map</th><th scope="col">Risky intersections</th>'
         '<th scope="col">Walking and cycling routes</th></tr></thead>'
         f"{''.join(groups)}</table></div>"
+        + (
+            "<p>To see each city's top corners next to the others', go to"
+            f' <a href="region/index.html">{REGION_TITLE.lower()}</a>.</p>'
+            if len(shown) > 1
+            else ""
+        )
     )
     about = (
         '<h2 id="about">About</h2><p>Made from public records. The code is open:'
@@ -1637,6 +1643,68 @@ def missing_page(site: Site) -> str:
 def _injuries(place: str) -> str:
     """The title for a place's hospital figures, county or state alike."""
     return f"Bike injuries treated in hospital, {place}"
+
+
+# How many of each city's corners the regional page lists in each column.
+REGION_TOP = 3
+REGION_TITLE = "Cities side by side"
+
+
+def region_page(site: Site) -> str:
+    """Each city's top risky intersections and stand-out corners side by side (#228),
+    for a reader comparing places across the region. The crash model is fitted city by
+    city, so its figures are not put in one order: each city keeps its own list, and a
+    corner the city's crash map holds opens there (``map_places``, as on the city page)."""
+
+    def column(city: City, view: str, rows: list[tuple[int, str]]) -> str:
+        if not rows:
+            return '<p class="sub">None listed.</p>'
+        places = map_places(city)[view]
+        items = []
+        for number, name in rows:
+            place = places.get((number, name))
+            items.append(
+                f'<li><a href="../{city.id}/crash-map.html?view={view}&amp;corner={place}">'
+                f"{e(name)}</a></li>"
+                if place is not None
+                else f"<li>{e(name)}</li>"
+            )
+        return "<ol>" + "".join(items) + "</ol>"
+
+    cards = []
+    listed = [c for c in site.cities if any(c.county == k for k in site.counties)]
+    for city in sorted(listed, key=lambda c: c.name):
+        risky = [(c["c"], c["n"]) for c in corners(city, REGION_TOP)]
+        odd = unusual(city)
+        stand = (
+            [
+                (number, ranking.named(row.streets))
+                for number, (_, row) in enumerate(odd.head(REGION_TOP).iterrows(), start=1)
+            ]
+            if odd is not None
+            else []
+        )
+        if not risky and not stand:
+            continue
+        cards.append(
+            f'<section class="region-city"><h2><a href="../{city.id}/index.html">{e(city.name)}</a>'
+            f'</h2><div class="region-cols"><div><h3>Risky intersections</h3>'
+            f"{column(city, 'risk', risky)}</div><div><h3>Stand-out corners</h3>"
+            f"{column(city, 'unusual', stand)}</div></div></section>"
+        )
+    body = (
+        f"<h1>{REGION_TITLE}</h1>"
+        f'<p class="lead">Each city\'s top {REGION_TOP} risky intersections and stand-out'
+        " corners, side by side. Risky intersections are the corners the city's crash model"
+        " ranks highest; stand-out corners have more bike crashes on record than is typical"
+        " for a corner like them. Each list is the city's own, as its page has it, so the"
+        " page puts no corners of different cities in one order. Places worth a closer"
+        " look, not verdicts."
+        '<span class="screen"> A linked name opens the corner on its city\'s crash map.</span></p>'
+        + "".join(cards)
+        + f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>'
+    )
+    return shell(site, REGION_TITLE, body, depth=1, trail=[(REGION_TITLE, None)])
 
 
 def state_page(site: Site) -> str:
@@ -3136,6 +3204,7 @@ def build(site: Site, out: Path, thumbnails: bool = True) -> list[Path]:
         )
         _copy(stem.with_suffix(".pdf"), out / "state" / f"{stem.name}.pdf")
     page("state/index.html", state_page(site))
+    page("region/index.html", region_page(site))
     page("credits/index.html", credits_page(site))
     if site.guide:
         page(GUIDE_PAGE, guide_page(site))

@@ -146,6 +146,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "index.html",
         "credits/index.html",
         "methods/index.html",
+        "region/index.html",
         "state/index.html",
         "state/hospital_profile_california.html",
         "state/hospital_profile_california.pdf",
@@ -166,7 +167,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 9  # the seven city, county and state pages, methods and 404.html
+    assert len(built) == 10  # the seven city, county and state pages, the cities side by side,
+    # methods and 404.html
     # The risk map was published as "predicted risk" until December 2026: the old address
     # goes on to the new one.
     assert (out / "_redirects").read_text() == (
@@ -1231,6 +1233,36 @@ def test_a_corner_is_written_as_the_crash_map_writes_it() -> None:
         subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
     )
     assert [site.as_the_map(value) for value in values] == by_the_map
+
+
+def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path: Path) -> None:
+    """The regional page (#228) lists each city's top corners under its own name, linked
+    to the city and, where its crash map holds the corner, to that corner on the map;
+    it puts no corners of different cities in one order."""
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    oak = {"r": 1, "c": 1, "n": "Oak Avenue / Main Street", "lat": 37.001, "lon": -122.001}
+    crash_map.write_text(
+        '<html><head><meta name="crash-map-links" content="corner"></head><body>map<script>'
+        f"const RANKED={json.dumps([oak])};const CIRCLES={{}};"
+        'const UNUSUAL={"y": "2019–2020", "c": []};</script></body></html>'
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    region = (out / "region" / "index.html").read_text()
+    assert '<h2><a href="../exampleton/index.html">Exampleton</a></h2>' in region
+    assert (
+        '<li><a href="../exampleton/crash-map.html?view=risk&amp;corner=37.00100,-122.00100">'
+        "Oak Avenue / Main Street</a></li>"
+    ) in region
+    # The second corner is not on the map under its number and streets: named, not linked.
+    assert "<li>Elm Street / Main Street</li>" in region
+    assert "puts no corners of different cities in one order" in region
+    assert "TIMS" in region
+    # The home page leads there from under the table of cities.
+    home = (out / "index.html").read_text()
+    assert "</table></div><p>To see each city's top corners next to the others', go to" in home
+    assert '<a href="region/index.html">cities side by side</a>.</p>' in home
 
 
 def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> None:
