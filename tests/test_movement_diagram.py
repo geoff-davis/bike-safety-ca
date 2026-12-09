@@ -339,7 +339,10 @@ def test_the_streets_table_counts_wrong_side_riding_and_pairs_patterns_with_coll
     assert json.loads(out.stdout) == {
         "child": 1,
         "serious": 1,
-        "wrong": 3,
+        # The three wrong-side categories counted apart (#99): the 3 wrong-side riding
+        # crashes are 1 coded and 2 suggested.
+        "coded": 1,
+        "suggested": 2,
         "unclear": 2,
         "common": "hook (8; 7 sideswipe); Unsafe speed (11)",
     }
