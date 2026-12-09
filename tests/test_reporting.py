@@ -675,3 +675,31 @@ def test_the_city_check_reads_an_older_table_without_severity(tmp_path: Path) ->
     table.to_parquet(tmp_path / f"crashes_merged_{crs_tag('EPSG:3310')}.parquet")
     found = reporting.load(tmp_path, "EPSG:3310", 2015, unknown=True, columns=reporting.DROP_FIELDS)
     assert len(found) == 3 and "COLLISION_SEVERITY" not in found
+
+
+def test_a_bike_crash_fall_shared_by_the_regions_injury_crashes_is_not_flagged() -> None:
+    # Every agency halves in 2020. B has too few bike crashes to show that, but enough
+    # injury crashes, so the region's injury crashes excuse A's bike crashes.
+    rows = []
+    for year in YEARS:
+        dip = 0.5 if year == 2020 else 1.0
+        for agency, count in {"A": int(200 * dip), "B": int(28 * dip)}.items():
+            rows += [
+                {
+                    "merged_id": f"{agency}{year}{i}",
+                    "CASE_ID": f"9{i:06d}",
+                    "COLLISION_SEVERITY": "3",
+                    "year": year,
+                    "collision_date": f"{year}-12-20",
+                    "reporting_agency": agency,
+                    "CITY": "ALDER",
+                    "source": "tims",
+                    "injury_crash": True,
+                    "bike_involved": i % 4 == 0,
+                    "possible_duplicate_of": None,
+                }
+                for i in range(count)
+            ]
+    found = reporting.diagnose(pd.DataFrame(rows))
+    assert found["injury_crashes_flags"].empty
+    assert found["cyclist_injury_crashes_flags"].empty

@@ -14,7 +14,12 @@ rule in ``crashes.tims.agency_reporting_gaps``).  So a moderate region-wide
 fall such as 2020 is not flagged, though a collapse shared by every agency
 is, and one agency's change is never flagged against another.  A flag is a "fall" or "rise" (under 0.4 of the typical year, or
 over 2.5 times it) or a "possible" one that is worth a look (under 0.6, or
-over 1.67 times).
+over 1.67 times).  Bike crashes are too few at the other agencies to show a
+shared fall, so the region's injury crashes can also excuse one as shared,
+never add a mark.  An unfinished last year, whose latest months are thin as
+reports arrive late, is marked only for a "fall", and a rise in the years
+before a collapse is judged again against the level before it, which can only
+weaken or clear it.
 
 Two more pictures show what changed.  Reports per quarter by report format
 show when each agency moved to CCRS and whether its volume held up afterwards.
@@ -26,7 +31,8 @@ yearly count settles at a new level, in all injury crashes or at one
 severity, with the year and the level before and after.  It catches what the
 yearly flags miss: a step smaller than their lines, and a department that
 stops filing its least serious crashes, or grades them differently, while
-its total holds.
+its total holds.  A gap that opens and closes again may have no row there;
+the yearly flags show it.
 
 It writes the tables as CSV and one picture per measure, a small chart per
 agency, to ``output/reporting/``.
@@ -181,21 +187,41 @@ def flags(
     min_baseline: float,
     span: tuple[int, int] | None = None,
     records_to: pd.Timestamp | None = None,
+    region_from: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """The agency-years whose count is far from the agency's typical year, either way.
 
     ``change`` says which: a "fall" or "rise", or a "possible" one that is
     worth a look.  ``span`` is the first and last year of the whole record,
     and ``records_to`` its last crash date, when ``crashes`` is a subset of it.
+    ``region_from`` is the region's move to excuse against (see
+    ``agency_reporting_gaps``).
     """
-    found = agency_reporting_gaps(
+    found = judged(crashes, min_baseline, span, records_to, region_from)
+    kept = found.loc[found.change.ne("")]
+    return kept.drop(columns="reporting_gap").reset_index(drop=True)
+
+
+def judged(
+    crashes: pd.DataFrame,
+    min_baseline: float,
+    span: tuple[int, int] | None = None,
+    records_to: pd.Timestamp | None = None,
+    region_from: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Every agency-year as ``agency_reporting_gaps`` judges it, marked or not."""
+    return agency_reporting_gaps(
         crashes.assign(JURIS=crashes.reporting_agency),
         min_baseline=min_baseline,
         span=span,
         records_to=records_to,
+        region_from=region_from,
     )
-    kept = found.loc[found.change.ne("")]
-    return kept.drop(columns="reporting_gap").reset_index(drop=True)
+
+
+def region_moves(judgement: pd.DataFrame) -> pd.DataFrame:
+    """The region's move per agency (rows) and year (columns) from ``judged``'s table."""
+    return judgement.pivot(index="reporting_agency", columns="year", values="region_ratio")
 
 
 def ccrs_only_share(crashes: pd.DataFrame) -> pd.DataFrame:
@@ -591,7 +617,13 @@ def diagnose(crashes: pd.DataFrame) -> dict[str, pd.DataFrame]:
         ends = (
             pd.to_datetime(crashes.collision_date, errors="coerce").max() if len(crashes) else None
         )
-        found[f"{name}_flags"] = flags(subsets[name], min_baseline, span, ends)
+        # Bike crashes are too few at the other agencies to show a shared fall, such
+        # as 2020's: their all injury crashes can also excuse a move as the region's.
+        region = None
+        if name != "injury_crashes":
+            whole = judged(crashes, MEASURES["injury_crashes"][1], span, ends)
+            region = region_moves(whole) if len(whole) else None
+        found[f"{name}_flags"] = flags(subsets[name], min_baseline, span, ends, region)
     found[CCRS_ONLY] = ccrs_only_share(crashes)
     found[FORMAT] = by_format(crashes)
     found[SEVERITY] = by_severity(crashes)

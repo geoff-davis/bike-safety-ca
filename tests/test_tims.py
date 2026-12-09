@@ -338,3 +338,111 @@ def test_a_batch_whose_dates_are_not_understood_stops_the_build(tmp_path):
     with pytest.raises(ValueError, match=r"2024_resaved.Crashes\.csv: 2 of 3 .*3/8/2024"):
         crashes.build(tmp_path / "tims", out, "EPSG:26910")
     assert not list(out.glob("crashes*"))
+
+
+def test_ordinary_years_before_a_collapse_are_not_marked_as_rises():
+    # A files about 365 a year, then collapses (the shape of issue #1, made-up figures);
+    # its typical year over every year is pulled down to 188 by the collapse.
+    found = _changes(
+        {
+            "A": [361, 366, 365, 371, 314, 159, 188, 80, 8, 29, 16],
+            "B": [500, 510, 490, 505, 495, 500, 505, 500, 495, 510, 500],
+        }
+    )
+    assert not any(change.endswith("rise") for change in found.values())
+    # The collapse itself is still marked.
+    assert found[("A", 2024)] == "fall" and found[("A", 2025)] == "fall"
+
+
+def test_a_real_rise_before_a_collapse_is_kept():
+    found = _changes(
+        {
+            "A": [100, 100, 100, 100, 300, 100, 100, 100, 5, 5, 5],
+            "B": [500, 510, 490, 505, 495, 500, 505, 500, 495, 510, 500],
+        }
+    )
+    assert found[("A", 2020)] == "rise"
+    assert found[("A", 2024)] == "fall"
+
+
+def test_an_unfinished_last_year_is_marked_only_for_a_full_fall():
+    steady = [500, 510, 490, 505, 495, 500, 250]
+    to = pd.Timestamp("2022-06-30")  # half of 2022: each count is judged against half a year
+    some = _changes({"A": [100] * 6 + [25], "B": steady}, records_to=to)
+    assert ("A", 2022) not in some  # about half the expected count: thin late reports, not marked
+    few = _changes({"A": [100] * 6 + [8], "B": steady}, records_to=to)
+    assert few[("A", 2022)] == "fall"
+
+
+def test_the_region_move_can_come_from_another_table():
+    # A's bike crashes fall by half in 2020 and no other agency has enough to show
+    # whether that was shared; the region's all injury crashes (region_from) say it was.
+    counts = {"A": [50, 50, 50, 50, 24, 50, 50], "B": [5, 5, 5, 5, 2, 5, 5]}
+    assert _changes(counts)[("A", 2020)] == "possible fall"
+    years = range(2016, 2023)
+    shared = pd.DataFrame(
+        [[1.0, 1.0, 1.0, 1.0, 0.5, 1.0, 1.0]] * 2, index=["A", "B"], columns=years
+    )
+    assert _changes(counts, region_from=shared) == {}
+    # It only excuses: a region that rose never makes A's ordinary years a fall.
+    rose = shared.replace(0.5, 1.0).replace(1.0, 2.0)
+    assert _changes({"A": [50] * 7, "B": [5] * 7}, region_from=rose) == {}
+
+
+def test_the_region_move_from_another_table_never_withdraws_an_excuse():
+    # Both agencies' bike crashes halve in 2020, which excuses each against the other;
+    # an all-injury table that did not move must not take that excuse away.
+    counts = {"A": [50, 50, 50, 50, 24, 50, 50], "B": [50, 50, 50, 50, 24, 50, 50]}
+    steady = pd.DataFrame([[1.0] * 7] * 2, index=["A", "B"], columns=range(2016, 2023))
+    assert _changes(counts) == {}
+    assert _changes(counts, region_from=steady) == {}
+
+
+STEADY = [500, 510, 490, 505, 495, 500, 505, 500, 495, 510]
+
+
+def test_judging_a_rise_again_never_strengthens_it():
+    # 260 is a possible rise against the all-years 120 and would be a full one against 100.
+    found = _changes({"A": [100, 100, 260, 50] + [120] * 6, "B": STEADY})
+    assert found[("A", 2018)] == "possible rise"
+
+
+def test_a_rise_judged_again_against_too_few_crashes_is_cleared():
+    # The years before the fall have 15 a year, under the minimum baseline of 20.
+    found = _changes({"A": [15, 15, 100, 0] + [25] * 6, "B": STEADY})
+    assert ("A", 2018) not in found
+    assert found[("A", 2019)] == "fall"
+
+
+def test_a_rise_judged_again_reports_the_figures_it_was_judged_by():
+    gaps = crashes.agency_reporting_gaps(
+        _agency_years({"A": [150, 150, 330, 50] + [120] * 6, "B": STEADY})
+    )
+    row = gaps[gaps.reporting_agency.eq("A") & gaps.year.eq(2018)].to_dict("records")[0]
+    assert row["change"] == "possible rise"
+    assert row["baseline"] == 120  # the all-years typical year, as the charts show it
+    assert row["expected"] == 150 and row["agency_ratio"] == 2.2
+    assert row["relative_ratio"] == pytest.approx(2.2 / 0.98, abs=0.01)
+    assert str(row["basis"]).endswith("judged against the years before its first fall")
+
+
+def test_the_region_move_from_another_table_never_adds_a_rise_by_excusing_a_fall():
+    # A's 2019 fall is a possible fall against its own bike crashes; the all-injury
+    # table excuses it, which alone would leave no fall to judge 2016-2018 again by.
+    counts = {"A": [200, 200, 200, 58] + [100] * 6, "B": [5] * 10}
+    region = pd.DataFrame(
+        [[1.0, 1.0, 1.0, 0.6] + [1.0] * 6, [1.0] * 10], index=["A", "B"], columns=range(2016, 2026)
+    )
+    assert _changes(counts) == {("A", 2019): "possible fall"}
+    assert _changes(counts, region_from=region) == {}
+
+
+def test_a_rise_the_recheck_does_not_weaken_keeps_its_own_figures():
+    gaps = crashes.agency_reporting_gaps(
+        _agency_years({"A": [100, 100, 260, 50] + [120] * 6, "B": STEADY})
+    )
+    row = gaps[gaps.reporting_agency.eq("A") & gaps.year.eq(2018)].to_dict("records")[0]
+    # A possible rise against 120, as the first judgement found; a rise against 100.
+    assert row["change"] == "possible rise"
+    assert row["expected"] == 120 and row["agency_ratio"] == pytest.approx(2.167)
+    assert row["basis"] == "against other agencies"
