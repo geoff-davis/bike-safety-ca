@@ -893,11 +893,11 @@ $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.conta
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
 // least and greatest: so empty or not a number, not a whole year, before the first, after the last), and both are when
-// From is after To. Years at fault are not applied: no crash is shown (see keep), and the reason is, in place of "0 crashes".
+// From is after To. Each reason says what is wrong, not what to do, so it holds on paper too (#228). Years at fault are not applied: no crash is shown (see keep), and the reason is, in place of "0 crashes".
 const inYears=n=>Number.isInteger(n)&&n>=Y0&&n<=Y1;
 const yearFault=()=>{const says=[],faulty=[];if(!DATA.length)return {says:"",faulty};
   for(const [i,name] of [["y0","From year"],["y1","To year"]]){const v=String($(i).value).trim(),n=+v;
-    const why=v===""||!isFinite(n)?`Give a ${name}.`:!Number.isInteger(n)?`${name} ${v} is not a whole year.`:n<Y0?`${name} ${v} is before the records.`:n>Y1?`${name} ${v} is after the records.`:"";
+    const why=v===""?`The ${name} is missing.`:!isFinite(n)?`The ${name} is not a number.`:!Number.isInteger(n)?`${name} ${v} is not a whole year.`:n<Y0?`${name} ${v} is before the records.`:n>Y1?`${name} ${v} is after the records.`:"";
     if(why){says.push(why);faulty.push(i);}}
   if(!faulty.length&&+$("y0").value>+$("y1").value){says.push(`From year ${$("y0").value} is after To year ${$("y1").value}, so no crash can match.`);faulty.push("y0","y1");}
   return {says:says.length?`${says.join(" ")} The records run from ${Y0} to ${Y1}.`:"",faulty};};
@@ -1091,10 +1091,10 @@ function panel(lv,rows,all=rows,more=0){
   // The header counts every crash that matches the filters; this counts those in the window.
   // Beyond the city line: how many of those in view are in the margin; or, with the city alone chosen, how many the margin adds.
   const out=rows.filter(outside).length;
-  const beyond=(out?` · ${num(out)} beyond the city line, faded`:"")+(more?`<br>${num(more)} more within ${MARGIN} m of the city line. <button type="button" class="lk" id="widen" data-f="widen">Show them</button>`:"");
+  const beyond=(out?` · ${num(out)} beyond the city line, faded`:"")+(more?`<br>${num(more)} more within ${MARGIN} m of the city line.<span class="screen"> <button type="button" class="lk" id="widen" data-f="widen">Show them</button></span>`:"");
   let h=`<div class="ivb"><h2>In view</h2><p class="iv"><b>${num(rows.length)}</b> of the ${crashes(all.length)} that match${all.length===1?"es":""} the filters ${rows.length===1?"is":"are"} in view.</p><div class="split">${num(rows.length-mid)} at ${num(ns)} intersection${ns===1?"":"s"} · ${num(mid)} mid-block${beyond}</div></div>`;
   // The picked pattern is always named here with a way out, also when its row has left the tables below.
-  if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${num(rows.filter(r=>r.pk===hi).length)} in view. Other crashes are drawn faint.<br><button id="unpick" type="button">Show every crash</button></div>`;
+  if(hi)h+=`<div class="picked"><b>Picked pattern:</b> ${esc(hi)}. ${num(rows.filter(r=>r.pk===hi).length)} in view. Other crashes are drawn faint.<span class="screen"><br><button id="unpick" type="button">Show every crash</button></span></div>`;
   // At collision-diagram zoom the diagram check, the patterns and the streets are collapsed sections under the crashes:
   // each is built as before, then taken out of h as a piece.
   const piece=at=>{const x=h.slice(at);h=h.slice(0,at);return x;};let at=h.length;
@@ -1108,7 +1108,7 @@ function panel(lv,rows,all=rows,more=0){
   const chk=piece(at);at=h.length;
   h+=`<h2>${tip("Repeated patterns",TIPS.repeated)}</h2>`+(pats.length?patList(pats,k=>k,"morepats"):`<div class="note">No pattern with another party repeats in view.</div>`);
   if(na)h+=`<h2>No other party recorded: ${num(na)}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;
-  if((pats.length||na)&&!hi)h+=`<div class="note">Click a pattern to pick out its crashes.</div>`;
+  if((pats.length||na)&&!hi)h+=`<div class="note screen">Click a pattern to pick out its crashes.</div>`;
   const pat=piece(at);at=h.length;
   // Corridors: streets with several crashes in view, and what their crashes have in common.
   const busy=counted(rows.flatMap(r=>(r.cs||[]).map(c=>({c}))),x=>x.c).filter(([,n])=>n>=3),streets=busy.slice(0,inPrint?PRINTN:12);
@@ -1126,7 +1126,7 @@ function panel(lv,rows,all=rows,more=0){
     h+=`<h2>Intersections, most crashes first</h2><table><tr><th class="n">Crashes</th><th>Intersection</th><th>Worst</th><th class="n">Dark</th></tr>${top.map(([i,rs])=>`<tr data-si="${i}"><td class="n">${rs.length}</td><td><button type="button" class="rb go" data-f="si:${i}">${esc(SITE[i].n||"unnamed")}</button></td><td><span class="sevdot" style="background:${sevc(worst(rs))}"></span>${esc(SEV[worst(rs)]||"not recorded")}</td><td class="n">${rs.filter(dark).length}</td></tr>`).join("")}</table>${ns>top.length?`<div class="note">and ${num(ns-top.length)} more${inPrint?" intersections, none with more crashes than the last one listed.":"; zoom in to list them."}</div>`:""}`;}
   else if(lv===2){const list=rows.slice().sort((a,b)=>when(b)-when(a)),all=inPrint||open.has("morecr"),more=list.length-CROWS;
     if(more>0)firstHidden.morecr="cr:"+IDX.get(list[CROWS]);
-    h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note">Choose a crash to pick out its diagram on the map.</div><ul class="crows">${list.slice(0,inPrint?PRINTN:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
+    h+=`<h2>Crashes in view</h2>`+(list.length?`<div class="note screen">Choose a crash to pick out its diagram on the map.</div><ul class="crows">${list.slice(0,inPrint?PRINTN:all?list.length:CROWS).map(r=>{const i=IDX.get(r);
       return `<li class="crow" data-cr="${i}"><button type="button" class="rb go" data-f="cr:${i}"><span class="l1"><span class="sevdot" style="background:${sevc(r.sv)}"></span><b>${esc(r.ym)}, ${hour(r)}</b> · ${esc(r.sv&&SEV[r.sv]?up(SEV[r.sv]):"Injury not stated")}${dark(r)?" · after dark":""}</span><span class="l2">${esc(up(String(r.pk||r.coll||"")))}</span></button></li>`;}).join("")}</ul>`+
       (more>0&&!inPrint?`<button type="button" class="lk" id="morecr" data-f="morecr" aria-expanded="${all}">${all?"Show fewer":`and ${num(more)} more`}</button>`:"")+
       (inPrint&&list.length>PRINTN?onMap(list.length-PRINTN):""):`<div class="note">No crash in view.</div>`);
@@ -1134,7 +1134,7 @@ function panel(lv,rows,all=rows,more=0){
   else{const list=rows.slice().sort((a,b)=>String(a.si!==null&&SITE[a.si]?SITE[a.si].n:"~"+a.st).localeCompare(String(b.si!==null&&SITE[b.si]?SITE[b.si].n:"~"+b.st))||b.y-a.y),cap=inPrint?PRINTN:400; // on paper, the first PRINTN
     h+=`<h2>Crashes in view</h2><table><tr><th>When</th><th>Where</th><th>${tip("Severity, light",TIPS.light)}</th><th>${tip("Pattern",TIPS.pattern)}</th></tr>${list.slice(0,cap).map(r=>`<tr data-cr="${IDX.get(r)}"><td>${esc(r.ym)}, ${hour(r)}</td><td><button type="button" class="rb go" data-f="cr:${IDX.get(r)}">${esc(r.si!==null&&SITE[r.si]?SITE[r.si].n:(r.st||"not named"))}</button></td><td><span class="sevdot" style="background:${sevc(r.sv)}"></span>${r.sv?tip(esc(SEV[r.sv]),SEVTIP[r.sv]):"not stated"}${r.lt?", "+esc(LIGHT[r.lt]):""}</td><td>${esc(r.pk||r.coll)}</td></tr>`).join("")}</table>${list.length>cap?`<div class="note">and ${num(list.length-cap)} more${inPrint?" crashes in view, not listed.":"; zoom in to list them."}</div>`:""}`;}
   // Years that no crash can match: the reason, in place of "0 of the 0 crashes" over empty tables.
-  const bad=yearFault().says;if(bad)h=`<h2>No crashes to show</h2><div>${esc(bad)} "Reset filters", under More filters, puts every filter back.</div>`;
+  const bad=yearFault().says;if(bad)h=`<h2>No crashes to show</h2><div>${esc(bad)}<span class="screen"> "Reset filters", under More filters, puts every filter back.</span></div>`;
   // The list is rebuilt at every drawing. If the focus was in it, it goes to the same row of the new list (by its key),
   // or to the list itself where that row has gone: not to the top of the page, where a rebuilt list used to leave it.
   const p=$("panel"),a=document.activeElement,was=!!a&&a!==p&&!!p.contains&&p.contains(a),key=want||(was&&a.dataset&&a.dataset.f)||"";want="";
@@ -1239,15 +1239,15 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
     `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+`<div>${a(`<circle r="5" fill="${sevc("3")}" stroke="#fff"/><circle r="7.5" fill="none" stroke="${css("--child")}" stroke-width="2"/>`)}ring: a cyclist /*CHILD*/ in one of its crashes</div>`+child(" (a crash away from an intersection)")+
-    `<div style='color:#5d646c'>Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:
-  lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</div>`:"");}
+    `<div style='color:#5d646c'><span class="screen">Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</span></div>`:
+  lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. <span class="screen">Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</span></div>`:"");}
 // The risky intersections view's key: what the circles' size, colour and outline mean.
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" stroke="${css("--ink")}" stroke-width="1.8"/></svg>`;
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
   return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join(""):"")+
     (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+
-    `<div style='color:#5d646c'>Click a circle for the corner's streets and its estimate. Switch "Show" back to recorded crashes for the crash key.</div>`+
+    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's streets and its estimate. Switch "Show" back to recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
 function unusualLegend(){
@@ -1257,7 +1257,7 @@ function unusualLegend(){
     `<div>${udot(lo,true)} very unlikely to be chance alone</div><div>${udot(lo,false)} unlikely to be chance alone</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
     `<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`+
     `<div style='color:#5d646c'>The number on a circle is the corner's in the list.</div>`+
-    `<div style='color:#5d646c'>Click a circle for the corner's record. Switch "Show" back to recorded crashes for the crash key.</div>`+
+    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's record. Switch "Show" back to recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a></div>`;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a tall, wide screen; on a small or narrow one the key would cover the map, so it starts closed.
