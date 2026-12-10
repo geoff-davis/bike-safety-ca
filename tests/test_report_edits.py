@@ -198,3 +198,17 @@ def test_narrative_10_round_3(tmp_path: Path) -> None:
     before = re_._shown("corner.1.plan", {"numbers": {"corner.1.plan": plan}})
     after = re_._shown("corner.1.plan", {"numbers": {"corner.1.plan": {**plan, "page": 8}}})
     assert before != after and "page 7" in str(before) and "example.org" in str(before)
+
+
+def test_the_writer_s_passages_stay_off_the_page_by_default(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    facts, folder, root = setup(tmp_path, "corner.1: '{corner.1} had {corner.1.bike_crashes}.'\n")
+
+    def drafted(*_: Any) -> dict[str, Any]:
+        return {"summary": [{"text": "The writer's summary.", "facts": []}]}
+
+    monkeypatch.setattr(re_.nv, "load", drafted)
+    kept = re_.load(facts, folder, root)
+    assert kept is not None and "summary" not in kept and "corner.1" in kept["corners"]
+    assert "summary" in (re_.load(facts, folder, root, writer=True) or {})

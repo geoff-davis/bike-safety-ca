@@ -35,6 +35,9 @@ CHECKED = "edits_checked.json"
 PARAGRAPHS = ("summary", "routes", "patterns", "next_steps")
 LINES = {"corner": "corners", "watch": "watch"}
 KEYS = {"text", "sentences", "facts", "keep_anyway"}
+# The AI writer's passages are left off the pages for now: the template's words and the
+# edits file are used. `make narrative` still drafts them, for a later look.
+WRITER = False
 
 
 def edits_path(root: Path, city: str) -> Path:
@@ -243,10 +246,14 @@ def apply(
     return out, notes
 
 
-def load(facts: Mapping[str, Any], folder: Path, root: Path) -> dict[str, Any] | None:
-    """The passages a report uses (``narrative.load``) with the city's edits applied;
-    notes about the edits go to standard error."""
-    kept, notes = apply(nv.load(facts, folder, root), facts, folder, root)
+def load(
+    facts: Mapping[str, Any], folder: Path, root: Path, writer: bool = WRITER
+) -> dict[str, Any] | None:
+    """The passages a report uses with the city's edits applied: the edits alone, or
+    on top of the AI writer's checked passages (``narrative.load``) when ``writer``.
+    Notes about the edits go to standard error."""
+    drafted = nv.load(facts, folder, root) if writer else None
+    kept, notes = apply(drafted, facts, folder, root)
     for note in notes:
         print(note, file=sys.stderr)
     return kept

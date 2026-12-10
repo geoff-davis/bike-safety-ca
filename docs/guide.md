@@ -1218,6 +1218,13 @@ is near.
 
 ### Editing the written passages
 
+For now a city report's pages use the template's own words and this edits
+file only: the AI writer's drafts (`make narrative`) stay off the pages
+(`WRITER` in `actions/report_edits.py`). The template opens with what the
+listed corners are and why they matter: their crashes against the typical
+count for corners like them, the ones on routes many children take to
+school, the largest shared pattern and how many places to watch follow.
+
 The written passages of a city report can be replaced by your own words, part
 by part, in `config/report_edits/<city id>.yaml` (`los-altos.yaml`). Each
 top-level key is the part it replaces: `summary`, `routes`, `patterns` or

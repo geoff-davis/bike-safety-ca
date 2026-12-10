@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import quote
 
 from bike_safety_ca.actions import facts as facts_module
+from bike_safety_ca.actions import narrative as nv
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
 PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
@@ -946,6 +947,98 @@ def _headline(facts: Facts) -> str:
     return f'<ul class="headline">{"".join(tiles)}</ul>' if tiles else ""
 
 
+WORDS = "zero one two three four five six seven eight nine ten".split()
+
+
+def _opening(n: int | float, text: str) -> str:
+    """A count that opens a sentence, in words up to ten ("Three")."""
+    return WORDS[int(n)].capitalize() if n == int(n) and 0 <= n <= 10 else text
+
+
+def _shared(facts: Facts) -> str:
+    """ "10 of the 16 crashes involved a child cyclist.": the largest pattern, when it
+    covers most of the crashes or clearly more than any other ("" otherwise)."""
+    patterns = [p for p in facts.held.get("patterns", []) if p.get("kind") != "severity"]
+    if not patterns or "patterns.total_crashes" not in facts.numbers:
+        return ""
+    ranked = sorted(patterns, key=lambda p: facts.value(p["crashes"]), reverse=True)
+    top, n = ranked[0], facts.value(ranked[0]["crashes"])
+    total = facts.value("patterns.total_crashes")
+    runner_up = facts.value(ranked[1]["crashes"]) if len(ranked) > 1 else 0
+    if not (n > total / 2 or (n >= 3 and n >= 1.5 * runner_up)):
+        return ""
+    label, kind = str(top["label"]), top.get("kind")
+    if kind == "type":
+        what = f"were {label}{'es' if label.endswith('crash') else 's'}"
+    elif kind in ("hour",):
+        what = f"happened from {label}"
+    elif kind == "light":
+        what = f"happened {label}"
+    else:
+        what = f"involved a {label}"
+    return (
+        f"{_opening(n, facts.text(top['crashes']))} of the"
+        f" {facts.text('patterns.total_crashes')}"
+        f" crashes {e(what)}."
+    )
+
+
+def _summary(facts: Facts) -> str:
+    """The opening paragraph, from the facts alone: what the listed places are and why
+    they matter (their crashes against a typical count), the ones on children's routes to
+    school, the largest shared pattern, and how many places to watch follow."""
+    held = facts.held
+    entries = held.get("entries", [])
+    if not entries or "city.listed_bike_crashes" not in facts.numbers:
+        return ""
+    city = e(str(held["city"]["name"]))
+    one = len(entries) == 1
+    corners = all(x.get("kind") == "corner" for x in entries)
+    noun = "corner" if corners else "place"
+    severe = (
+        facts.value("city.listed_severe_crashes")
+        if "city.listed_severe_crashes" in facts.numbers
+        else None
+    )
+    told = f"{_crashes(facts, 'city.listed_bike_crashes').replace('bike', 'police-recorded bike')}"
+    told += f" in {_years(facts)}"
+    if severe is not None:
+        told += (
+            ", none of them serious or fatal"
+            if severe == 0
+            else f", {facts.text('city.listed_severe_crashes')}"
+            f" {'of them ' if facts.value('city.listed_bike_crashes') > 1 else ''}"
+            "serious or fatal"
+        )
+    given = nv.writer_input(held, {})["numbers"].get("city.listed_typical_crashes")
+    if given:
+        like = f"a {noun} like it" if one else f"{noun}s like these"
+        told += f", where {e(str(given['text']))} would be typical for {like}"
+    if one:
+        lines = [f"This {noun} stands out in {city}: it had {told}."]
+    else:
+        lines = [f"These {len(entries)} {noun}s stand out in {city}: they had {told}."]
+    kids = [x for x in entries if x["id"] in set(nv.children_first(held))]
+    names = e(_and([str(x["name"]) for x in kids])) if kids else ""
+    if kids and one:
+        lines.append("It is on a route many children take to school.")
+    elif kids and len(kids) == len(entries):
+        lines.append("All of them are on routes many children take to school.")
+    elif len(kids) == 1:
+        lines.append(f"One of them, {names}, is on a route many children take to school.")
+    elif kids:
+        lines.append(
+            f"{_opening(len(kids), str(len(kids)))} of them ({names}) are on routes many"
+            " children take to school."
+        )
+    lines.append(_shared(facts))
+    watch = len(held.get("watch", []))
+    if watch:
+        places = "place" if watch == 1 else "places"
+        lines.append(f"The report also names {watch} {places} to watch, on weak evidence.")
+    return " ".join(x for x in lines if x)
+
+
 def body(
     held: Mapping[str, Any],
     built: str,
@@ -963,9 +1056,12 @@ def body(
     told = narrative or {}
     plans = told.get("plans", {})
     lines = told.get("corners", {})
+    opening = _summary(facts)
     summary = (
         f'<p class="lead written">{_written(told["summary"], plans)}</p>'
         if told.get("summary")
+        else f'<p class="lead">{opening}</p>'
+        if opening
         else ""
     )
     city = e(held["city"]["name"])

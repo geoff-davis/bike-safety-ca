@@ -1,0 +1,107 @@
+"""The template's opening paragraph of a city report (made-up city)."""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+from bike_safety_ca.site import city_report as c
+
+
+def n(value: float) -> dict[str, Any]:
+    return {"value": value, "text": f"{value:g}"}
+
+
+def made_up(corners: int = 3, kids: int = 2, watch: int = 2) -> dict[str, Any]:
+    numbers: dict[str, Any] = {
+        "city.listed_bike_crashes": n(12),
+        "city.listed_severe_crashes": n(2),
+        "city.first_year": {"value": 2015, "text": "2015"},
+        "city.last_year": {"value": 2026, "text": "2026"},
+        "patterns.total_crashes": n(12),
+        "pattern.1.crashes": n(4),
+        "pattern.2.crashes": n(8),
+        "pattern.3.crashes": n(12),
+    }
+    entries = []
+    for i in range(1, corners + 1):
+        numbers[f"corner.{i}.typical_crashes"] = n(0.5)
+        entries.append(
+            {
+                "id": f"corner.{i}",
+                "kind": "corner",
+                "name": f"Elm Road / Oak Street {i}",
+                "figures": {"typical_crashes": f"corner.{i}.typical_crashes"},
+                "routes": {"kid_route": i <= kids},
+            }
+        )
+    return {
+        "city": {"id": "testville", "name": "Testville"},
+        "records_through": "Nov 2026",
+        "years": "2015–2026",
+        "entries": entries,
+        "watch": [{"id": f"watch.{i}", "place": i} for i in range(1, watch + 1)],
+        "patterns": [
+            {
+                "id": "pattern.1",
+                "kind": "hour",
+                "label": "3 to 7 pm",
+                "crashes": "pattern.1.crashes",
+            },
+            {
+                "id": "pattern.2",
+                "kind": "type",
+                "label": "broadside crash",
+                "crashes": "pattern.2.crashes",
+            },
+            {
+                "id": "pattern.3",
+                "kind": "severity",
+                "label": "serious or fatal injury",
+                "crashes": "pattern.3.crashes",
+            },
+        ],
+        "numbers": numbers,
+    }
+
+
+def summary(facts: dict[str, Any]) -> str:
+    return c._summary(c.Facts(facts))
+
+
+def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
+    assert summary(made_up()) == (
+        "These 3 corners stand out in Testville: they had 12 police-recorded bike crashes"
+        " in 2015–Nov 2026, 2 of them serious or fatal, where about 1.5 would be typical"
+        " for corners like these. Two of them (Elm Road / Oak Street 1 and Elm Road / Oak"
+        " Street 2) are on routes many children take to school. Eight of the 12 crashes"
+        " were broadside crashes. The report also names 2 places to watch, on weak"
+        " evidence."
+    )
+
+
+def test_the_opening_leaves_out_what_is_not_there() -> None:
+    facts = made_up(kids=0, watch=0)
+    facts["patterns"][1]["crashes"] = "pattern.1.crashes"  # no pattern stands out
+    text = summary(facts)
+    assert "children" not in text and "watch" not in text and "crashes were" not in text
+    assert text.endswith("typical for corners like these.")
+
+
+def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
+    one = summary(made_up(corners=1, kids=1, watch=1))
+    assert one.startswith("This corner stands out in Testville: it had 12")
+    assert "for a corner like it. It is on a route many children take to school." in one
+    assert "names 1 place to watch" in one
+    assert "All of them are on routes" in summary(made_up(corners=2, kids=2))
+    assert "One of them, Elm Road / Oak Street 1, is on a route" in summary(made_up(kids=1))
+
+
+def test_no_serious_crashes_and_a_majority_pattern() -> None:
+    facts = copy.deepcopy(made_up())
+    facts["numbers"]["city.listed_severe_crashes"] = n(0)
+    facts["numbers"]["pattern.1.crashes"] = n(7)
+    facts["numbers"]["pattern.2.crashes"] = n(6)
+    text = summary(facts)
+    assert "none of them serious or fatal" in text
+    assert "Seven of the 12 crashes happened from 3 to 7 pm." in text
