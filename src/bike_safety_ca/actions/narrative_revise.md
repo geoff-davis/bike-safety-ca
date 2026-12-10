@@ -11,3 +11,7 @@ its sentences, for the summary, routes, patterns and next steps), and for
 corners and watch only the lines named in `fix`. Leave every other field empty.
 If a part cannot be written from the facts without breaking a rule, leave it
 out: the report then uses its own words.
+
+Write every number, year, time of day and place name as a slot, as the rules
+above say (`{corner.1.bike_crashes}`, `{corner.1}`); a reason that says a digit,
+a name or a time is outside a slot means one was typed.

@@ -33,14 +33,16 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
+from bike_safety_ca.actions import narrative_slots as slots
+
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 3
+PROMPT_VERSION = 5
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
 REVISE = Path(__file__).with_name("narrative_revise.md")
 REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
 MOST_REVISIONS = 2
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-MAX_TOKENS = 16000
+MAX_TOKENS = 32000  # adaptive thinking at high effort used all of 16000 once
 PRICE_PER_MTOK = {"input": 4.0, "output": 20.0}  # US dollars, the model's list price
 PLAN_SOURCES = "config/plans/plan_sources.yaml"
 REPORTS = "output/reports"
@@ -54,35 +56,15 @@ MOST_PARAGRAPH = 4
 # --- what the model returns -------------------------------------------------------
 
 
-class Claim(BaseModel):
-    fact: str = Field(description="id of the number fact, such as corner.2.bike_crashes")
-    value: float = Field(description="the number as the sentence writes it")
-    words: str = Field(
-        description="the sentence's own words that give this number, copied exactly: the"
-        " place it belongs to, its time of day if it has one, the number and what it counts,"
-        " such as 'Elm Road / Oak Street had 6 bike crashes'"
-    )
-    place: str = Field(
-        description="the name of the place the fact belongs to, as the fact file gives it;"
-        " empty for a city-wide figure"
-    )
-    time: str = Field(
-        description="the time of day the fact belongs to, as the fact file gives it; empty"
-        " when it has none"
-    )
-
-
 class Sentence(BaseModel):
     text: str
     facts: list[str] = Field(description="ids of the facts the sentence uses")
-    claims: list[Claim] = Field(default=[], description="one claim for each number written")
 
 
 class Line(BaseModel):
     id: str = Field(description="the corner's or place's id, such as corner.2 or watch.1")
     text: str
     facts: list[str]
-    claims: list[Claim] = Field(default=[], description="one claim for each number written")
 
 
 class Draft(BaseModel):
@@ -372,7 +354,7 @@ class Index:
         self.children = list(given.get("children_first", []))
 
     def known(self, key: str) -> bool:
-        return key in self.numbers or key in self.items
+        return key in self.numbers or key in self.items or key in self.route_names
 
     def owner(self, key: str) -> Mapping[str, Any] | None:
         """The corner, place or pattern a fact id belongs to (``corner.2.x``: ``corner.2``)."""
@@ -672,8 +654,8 @@ def _times_ok(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
             if whole in totals and whole >= float(b.group(1).replace(",", "")):
                 bases.add(b.start(2))
         for m in counts:
-            if m.start() in bases:
-                continue
+            if m.start() in bases or re.match(r"\s*(?:%|percent\b)", rest[m.end() :]):
+                continue  # a share is not a count
             n = round(float(m.group(0).replace(",", "")), 2)
             after = rest[m.end() :]
             measure = (
@@ -742,124 +724,6 @@ def _route_places_ok(sentence: str, cited: Sequence[str], index: Index) -> list[
     return problems
 
 
-# What a claimed number counts, by its fact id: the words after the number must say it.
-MEASURE_OF = [
-    (r"severe_crashes$", r"serious|severe"),
-    (r"fatal_crashes$", r"fatal"),
-    (r"injury_crashes$", r"injur"),
-    (r"child_crashes$", r"child"),
-    (r"shared_conflict_crashes$", r"involv|crash"),
-    (r"school_walk_trips$", r"walk"),
-    (r"school_bike_trips$", r"bike|bicycl|cycl|riding"),
-    (r"\.trips$|heavy_use_trips$|\.people$", r"trip"),
-    (r"helped$", r"people|riders?|trips?"),
-    (
-        r"\.corners$|\.listed$|listed_places$|standout_corners$|\.standout$",
-        r"corner|place|intersection",
-    ),
-    (r"stretches$", r"stretch"),
-    (r"share$", r"%|per ?cent"),
-    (r"\.left$", r"pattern"),
-    (r"crashes$", r"crash"),
-]
-# A typical, beyond-typical or expected count is said by its word beside the number
-# ("about 0.5 typical", "about 6.1 extra", "typically see about 3").
-BASELINE = {
-    "typical": (r"typical_crashes$|\.expected$", r"typical\w*|expected|expect"),
-    "extra": (r"extra_crashes$", r"more|extra|beyond|above"),
-}
-# The measure words of each family; the first one after a number says what it counts.
-FAMILIES = {
-    "crash": r"crash\w*|injur\w*|serious|severe|fatal|child\w*|involv\w*|broadside",
-    "trip": r"trips?|walk\w*|people|riders?|cycling",
-    "place": r"corners?|places?|intersections?|streets?|crossings?",
-    "share": r"%|per ?cent",
-}
-
-
-def _family(key: str) -> str:
-    if key.endswith("share"):
-        return "share"
-    if re.search(r"crashes$|\.expected$", key):
-        return "crash"
-    if re.search(r"trips$|people$|helped$", key):
-        return "trip"
-    if re.search(r"corners$|listed$|places$|standout$|stretches$", key):
-        return "place"
-    return ""
-
-
-def _measure_ok(key: str, words: str, hit: re.Match[str]) -> list[str]:
-    """Why the words do not give the number at ``hit`` as what ``key`` counts. The words
-    after it are read past a list of numbers ("2, 0 and 2 crashes") or a whole ("4 of the
-    5 corners"), up to the next number: the first measure word there must be the fact's
-    own. A typical or extra count is said by its word beside the number instead."""
-    if key.endswith("_year"):
-        return []
-    rest = words[hit.end() :]
-    rest = re.sub(r"^(?:\s*(?:,|\band\b|\bor\b)\s*\d[\d,.]*)+", " ", rest)
-    rest = re.sub(r"^\s+of\s+(?:the\s+|all\s+)?\d[\d,.]*", " ", rest)
-    rest = re.split(r"(?<![\w.])\d", rest)[0]
-    after = re.findall(r"%|[\w'-]+", rest.lower())[:6]
-    text = " ".join(after)
-    for name, (keys, said) in BASELINE.items():
-        if not re.search(keys, key):
-            continue
-        before = " ".join(re.findall(r"[\w'-]+", words[: hit.start()].lower())[-4:])
-        beside = re.match(rf"(?:\w+\s+){{0,2}}(?:{said})\b", text)
-        if not beside and not re.search(rf"\b(?:{said})\b", before):
-            return [f"is not given as the {name} count"]
-        # "3 expected walking trips": the word after "typical" names another measure.
-        nxt = re.search(
-            rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)([\w'-]+)(?:\s+([\w'-]+))?"
-            rf"(?:\s+([\w'-]+))?(?:\s+([\w'-]+))?",
-            text,
-        )
-        lead = re.match(r"([\w'-]+)(?:\s+([\w'-]+))?(?:\s+([\w'-]+))?", text)
-        for w in [w for m in (nxt, lead) if m for w in m.groups() if w]:
-            if re.fullmatch(FAMILIES["trip"] + "|" + FAMILIES["place"], w):
-                return [f"is given as another measure than {key}"]
-        return []
-    if re.match(r"(?:fewer|more|less|over|under|above|below)\b", text):
-        return [f"is given as a difference, which {key} is not"]
-    first = next((f for w in after for f, r in FAMILIES.items() if re.fullmatch(r, w)), "")
-    if first and _family(key) and first != _family(key):
-        return [f"is given as another measure than {key}"]
-    measure = next((m for r, m in MEASURE_OF if re.search(r, key)), "")
-    if measure and not re.search(measure, text):
-        return [f"is not given as what {key} counts"]
-    return []
-
-
-def _period_ok(word: str, key: str, index: Index) -> bool:
-    """A redesign period count given as "before" is the first period's, "after" or
-    "since" the last's, "between" one in the middle, by the redesign's own bounds
-    (periods with no coverage count too)."""
-    for redesign in (index.owner(key) or {}).get("recent_redesigns", []) or []:
-        for period in redesign.get("periods", []) or [] if isinstance(redesign, dict) else []:
-            if isinstance(period, dict) and period.get("crashes") == key:
-                first, last = period.get("from") is None, period.get("before") is None
-                if word == "before":
-                    return first and not last
-                if word in ("after", "since"):
-                    return last and not first
-                return not first and not last
-    head, _, tail = key.partition(".period.")
-    j = int(tail.split(".")[0]) if tail.split(".")[0].isdigit() else 0
-    count = len(
-        {
-            k.partition(".period.")[2].split(".")[0]
-            for k in index.numbers
-            if k.startswith(head + ".period.")
-        }
-    )
-    if word == "before":
-        return j == 1
-    if word in ("after", "since"):
-        return j == count
-    return 1 < j < count
-
-
 CLAUSES = re.compile(r";|,(?!\d{3})|\b(?:and|while|whereas|but)\b", re.I)
 
 
@@ -868,287 +732,16 @@ def _clause_spans(sentence: str) -> list[tuple[int, int]]:
     return list(zip(cuts, cuts[1:], strict=False))
 
 
-def _clause_of(sentence: str, at: int) -> str:
-    """The clause holding position ``at``."""
-    return next((sentence[a:b] for a, b in _clause_spans(sentence) if a <= at < b), "")
-
-
-STRETCH = re.compile(r";|\b(?:while|whereas|but)\b", re.I)
-
-
-def _clause_times(sentence: str, at: int) -> list[str]:
-    """The time a number at ``at`` is given for: one in its own clause; else a clause that
-    is only a time ("From 3 to 7 pm,", "…, from 3 to 7 pm") in the same stretch; else
-    the last time before it in that stretch. A stretch ends at ";" and at a contrast
-    ("while", "whereas", "but"); a clause about "all times" or "all day" has none."""
-
-    def times(text: str) -> list[str]:
-        return [_clock_words(m.group(0)) for m in CLOCK.finditer(text)]
-
-    clause = _clause_of(sentence, at)
-    own = times(clause)
-    if own or re.search(r"\ball (?:times|day)\b", clause, re.I):
-        return own
-    start = max((m.end() for m in STRETCH.finditer(sentence, 0, at)), default=0)
-    after = STRETCH.search(sentence, at)
-    stretch = sentence[start : after.start() if after else len(sentence)]
-    found: list[str] = []
-    for x, y in _clause_spans(stretch):
-        text = stretch[x:y]
-        if times(text) and not NUMBER.search(CLOCK.sub(" ", text)):
-            found += times(text)
-    if found:
-        return found
-    # "3 crashes from 3 to 7 pm, at 4 corners": an earlier clock carries on.
-    return times(sentence[start:at])[-1:]
-
-
-def _places_in(text: str, names: Sequence[str], city: str) -> list[str]:
-    """The known places named whole in ``text``, in order; a part of a longer name
-    named there is not named on its own."""
-    found: list[tuple[int, str]] = []
-    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
-        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", text, flags=re.I):
-            if not any(s <= m.start() < s + len(n) for s, n in found):
-                found.append((m.start(), name))
-    return [n for _, n in sorted(found)]
-
-
-ALL_TIMES = re.compile(r"\ball (?:times|day|hours)\b|\bany time\b|\bother times\b", re.I)
-
-
-def _mixed_scope(sentence: str) -> list[str]:
-    """A time beside a count for all times is two sentences. (With several times, each
-    count takes only the time in its own clause: see :func:`check_claims`.)"""
-    if CLOCK.search(sentence) and ALL_TIMES.search(sentence):
-        return ["gives a time of day and all times: one time per sentence"]
-    return []
-
-
-def _own_time(sentence: str, at: int) -> list[str]:
-    """With several times in a sentence, a count's time: the one in its own clause, or a
-    time-only phrase right before that clause ("From 3 to 7 pm, 3 crashes …")."""
-    spans = _clause_spans(sentence)
-    i = next(n for n, (a, b) in enumerate(spans) if a <= at < b)
-    for a, b in (spans[i], spans[i - 1] if i else (0, 0)):
-        text = sentence[a:b]
-        found = [_clock_words(m.group(0)) for m in CLOCK.finditer(text)]
-        if found and (a, b) == spans[i]:
-            return found
-        if found and not NUMBER.search(CLOCK.sub(" ", text)):
-            return found
-    return []
-
-
-def _place_list_after(
-    sentence: str, start: int, clause_end: int, names: Sequence[str], city: str
-) -> list[str]:
-    """The place a number is given for after it in its clause ("5 bike crashes at Elm
-    Road / Oak Street"), with the places listed with it ("… and Pine Avenue / Ash Lane")."""
-    found: list[tuple[int, int, str]] = []
-    rest = sentence[start:]
-    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
-        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", rest, flags=re.I):
-            if not any(s <= m.start() < e for s, e, _ in found):
-                found.append((m.start(), m.end(), name))
-    found.sort()
-    if not found or start + found[0][0] >= clause_end:
-        return []
-    listed = [found[0][2]]
-    for prev, nxt in zip(found, found[1:], strict=False):
-        if not re.fullmatch(
-            r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:the\s+|at\s+)?", rest[prev[1] : nxt[0]], re.I
-        ):
-            break
-        listed.append(nxt[2])
-    return listed
-
-
-def _place_list(text: str, names: Sequence[str], city: str) -> list[str]:
-    """The last place named in ``text``, with the places listed with it ("Pine Avenue /
-    Ash Lane and Elm Road / Oak Street together had 5"): all of them are the subject."""
-    found: list[tuple[int, int, str]] = []
-    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
-        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", text, flags=re.I):
-            if not any(s <= m.start() < e for s, e, _ in found):
-                found.append((m.start(), m.end(), name))
-    found.sort()
-    listed: list[str] = []
-    for i in range(len(found) - 1, -1, -1):
-        if listed and not re.fullmatch(
-            r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:the\s+)?",
-            text[found[i][1] : found[i + 1][0]],
-            re.I,
-        ):
-            break
-        listed.insert(0, found[i][2])
-    return listed
-
-
-def _value_ok(n: float, fact: Mapping[str, Any]) -> bool:
-    """``n`` is the fact's value, or the number its text shows ("about 4.5", "62%")."""
-    shown = (
-        {round(float(fact["value"]), 2)} if isinstance(fact.get("value"), int | float) else set()
-    )
-    return round(n, 2) in shown | {round(x, 2) for x in _numbers(str(fact.get("text", "")))}
-
-
-def _place_of(key: str, index: Index) -> list[str]:
-    """The names one of which a claim's words must give: the fact's corner or place, a
-    route place's streets; none for a city-wide figure."""
-    route = ".".join(key.split(".")[:3])
-    if key.startswith("routes.") and route in index.route_names:
-        name = index.route_names[route]
-        return [name, *_route_streets(name)]
-    owner = index.owner(key) or {}
-    if str(owner.get("id", "")).startswith("pattern.") or not owner.get("name"):
-        return []
-    return [str(owner["name"])]
-
-
-def check_claims(
-    sentence: str, claims: Sequence[Mapping[str, Any]], index: Index, line: str = ""
-) -> list[str]:
-    """Why a sentence's claims do not hold; empty when they do. Each claim's words are
-    the sentence's own, give its number with what that number counts, name the fact's
-    place (unless the line is that place's own) and its time of day (and no other); every
-    other number in the sentence must be some claim's."""
-    problems = _mixed_scope(sentence)
-    covered: set[int] = set()
-    facts_at: dict[int, str] = {}
-    compares: list[tuple[int, str]] = []
-    low = sentence.lower()
-    # The claim's words only find its number: what that number counts, and its place,
-    # time and period, are read from the sentence itself, brackets set aside.
-    plain = CLOCK.sub(lambda m: " " * len(m.group(0)), re.sub(r"[()\[\]]", " ", sentence))
-    for c in claims:
-        key, words = str(c.get("fact", "")), str(c.get("words", ""))
-        fact = index.numbers.get(key)
-        at = low.find(words.lower()) if words else -1
-        if not isinstance(fact, Mapping):
-            problems.append(f"claim of an unknown fact {key}")
-            continue
-        if at < 0:
-            problems.append(f"claim words not in the sentence: {words!r}")
-            continue
-        if not isinstance(fact.get("value"), int | float):
-            problems.append(f"claim of {key}, which is not a number fact")
-            continue
-        value = float(c.get("value", float("nan")))
-        if not _value_ok(value, fact):
-            problems.append(f"claim {value:g} is not {key}")
-            continue
-        blank = CLOCK.sub(lambda m: " " * len(m.group(0)), words)
-        hit = next(
-            (
-                m
-                for m in NUMBER.finditer(blank)
-                if round(float(m.group(0).replace(",", "")), 2) == round(value, 2)
-            ),
-            None,
-        )
-        if hit is None:
-            problems.append(f"claim words do not give {value:g}: {words!r}")
-            continue
-        number_at = at + hit.start()
-        covered.add(number_at)
-        facts_at[number_at] = key
-        here = NUMBER.match(plain, number_at)
-        if here is None:  # the number in the words is the sentence's own
-            problems.append(f"claim words do not give {value:g}: {words!r}")
-            continue
-        problems += [f"{value:g} {p}" for p in _measure_ok(key, plain, here)]
-        clause_end = next(b for a, b in _clause_spans(sentence) if a <= number_at < b)
-        # The place, time and period a number belongs to are read from the sentence,
-        # never from the claim's words. The nearest place or time before it carries forward
-        # ("From 3 to 7 pm, 3 crashes … at 4 corners"; "Elm Road … had 5, and 2 more …").
-        context = sentence[:number_at][sentence[:number_at].rfind(";") + 1 :]
-        names = _place_of(key, index)
-        owner = (index.owner(key) or {}).get("id")
-        own = [n.lower() for n in names] + [
-            p.strip().lower() for n in names for p in re.split(r"/", n) if p.strip()
-        ]
-        others = index.all_names
-        # "5 bike crashes at Elm Road / Oak Street": a place after it in its clause;
-        # else the subject before it, with every place listed with it.
-        later = _place_list_after(sentence, here.end(), clause_end, others, index.city)
-        governing = later or _place_list(context, others, index.city)
-        # "Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5": every place.
-        clause = _clause_of(sentence, number_at)
-        if re.search(r"\b(?:each|both|all|together|combined|apiece)\b", clause, flags=re.I):
-            governing = _places_in(context, others, index.city) + later
-        if names:
-            if not governing and not (line and owner == line):
-                problems.append(f"claim words do not name the place of {key}")
-            for place in governing:
-                if place.lower() not in own and not any(place.lower() in o for o in own):
-                    problems.append(f"{value:g} is given for {place}, not the place of {key}")
-        elif governing:
-            problems.append(f"{value:g} is given for {governing[-1]}, but {key} is city-wide")
-        declared = str(c.get("place", "")).strip().lower()
-        if declared and declared not in [n.lower() for n in names]:
-            problems.append(f"claim place {c.get('place')!r} is not the place of {key}")
-        label = str((index.owner(key) or {}).get("label", "")) if key.startswith("pattern.") else ""
-        times = {_clock_words(m.group(0)) for m in CLOCK.finditer(label)}
-        # With several times of day, a count takes only the time in its own clause.
-        several = len({_clock_words(m.group(0)) for m in CLOCK.finditer(sentence)}) > 1
-        given = _own_time(sentence, number_at) if several else _clause_times(sentence, number_at)
-        if set(given) != times:
-            problems.append(f"{value:g} is given for a time that is not the time of {key}")
-        if str(c.get("time", "")).strip() and _clock_words(str(c["time"])) not in times:
-            problems.append(f"claim time {c.get('time')!r} is not the time of {key}")
-        # A count before or after a street change is a count of that period.
-        changed = re.search(r"\b(?:redesign\w*|chang\w*|rebuil\w*)", sentence, flags=re.I)
-        reach = re.split(r"(?<![\w.])\d|;|\b(?:while|whereas|but)\b", plain[here.end() :])[0]
-        period = re.match(
-            r"[\s,]*(?:[\w'-]+[\s,]+){0,4}?(before|after|between|since)\b", reach, flags=re.I
-        )
-        if period is None or not changed:
-            near = list(
-                re.finditer(
-                    r"\b(before|after|since)\b[^;]{0,60}\b(?:redesign\w*|chang\w*|rebuil\w*)",
-                    context,
-                    flags=re.I,
-                )
-            )
-            period = near[-1] if near else None
-        if period and ".redesign." not in key:
-            problems.append(f"{value:g} is given for a period, which {key} is not")
-        elif period and not _period_ok(period.group(1).lower(), key, index):
-            problems.append(f"{value:g} is given for {period.group(1).lower()}, which {key} is not")
-        if key.endswith("extra_crashes"):
-            than = re.match(
-                r"\s*(?:more|extra)\s+than\s+(?:the\s+|about\s+)*(\d[\d,.]*)", plain[here.end() :]
-            )
-            if than:
-                compares.append((here.end() + than.start(1), key))
-    # "3 more than the 5": beyond-typical counts compare only with the typical count.
-    for where, key in compares:
-        if not re.search(r"typical_crashes$|\.expected$", facts_at.get(where, "")):
-            problems.append(f"{key} compared with a count that is not the typical count")
-    # Every other number must be some claim's: not a time, a year the facts give, or part
-    # of a name.
-    blank = CLOCK.sub(lambda m: " " * len(m.group(0)), sentence)
-    for name in sorted(set(index.all_names), key=len, reverse=True):
-        if name and re.search(r"\d", name):
-            blank = re.sub(re.escape(name), lambda m: " " * len(m.group(0)), blank, flags=re.I)
-    years = {
-        round(float(y), 2)
-        for y in re.findall(r"\b(?:19|20)\d\d\b", json.dumps([index.numbers, index.items]))
-    }
-    for m in NUMBER.finditer(blank):
-        n = round(float(m.group(0).replace(",", "")), 2)
-        if m.start() not in covered and not (
-            re.fullmatch(r"(?:19|20)\d\d", m.group(0)) and n in years
-        ):
-            problems.append(f"number {m.group(0)} has no claim")
-    return problems
-
-
 def check(
-    sentence: str, cited: Sequence[str], index: Index, field: str, most_words: int = MOST_WORDS
+    sentence: str,
+    cited: Sequence[str],
+    index: Index,
+    field: str,
+    most_words: int = MOST_WORDS,
+    lent: str = "",
 ) -> list[str]:
-    """Why a sentence cannot be used; empty when it can."""
+    """Why a sentence cannot be used; empty when it can. ``lent`` is what the slots
+    were filled with: their words are the facts' own."""
     original = sentence
     # A possessive is its name ("Testville's plan" names Testville), unless the "'s"
     # is part of a known name ("King's Road").
@@ -1283,7 +876,8 @@ def check(
             problems.append("prescribes a design")
         if not steps:
             problems.append("a next step that cites none of the facts' next steps")
-        allowed = set(re.findall(r"[a-z']+", index.names(cited))) | COMMON | STEP_WORDS
+        allowed = set(re.findall(r"[a-z']+", index.names(cited) + lent.lower()))
+        allowed |= COMMON | STEP_WORDS
         for step in steps:
             allowed |= set(re.findall(r"[a-z']+", str(step.get("text", "")).lower()))
         extra = sorted(
@@ -1306,7 +900,7 @@ def check(
         names = index.names(cited)
         for p in phrases:
             names = names.replace(p, " ")
-        allowed = set(re.findall(r"[a-z']+", names)) | COMMON | GENERAL
+        allowed = set(re.findall(r"[a-z']+", names + " " + lent.lower())) | COMMON | GENERAL
         plain = re.sub(r"\bmade up\b", " ", sentence.lower())
         for p in sorted(phrases, key=len, reverse=True):
             plain = plain.replace(p, " ")
@@ -1319,10 +913,69 @@ def check(
     return problems
 
 
-def _cited(part: Mapping[str, Any]) -> list[str]:
-    """The facts a sentence cites, with those its claims name."""
-    out = list(part.get("facts") or [])
-    return out + [c["fact"] for c in part.get("claims") or [] if c.get("fact") not in out]
+def _run(text: str, places: list[tuple[int, int, str]], first: int, step: int) -> list:
+    """The name slots listed together with ``places[first]`` ("{a}, {b} and {c}"),
+    going back (``step`` -1) or forward (1)."""
+    run = [places[first]]
+    i = first + step
+    while 0 <= i < len(places):
+        a, b = (places[i], run[-1]) if step < 0 else (run[-1], places[i])
+        if not re.fullmatch(
+            r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:(?:also|then|again|likewise|too)\s+)?"
+            r"(?:(?:at|in|on|for|to)\s+)?(?:the\s+)?",
+            text[a[1] : b[0]],
+            re.I,
+        ):
+            break
+        run.append(places[i])
+        i += step
+    return run
+
+
+def _slotted(
+    text: str, index: Index, line: str = ""
+) -> tuple[str, list[str], list[str], list[str]]:
+    """A slotted sentence filled in (``narrative_slots``), why its slots do not hold,
+    the slots it uses and what they were filled with. Each number slot's place is the
+    name slot before it back to ";" (with the name slots listed with it), or else the
+    name slots that follow it in its clause, or the line's own place; it must be the
+    number's own place. A year is the report's period and belongs to no place."""
+    names = {
+        k: str(v.get("name") or v.get("label") or "")
+        for k, v in index.items.items()
+        if isinstance(v, Mapping) and (v.get("name") or v.get("label"))
+    }
+    names |= {k: v for k, v in index.route_names.items() if v}
+    problems = slots.slot_problems(text, list(index.all_names), CLOCK)
+    shown, missing, fills = slots.render(text, index.numbers, index.owner, names)
+    problems += [f"slot {{{k}}} is not in the facts" for k in missing]
+    found = [(m.start(), m.end(), m.group(1)) for m in slots.SLOT.finditer(text)]
+    places = [f for f in found if f[2] in names and not f[2].startswith("pattern.")]
+    for start, end, key in found:
+        fact = index.numbers.get(key)
+        if (
+            key in names
+            or not isinstance(fact, Mapping)
+            or slots.BARE.search(key)
+            or slots.MARK.search(key)
+        ):
+            continue
+        route = re.match(r"routes\.(?:place|barrier)\.\d+(?=\.)", key)
+        owner = route.group(0) if route else (index.owner(key) or {}).get("id")
+        owner = owner if owner in names and not str(owner).startswith("pattern.") else None
+        stop = text.rfind(";", 0, start) + 1
+        before = [i for i, p in enumerate(places) if stop <= p[0] < start]
+        listed = _run(text, places, before[-1], -1) if before else []
+        if not listed:
+            clause_end = next(b for a, b in _clause_spans(text) if a <= start < b)
+            after = [i for i, p in enumerate(places) if end <= p[0] < clause_end]
+            listed = _run(text, places, after[0], 1) if after else []
+        given = {p[2] for p in listed} or ({line} if line else set())
+        if owner and given != {owner}:
+            problems.append(f"slot {{{key}}} is given for another place than its own")
+        elif not owner and {p[2] for p in listed}:
+            problems.append(f"slot {{{key}}} is city-wide but given for a place")
+    return shown, problems, [f[2] for f in found], fills
 
 
 def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, list[dict]]:
@@ -1345,26 +998,25 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
         if not sentences:
             continue
         problems = [f"more than {most} sentences"] if len(sentences) > most else []
+        shown: list[dict[str, Any]] = []
         for s in sentences:
-            cited = _cited(s)
-            problems += [
-                f"{s['text']!r}: {p}"
-                for p in check(s["text"], cited, index, field)
-                + check_claims(s["text"], s.get("claims") or [], index)
-            ]
+            text, slotted, used, fills = _slotted(s["text"], index)
+            cited = list(dict.fromkeys([*(s.get("facts") or []), *used]))
+            found = slotted + check(text, cited, index, field, lent=" ".join(fills))
+            problems += [f"{s['text']!r}: {p}" for p in found]
+            shown.append({"text": text, "facts": cited, "slots": used})
         if field == "summary" and index.children:
-            first = sentences[0]
             if not any(
                 (index.owner(k) or {}).get("id") == child
-                and mentions(first["text"], index.items[child], index.all_names)
+                and mentions(shown[0]["text"], index.items[child], index.all_names)
                 for child in index.children
-                for k in first["facts"]
+                for k in shown[0]["facts"]
             ):
                 problems.append("the first sentence is not about the children's-route corners")
         if problems:
             failed(field, "", problems)
         else:
-            kept[field] = [{"text": s["text"], "facts": _cited(s)} for s in sentences]
+            kept[field] = shown
     for field, group in (("corners", "entries"), ("watch", "watch")):
         ids = {x["id"] for x in given.get(group, [])}
         lines: dict[str, Any] = {}
@@ -1374,12 +1026,13 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
                 problems.append("a second line for the same place")
             if not any((index.owner(k) or {}).get("id") == line["id"] for k in line["facts"]):
                 problems.append("does not cite its own place")
-            problems += check(line["text"], _cited(line), index, field)
-            problems += check_claims(line["text"], line.get("claims") or [], index, line["id"])
+            text, slotted, used, fills = _slotted(line["text"], index, line["id"])
+            cited = list(dict.fromkeys([*(line.get("facts") or []), *used]))
+            problems += slotted + check(text, cited, index, field, lent=" ".join(fills))
             if problems:
                 failed(field, line["id"], problems)
             else:
-                lines[line["id"]] = {"text": line["text"], "facts": _cited(line)}
+                lines[line["id"]] = {"text": text, "facts": cited, "slots": used}
         if lines:
             kept[field] = lines
     return kept, left
@@ -1449,6 +1102,7 @@ def _call(
     raw = client.beta.messages.with_raw_response.parse(
         model=MODEL,
         max_tokens=MAX_TOKENS,
+        timeout=1800,  # a long answer without streaming
         system=system,
         messages=[{"role": "user", "content": json.dumps(content, ensure_ascii=False)}],
         thinking={"type": "adaptive"},

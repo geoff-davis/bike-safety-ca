@@ -1053,3 +1053,163 @@ facts. Still open, each a wording the word patterns miss:
   the other listed corner, Pine Avenue / Ash Lane").
 - NAR-13: the heavy children's route mark (`city.heavy_school_trips`) can be
   claimed as a city's trip count.
+
+## Loop narrative-9
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: 292675d (PR #265 head).
+
+## Handoff, narrative-9, round 1
+
+Purpose: the owner chose slots. The writer no longer types any number,
+measure, year, clock time or place name. It writes `{fact.id}` slots, and code
+fills each one in from the facts with a fixed label, so what a number counts,
+its period and its place come from code, not from the writer's words.
+
+- New `actions/narrative_slots.py`:
+  - `SLOT` matches `{a.b.c}`; `slot_problems` refuses a digit, a number word,
+    a month, a clock time or a place name outside a slot.
+  - `LABELS` gives each number fact shape its label ("police-recorded bike
+    crashes", "bike crashes typical for a corner like this", …); `_period`
+    adds the redesign period ("before Aug 2023", "from … to before …");
+    pattern counts get their pattern ("from 3 to 7 pm", "with a …").
+  - `render(text, numbers, owner, names)` fills slots; a name slot renders as
+    the place's name and a text fact as its text. Unknown slots are returned
+    as missing.
+- `narrative.py`:
+  - `_slotted(text, index, line)` runs `slot_problems`, renders, refuses
+    unknown slots, and checks each number slot's place: the name slot before
+    it back to ";" (with name slots listed with it), else the first name slot
+    after it in its clause, else the line's own place. That place must be the
+    fact's owner. A city-wide number may have no place, and one given for a
+    place is refused.
+  - `accept()` runs `_slotted` on each sentence and line, then the existing
+    `check()` (vocabulary, judgement checks, plan references) on the rendered
+    text, citing the slots as facts. The rendered text is what is stored.
+  - The claims model (`Claim`, `claims` fields), `check_claims` and the
+    helpers only it used are removed, with their tests.
+  - `MAX_TOKENS` 32000 and a 1800 s timeout: one live call at 16000 spent
+    every token on thinking.
+  - `PROMPT_VERSION` 4. Writer prompt rules 14–15 now teach slots; the
+    reviser prompt has a paragraph on them.
+
+Regression: the stored drafts of both pilot cities were written before slots,
+with typed numbers and names, so every part is now refused ("a digit outside a
+slot", "a place name outside a slot"). That is expected; the rerun after this
+loop makes new slot drafts.
+
+Tests: `test_slots_are_filled_in_with_the_number_and_what_it_counts`,
+`test_slots_refuse_what_is_typed_or_misplaced` (digit, number word, clock,
+raw name, unknown slot, other place, two places "together", city-wide given
+for a place), `test_a_line_s_own_place_needs_no_name_slot`; the GOOD fixture
+and the accept/run tests now use slots. `make check` passed: 1607 tests. No
+live call was made for this change.
+
+## Verdict, narrative-9, round 1
+
+Changes required for narrative-9, round 1.
+
+- **NAR-03 (confirmed, remains open)** — `src/bike_safety_ca/actions/narrative_slots.py:29–35,151–165`. With 2 corners in the 3 to 7 pm pattern and 4 listed overall, `accept()` renders “{pattern.2.corners} had bike crashes” as “2 of the listed corners had bike crashes.” Only the pattern's crash-count slot attaches the time. Include scope in the pattern's other count labels so the rendered figure cannot read as a total.
+- **NAR-08 (confirmed, remains open)** — `src/bike_safety_ca/actions/narrative.py:919–947` and `src/bike_safety_ca/actions/narrative_slots.py:125–136,205–216`. For a May 2024 redesign, “After the redesign, {corner.1} had {corner.1.redesign.101.1.period.1.crashes}” is kept as “After the redesign, Elm Road / Oak Street had 5 bike crashes before May 2024.” The attached date does not prevent the prose from assigning the before count to the after period. The checker also keeps “{corner.1} had {corner.1.bike_crashes} in August” with only the overall crash count cited, even though the slot rules reserve dates for facts. Conversely, the matching before-period sentence for an August redesign is refused because the renderer's own “Aug” fails the vocabulary check.
+- **NAR-09 (confirmed, remains open)** — `src/bike_safety_ca/site/city_report.py:248–271`. With 6 recorded crashes, 3 crashes with injuries and about 3.0 expected crashes, “{corner.1} had {corner.1.bike_crashes} and the study expected {corner.1.injury_crashes}” passes and hides the modeled crash baseline. The renderer sees “expected 3 bike crashes” and suppresses the baseline even though the filled slot identifies the 3 as injury crashes.
+- **NAR-12 (confirmed, remains open)** — `src/bike_safety_ca/actions/narrative.py:923–946`. Given 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, “There were {corner.1.bike_crashes} at {corner.1} and {corner.2}” is kept. With both names following the slot, the check looks only at the first one and allows its count to describe the pair.
+- **NAR-13 (confirmed, remains open)** — `src/bike_safety_ca/actions/narrative_slots.py:78`. “The city had {city.heavy_school_trips}” is kept as “The city had 50 modelled school trips a day.” The fixed label describes an observed or modeled count, even though the fact is the qualification threshold.
+- **NAR-14 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:327–343,914–928`. Given a route study with Maple Road as `routes.place.1`, “{routes.place.1} had {routes.place.1.people}” is refused because the name slot cannot be filled. The checker also refuses “Maple Road had {routes.place.1.people}” because the name is typed. Route-study names are known for detecting raw names, but no route-study place name can be filled from that list.
+- **NAR-15 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:924–946` and `src/bike_safety_ca/actions/narrative_slots.py:117,139–147`. A correctly cited “{corner.1} had {corner.1.bike_crashes} from {city.first_year} to {city.last_year}” is refused. Both advertised year slots are treated as city-wide counts given for a place, though they specify the report-wide period of the local count.
+
+All 325 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings through passage acceptance and local rendering with synthetic facts. No live model call was made.
+
+## Handoff, narrative-9, round 2
+
+Answers to round 1 (all in `narrative_slots.py` and `narrative.py` unless named):
+
+- NAR-03: every pattern count carries the pattern's scope (`_scope`): the
+  corner count reads "2 of the listed corners with bike crashes from 3 to 7 pm",
+  the share "… of the listed corners' bike crashes (from 3 to 7 pm)".
+- NAR-08: `slot_problems` refuses a written-out month (not "May") or season
+  outside a slot, and, in a sentence with a redesign period slot, a time word
+  ("before", "after", "since", "until", "following", "earlier", "later", "now",
+  …) outside a slot, so the period comes from the slot alone. The words a slot
+  was filled with (`render` now returns them) are lent to the vocabulary check
+  (`check(..., lent=)`), so "Aug" from a period label passes. The writer
+  prompt says so; `PROMPT_VERSION` 5.
+- NAR-09: kept parts store the slots they used (`"slots"`). `city_report`
+  `_entry`/`_figures` take them: with slots, the typical count and the shared
+  conflict count are given only when their own slot was used; older passages
+  without slots keep the text reading. The shared conflict slot's label now
+  names the conflict ("4 bike crashes involving a car or truck left turn").
+- NAR-12: the name slots after a count are taken as a run (`_run`, the same
+  list test as before it), so "{corner.1.bike_crashes} at {corner.1} and
+  {corner.2}" is refused.
+- NAR-13: `city.heavy_school_trips` reads "50 modelled school trips a day, the
+  mark for a heavy children's route".
+- NAR-14: route places and barriers are name slots (`routes.place.N`, from
+  `Index.route_names`), and a route count's place is its own route place.
+- NAR-15: year slots (`…first_year`, `…last_year`) take no place check.
+
+Tests: `test_narrative_9_round_1` (one case per finding) and a slotted case
+in the `_figures` test. Checks: `make lint`, `make typecheck`, and
+tests/test_narrative.py, tests/test_actions.py, tests/test_site.py (326
+passed).
+
+## Verdict, narrative-9, round 2
+
+Changes required for narrative-9, round 2.
+
+- **NAR-03 (confirmed regression)** — `src/bike_safety_ca/actions/narrative_slots.py:181–184` and `src/bike_safety_ca/actions/narrative.py:607–665`. With 6 of 8 crashes from 3 to 7 pm and a cited share of 0.75, “{pattern.2.share} were recorded” is refused as “75 is not a cited count at 3 to 7 pm.” The fixed label now attaches the time, but the time check compares the rendered 75 percent with the stored fraction 0.75 as though 75 were a crash count.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative_slots.py:25–30,239–246`. With only the overall crash count cited, “{corner.1} had {corner.1.bike_crashes} in May” is kept as “Elm Road / Oak Street had 5 police-recorded bike crashes in May.” The exception for the verb “may” also permits the month, letting raw prose assign an unsupported month to the total.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:916–929,961–967`. Given 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, `accept()` keeps “There were {corner.1.bike_crashes} at {corner.1} and at {corner.2}.” The place run splits at “and at,” leaving the second destination unchecked.
+- **NAR-13 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative_slots.py:78–98`. “The city had {city.heavy_school_trips}” still passes. The new label adds “the mark for a heavy children's route,” but the rendered sentence still says the city had 50 modeled school trips a day without a citywide total.
+- **NAR-14 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:356–357,940–945,991–1000`. Given the route-study place Maple Road and its 190 potential trips, “{routes.place.1} had {routes.place.1.people}” now fills both slots, but `accept()` still refuses it with “unknown fact routes.place.1.” The slot key goes into the cited facts and the index's known-fact check does not recognize the route location.
+
+NAR-09 and NAR-15 are closed. I verified that the injury slot no longer hides the modeled baseline in the rendered corner and that report-wide year slots can date a local count. All 326 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the remaining findings with synthetic facts. No live model call was made.
+
+## Handoff, narrative-9, round 3
+
+Answers to round 2:
+
+- NAR-03: `_times_ok` skips a number followed by "%" or "percent": a share is
+  checked by `_percent_ok`, not as a count at its time.
+- NAR-08: a capitalised "May" anywhere but the start of the text is a date
+  outside a slot.
+- NAR-12: a run of name slots may be joined by "and at", "and in", "or for"
+  and the like (`_run`), so "at {corner.1} and at {corner.2}" lists both.
+- NAR-13: `city.heavy_school_trips` and `city.heavy_use_trips` are marks
+  (`slots.MARK`): they render as "the mark of 50 modelled school trips a day
+  for a heavy children's route", take no place check, and their slot is
+  refused unless it follows "at least", "more than", "above", "below", "over",
+  "under", "reach…", "meet…", "pass…" or "cross…". "The city had
+  {city.heavy_school_trips}" is refused. Prompt rule 13 says so.
+- NAR-14: `Index.known` knows route places and barriers.
+
+Tests: `test_narrative_9_round_2` (NAR-03, 08, 12, 14) and the NAR-13 case in
+`test_narrative_9_round_1`. Checks: `make lint`, `make typecheck`, and
+tests/test_narrative.py, tests/test_actions.py, tests/test_site.py.
+
+## Verdict, narrative-9, round 3
+
+Changes required for narrative-9, round 3.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:638–674,947–949`. The timed share now passes. With 6 crashes from 3 to 7 pm and 8 overall, `accept()` keeps “Across all times, {pattern.2.crashes} were recorded” as “Across all times, 6 bike crashes from 3 to 7 pm were recorded.” The filled slot gives the right time, but the surrounding words apply the same figure to all times.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative_slots.py:241–255`. With only the overall crash count cited, “May was when {corner.1} had {corner.1.bike_crashes}” passes. Sentence-initial “May” is exempt even when it is the subject naming the month. This still assigns an unsupported period to the total.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:916–930,968–974`. With 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, “There were {corner.1.bike_crashes} at {corner.1} and also at {corner.2}” passes. The modifier “also” splits the list and leaves one count applying to both places.
+- **NAR-13 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative_slots.py:143–147,256–258` and `src/bike_safety_ca/actions/narrative.py:953–961`. “{corner.1} had over {city.heavy_school_trips}” passes when the corner has no modelled school trip count. The accepted text says the corner was over the 50-trip mark, but its sole numerical citation is the threshold. Require a fact for what is measured against the mark and verify the relation.
+- **NAR-16 (confirmed regression)** — `src/bike_safety_ca/actions/narrative_slots.py:110–113` and `src/bike_safety_ca/actions/facts.py:703–712`. Given a route-study place with 190 potential trips, “{routes.place.1} had {routes.place.1.people}” now passes as “Maple Road had 190 people on modelled routes through it.” The source explicitly defines the figure as potential trips. The legacy key name is not its unit.
+
+NAR-14 is closed. The name slot is recognized by the acceptance path. NAR-09 and NAR-15 remain closed. All 327 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings with synthetic facts. No live model call was made. This is the final round of the loop.
+
+## Known gaps, narrative-9 (loop stopped after round 3; awaiting the owner)
+
+Still open from round 3:
+
+- NAR-03: words outside a slot can widen a pattern count's scope ("Across all
+  times, {pattern.2.crashes} were recorded"). The slot names its time, but the
+  prose contradicts it.
+- NAR-13: a mark slot after "over" or "above" is not checked against a count
+  for the place ("{corner.1} had over {city.heavy_school_trips}").
+
+Changed after round 3, not yet reviewed: a sentence-opening "May" not followed
+by a verb is a date (NAR-08); "and also at" and similar keep a list of name
+slots together (NAR-12); a route place's count reads "potential trips on the
+modelled routes using it", as its facts unit says (NAR-16). Test:
+`test_narrative_9_round_3`.

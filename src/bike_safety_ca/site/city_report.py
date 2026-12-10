@@ -272,9 +272,16 @@ def _typical_given(written: str, text: str, stored: Any = None) -> bool:
     return False
 
 
-def _figures(facts: Facts, entry: Mapping[str, Any], written: str = "") -> str:
+def _figures(
+    facts: Facts,
+    entry: Mapping[str, Any],
+    written: str = "",
+    slots: Sequence[str] | None = None,
+) -> str:
     """The counts as figures and the lead line; under a written passage, only what the
-    passage leaves out of the lead: the typical count and the shared conflict."""
+    passage leaves out of the lead: the typical count and the shared conflict. A
+    passage written with slots gives a figure only through its slot (``slots``), whose
+    label says what it counts; an older passage is read for it."""
     f = entry["figures"]
     # The counts as a row of figures, the most severe marked; the words follow.
     stats = [
@@ -297,15 +304,21 @@ def _figures(facts: Facts, entry: Mapping[str, Any], written: str = "") -> str:
     if written:
         typical = f.get("typical_crashes")
         parts = []
-        if typical is not None and not _typical_given(
-            written, facts.text(typical), facts.value(typical)
+        if typical is not None and not (
+            typical in slots
+            if slots is not None
+            else _typical_given(written, facts.text(typical), facts.value(typical))
         ):
             parts.append(
                 f"{like[0].upper()}{like[1:]} would typically see {facts.text(typical)}"
                 f" in {_years(facts)}."
             )
         if shared and not (
-            _says(written, facts.text(shared["crashes"]), re.escape(e(str(shared["conflict"]))))
+            shared["crashes"] in slots
+            if slots is not None
+            else _says(
+                written, facts.text(shared["crashes"]), re.escape(e(str(shared["conflict"])))
+            )
         ):
             parts.append(
                 f"{facts.text(shared['crashes'])} of the bike crashes involved a"
@@ -665,6 +678,7 @@ def _entry(
     entry: Mapping[str, Any],
     pictures: Mapping[str, str],
     written: str = "",
+    slots: Sequence[str] | None = None,
 ) -> str:
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
@@ -686,7 +700,7 @@ def _entry(
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{written}{_figures(facts, entry, written)}{_routes(facts, entry)}"
+        f"{corners}{written}{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
@@ -976,6 +990,7 @@ def body(
             f'<p class="written">{_written([lines[x["id"]]], plans)}</p>'
             if x["id"] in lines
             else "",
+            lines[x["id"]].get("slots") if x["id"] in lines else None,
         )
         for x in entries
     )

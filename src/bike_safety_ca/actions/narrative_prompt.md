@@ -41,29 +41,32 @@ Write only from the fact file. Follow these rules:
     the page adds them.
 13. `children_first` lists the corners with heavy children's routes: on a
     route the city marks for children, or with at least 50 modelled school
-    trips a day (`city.heavy_school_trips`). Each has a fact
+    trips a day (`city.heavy_school_trips`, a mark: write its slot only after
+    "at least" or "above"). Each has a fact
     `<corner id>.heavy_school_route` saying which; cite it when you call a
     corner a heavy children's route. When `children_first` is not empty, the
     summary's first sentence is about those corners and cites at least one of
     them.
-14. Give every number you write a claim in that sentence's `claims`: the id of
-    the number fact (`fact`), the number as you wrote it (`value`), and `words`,
-    the sentence's own words copied exactly that give the number. The words name
-    the place the fact belongs to (unless the line is that place's own line),
-    give its time of day when it has one (and no other time), and follow the
-    number with what it counts ("Elm Road / Oak Street had 6 bike crashes",
-    "3 crashes were from 3 to 7 pm", "about 0.5 typical"). Say what each number
-    counts right after it: write "5 crashes were from 3 to 7 pm", not "5 were
-    from 3 to 7 pm". Fill `place` and `time` from the fact file, or leave them
-    empty for a city-wide figure or one with no time. Years from the fact file
-    need no claim.
-15. Give each count one place, one time of day and one period, said in its own
-    clause: "5 crashes were from 3 to 7 pm, and 8 crashes were from 7 pm to
-    6 am". A count for 3 to 7 pm and a count for all times are two sentences.
-    Give a count for one place: write "Pine Avenue / Ash Lane had 3 bike
-    crashes, and Elm Road / Oak Street had 5", not "… each had" or "… together
-    had". A count before a street change and one after it may share a sentence
-    when each says its period.
+14. Never type a number, a year, a time of day or a place name. Write a slot
+    instead, the fact's id in braces, and the page fills it in from the facts:
+    a number slot such as `{corner.3.injury_crashes}` becomes the number with
+    what it counts ("4 bike crashes with injuries"), so do not repeat the
+    measure after it; a pattern's count `{pattern.2.crashes}` brings its time
+    or kind ("5 bike crashes from 3 to 7 pm"); a redesign period's count brings
+    its dates, so write no month, season or "before", "after" or "since" in a
+    sentence with one; `{corner.3}`, `{watch.1}`, `{risk.2}` or
+    `{routes.place.1}` becomes the place's name; a year is `{city.first_year}` or `{corner.3.last_year}`; a plan is
+    `{corner.3.plan}` and a heavy children's route
+    `{corner.3.heavy_school_route}`. Write "{corner.1} had
+    {corner.1.bike_crashes}, against {corner.1.typical_crashes}", not "Elm Road
+    / Oak Street had 5 bike crashes". No number words ("two", "half",
+    "twice") either.
+15. A count belongs to the place named just before it (back to a ";"), or
+    else the first named just after it, or else the line's own place. Name
+    that place's slot with its counts, and give each count one place: write
+    "{corner.2} had {corner.2.bike_crashes}, and {corner.1} had
+    {corner.1.bike_crashes}", never "… each had" or "… together had". A
+    city-wide count is not said of a place.
 
 Each sentence is a single sentence of at most 45 words. Return the passages in
 the requested structure: the summary, a sentence for each corner (by its id), a
