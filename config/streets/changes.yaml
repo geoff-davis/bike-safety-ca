@@ -6,19 +6,32 @@
 # was in place by then, "planned" when it gives only the planned window. Say
 # only what the sources say. A planned change may add likely_done_by (YYYY-MM):
 # the month by which its sources suggest it was done, though none confirms it.
+#
+# The crash map draws the same changes on the corner's timeline when the city's
+# config names this file (timeline_events: streets/changes.yaml) and the item
+# gives `at`, the corner's [latitude, longitude]. Each change then needs a
+# `kind` (the list in "Changes at a corner", docs/guide.md) and a `map_label`
+# of at most 80 characters; `from` (YYYY-MM) is when the work began, if before
+# `month`. A change is written down here once, for both.
 - city: los-altos
   streets: [Casita Way, Jardin Drive]
   what: Jardin Drive, beside Los Altos High School, was redesigned twice.
+  at: [37.3886, -122.1074]
   changes:
     - month: 2023-08
       cutoff: confirmed
+      kind: protected_bike_lane
+      map_label: Jardin Dr reconfigured with a two-way protected bike lane
       label: >-
         First reconfiguration of Jardin Drive, in place when school reopened in
         2023: a two-way protected bike lane, with parking.
       source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
     - month: 2024-08
       cutoff: planned
+      from: 2024-06
       likely_done_by: 2024-12
+      kind: other
+      map_label: Second Jardin Dr redesign, planned Jun-Aug 2024; likely done by Dec 2024
       # No source found confirms when it was finished. The council accepted the
       # 2024 street resurfacing project as complete on December 10, 2024, without
       # naming its streets (minutes:

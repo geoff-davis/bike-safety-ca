@@ -65,7 +65,7 @@ The side panel lists the crash patterns that repeat among the crashes in
 view (a right hook counts as one pattern from any direction); clicking one
 picks out its crashes. Its "Streets in view" table sums up the streets with
 three or more crashes in view: how many crashes, how many involved a cyclist
-18 or under, a fatal or serious injury or wrong-side riding, and the pattern
+18 or under, a serious or fatal injury or wrong-side riding, and the pattern
 and cause that repeat most along the street. Tables of totals by year,
 cause, time of day and age come with it.
 

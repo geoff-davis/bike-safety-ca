@@ -383,3 +383,124 @@ def test_only_consecutive_numbers_read_as_a_run() -> None:
     ]
     svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
     assert re.findall(r'class="tl-n"[^>]*>([\d,–]+)</text>', svg) == ["1,3–5"]
+
+
+CHANGES = """
+- city: example-town
+  streets: [First Street, Elm Avenue]
+  at: [37.4, -122.1]
+  changes:
+    - month: 2021-03
+      cutoff: confirmed
+      kind: protected_bike_lane
+      map_label: Protected bike lane on First St
+      label: A longer sentence for the report.
+      source: https://example.org/a
+    - month: 2022-08
+      from: 2022-05
+      cutoff: planned
+      likely_done_by: 2022-12
+      kind: other
+      map_label: Second redesign, planned May-Aug 2022
+      label: A longer sentence for the report.
+      source: https://example.org/b
+- city: example-town
+  streets: [Oak Road]
+  notes:
+    - {text: No dated change here., source: https://example.org/c}
+- city: other-town
+  streets: [Pine Road]
+  at: [37.4, -122.1]
+  changes:
+    - {month: 2020-01, cutoff: confirmed, label: x, source: https://example.org/d}
+"""
+
+
+def test_street_changes_are_read_as_the_citys_events(tmp_path: Path) -> None:
+    """A change written once in the street changes file reaches the timeline too: the
+    named city's dated changes, from ``from`` when given, until ``likely_done_by``."""
+    path = tmp_path / "changes.yaml"
+    path.write_text(CHANGES)
+    found = local.load(path, city="Example Town")
+    assert [(e.corner, e.start, e.until, e.kind) for e in found] == [
+        ("First Street / Elm Avenue", "2021-03", None, "protected_bike_lane"),
+        ("First Street / Elm Avenue", "2022-05", "2022-12", "other"),
+    ]
+    assert found[1].label == "Second redesign, planned May-Aug 2022"
+    with pytest.raises(ValueError, match="named city"):
+        local.load(path)
+
+
+def test_a_drawn_street_change_needs_its_map_fields(tmp_path: Path) -> None:
+    path = tmp_path / "changes.yaml"
+    path.write_text(CHANGES)
+    with pytest.raises(ValueError, match="kind: needed"):
+        local.load(path, city="Other Town")
+    path.write_text(CHANGES.replace("from: 2022-05", "from: 2022-09"))
+    with pytest.raises(ValueError, match="from: 2022-09 is after its month"):
+        local.load(path, city="Example Town")
+
+
+def test_a_street_change_with_no_point_is_logged_not_drawn(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "changes.yaml"
+    path.write_text(CHANGES.replace("  at: [37.4, -122.1]\n", "", 1))
+    with caplog.at_level(logging.WARNING):
+        assert local.load(path, city="Example Town") == ()
+    assert "has no `at`" in caplog.text
+
+
+def test_the_repository_changes_file_reads_as_events() -> None:
+    """``config/streets/changes.yaml`` as Los Altos's config names it."""
+    los_altos = settings.load(Path(__file__).parents[1] / "config" / "los_altos.yaml")
+    assert los_altos.timeline_events is not None
+    found = local.load(
+        los_altos.timeline_events, los_altos.latitude, los_altos.longitude, los_altos.city
+    )
+    assert found and all(len(e.label) <= local.LABEL_MAX for e in found)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "error"),
+    [
+        ("likely_done_by: 2022-12", "likely_done_by: 2022-07", "not before its month"),
+        ("from: 2022-05", "from: 2022-05-15", "from: must be YYYY-MM"),
+        ("month: 2021-03", "month: 2021-3", "months must be YYYY-MM"),
+        ("cutoff: planned", "cutoff: confirmed", "on a planned change"),
+        ("month: 2022-08", "month: null", "months must be YYYY-MM"),
+        ("month: 2022-08", "month: 2021-02", "each later than the last"),
+        ("cutoff: planned\n      likely_done_by: 2022-12", "cutoff: typo", "cutoff: confirmed or"),
+    ],
+)
+def test_a_street_change_the_reports_would_refuse_is_not_drawn(
+    tmp_path: Path, old: str, new: str, error: str
+) -> None:
+    """CTE-01: the map keeps the reports' rules for the changes it shares with them."""
+    path = tmp_path / "changes.yaml"
+    path.write_text(CHANGES.replace(old, new))
+    with pytest.raises(ValueError, match=error):
+        local.load(path, city="Example Town")
+
+
+def test_a_stray_city_key_is_an_error_not_an_empty_timeline(tmp_path: Path) -> None:
+    """CTE-02: a plain events file with a `city` key on one event is refused."""
+    entry = (
+        "- corner: A\n  at: [37.4, -122.1]\n  date: 2021-03\n  label: x\n  kind: other\n"
+        "  source: https://example.org/a\n"
+    )
+    path = tmp_path / "events.yaml"
+    path.write_text(entry + entry.replace("- corner: A", "- city: example-town\n  corner: A"))
+    with pytest.raises(ValueError, match="belongs to street changes files"):
+        local.load(path, city="Example Town")
+    path.write_text(CHANGES + entry)
+    with pytest.raises(ValueError, match="mixes them with timeline events"):
+        local.load(path, city="Example Town")
+
+
+def test_an_events_file_that_is_not_a_list_says_so(tmp_path: Path) -> None:
+    """CTE-04: a file holding one number is explained, not a crash in format detection."""
+    path = tmp_path / "events.yaml"
+    path.write_text("42\n")
+    with pytest.raises(ValueError, match="list"):
+        local.load(path, city="Example Town")

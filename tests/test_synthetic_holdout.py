@@ -223,6 +223,8 @@ def test_config_rejects_a_window_out_of_order(tmp_path: Path) -> None:
         (ROOT / "config" / "los_altos.yaml")
         .read_text()
         .replace("[2018, 2019, 2022]", "[2019, 2019, 2022]")
+        # Its events file is named relative to the config, which is not beside this copy.
+        .replace("timeline_events: streets/changes.yaml", "")
     )
     bad = tmp_path / "bad.yaml"
     bad.write_text(text)

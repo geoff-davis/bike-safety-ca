@@ -87,7 +87,7 @@ The corner here is **made up for illustration**. Its numbers are realistic but d
 - **Against past bike crashes alone**, the list a city makes by counting, the model is ahead by 8.0 percentage points, and in every one of the 37 cities. The range from 10,000 redraws of the cities' police agencies is 6.8 to 9.1 points.
 - **Past car crashes alone** do much better than past bike crashes: where cars crash, bikes later do. The model adds 2.6 points to them and is ahead in 30 of the 37 cities.
 - **The closest standard method** is only 0.6 points behind, so a standard method does nearly as well.
-- On **fatal and severe crashes** alone, which police record more steadily than minor ones, the gain over past bike crashes is the same, 8.0 points.
+- On **severe and fatal crashes** alone, which police record more steadily than minor ones, the gain over past bike crashes is the same, 8.0 points.
 
 **Earlier tests on 28 development cities**, the cities the model was built on, including San Francisco, Mountain View, Palo Alto and Los Altos's neighbours, used three windows:
 

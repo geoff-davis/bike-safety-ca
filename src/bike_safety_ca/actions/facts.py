@@ -19,9 +19,9 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 
 Corners are compared within the city only, never across cities. Each is scored
 by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
-fatal or serious-injury crash; every record is an injury crash, so the weight
+serious-injury or fatal crash; every record is an injury crash, so the weight
 goes to the most severe. A corner whose standing rests on ``FEW`` crashes or
-fewer is not listed unless one was fatal or serious: up to ``WATCH`` of those are
+fewer is not listed unless one was serious or fatal: up to ``WATCH`` of those are
 places to watch, those with the most potential walking and cycling first. One is
 heavily used when its potential trips are at least the median over all the city's
 stand-out corners (within the city only). Use by school routes only
@@ -56,7 +56,7 @@ from bike_safety_ca.site import build
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
 SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
-# Added to a corner's score for each fatal or serious-injury crash: severity counts, but
+# Added to a corner's score for each serious-injury or fatal crash: severity counts, but
 # one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
 SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
@@ -74,6 +74,9 @@ PLACE_KINDS = {"C": "crossing", "S": "street"}  # a priority place's kind, by it
 # A barrier change a crossing already there would make, by the screen's key: what
 # OpenStreetMap must show for it to be there already (``facilities.at``'s fields).
 NO_CROSSWALK = "no marked crosswalk"  # a route study's words where its map shows none
+# The route studies' priority rule: 3 or more danger points (and enough people, which a
+# crosswalk does not change). walkbike-routes ``FixFirst.min_points``.
+PRIORITY_POINTS = 3.0
 ALREADY = {"signal": ("signal",), "crosswalk": ("signal", "marked_crossings")}
 
 # The steps a report may suggest, and nothing else: process steps a resident, an
@@ -86,7 +89,7 @@ STEPS = {
     ),
     "safety_study": "Ask the city for a traffic safety study of the corner.",
     "severe_crash_review": (
-        "Ask city staff to review the police reports of the fatal or serious-injury crashes here."
+        "Ask city staff to review the police reports of the serious-injury or fatal crashes here."
     ),
     "pattern_review": "Ask city staff to look at the crash pattern repeated here.",
     "plan_check": (
@@ -196,7 +199,7 @@ def traits(crash: dict[str, Any]) -> list[tuple[str, str]]:
             )
         )
     if crash.get("sv") in SEVERE:
-        found.append(("severity", "fatal or serious injury"))
+        found.append(("severity", "serious or fatal injury"))
     return found
 
 
@@ -588,7 +591,7 @@ def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> di
         "severe_crashes": numbers.add(
             f"{key}.severe_crashes",
             sum(m.severe for m in members),
-            unit="fatal or serious-injury crashes",
+            unit="serious-injury or fatal crashes",
         ),
         "fatal_crashes": numbers.add(
             f"{key}.fatal_crashes", sum(m.fatal for m in members), unit="fatal crashes"
@@ -633,6 +636,32 @@ def _crossing_check(
     if existing is None:
         return {}
     return {"existing": existing, "already": any(bool(existing[n]) for n in needs)}
+
+
+def still_priority(p: dict[str, Any], osm: dict[str, Any] | None) -> bool:
+    """Whether a route study's priority crossing stays priority once its "no marked
+    crosswalk" point is taken off where OpenStreetMap maps a crosswalk or signal there
+    (the study checks only the junction's centre point: walkbike-routes #178). The study writes each reason's
+    points, as in "4 or more lanes to cross (+1)"; without them it is kept."""
+    why = str(p.get("why") or "")
+    if (
+        PLACE_KINDS.get(str(p.get("tag") or "")[:1]) != "crossing"
+        or NO_CROSSWALK not in why.lower()
+    ):
+        return True
+    if not _crossing_check(
+        osm, p["lat"], p["lon"], (*ALREADY["crosswalk"], "signal_crossings")
+    ).get("already"):
+        return True
+    scored = [
+        (r, float(m.group(1)))
+        for r in why.split(";")
+        if (m := re.search(r"\(\+(\d+(?:\.\d+)?)\)", r))
+    ]
+    if not scored:
+        return True
+    left = sum(n for r, n in scored if NO_CROSSWALK not in r.lower())
+    return left >= PRIORITY_POINTS
 
 
 def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | None) -> dict:
@@ -695,7 +724,8 @@ def _route_items(
                 found.append(b)
     return {
         "priority_places": [
-            _place(numbers, f"{key}.route_place.{i}", p, osm) for i, p in enumerate(places, start=1)
+            _place(numbers, f"{key}.route_place.{i}", p, osm)
+            for i, p in enumerate([p for p in places if still_priority(p, osm)], start=1)
         ],
         "barriers": [
             _barrier(numbers, f"{key}.barrier.{i}", b, osm, b["near"])
@@ -723,19 +753,22 @@ def route_findings(
             at = place.get("at")
             if kind is None or not (isinstance(at, list) and len(at) == 2):
                 continue
+            found = {
+                "study": study.get("study", ""),
+                "run": runs.get(str(place.get("mode")), ""),
+                **{k: place.get(k) for k in ("mode", "tag", "where", "why", "people")},
+                "lat": round(float(at[0]), 6),
+                "lon": round(float(at[1]), 6),
+            }
+            # A crossing that is priority only for a crosswalk the map shows is left out,
+            # and the next of the study's places takes its turn.
+            if not still_priority(found, osm):
+                continue
             # By mode too: a study can list all its walking places before its cycling ones.
             if taken[kind, place.get("mode")] >= TOP_PLACES:
                 continue
             taken[kind, place.get("mode")] += 1
-            places.append(
-                {
-                    "study": study.get("study", ""),
-                    "run": runs.get(str(place.get("mode")), ""),
-                    **{k: place.get(k) for k in ("mode", "tag", "where", "why", "people")},
-                    "lat": round(float(at[0]), 6),
-                    "lon": round(float(at[1]), 6),
-                }
-            )
+            places.append(found)
     # One change of each kind from each study: its rank-1 change helping the most people,
     # over the modes (a walking and a cycling crosswalk are one kind).
     best: dict[tuple[Any, str], dict[str, Any]] = {}
@@ -798,12 +831,26 @@ def _route_facts(
     return out
 
 
-def heavy_use(corners: Sequence[Corner]) -> float | None:
-    """The potential trips a day that mark a place to watch as heavily used: the median
-    over the city's stand-out corners; None when the city has no route study's trips."""
-    if not any(c.routes.destinations for c in corners):
+def heavy_use(demand: Sequence[float]) -> float | None:
+    """The potential trips a day that mark a corner as heavily used: the top quarter
+    (75th percentile) of ``demand``, the trips at every corner of the city on a route
+    study's routes; None when no corner has any. Stand-out corners and places to watch are
+    judged by this one rule, which their crashes play no part in."""
+    on = sorted(d for d in demand if d > 0)
+    if not on:
         return None
-    return float(statistics.median(c.routes.demand for c in corners))
+    return float(statistics.quantiles(on, n=4, method="inclusive")[2]) if len(on) > 1 else on[0]
+
+
+def city_demand(city: build.City, studies: Sequence[dict[str, Any]]) -> list[float]:
+    """The potential walking and cycling trips a day through each of the city's ranked
+    intersections, from the route studies (``route_use``)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not studies or not path.exists():
+        return []
+    table = ranking._in_city(pd.read_csv(path))
+    points = [(float(a), float(b)) for a, b in zip(table.latitude, table.longitude, strict=True)]
+    return [use.demand for use in route_use(studies, points)]
 
 
 def _watch(
@@ -833,6 +880,12 @@ def _watch(
             f"{key}.child_crashes",
             sum(bool(c.get("child")) for c in corner.crashes),
             unit="crashes with a child cyclist",
+        ),
+        "typical_crashes": numbers.add(
+            f"{key}.typical_crashes",
+            round(corner.typical, 2),
+            about(corner.typical),
+            unit="bike crashes typical for a corner like this over the same years",
         ),
         "destination_kinds": kinds,
         "destinations": sorted({use.names[k] for k in use.destinations}),
@@ -960,6 +1013,15 @@ def modelled_risk(
             # A corner on the city line counts for the city, as on its page and map.
             "city_line": ranking._line(row).strip(),
         }
+        # The same estimate over the ranking's years, beside the count recorded in them.
+        whole = ranking._estimate(row.expected_bike_crashes)
+        if whole is not None:
+            item["typical_crashes"] = numbers.add(
+                f"{key}.typical_crashes",
+                round(whole, 2),
+                about(whole),
+                unit="bike crashes typical for a corner like this over the ranking's years",
+            )
         if expected is not None:
             item["expected"] = numbers.add(
                 f"{key}.expected",
@@ -1237,7 +1299,7 @@ def facts(
     numbers.add(
         "city.listed_severe_crashes",
         sum(c.severe for c in kept),
-        unit="fatal or serious-injury bike crashes at the corners in the report",
+        unit="serious-injury or fatal bike crashes at the corners in the report",
     )
     if years:
         numbers.add("city.first_year", years[0], str(years[0]))
@@ -1296,14 +1358,25 @@ def facts(
                 ),
             }
         entries.append(entry)
-    heavy = heavy_use(found)
+    heavy = heavy_use(city_demand(city, studies))
     if heavy is not None:
         numbers.add(
             "city.heavy_use_trips",
             round(heavy),
-            unit="potential walking and cycling trips a day that mark heavy use: the median"
-            " at the city's stand-out corners (modelled, not counted)",
+            unit="potential walking and cycling trips a day that mark heavy use: the top"
+            " quarter of the city's corners on the route studies' routes (modelled, not counted)",
         )
+    for entry, (_, members) in zip(entries, grouped, strict=True):
+        # A corridor's corners share their trips, so its busiest corner speaks for it.
+        busiest = max(m.routes.demand for m in members)
+        if busiest > 0:
+            entry["trips"] = numbers.add(
+                f"{entry['id']}.trips",
+                round(busiest),
+                unit="potential walking and cycling trips a day through it, or its busiest"
+                " corner (modelled, not counted)",
+            )
+        entry["heavy_use"] = heavy is not None and busiest > 0 and busiest >= heavy
     watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
     spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
@@ -1323,8 +1396,8 @@ def facts(
         "rule": (
             f"Stand-out corners in {city.name} only, never compared with other cities, in"
             " order of their extra bike crashes (recorded minus typical for a corner like"
-            f" them) plus {SEVERE_WEIGHT:g} for each fatal or serious-injury crash. Corners"
-            f" with {FEW} bike crashes or fewer are not listed unless one was fatal or serious"
+            f" them) plus {SEVERE_WEIGHT:g} for each serious-injury or fatal crash. Corners"
+            f" with {FEW} bike crashes or fewer are not listed unless one was serious or fatal"
             " (see the places to watch)."
             " Use by school routes only breaks ties."
         ),
@@ -1332,10 +1405,9 @@ def facts(
         "watch": watch,
         "watch_rule": (
             f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
-            f" fatal or serious: weak evidence on its own. Up to {WATCH}, those with the most"
+            f" serious or fatal: weak evidence on its own. Up to {WATCH}, those with the most"
             " potential walking and cycling trips through them first (modelled routes to"
-            " schools and other destinations). Heavily used: at least as many potential"
-            " trips as half of the city's stand-out corners."
+            " schools and other destinations)."
         ),
         "left_out": left,
         "osm_facilities": (
