@@ -3,7 +3,7 @@
 The page is written from the city's facts (``bike_safety_ca.actions.facts``) and
 nothing else: every number on it is a figure the facts file holds, in that file's
 words, so the page and the file can be checked against each other. No language
-model writes any of it. It fits on two printed pages. The check against the
+model writes any of it. It prints on two or three pages. The check against the
 city's own plan (``actions.plan_check``) is internal and never shown here.
 """
 
@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from html import escape as e
 from typing import Any
+from urllib.parse import quote
 
 from bike_safety_ca.actions import facts as facts_module
 
@@ -22,6 +23,12 @@ PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
 WINDOW = "480,360"  # the browser window the picture is taken in
 KINDS = {"school": "schools", "downtown": "downtown", "station": "stations"}
 PATTERNS = facts_module.SHOWN_PATTERNS  # listed, most widely shared first; the rest counted
+# Links are full addresses on the published site, so they work in a saved PDF. The crash
+# map opens on its stand-out corners, the layer every listed place comes from.
+SITE = "https://bikesafetyca.org"
+CRASH_MAP = "crash-map.html?view=unusual"
+ROUTES_ZOOM = 17  # the route map's zoom at a place: its streets and crossings
+MODE_WORDS = {"walk": "walking", "bike": "cycling"}
 
 
 class Facts:
@@ -47,6 +54,32 @@ class Facts:
 def view(lat: float, lon: float) -> str:
     """The crash map's address for a corner: centred on it, close in."""
     return f"#{lat:.5f},{lon:.5f},{ZOOM}"
+
+
+def _site(facts: Facts, path: str) -> str:
+    return f"{SITE}/{facts.held['city']['id']}/{path}"
+
+
+def crash_link(facts: Facts, lat: float, lon: float) -> str:
+    """The crash map on the published site, at a place, with stand-out corners shown."""
+    return e(_site(facts, CRASH_MAP) + view(lat, lon))
+
+
+def routes_link(facts: Facts, item: Mapping[str, Any], place: str) -> str:
+    """A route study's map on the published site at an item, with ``place`` (a priority
+    place's tag, or a barrier change's key) open under the item's route model; "" when
+    the facts name no page for the study."""
+    pages = {s["study"]: s["page"] for s in facts.held.get("route_studies", [])}
+    page = pages.get(item.get("study"))
+    if not page or item.get("lat") is None or item.get("lon") is None:
+        return ""
+    at = f"{item['lat']:.5f},{item['lon']:.5f},{ROUTES_ZOOM}"
+    run = quote(str(item.get("run") or ""), safe="")
+    return e(f"{_site(facts, page)}#{at},{run},{quote(place, safe=':')}")
+
+
+def _linked(url: str, text: str) -> str:
+    return f'<a href="{url}">{text}</a>' if url else text
 
 
 def _month(month: str | None) -> str:
@@ -151,26 +184,85 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
         if trips:
             line += f": {' and '.join(trips)} to school pass a school day (modelled, not counted)"
         out.append(line + ".")
-    seen: set[tuple[object, object, str]] = set()
+    seen: set[tuple[object, ...]] = set()
     for place in routes.get("priority_places", []):
-        # A study can mark one spot more than once (one tag a route): said once here.
-        # Without a location the tag is what tells two places apart.
+        # A study can mark one spot more than once (one tag a route), and one place is
+        # matched again at each corridor corner it reaches: said once here for each
+        # route model, since a walking C1 and a cycling C1 are two findings. Places
+        # are told apart by where they are, and without a location by their tag.
+        at = (place.get("lat"), place.get("lon"))
         said = (
             place.get("study"),
-            place.get("where") or f"tag {place.get('tag')}",
+            place.get("run") or place.get("mode"),
+            at if None not in at else f"tag {place.get('tag')}",
             _plain(str(place.get("why") or "")),
         )
         if said in seen:
             continue
         seen.add(said)
-        out.append(
-            "A priority place in the route study"
-            + (f" {e(str(place['study']))}" if place.get("study") else "")
-            + _bracket([str(place[k]) for k in ("tag", "where") if place.get(k)])
-            + (f": {e(_plain(str(place['why'])))}" if place.get("why") else "")
-            + "."
-        )
+        out.append(_place(facts, place))
+    for barrier in routes.get("barriers", []):
+        out.append(_barrier(facts, barrier))
     return "".join(f'<p class="routes">{line}</p>' for line in out)
+
+
+def _study(item: Mapping[str, Any]) -> str:
+    return f"The route study {e(str(item['study']))}" if item.get("study") else "The route study"
+
+
+def _already(facts: Facts, item: Mapping[str, Any]) -> str:
+    """Where a route study points to a crossing that OpenStreetMap already shows."""
+    if not item.get("already") or not facts.held.get("osm_facilities"):
+        return ""
+    return (
+        f" OpenStreetMap ({_as_of(facts)}) already maps {_and(_crossing(item['existing']))}"
+        " there: check on site what the finding still asks for."
+    )
+
+
+def _crossing(found: Mapping[str, Any]) -> list[str]:
+    """What OpenStreetMap shows for crossing at a spot: its signal, stop and crosswalks."""
+    return _mapped(
+        {
+            **found,
+            "bike_lanes": [],
+            "unnamed_bike_lanes": False,
+            "shared_lanes": [],
+            "bike_paths": [],
+        }
+    )
+
+
+def _place(facts: Facts, place: Mapping[str, Any]) -> str:
+    """A route study's priority place, in its words: a crossing or a street it flags."""
+    kind = place.get("kind")
+    what = {"crossing": "flags a crossing", "street": "flags a street"}.get(
+        str(kind), "marks a priority place"
+    )
+    # A study tags each mode's places apart (a walking S1 and a cycling S1): the mode says which.
+    mode = MODE_WORDS.get(str(place.get("mode")))
+    if mode:
+        what += f" for {mode}"
+    where = _bracket([str(place[k]) for k in ("tag", "where") if place.get(k)])
+    if where and place.get("tag"):
+        where = f" {_linked(routes_link(facts, place, str(place['tag'])), where.strip())}"
+    return (
+        f"{_study(place)} {what}{where}"
+        + (f": {e(_plain(str(place['why'])))}" if place.get("why") else "")
+        + f".{_already(facts, place)}"
+    )
+
+
+def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
+    """A barrier change from a route study's screen: what it would do for routes."""
+    url = routes_link(facts, barrier, f"b:{barrier['key']}:{barrier['rank']}")
+    mode = MODE_WORDS.get(str(barrier.get("mode")), "")
+    return (
+        f"{_study(barrier)} finds that a {e(str(barrier['treatment']))}"
+        f" {'on' if barrier.get('along') else 'at'}"
+        f" {_linked(url, e(str(barrier['label'])))} would make modelled {mode} routes"
+        f" easier for about {facts.text(barrier['helped'])} people.{_already(facts, barrier)}"
+    )
 
 
 def _bracket(parts: list[str]) -> str:
@@ -255,13 +347,13 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
     figure = (
-        f'<a class="pic" href="../crash-map.html{view(first["lat"], first["lon"])}">'
+        f'<a class="pic" href="{crash_link(facts, first["lat"], first["lon"])}">'
         f'<img src="{e(picture)}" width="{PICTURE[0]}" height="{PICTURE[1]}"'
         f' alt="Crash map at {e(first["name"])}" loading="lazy"></a>'
         if picture
         else ""
     )
-    title = f'<a href="../crash-map.html{view(first["lat"], first["lon"])}">{e(entry["name"])}</a>'
+    title = f'<a href="{crash_link(facts, first["lat"], first["lon"])}">{e(entry["name"])}</a>'
     corners = (
         f'<p class="sub">Corners: {e(_and([c["name"] for c in entry["corners"]]))}.</p>'
         if entry["kind"] == "corridor"
@@ -282,7 +374,7 @@ def _watch(facts: Facts) -> str:
     rows = []
     for w in watch:
         line = (
-            f'<a href="../crash-map.html{view(w["lat"], w["lon"])}">{e(w["name"])}</a>:'
+            f'<a href="{crash_link(facts, w["lat"], w["lon"])}">{e(w["name"])}</a>:'
             f" {_crashes(facts, w['bike_crashes'])}"
         )
         if facts.value(w["child_crashes"]):
@@ -296,16 +388,52 @@ def _watch(facts: Facts) -> str:
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
             line += f". Mapped there: {_and(said)}"
+        found = [_place(facts, x) for x in w.get("priority_places", [])]
+        found += [_barrier(facts, x) for x in w.get("barriers", [])]
         rows.append(
             f'<li class="{"heavy" if w["heavy_use"] else ""}">'
             + ("<strong>Heavily used.</strong> " if w["heavy_use"] else "")
-            + f"{line}.</li>"
+            + f"{line}."
+            + "".join(f'<span class="routes"> {x}</span>' for x in found)
+            + "</li>"
         )
     return (
         '<section class="watch"><h2>Places to watch</h2>'
         f"<p>{e(facts.held['watch_rule'])} Too few crashes to be sure about any of them;"
         " worth a look where many people walk and cycle.</p>"
         f'<ol class="watch">{"".join(rows)}</ol></section>'
+    )
+
+
+def _findings(facts: Facts, names: Mapping[str, str]) -> str:
+    """City-wide, what the route studies rank first, each naming the listed places it
+    reaches."""
+    found = facts.held.get("route_findings") or {}
+    corridors = {x["id"] for x in facts.held["entries"] if x["kind"] == "corridor"}
+    items = [(_place(facts, x), x) for x in found.get("places", [])]
+    items += [(_barrier(facts, x), x) for x in found.get("barriers", [])]
+    if not items:
+        return ""
+    rows = []
+    for text, item in items:
+        near = []
+        for hit in item.get("near", []):
+            said = names.get(hit["id"])
+            # A corridor's corner is named, so the reader can tell which of them it is.
+            if said and hit["id"] in corridors:
+                said += f" ({e(hit['corner'])})"
+            if said and said not in near:
+                near.append(said)
+        rows.append(
+            f"<li>{text}"
+            + (f' <span class="sub">(at {_and(near)})</span>' if near else "")
+            + "</li>"
+        )
+    return (
+        '<section class="findings"><h2>What the route studies found</h2>'
+        f"<p>{e(found['rule'])} These are the studies' findings from modelled routes, not"
+        " designs: what a street needs is for the city's engineers to decide.</p>"
+        f'<ul class="findings">{"".join(rows)}</ul></section>'
     )
 
 
@@ -417,6 +545,9 @@ def body(
     city = e(held["city"]["name"])
     entries = held["entries"]
     names = {x["id"]: str(x["place"]) for x in entries}
+    spots = {x["id"]: f"place {x['place']}" for x in entries}
+    spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
+    printed = _site(facts, CRASH_MAP)
     left = held.get("left_out", [])
     left_line = (
         '<p class="sub">Also stood out, not listed: '
@@ -430,16 +561,19 @@ def body(
     return (
         f'<div class="report"><h1>Bike safety in {city}: places to start</h1>'
         f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
-        ' · <a href="../crash-map.html">the live crash map</a>'
-        ' · <a href="../index.html">the city\'s page</a></p>'
+        f' · <a href="{e(_site(facts, "index.html"))}">the city\'s page</a></p>'
+        f'<p class="map-address">Every place listed here is on the crash map:'
+        f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"<p>The places in {city} where more bike crashes were recorded than"
         " at corners like them, most first. Each name opens the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>{_watch(facts)}{left_line}'
-        f"{_kids(facts, has_routes)}{_patterns(facts)}{_steps(facts, names)}"
+        f"{_findings(facts, spots)}{_kids(facts, has_routes)}{_patterns(facts)}"
+        f"{_steps(facts, names)}"
         f"{_limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         + (
-            '<p>The route studies\' sources are listed in full on <a href="../index.html">'
+            "<p>The route studies' sources are listed in full on"
+            f' <a href="{e(_site(facts, "index.html"))}">'
             "the city's page</a>.</p>"
             if has_routes
             else ""

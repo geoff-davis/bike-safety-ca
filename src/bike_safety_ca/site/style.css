@@ -385,7 +385,7 @@ main.report { max-width: 760px; }
 .report a.pic img { display: block; width: 160px; height: auto; border: 1px solid var(--line); }
 .report .routes { color: var(--muted); }
 .report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
-.report ul.patterns { padding-left: 20px; }
+.report :is(ul.patterns, ul.findings) { padding-left: 20px; }
 .report section.credits p { font-size: 0.8em; color: var(--muted); }
 @media (max-width: 480px) {
   .report li.corner { flex-direction: column; }

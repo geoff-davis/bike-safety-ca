@@ -1152,7 +1152,21 @@ uv run --locked python -m bike_safety_ca.actions.facilities los-altos mountain-v
 Without that file the facts and the report leave this out. The report gives the
 map's date and says the map can be incomplete.
 
-The site build turns the facts into a two-page printable report at
+From the city's route studies, the facts also hold, at each listed corner and
+place to watch, the study's priority places and barrier changes within 30 m,
+and city-wide (`route_findings`) each study's first priority crossing and
+street for walking and for cycling, in its own order, with the change of each
+kind that helps the most people. The barrier screen is read from the data the study's route map page
+carries, since the export's `site.json` does not list it; without that page the
+barriers are left out. Where a study points to a crossing that OpenStreetMap
+already maps (a crosswalk where the study says none is mapped, or a signal it
+would add), the report says so and asks for a check on site.
+
+The report's links are full `https://bikesafetyca.org` addresses, so they work
+in a saved PDF. On paper the one address printed is the city's crash map with
+its stand-out corners shown (`crash-map.html?view=unusual`).
+
+The site build turns the facts into a printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says
 `report: true`, and only when the build is run with `--reports`:
 
