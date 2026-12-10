@@ -30,12 +30,20 @@ Use `scripts/gh` in place of `gh`: it runs as the `geoff-davis` account,
 whichever account gh has active. Once the user has said to merge a pull request,
 run `uv run --locked python scripts/merge_when_green.py <PR> --head <SHA>` from
 the main checkout, in the background, in place of a polling loop, with the
-commit you pushed as `<SHA>`. It merges only the head commit CI passed, stops
-if the head becomes any commit but that one or GitHub's own update of it from
-main, stops on a failed check or a conflict, and deletes the remote branch once
-GitHub reads the pull request as merged. It never touches the local side: then
-remove your worktree and branch yourself (`git worktree remove` deletes ignored
-files in it too).
+commit you pushed as `<SHA>` (required). It acts only on this repository's
+pull requests into `main` from its own branches, opened by `geoff-davis` or
+Dependabot, whatever folder it runs in. It merges only a change that was
+reviewed (the pull request's body has the line
+`Review: plans/<task>_review.md`, and that file's last verdict accepts the
+snapshot whose `Tree:` the round recorded) or is exempt (every changed file on
+the exempt list in "Review" below, or Dependabot's). It merges only the head
+commit CI passed, with `quality` and `test (3.15)` each passing once in the
+latest CI run and no check skipped or failed, and only with `main` in it. It
+stops if the head becomes any commit but that one or GitHub's own update of it
+from main, stops on a check that did not pass or a conflict, and deletes the
+remote branch once GitHub reads the pull request as merged. It never touches the
+local side: then remove your worktree and branch yourself (`git worktree remove`
+deletes ignored files in it too).
 
 ## Before every commit
 
@@ -61,7 +69,9 @@ checks pass, without a verdict. Give the merge script the commit that was
 pushed, made from the accepted snapshot (or, for an exempt change, from the
 files that passed the checks), as `--head <SHA>`: it stops if the pull
 request's head becomes any other commit than that one or GitHub's exact clean
-update of it from main, so nothing pushed after the review is merged. Tell the
+update of it from main, so nothing pushed after the review is merged. A
+reviewed change's pull request body carries `Review: plans/<task>_review.md` on
+a line of its own; an exempt change's carries none. Tell the
 user what was merged. Still ask first:
 
 - before publishing the site, or anything else that leaves the repository;
@@ -135,12 +145,15 @@ rule the reviewer keeps: it does not open files outside the snapshot.
   R=/tmp/bsc-review/<task>-r<round>   # <task> is unique across implementers
   mkdir -p "$R" && git diff --cached > "$R/staged.diff"
   git checkout-index --all --prefix="$R/tree/"   # the staged files, not HEAD
+  git write-tree   # the snapshot's tree, for the handoff's Tree: line
   ```
 
 - Write the handoff to `plans/<task>_review.md` in your worktree from
   `plans/review-handoff.md`, naming yourself as the implementer: base
-  commit, snapshot path, what the change is meant to do, checks run,
-  settled decisions. The record is committed with
+  commit, snapshot path, `Tree: <git write-tree output>` (the merge script
+  checks the pushed commit against the tree of the round accepted, the handoff
+  file itself aside, so stage every other file before taking it), what the
+  change is meant to do, checks run, settled decisions. The record is committed with
   the change, so it holds no record data either.
 - Take a reviewer's lock. Creating the file with `noclobber` (O_EXCL)
   succeeds for exactly one implementer; `mkdir` is not used because it let
