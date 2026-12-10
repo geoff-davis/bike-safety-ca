@@ -17,7 +17,11 @@ Flag a passage (by its field, and for `corners` and `watch` by its id in
   the model's expected risk, modelled (not counted) route trips, and places to
   watch on weak evidence. Each must be named as what it is.
 - `children_first`: when `children_first` in the facts is not empty, the
-  summary's first sentence is not about those corners.
+  summary's first sentence is not about those corners. A "heavy children's
+  route" is a corner on a route the city marks for children or with at least 50
+  modelled school trips a day; each such corner has a
+  `<corner id>.heavy_school_route` fact. Calling one of those corners a heavy
+  children's route is supported; do not flag it.
 - `other`: anything else a careful city staff reader would find misleading.
 
 Give a short reason for each flag, quoting the words at issue. Return no flags

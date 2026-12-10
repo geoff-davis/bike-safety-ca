@@ -34,7 +34,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
 REVISE = Path(__file__).with_name("narrative_revise.md")
 REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
@@ -194,6 +194,22 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
             numbers[f"{entry['id']}.plan"] = {"text": ref["name"], "page": ref["page"]}
     held["numbers"] = numbers
     held["children_first"] = children_first(facts)
+    # What makes a corner's children's routes heavy, as facts the writer can cite.
+    numbers["city.heavy_school_trips"] = {
+        "value": HEAVY_SCHOOL_TRIPS,
+        "text": str(HEAVY_SCHOOL_TRIPS),
+        "unit": "modelled school walking and cycling trips a day that mark a heavy"
+        " children's route",
+    }
+    for entry in held.get("entries", []):
+        if entry["id"] in held["children_first"]:
+            marked = entry.get("routes", {}).get("kid_route")
+            entry["heavy_school_route"] = f"{entry['id']}.heavy_school_route"
+            numbers[entry["heavy_school_route"]] = {
+                "text": "on a route the city marks for children"
+                if marked
+                else "modelled school trips a day at or above the heavy children's route mark",
+            }
     return held
 
 
@@ -795,10 +811,11 @@ def _measure_ok(key: str, words: str, hit: re.Match[str]) -> list[str]:
             return [f"is not given as the {name} count"]
         # "3 expected walking trips": the word after "typical" names another measure.
         nxt = re.search(
-            rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)(\w+)(?:\s+(\w+))?(?:\s+(\w+))?(?:\s+(\w+))?",
+            rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)([\w'-]+)(?:\s+([\w'-]+))?"
+            rf"(?:\s+([\w'-]+))?(?:\s+([\w'-]+))?",
             text,
         )
-        lead = re.match(r"(\w+)(?:\s+(\w+))?(?:\s+(\w+))?", text)
+        lead = re.match(r"([\w'-]+)(?:\s+([\w'-]+))?(?:\s+([\w'-]+))?", text)
         for w in [w for m in (nxt, lead) if m for w in m.groups() if w]:
             if re.fullmatch(FAMILIES["trip"] + "|" + FAMILIES["place"], w):
                 return [f"is given as another measure than {key}"]
@@ -897,6 +914,56 @@ def _places_in(text: str, names: Sequence[str], city: str) -> list[str]:
     return [n for _, n in sorted(found)]
 
 
+ALL_TIMES = re.compile(r"\ball (?:times|day|hours)\b|\bany time\b|\bother times\b", re.I)
+
+
+def _mixed_scope(sentence: str) -> list[str]:
+    """A time beside a count for all times is two sentences. (With several times, each
+    count takes only the time in its own clause: see :func:`check_claims`.)"""
+    if CLOCK.search(sentence) and ALL_TIMES.search(sentence):
+        return ["gives a time of day and all times: one time per sentence"]
+    return []
+
+
+def _own_time(sentence: str, at: int) -> list[str]:
+    """With several times in a sentence, a count's time: the one in its own clause, or a
+    time-only phrase right before that clause ("From 3 to 7 pm, 3 crashes …")."""
+    spans = _clause_spans(sentence)
+    i = next(n for n, (a, b) in enumerate(spans) if a <= at < b)
+    for a, b in (spans[i], spans[i - 1] if i else (0, 0)):
+        text = sentence[a:b]
+        found = [_clock_words(m.group(0)) for m in CLOCK.finditer(text)]
+        if found and (a, b) == spans[i]:
+            return found
+        if found and not NUMBER.search(CLOCK.sub(" ", text)):
+            return found
+    return []
+
+
+def _place_list_after(
+    sentence: str, start: int, clause_end: int, names: Sequence[str], city: str
+) -> list[str]:
+    """The place a number is given for after it in its clause ("5 bike crashes at Elm
+    Road / Oak Street"), with the places listed with it ("… and Pine Avenue / Ash Lane")."""
+    found: list[tuple[int, int, str]] = []
+    rest = sentence[start:]
+    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
+        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", rest, flags=re.I):
+            if not any(s <= m.start() < e for s, e, _ in found):
+                found.append((m.start(), m.end(), name))
+    found.sort()
+    if not found or start + found[0][0] >= clause_end:
+        return []
+    listed = [found[0][2]]
+    for prev, nxt in zip(found, found[1:], strict=False):
+        if not re.fullmatch(
+            r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:the\s+|at\s+)?", rest[prev[1] : nxt[0]], re.I
+        ):
+            break
+        listed.append(nxt[2])
+    return listed
+
+
 def _place_list(text: str, names: Sequence[str], city: str) -> list[str]:
     """The last place named in ``text``, with the places listed with it ("Pine Avenue /
     Ash Lane and Elm Road / Oak Street together had 5"): all of them are the subject."""
@@ -946,11 +1013,14 @@ def check_claims(
     the sentence's own, give its number with what that number counts, name the fact's
     place (unless the line is that place's own) and its time of day (and no other); every
     other number in the sentence must be some claim's."""
-    problems = []
+    problems = _mixed_scope(sentence)
     covered: set[int] = set()
     facts_at: dict[int, str] = {}
     compares: list[tuple[int, str]] = []
     low = sentence.lower()
+    # The claim's words only find its number: what that number counts, and its place,
+    # time and period, are read from the sentence itself, brackets set aside.
+    plain = CLOCK.sub(lambda m: " " * len(m.group(0)), re.sub(r"[()\[\]]", " ", sentence))
     for c in claims:
         key, words = str(c.get("fact", "")), str(c.get("words", ""))
         fact = index.numbers.get(key)
@@ -960,6 +1030,9 @@ def check_claims(
             continue
         if at < 0:
             problems.append(f"claim words not in the sentence: {words!r}")
+            continue
+        if not isinstance(fact.get("value"), int | float):
+            problems.append(f"claim of {key}, which is not a number fact")
             continue
         value = float(c.get("value", float("nan")))
         if not _value_ok(value, fact):
@@ -977,12 +1050,17 @@ def check_claims(
         if hit is None:
             problems.append(f"claim words do not give {value:g}: {words!r}")
             continue
-        covered.add(at + hit.start())
-        facts_at[at + hit.start()] = key
-        problems += [f"{value:g} {p}" for p in _measure_ok(key, blank, hit)]
         number_at = at + hit.start()
-        # The place, time and period a number belongs to: those its own words give, or
-        # else the nearest before it in its clause (back to ";"), which carries forward
+        covered.add(number_at)
+        facts_at[number_at] = key
+        here = NUMBER.match(plain, number_at)
+        if here is None:  # the number in the words is the sentence's own
+            problems.append(f"claim words do not give {value:g}: {words!r}")
+            continue
+        problems += [f"{value:g} {p}" for p in _measure_ok(key, plain, here)]
+        clause_end = next(b for a, b in _clause_spans(sentence) if a <= number_at < b)
+        # The place, time and period a number belongs to are read from the sentence,
+        # never from the claim's words. The nearest place or time before it carries forward
         # ("From 3 to 7 pm, 3 crashes … at 4 corners"; "Elm Road … had 5, and 2 more …").
         context = sentence[:number_at][sentence[:number_at].rfind(";") + 1 :]
         names = _place_of(key, index)
@@ -991,12 +1069,14 @@ def check_claims(
             p.strip().lower() for n in names for p in re.split(r"/", n) if p.strip()
         ]
         others = index.all_names
-        said = _places_in(words, others, index.city)
-        governing = said or _place_list(context, others, index.city)
+        # "5 bike crashes at Elm Road / Oak Street": a place after it in its clause;
+        # else the subject before it, with every place listed with it.
+        later = _place_list_after(sentence, here.end(), clause_end, others, index.city)
+        governing = later or _place_list(context, others, index.city)
         # "Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5": every place.
         clause = _clause_of(sentence, number_at)
-        if re.search(r"\b(?:each|both|all)\b", clause, flags=re.I):
-            governing = _places_in(context, others, index.city) + said
+        if re.search(r"\b(?:each|both|all|together|combined|apiece)\b", clause, flags=re.I):
+            governing = _places_in(context, others, index.city) + later
         if names:
             if not governing and not (line and owner == line):
                 problems.append(f"claim words do not name the place of {key}")
@@ -1010,17 +1090,20 @@ def check_claims(
             problems.append(f"claim place {c.get('place')!r} is not the place of {key}")
         label = str((index.owner(key) or {}).get("label", "")) if key.startswith("pattern.") else ""
         times = {_clock_words(m.group(0)) for m in CLOCK.finditer(label)}
-        given = [_clock_words(m.group(0)) for m in CLOCK.finditer(words)]
-        given = given or _clause_times(sentence, number_at)
+        # With several times of day, a count takes only the time in its own clause.
+        several = len({_clock_words(m.group(0)) for m in CLOCK.finditer(sentence)}) > 1
+        given = _own_time(sentence, number_at) if several else _clause_times(sentence, number_at)
         if set(given) != times:
             problems.append(f"{value:g} is given for a time that is not the time of {key}")
         if str(c.get("time", "")).strip() and _clock_words(str(c["time"])) not in times:
             problems.append(f"claim time {c.get('time')!r} is not the time of {key}")
         # A count before or after a street change is a count of that period.
+        changed = re.search(r"\b(?:redesign\w*|chang\w*|rebuil\w*)", sentence, flags=re.I)
+        reach = re.split(r"(?<![\w.])\d|;|\b(?:while|whereas|but)\b", plain[here.end() :])[0]
         period = re.match(
-            r"\s*(?:\w+\s+){0,3}?(before|after|between|since)\b", words[hit.end() :], flags=re.I
+            r"[\s,]*(?:[\w'-]+[\s,]+){0,4}?(before|after|between|since)\b", reach, flags=re.I
         )
-        if period is None:
+        if period is None or not changed:
             near = list(
                 re.finditer(
                     r"\b(before|after|since)\b[^;]{0,60}\b(?:redesign\w*|chang\w*|rebuil\w*)",
@@ -1035,10 +1118,10 @@ def check_claims(
             problems.append(f"{value:g} is given for {period.group(1).lower()}, which {key} is not")
         if key.endswith("extra_crashes"):
             than = re.match(
-                r"\s*(?:more|extra)\s+than\s+(?:the\s+|about\s+)*(\d[\d,.]*)", words[hit.end() :]
+                r"\s*(?:more|extra)\s+than\s+(?:the\s+|about\s+)*(\d[\d,.]*)", plain[here.end() :]
             )
             if than:
-                compares.append((at + hit.end() + than.start(1), key))
+                compares.append((here.end() + than.start(1), key))
     # "3 more than the 5": beyond-typical counts compare only with the typical count.
     for where, key in compares:
         if not re.search(r"typical_crashes$|\.expected$", facts_at.get(where, "")):

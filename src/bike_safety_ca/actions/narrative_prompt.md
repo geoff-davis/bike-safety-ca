@@ -39,9 +39,13 @@ Write only from the fact file. Follow these rules:
     gives a plan reference for it (`plan` on the entry, with an id ending
     `.plan`); cite that id. Name the plan, but do not write its address or page:
     the page adds them.
-13. `children_first` lists the corners with heavy children's routes. When it is
-    not empty, the summary's first sentence is about those corners and cites at
-    least one of them.
+13. `children_first` lists the corners with heavy children's routes: on a
+    route the city marks for children, or with at least 50 modelled school
+    trips a day (`city.heavy_school_trips`). Each has a fact
+    `<corner id>.heavy_school_route` saying which; cite it when you call a
+    corner a heavy children's route. When `children_first` is not empty, the
+    summary's first sentence is about those corners and cites at least one of
+    them.
 14. Give every number you write a claim in that sentence's `claims`: the id of
     the number fact (`fact`), the number as you wrote it (`value`), and `words`,
     the sentence's own words copied exactly that give the number. The words name
@@ -53,6 +57,13 @@ Write only from the fact file. Follow these rules:
     from 3 to 7 pm". Fill `place` and `time` from the fact file, or leave them
     empty for a city-wide figure or one with no time. Years from the fact file
     need no claim.
+15. Give each count one place, one time of day and one period, said in its own
+    clause: "5 crashes were from 3 to 7 pm, and 8 crashes were from 7 pm to
+    6 am". A count for 3 to 7 pm and a count for all times are two sentences.
+    Give a count for one place: write "Pine Avenue / Ash Lane had 3 bike
+    crashes, and Elm Road / Oak Street had 5", not "… each had" or "… together
+    had". A count before a street change and one after it may share a sentence
+    when each says its period.
 
 Each sentence is a single sentence of at most 45 words. Return the passages in
 the requested structure: the summary, a sentence for each corner (by its id), a

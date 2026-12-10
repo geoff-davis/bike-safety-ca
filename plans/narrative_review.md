@@ -931,3 +931,125 @@ refuse sentences that mix scopes. Still open:
 - NAR-12: a place in the claim's words wins over the whole subject ("Pine Avenue
   / Ash Lane and Elm Road / Oak Street together had 5", with the words naming
   only Elm Road / Oak Street).
+
+## Loop narrative-8
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: 0e2709e (PR #265 head).
+
+## Handoff, narrative-8, round 1
+
+Purpose: the owner chose a structural change after narrative-7. A claim's words
+now only locate its number. What the number counts and its place, time and
+period are read from the sentence itself, and sentences that mix scopes are
+refused. All in `narrative.py` unless named.
+
+- `check_claims` reads the measure, the "more than N" comparison and the
+  period from the sentence with brackets and clock times blanked (`plain`),
+  at the number the words point to. The words must still occur in the
+  sentence and contain the number.
+- Place: a place after the number in its own clause ("5 bike crashes at Elm
+  Road / Oak Street"), else the last place before it back to ";" with every
+  place listed with it (`_place_list`). With "each", "both", "all",
+  "together", "combined" or "apiece" in the clause, every place before it and
+  after it in the clause. A place in the claim's words no longer decides.
+- Time: `_clause_times` (own clause; else a time-only clause in the stretch,
+  which ends at ";" or a contrast; else an earlier time in that stretch). With
+  two or more different times in the sentence, a count takes only the time in
+  its own clause. A time beside "all times", "all day", "all hours", "any
+  time" or "other times" refuses the sentence (`_mixed_scope`).
+- Period: a period word after the number in its clause, or "before/after/since
+  … redesign/change" before it, counts only when the sentence speaks of a
+  redesign or change. It is checked against the redesign's own dates.
+- `city_report._typical_given` sets brackets aside first.
+- Writer prompt: rule 13 defines a heavy children's route (a route the city
+  marks for children, or at least 50 modelled school trips a day) and names
+  the new facts; new rule 15 asks for one place, time and period per count,
+  each said in its own clause. The reviewer prompt has the same definition and
+  does not flag calling such a corner a heavy children's route.
+  `PROMPT_VERSION` is 3.
+- `writer_input` adds `city.heavy_school_trips` (50) and, for each corner in
+  `children_first`, a `<corner id>.heavy_school_route` text fact saying which
+  test it meets.
+
+Regression: the stored final drafts of both pilot cities were checked again
+with this code. Every part kept today is still kept; the only part refused is
+one corner line that was already left out (an unlisted word). Two patterns
+paragraphs that list counts each with its own time still pass.
+
+Tests: `test_narrative_7_round_2_scope_comes_from_the_sentence` (the four
+round-2 cases and a count carried across two times),
+`test_a_bracket_does_not_hide_the_measure`,
+`test_a_list_of_counts_each_with_its_own_time_holds`,
+`test_a_heavy_childrens_route_is_a_fact_the_writer_can_cite`. Two earlier
+cases ("…, while 8 bike crashes were recorded across all times") now expect a
+refusal, by the owner's choice to refuse mixed scope. `make check` passed:
+1636 tests. No live call was made for this change.
+
+## Verdict, narrative-8, round 1
+
+Changes required for narrative-8, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:865–872,1049–1059`. Given the stated counts in both windows, `accept()` refuses “From 3 to 7 pm, 3 crashes were recorded, and from 9 am to 12 pm, 5 crashes were recorded.” Each window describes the count immediately following it. The splitter treats the introductory time phrases as separate clauses and, since two clocks appear, ignores them for both counts. This sentence gives each count its own time, with no all-times count.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1018,1063–1085`. Given 5 crashes before a redesign and 2 afterward, `accept()` keeps “Elm Road / Oak Street had 5 bike crashes, all after the redesign” when the claim cites the before period. The comma puts the after-period qualifier outside the text examined for the count.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:245–272`. With 6 recorded crashes, 3 modeled school walking trips and a modeled crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and the study expected 3 school-day walking trips” hides the baseline. The hyphenated modifier interrupts the lookahead even though the accepted claim identifies the walking-trip measure.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1018–1037`. Given 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, `accept()` keeps “5 bike crashes were recorded at Elm Road / Oak Street and Pine Avenue / Ash Lane” with a claim for Elm Road's 5. The place search stops at “and,” leaving the second object of “at” unchecked.
+- **NAR-13 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:197–212,792–834`. At Pine Avenue / Ash Lane, 40 modeled school walking trips and 25 cycling trips qualify it as a heavy children's route. Its new text fact says “at least 50 modelled school trips a day.” `accept()` keeps “Pine Avenue / Ash Lane had 50 bike crashes” when the claim cites `corner.2.heavy_school_route`, though the corner had 3 crashes. The numeric matcher reads 50 from the text, and the text-only fact has no configured measure check. Keep that fact available for the route description while requiring a typed number fact for numerical claims.
+
+All 354 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings through passage acceptance and local rendering with synthetic facts. No live model call was made.
+
+## Handoff, narrative-8, round 2
+
+Answers to round 1, all in `narrative.py` unless named:
+
+- NAR-03: with several times in a sentence, a count's time is the one in its
+  own clause, or a time-only phrase right before that clause (`_own_time`).
+  "From 3 to 7 pm, 3 crashes were recorded, and from 9 am to 12 pm, 5 crashes
+  were recorded" holds.
+- NAR-08: the period word after a number is read up to the next number, ";" or
+  contrast, past commas ("5 bike crashes, all after the redesign").
+- NAR-09: hyphenated words count as one word in the lookaheads of
+  `city_report._typical_given` and `_measure_ok` ("3 school-day walking trips").
+- NAR-12: a place after the number in its clause brings every place listed
+  with it ("at Elm Road / Oak Street and Pine Avenue / Ash Lane",
+  `_place_list_after`).
+- NAR-13: a claim must cite a fact with a numeric value; a text-only fact is
+  refused. The `heavy_school_route` text no longer holds a digit ("modelled
+  school trips a day at or above the heavy children's route mark"); the mark
+  itself is the number fact `city.heavy_school_trips`.
+
+The regression check on both pilot cities' stored drafts gives the same result
+as round 1. Tests: `test_narrative_8_round_1` (the four cases and two that
+must hold), `test_a_text_fact_is_not_a_number_to_claim`,
+`test_a_hyphenated_modifier_does_not_hide_the_measure`. `make lint`,
+`make typecheck` and the 361 tests in `tests/test_narrative.py`,
+`tests/test_actions.py` and `tests/test_site.py` passed.
+
+## Verdict, narrative-8, round 2
+
+Changes required for narrative-8, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:917–925,1091–1097`. Given 3 timed crashes and 8 overall, `accept()` keeps “3 crashes were recorded from 3 to 7 pm, while 8 bike crashes were recorded in total.” It mixes a timed count with an all-times count, contrary to the agreed policy. The scope check only recognizes specific phrases and misses “in total.”
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1100–1118`. With 5 crashes before a redesign and 2 afterward, `accept()` keeps “Elm Road / Oak Street had 5 bike crashes in the period after the redesign” citing the before period. The five words before “after” exceed the matcher's limit, so the period bounds are never checked.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:248–271`. With 6 recorded crashes, 3 modeled school walking trips and about 3.0 expected crashes, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and the study expected 3 (modelled, not counted) school walking trips” hides the crash baseline. Removing the brackets leaves a comma that interrupts the measure check.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:943–964,1072–1085`. With 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, `accept()` keeps “5 bike crashes were recorded at Elm Road / Oak Street and at the other listed corner, Pine Avenue / Ash Lane.” The claim cites Elm Road's count. The connector accepts “and at” but stops before a fuller noun phrase that still names the second object of “at.”
+- **NAR-13 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:197–205,825–831,1034–1038`. The text-only route description is now rejected as a numerical claim. The numeric replacement still lets `accept()` keep “The city had 50 modelled school trips a day” with `city.heavy_school_trips` as its sole claim. The fact is a qualification threshold, and the same trip family lets it stand in for an actual total.
+
+All 361 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the remaining findings through passage acceptance and local rendering with synthetic facts. No live model call was made.
+
+## Known gaps, narrative-8 (committed by the owner's choice)
+
+The loop gave 5 and 5 findings, so it was paused. The owner chose to commit
+this, rerun both cities, and then move to number slots: the writer leaves a
+slot for each number and the code fills in the number and its label from the
+facts. Still open, each a wording the word patterns miss:
+
+- NAR-03: "in total" is not read as all times beside a timed count.
+- NAR-08: a period word more than four words after the number is not read
+  ("in the period after the redesign").
+- NAR-09: a comma left where brackets were stops the report's lookahead
+  ("expected 3 (modelled, not counted) school walking trips").
+- NAR-12: a longer phrase between two places after "at" ends the list ("and at
+  the other listed corner, Pine Avenue / Ash Lane").
+- NAR-13: the heavy children's route mark (`city.heavy_school_trips`) can be
+  claimed as a city's trip count.
