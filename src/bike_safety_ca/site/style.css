@@ -105,6 +105,10 @@ table.index a { display: inline-block; padding: .6rem 0; }
          padding: 0 .4rem; }
 .credit, footer { color: var(--muted); font-size: 14px; }
 p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
+.region-city { border-top: 1px solid var(--line); padding-top: .5rem; }
+.region-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
+.region-cols h3 { font-size: 15px; margin: .5rem 0 .25rem; }
+@media (max-width: 480px) { .region-cols { grid-template-columns: 1fr; } }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
@@ -187,6 +191,8 @@ a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   header, div.crumbs, nav.actions { display: none; }
   p.meeting { display: none; }
+  .screen { display: none; }
+  .region-city { break-inside: avoid; }
   /* On paper the index fits the page and wraps, rather than being cut at its edge. */
   .wide { overflow: visible; }
   table.index { min-width: 0; }

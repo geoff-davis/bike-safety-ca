@@ -1,0 +1,71 @@
+name: "Crash timeline: a change at a corner"
+description: Tell us about a dated change at an intersection, to mark on its crash timeline.
+title: "Timeline change: "
+labels: ["timeline-event"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        A change you know of at an intersection, such as a new bike lane, a retimed
+        signal, a rebuilt crossing or construction, can be marked on the crash
+        timeline in that corner's pop-up on the crash map. We check the source
+        before adding it. The map shows the date and the source. It does not judge
+        what the change did. Please don't include anyone's personal details.
+  - type: input
+    id: city
+    attributes:
+      label: City
+    validations:
+      required: true
+  - type: input
+    id: corner
+    attributes:
+      label: Intersection
+      description: The streets that meet there, as on the crash map.
+      placeholder: First St and Elm Ave
+    validations:
+      required: true
+  - type: input
+    id: at
+    attributes:
+      label: Latitude and longitude (optional)
+      description: In an online map, right-click the intersection to copy them.
+      placeholder: "37.4000, -122.1000"
+  - type: input
+    id: date
+    attributes:
+      label: When it was made
+      description: The month (YYYY-MM) or the day (YYYY-MM-DD). For work that took time, give the start and the end.
+      placeholder: 2021-03
+    validations:
+      required: true
+  - type: input
+    id: label
+    attributes:
+      label: What changed
+      description: At most 80 characters. This is shown in the pop-up.
+      placeholder: Protected bike lane opened on First St
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of change
+      options:
+        - bike lane
+        - protected bike lane
+        - signal
+        - crossing
+        - traffic calming
+        - road diet
+        - construction
+        - other
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A web address where anyone can check it, such as a city project page, council minutes or a news story.
+    validations:
+      required: true
