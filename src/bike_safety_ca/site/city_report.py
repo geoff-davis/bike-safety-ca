@@ -254,14 +254,19 @@ def _typical_given(written: str, text: str, stored: Any = None) -> bool:
         before, after = written[: m.start()], written[m.end() :]
         if re.match(
             rf"\s+{word}{{0,5}}?(?:typical|expected)\b"
-            rf"(?!\s+(?!(?:for|at|of|in|on)\b)(?:\w+\s+)?(?:{other}|walk\w*|corners?)\b)",
+            rf"(?!\s+(?!(?:for|at|of|in|on)\b)(?:\w+\s+){{0,3}}(?:{other}|walk\w*|corners?)\b)",
             after,
             flags=re.I,
         ):
             return True
         if re.search(
             rf"(?:typical|typically|expected|expect)\w*\s+{word}{{0,6}}?$", before, flags=re.I
-        ) and not re.match(rf"\s+(?:[a-z]+\s+)?(?:{comparing})\b", after, flags=re.I):
+        ) and not re.match(
+            rf"\s+(?:(?:[a-z]+\s+)?(?:{comparing})\b"
+            rf"|(?!(?:for|at|of|in|on)\b)(?:(?!crash)\w+\s+){{0,3}}(?:{other}|corners?)\b)",
+            after,
+            flags=re.I,
+        ):
             return True
     return False
 

@@ -829,3 +829,105 @@ this commit: such a review counts as none. Still open:
   ("3 expected potential school walking trips").
 - NAR-12: "each" applies a count to every place named, but only the nearest
   place is checked when the claim's words are short.
+
+## Loop narrative-7
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: 0dc4bda (PR #265 head).
+
+## Handoff, narrative-7, round 1
+
+Purpose: the checker reads each claimed number's whole clause itself and checks
+every place, time and period in it against the claimed fact. Answers to the
+four gaps left open in narrative-6, all in `check_claims` unless named:
+
+- NAR-03: a sentence splits into clauses at ";", "," (not a thousands comma),
+  "and", "while", "whereas" and "but" (`_clause_spans`). A number's time is the
+  time in its words; else one in its own clause; else a clause that is only a
+  time, anywhere before or after it up to ";" ("3 crashes were recorded, at 4
+  corners, from 3 to 7 pm" gives the 4 that time); else an earlier time carries
+  on unless "while", "whereas", "but", "all times" or "all day" comes between
+  (`_clause_times`). The time found must equal the fact's own time.
+- NAR-08: a period word is read from the claim's words or from "before/after/
+  since … redesign/change" before the number. `_period_ok` then compares it
+  with the fact's period index: before is the first period, after/since the
+  last, between a middle one.
+- NAR-09: `city_report._typical_given` looks past up to three modifiers for
+  another measure ("3 expected potential school walking trips"), still not
+  counting a following preposition ("typical for similar corners").
+- NAR-12: when a number's clause holds "each", "both" or "all", every place
+  named before the number (back to ";") and in its words must be the fact's
+  place or a part of it.
+
+Tests: `test_narrative_6_round_2_clauses` (the NAR-03 trailing time, the
+"while … across all times" case, NAR-12 "each"), the redesign period tests and
+the typical count past several modifiers. `make check` passed: 1624 tests. No
+live call was made for this change.
+
+## Verdict, narrative-7, round 1
+
+Changes required for narrative-7, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:849–875,980–985`. With 3 crashes from 3 to 7 pm and 8 across all times, `accept()` refuses “From 3 to 7 pm, 3 crashes were recorded, while 8 bike crashes were recorded across all times.” The leading time-only phrase is collected for the second count before the check considers the contrast. Apply the boundary between the timed and overall claims to time-only phrases as well.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:817–833,1001–1004`, with the no-coverage case in `src/bike_safety_ca/actions/facts.py:1344–1374`. With 5 recorded crashes before a redesign and no coverage afterward, `accept()` keeps “After the redesign, Elm Road / Oak Street had 5 bike crashes” citing the before-period fact. That period is the sole numbered fact because the after period has no count. Counting available facts makes period 1 look like the after period. Use the redesign's period bounds, including periods with no coverage.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:248–260`. With 6 recorded crashes, 3 modeled school walking trips and a modeled crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and the study expected 3 potential school walking trips a day” hides the baseline. The new measure check covers “3 expected …” but the “expected 3 …” branch still ignores the measure after the number.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:956–975`. With 3 crashes at Pine Avenue / Ash Lane and 5 at Elm Road / Oak Street, `accept()` keeps “Pine Avenue / Ash Lane and Elm Road / Oak Street together had 5 bike crashes.” The claim copies only “5 bike crashes” and cites Elm Road. The fallback treats the last corner as the subject even though the sentence gives a combined count for both.
+
+NAR-11 is closed. I verified through `run()` and `load()` that an `end_turn` response without a parsed review now preserves the prior flag. NAR-01, NAR-02, NAR-04 through NAR-07 and NAR-10 remain closed. All 342 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings used synthetic facts, local rendering and stubbed model responses. No live model call was made.
+
+## Handoff, narrative-7, round 2
+
+Answers to round 1 (four findings, down from five):
+
+- NAR-03: a time's reach (`_clause_times`) now ends at a contrast ("while",
+  "whereas", "but") as well as at ";", for time-only phrases too, and a clause
+  about "all times" or "all day" has no time. "From 3 to 7 pm, 3 crashes were
+  recorded, while 8 bike crashes were recorded across all times" holds.
+- NAR-08: `_period_ok` reads the period from the redesign's own record (the
+  period whose `crashes` is the claimed fact): before means no start, after or
+  since no end, between both. Periods with no coverage count. The count of
+  period facts is only the fallback when no record is found.
+- NAR-09: the backward branch of `_typical_given` ("expected 3 …") now also
+  refuses when another measure follows the number within three words
+  ("the study expected 3 potential school walking trips"), skipping a
+  following preposition and stopping at a crash word.
+- NAR-12: with no place in the claim's words, the subject is the last place
+  before the number together with the places listed with it, joined only by
+  ",", "and", "or" or "&" (`_place_list`). "Pine Avenue / Ash Lane and Elm
+  Road / Oak Street together had 5" needs a fact for both.
+
+Tests: `test_a_redesign_period_is_read_by_its_bounds_with_no_after_count`,
+`test_the_study_expected_a_count_of_trips_is_not_the_typical_count`,
+`test_narrative_7_round_1_clauses` (leading time with "while", "together",
+and two corners in separate clauses still holding). `make lint`, `make
+typecheck` and the 347 tests in `tests/test_narrative.py`,
+`tests/test_actions.py` and `tests/test_site.py` passed.
+
+## Verdict, narrative-7, round 2
+
+Changes required for narrative-7, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1011–1018`. With 2 corners in the 3 to 7 pm pattern and 4 across all times, `accept()` keeps “From 3 to 7 pm, 3 crashes were recorded, while 2 corners had crashes across all times.” The claim for 2 copies the entire sentence and cites the timed corner count. The earlier clock in that excerpt takes precedence over the clause's explicit all-times scope.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1019–1035`. Given 5 crashes before a redesign and 2 afterward, `accept()` keeps “Elm Road / Oak Street had 5 bike crashes after the redesign” when the claim cites the before period and copies “5 bike crashes.” Period detection ignores the words after the copied excerpt, so the actual bounds are never checked.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:254–270`. With 6 recorded crashes, 3 modeled school walking trips and a modeled crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and the study expected 3 (modelled) school walking trips a day” hides the crash baseline. The parenthetical interrupts the lookahead for the walking-trip measure.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:993–1007`. Given 3 crashes at Pine Avenue / Ash Lane and 5 at Elm Road / Oak Street, `accept()` keeps “Pine Avenue / Ash Lane and Elm Road / Oak Street together had 5 bike crashes” when the claim cites Elm Road and copies “Elm Road / Oak Street together had 5 bike crashes.” The matching place in the copied words takes precedence over the complete subject, which names both corners.
+
+All 347 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The four preceding examples have fixes covered by the suite. I reproduced the remaining findings through passage acceptance and local rendering with synthetic facts. No live model call was made.
+
+## Known gaps, narrative-7 (committed by the owner's choice)
+
+The loop gave 5, 4 and 4 findings, so it was paused. The owner chose to commit
+this tightening and then try a structural change: read each number's place,
+time and period from the sentence itself, not from the claim's words, and
+refuse sentences that mix scopes. Still open:
+
+- NAR-03: a claim whose words take in an earlier time can tie an all-times
+  count to that time ("From 3 to 7 pm, 3 crashes …, while 2 corners had crashes
+  across all times").
+- NAR-08: a period word after the claim's words is not read ("… had 5 bike
+  crashes after the redesign", with the words "5 bike crashes").
+- NAR-09: a parenthesis stops the report's lookahead ("the study expected 3
+  (modelled) school walking trips").
+- NAR-12: a place in the claim's words wins over the whole subject ("Pine Avenue
+  / Ash Lane and Elm Road / Oak Street together had 5", with the words naming
+  only Elm Road / Oak Street).

@@ -1675,3 +1675,136 @@ def test_a_finished_review_with_no_answer_is_no_review(monkeypatch: Any) -> None
     monkeypatch.setattr(nv, "_call", lambda *a: (None, {"stop_reason": "end_turn"}))
     flags, record = nv.review({}, {"summary": [{"text": "x", "facts": []}]})
     assert flags == [] and record["stop_reason"] != "end_turn"
+
+
+def test_an_expected_count_past_several_modifiers_is_another_measure() -> None:
+    assert not city_report._typical_given(  # NAR-09
+        "Elm Road / Oak Street had 6 bike crashes and 3 expected potential school walking trips.",
+        "about 3.0",
+        3.0,
+    )
+    text = (
+        "Elm Road / Oak Street had 5 bike crashes and 0.5 expected potential school walking trips."
+    )
+    claims = [
+        C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes"),
+        C("corner.1.typical_crashes", 0.5, "0.5 expected potential school walking trips"),
+    ]
+    assert claim_problems(text, claims)
+
+
+def test_a_redesign_count_is_the_count_of_the_period_named() -> None:
+    facts = narrative_3_facts()  # NAR-08
+    head = "corner.1.redesign.9.1.period."
+    facts["numbers"][head + "1.crashes"] = {"value": 5, "text": "5"}
+    facts["numbers"][head + "2.crashes"] = {"value": 2, "text": "2"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    wrong = "After the redesign, Elm Road / Oak Street had 5 bike crashes."
+    claims = [C(head + "1.crashes", 5, "Elm Road / Oak Street had 5 bike crashes")]
+    assert nv.check_claims(wrong, claims, index)
+    right = "After the redesign, Elm Road / Oak Street had 2 bike crashes."
+    claims = [C(head + "2.crashes", 2, "Elm Road / Oak Street had 2 bike crashes")]
+    assert nv.check_claims(right, claims, index) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "claims", "ok"),
+    [
+        (
+            "3 crashes were recorded, at 4 corners, from 3 to 7 pm.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were recorded"),
+                C("city.listed", 4, "4 corners"),
+            ],
+            False,
+        ),
+        (
+            "3 crashes were recorded from 3 to 7 pm, while 8 bike crashes were recorded across all"
+            " times.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were recorded from 3 to 7 pm"),
+                C("patterns.total_crashes", 8, "8 bike crashes"),
+            ],
+            True,
+        ),
+        (
+            "Pine Avenue / Ash Lane and Elm Road / Oak Street each had 5 bike crashes.",
+            [C("corner.1.bike_crashes", 5, "5 bike crashes")],
+            False,
+        ),
+    ],
+)
+def test_narrative_6_round_2_clauses(text: str, claims: list[dict], ok: bool) -> None:
+    facts = narrative_3_facts()  # NAR-03, NAR-12
+    facts["numbers"]["city.listed"] = {"value": 4, "text": "4", "unit": "corners in the report"}
+    found = nv.check_claims(text, claims, nv.Index(nv.writer_input(facts, {})))
+    assert (found == []) == ok, found
+
+
+def test_a_redesign_period_is_read_by_its_bounds_with_no_after_count() -> None:
+    facts = narrative_3_facts()  # NAR-08, narrative-7
+    head = "corner.1.redesign.9.1.period."
+    facts["entries"][0]["recent_redesigns"] = [
+        {
+            "changes": [{"month": "2023-08"}],
+            "periods": [
+                {"from": None, "before": "2023-08", "crashes": head + "1.crashes"},
+                {"from": "2023-08", "before": None, "covered": "none"},
+            ],
+        }
+    ]
+    facts["numbers"][head + "1.crashes"] = {"value": 5, "text": "5"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    claims = [C(head + "1.crashes", 5, "Elm Road / Oak Street had 5 bike crashes")]
+    after = "After the redesign, Elm Road / Oak Street had 5 bike crashes."
+    assert nv.check_claims(after, claims, index)
+    before = "Before the redesign, Elm Road / Oak Street had 5 bike crashes."
+    assert nv.check_claims(before, claims, index) == []
+
+
+def test_the_study_expected_a_count_of_trips_is_not_the_typical_count() -> None:
+    assert not city_report._typical_given(  # NAR-09, narrative-7
+        "Elm Road / Oak Street had 6 bike crashes and the study expected 3 potential school"
+        " walking trips a day.",
+        "about 3.0",
+        3.0,
+    )
+    assert city_report._typical_given(
+        "Elm Road / Oak Street had 6 bike crashes; a corner like this is expected 3 bike crashes.",
+        "about 3.0",
+        3.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "claims", "ok"),
+    [
+        (
+            "From 3 to 7 pm, 3 crashes were recorded, while 8 bike crashes were recorded across"
+            " all times.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were recorded"),
+                C("patterns.total_crashes", 8, "8 bike crashes"),
+            ],
+            True,
+        ),
+        (
+            "Pine Avenue / Ash Lane and Elm Road / Oak Street together had 5 bike crashes.",
+            [C("corner.1.bike_crashes", 5, "5 bike crashes")],
+            False,
+        ),
+        (
+            "Pine Avenue / Ash Lane had 3 bike crashes, and Elm Road / Oak Street had 5 bike"
+            " crashes.",
+            [
+                C("corner.2.bike_crashes", 3, "3 bike crashes"),
+                C("corner.1.bike_crashes", 5, "5 bike crashes"),
+            ],
+            True,
+        ),
+    ],
+)
+def test_narrative_7_round_1_clauses(text: str, claims: list[dict], ok: bool) -> None:
+    facts = narrative_3_facts()  # NAR-03, NAR-12
+    found = nv.check_claims(text, claims, nv.Index(nv.writer_input(facts, {})))
+    assert (found == []) == ok, found

@@ -794,8 +794,11 @@ def _measure_ok(key: str, words: str, hit: re.Match[str]) -> list[str]:
         if not beside and not re.search(rf"\b(?:{said})\b", before):
             return [f"is not given as the {name} count"]
         # "3 expected walking trips": the word after "typical" names another measure.
-        nxt = re.search(rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)(\w+)(?:\s+(\w+))?", text)
-        lead = re.match(r"(\w+)(?:\s+(\w+))?", text)
+        nxt = re.search(
+            rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)(\w+)(?:\s+(\w+))?(?:\s+(\w+))?(?:\s+(\w+))?",
+            text,
+        )
+        lead = re.match(r"(\w+)(?:\s+(\w+))?(?:\s+(\w+))?", text)
         for w in [w for m in (nxt, lead) if m for w in m.groups() if w]:
             if re.fullmatch(FAMILIES["trip"] + "|" + FAMILIES["place"], w):
                 return [f"is given as another measure than {key}"]
@@ -811,6 +814,78 @@ def _measure_ok(key: str, words: str, hit: re.Match[str]) -> list[str]:
     return []
 
 
+def _period_ok(word: str, key: str, index: Index) -> bool:
+    """A redesign period count given as "before" is the first period's, "after" or
+    "since" the last's, "between" one in the middle, by the redesign's own bounds
+    (periods with no coverage count too)."""
+    for redesign in (index.owner(key) or {}).get("recent_redesigns", []) or []:
+        for period in redesign.get("periods", []) or [] if isinstance(redesign, dict) else []:
+            if isinstance(period, dict) and period.get("crashes") == key:
+                first, last = period.get("from") is None, period.get("before") is None
+                if word == "before":
+                    return first and not last
+                if word in ("after", "since"):
+                    return last and not first
+                return not first and not last
+    head, _, tail = key.partition(".period.")
+    j = int(tail.split(".")[0]) if tail.split(".")[0].isdigit() else 0
+    count = len(
+        {
+            k.partition(".period.")[2].split(".")[0]
+            for k in index.numbers
+            if k.startswith(head + ".period.")
+        }
+    )
+    if word == "before":
+        return j == 1
+    if word in ("after", "since"):
+        return j == count
+    return 1 < j < count
+
+
+CLAUSES = re.compile(r";|,(?!\d{3})|\b(?:and|while|whereas|but)\b", re.I)
+
+
+def _clause_spans(sentence: str) -> list[tuple[int, int]]:
+    cuts = [0, *(m.end() for m in CLAUSES.finditer(sentence)), len(sentence) + 1]
+    return list(zip(cuts, cuts[1:], strict=False))
+
+
+def _clause_of(sentence: str, at: int) -> str:
+    """The clause holding position ``at``."""
+    return next((sentence[a:b] for a, b in _clause_spans(sentence) if a <= at < b), "")
+
+
+STRETCH = re.compile(r";|\b(?:while|whereas|but)\b", re.I)
+
+
+def _clause_times(sentence: str, at: int) -> list[str]:
+    """The time a number at ``at`` is given for: one in its own clause; else a clause that
+    is only a time ("From 3 to 7 pm,", "…, from 3 to 7 pm") in the same stretch; else
+    the last time before it in that stretch. A stretch ends at ";" and at a contrast
+    ("while", "whereas", "but"); a clause about "all times" or "all day" has none."""
+
+    def times(text: str) -> list[str]:
+        return [_clock_words(m.group(0)) for m in CLOCK.finditer(text)]
+
+    clause = _clause_of(sentence, at)
+    own = times(clause)
+    if own or re.search(r"\ball (?:times|day)\b", clause, re.I):
+        return own
+    start = max((m.end() for m in STRETCH.finditer(sentence, 0, at)), default=0)
+    after = STRETCH.search(sentence, at)
+    stretch = sentence[start : after.start() if after else len(sentence)]
+    found: list[str] = []
+    for x, y in _clause_spans(stretch):
+        text = stretch[x:y]
+        if times(text) and not NUMBER.search(CLOCK.sub(" ", text)):
+            found += times(text)
+    if found:
+        return found
+    # "3 crashes from 3 to 7 pm, at 4 corners": an earlier clock carries on.
+    return times(sentence[start:at])[-1:]
+
+
 def _places_in(text: str, names: Sequence[str], city: str) -> list[str]:
     """The known places named whole in ``text``, in order; a part of a longer name
     named there is not named on its own."""
@@ -820,6 +895,27 @@ def _places_in(text: str, names: Sequence[str], city: str) -> list[str]:
             if not any(s <= m.start() < s + len(n) for s, n in found):
                 found.append((m.start(), name))
     return [n for _, n in sorted(found)]
+
+
+def _place_list(text: str, names: Sequence[str], city: str) -> list[str]:
+    """The last place named in ``text``, with the places listed with it ("Pine Avenue /
+    Ash Lane and Elm Road / Oak Street together had 5"): all of them are the subject."""
+    found: list[tuple[int, int, str]] = []
+    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
+        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", text, flags=re.I):
+            if not any(s <= m.start() < e for s, e, _ in found):
+                found.append((m.start(), m.end(), name))
+    found.sort()
+    listed: list[str] = []
+    for i in range(len(found) - 1, -1, -1):
+        if listed and not re.fullmatch(
+            r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:the\s+)?",
+            text[found[i][1] : found[i + 1][0]],
+            re.I,
+        ):
+            break
+        listed.insert(0, found[i][2])
+    return listed
 
 
 def _value_ok(n: float, fact: Mapping[str, Any]) -> bool:
@@ -896,7 +992,11 @@ def check_claims(
         ]
         others = index.all_names
         said = _places_in(words, others, index.city)
-        governing = said or _places_in(context, others, index.city)[-1:]
+        governing = said or _place_list(context, others, index.city)
+        # "Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5": every place.
+        clause = _clause_of(sentence, number_at)
+        if re.search(r"\b(?:each|both|all)\b", clause, flags=re.I):
+            governing = _places_in(context, others, index.city) + said
         if names:
             if not governing and not (line and owner == line):
                 problems.append(f"claim words do not name the place of {key}")
@@ -911,19 +1011,28 @@ def check_claims(
         label = str((index.owner(key) or {}).get("label", "")) if key.startswith("pattern.") else ""
         times = {_clock_words(m.group(0)) for m in CLOCK.finditer(label)}
         given = [_clock_words(m.group(0)) for m in CLOCK.finditer(words)]
-        given = given or [_clock_words(m.group(0)) for m in CLOCK.finditer(context)][-1:]
+        given = given or _clause_times(sentence, number_at)
         if set(given) != times:
             problems.append(f"{value:g} is given for a time that is not the time of {key}")
         if str(c.get("time", "")).strip() and _clock_words(str(c["time"])) not in times:
             problems.append(f"claim time {c.get('time')!r} is not the time of {key}")
         # A count before or after a street change is a count of that period.
-        period = re.search(
-            r"\b(?:before|after|since)\b[^;]{0,60}\b(?:redesign\w*|chang\w*|rebuil\w*)",
-            context,
-            flags=re.I,
-        ) or re.match(r"\s*(?:\w+\s+){0,3}?(?:before|after|between|since)\b", words[hit.end() :])
+        period = re.match(
+            r"\s*(?:\w+\s+){0,3}?(before|after|between|since)\b", words[hit.end() :], flags=re.I
+        )
+        if period is None:
+            near = list(
+                re.finditer(
+                    r"\b(before|after|since)\b[^;]{0,60}\b(?:redesign\w*|chang\w*|rebuil\w*)",
+                    context,
+                    flags=re.I,
+                )
+            )
+            period = near[-1] if near else None
         if period and ".redesign." not in key:
             problems.append(f"{value:g} is given for a period, which {key} is not")
+        elif period and not _period_ok(period.group(1).lower(), key, index):
+            problems.append(f"{value:g} is given for {period.group(1).lower()}, which {key} is not")
         if key.endswith("extra_crashes"):
             than = re.match(
                 r"\s*(?:more|extra)\s+than\s+(?:the\s+|about\s+)*(\d[\d,.]*)", words[hit.end() :]
