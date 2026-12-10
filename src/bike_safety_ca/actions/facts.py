@@ -74,6 +74,22 @@ PLACE_KINDS = {"C": "crossing", "S": "street"}  # a priority place's kind, by it
 # A barrier change a crossing already there would make, by the screen's key: what
 # OpenStreetMap must show for it to be there already (``facilities.at``'s fields).
 NO_CROSSWALK = "no marked crosswalk"  # a route study's words where its map shows none
+# ... and its words since walkbike-routes #178 was fixed (PR #179).
+NO_CROSSWALK_WORDS = (NO_CROSSWALK, "no crosswalk", "crosswalk unknown")
+
+
+def no_crosswalk(text: str) -> bool:
+    """Whether a route study's reason (or reasons) scores a crosswalk it does not see."""
+    return any(w in text.lower() for w in NO_CROSSWALK_WORDS)
+
+
+def crossed_roads(why: str) -> list[str]:
+    """The roads a route study's crossing reasons name ("crossing North El Monte Avenue:
+    ..." or "crossing Fremont Avenue / Tyndall Street: ..."), or none."""
+    m = re.match(r"\s*crossing ([^:;]+):", why)
+    return [r.strip() for r in m.group(1).split(" / ")] if m else []
+
+
 # The route studies' priority rule: 3 or more danger points (and enough people, which a
 # crosswalk does not change). walkbike-routes ``FixFirst.min_points``.
 PRIORITY_POINTS = 3.0
@@ -638,20 +654,35 @@ def _crossing_check(
     return {"existing": existing, "already": any(bool(existing[n]) for n in needs)}
 
 
+def _crosswalk_check(p: dict[str, Any], osm: dict[str, Any] | None) -> dict[str, Any]:
+    """``_crossing_check`` for a crossing the study scores as having no crosswalk: a
+    signal there answers it, and so does a marked crosswalk across the road the study
+    names as crossed, but not one across the side street. A map cut before the cut
+    recorded each crosswalk's road (``facilities.crosswalk_on``), or a reason naming no
+    road, falls back to any marked crosswalk within the corner's reach."""
+    out = _crossing_check(osm, p["lat"], p["lon"], (*ALREADY["crosswalk"], "signal_crossings"))
+    if not out or osm is None:
+        return out
+    existing = out["existing"]
+    roads = crossed_roads(str(p.get("why") or ""))
+    across = [facilities.crosswalk_on(osm, p["lat"], p["lon"], r) for r in roads]
+    if roads and all(a is not None for a in across):
+        # What the report says is there follows the crossed road's own check, at its
+        # reach, and a signal still answers a missing crosswalk.
+        existing = out["existing"] = {**existing, "marked_crossings": any(across)}
+        out["already"] = bool(existing["signal"] or existing["signal_crossings"] or any(across))
+    return out
+
+
 def still_priority(p: dict[str, Any], osm: dict[str, Any] | None) -> bool:
     """Whether a route study's priority crossing stays priority once its "no marked
     crosswalk" point is taken off where OpenStreetMap maps a crosswalk or signal there
     (the study checks only the junction's centre point: walkbike-routes #178). The study writes each reason's
     points, as in "4 or more lanes to cross (+1)"; without them it is kept."""
     why = str(p.get("why") or "")
-    if (
-        PLACE_KINDS.get(str(p.get("tag") or "")[:1]) != "crossing"
-        or NO_CROSSWALK not in why.lower()
-    ):
+    if PLACE_KINDS.get(str(p.get("tag") or "")[:1]) != "crossing" or not no_crosswalk(why):
         return True
-    if not _crossing_check(
-        osm, p["lat"], p["lon"], (*ALREADY["crosswalk"], "signal_crossings")
-    ).get("already"):
+    if not _crosswalk_check(p, osm).get("already"):
         return True
     scored = [
         (r, float(m.group(1)))
@@ -660,7 +691,7 @@ def still_priority(p: dict[str, Any], osm: dict[str, Any] | None) -> bool:
     ]
     if not scored:
         return True
-    left = sum(n for r, n in scored if NO_CROSSWALK not in r.lower())
+    left = sum(n for r, n in scored if not no_crosswalk(r))
     return left >= PRIORITY_POINTS
 
 
@@ -674,13 +705,15 @@ def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | 
             unit="potential trips on the routes using it (modelled, not counted)",
         ),
     }
-    # Only where the study says no crosswalk is mapped: a crossing it flags for its traffic
-    # alone is not answered by the crosswalk already there.
-    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or "").lower():
+    # Where the study says no crosswalk is mapped, and at every walking crossing: one it
+    # flags for its traffic alone is not answered by a crosswalk already there, but the
+    # report says it is there ("even with marked crosswalks there").
+    if out["kind"] == "crossing" and (
+        no_crosswalk(str(p.get("why") or "")) or p.get("mode") == "walk"
+    ):
         # A crossing mapped at a signal (a footway crossing tagged with the signal, no
         # signal node of its own) answers it too; barriers keep ALREADY as it is.
-        needs = (*ALREADY["crosswalk"], "signal_crossings")
-        out.update(_crossing_check(osm, p["lat"], p["lon"], needs))
+        out.update(_crosswalk_check({**p, "lat": out["lat"], "lon": out["lon"]}, osm))
     return out
 
 

@@ -40,6 +40,27 @@ NODE_HIGHWAYS = {"traffic_signals", "stop", "give_way", "crossing"}
 Box = tuple[float, float, float, float]  # west, south, east, north
 
 
+# Roads a crosswalk can cross, named in the cut's ``on`` (not paths or footways).
+ROADS = frozenset(
+    (
+        "motorway",
+        "trunk",
+        "primary",
+        "secondary",
+        "tertiary",
+        "unclassified",
+        "residential",
+        "motorway_link",
+        "trunk_link",
+        "primary_link",
+        "secondary_link",
+        "tertiary_link",
+        "living_street",
+        "service",
+    )
+)
+
+
 def _kept_node(tags: Mapping[str, str]) -> bool:
     return tags.get("highway") in NODE_HIGHWAYS or "crossing" in tags
 
@@ -109,7 +130,21 @@ def extract(pbf: Path, boxes: Mapping[str, Box]) -> dict[str, dict[str, Any]]:
             and areas[n].intersects(line)
         ]
 
+    # Which named roads each kept crossing lies on, so a report can tell a crosswalk
+    # across the road a route crosses from one across the side street (``crosswalk_on``).
+    kept: dict[int, list[dict[str, Any]]] = {}
+    crossing_refs: list[tuple[dict[str, Any], list[int]]] = []
+    roads: dict[int, set[str]] = {}
     for item in osmium.FileProcessor(str(pbf)).with_locations():
+        if isinstance(item, osmium.osm.Way) and item.tags.get("highway") in ROADS:
+            road = item.tags.get("name")
+            if road:
+                try:
+                    if crossed([(node.lon, node.lat) for node in item.nodes]):
+                        for node in item.nodes:
+                            roads.setdefault(node.ref, set()).add(road)
+                except osmium.InvalidLocationError:
+                    pass
         if isinstance(item, osmium.osm.Node):
             if not len(item.tags):
                 continue
@@ -118,7 +153,9 @@ def extract(pbf: Path, boxes: Mapping[str, Box]) -> dict[str, dict[str, Any]]:
                 continue
             lon, lat = item.location.lon, item.location.lat
             for name in inside(lon, lat):
-                found[name]["nodes"].append({"id": item.id, "lat": lat, "lon": lon, "tags": tags})
+                entry = {"id": item.id, "lat": lat, "lon": lon, "tags": tags}
+                found[name]["nodes"].append(entry)
+                kept.setdefault(item.id, []).append(entry)
         elif isinstance(item, osmium.osm.Way):
             tags = dict(item.tags)
             if not _kept_way(tags):
@@ -130,8 +167,48 @@ def extract(pbf: Path, boxes: Mapping[str, Box]) -> dict[str, dict[str, Any]]:
             if not points:
                 continue
             for name in crossed(points):
-                found[name]["ways"].append({"id": item.id, "coords": points, "tags": tags})
+                entry = {"id": item.id, "coords": points, "tags": tags}
+                found[name]["ways"].append(entry)
+                if _crossing_way(tags):
+                    crossing_refs.append((entry, [node.ref for node in item.nodes]))
+    for node_id, entries in kept.items():
+        for entry in entries:
+            entry["on"] = sorted(roads.get(node_id, ()))
+    for entry, refs in crossing_refs:
+        entry["on"] = sorted(set().union(*(roads.get(r, set()) for r in refs)))
     return found
+
+
+def crosswalk_on(held: Mapping[str, Any], lat: float, lon: float, road: str) -> bool | None:
+    """Whether a marked crosswalk across ``road`` is mapped within ``SIGNAL_M`` of
+    (lat, lon), a junction's own reach (a crosswalk on the side street does not count).
+    None when the cut does not cover the point or predates the ``on`` record."""
+    if "box" not in held or not covers(held, lat, lon):
+        return None
+    xy = _Local(lat, lon)
+    corner = Point(0.0, 0.0)
+    told = False
+    for node in held.get("nodes", []):
+        tags = node["tags"]
+        if not (tags.get("highway") == "crossing" or "crossing" in tags) or "on" not in node:
+            continue
+        told = True
+        if (
+            road in node["on"]
+            and marked(tags) is True
+            and corner.distance(Point(xy(node["lon"], node["lat"]))) <= SIGNAL_M
+        ):
+            return True
+    for way in held.get("ways", []):
+        if not _crossing_way(way["tags"]) or "on" not in way:
+            continue
+        told = True
+        if road in way["on"] and marked(way["tags"]) is True:
+            coords = [xy(x, y) for x, y in way["coords"]]
+            line = LineString(coords) if len(coords) > 1 else Point(coords[0])
+            if line.distance(corner) <= SIGNAL_M:
+                return True
+    return False if told else None
 
 
 def box_around(points: Sequence[tuple[float, float]], pad: float = PAD_DEG) -> Box:
