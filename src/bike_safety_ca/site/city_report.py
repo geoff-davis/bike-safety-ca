@@ -357,9 +357,9 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
     prefix = re.match(r"crossing ([^:;]*):\s*", why)
     road = prefix.group(1).strip() if prefix else ""
     reasons = [r.strip() for r in why[prefix.end() if prefix else 0 :].split(";") if r.strip()]
-    none = any(facts_module.NO_CROSSWALK in r.lower() for r in reasons)
-    reasons = [FACE.get(r, r) for r in reasons if facts_module.NO_CROSSWALK not in r.lower()]
-    mapped = none and _already(facts, place)
+    none = any(facts_module.no_crosswalk(r) for r in reasons)
+    reasons = [FACE.get(r, r) for r in reasons if not facts_module.no_crosswalk(r)]
+    mapped = (none or bool(reasons)) and _already(facts, place)
     who = {"walk": "people walking", "bike": "people cycling"}.get(str(place.get("mode")), "people")
     line = f"{_study(place)} finds a hard crossing{where}"
     if reasons:
@@ -367,7 +367,7 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
     if mapped:
         found = _and(_crossing(place["existing"]))
         line += (
-            f", even with the {found} there (OpenStreetMap, {_as_of(facts)})"
+            f", even with {found} there (OpenStreetMap, {_as_of(facts)})"
             if reasons
             else f". OpenStreetMap ({_as_of(facts)}) maps {found} there: check on site"
         )

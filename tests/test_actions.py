@@ -1092,7 +1092,10 @@ def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.M
     assert said["already"] is True
     # A crossing flagged for its traffic alone is not answered by a crosswalk.
     busy = F._place(numbers, "p.2", {**place, "tag": "C2", "why": "4 or more lanes to cross"}, {})
-    assert "already" not in busy
+    # A walking crossing flagged for its traffic alone records what is mapped too, so the
+    # report can say "even with marked crosswalks there"; it stays priority.
+    assert busy["already"] is True
+    assert F.still_priority({**place, "tag": "C2", "why": "4 or more lanes to cross (+3)"}, {})
     held = {
         "city": {"id": "town"},
         "numbers": numbers.held,
@@ -1113,7 +1116,7 @@ def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.M
     assert "no marked crosswalk" not in line
     assert (
         "finds a hard crossing at A and B: people walking across A Road face 10,000 vehicles"
-        " a day and 4 lanes, even with the marked crosswalks there (OpenStreetMap," in line
+        " a day and 4 lanes, even with marked crosswalks there (OpenStreetMap," in line
     )
     # With no other reason, the finding is left for a check on site.
     line = city_report._place(facts, said)
@@ -1144,7 +1147,7 @@ def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.M
     at_signal = F._place(numbers, "p.8", {**place, "tag": "C8", "why": w}, {})
     assert at_signal["already"] is True
     line = city_report._place(facts, at_signal)
-    assert "even with the crossings at the signal there" in line
+    assert "even with crossings at the signal there" in line
     assert "marked crosswalk on" not in line
 
 
@@ -1346,3 +1349,92 @@ def test_a_crossing_priority_only_for_a_missed_crosswalk_is_left_out(
     assert F.still_priority({**place, "why": two}, None) is True  # nothing mapped to say
     assert F.still_priority({**place, "why": "10,000 vehicles a day (+2)"}, osm) is True
     assert F.still_priority({**place, "tag": "S4", "why": two}, osm) is True
+
+
+def _cut_with(*nodes: dict) -> dict:
+    """An OpenStreetMap cut around (37.0, -122.0) holding the given crossing nodes."""
+    return {
+        "as_of": "2026-12-04",
+        "box": [-122.01, 36.99, -121.99, 37.01],
+        "nodes": list(nodes),
+        "ways": [],
+    }
+
+
+def test_only_a_crosswalk_across_the_crossed_road_answers_a_missing_one() -> None:
+    """A route study's "crosswalk unknown" point is dropped for a marked crosswalk across
+    the road it scores, not for one across the side street (Sladky Avenue at Springer)."""
+    side = {
+        "id": 1,
+        "lat": 37.00006,
+        "lon": -122.0,
+        "tags": {"highway": "crossing", "crossing": "uncontrolled"},
+        "on": ["Side Street"],
+    }
+    main = {**side, "id": 2, "on": ["Main Road"]}
+    far = {**main, "id": 3, "lat": 37.0004}  # about 44 m away: beyond a junction's reach
+    place = {
+        "tag": "C1",
+        "mode": "walk",
+        "lat": 37.0,
+        "lon": -122.0,
+        "why": "crossing Main Road: 5,000 to 10,000 vehicles a day (+1); 35 mph or faster (+1);"
+        " crosswalk unknown (none on the map) (+1)",
+    }
+    assert F.still_priority(place, _cut_with(side))
+    assert F.still_priority(place, _cut_with(far))
+    assert not F.still_priority(place, _cut_with(main))
+    # A cut made before crosswalks recorded their road falls back to any crosswalk near.
+    old = {k: v for k, v in side.items() if k != "on"}
+    assert not F.still_priority(place, _cut_with(old))
+
+
+def test_the_crossed_road_s_check_sets_what_the_report_says_is_there() -> None:
+    """RN-01 to RN-03: the report's words follow the crossed road's own check."""
+    from bike_safety_ca.site import city_report
+
+    node = {
+        "id": 1,
+        "lat": 37.0003,  # about 33 m: within a junction's reach, beyond the corner's
+        "lon": -122.0,
+        "tags": {"highway": "crossing", "crossing": "uncontrolled"},
+        "on": ["Main Road"],
+    }
+    why = "crossing Main Road: 10,000 vehicles a day (+2); No crosswalk (+1)"
+    place = {"tag": "C1", "mode": "walk", "lat": 37.0, "lon": -122.0, "why": why}
+    # RN-03: the study's plain "No crosswalk" is its claim of none too.
+    assert F.no_crosswalk(why) and not F.still_priority(place, _cut_with(node))
+    # RN-01: the crosswalk the road's check found is the one the report names.
+    check = F._crosswalk_check(place, _cut_with(node))
+    assert check["already"] is True and check["existing"]["marked_crossings"] is True
+    assert city_report._crossing(check["existing"]) == ["marked crosswalks"]
+    # RN-02: a signal answers it, but a crosswalk across the side street is not named.
+    signal = {"id": 2, "lat": 37.0, "lon": -122.0, "tags": {"highway": "traffic_signals"}}
+    side = {**node, "id": 3, "lat": 37.00006, "on": ["Side Street"]}
+    check = F._crosswalk_check(place, _cut_with(signal, side))
+    assert check["already"] is True and check["existing"]["marked_crossings"] is False
+    assert city_report._crossing(check["existing"]) == ["a traffic signal"]
+    # RN-04: a crossing flagged for its traffic alone reads plainly beside a signal.
+    held = {
+        "city": {"id": "town"},
+        "numbers": {},
+        "osm_facilities": {"as_of": "2026-12-04", "within_m": 30.0},
+    }
+    busy = {
+        **place,
+        "study": "s",
+        "where": "Main Road and Side Street",
+        "kind": "crossing",
+        "why": "crossing Main Road: 20,000 vehicles a day (+3)",
+        **check,
+    }
+    line = city_report._place(city_report.Facts(held), busy)
+    assert "face 20,000 vehicles a day, even with a traffic signal there" in line
+
+
+def test_crossed_roads_reads_the_study_s_words() -> None:
+    assert F.crossed_roads("crossing Fremont Avenue / Tyndall Street: busy (+2)") == [
+        "Fremont Avenue",
+        "Tyndall Street",
+    ]
+    assert F.crossed_roads("10,000 to 20,000 vehicles a day (+2)") == []
