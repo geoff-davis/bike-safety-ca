@@ -259,6 +259,90 @@ def covers(held: Mapping[str, Any], lat: float, lon: float) -> bool:
     return west <= lon - dlon and east >= lon + dlon and south <= lat - dlat and north >= lat + dlat
 
 
+def near_crossings(
+    held: Mapping[str, Any], lat: float, lon: float, reach: float
+) -> list[tuple[Mapping[str, Any], list[str]]]:
+    """Each crossing mapped within ``reach`` metres of (lat, lon), node or way, as its
+    tags and the names of the roads it crosses (empty where the cut did not record them)."""
+    xy = _Local(lat, lon)
+    corner = Point(0.0, 0.0)
+    found: list[tuple[Mapping[str, Any], list[str]]] = []
+    for node in held.get("nodes", []):
+        tags = node["tags"]
+        if tags.get("highway") == "crossing" or "crossing" in tags:
+            if corner.distance(Point(xy(node["lon"], node["lat"]))) <= reach:
+                found.append((tags, list(node.get("on") or [])))
+    for way in held.get("ways", []):
+        if _crossing_way(way["tags"]):
+            coords = [xy(x, y) for x, y in way["coords"]]
+            line = LineString(coords) if len(coords) > 1 else Point(coords[0])
+            if line.distance(corner) <= reach:
+                found.append((way["tags"], list(way.get("on") or [])))
+    return found
+
+
+# A crossing's flashing beacons: OpenStreetMap's ``flashing_lights``, any value but
+# "no"; "button" is pushed to flash (an RRFB). A local report's beacons are push-button.
+NO_BEACONS = {"beacon_crossings": "", "beacon_button": False, "beacon_source": ""}
+
+
+def signalled(tags: Mapping[str, str]) -> bool:
+    """Whether a node or crossing is at a traffic signal."""
+    return (
+        tags.get("highway") == "traffic_signals"
+        or "traffic_signals" in {x.strip() for x in tags.get("crossing", "").split(";")}
+        or tags.get("crossing:signals") == "yes"
+    )
+
+
+def signal_at(held: Mapping[str, Any], lat: float, lon: float) -> bool:
+    """Whether a traffic signal is mapped within ``SIGNAL_M`` of (lat, lon): a signal node,
+    or a crossing node or way tagged as signalled (a way's signal covers the crossing node
+    it shares, which may carry no signal tag of its own)."""
+    xy = _Local(lat, lon)
+    corner = Point(0.0, 0.0)
+    nodes = any(
+        signalled(n["tags"]) and corner.distance(Point(xy(n["lon"], n["lat"]))) <= SIGNAL_M
+        for n in held.get("nodes", [])
+    )
+    return nodes or any(signalled(t) for t, _ in near_crossings(held, lat, lon, SIGNAL_M))
+
+
+def beacons(
+    held: Mapping[str, Any],
+    near: Sequence[tuple[Mapping[str, Any], Sequence[str]]],
+    signal: bool = False,
+) -> dict[str, Any]:
+    """Whether a marked crossing in ``near`` (``near_crossings``) has flashing beacons:
+    ``beacon_crossings`` "osm" where OpenStreetMap tags them, "local" where a local report
+    names the road it crosses (``held["local"]``, see ``facts.local_facilities``), else
+    ""; ``beacon_button`` whether they are pushed to flash; ``beacon_source`` the local
+    report's source. A local report covers only uncontrolled crosswalks: never one at a
+    traffic signal (``signal``, or the crossing's own tags)."""
+    marked_near = [(t, on) for t, on in near if marked(t) is True]
+    lights = [t.get("flashing_lights", "no") for t, _ in marked_near]
+    lights = [x for x in lights if x != "no"]
+    if lights:
+        return {**NO_BEACONS, "beacon_crossings": "osm", "beacon_button": "button" in lights}
+    uncontrolled = [] if signal else [(t, on) for t, on in marked_near if not signalled(t)]
+    for x in held.get("local", []):
+        road = str(x.get("road") or "").strip()
+        if x.get("facility") == "beacons" and road:
+            if any(road in name for _, on in uncontrolled for name in on):
+                source = str(x["source"]).strip()
+                return {"beacon_crossings": "local", "beacon_button": True, "beacon_source": source}
+    return dict(NO_BEACONS)
+
+
+def beacons_on(
+    held: Mapping[str, Any], lat: float, lon: float, roads: Sequence[str]
+) -> dict[str, Any]:
+    """``beacons`` for the marked crossings across any of ``roads`` within ``SIGNAL_M``,
+    the reach ``crosswalk_on`` checks."""
+    near = [(t, on) for t, on in near_crossings(held, lat, lon, SIGNAL_M) if set(on) & set(roads)]
+    return beacons(held, near, signal_at(held, lat, lon))
+
+
 def at(held: Mapping[str, Any], lat: float, lon: float) -> dict[str, Any] | None:
     """What is mapped at the corner (lat, lon): see the module notes. None when the cut
     does not cover the corner, so that nothing is said about it."""
@@ -308,6 +392,7 @@ def at(held: Mapping[str, Any], lat: float, lon: float) -> dict[str, Any] | None
         "signal_crossings": any(
             marked(t) is None and "traffic_signals" in t.get("crossing", "") for t in crossings
         ),
+        **beacons(held, near_crossings(held, lat, lon, NEAR_M), signal_at(held, lat, lon)),
         "bike_lanes": sorted(lanes),
         "unnamed_bike_lanes": unnamed_lanes,
         "shared_lanes": sorted(shared - lanes),

@@ -1,0 +1,11 @@
+# What is there on the street and OpenStreetMap does not yet show, from local
+# reports: the city reports say so, naming the report, and nothing here edits
+# OpenStreetMap. Each item: the city's id, the road (matched within the names of
+# the roads a marked crosswalk crosses, so "San Antonio Road" covers North and
+# South San Antonio Road), the facility (only "beacons": push-button flashing
+# beacons, such as RRFBs) and its source. Beacons are said only of uncontrolled
+# marked crosswalks, never of one at a traffic signal.
+- city: los-altos
+  road: San Antonio Road
+  facility: beacons
+  source: a resident, Dec 2026
