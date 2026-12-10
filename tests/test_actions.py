@@ -1632,6 +1632,28 @@ def test_flashing_beacons_are_named_from_the_map_or_a_local_report(tmp_path: Pat
         "marked crosswalks with push-button flashing beacons (local report: a resident;"
         " not yet in OpenStreetMap)"
     ]
+    # Never at a traffic signal: not a signalled crossing, nor one at a signalled corner.
+    for signal_tags in (
+        {"crossing": "traffic_signals"},
+        {"crossing": "marked", "crossing:signals": "yes"},
+        {"crossing": "marked;traffic_signals"},
+        {"crossing": "marked; traffic_signals"},  # RWC-02
+    ):
+        at_light = {**node, "tags": {"highway": "crossing", **signal_tags}}
+        assert at({**_cut_with(at_light), "local": local})["beacon_crossings"] == ""
+    light = {"id": 9, "lat": 37.0, "lon": -122.0, "tags": {"highway": "traffic_signals"}}
+    assert at({**_cut_with(node, light), "local": local})["beacon_crossings"] == ""
+    # RWC-01: a signalled crossing way covers the plain crossing node it shares.
+    signal_way = {
+        "tags": {"footway": "crossing", "crossing": "marked", "crossing:signals": "yes"},
+        "coords": [[-122.0001, 37.0], [-121.9999, 37.0]],
+        "on": ["South San Antonio Road"],
+    }
+    shared = {**node, "tags": {"highway": "crossing", "crossing": "marked"}}
+    cut = {**_cut_with(shared), "ways": [signal_way], "local": local}
+    assert at(cut)["beacon_crossings"] == ""
+    roads = ["South San Antonio Road"]
+    assert facilities.beacons_on(cut, 37.0, -122.0, roads)["beacon_crossings"] == ""
     # RWB-02: a beacon across the side street is not said of the crossed road's crosswalk.
     main = {**node, "on": ["Main Road"]}
     side = {**lit("button"), "id": 2, "lat": 37.00006, "on": ["Side Street"]}
