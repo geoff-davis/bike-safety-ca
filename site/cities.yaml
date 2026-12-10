@@ -101,8 +101,8 @@ cities:
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
-      - ../walkbike-routes-reports/los_altos_schools_2026-12-09g/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-12-09g/site
+      - ../walkbike-routes-reports/los_altos_schools_2026-12-09h/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-09h/site
   - id: menlo-park
     name: Menlo Park
     county: san-mateo
@@ -121,7 +121,8 @@ cities:
     config: ../config/mountain_view.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/mountain_view_schools_2026-12-08e/site
+      - ../walkbike-routes-reports/mountain_view_schools_2026-12-09h/site
+      - ../walkbike-routes-reports/mountain_view_downtown_2026-12-09h/site
   - id: napa
     name: Napa
     county: napa
