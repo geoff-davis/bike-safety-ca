@@ -979,7 +979,7 @@ def build(
     if config.timeline_events is not None:
         listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
         events = local.attach(
-            local.load(config.timeline_events, config.latitude, config.longitude),
+            local.load(config.timeline_events, config.latitude, config.longitude, config.city),
             [(k["lat"], k["lon"]) for k in listed],
         )
     if view is not None:

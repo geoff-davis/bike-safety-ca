@@ -373,7 +373,7 @@ def test_three_cited_crashes_on_a_street_are_three_unclear_and_no_riding() -> No
     found = _run(rows, DRAWN)
     assert found["sides"] == [[1]] * 3
     # The main table has no wrong-side columns: they are in the section under it (#99).
-    assert "Fatal or serious 3 Oak Avenue 0 0" in found["panel"]
+    assert "Serious or fatal 3 Oak Avenue 0 0" in found["panel"]
     assert (
         "Wrong side, by street Street Report says Directions suggest Cited, not the cyclist"
         " Oak Avenue 0 0 3"
@@ -412,7 +412,7 @@ def test_headings_follow_the_configs_child_age() -> None:
     rows = [_crash(child=True, adult=False) for _ in range(3)]
     config = replace(CONFIG, child_max_age=16)
     panel = _run(rows, "console.log(JSON.stringify(T_.panel()));", config)
-    assert "Street 16 or under Fatal or serious" in panel
+    assert "Street 16 or under Serious or fatal" in panel
     page = movement.page(rows, {key: [] for key in "MTLSP"}, [], config, (34.05, -118.05), [])
     assert "18 or under" not in page
 

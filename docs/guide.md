@@ -637,7 +637,7 @@ are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
 crashes by street, however the reports spell it, with the counts of cyclists 18
-or under and of fatal or serious injuries and the pattern and cause that repeat
+or under and of serious or fatal injuries and the pattern and cause that repeat
 most. "Print this view" prints what is on
 screen on a landscape page, with the filters, the key, a scale bar, the data
 credits and the panel's tables below the map.
@@ -715,6 +715,16 @@ format, with made-up places:
 | `label` | What changed, in at most 80 characters, shown in the pop-up |
 | `kind` | `bike_lane`, `protected_bike_lane`, `signal`, `crossing`, `traffic_calming`, `road_diet`, `construction` or `other` |
 | `source` | A web address where anyone can check the change |
+
+The file may instead be `streets/changes.yaml`, the known street redesigns
+the city reports count crashes around, so a change is written down once for
+both. The city's own entries are read (`city: los-altos` for `city: Los
+Altos`). An entry is drawn when it gives `at`, and each of its changes then
+needs a `kind` and a `map_label` of at most 80 characters (the report's
+`label` is longer). A change starts at `from` if given, the start of the
+work, otherwise at `month`; a planned one with `likely_done_by` runs until
+then. An entry with notes only is not drawn, and one with changes but no `at`
+is logged and left off. Los Altos's config names this file.
 
 How a change appears:
 
@@ -1242,7 +1252,7 @@ the CHP and the local authority that has jurisdiction (Vehicle Code §
 20014); that covers the reports, not the published TIMS and CCRS rows. A map
 of single crashes still shows real people's crashes, with month, place, age
 band and injury, so think about the people in it before publishing a map of
-a quiet street with a fatal or serious crash.
+a quiet street with a serious or fatal crash.
 
 ### Before you use this on real records
 

@@ -33,6 +33,7 @@ KINDS = (
 REQUIRED = ("corner", "at", "date", "label", "kind", "source")
 KEYS = frozenset((*REQUIRED, "until"))
 LABEL_MAX = 80
+MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a month as YYYY-MM
 # How far an event's point may be from the corner it is drawn at: within an intersection's
 # own width, so an event is not drawn at the next corner along.
 MATCH_M = 40.0
@@ -130,16 +131,126 @@ def load(
     path: str | Path,
     latitude: tuple[float, float] = (-90.0, 90.0),
     longitude: tuple[float, float] = (-180.0, 180.0),
+    city: str | None = None,
 ) -> tuple[Event, ...]:
     """Read and check an events file; any mistake is an error naming the file and entry.
 
     ``latitude`` and ``longitude`` are the city config's box, which every event lies in.
+    The file may instead be the known street redesigns the city reports count crashes
+    around (``config/streets/changes.yaml``), so a change is written down once: its entries
+    name a ``city``, and those of ``city`` (the config's ``city``) are read (``from_changes``).
     """
     try:
         raw = yaml.load(Path(path).read_text(), Loader=_Loader)  # noqa: S506 - a SafeLoader
     except yaml.YAMLError as error:
         raise ValueError(f"{path}: not readable as YAML: {error}") from None
+    shared = (
+        [isinstance(e, dict) and "city" in e and ("changes" in e or "notes" in e) for e in raw]
+        if isinstance(raw, list)
+        else []
+    )
+    if any(shared) and not all(shared):
+        n = shared.index(False) + 1
+        raise ValueError(
+            f"{path}: entry {n}: a street changes file's entries each name a city and give"
+            " changes or notes; this file mixes them with timeline events"
+        )
+    if not any(shared) and any(isinstance(e, dict) and "city" in e for e in shared_items(raw)):
+        raise ValueError(f"{path}: an event names a city; `city` belongs to street changes files")
+    if any(shared):
+        if city is None:
+            raise ValueError(f"{path}: a street changes file is read for a named city")
+        raw = from_changes(raw, path, city)
     return load_entries(raw, path, latitude, longitude)
+
+
+def shared_items(raw: object) -> list[Any]:
+    """The entries of a file read as YAML, if it is a list; anything else is left for
+    ``load_entries`` to explain."""
+    return raw if isinstance(raw, list) else []
+
+
+def city_id(name: str) -> str:
+    """A city's id in ``config/streets/changes.yaml`` from its name: ``Los Altos`` is
+    ``los-altos``, as ``site/cities.yaml`` names it."""
+    return "-".join(name.lower().split())
+
+
+def from_changes(raw: list[Any], path: str | Path, city: str) -> list[dict[str, Any]]:
+    """The dated changes of ``city`` in a street changes file, as timeline events.
+
+    An item is drawn when it gives ``at`` (the corner's latitude and longitude); each of
+    its changes then needs a ``kind`` and a ``map_label`` (the report's own ``label`` is
+    too long for the pop-up). A change starts at its ``from`` month if it gives one (the
+    start of the work, which ``month`` may follow), otherwise at its ``month``, and a
+    planned change with ``likely_done_by`` runs until then. A planned change says so in its
+    ``map_label``.  An item with only ``notes`` has no date and is not drawn; one with
+    ``changes`` but no ``at`` is logged and left out.
+    """
+    found: list[dict[str, Any]] = []
+    for n, item in enumerate(raw, 1):
+        if not isinstance(item, dict) or item.get("city") != city_id(city):
+            continue
+        if not item.get("changes"):
+            continue
+        streets = " / ".join(str(s) for s in item.get("streets") or ())
+        if item.get("at") is None:
+            logging.warning(
+                "%s: entry %d (%s) has no `at`: its changes are not on the timeline",
+                path,
+                n,
+                streets,
+            )
+            continue
+        # The same rules as the city reports' (``facts.street_changes``), checked here so
+        # the map draws nothing the reports would refuse: each change has a month, as
+        # YYYY-MM, each later than the last.
+        months = [
+            str(change.get("month")) if isinstance(change, dict) else ""
+            for change in item["changes"]
+        ]
+        if not all(MONTH.fullmatch(m) for m in months) or any(
+            a >= b for a, b in zip(months, months[1:], strict=False)
+        ):
+            raise ValueError(
+                f"{path}: entry {n} ({streets}): months must be YYYY-MM, each later than the last"
+            )
+        for change in item["changes"]:
+            where = f"{path}: entry {n} ({streets}), change {change.get('month')}"
+            if change.get("cutoff") not in ("confirmed", "planned"):
+                raise ValueError(
+                    f"{where}: cutoff: confirmed or planned, not {change.get('cutoff')!r}"
+                )
+            for key in ("kind", "map_label"):
+                if change.get(key) in (None, ""):
+                    raise ValueError(f"{where}: {key}: needed to draw it on the timeline")
+            # And a change's work begun no later than its month, and a likely finish only on
+            # a planned change, no earlier than its month.
+            month = str(change["month"])
+            for key in ("from", "likely_done_by"):
+                value = change.get(key)
+                if value is not None and not MONTH.fullmatch(str(value)):
+                    raise ValueError(f"{where}: {key}: must be YYYY-MM, not {value!r}")
+            start = str(change.get("from", month))
+            if start > month:
+                raise ValueError(f"{where}: from: {start} is after its month")
+            done = change.get("likely_done_by")
+            if done is not None and (change.get("cutoff") != "planned" or str(done) < month):
+                raise ValueError(
+                    f"{where}: likely_done_by: on a planned change, not before its month"
+                )
+            event = {
+                "corner": streets,
+                "at": item["at"],
+                "date": start,
+                "label": change["map_label"],
+                "kind": change["kind"],
+                "source": change.get("source"),
+            }
+            if change.get("likely_done_by") is not None:
+                event["until"] = change["likely_done_by"]
+            found.append(event)
+    return found
 
 
 def load_entries(

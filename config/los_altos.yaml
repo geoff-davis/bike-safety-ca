@@ -49,3 +49,6 @@ prints:
   - {name: corner-3, at: Foothill Expressway / Grant Road / Homestead Road, zoom: 18}
   - {name: corner-4, at: Cesano Court / Los Altos Avenue / West El Camino Real, zoom: 18}
   - {name: corner-5, at: 1st Street / Foothill Expressway / Main Street, zoom: 18}
+# Known street changes at corners, drawn on the crash map timelines; the city
+# reports count crashes around the same entries (see the file).
+timeline_events: streets/changes.yaml
