@@ -1547,7 +1547,12 @@ def test_narrative_9_round_1() -> None:
     text = (
         "{corner.1} had {corner.1.bike_crashes} from {corner.1.first_year} to {corner.1.last_year}."
     )
-    assert slotted(text)[1] == []
+    assert any("is the year of a crash there" in p for p in slotted(text)[1])
+    facts = narrative_3_facts()
+    facts["numbers"]["city.first_year"] = {"value": 2015, "text": "2015"}
+    facts["numbers"]["city.last_year"] = {"value": 2026, "text": "2026"}
+    text = "{corner.1} had {corner.1.bike_crashes} from {city.first_year} to {city.last_year}."
+    assert slotted_in(facts, text)[1] == []
 
 
 def test_narrative_9_round_2() -> None:
@@ -1589,4 +1594,13 @@ def test_narrative_9_round_3() -> None:
     assert (
         "190 potential trips on the modelled routes using it"
         in slotted("{routes.place.1} had {routes.place.1.people}.")[0]
+    )
+
+
+def test_the_listed_corners_total_says_it_is_the_listed_corners() -> None:
+    facts = narrative_3_facts()
+    facts["numbers"]["city.listed_bike_crashes"] = {"value": 8, "text": "8"}
+    shown, found = slotted_in(facts, "There were {city.listed_bike_crashes}.")
+    assert found == [] and shown == (
+        "There were 8 police-recorded bike crashes at the corners in the report."
     )

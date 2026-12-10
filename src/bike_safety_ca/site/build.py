@@ -3121,7 +3121,7 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
     picture of the crash map at each listed place. Taken before the map is dressed for
     the site, so the pictures show the map alone."""
     from bike_safety_ca.actions import facts as action_facts
-    from bike_safety_ca.actions import narrative
+    from bike_safety_ca.actions import report_edits
     from bike_safety_ca.site import city_report
 
     held = action_facts.facts(
@@ -3151,8 +3151,11 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         # The crash and street credits; the routes studies' many sources are on
         # the city's page, which the report names, so the two pages print in full.
         credits=credits,
-        narrative=narrative.load(held, site.narratives / city.id, site.repo)
-        if site.narratives and site.repo
+        # The edits apply with or without the writer's passages.
+        narrative=report_edits.load(
+            held, (site.narratives or site.repo / NARRATIVES) / city.id, site.repo
+        )
+        if site.repo
         else None,
     )
     return shell(

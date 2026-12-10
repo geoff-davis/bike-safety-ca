@@ -55,7 +55,8 @@ Write only from the fact file. Follow these rules:
     or kind ("5 bike crashes from 3 to 7 pm"); a redesign period's count brings
     its dates, so write no month, season or "before", "after" or "since" in a
     sentence with one; `{corner.3}`, `{watch.1}`, `{risk.2}` or
-    `{routes.place.1}` becomes the place's name; a year is `{city.first_year}` or `{corner.3.last_year}`; a plan is
+    `{routes.place.1}` becomes the place's name; a year is `{city.first_year}` or `{city.last_year}` (a corner's own
+    years are those of its first and last crash: not slots); a plan is
     `{corner.3.plan}` and a heavy children's route
     `{corner.3.heavy_school_route}`. Write "{corner.1} had
     {corner.1.bike_crashes}, against {corner.1.typical_crashes}", not "Elm Road
@@ -67,6 +68,12 @@ Write only from the fact file. Follow these rules:
     "{corner.2} had {corner.2.bike_crashes}, and {corner.1} had
     {corner.1.bike_crashes}", never "… each had" or "… together had". A
     city-wide count is not said of a place.
+
+Vary the wording and do not repeat a clause: say what several corners share
+once, naming them together ("{corner.1}, {corner.2} and {corner.3} are on
+routes the city marks for children", citing each corner's
+`heavy_school_route` fact), not once for each corner. This is only for words:
+a count is still given for one place.
 
 Each sentence is a single sentence of at most 45 words. Return the passages in
 the requested structure: the summary, a sentence for each corner (by its id), a

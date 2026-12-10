@@ -22,6 +22,8 @@ Flag a passage (by its field, and for `corners` and `watch` by its id in
   modelled school trips a day; each such corner has a
   `<corner id>.heavy_school_route` fact. Calling one of those corners a heavy
   children's route is supported; do not flag it.
+- `repetition`: the same clause said again for each of several places ("A is
+  on a route …, B is on a route …") where it could be said once of them all.
 - `other`: anything else a careful city staff reader would find misleading.
 
 Give a short reason for each flag, quoting the words at issue. Return no flags

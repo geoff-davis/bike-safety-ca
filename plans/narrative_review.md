@@ -1213,3 +1213,142 @@ by a verb is a date (NAR-08); "and also at" and similar keep a list of name
 slots together (NAR-12); a route place's count reads "potential trips on the
 modelled routes using it", as its facts unit says (NAR-16). Test:
 `test_narrative_9_round_3`.
+
+## Loop narrative-10
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: 2863f8a (PR #265 head).
+
+## Handoff, narrative-10, round 1
+
+Purpose: the owner asked for a way to edit a city report's written passages by
+hand while keeping the report's format, with the same checker, an explicit
+"keep anyway", reruns never touching the edits, and a warning when the facts
+behind an edit change. Also two label fixes found in the slots rerun, and
+wording guidance against repeated clauses.
+
+- New `actions/report_edits.py`:
+  - `read_edits`: `config/report_edits/<city id>.yaml`, one top-level key per
+    part (`summary`, `routes`, `patterns`, `next_steps` with `sentences` or
+    `text`; `corner.N`, `watch.N` with one `text`), optional `facts` and
+    `keep_anyway`. Shape errors are named per entry and that entry is skipped.
+  - `check_edit`: runs the part through `narrative.accept` as a one-part
+    draft. Refused: left out with its reasons, unless `keep_anyway: true`,
+    which keeps the filled-in text and still reports the reasons. A slot not in
+    the facts is never kept.
+  - `apply`: puts passing edits in place of the writer's parts (also when there
+    is no writer text), adds plan references, and returns notes: refused, kept
+    anyway, not yet stamped, or facts changed since the stamp (fact id, old and
+    new text).
+  - `stamp` writes `edits_checked.json` beside the facts (the text of every fact
+    each edit uses); it never writes the edits file. `check` prints the notes.
+  - `load` = `narrative.load` + `apply`, notes to stderr; `site/build.py` uses it.
+- `narrative.accept`: a line's own place may be cited through its slots ("does
+  not cite its own place" now looks at the facts and the slots).
+- `narrative_slots`: `city.listed_bike_crashes` and `city.listed_severe_crashes`
+  say "at the corners in the report" (the rerun's reviewer flagged the bare
+  total as reading city-wide). A corner's own year slots (first and last crash)
+  are refused: next to its typical count they read as the years that count
+  covers; only `{city.first_year}`/`{city.last_year}` remain.
+- Prompts: the writer is asked to say a shared clause once of several places
+  (words only; counts keep one place); the reviewer has a `repetition`
+  guideline; the reviser rewrites a flagged repetition. `PROMPT_VERSION` 6.
+- `docs/guide.md`: "Editing the written passages".
+
+Tests: `tests/test_report_edits.py` (edit replaces the writer's line with
+numbers from the facts; applies with no writer text; refused edit left out
+with reasons; keep_anyway; unknown slot never kept; paragraph sentences;
+shape errors per entry; stamp then a fact change reported; the edits file is
+never written), plus the year and listed-total cases in
+tests/test_narrative.py. `make check` passed: 1619 tests. No live call.
+
+## Verdict, narrative-10, round 1
+
+Changes required for narrative-10, round 1.
+
+- **NAR-17 (confirmed)** — `src/bike_safety_ca/actions/report_edits.py:100–110,174–185,208–214`. I stamped an edit for Elm Road / Oak Street with 5 crashes, then changed the entry at `corner.1` to Cedar Road / Birch Street with the same count. The edit rendered at the new place with no warning. The stamp records the name slot as null because it only looks in `numbers`. Track the resolved names as well as numbers so reranking cannot silently move an edit.
+- **NAR-18 (confirmed)** — `src/bike_safety_ca/site/build.py:295–296,3154–3156`. With a valid edits file and no narrative output directory, the site passes `None` to the report body, even though the facts are already available and the edit passes `apply()`. This blocks the stated use without writer output. Apply the edits independently of whether the narrative directory exists.
+- **NAR-19 (confirmed)** — `src/bike_safety_ca/actions/report_edits.py:125–139`. An edit with `keep_anyway: true` and a mistyped `{corner.1.BIKE_CRASHES}` is kept with the unresolved placeholder visible in the report. The slot scanner excludes uppercase characters, so the same scanner used after rendering misses the placeholder. Report malformed placeholders and prevent the override from publishing them.
+- **NAR-20 (confirmed)** — `src/bike_safety_ca/actions/report_edits.py:44–51`. An edits file containing an invalid UTF-8 byte raises `UnicodeDecodeError` through `apply()` and stops the report build. The fallback catches YAML syntax errors only. Report a decode failure as an unreadable edit file and use the writer's text or the template.
+- **NAR-21 (confirmed)** — `src/bike_safety_ca/actions/report_edits.py:119–125`. A valid summary has two sentences about separate corners. The first describes the city's marked children's route using `facts: [corner.2.heavy_school_route]`, and the second gives the slotted crash count at `corner.1`. The documented paragraph-level citation is copied to both sentences, so the checker rejects the second for citing `corner.2` and discards the whole summary. Support citations scoped to the sentence that uses them.
+
+All 337 targeted tests passed from the snapshot, including the 8 new tests in `tests/test_report_edits.py`. I reproduced the findings with synthetic facts and temporary edit files, including a probe through the site report entry point. No live model call was made.
+
+## Handoff, narrative-10, round 2
+
+Answers to round 1:
+
+- NAR-17: the stamp records a name slot's shown name too (`_shown` falls back
+  to `narrative.slot_names`, now shared with `_slotted`), so an edit a new
+  ranking moves to another place is reported ("corner.1: Elm Road / Oak Street
+  then, Cedar Road / Birch Street now").
+- NAR-18: `site/build.py` applies the edits whenever the repository is known,
+  reading the writer's passages from `output/reports/<city>` if there are any;
+  with none, `narrative.load` returns None and the edits stand alone.
+- NAR-19: `slot_problems` refuses any brace that is not a slot ("a slot is a
+  fact id in lower case"), and keep-anyway refuses a filled text that still
+  holds a brace.
+- NAR-20: an edits file that cannot be read or decoded is reported and no edit
+  is used.
+- NAR-21: a paragraph's `facts` go to each sentence that names the fact's
+  place by its slot (facts of no place, a pattern or a step go to all), and a
+  sentence may carry its own facts (`- text: …` with `facts: […]`). The guide
+  says so.
+
+Also in this round, held for the owner's decision on the summary (no prompt
+change): three city facts a summary or an edit can use, with labels:
+`city.listed_typical_crashes` (sum of the listed corners' typical counts),
+`city.children_first_corners`, `city.watch_places`. Counts of places
+(`slots.PLACE_COUNTS`) take no place check.
+
+Tests: `test_narrative_10_round_1` in tests/test_report_edits.py (NAR-17, 19,
+20, 21). Checks: `make lint`, `make typecheck`, tests/test_narrative.py,
+tests/test_report_edits.py, tests/test_actions.py, tests/test_site.py.
+
+## Verdict, narrative-10, round 2
+
+Changes required for narrative-10, round 2.
+
+- **NAR-17 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/report_edits.py:122–128,208–219,239–248`. I stamped an edit whose period slot rendered “5 bike crashes before Aug 2024,” then moved the redesign cutoff to September with the count still 5. The edited page now says “before Sep 2024” and the build prints no note. The stamp tracks place names now, but the period slot still records only “5,” omitting the bounds that determine its meaning.
+- **NAR-21 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/report_edits.py:78–112,149–159`. A corner edit with one `sentences` entry gives the text “{corner.1} is on a route the city marks for children” and that sentence's own `corner.1.heavy_school_route` citation. The reader accepts the shape and the stamp sees the citation, but the checker receives only the part-level facts and rejects “marks.” Use the assembled citations on the single-line path too.
+- **NAR-22 (confirmed regression)** — `src/bike_safety_ca/actions/report_edits.py:79–95`. Setting `facts: 3` inside a sentence mapping raises `TypeError` in `list(...)` before the reader can report the shape error. I reproduced this through `apply()`. Validate the nested value before converting it so the report can skip the malformed edit.
+- **NAR-23 (confirmed)** — `src/bike_safety_ca/actions/narrative_slots.py:161` and `src/bike_safety_ca/actions/narrative.py:710–725`. For a report with one watch place, “There is {city.watch_places}” is refused after rendering “There is 1 more place to watch.” The normal checker treats the generated “more” as an unsupported comparison and “place” as a street suffix. The newly advertised watch count should pass the same path a manual edit uses.
+
+NAR-18, NAR-19, and NAR-20 are closed. I verified the site entry point supplies the edit with no narrative output directory. All 338 targeted tests passed from the snapshot, including those covering the malformed placeholder and decode fallback. I reproduced the remaining findings with synthetic facts and temporary edit files. No live model call was made.
+
+## Handoff, narrative-10, round 3
+
+Answers to round 2:
+
+- NAR-17: the stamp records each fact as its slot shows it (`slots.render` of
+  the slot alone: number, label, period or pattern), so a moved redesign
+  cutoff with the same count is reported ("… before Aug 2024 then, … before
+  Sep 2024 now"). Facts that are not slots keep their text.
+- NAR-21: a corner or watch line's checker draft uses the assembled citations
+  (`cites[0]`); `_facts_for` counts the line's own place as named.
+- NAR-22: a sentence's `facts` that is not a list becomes a shape error.
+- NAR-23: `city.watch_places` reads "1 place to watch" (no "more"), and
+  `_streets_ok` does not take a number before a lower-case noun ("1 place")
+  for a street name.
+
+Tests: `test_narrative_10_round_2` in tests/test_report_edits.py; the stamp
+test now expects the slot's shown text. Checks: `make lint`, `make
+typecheck`, tests/test_narrative.py, tests/test_report_edits.py,
+tests/test_actions.py, tests/test_site.py (339 passed).
+
+## Verdict, narrative-10, round 3
+
+Changes required for narrative-10, round 3.
+
+- **NAR-17 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/report_edits.py:123–134,217–235,248–257`. I stamped an edit citing “Testville Plan” on PDF page 7, then updated that project's page to 8 under the same title. The report rendered page 8 and printed no stale-fact warning. The stamp captures the plan's slot text but omits the citation metadata the report displays. Record the plan reference's page and URL so a change to the source is reported.
+- **NAR-22 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/report_edits.py:79–99`. The integer case now produces a shape error. A nested `facts: corner.1` is silently coerced to a one-element list, and `facts: false` is silently treated as no facts. Both malformed entries are kept. The documented shape calls for a list of fact IDs. Check the value's type before defaulting or wrapping it.
+
+NAR-21 and NAR-23 are closed. I verified that a corner edit uses its sentence-local citation and that the watch-place slot passes through the manual-edit path. NAR-18, NAR-19 and NAR-20 remain closed. The prior redesign-cutoff case now produces a warning even when the count stays the same. All 339 targeted tests passed from the snapshot. I reproduced the remaining findings with synthetic facts and temporary edit files. No live model call was made. This is the final round of the loop.
+
+### Implementer, after round 3 (narrative-10)
+
+NAR-22 and NAR-17 fixed after the round 3 verdict and covered by
+`test_narrative_10_round_3`: `facts` that is not a list (a single id, `false`) is
+a shape error, top level and per sentence; a plan fact's stamp records its name,
+page and link. Committed without a fourth round by the owner's choice ("no
+review loops"); the loop ends here.

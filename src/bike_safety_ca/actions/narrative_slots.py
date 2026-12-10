@@ -37,6 +37,13 @@ WHEN_WORDS = re.compile(
 # What each kind of number counts, as (one, many), by the end of its fact id. A label
 # with "{label}" takes the owning pattern's label.
 LABELS: list[tuple[str, tuple[str, str]]] = [
+    (
+        r"^city\.listed_typical_crashes$",
+        (
+            "bike crash typical for corners like these",
+            "bike crashes typical for corners like these",
+        ),
+    ),
     (r"\.period\.\d+\.crashes$", ("bike crash", "bike crashes")),
     (r"^pattern\.\d+\.crashes$", ("bike crash", "bike crashes")),
     (
@@ -68,6 +75,20 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (
         r"extra_crashes$",
         ("bike crash beyond the typical count", "bike crashes beyond the typical count"),
+    ),
+    (
+        r"^city\.listed_bike_crashes$",
+        (
+            "police-recorded bike crash at the corners in the report",
+            "police-recorded bike crashes at the corners in the report",
+        ),
+    ),
+    (
+        r"^city\.listed_severe_crashes$",
+        (
+            "serious or fatal bike crash at the corners in the report",
+            "serious or fatal bike crashes at the corners in the report",
+        ),
     ),
     (r"severe_crashes$", ("serious or fatal bike crash", "serious or fatal bike crashes")),
     (r"fatal_crashes$", ("fatal bike crash", "fatal bike crashes")),
@@ -130,6 +151,14 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
         ("stand-out corner in the city", "stand-out corners in the city"),
     ),
     (r"^city\.listed$", ("corner in the report", "corners in the report")),
+    (
+        r"^city\.children_first_corners$",
+        (
+            "of the corners in the report, on heavy children's routes,",
+            "of the corners in the report, on heavy children's routes,",
+        ),
+    ),
+    (r"^city\.watch_places$", ("place to watch", "places to watch")),
     (r"^city\.listed_places$", ("place in the report", "places in the report")),
     (
         r"^risk\.standout$",
@@ -141,6 +170,13 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (r"^patterns\.left$", ("more pattern", "more patterns")),
 ]
 BARE = re.compile(r"(?:first|last)_year$")  # a year is given bare
+# A corner's own years are those of its first and last crash, not the years its
+# counts and typical count cover, so only the report's years are slots.
+OWN_YEARS = re.compile(r"^(?:corner|watch|risk)\.\d+\.(?:first|last)_year$")
+# A count of places is about the places it is said with, so takes no place check.
+PLACE_COUNTS = re.compile(
+    r"^city\.(?:listed|listed_places|standout_corners|children_first_corners|watch_places)$"
+)
 # A mark (a threshold) is not a count anything had: it reads "the mark of 50 …" and
 # may only follow words that measure against it ("at least", "above", "the mark of").
 MARK = re.compile(r"heavy_(?:school|use)_trips$")
@@ -200,7 +236,10 @@ def label(key: str, fact: Mapping[str, Any], owner: Mapping[str, Any] | None) ->
     if key.endswith(".share"):
         return f"{text} {found[1]} ({_scope(owner).replace('with a', 'those with a')})"
     words = (
-        found[0] if value == 1 and not key.endswith(("typical_crashes", ".expected")) else found[1]
+        found[0]
+        if value == 1
+        and not key.endswith(("typical_crashes", ".expected", "children_first_corners"))
+        else found[1]
     )
     out = f"{text} {words}{scope}"
     if key.endswith("shared_conflict_crashes"):
@@ -246,6 +285,8 @@ def slot_problems(text: str, place_names: list[str], clock: re.Pattern[str]) -> 
     written outside a slot."""
     bare = SLOT.sub(" ", text)
     problems = []
+    if "{" in bare or "}" in bare:
+        problems.append("a brace that is not a slot: a slot is a fact id in lower case")
     if DIGIT.search(bare):
         problems.append("a digit outside a slot: every number is a slot")
     found = NUMBER_WORDS.search(bare)
@@ -259,6 +300,11 @@ def slot_problems(text: str, place_names: list[str], clock: re.Pattern[str]) -> 
     if found:
         problems.append(f"a date outside a slot ({found.group(found.lastindex or 0).strip()})")
     for m in SLOT.finditer(text):
+        if OWN_YEARS.search(m.group(1)):
+            problems.append(
+                f"slot {{{m.group(1)}}} is the year of a crash there, not of its counts: use"
+                " {city.first_year} and {city.last_year}"
+            )
         if MARK.search(m.group(1)) and not MEASURED_AGAINST.search(text[: m.start()]):
             problems.append(f"slot {{{m.group(1)}}} is a mark: say what is at or above it")
     found = WHEN_WORDS.search(bare)

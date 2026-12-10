@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field, ValidationError
 from bike_safety_ca.actions import narrative_slots as slots
 
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 5
+PROMPT_VERSION = 6
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
 REVISE = Path(__file__).with_name("narrative_revise.md")
 REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
@@ -79,7 +79,9 @@ class Draft(BaseModel):
 class Flag(BaseModel):
     field: str = Field(description="summary, corners, watch, routes, patterns or next_steps")
     part: str = Field(default="", description="the corner's or place's id, for corners and watch")
-    guideline: str = Field(description="tone, alarm, causation, evidence, children_first or other")
+    guideline: str = Field(
+        description="tone, alarm, causation, evidence, children_first, repetition or other"
+    )
     reason: str
 
 
@@ -173,7 +175,11 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         ref = plans.get(entry["id"])
         if ref:
             entry["plan"] = f"{entry['id']}.plan"
-            numbers[f"{entry['id']}.plan"] = {"text": ref["name"], "page": ref["page"]}
+            numbers[f"{entry['id']}.plan"] = {
+                "text": ref["name"],
+                "page": ref["page"],
+                "url": ref.get("url", ""),
+            }
     held["numbers"] = numbers
     held["children_first"] = children_first(facts)
     # What makes a corner's children's routes heavy, as facts the writer can cite.
@@ -183,6 +189,23 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         "unit": "modelled school walking and cycling trips a day that mark a heavy"
         " children's route",
     }
+    # Counts the summary leads with: the typical count over the listed corners, how
+    # many have heavy children's routes, and how many places to watch.
+    typical = [
+        numbers.get(str(e.get("figures", {}).get("typical_crashes")), {}).get("value")
+        for e in held.get("entries", [])
+    ]
+    if typical and all(isinstance(t, int | float) for t in typical):
+        total = round(sum(typical), 1)
+        numbers["city.listed_typical_crashes"] = {"value": total, "text": f"about {total:g}"}
+    if held["children_first"]:
+        n = len(held["children_first"])
+        numbers["city.children_first_corners"] = {"value": n, "text": str(n)}
+    if held.get("watch"):
+        numbers["city.watch_places"] = {
+            "value": len(held["watch"]),
+            "text": str(len(held["watch"])),
+        }
     for entry in held.get("entries", []):
         if entry["id"] in held["children_first"]:
             marked = entry.get("routes", {}).get("kid_route")
@@ -455,8 +478,10 @@ def _streets_ok(text: str, names: str) -> list[str]:
     for m in STREET.finditer(text):
         words = m.group(1).split()
         tail = m.group(2).lower()
-        if m.group(2).islower() and words[-1].lower() in COMMON:
-            continue  # an ordinary noun: "a hard street", "the first priority street"
+        if m.group(2).islower() and (
+            words[-1].lower() in COMMON or words[-1].replace(",", "").isdigit()
+        ):
+            continue  # an ordinary noun: "a hard street", "1 place to watch"
         if not any(f"{' '.join(words[i:]).lower()} {tail}" in names for i in range(len(words))):
             bad.append(m.group(0).strip())
     return bad
@@ -932,6 +957,17 @@ def _run(text: str, places: list[tuple[int, int, str]], first: int, step: int) -
     return run
 
 
+def slot_names(index: Index) -> dict[str, str]:
+    """What each name slot shows: a corner's, place's or pattern's name, or a route
+    place's."""
+    names = {
+        k: str(v.get("name") or v.get("label") or "")
+        for k, v in index.items.items()
+        if isinstance(v, Mapping) and (v.get("name") or v.get("label"))
+    }
+    return names | {k: v for k, v in index.route_names.items() if v}
+
+
 def _slotted(
     text: str, index: Index, line: str = ""
 ) -> tuple[str, list[str], list[str], list[str]]:
@@ -940,12 +976,7 @@ def _slotted(
     name slot before it back to ";" (with the name slots listed with it), or else the
     name slots that follow it in its clause, or the line's own place; it must be the
     number's own place. A year is the report's period and belongs to no place."""
-    names = {
-        k: str(v.get("name") or v.get("label") or "")
-        for k, v in index.items.items()
-        if isinstance(v, Mapping) and (v.get("name") or v.get("label"))
-    }
-    names |= {k: v for k, v in index.route_names.items() if v}
+    names = slot_names(index)
     problems = slots.slot_problems(text, list(index.all_names), CLOCK)
     shown, missing, fills = slots.render(text, index.numbers, index.owner, names)
     problems += [f"slot {{{k}}} is not in the facts" for k in missing]
@@ -958,6 +989,7 @@ def _slotted(
             or not isinstance(fact, Mapping)
             or slots.BARE.search(key)
             or slots.MARK.search(key)
+            or slots.PLACE_COUNTS.search(key)
         ):
             continue
         route = re.match(r"routes\.(?:place|barrier)\.\d+(?=\.)", key)
@@ -1024,10 +1056,10 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
             problems = [] if line["id"] in ids else [f"unknown {field} id {line['id']}"]
             if line["id"] in lines:
                 problems.append("a second line for the same place")
-            if not any((index.owner(k) or {}).get("id") == line["id"] for k in line["facts"]):
-                problems.append("does not cite its own place")
             text, slotted, used, fills = _slotted(line["text"], index, line["id"])
             cited = list(dict.fromkeys([*(line.get("facts") or []), *used]))
+            if not any((index.owner(k) or {}).get("id") == line["id"] for k in cited):
+                problems.append("does not cite its own place")
             problems += slotted + check(text, cited, index, field, lent=" ".join(fills))
             if problems:
                 failed(field, line["id"], problems)

@@ -15,3 +15,6 @@ out: the report then uses its own words.
 Write every number, year, time of day and place name as a slot, as the rules
 above say (`{corner.1.bike_crashes}`, `{corner.1}`); a reason that says a digit,
 a name or a time is outside a slot means one was typed.
+
+A passage the reviewer flags for repeating itself is rewritten with the shared
+words said once, the places named together; the slot rules still hold.
