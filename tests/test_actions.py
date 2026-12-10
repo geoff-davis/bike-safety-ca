@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString
 
+from bike_safety_ca.actions import facilities
 from bike_safety_ca.actions import facts as F
 from bike_safety_ca.actions import plan_check as P
 from bike_safety_ca.report import ranking
@@ -649,3 +651,56 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     del held["numbers"][first["bike_crashes"]]
     with pytest.raises(KeyError, match="the facts hold no figure"):
         city_report.body(held, "December 2026")
+
+
+def test_facts_and_page_say_what_is_mapped_and_how_old_the_map_is(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    plain = F.facts(city)
+    assert plain["osm_facilities"] is None
+    assert "existing" not in plain["entries"][0]["corners"][0]
+    assert "OpenStreetMap as of" not in city_report.body(plain, "December 2026")
+    first = plain["entries"][0]["corners"][0]
+    lat, lon = first["lat"], first["lon"]
+    kx = 111_320.0 * math.cos(math.radians(lat))
+    held = {
+        "as_of": "2026-11-15",
+        "source": "test.osm.pbf",
+        "box": [lon - 1, lat - 1, lon + 1, lat + 1],
+        "nodes": [
+            {"id": 1, "lat": lat, "lon": lon + 10 / kx, "tags": {"highway": "traffic_signals"}},
+            {"id": 2, "lat": lat, "lon": lon + 15 / kx, "tags": {"crossing": "zebra"}},
+        ],
+        "ways": [],
+    }
+    (city.folder / facilities.FILE).write_text(json.dumps(held))
+    found = F.facts(city)
+    assert found["osm_facilities"] == {
+        "as_of": "2026-11-15",
+        "within_m": facilities.NEAR_M,
+        "source": "test.osm.pbf",
+    }
+    existing = found["entries"][0]["corners"][0]["existing"]
+    assert existing["signal"]
+    assert existing["marked_crossings"]
+    page = city_report.body(found, "December 2026")
+    assert "Already there, as mapped in OpenStreetMap (15 November 2026)" in page
+    assert ": a traffic signal and marked crosswalks" in page
+    # A corner with nothing mapped says only what the map does not show.
+    assert "maps no signal, all-way stop, marked crosswalk or bike lane within 30 m" in page
+    assert "OpenStreetMap as of 15 November 2026" in page
+    # A cut covering only the corridor's first corner, with nothing mapped there: the
+    # entry names that corner alone and makes no claim for the corridor as a whole.
+    held["nodes"] = []
+    held["box"] = [lon - 0.001, lat - 0.001, lon + 0.001, lat + 0.001]
+    (city.folder / facilities.FILE).write_text(json.dumps(held))
+    partial = F.facts(city)
+    corridor = partial["entries"][0]
+    assert corridor["kind"] == "corridor"
+    assert [("existing" in c) for c in corridor["corners"]] == [True] + [False] * (
+        len(corridor["corners"]) - 1
+    )
+    shown = city_report._existing(city_report.Facts(partial), corridor)
+    assert "maps no signal" not in shown
+    assert f"{html.escape(corridor['corners'][0]['name'])}: no signal" in shown

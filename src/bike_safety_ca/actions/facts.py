@@ -47,6 +47,7 @@ import pandas as pd
 import yaml
 from shapely.geometry import Point
 
+from bike_safety_ca.actions import facilities
 from bike_safety_ca.network.junctions import street_key
 from bike_safety_ca.report import codes, movement, ranking
 from bike_safety_ca.site import build
@@ -526,7 +527,13 @@ def heavy_use(corners: Sequence[Corner]) -> float | None:
     return float(statistics.median(c.routes.demand for c in corners))
 
 
-def _watch(numbers: Numbers, n: int, corner: Corner, heavy: float | None) -> dict[str, Any]:
+def _watch(
+    numbers: Numbers,
+    n: int,
+    corner: Corner,
+    heavy: float | None,
+    osm: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """A place to watch: a corner whose crashes alone are weak evidence, with the
     walking and cycling the route studies estimate through it. ``heavy``: the trips
     that mark heavy use (``heavy_use``)."""
@@ -552,6 +559,9 @@ def _watch(numbers: Numbers, n: int, corner: Corner, heavy: float | None) -> dic
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
     }
+    existing = _existing(osm, out["lat"], out["lon"])
+    if existing is not None:
+        out["existing"] = existing
     if use.destinations:
         out["trips"] = numbers.add(
             f"{key}.trips",
@@ -559,6 +569,12 @@ def _watch(numbers: Numbers, n: int, corner: Corner, heavy: float | None) -> dic
             unit="potential walking and cycling trips through it a day (modelled, not counted)",
         )
     return out
+
+
+def _existing(osm: dict[str, Any] | None, lat: float, lon: float) -> dict[str, Any] | None:
+    """What OpenStreetMap shows at a corner (``facilities.at``), when the map was cut
+    and its box covers the corner."""
+    return None if osm is None else facilities.at(osm, lat, lon)
 
 
 def _roads(row: pd.Series) -> list[str]:
@@ -776,6 +792,7 @@ def facts(
     for corner, use in zip(found, uses, strict=True):
         corner.routes = use
     kept, weak, left = choose(found, most)
+    osm = facilities.load(city.folder)
     numbers = Numbers()
     numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
     numbers.add("city.listed", len(kept), unit="corners in the report")
@@ -818,6 +835,10 @@ def facts(
             "shared_conflict": None,
             "_severe": sum(m.severe for m in members) > 0,
         }
+        for spot in entry["corners"]:
+            existing = _existing(osm, spot["lat"], spot["lon"])
+            if existing is not None:
+                spot["existing"] = existing
         changed = redesigns(numbers, key, members, changes, covered)
         if changed:
             entry["recent_redesigns"] = changed
@@ -837,7 +858,7 @@ def facts(
             unit="potential walking and cycling trips a day that mark heavy use: the median"
             " at the city's stand-out corners (modelled, not counted)",
         )
-    watch = [_watch(numbers, n, corner, heavy) for n, corner in enumerate(weak, start=1)]
+    watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
     found_patterns = patterns(numbers, grouped)
     next_steps = steps(entries)
     for entry in entries:
@@ -868,6 +889,11 @@ def facts(
             " trips as half of the city's stand-out corners."
         ),
         "left_out": left,
+        "osm_facilities": (
+            {"as_of": osm["as_of"], "within_m": facilities.NEAR_M, "source": osm["source"]}
+            if osm is not None
+            else None
+        ),
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,

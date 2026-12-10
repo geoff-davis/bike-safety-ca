@@ -1134,6 +1134,24 @@ those with the most potential walking and cycling trips through them first,
 from the city's route studies. One with at least as many trips as half of the
 city's stand-out corners is marked as heavily used.
 
+So that a report never implies a corner lacks a crosswalk or bike lane that is
+there, the facts say what OpenStreetMap already shows at each listed corner and
+place to watch, within 30 m: a traffic signal or all-way stop, marked
+crosswalks (or crossings at a signal whose markings the map does not give),
+bike lanes, shared-lane markings and bike paths. They give no counts, because
+one crosswalk is often mapped as several crossings. These come from
+`osm_facilities.json` in the city's output folder, cut from a regional extract
+in one pass for several cities (about ten minutes for Northern California); it
+needs `uv sync --extra extract`:
+
+```bash
+uv run --locked python -m bike_safety_ca.actions.facilities los-altos mountain-view \
+  --extract /data/osm/geofabrik/norcal-261115.osm.pbf
+```
+
+Without that file the facts and the report leave this out. The report gives the
+map's date and says the map can be incomplete.
+
 The site build turns the facts into a two-page printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says
 `report: true`, and only when the build is run with `--reports`:

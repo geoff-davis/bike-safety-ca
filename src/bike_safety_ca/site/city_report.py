@@ -186,6 +186,71 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _mapped(found: Mapping[str, Any]) -> list[str]:
+    """What OpenStreetMap shows at a corner, as short phrases."""
+    out = []
+    if found["signal"]:
+        out.append("a traffic signal")
+    elif found["all_way_stop"]:
+        out.append("an all-way stop")
+    if found["marked_crossings"]:
+        out.append("marked crosswalks")
+    elif found["signal_crossings"]:
+        out.append("crossings at the signal")
+    roads = [e(r) for r in found["bike_lanes"]]
+    if found.get("unnamed_bike_lanes"):
+        roads.append("an unnamed road")
+    if roads:
+        out.append(f"bike lanes on {_and(roads)}")
+    if found["shared_lanes"]:
+        out.append(f"shared-lane markings on {e(_and(found['shared_lanes']))}")
+    named = [p for p in found["bike_paths"] if p != "unnamed"]
+    if named:
+        out.append(f"a bike path ({e(_and(named))})")
+    elif found["bike_paths"]:
+        out.append("a bike path")
+    return out
+
+
+def _as_of(facts: Facts) -> str:
+    osm = facts.held.get("osm_facilities") or {}
+    day = datetime.strptime(osm["as_of"], "%Y-%m-%d")
+    return f"{day.day} {day:%B %Y}"
+
+
+def _existing(facts: Facts, entry: Mapping[str, Any]) -> str:
+    if not facts.held.get("osm_facilities"):
+        return ""
+    corners = [c for c in entry["corners"] if c.get("existing")]
+    if not corners:
+        return ""
+    within = f"{facts.held['osm_facilities']['within_m']:g} m"
+    said = [(c["name"], _mapped(c["existing"])) for c in corners]
+    # One sentence of absence only for a single corner: a corridor names each corner
+    # it says anything about, so a corner the map was not cut for is never covered by it.
+    if entry["kind"] != "corridor" and not said[0][1]:
+        return (
+            f'<p class="osm">OpenStreetMap ({_as_of(facts)}) maps no signal, all-way stop,'
+            f" marked crosswalk or bike lane within {within}. The map can miss them:"
+            " check on site.</p>"
+        )
+    lines = []
+    for name, phrases in said:
+        text = (
+            _and(phrases)
+            if phrases
+            else f"no signal, all-way stop, marked crosswalk or bike lane mapped within {within}"
+        )
+        if entry["kind"] == "corridor":
+            lines.append(f"{e(name)}: {text}")
+        else:
+            lines.append(text[:1].upper() + text[1:])
+    return (
+        f'<p class="osm">Already there, as mapped in OpenStreetMap ({_as_of(facts)}):'
+        f" {'; '.join(lines)}.</p>"
+    )
+
+
 def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) -> str:
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
@@ -206,7 +271,7 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
     return (
         f'<li class="corner" id="{e(entry["id"])}">{figure}<div>'
         f"<h3>{e(str(entry['place']))}. {title}</h3>{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
-        f"{redesigns}</div></li>"
+        f"{_existing(facts, entry)}{redesigns}</div></li>"
     )
 
 
@@ -228,6 +293,9 @@ def _watch(facts: Facts) -> str:
                 f"; about {facts.text(w['trips'])} potential walking and cycling trips a day"
                 f" on modelled routes to {e(kinds)}"
             )
+        said = _mapped(w["existing"]) if w.get("existing") else []
+        if said:
+            line += f". Mapped there: {_and(said)}"
         rows.append(
             f'<li class="{"heavy" if w["heavy_use"] else ""}">'
             + ("<strong>Heavily used.</strong> " if w["heavy_use"] else "")
@@ -321,7 +389,16 @@ def _limits(facts: Facts) -> str:
         " can happen by chance; the list keeps corners where chance is an unlikely"
         " explanation.</li>"
         "<li>The steps are where to start asking, not designs: what a corner needs is for"
-        " the city's engineers to decide.</li></ul></section>"
+        " the city's engineers to decide.</li>"
+        + (
+            "<li>What is already at a corner comes from OpenStreetMap as of"
+            f" {_as_of(facts)}, a volunteer map that can be incomplete or out of date. Check"
+            " on site or in recent aerial imagery before proposing a crossing or bike"
+            " lane.</li>"
+            if held.get("osm_facilities")
+            else ""
+        )
+        + "</ul></section>"
     )
 
 
