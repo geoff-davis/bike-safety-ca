@@ -557,7 +557,33 @@ def _notes(entry: Mapping[str, Any]) -> str:
     )
 
 
-def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) -> str:
+def _written(sentences: Sequence[Mapping[str, Any]], plans: Mapping[str, Any]) -> str:
+    """Checked written sentences (``actions/narrative.py``), each followed by the plan
+    reference it cites: the plan's name, linked, and its page."""
+    out = []
+    for s in sentences:
+        refs = [
+            f'(<a href="{e(plans[k]["url"])}">{e(plans[k]["name"])}</a>, PDF page {plans[k]["page"]})'
+            for k in s["facts"]
+            if k in plans
+        ]
+        out.append(" ".join([e(s["text"]), *refs]))
+    return " ".join(out)
+
+
+def _after_heading(section: str, sentences: Sequence[Mapping[str, Any]], plans: Mapping) -> str:
+    """A section with written sentences as its first paragraph, under its heading."""
+    if not section or not sentences:
+        return section
+    return section.replace("</h2>", f'</h2><p class="written">{_written(sentences, plans)}</p>', 1)
+
+
+def _entry(
+    facts: Facts,
+    entry: Mapping[str, Any],
+    pictures: Mapping[str, str],
+    written: str = "",
+) -> str:
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
     figure = (
@@ -578,7 +604,7 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
+        f"{corners}{written}{_figures(facts, entry)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
@@ -830,12 +856,22 @@ def body(
     pictures: Mapping[str, str] | None = None,
     has_routes: bool = False,
     credits: Sequence[str] | None = None,
+    narrative: Mapping[str, Any] | None = None,
 ) -> str:
     """The report's page body from the city's facts. ``pictures`` maps an entry's id to
     its picture's address beside the page; ``has_routes``: the city has a routes study,
     so the page points to the route studies' sources. ``credits``: the sources to list, by
-    default the facts file's."""
+    default the facts file's. ``narrative``: checked written passages
+    (``actions.narrative.load``); each part missing from it keeps the template's words."""
     facts = Facts(held)
+    told = narrative or {}
+    plans = told.get("plans", {})
+    lines = told.get("corners", {})
+    summary = (
+        f'<p class="lead written">{_written(told["summary"], plans)}</p>'
+        if told.get("summary")
+        else ""
+    )
     city = e(held["city"]["name"])
     entries = held["entries"]
     names = {x["id"]: str(x["place"]) for x in entries}
@@ -850,14 +886,25 @@ def body(
         if left
         else ""
     )
-    listed = "".join(_entry(facts, x, pictures or {}) for x in entries)
+    listed = "".join(
+        _entry(
+            facts,
+            x,
+            pictures or {},
+            f'<p class="written">{_written([lines[x["id"]]], plans)}</p>'
+            if x["id"] in lines
+            else "",
+        )
+        for x in entries
+    )
+    watched = list(told.get("watch", {}).values())
     sources = " · ".join(e(c) for c in (held.get("credits", []) if credits is None else credits))
     return (
         f'<div class="report"><div class="band"><p class="kicker">Bike safety briefing</p>'
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>"
+        f"{_headline(facts)}</div>{summary}"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"
@@ -866,10 +913,12 @@ def body(
         " at corners like them, most first. Each name opens the crash map there. What"
         " a corner like each would typically see comes from the site's crash model"
         f" ({_methods('how it works and how it was tested')}).</p>"
-        f'<ol class="corners">{listed}</ol>{_patterns(facts)}{_watch(facts)}{left_line}'
+        f'<ol class="corners">{listed}</ol>'
+        f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
+        f"{_after_heading(_watch(facts), watched, plans)}{left_line}"
         f"{_risk(facts, names)}"
-        f"{_findings(facts, spots)}"
-        f"{_steps(facts, names)}"
+        f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
+        f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         + (

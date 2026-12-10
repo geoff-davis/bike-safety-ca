@@ -1,0 +1,26 @@
+# Where each city's own plan is published, for the plan references a city
+# report's written passages may give. A corner the plan check finds "in plan"
+# gets a plan reference only when its plan has a url and its project a page:
+# without both, the report says nothing about the plan.
+#
+# pages: the plan's project id (as in data/plans/<file>.csv) -> the PDF page
+# (counted from the PDF's first page) where the project is described.
+
+- city: mountain-view
+  name: Mountain View Active Transportation Plan (September 2026)
+  # The adopted plan's official address is not yet confirmed: the city's
+  # documents page (collaborate.mountainview.gov/atp/documents) lists only the
+  # draft. Set it once the adopted PDF's address is known.
+  url: ""
+  pages:
+    PP7: 108   # West Middlefield Road cutsheet
+    PP8: 109   # Latham Street cutsheet
+    PP9: 110   # South Shoreline Boulevard cutsheet
+    PP12: 113  # Dana Street cutsheet
+
+- city: los-altos
+  name: Los Altos Complete Streets Master Plan (2021)
+  # The plan was published at losaltoscompletestreets.com; the final PDF's
+  # address and its project pages are not yet confirmed.
+  url: ""
+  pages: {}
