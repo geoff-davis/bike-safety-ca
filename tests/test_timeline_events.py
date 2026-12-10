@@ -1,0 +1,385 @@
+"""Changes at corners from local knowledge on the crash timeline (#252). Made-up events."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import logging
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from bike_safety_ca import config as settings
+from bike_safety_ca.report import events as local
+from bike_safety_ca.report import movement
+
+NODE = shutil.which("node")
+TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
+MARKS = {
+    "a": "2015-01",
+    "b": "2026-09",
+    "s": [["2020-03", "2021-12", "covid"], ["2026-07", "2026-09", "ccrs"]],
+}
+
+
+def _draw(
+    rows: list[dict[str, Any]], marks: dict[str, Any] | None, ev: list[list[Any]] | None
+) -> str:
+    """The page's ``timeline`` run in node, as ``test_crash_timeline`` runs it."""
+    start = TEMPLATE.index("function timeline(")
+    end = TEMPLATE.index("${list}</div>`;}", start) + len("${list}</div>`;}")
+    esc = re.search(r"^const esc=.*$", TEMPLATE, re.M)
+    assert esc
+    script = "\n".join(
+        [
+            esc.group(0),
+            TEMPLATE[start:end],
+            f"console.log(JSON.stringify(timeline({json.dumps(rows)},{json.dumps(marks)},"
+            f'v=>"#"+(v||"0"),v=>"#000",{json.dumps(ev)})));',
+        ]
+    )
+    out = subprocess.run([NODE or "node", "-"], input=script, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return str(json.loads(out.stdout))
+
+
+BOX = ((37.0, 38.0), (-123.0, -122.0))
+ONE = {
+    "corner": "First St and Elm Ave",
+    "at": [37.5, -122.5],
+    "date": "2021-03",
+    "label": "Protected bike lane opened",
+    "kind": "protected_bike_lane",
+    "source": "https://example.org/minutes",
+}
+
+
+def _write(tmp_path: Path, entries: Any) -> Path:
+    path = tmp_path / "events.yaml"
+    path.write_text(yaml.safe_dump(entries))
+    return path
+
+
+def test_a_good_file_loads(tmp_path: Path) -> None:
+    ranged = {**ONE, "date": datetime.date(2022, 5, 9), "until": "2022-11", "kind": "construction"}
+    found = local.load(_write(tmp_path, [ONE, ranged]), *BOX)
+    assert [(e.start, e.until, e.kind) for e in found] == [
+        ("2021-03", None, "protected_bike_lane"),
+        ("2022-05-09", "2022-11", "construction"),
+    ]
+    assert local.load(_write(tmp_path, None), *BOX) == ()
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    [
+        ({"colour": "red"}, "unknown key colour"),
+        ({"source": None}, "missing source"),
+        ({"date": "2021-13"}, "no such date"),
+        ({"date": "March 2021"}, "YYYY-MM or YYYY-MM-DD"),
+        ({"until": "2020-01"}, "before date"),
+        ({"label": "x" * 81}, "at most 80"),
+        ({"source": "javascript:alert(1)"}, "web address"),
+        ({"source": "https://a b"}, "web address"),
+        ({"source": "https:///"}, "web address"),  # TE-02: no host
+        ({"source": "https://[example.org"}, "web address"),
+        ({"source": "https://example.org:abc/project"}, "web address"),  # TE-02, round 2
+        ({"source": "https://example.org:70000/project"}, "web address"),
+        ({"source": "https://exam|ple.org/project"}, "web address"),  # TE-02, loop 2
+        ({"source": "https://example.org%zz/project"}, "web address"),
+        ({"source": "https://192.168.0.999/project"}, "web address"),  # TE-02, loop 2 round 2
+        ({"source": "https://example.0x7f/project"}, "web address"),
+        ({"source": "https://-example.org/"}, "web address"),
+        ({"source": "https://exa_mple.org/"}, "web address"),
+        ({"date": datetime.datetime(2021, 3, 15, 12)}, "YYYY-MM or YYYY-MM-DD"),  # TE-01
+        ({"at": [-122.5, 37.5]}, "latitude first"),
+        ({"at": [37.5]}, "[latitude, longitude]"),
+        ({"kind": "paint"}, "kind: must be one of"),
+        ({"corner": 5}, "corner: must be text"),
+    ],
+)
+def test_each_mistake_is_an_error_naming_the_entry(
+    tmp_path: Path, change: dict[str, Any], says: str
+) -> None:
+    with pytest.raises(ValueError, match=r"event 2: .*" + re.escape(says)):
+        local.load(_write(tmp_path, [ONE, {**ONE, **change}]), *BOX)
+
+
+def test_a_file_that_is_not_a_list_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="a list of events"):
+        local.load(_write(tmp_path, ONE), *BOX)
+
+
+def test_an_event_goes_to_the_nearest_listed_corner_within_reach(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    near, other = (37.50010, -122.50010), (37.50030, -122.50000)  # about 14 m and 33 m away
+    far = {**ONE, "at": [37.51, -122.5], "label": "Signal retimed"}  # over a kilometre away
+    events = local.load_entries([ONE, far], "made-up", *BOX)
+    with caplog.at_level(logging.WARNING):
+        placed = local.attach(events, [other, near])
+    assert placed == [[*near, "2021-03", None, "Protected bike lane opened", ONE["source"]]]
+    assert "Signal retimed" in caplog.text and "not drawn" in caplog.text
+    assert local.attach(events, []) == []
+
+
+def test_events_come_in_date_order_with_months_only() -> None:
+    later = {**ONE, "date": "2023-06-30", "until": "2023-08-01", "label": "Crossing rebuilt"}
+    placed = local.attach(local.load_entries([later, ONE], "made-up", *BOX), [(37.5, -122.5)])
+    assert [p[2:5] for p in placed] == [
+        ["2021-03", None, "Protected bike lane opened"],
+        ["2023-06", "2023-08", "Crossing rebuilt"],
+    ]
+
+
+def test_the_page_carries_the_events() -> None:
+    ev = [[37.5, -122.5, "2021-03", None, "A </script> label", "https://example.org/"]]
+    page = movement.page(
+        [],
+        {key: [] for key in "MTLSP"},
+        [],
+        settings.load(Path("config/los_altos.yaml")),
+        (37.5, -122.5),
+        events=ev,
+    )
+    found = re.search(r"const EVENTS=(.*?);const ", page)
+    assert found and "</script>" not in found.group(1)
+    assert json.loads(found.group(1).replace("<\\/", "</")) == ev
+    bare = movement.page(
+        [], {key: [] for key in "MTLSP"}, [], settings.load(Path("config/los_altos.yaml")), (0, 0)
+    )
+    assert "const EVENTS=[];" in bare
+
+
+def test_the_config_names_its_events_file_relative_to_itself(tmp_path: Path) -> None:
+    raw = yaml.safe_load(Path("config/demo_claremont.yaml").read_text())
+    for key in ("city_limit_file", "area_file", "streets_file", "timeline_events"):
+        if raw.get(key):
+            raw[key] = str((Path("config") / raw[key]).resolve())
+    (tmp_path / "events").mkdir()
+    (tmp_path / "events" / "here.yaml").write_text("[]\n")
+    raw["timeline_events"] = "events/here.yaml"
+    path = tmp_path / "city.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    assert settings.load(path).timeline_events == (tmp_path / "events" / "here.yaml").resolve()
+    raw["timeline_events"] = "events/missing.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ValueError, match="timeline_events not found"):
+        settings.load(path)
+
+
+def test_the_example_file_is_good() -> None:
+    found = local.load(Path("config/events/example.yaml"))
+    assert found and all(e.label.startswith("Example") for e in found)
+
+
+EV = [
+    [37.5, -122.5, "2018-06", None, "Bike lane & <b>paint</b>", "https://example.org/a?x=1&y=2"],
+    [37.5, -122.5, "2022-04", "2022-10", "Construction", "https://example.org/b"],
+    [37.5, -122.5, "2012-01", None, "Before the records", "https://example.org/c"],
+]
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_change_is_a_numbered_line_and_listed_with_its_source() -> None:
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, EV[:1])
+    assert svg.count('stroke-dasharray="3 2"') == 1
+    assert re.search(r'class="tl-n"[^>]*>1</text>', svg)
+    assert "<li>Jun 2018: Bike lane &amp; &lt;b&gt;paint&lt;/b&gt; (" in svg
+    assert 'href="https://example.org/a?x=1&amp;y=2" target="_blank" rel="noopener"' in svg
+    assert "does not judge what any change did" in svg
+    assert "One change here, listed below." in svg
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_change_that_took_time_also_has_a_bar_and_one_off_the_axis_is_only_listed() -> None:
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, EV)
+    # Lines for the two on the axis; the 2012 one is before it.
+    assert svg.count('stroke-dasharray="3 2"') == 2
+    assert re.findall(r'class="tl-n"[^>]*>(\d)</text>', svg) == ["1", "2"]
+    # The construction bar, above the city's two (COVID-19, reports still coming in).
+    assert svg.count("<rect ") == 3
+    assert "<title>2. Construction</title>" in svg
+    assert "Apr 2022–Oct 2022: Construction" in svg and "Jan 2012: Before the records" in svg
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_corner_with_changes_and_no_dated_crash_still_lists_them() -> None:
+    for rows, marks in (([], MARKS), ([{"ym": "Mar 2019", "sv": "3"}], None)):
+        shown = _draw(rows, marks, EV[:1])
+        assert "<svg" not in shown and "Jun 2018: Bike lane" in shown
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_without_changes_the_chart_is_as_before() -> None:
+    rows = [{"ym": "Mar 2019", "sv": "3"}]
+    assert _draw(rows, MARKS, []) == _draw(rows, MARKS, None)
+    assert "tl-ev" not in _draw(rows, MARKS, [])
+
+
+def test_both_pop_ups_pass_their_corner_s_changes() -> None:
+    calls = re.findall(
+        r"timeline\(crashesAt\(at\(([^)]*)\)\),TIMELINE,sevc,edge,EV\.get\(at\(([^)]*)\)\)\)",
+        TEMPLATE,
+    )
+    assert sorted(calls) == [("k.lat,k.lon", "k.lat,k.lon"), ("la,lo", "la,lo")]
+
+
+@pytest.mark.parametrize(
+    ("written", "says"),
+    [
+        ("2021-03-15T12:00:00Z", "YYYY-MM or YYYY-MM-DD"),
+        ("2021-02-29", "no such date"),
+        ("2021-03-15 12:00", "YYYY-MM or YYYY-MM-DD"),
+        ("!!timestamp 2021-02-29", "no such date"),  # TE-01, round 2: a tagged one
+        ("!!timestamp 2021-03-15T12:00:00Z", "YYYY-MM or YYYY-MM-DD"),
+    ],
+)
+def test_an_unquoted_date_is_checked_as_a_quoted_one_is(
+    tmp_path: Path, written: str, says: str
+) -> None:
+    # TE-01: YAML read these as a time (accepted) or failed on them naming no entry.
+    text = yaml.safe_dump([ONE]) + yaml.safe_dump([{**ONE, "date": "X"}]).replace(
+        "date: X", f"date: {written}"
+    )
+    path = tmp_path / "events.yaml"
+    path.write_text(text)
+    assert written in path.read_text() and f"'{written}'" not in path.read_text()
+    with pytest.raises(ValueError, match=r"events.yaml: event 2: date: .*" + re.escape(says)):
+        local.load(path, *BOX)
+    path.write_text(text.replace(written, "2021-03-15"))
+    assert local.load(path, *BOX)[1].start == "2021-03-15"
+
+
+def test_a_range_within_one_month_stays_a_range() -> None:
+    # TE-04: an end in the start's month was dropped, so the change drew as a single month.
+    short = {**ONE, "date": "2021-03-01", "until": "2021-03-25"}
+    same = {**ONE, "date": "2021-03-01", "until": "2021-03-01"}
+    placed = local.attach(local.load_entries([short, same], "made-up", *BOX), [(37.5, -122.5)])
+    # In date order, then by end: the one ending on its first day comes first.
+    assert [p[3] for p in placed] == [None, "2021-03"]
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_range_within_one_month_has_its_bar() -> None:
+    svg = _draw(
+        [{"ym": "Mar 2019", "sv": "3"}],
+        MARKS,
+        [[0, 0, "2021-03", "2021-03", "Short works", "https://example.org/"]],
+    )
+    assert "<title>1. Short works</title>" in svg and svg.count('stroke-dasharray="3 2"') == 1
+    assert "Mar 2021 (within the month): Short works" in svg
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_changes_in_one_month_share_a_readable_number() -> None:
+    # TE-03: two numbers were drawn on top of each other.
+    ev = [
+        [0, 0, "2021-03", None, "First", "https://example.org/1"],
+        [0, 0, "2021-03", None, "Second", "https://example.org/2"],
+        [0, 0, "2024-01", None, "Third", "https://example.org/3"],
+    ]
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    assert re.findall(r'class="tl-n"[^>]*>([\d,]+)</text>', svg) == ["1,2", "3"]
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_range_begun_before_the_axis_is_numbered_at_its_bar() -> None:
+    # TE-03: its number was only in a tooltip.
+    ev = [[0, 0, "2014-12", "2016-01", "Long works", "https://example.org/"]]
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    assert 'stroke-dasharray="3 2"' not in svg  # it did not begin on the axis
+    assert re.findall(r'class="tl-n" x="([\d.]+)"[^>]*>1</text>', svg) == [
+        "9.3"
+    ]  # held inside the chart: P + half its width
+    assert re.search(r'<rect x="6.0"[^>]*><title>1. Long works</title>', svg)
+
+
+def test_a_file_that_is_not_yaml_is_an_error_naming_it(tmp_path: Path) -> None:
+    path = tmp_path / "events.yaml"
+    path.write_text("- corner: [unclosed\n")
+    with pytest.raises(ValueError, match="events.yaml: not readable as YAML"):
+        local.load(path, *BOX)
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_wide_shared_number_does_not_touch_the_next() -> None:
+    # TE-03, round 2: "1,2,3,4" for March 2021 ran into "5" for November 2021.
+    ev = [[0, 0, "2021-03", None, f"Change {i}", "https://example.org/"] for i in range(4)]
+    ev.append([0, 0, "2021-11", None, "Later", "https://example.org/"])
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    labels = re.findall(r'class="tl-n" x="([\d.]+)"[^>]*>([\d,–]+)</text>', svg)
+    spans = [(float(x) - len(t) * 6.5 / 2, float(x) + len(t) * 6.5 / 2) for x, t in labels]
+    assert [t for _, t in labels] in (["1–4", "5"], ["1–5"])
+    assert all(b[0] >= a[1] + 3 for a, b in zip(spans, spans[1:], strict=False))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "https://example.org/a?b=c#d",
+        "http://sub.example-city.ca.gov:8080/x",
+        "https://192.0.2.7/minutes",
+        "https://[2001:db8::1]/minutes",
+        "https://xn--bcher-kva.example/",
+        "https://bücher.example/",
+        "https://example.org./",
+    ],
+)
+def test_good_addresses_are_accepted(tmp_path: Path, source: str) -> None:
+    assert local.load(_write(tmp_path, [{**ONE, "source": source}]), *BOX)[0].source == source
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_long_run_of_close_changes_reads_as_a_span_inside_the_chart() -> None:
+    # TE-03, loop 2: 16 changes a quarter apart became one 37-character label past the chart.
+    months = [f"{2015 + q // 4}-{1 + 3 * (q % 4):02d}" for q in range(16)]
+    ev = [[0, 0, m, None, f"Change {i}", "https://example.org/"] for i, m in enumerate(months)]
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    labels = re.findall(r'class="tl-n" x="([\d.]+)"[^>]*>([\d,–]+)</text>', svg)
+    assert labels and all("," not in t or t.count(",") == 1 for _, t in labels)
+    spans = [(float(x) - len(t) * 6.5 / 2, float(x) + len(t) * 6.5 / 2) for x, t in labels]
+    assert all(6 - 0.05 <= a and b <= 254 + 0.05 for a, b in spans)  # within the plot (P to W-P)
+    assert all(b[0] >= a[1] + 3 - 0.05 for a, b in zip(spans, spans[1:], strict=False))
+    # Every change's number is shown once, in order.
+    shown: list[int] = []
+    for _, t in labels:
+        if "–" in t:
+            lo, hi = map(int, t.split("–"))
+            shown += range(lo, hi + 1)
+        else:
+            shown += map(int, t.split(","))
+    assert shown == list(range(1, 17))
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_shared_label_keeps_the_gap_of_a_change_before_the_axis() -> None:
+    # TE-03, loop 2 round 2: change 2 is before the axis and in the list alone, yet "1–4" named it.
+    ev = [
+        [0, 0, "2014-06", "2015-02", "Clipped one", "https://example.org/1"],
+        [0, 0, "2014-05", None, "Before the axis", "https://example.org/2"],
+        [0, 0, "2014-08", "2015-03", "Clipped two", "https://example.org/3"],
+        [0, 0, "2015-01", None, "On the axis", "https://example.org/4"],
+    ]
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    assert re.findall(r'class="tl-n"[^>]*>([\d,–]+)</text>', svg) == ["1,3,4"]
+    assert "Before the axis" in svg  # still listed
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_only_consecutive_numbers_read_as_a_run() -> None:
+    # Clipped ranges either side of a change before the axis: the run after the gap is still short.
+    ev = [
+        [0, 0, "2014-06", "2015-02", "Clipped one", "https://example.org/1"],
+        [0, 0, "2014-07", None, "Before the axis", "https://example.org/2"],
+        [0, 0, "2014-08", "2015-03", "Clipped two", "https://example.org/3"],
+        [0, 0, "2014-09", "2015-04", "Clipped three", "https://example.org/4"],
+        [0, 0, "2015-01", None, "On the axis", "https://example.org/5"],
+    ]
+    svg = _draw([{"ym": "Mar 2019", "sv": "3"}], MARKS, ev)
+    assert re.findall(r'class="tl-n"[^>]*>([\d,–]+)</text>', svg) == ["1,3–5"]
