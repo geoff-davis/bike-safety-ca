@@ -209,6 +209,7 @@ def main() -> None:
             line=city if city is not None else outline,
             line_is_city=city is not None,
             warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
+            drops=drops,
         )
         logging.info("wrote %s", written)
         if top is not None and args.pdf:

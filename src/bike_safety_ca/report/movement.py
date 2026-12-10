@@ -44,6 +44,7 @@ from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import codes, diagram
+from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
 
 PARTY_COLUMNS = [
@@ -716,6 +717,88 @@ def records_to(crashes: pd.DataFrame) -> str:
     return "" if pd.isna(last) else f"{last:%B %Y}"
 
 
+# The months COVID-19 cut travel in California, shaded on every corner's timeline: from the
+# state's stay-at-home order (19 March 2020) to the end of 2021, when bike crashes in every
+# site city were still about a third below 2019's (plans/crash-timeline-242.md, Findings).
+COVID = ("2020-03", "2021-12")
+# A full year whose injury crashes in the city (of every kind) are under this share of the
+# city's usual year is marked as reading low.  Falls that big are far beyond chance at a
+# city's count of crashes, and ``checks.reporting.city_drops`` misses one that recovers
+# (Los Altos 2023-24, Santa Clara 2021, Santa Rosa 2021).
+LOW_SHARE = 0.6
+# The usual year is the median of at least this many full years outside the COVID months.
+LOW_YEARS = 3
+
+
+def _month(when: pd.Timestamp) -> str:
+    return f"{when:%Y-%m}"
+
+
+def timeline(
+    crashes: pd.DataFrame, drops: pd.DataFrame | None, first_year: int
+) -> dict[str, Any] | None:
+    """What every corner's timeline of bike crashes is drawn against (#242).
+
+    ``crashes`` is every injury crash in the city (``date``, and ``source`` where the table
+    has it), ``drops`` ``checks.reporting.city_drops``'s table.  Returns the months the
+    records span, from January of ``first_year`` to the last crash's month (``a``, ``b``,
+    as YYYY-MM), and the city-wide spans in which counts read low for reasons that are not
+    the corner's (``s``: [from, to, kind] with months as YYYY-MM):
+
+    - ``covid``: ``COVID``.
+    - ``drop`` or ``stop``: a department's lasting fall in reports, or its stop, from when
+      ``city_drops`` places it to the end of the records; none that starts after them.
+    - ``low``: full years under ``LOW_SHARE`` of the usual year, joined when consecutive,
+      outside the COVID months and any drop or stop.
+    - ``ccrs``: the latest months, recorded only in CCRS: TIMS has not caught up with them,
+      and reports are still coming in.
+
+    None with no crash to date.  The page draws these and claims nothing about a trend.
+    """
+    dates = pd.to_datetime(crashes["date"]) if len(crashes) else pd.Series(dtype="datetime64[ns]")
+    if dates.isna().all():
+        return None
+    start, end = pd.Timestamp(f"{first_year}-01-01"), dates.max()
+    a, b = _month(start), _month(end)
+    spans: list[list[str]] = []
+    if COVID[0] <= b and COVID[1] >= a:
+        spans.append([max(COVID[0], a), min(COVID[1], b), "covid"])
+    for row in (drops if drops is not None else pd.DataFrame()).to_dict("records"):
+        to = str(row.get("to_month") or "")
+        if re.fullmatch(r"\d{4}-\d{2}", to):
+            # The year judged ends in ``to``: the stop came by its first month.
+            begins = _month(pd.Timestamp(f"{to}-01") - pd.DateOffset(months=11))
+            kind = "stop" if float(row["after"]) == 0 else "drop"
+        else:
+            begins, kind = f"{int(row['from_year'])}-01", "drop"
+        spans.append([max(begins, a), b, kind])
+    fell = [s[0] for s in spans if s[2] in ("drop", "stop")]
+    year = dates.dt.year
+    # A year is full when it ends before the records do, or the records reach December.
+    full = list(range(first_year, end.year + (end.month == 12)))
+    counts = year.value_counts().reindex(full, fill_value=0)
+    covid = range(int(COVID[0][:4]), int(COVID[1][:4]) + 1)
+    usual_years = [y for y in full if y not in covid and not any(f"{y}-12" >= f for f in fell)]
+    low: list[int] = []
+    if len(usual_years) >= LOW_YEARS:
+        usual = float(counts[usual_years].median())
+        low = [y for y in usual_years if counts[y] < LOW_SHARE * usual]
+    for y in low:
+        if spans and spans[-1][2] == "low" and spans[-1][1] == f"{y - 1}-12":
+            spans[-1][1] = f"{y}-12"
+        else:
+            spans.append([f"{y}-01", f"{y}-12", "low"])
+    if "source" in crashes:
+        tims = dates[crashes["source"].astype("string").eq("tims").fillna(False).to_numpy()]
+        tims = tims.dropna()  # an undated TIMS row says nothing of when TIMS ends (CT-05)
+        if len(tims) and _month(tims.max()) < b:
+            after = _month(tims.max() + pd.offsets.MonthBegin(1))
+            spans.append([after, b, "ccrs"])
+    # A department's fall is placed from the wider reporting table, which can run past the
+    # city's own records: a span that starts after them is not on this axis (CT-03).
+    return {"a": a, "b": b, "s": [s for s in spans if s[0] <= s[1]]}
+
+
 # How far the city line may stray from the outline, in the streets' metres: well under a
 # street's width at the zoom where a line can be told from the street beside it.
 LINE_TOLERANCE_M = 3.0
@@ -756,6 +839,8 @@ def page(
     warnings: list[str] | None = None,
     city_line: list[list[float]] | None = None,
     line_is_city: bool = True,
+    marks: dict[str, Any] | None = None,
+    events: list[list[Any]] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -770,6 +855,8 @@ def page(
     ``shared``), for its pop-up and its row here and for the city's page on the site.
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
+    ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
+    ``events`` the changes at listed corners drawn on it (``events.attach``).
     """
 
     def compact(value: Any) -> str:
@@ -787,6 +874,8 @@ def page(
         "/*CREDIT*/": html.escape(credit),
         "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else REAL_SHORT),
         "/*REPORTING*/": compact(warnings or []),
+        "/*TIMELINE*/": compact(marks),
+        "/*EVENTS*/": compact(events or []),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
@@ -853,6 +942,7 @@ def build(
     warnings: list[str] | None = None,
     line: BaseGeometry | None = None,
     line_is_city: bool = True,
+    drops: pd.DataFrame | None = None,
 ) -> Path:
     """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
 
@@ -869,6 +959,9 @@ def build(
     ``line`` (in the streets' coordinates; ``area`` if not given) is drawn with the streets
     beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
     area with no city limit, which the key then names as such.
+
+    ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
+    and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
     """
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
@@ -876,6 +969,19 @@ def build(
     # the area kept only for its corner inside (``at_edge``), which no summary counts.
     edge = crashes["at_edge"].fillna(False).astype(bool) if "at_edge" in crashes else None
     ends = records_to(crashes if edge is None else crashes[~edge])
+    # The timelines' city-wide marks are the city's alone, as its reporting warnings are.
+    town = crashes if edge is None else crashes[~edge]
+    if "in_city" in town:
+        town = town[town.in_city.fillna(False).astype(bool)]
+    marks = timeline(town, drops, config.first_year)
+    # Changes at corners from local knowledge (#252), each at the listed corner it is at.
+    events: list[list[Any]] = []
+    if config.timeline_events is not None:
+        listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
+        events = local.attach(
+            local.load(config.timeline_events, config.latitude, config.longitude),
+            [(k["lat"], k["lon"]) for k in listed],
+        )
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
@@ -908,6 +1014,8 @@ def build(
         warnings=warnings,
         city_line=rings(line if line is not None else area, streets.crs),
         line_is_city=line_is_city,
+        marks=marks,
+        events=events,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)
