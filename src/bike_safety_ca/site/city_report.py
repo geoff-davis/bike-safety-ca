@@ -976,11 +976,10 @@ def _shared(facts: Facts) -> str:
         what = f"happened {label}"
     else:
         what = f"involved a {label}"
-    return (
-        f"{_opening(n, facts.text(top['crashes']))} of the"
-        f" {facts.text('patterns.total_crashes')}"
-        f" crashes {e(what)}."
-    )
+    count, of = facts.text(top["crashes"]), facts.text("patterns.total_crashes")
+    if _opening(n, count) == count:  # no digits to open a sentence with
+        return f"Of the {of} crashes, {count} {e(what)}."
+    return f"{_opening(n, count)} of the {of} crashes {e(what)}."
 
 
 def _summary(facts: Facts) -> str:

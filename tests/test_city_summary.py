@@ -105,3 +105,6 @@ def test_no_serious_crashes_and_a_majority_pattern() -> None:
     text = summary(facts)
     assert "none of them serious or fatal" in text
     assert "Seven of the 12 crashes happened from 3 to 7 pm." in text
+    facts["numbers"]["pattern.1.crashes"] = n(11)
+    facts["numbers"]["patterns.total_crashes"] = n(20)
+    assert "Of the 20 crashes, 11 happened from 3 to 7 pm." in summary(facts)
