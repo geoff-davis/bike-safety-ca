@@ -16,6 +16,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import yaml
 
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.report import ranking
@@ -1564,6 +1565,71 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     home = (out / "index.html").read_text()
     assert 'New here? <a href="how-to/index.html">How to use this site</a>' in home
     assert home.index("New here?") < home.index("<h2")
+
+
+def test_the_street_data_page_sits_under_the_guide_and_the_credits_link_it(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    (tmp_path / "street-data.md").write_text("# Street data\n\nShare yours.\n")
+    # With no guide to put it under, there is no page and no link to one.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not (out / "how-to").exists()
+    assert "street-data" not in (out / "credits" / "index.html").read_text()
+
+    (tmp_path / "how-to.md").write_text("# Finding your way\n\nStart here.\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "how-to" / "street-data.html").read_text()
+    assert "<title>Street data | " in page and "<p>Share yours.</p>" in page
+    assert '<a href="index.html">Finding your way</a> › <b>Street data</b></nav>' in page
+    # The bar marks the guide as the part of the site it is in, not as the page itself.
+    assert '<a href="../how-to/index.html" aria-current="true">How to use</a>' in page
+    credits = (out / "credits" / "index.html").read_text()
+    assert '<a href="../how-to/street-data.html">How a city can share' in credits
+
+    # Without its file, no page and no link, guide or not: not even the guide's card
+    # for it, which the guide's Markdown carries.
+    (tmp_path / "how-to.md").write_text(
+        "# Finding your way\n\nPick what you came to do:\n\n"
+        "- **[Check a street](#check-a-street):** what has happened there.\n"
+        "- **[Improve the street data](street-data.html):** share a city's data.\n\n"
+        "## Check a street\n\nOpen the map.\n"
+    )
+    (tmp_path / "street-data.md").unlink()
+    loaded = site.load(config, tmp_path)
+    pages = site.build(loaded, out, thumbnails=False)
+    assert not (out / "how-to" / "street-data.html").exists()
+    assert "street-data" not in (out / "credits" / "index.html").read_text()
+    guide = (out / "how-to" / "index.html").read_text()
+    assert "street-data" not in guide and "Check a street</span>" in guide
+    assert site.check(out, pages, loaded) == []
+
+    # A link to a method page the site lacks is left as words; one it has stays a link.
+    (tmp_path / "street-data.md").write_text(
+        "# Street data\n\nSee [the crash map method](../methods/crashes.html) and"
+        " [the hospital method](../methods/hospital.html#counts).\n"
+    )
+    (tmp_path / "methods").mkdir()
+    (tmp_path / "methods" / "crashes.md").write_text("# How the crash map is made\n")
+    loaded = site.load(config, tmp_path)
+    pages = site.build(loaded, out, thumbnails=False)
+    page = (out / "how-to" / "street-data.html").read_text()
+    assert '<a href="../methods/crashes.html">the crash map method</a>' in page
+    assert " the hospital method." in page and "methods/hospital" not in page
+    assert '<a class="task" href="street-data.html">' in (out / "how-to" / "index.html").read_text()
+    assert site.check(out, pages, loaded) == []
+
+
+def test_the_street_data_page_names_the_site_s_contact_and_crash_credits() -> None:
+    """The page asks cities to write in: it must give the address the site's foot gives,
+    credit the crash records as the site does, and be linked from the guide."""
+    folder = Path(__file__).parents[1] / "site"
+    text = (folder / site.STREET_DATA).read_text()
+    contact = yaml.safe_load((folder / "cities.yaml").read_text())["contact"]
+    assert contact and f"mailto:{contact}" in text
+    assert site.CRASH_CREDIT in text
+    assert "](street-data.html)" in (folder / site.GUIDE).read_text()
 
 
 def test_phones_show_each_city_s_years_on_a_line_of_their_own() -> None:
