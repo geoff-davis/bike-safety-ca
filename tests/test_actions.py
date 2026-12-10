@@ -363,6 +363,12 @@ def test_write(tmp_path: Path) -> None:
     target = F.write(city, tmp_path / "reports")
     assert target == tmp_path / "reports" / "town" / "facts.json"
     assert json.loads(target.read_text())["format"] == F.FORMAT
+    # RWB-03: the export reads the local reports beside the street changes, as the site does.
+    changes = tmp_path / "streets" / "changes.yaml"
+    changes.parent.mkdir()
+    (changes.parent / F.LOCAL).write_text("- {city: town, road: ' ', facility: beacons}\n")
+    with pytest.raises(ValueError, match="source"):
+        F.write(city, tmp_path / "reports", changes=changes)
 
 
 def test_plan_check(tmp_path: Path) -> None:
@@ -1118,10 +1124,25 @@ def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.M
         "finds a hard crossing at A and B: people walking across A Road face 10,000 vehicles"
         " a day and 4 lanes, even with marked crosswalks there (OpenStreetMap," in line
     )
+    # Beacons from a local report carry their own source, apart from OpenStreetMap's.
+    local = {"beacon_crossings": "local", "beacon_button": True, "beacon_source": "a resident"}
+    lit = {**both, "existing": {**both["existing"], **local}}
+    line = city_report._place(facts, lit)
+    assert (
+        "even with marked crosswalks there (OpenStreetMap, 15 November 2026) that a local"
+        " report (a resident) says have push-button flashing beacons (not yet in"
+        " OpenStreetMap)" in line
+    )
     # With no other reason, the finding is left for a check on site.
     line = city_report._place(facts, said)
     assert "no marked crosswalk" not in line
     assert "maps marked crosswalks there: check on site." in line
+    # RWB-04: local beacons keep their source there too.
+    line = city_report._place(facts, {**said, "existing": {**said["existing"], **local}})
+    assert (
+        "maps marked crosswalks there that a local report (a resident) says have push-button"
+        " flashing beacons (not yet in OpenStreetMap): check on site." in line
+    )
     # CRF-12: a location prefix alone is no reason.
     w = "crossing A Road: no marked crosswalk on the map (+1)"
     line = city_report._place(facts, F._place(numbers, "p.5", {**place, "tag": "C5", "why": w}, {}))
@@ -1561,3 +1582,72 @@ def test_an_unranked_change_never_takes_a_ranked_one_s_turn(
     monkeypatch.setattr(F, "first_runs", lambda study: {"bike": "kid"})
     out = F.route_findings(F.Numbers(), [{"study": "s", "priority": []}], _cut_with(node), [])
     assert [b["label"] for b in out["barriers"]] == ["spot 2"]
+
+
+def test_flashing_beacons_are_named_from_the_map_or_a_local_report(tmp_path: Path) -> None:
+    """A marked crosswalk's flashing beacons are named from OpenStreetMap's
+    ``flashing_lights`` (push-button only for "button"), on any crossing node or way the
+    corner counts, or from a local report naming the road it crosses, with its source."""
+    from bike_safety_ca.site import city_report
+
+    tags = {"highway": "crossing", "crossing": "uncontrolled"}
+    node: dict[str, Any] = {"id": 1, "lat": 37.0, "lon": -122.0, "tags": tags}
+    node["on"] = ["South San Antonio Road"]
+
+    def at(cut: dict[str, Any]) -> dict[str, Any]:
+        found = facilities.at(cut, 37.0, -122.0)
+        assert found is not None
+        return found
+
+    def lit(value: str) -> dict[str, Any]:
+        return {**node, "tags": {**tags, "flashing_lights": value}}
+
+    found = at(_cut_with(lit("button")))
+    assert (found["beacon_crossings"], found["beacon_button"]) == ("osm", True)
+    assert city_report._crossing(found) == ["marked crosswalks with push-button flashing beacons"]
+    # RWB-06: lights that flash on their own are not called push-button.
+    found = at(_cut_with(lit("automatic")))
+    assert (found["beacon_crossings"], found["beacon_button"]) == ("osm", False)
+    assert city_report._crossing(found) == ["marked crosswalks with flashing beacons"]
+    assert at(_cut_with(lit("no")))["beacon_crossings"] == ""
+    assert at(_cut_with(node))["beacon_crossings"] == ""
+    # RWB-01: a crossing node without highway=crossing, and a crossing way, count too.
+    bare = {**node, "tags": {"crossing": "marked", "flashing_lights": "button"}}
+    assert at(_cut_with(bare))["beacon_crossings"] == "osm"
+    way = {
+        "tags": {"footway": "crossing", "crossing": "marked", "flashing_lights": "button"},
+        "coords": [[-122.0001, 37.0], [-121.9999, 37.0]],
+    }
+    assert at({**_cut_with(), "ways": [way]})["beacon_crossings"] == "osm"
+    # A local report, with its source in the facts and the words (RWB-04).
+    path = tmp_path / "local_facilities.yaml"
+    path.write_text(
+        "- {city: other, road: Elm Street, facility: beacons, source: a resident}\n"
+        "- {city: town, road: San Antonio Road, facility: beacons, source: a resident}\n"
+    )
+    local = F.local_facilities(path, "town")
+    found = at({**_cut_with(node), "local": local})
+    assert (found["beacon_crossings"], found["beacon_source"]) == ("local", "a resident")
+    assert city_report._crossing(found) == [
+        "marked crosswalks with push-button flashing beacons (local report: a resident;"
+        " not yet in OpenStreetMap)"
+    ]
+    # RWB-02: a beacon across the side street is not said of the crossed road's crosswalk.
+    main = {**node, "on": ["Main Road"]}
+    side = {**lit("button"), "id": 2, "lat": 37.00006, "on": ["Side Street"]}
+    why = "crossing Main Road: 10,000 vehicles a day (+2); No crosswalk (+1)"
+    place = {"tag": "C1", "mode": "walk", "lat": 37.0, "lon": -122.0, "why": why}
+    assert at(_cut_with(main, side))["beacon_crossings"] == "osm"
+    check = F._crosswalk_check(place, _cut_with(main, side))
+    assert check["existing"]["beacon_crossings"] == ""
+    assert city_report._crossing(check["existing"]) == ["marked crosswalks"]
+    check = F._crosswalk_check(place, _cut_with({**main, "tags": side["tags"]}, side))
+    assert check["existing"]["beacon_crossings"] == "osm"
+    # RWB-05: a blank road or source is refused, not matched against every name.
+    for bad in ("road: ' ', source: a resident", "road: Elm Street, source: ' '", "road: 1"):
+        path.write_text(f"- {{city: town, {bad}, facility: beacons}}\n")
+        with pytest.raises(ValueError, match="source"):
+            F.local_facilities(path, "town")
+    path.write_text("- {city: town, road: San Antonio Road, facility: beacons}\n")
+    with pytest.raises(ValueError, match="source"):
+        F.local_facilities(path, "town")

@@ -372,11 +372,20 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
     if reasons:
         line += f": {who} {f'across {e(road)}' if road else 'here'} face {e(_and(reasons))}"
     if mapped:
-        found = _and(_crossing(place["existing"]))
+        existing = place["existing"]
+        local = existing.get("beacon_crossings") == "local"
+        # A local report's beacons are not OpenStreetMap's, so they get their own source.
+        found = _and(_crossing({**existing, "beacon_crossings": ""} if local else existing))
+        beacons = (
+            f" that a local report ({e(str(existing['beacon_source']))}) says have"
+            f" {_beacons(existing)} (not yet in OpenStreetMap)"
+            if local
+            else ""
+        )
         line += (
-            f", even with {found} there (OpenStreetMap, {_as_of(facts)})"
+            f", even with {found} there (OpenStreetMap, {_as_of(facts)}){beacons}"
             if reasons
-            else f". OpenStreetMap ({_as_of(facts)}) maps {found} there: check on site"
+            else f". OpenStreetMap ({_as_of(facts)}) maps {found} there{beacons}: check on site"
         )
     elif none:
         line += f"{'; and' if reasons else ':'} no marked crosswalk on the map"
@@ -457,6 +466,19 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _beacons(found: Mapping[str, Any]) -> str:
+    """A crosswalk's flashing beacons: push-button only where that is known."""
+    return "push-button flashing beacons" if found.get("beacon_button") else "flashing beacons"
+
+
+def _beacon_source(found: Mapping[str, Any], gap: str) -> str:
+    """Where beacons from a local report are said to come from, in brackets; nothing for
+    OpenStreetMap's own."""
+    if found.get("beacon_crossings") != "local":
+        return ""
+    return f" (local report: {e(str(found['beacon_source']))}{gap}not yet in OpenStreetMap)"
+
+
 def _mapped(found: Mapping[str, Any]) -> list[str]:
     """What OpenStreetMap shows at a corner, as short phrases."""
     out = []
@@ -464,7 +486,9 @@ def _mapped(found: Mapping[str, Any]) -> list[str]:
         out.append("a traffic signal")
     elif found["all_way_stop"]:
         out.append("an all-way stop")
-    if found["marked_crossings"]:
+    if found["marked_crossings"] and found.get("beacon_crossings"):
+        out.append(f"marked crosswalks with {_beacons(found)}" + _beacon_source(found, "; "))
+    elif found["marked_crossings"]:
         out.append("marked crosswalks")
     elif found["signal_crossings"]:
         out.append("crossings at the signal")

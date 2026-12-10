@@ -404,6 +404,18 @@ def test_hospital_pages_lead_with_figures_and_link_to_their_cities(tmp_path: Pat
     assert site._headline([tmp_path / "missing"]) == ""
 
 
+def test_local_reports_are_read_without_a_street_changes_file(tmp_path: Path) -> None:
+    """RWB-03: the local reports file is found beside site/ whether or not the optional
+    street changes file is there, as the facts export finds it."""
+    config = _outputs(tmp_path)
+    assert site.load(config, tmp_path).local is None
+    local = config.parent.parent / "config" / "streets" / "local_facilities.yaml"
+    local.parent.mkdir(parents=True, exist_ok=True)
+    local.write_text("[]\n")
+    loaded = site.load(config, tmp_path)
+    assert loaded.changes is None and loaded.local == local
+
+
 def test_search_engines_are_kept_out_until_the_site_is_public(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"

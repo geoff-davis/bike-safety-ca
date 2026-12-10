@@ -669,7 +669,12 @@ def _crosswalk_check(p: dict[str, Any], osm: dict[str, Any] | None) -> dict[str,
     if roads and all(a is not None for a in across):
         # What the report says is there follows the crossed road's own check, at its
         # reach, and a signal still answers a missing crosswalk.
-        existing = out["existing"] = {**existing, "marked_crossings": any(across)}
+        # So do its beacons: not those of a crosswalk on the side street.
+        existing = out["existing"] = {
+            **existing,
+            "marked_crossings": any(across),
+            **facilities.beacons_on(osm, p["lat"], p["lon"], roads),
+        }
         out["already"] = bool(existing["signal"] or existing["signal_crossings"] or any(across))
     return out
 
@@ -1168,6 +1173,26 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+LOCAL = "local_facilities.yaml"  # beside config/streets/changes.yaml
+
+
+def local_facilities(path: Path | None, city: str) -> list[dict[str, Any]]:
+    """Local reports of what is there and OpenStreetMap does not yet show
+    (``config/streets/local_facilities.yaml``): each the city, the road (matched within
+    the names of the roads a crosswalk crosses), the facility ("beacons") and its source."""
+    if path is None or not path.exists():
+        return []
+    found = []
+    for item in yaml.safe_load(path.read_text()) or []:
+        if item.get("city") != city:
+            continue
+        named = all(isinstance(item.get(k), str) and item[k].strip() for k in ("road", "source"))
+        if not named or item.get("facility") != "beacons":
+            raise ValueError(f"{path}: {item}: name a road, facility: beacons and a source")
+        found.append(item)
+    return found
+
+
 def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
     """The city's known street redesigns (``config/streets/changes.yaml``); none without
     the file. Months are real calendar months, each later than the one before. An item
@@ -1376,7 +1401,10 @@ def redesigns(
 
 
 def facts(
-    city: build.City, most: int = MOST, changes: Sequence[dict[str, Any]] = ()
+    city: build.City,
+    most: int = MOST,
+    changes: Sequence[dict[str, Any]] = (),
+    local: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """The facts for the city's report, as ``facts.json`` holds them."""
     found, years = candidates(city)
@@ -1386,6 +1414,8 @@ def facts(
         corner.routes = use
     kept, weak, left = choose(found, most)
     osm = facilities.load(city.folder)
+    if osm is not None and local:
+        osm = {**osm, "local": list(local)}
     numbers = Numbers()
     numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
     numbers.add("city.listed", len(kept), unit="corners in the report")
@@ -1535,7 +1565,10 @@ def facts(
 
 
 def write(city: build.City, out: Path, most: int = MOST, changes: Path | None = None) -> Path:
-    found = facts(city, most, street_changes(changes, city.id))
+    """Write the city's facts, with the street changes in ``changes`` and the local
+    reports in the ``local_facilities.yaml`` beside it, as the site build reads them."""
+    local = local_facilities(changes.parent / LOCAL if changes else None, city.id)
+    found = facts(city, most, street_changes(changes, city.id), local)
     target = out / city.id / "facts.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")
