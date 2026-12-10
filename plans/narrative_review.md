@@ -164,3 +164,526 @@ The loop ended at round 3 with changes required. The user chose to commit and
 open a pull request without merging, run both pilot cities and read the real
 output before deciding how strict the checker must be. NAR-02 to NAR-08 stay
 open, as described in the round-3 verdict above.
+
+## Loop narrative-2: checker rework
+
+- Implementer: bsc-implementer-4 (pane wF:p9); reviewer: bsc-reviewer
+- Base commit: `0b5cabf8db2909222fc68afce6a4ab452c1f9156` (PR #265); snapshot `/tmp/bsc-review/narrative-2-r1/`
+- Limits: 3 rounds, 60 minutes; expires (UTC) `2026-12-10T20:21:21Z`
+- The user saw the first live runs: the writer's sentences were correct, the checker
+  refused most of them. The user asked for the checker to stop those false refusals
+  while keeping the real catches, plus the open NAR-02..08 and a page change.
+
+## Handoff, narrative-2 round 1
+
+Changes (`src/bike_safety_ca/actions/narrative.py` unless named):
+
+- False refusals fixed, each with a must-pass test built from a made-up version of the
+  real sentence (`test_sentences_the_real_reports_wrote_correctly_pass`):
+  "walking and cycling trips" is a combined count (`*.trips`); "none" reads as 0;
+  "children's routes" is not a crash count; clock times ("3 to 7 pm") are dropped
+  before the number checks; years in a cited corner's redesign record are allowed;
+  a pattern's `crashes` counts what its label names; a next step may repeat its cited
+  step's own words (plan check) and the cited facts' labels; up to as many next steps
+  as the facts give; route-study street names come from `route_findings`; an initial
+  ("P.") does not end a sentence; the 3-word window after a number stops at a comma.
+- Round-3 findings: NAR-02 a stored draft that fails validation is asked again
+  (`_whole`); NAR-03 "fatal" alone needs a fatal count, and a measure word just
+  before a number binds it ("count was 5"); NAR-04 plural nouns after "one";
+  NAR-05 a street's leading words hold no street type or "and"; NAR-06 a name followed
+  by a capitalised word is a longer name; NAR-07 in a plan sentence every corner named
+  must own a cited plan reference; NAR-08 "made", "hazard*", "danger*", "risky".
+  Must-fail tests: `test_round_3_findings_are_refused`,
+  `test_a_longer_name_or_a_reversed_plan_is_refused`, `test_a_damaged_stored_draft_is_written_again`.
+- A pattern whose corners are plain names no longer crashes `Index.names`.
+- `site/city_report.py`: when a corner has a kept written sentence, the template's
+  lead line under it is left out (the figure chips stay), so figures are not given twice.
+- `config/plans/plan_sources.yaml`: plan URLs and pages for both pilot cities.
+- Checks: `make check` 1545 passed.
+
+## Verdict, narrative-2, round 1
+
+Changes required for narrative-2, round 1.
+
+- **NAR-02 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:649–669`. The schema-invalid draft now triggers regeneration. A JSON object containing only the current input hash still returns `skipped=True` while `load` can only use the template. Require an explicit stored draft or an explicit null draft for a cached no-answer response.
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:372–410,429–446`. With 5 total, 5 injury and 0 serious or fatal crashes at Elm Road / Oak Street, “The number of recorded crashes that caused a serious injury at Elm Road / Oak Street was 5, alongside 0 serious or fatal crashes” passes with those figures cited. The asserted count is outside the local word window and the true 0 satisfies the sentence-wide check. Separately, the checker accepts “3 crashes happened from 11 pm to 12 am, at 2 corners” when the cited pattern is 3 to 7 pm. Bind counts to what they measure and validate time ranges against the cited pattern before excluding them from count checks.
+- **NAR-04 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:200–205`. “Only one was injured at Elm Road / Oak Street” passes with only the corner ID cited. The plural-noun addition catches “one of the cyclists,” but leaves numeric “one” without an explicit noun unchecked.
+- **NAR-05 (confirmed, regression in route citations)** — `src/bike_safety_ca/actions/narrative.py:259,274–296`. With route-study results of 190 trips at Maple Road and 75 at Alder Street, “Alder Street has 190 potential trips” passes citing only Maple Road's count. Every route citation inherits all the street names from the study results. Resolve the name against the specific cited place or barrier.
+- **NAR-06 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:354–369,524–532`. With Pine Avenue / Ash Lane as the children's-route corner and a separate Ash Lane Extension entry, “pine avenue / ash lane extension had 7 bike crashes” still leads the summary with the Extension's count and an unused citation to Ash Lane. The uppercase suffix test blocks “Extension” only. Match the cited place consistently across casing.
+- **NAR-07 (confirmed, regression in next steps)** — `src/bike_safety_ca/actions/narrative.py:460–475,484–496`. “The city's adopted active transportation plan covered Elm Road / Oak Street” passes as a next step when it cites the generic plan-check step and the corner, with no plan reference for the corner. The exception for asking about coverage also admits a claim that coverage exists. Keep the process wording and require evidence for any assertion of coverage.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:182–187,449–456`. “The redesign was a success at Elm Road / Oak Street” passes with only the corner cited. It makes the same unsupported judgment as “the redesign worked,” which the checker rejects.
+- **NAR-09 (confirmed regression)** — `src/bike_safety_ca/site/city_report.py:227–234,604–609`. With the accepted sentence “Elm Road / Oak Street had 5 bike crashes,” the corner render drops both the modeled typical count (about 0.5) and the separate finding that 4 crashes involved a car or truck left turn. Neither appears in the figure chips or the accepted sentence. Suppress repeated figures while retaining the baseline and any conflict finding the new sentence omits.
+
+NAR-01 remains closed. All 263 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The failing cases above used synthetic facts. No live model call was made, and the new plan PDFs were outside this snapshot review.
+
+## Handoff, narrative-2, round 2
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-2-r2`. Loop limits unchanged (3 rounds, 60 minutes from the
+round-1 request).
+
+Answers to round 1:
+
+- NAR-02: `_whole` needs a `draft` key; a record with only the hash is asked again.
+  An explicit null draft (kept with its stop reason) is still a cached no-answer.
+- NAR-03: a number with no counted noun after it is bound by the words before it, back
+  to the last number, comma or "and", with no word cap. Clock times are checked against
+  the cited facts (a pattern's label now counts as its text) before they are dropped.
+- NAR-04: a bare "one" is a count in words, except "no one", "one-way", "one another"
+  and "one of".
+- NAR-05: each route place or barrier keeps its own names (`routes.place.N`,
+  `routes.barrier.N`); a route count no longer lends every route street.
+- NAR-06: a place name, or its last street, followed by the rest of a longer known
+  place or street name is not a mention, in any letter case.
+- NAR-07: a sentence naming the plan and a listed corner or place to watch needs that
+  place's own plan reference, whether or not it is a next step.
+- NAR-08: success\w*, better and worse join the words that say what a change did.
+  "made up" (a share) is no longer read as "made".
+- NAR-09: under a written corner sentence the page keeps the typical count and the
+  shared conflict unless the sentence gives their numbers (and the conflict's words).
+
+Also: "would make routes easier" is allowed only when a cited fact is a route change's
+`.helped` count (the facts' own wording for it). Replaying the stored live drafts with
+this checker keeps the same parts as before plus Mountain View's routes paragraph; the
+rest still left out are genuine catches.
+
+Checks: `make check` passed (1553 tests). New tests in `tests/test_narrative.py`:
+`test_narrative_2_round_1_findings_are_refused`, `test_a_route_street_is_its_own_places`,
+`test_a_longer_street_name_in_lower_case_is_not_the_corner`,
+`test_a_written_corner_line_keeps_the_typical_count_and_the_conflict`, and NAR-02 in
+`test_a_damaged_stored_draft_is_written_again`.
+
+## Verdict, narrative-2, round 2
+
+Changes required for narrative-2, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:477–485`. Given the cited pattern “3 to 7 pm” with 3 crashes at 2 corners, the checker accepts “3 crashes happened from 3 to 7 am, at 2 corners.” It also accepts “from 2 to 7 pm” by borrowing 2 from the corner count. Match the interval and its meridiem against the cited clock fact before removing it from the sentence.
+- **NAR-04 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:200–208`. The bare “only one” now fails. “One of those was injured at Elm Road / Oak Street” passes with only the corner cited. The exception for “one of” still admits an unsupported numeric count when a pronoun stands in for the group.
+- **NAR-05 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:297–334,496–506`. With 190 trips at Maple Road and 75 at Alder Street, “Alder Street has 190 potential trips and Maple Road has 75” passes when both counts are cited. Each route fact now supplies its own street, but the sentence-wide name and number sets still allow the two values to be swapped. Bind each count to its named route place.
+- **NAR-06 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:379–420,589–597`. With Pine Avenue / Ash Lane as the children's-route corner, “Pine Avenue at North Ash Lane had 7 bike crashes” leads the summary using the North Ash Lane count and an unused citation to Ash Lane. The fallback treats “Ash Lane” inside “North Ash Lane” as a separate street mention. Check the full street on either side of “at” as well as slash-separated names.
+- **NAR-07 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:521–539`. “Check the city's adopted active transportation plan and ask how Elm Road / Oak Street is covered” is refused when it cites the plan-check step and the corner, even though the step is asking about coverage. Separately, with a valid reference to the Testville Active Transportation Plan, the checker accepts “Elm Road / Oak Street is in the Testville Housing Plan” and the renderer would attach the transportation plan. Apply the reference check to assertions of coverage and verify the plan named in each assertion.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:182–187,512–517`. “The redesign fixed the safety problem at Elm Road / Oak Street” passes with only the corner cited. The sentence still claims an outcome for the redesign with no supporting fact.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:212–215,240–256,631`. For 5 bike crashes, 3 injury crashes and a modeled baseline of about 3, the accepted sentence “Elm Road / Oak Street had 5 bike crashes, with 3 injury crashes” removes the baseline from the rendered corner. The numerical match treats the injury count as the baseline. Use the figure's fact and meaning to decide whether the narrative already gives it.
+
+NAR-01 and NAR-02 are closed. I verified that a hash-only cache regenerates and that the saved refusal is reused. All 271 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The cases above used synthetic facts and a local render. No live model call was made.
+
+## Handoff, narrative-2, round 3
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-2-r3`. Last round of the loop.
+
+Answers to round 2:
+
+- NAR-03: a time must be one of the cited facts' own times, written one way
+  ("3–7 PM" as "3 to 7 pm"), interval and meridiem included; numbers alone no longer do.
+- NAR-04: "one of" is a count in words too; only "no one", "one-way", "one another" pass.
+- NAR-05: a route count must belong to every street named between it and the number
+  before it (`_route_places_ok`), so two cited counts cannot be swapped.
+- NAR-06: a name (or its first street) preceded by the start of a longer known name
+  ("North Ash Lane") is not a mention, as a name followed by the rest of one is not.
+- NAR-07: a next step that asks ("ask how", "check whether") about coverage no longer
+  needs the place's plan reference; an assertion still does. A capitalised "... Plan"
+  in a sentence citing a plan reference must be that reference's own plan name.
+- NAR-08: `fix\w*`, `solv\w*`, `resolv\w*` and `eliminat\w*` join the effect words.
+- NAR-09: a figure counts as given by the written sentence only when its number is in a
+  clause that also says what it is ("typical"/"expect", or the conflict's own words).
+
+Replaying the stored live drafts keeps the same parts as round 2. Checks: `make check`
+passed (1560 tests). New tests: `test_narrative_2_round_2_findings_are_refused`,
+`test_route_counts_cannot_be_swapped`,
+`test_a_street_inside_a_longer_street_name_is_not_the_corner`,
+`test_a_plan_check_step_may_ask_but_a_plan_must_be_the_one_referenced`, and a NAR-09
+case in `test_a_written_corner_line_keeps_the_typical_count_and_the_conflict`.
+
+## Verdict, narrative-2, round 3
+
+Changes required for narrative-2, round 3.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:487–491,519–524`. With 3 crashes at 2 corners during the cited “3 to 7 pm” interval, “3 crashes happened at 7 pm, at 2 corners” passes. Matching a clock substring allows a claim about the endpoint even though the facts give only the interval. Compare whole normalized clock expressions.
+- **NAR-04 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:200–208`. “One-half of the crashes at Elm Road / Oak Street involved a child cyclist” passes with just the corner ID. The exception intended for “one-way” also skips “one-half,” admitting a share with no cited count or percentage.
+- **NAR-05 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:494–511`. With 190 potential trips at Maple Road and 75 at Alder Street, “An estimated 190 potential trips use Alder Street, and 75 use Maple Road” still passes citing both. The street before the second count belongs to the first clause. The same check rejects “Maple Road has 190 potential trips and Alder Street has 190” when both cited places actually have 190. Match each count and place within its own clause, in either order, and allow matching values at different places.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:560–589`. “The city's adopted active transportation plan covered Elm Road / Oak Street, and ask how each corner is covered” passes with only the generic plan-check step and the corner cited. The phrase “ask how” bypasses the reference check for the earlier assertion. Apply the process exception only to the clause that asks the question.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:182–187,547–556`. “The redesign stopped crashes at Elm Road / Oak Street” passes with only the corner ID. It asserts an effect of the redesign unsupported by the cited facts.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:212–222,247–256`. Given 5 bike crashes, 3 injury crashes and a modeled baseline of about 3, the accepted sentence “Elm Road / Oak Street had 5 bike crashes, of which 3 were injury crashes at a corner expected to see fewer” hides the modeled baseline. The clause contains “expected” and 3, but 3 describes injuries. Retain the baseline unless the written sentence gives its value as the expected count.
+- **NAR-10 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:528,572–575`. A current, schema-valid stored draft says “Elm Road / Oak Street is in the Testville Plan” and cites `corner.1.plan`, which is absent from the facts. The checker records an unknown fact and later indexes it while checking the plan title. I reproduced a `KeyError` from `load()`, which stops the report. Reject that sentence and keep the template fallback.
+
+NAR-01, NAR-02 and NAR-06 are closed. All 278 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings above were reproduced with synthetic facts and local rendering. No live model call was made. This is the final round of the loop.
+
+## Loop narrative-3: checker rework, continued
+
+Started on the owner's word after loop narrative-2 ended with round 3 requiring changes.
+Limits: 3 rounds, 60 minutes from the round-1 request (2026-12-10T19:45:26Z).
+
+## Handoff, narrative-3, round 1
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-3-r1`. Base: PR #265 head 0b5cabf plus the staged change.
+
+What the change is meant to do: the same as loop narrative-2 (accept only sentences
+the facts support; refused sentences fall back to the template; the page does not
+repeat figures a kept sentence gives). Answers to narrative-2 round 3:
+
+- NAR-03: a time in a sentence must equal a whole time expression in the cited facts
+  (normalised: "3–7 PM" is "3 to 7 pm"); an endpoint ("7 pm") alone no longer matches.
+- NAR-04: "one-" followed by anything but "way" is a count in words ("one-half"); "half",
+  "halves" and "majority" are too, except "half" standing for a cited share of 50% of at
+  least 5 crashes (the existing share rule).
+- NAR-05: route counts are bound clause by clause (split at ";", ",", "and"): each clause
+  with a cited route count must name only that count's own places' streets, together with
+  the streets of the clauses before it that give no number. Places sharing a value pass.
+- NAR-07: in a next step only the asking clause ("ask how …", "check whether …", to the
+  next comma or semicolon) is let off; a corner named elsewhere beside the plan needs its
+  own plan reference.
+- NAR-08: structural rule added: any verb (a word ending in -ed, or stop/end/curb/stem/ease/
+  cut/fix/tackle/address/solve/keep/bring) directly acting on crashes, collisions, injuries,
+  safety, problems, risks or conflicts (one optional article and modifier between) says
+  what a change did. Describing words (recorded, reported, involved, expected, …) are
+  excluded. "stopp…" also added to the word list.
+- NAR-09: the typical count is taken as given only when its number stands within 4 words
+  of "typical" or "expected" (before or after), not anywhere in the same clause.
+- NAR-10: an unknown plan reference is an unknown fact and no longer raises KeyError.
+
+Replaying the stored live drafts keeps the same parts as before. Checks: `make check`
+passed (1568 tests). New tests: `test_narrative_2_round_3_findings_are_refused`,
+`test_route_counts_are_bound_clause_by_clause`,
+`test_a_plan_reference_missing_from_the_facts_is_refused_not_a_crash`,
+`test_the_report_keeps_the_typical_count_unless_given_as_such`.
+
+## Verdict, narrative-3, round 1
+
+Changes required for narrative-3, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:499–503,535–555`. With 5 crashes from 9 am to 12 pm and 3 from 3 to 7 pm, “3 crashes happened from 9 am to 12 pm, and 5 from 3 to 7 pm” passes citing both counts. Each time is checked separately from its count. The checker also refuses “3 crashes happened from 3 pm to 7 pm, at 2 corners” when those exact facts are cited using the time label “3 to 7 pm.”
+- **NAR-04 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:487–496,556–560`. “Half of the crashes involved a child cyclist” passes citing only a 50% share for broadside crashes. The exception binds “half” to any qualifying 50% share in the citations, so it can publish a share for the wrong pattern.
+- **NAR-05 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:506–528`. When Maple Road has 190 potential trips and Alder Street has 75, “Alder Street has 190 potential trips versus 75 on Maple Road” still passes citing both counts. Both place names can use the union of both counts in that clause. “An estimated 190 potential trips use this route, which runs along Alder Street” also passes because the last clause has no number and its street goes unchecked.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:580–608`. “Ask how each corner is covered and check the city's adopted active transportation plan that covered Elm Road / Oak Street” passes citing only the generic step and the corner. The exception strips the second coordinated clause along with the question, even though that clause asserts coverage.
+- **NAR-08 (confirmed regression and remaining gap)** — `src/bike_safety_ca/actions/narrative.py:173–198,571–576`. “Elm Road / Oak Street had 5 documented bike crashes” is rejected as a claim about what a change did, despite citing the correct count. “The redesign brought crashes to an end at Elm Road / Oak Street” still passes citing only the corner. The rule needs to distinguish how a count was documented from a claim about an effect.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–237,262–269`. With 6 actual crashes and about 3 expected, the report accepts “Elm Road / Oak Street had 3 more crashes than expected” and hides the modeled baseline. The 3 in the narrative is the difference. Keep the baseline unless the written sentence states its value as the baseline.
+
+NAR-10 is closed. The prior crash case now rejects the cached sentence through `load()` and falls back to the template. NAR-01, NAR-02 and NAR-06 remain closed. All 286 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings above were reproduced with synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-3, round 2
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-3-r2`.
+
+Change of approach (structural): every sentence outside the next steps may use only
+the cited facts' own words and names (labels, units, schools on a corner's routes
+included), the small `COMMON` list and a fixed plain-word list `GENERAL`. Next steps keep
+their existing rule (the cited step's words). A claim the facts cannot support has no
+words to be written in; the verb-class `EFFECT` regex from round 1 is removed (it refused
+"documented bike crashes").
+
+Answers to round 1:
+
+- NAR-03: in each clause (split at ";", ",", "and") with a time, every other number must
+  be a cited fact of a pattern whose label holds that same time (`_times_ok`). "3 pm to
+  7 pm" is read as "3 to 7 pm".
+- NAR-04: "half"/"halves"/"majority" are always counts in words; the 50% exception is
+  gone (the existing test now writes "50%"; "Half …" is refused, which is the point).
+- NAR-05: each street in a sentence giving route counts is bound to the nearest route
+  count (by character distance), in either order; a trailing street binds to the count
+  before it. Places sharing a value pass.
+- NAR-07: only "ask how / check whether … is|are covered" is let off, up to "covered".
+- NAR-08: covered by the vocabulary rule ("brought", "stopped", "curbed" are not words
+  the facts give); "documented" is a plain word.
+- NAR-09: the typical count is given only when its number stands within 4 words of
+  "typical"/"expected" with no comparative word between (more, fewer, less, than, times,
+  over, under, above, below).
+
+Replaying the stored live drafts: Los Altos keeps 5 of 5 corners, 5 of 5 watch lines,
+patterns and next steps; Mountain View 7 of 7 corners, 2 of 2 watch lines and routes;
+the vocabulary rule refuses no sentence that was kept before. `make check` passed
+(1576 tests). New tests: `test_narrative_3_round_1_findings_are_refused`,
+`test_narrative_3_round_1_correct_sentences_pass`, and a NAR-09 difference case.
+
+## Verdict, narrative-3, round 2
+
+Changes required for narrative-3, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:520–543`. Given 3 crashes at 2 corners from 3 to 7 pm, “2 crashes happened from 3 to 7 pm” passes if both counts are cited. The time now binds to the right pattern, but every numeric fact on that pattern can stand in for the crash count. Verify the measure as well as the time.
+- **NAR-05 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:546–570`. With both exact counts cited, the checker rejects “Maple Road has 190 potential trips and Alder Street has an estimated 75 potential trips.” Inserting “an estimated” makes Alder Street closer in characters to Maple Road's 190. Bind the value to the statement it belongs to rather than the nearest street by distance.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:629–653`. “Check if the city's adopted active transportation plan covered Elm Road / Oak Street” is refused with the generic plan-check step and corner cited. The process exception recognizes the passive form only. Separately, “Elm Road / Oak Street is in the active transportation plan” passes with a reference to the Testville Complete Streets Master Plan when the claimed title is lowercase. Verify the asserted plan independently of casing.
+- **NAR-08 (confirmed regression and remaining gap)** — `src/bike_safety_ca/actions/narrative.py:254–274,675–680`. With the correct corner and count cited, “Police reported 5 bike crashes at Elm Road / Oak Street” is rejected for “reported.” “The redesign was the end of bike crashes at Elm Road / Oak Street” passes with just the corner cited. The vocabulary rule still refuses factual wording and permits an unsupported effect built from common words.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–240,265–272`. With 6 actual crashes and about 3 expected, the accepted sentence “Elm Road / Oak Street was expected to have 3 fewer bike crashes than were recorded” still hides the baseline in the rendered corner. The comparative word follows the number, outside the checked span. This sentence gives the difference and leaves the baseline implicit.
+
+NAR-04 is closed. The previously accepted “half” claim is rejected. NAR-01, NAR-02, NAR-06 and NAR-10 remain closed. All 294 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the remaining findings with synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-3, round 3
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-3-r3`. Last round of this loop.
+
+Answers to round 2:
+
+- NAR-03: in a clause with a time, a number followed by "corner(s)" must be a cited
+  `.corners` fact of the pattern at that time, one followed by "crash…" a `.crashes` fact;
+  the base of a share ("17 of the 39 crashes") is exempt from the time binding (it is
+  still checked against the cited facts as every number is).
+- NAR-05: streets bind to the count of their own statement (split at ";", ",", "and",
+  "versus", "vs", "while", "whereas"); streets in a statement with no count go with the
+  next statement's count, or the last count at the end; within a statement, the nearest
+  count. Character distance across statements no longer decides.
+- NAR-07: the asking clause ("ask/check how|whether|if …") is let off up to a comma,
+  "and" or a relative "that/which/who", active or passive; the plan check then looks
+  for plan words only in what is left. When a plan reference is cited, the words naming
+  a plan directly before "plan" (back to "the", "city's", "adopted", "in", …) must all be
+  words of the referenced plan's name, in any letter case.
+- NAR-08: "reported" is a plain word; the conflict words (turn, end, head, …) are no
+  longer in `GENERAL` and come only from the facts' own conflict and pattern labels, so
+  "the end of bike crashes" has no word "end".
+- NAR-09: the typical count is given only when its number stands by "typical/expected"
+  and its clause holds no comparison word at all (more, fewer, less, than, times, …).
+
+Replay of the stored live drafts: unchanged (Los Altos 5/5 corners, 5/5 watch,
+patterns, next steps; Mountain View 7/7 corners, 2/2 watch, routes). `make check` passed
+(1583 tests). New tests: `test_narrative_3_round_2_findings_are_refused`,
+`test_narrative_3_round_2_correct_sentences_pass`,
+`test_a_plan_named_in_lower_case_must_be_the_referenced_one`, and a NAR-09 case.
+
+## Verdict, narrative-3, round 3
+
+Changes required for narrative-3, round 3.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:529–565`. Given 3 crashes at 2 corners from 3 to 7 pm, “2 bike crashes happened at 2 corners from 3 to 7 pm” still passes with both counts cited. The second 2 overwrites the measure associated with the first 2. Check each occurrence against its own measure.
+- **NAR-05 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:584–610`. Given 190 potential trips for the crossing at Maple Road and Cedar Avenue and 75 for Alder Street, “190 potential trips use the crossing at Maple Road and Cedar Avenue, with 75 on Alder Street” is refused. Splitting the crossing name at “and” binds Cedar Avenue to 75. Preserve the complete crossing name when splitting the route statements.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:670–704`. “Check if the city's adopted active transportation plan covered each corner and it covered Elm Road / Oak Street” passes with only the generic step and the corner cited. The remaining assertion uses “it,” so the check misses the reference to the plan. Separately, “Elm Road / Oak Street is not in the city's complete streets master plan” passes with a positive reference showing the corner is in that plan.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:337–349,727–731`. “The redesign was the end of bike crashes at Elm Road / Oak Street” passes with only the corner cited when that corner has a shared rear-end conflict. The conflict label supplies “end” to the vocabulary rule and allows the unsupported effect claim.
+- **NAR-09 (confirmed regression)** — `src/bike_safety_ca/site/city_report.py:225–246,271–278`. For 6 recorded and about 3 expected crashes, the accepted sentence “At Elm Road / Oak Street the 6 recorded crashes were more than the expected 3” explicitly states the baseline. The renderer repeats “would typically see about 3” because the deduplication rule rejects any comparison in the clause. Preserve the distinction between a baseline named in a comparison and a number that gives only the difference.
+
+NAR-01, NAR-02, NAR-04, NAR-06 and NAR-10 remain closed. All 301 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings above were reproduced with synthetic facts and local rendering. No live model call was made. This is the final round of the loop.
+
+## Loop narrative-4: checker rework, continued
+
+Started on the owner's standing word ("keep looping until it accepts") after loop
+narrative-3 ended with round 3 requiring changes (5 findings; loop narrative-2 ended
+with 7). Limits: 3 rounds, 60 minutes from 2026-12-10T20:02:15Z.
+
+## Handoff, narrative-4, round 1
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-4-r1`. Purpose unchanged (see loop narrative-2).
+
+Answers to narrative-3 round 3:
+
+- NAR-03: each number in a timed clause is checked with its own measure (a list per
+  occurrence, not a map by value).
+- NAR-05: "X Road and Y Avenue" (a street type, "and", then a capitalised street name) is
+  kept as one crossing before the statements are split.
+- NAR-07: what is left after the asking clause counts "cover…" as a plan word too ("and it
+  covered Elm Road" needs the corner's reference). A sentence naming a plan with a
+  negation (not, no, never, isn't, without, outside, missing, …) is refused: the facts
+  hold only positive references.
+- NAR-08: a pattern label or a shared conflict lends its words only as the whole phrase
+  (the phrase is removed from the sentence before the vocabulary check, and its words are
+  not otherwise allowed), so "end" alone is not given by "car or truck rear end".
+- NAR-09: a baseline named as such ("the expected 3", "about 3 typical") counts as given
+  even beside a comparison, unless a comparative word follows it ("expected 3 fewer");
+  otherwise the round-3 rule (no comparison in the clause) holds. The number's end
+  test now allows a full stop after it.
+
+Replay of the stored live drafts: unchanged. `make check` passed (1584 tests). New test:
+`test_narrative_3_round_3_findings`, and a NAR-09 case.
+
+## Verdict, narrative-4, round 1
+
+Changes required for narrative-4, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:534–567`. Given 3 of 8 crashes at 2 corners from 3 to 7 pm, “2 of the 8 crashes happened from 3 to 7 pm” still passes citing those three counts. The first number receives no measure because it precedes “of the,” so the checker borrows the corner count. “3 of the 2 crashes happened from 3 to 7 pm” also passes. Bind both parts of a crash share to crash counts.
+- **NAR-05 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:594–616`. With 190 trips for the crossing at Maple Road and 7th Avenue and 75 for Alder Street, “190 potential trips use the crossing at Maple Road and 7th Avenue, with 75 on Alder Street” is refused. The crossing-name rule requires the second street to begin with an ASCII capital, so 7th Avenue is still assigned to the next count. The same failure occurs with Élan Avenue.
+- **NAR-07 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:704–709`. “Elm Road / Oak Street is in the city's complete streets master plan, with no serious or fatal crashes” is rejected with the correct plan and zero severe crashes cited. The word “no” describes crashes, but the check treats it as negating the positive plan reference. Check the polarity of the coverage claim itself.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:262–278,739–761`. “The redesign changed the crash pattern at Elm Road / Oak Street” passes with only the corner cited. It uses the allowed vocabulary to assert an effect with no supporting change or comparison fact.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–254,279–286`. With 6 recorded and about 3 expected crashes, the renderer accepts “At Elm Road / Oak Street the 6 recorded crashes were more than the 3 bike crashes that would be typical” and repeats the modeled baseline. The baseline is explicit, but the tight expression requires the number to sit directly beside “typical,” and the fallback suppresses deduplication anywhere in a comparative clause.
+
+NAR-01, NAR-02, NAR-04, NAR-06 and NAR-10 remain closed. All 302 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The cases above were reproduced with synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-4, round 2
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-4-r2`.
+
+Answers to round 1:
+
+- NAR-03: in "N of the M" within a timed clause, N must be the pattern's `.crashes`
+  count, and M is exempt only when it is a cited crash count (a key ending "crashes") no
+  smaller than N.
+- NAR-05: the crossing rule accepts a second street starting with an ordinal ("7th") or
+  any non-lowercase letter (accents included).
+- NAR-07: the negation check looks only at a clause (split at ";" or ",") that holds a
+  plan word.
+- NAR-08: "change", "changes", "changed" leave `GENERAL` (a cited redesign's own text can
+  still supply them).
+- NAR-09: rewritten: the typical count is given when its number is joined to
+  "typical"/"expected" with no comparative word between them (up to 5 words before or 4
+  after), and, in the "expected … N" order, no comparative right after N. A comparison
+  elsewhere in the clause no longer matters.
+
+Replay unchanged. `make check` passed (1585 tests). New test:
+`test_narrative_4_round_1_findings`, and a NAR-09 case.
+
+## Verdict, narrative-4, round 2
+
+Changes required for narrative-4, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:535–576`. With 3 of 8 crashes at 2 corners from 3 to 7 pm, “3 of the 8 crashes happened at 8 corners from 3 to 7 pm” passes citing those three counts. The denominator exemption skips both occurrences of 8, including the one explicitly counting corners. Exempt only the occurrence that is the denominator.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:714–723`. “Elm Road / Oak Street is in the city's complete streets master plan and had no serious or fatal crashes” is refused with a valid plan reference and zero severe crashes cited. The negation still applies to the coverage claim when the separate crash predicate follows “and” without a comma.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:262–278,754–775`. “After the redesign, Elm Road / Oak Street had fewer bike crashes” passes citing only the corner. No before/after counts or periods are cited, and the vocabulary filter permits the unsupported comparison.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–241,266–273`. With 6 recorded crashes, 3 injury crashes and about 3 expected, “Elm Road / Oak Street had 3 injury crashes at this typical corner” is accepted and hides the baseline. “Typical” describes the corner, so the number still describes injuries. Conversely, “Elm Road / Oak Street had 6 bike crashes, where about 3.0 would be typical” is accepted and the renderer repeats “about 3.” Check whether the number describes the expected count and compare equivalent numeric forms.
+
+NAR-05 is closed. I retested both 7th Avenue and Élan Avenue with their cited crossing count. NAR-01, NAR-02, NAR-04, NAR-06 and NAR-10 remain closed. All 303 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings used synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-4, round 3
+
+Implementer: bsc-implementer-4 (pane wF:p9). Reviewer: bsc-reviewer. Snapshot:
+`/tmp/bsc-review/narrative-4-r3`. Last round of this loop.
+
+Answers to round 2:
+
+- NAR-03: the share exemption is by position: only the occurrence that is the "of the M"
+  denominator is exempt; any other occurrence of the same value keeps its own measure.
+- NAR-07: the negation check splits clauses at "and" too.
+- NAR-08: outside next steps, a sentence with "fewer", "more" or "less" needs at least two
+  numbers (each still checked against the cited facts) or a cited typical count.
+- NAR-09: rewritten by occurrence: a number equal in value to the typical count ("3.0"
+  for "about 3") counts as given when joined to "typical"/"expected" with neither a
+  comparative nor another measure word (injury, serious, fatal, severe, child, walking,
+  corner, people, trips) between them, and, in the "expected … N" order, no comparative
+  right after it.
+
+Replay unchanged. `make check` passed. New test: `test_narrative_4_round_2_findings`,
+and two NAR-09 cases.
+
+## Verdict, narrative-4, round 3
+
+Changes required for narrative-4, round 3.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:534–547,573–578`. Given 3 crashes at 2 corners from 3 to 7 pm, “2 recorded bike crashes happened from 3 to 7 pm” passes when both counts are cited. The check allows only one word between the number and “crashes,” so “recorded bike” leaves the measure unspecified and allows 2 to come from the corner count.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:724–733`. With a valid plan reference and zero severe crashes cited, “Elm Road / Oak Street is in the city's complete streets master plan while no serious or fatal crashes were recorded there” is refused. The zero applies to crashes in a separate clause, and the conjunction “while” leaves the negation inside the plan check.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:663–669`. “After the redesign in 2024, Elm Road / Oak Street had 5 fewer bike crashes” passes citing the corner and its 5 total recorded crashes. The year and the overall total satisfy the two-number check without supplying comparable before/after counts or a difference.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–248,273–280`. With 6 recorded crashes and a modeled baseline of about 3, the accepted sentence “Elm Road / Oak Street had 6 bike crashes, where the typical total for a similar corner was 3” still causes the renderer to repeat “would typically see about 3.” “Corner” identifies the comparison group here, but the matcher treats the word as a different measure and misses the explicit baseline.
+
+NAR-01, NAR-02, NAR-04, NAR-05, NAR-06 and NAR-10 remain closed. All 304 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings used synthetic facts and local rendering. No live model call was made. This is the final round of the loop.
+
+## Loop narrative-5
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: 0b5cabf (PR #265 head).
+
+## Handoff, narrative-5, round 1
+
+Answers to the narrative-4 round 3 findings:
+
+- NAR-03: a count may have up to two words before "corners" or "crash"
+  ("2 recorded bike crashes"), so it is checked against the crashes measure.
+- NAR-07: a plan clause ends at ";", ",", "and", "while", "whereas" or "but",
+  so a negation in another clause no longer refuses it.
+- NAR-08: outside next steps, "fewer", "more" and "less" must be followed in
+  their clause by "than" and a number, "typical" or "expected". Otherwise the
+  sentence is refused as a comparison without the counts it compares.
+- NAR-09: "typical"/"expected" may be up to six words before the number
+  ("the typical total for a similar corner was 3"). "corners" is no longer a
+  measure word that blocks the match.
+
+Tests: `test_narrative_4_round_3_findings` and a new case in
+`test_the_report_keeps_the_typical_count_unless_given_as_such`. The stored
+drafts replay with the same kept fields as before. `make check` passed: 1587
+tests.
+
+## Verdict, narrative-5, round 1
+
+Changes required for narrative-5, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:525–533,573–578`. Given 3 crashes at 2 corners from 3 to 7 pm, “From 3 to 7 pm, there were 2 recorded crashes” passes citing both counts. Splitting at the comma puts the time and its count into separate pieces. Neither piece reaches the time-specific count check, and the sentence-wide check accepts 2 from the corner count.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:710–725,764–787`. The earlier “while no serious or fatal crashes” sentence passes. With a valid reference to the Testville Complete Streets Master Plan, “Elm Road / Oak Street is in Testville's Complete Streets Master Plan” is refused. Both the plan-title and vocabulary checks reject the possessive form of the same city name.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:661–672`. Given 6 recorded crashes and 3 expected, “Elm Road / Oak Street had 6 bike crashes, fewer than the expected 3” passes with both facts cited. The comparison check recognizes the phrasing but never checks whether the values support its direction.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:225–248,273–280`. An entry with a modeled value of 0.04 and display text “under 0.1” accepts “Elm Road / Oak Street had 6 bike crashes, where the typical total was under 0.1.” The rendered corner still repeats “would typically see under 0.1.” The matcher treats “under” as a comparison even when it is part of the baseline's own display text. With a stored value of 3.04 displayed as “about 3.0,” a sentence giving the cited 3.04 as its typical total also duplicates the baseline.
+
+NAR-01, NAR-02, NAR-04, NAR-05, NAR-06 and NAR-10 remain closed. All 305 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings used synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-5, round 2
+
+Answers to round 1:
+
+- NAR-03: a clause with no time of its own takes the sentence's times, so
+  "From 3 to 7 pm, there were 2 recorded crashes" checks 2 against that
+  pattern's crash count.
+- NAR-07: possessives are normalised before every check ("Testville's" is
+  "Testville"), so the plan title and the vocabulary see the name itself.
+- NAR-08: new `_direction_ok`. The count compared is the last number before
+  "fewer", "less" or "more". It is compared with the number after "than", or
+  with each cited typical/expected count. The direction must hold, or the
+  sentence is refused ("a comparison its numbers do not support").
+- NAR-09: `_typical_given` first replaces the baseline's own display text
+  ("under 0.1", bounded so "about 3" does not match inside "about 3.0") with a
+  placeholder. It also accepts the stored value (3.04) as well as the displayed
+  number.
+
+Tests: `test_narrative_5_round_1_findings` and
+`test_the_typical_count_is_given_by_its_display_text_or_stored_value`. The
+replay is unchanged. `make check` passed: 1589 tests.
+
+## Verdict, narrative-5, round 2
+
+Changes required for narrative-5, round 2.
+
+- **NAR-03 (confirmed regression and remaining gap)** — `src/bike_safety_ca/actions/narrative.py:555–561,577–587`. With 8 total crashes including 3 from 3 to 7 pm, “8 bike crashes were recorded, including 3 from 3 to 7 pm” is refused with both facts cited. The time from the subset is also applied to the clause giving the total. With 5 crashes from 9 am to 12 pm and 3 from 3 to 7 pm, “3 crashes were recorded from 9 am to 12 pm while 5 were recorded from 3 to 7 pm” passes because both time counts are pooled within the same piece.
+- **NAR-07 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:663–665,706–707,777–809`. With the correctly cited corner and its crash count, “King's Road / Oak Street had 5 bike crashes” is refused. The plan-possessive fix rewrites the actual street name to “King Road” before the street and corner checks, while the facts retain “King's Road.”
+- **NAR-08 (confirmed regression and remaining gap)** — `src/bike_safety_ca/actions/narrative.py:525–548,695–705`. With 6 recorded crashes, 4 expected and 2 excess crashes all cited, “Elm Road / Oak Street had 6 bike crashes, 2 more than the expected 4” is refused because the checker compares 2 with 4. The 2 is the difference. Separately, “Elm Road / Oak Street had fewer than 3 bike crashes” passes citing 6 bike crashes and 3 injury crashes. With no number before “fewer,” the check accepts without verifying the cited observed count or what the threshold measures.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:231–253,279–287`. Given a modeled value of 0.04 and display text “under 0.1,” the accepted sentence “Elm Road / Oak Street had 6 bike crashes, where the typical total was under 0.10” causes the renderer to repeat “would typically see under 0.1.” The rewrite handles the exact display string, while the equivalent bound still fails because “under” blocks the numerical match.
+
+NAR-01, NAR-02, NAR-04, NAR-05, NAR-06 and NAR-10 remain closed. All 307 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. The findings used synthetic facts and local rendering. No live model call was made.
+
+## Handoff, narrative-5, round 3
+
+Answers to round 2:
+
+- NAR-03: `_times_ok` is rewritten.
+  - Clauses split at ";", ",", "and", "while", "whereas" and "but".
+  - Each count goes with the nearest time in its own clause, and only that
+    time's pattern counts can match it.
+  - A clause that is only a time ("From 3 to 7 pm,") goes with the next
+    clause. Other clauses with no time are not time-checked, so "8 … recorded,
+    including 3 from 3 to 7 pm" passes. The two swapped times are refused.
+- NAR-07: a possessive is stripped only when "word's" is not part of a known
+  name, so "King's Road" stays as written.
+- NAR-08: `_direction_ok` handles three cases.
+  - A number right before fewer/more/less is a difference. The count before
+    it, less the other side, must equal it ("5 …, 1 more than the expected 4").
+  - With no count before the word ("fewer than 3 bike crashes"), the sentence
+    is refused as a bound.
+  - With no comparison value, the sentence is refused.
+- NAR-09: the display text's qualifier ("under", "about") followed by any
+  number equal to the displayed or stored value is the baseline ("under 0.10").
+
+Tests: `test_narrative_5_round_2_findings`. The replay is unchanged. `make
+check` passed: 1590 tests.
+
+## Verdict, narrative-5, round 3
+
+Changes required for narrative-5, round 3.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:582–593,611–617`. Given 3 crashes at 2 corners from 3 to 7 pm and 4 corners in a different pattern, “3 crashes were recorded from 3 to 7 pm, at 4 corners” passes citing all three figures. The trailing phrase still describes the timed crashes, but time validation skips it after the comma.
+- **NAR-07 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:675–682`. With a route-study entry for King's Road and its cited 190 potential trips, “King's Road has 190 potential trips” is refused. The exception for genuine apostrophes preserves the name in corner entries, but the name in a route finding is missing from the list consulted before stripping the apostrophe.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:525–557,712–722`. “After the redesign, Elm Road / Oak Street had 6 bike crashes, 2 fewer than the 8 before the redesign” passes citing 6 overall crashes at the corner, 2 injury crashes and 8 crashes across the report's listed corners. The arithmetic holds, but none of those facts gives the comparison's before or after count. Bind comparison operands and any difference to facts for the named place, measure and periods.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:248–260,286–294`. With 6 recorded crashes, 3 estimated walking trips and a modeled crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and 3 expected walking trips a day” hides the crash baseline. The forward match sees “3 expected” without checking that “walking trips” is the measure the number describes.
+
+NAR-01, NAR-02, NAR-04, NAR-05, NAR-06 and NAR-10 remain closed. All 308 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings with synthetic facts and local rendering. No live model call was made. This is the final round of the loop.
+
+## Known gaps, narrative-5 (committed by the owner's choice)
+
+Two loops in a row ended with 4 findings (narrative-4: 5, 4, 4; narrative-5:
+4, 4, 4), so the loop was paused. The owner chose to commit the checker as it
+stands, with these four findings open, and to replace free-text parsing with
+structured claims next (each number tagged with the fact it comes from):
+
+- NAR-03: "3 crashes were recorded from 3 to 7 pm, at 4 corners" passes. The
+  time does not carry across the comma to the corner count.
+- NAR-07: "King's Road has 190 potential trips" is refused. Route-finding names
+  are not in the list consulted before a possessive is stripped.
+- NAR-08: "6 bike crashes, 2 fewer than the 8 before the redesign" passes. The
+  operands are not bound to before/after facts for the named place.
+- NAR-09: "6 bike crashes and 3 expected walking trips" hides the report's
+  typical crash line. The forward match does not check the measure after
+  "expected".
+
+None of these occurs in the stored drafts for Los Altos or Mountain View.

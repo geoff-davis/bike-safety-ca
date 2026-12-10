@@ -209,7 +209,61 @@ def _after_all(record: Mapping[str, Any]) -> str:
     return f"<p>{line}.</p>"
 
 
-def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
+def _says(written: str, text: str, words: str) -> bool:
+    """The written passage gives every number in ``text`` in a clause that also says
+    what it is (``words``): a typical count beside "typical", not an injury count."""
+    wanted = set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+    # The words first, as one mark: a conflict's own words can hold a comma.
+    marked = re.sub(words, " \x00 ", written, flags=re.I)
+    for clause in re.split(r"(?<!\d),|,(?!\d{3})|[;:]|\band\b|\bwith\b", marked):
+        given = set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", "")))
+        if wanted <= given and "\x00" in clause:
+            return True
+    return False
+
+
+def _typical_given(written: str, text: str, stored: Any = None) -> bool:
+    """The written passage gives the typical count as the typical count: a number of
+    the same value ("3.0" for "about 3") joined to "typical" or "expected" with no
+    comparison and no other measure between them ("about 0.5 would be typical", "the 3
+    bike crashes that would be typical", "expected to see about 0.5"), and not followed
+    by a comparison ("expected 3 fewer"): a difference or an injury count is not it."""
+    nums = re.findall(r"\d+(?:\.\d+)?", text)
+    if not nums:
+        return False
+    values = {float(nums[-1])}
+    if isinstance(stored, int | float):
+        values.add(round(float(stored), 2))
+    # The display text as written ("under 0.1", "under 0.10") is the value itself,
+    # qualifier and all.
+    lead = re.escape(text[: text.rfind(nums[-1])].strip())
+
+    def baseline(m: re.Match[str]) -> str:
+        return " \u27e8T\u27e9 " if round(float(m.group(1)), 2) in values else m.group(0)
+
+    if lead:
+        written = re.sub(
+            rf"(?<![\w.]){lead}\s+(\d+(?:\.\d+)?)(?!\.?\d)", baseline, written, flags=re.I
+        )
+    comparing = r"more|fewer|less|than|times|over|under|above|below"
+    other = r"injur\w*|serious|fatal|severe|child\w*|walk\w*|people|trips?"
+    word = rf"(?:(?!(?:{comparing}|{other})\b)[a-z]+\s+)"
+    for m in re.finditer(r"\u27e8T\u27e9|(?<![\d.])\d+(?:\.\d+)?(?!\.?\d)", written):
+        if m.group(0) != "\u27e8T\u27e9" and round(float(m.group(0)), 2) not in values:
+            continue
+        before, after = written[: m.start()], written[m.end() :]
+        if re.match(rf"\s+{word}{{0,5}}?(?:typical|expected)\b", after, flags=re.I):
+            return True
+        if re.search(
+            rf"(?:typical|typically|expected|expect)\w*\s+{word}{{0,6}}?$", before, flags=re.I
+        ) and not re.match(rf"\s+(?:[a-z]+\s+)?(?:{comparing})\b", after, flags=re.I):
+            return True
+    return False
+
+
+def _figures(facts: Facts, entry: Mapping[str, Any], written: str = "") -> str:
+    """The counts as figures and the lead line; under a written passage, only what the
+    passage leaves out of the lead: the typical count and the shared conflict."""
     f = entry["figures"]
     # The counts as a row of figures, the most severe marked; the words follow.
     stats = [
@@ -229,7 +283,24 @@ def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
     shared = entry.get("shared_conflict")
     if shared:
         line += f" {facts.text(shared['crashes'])} of them involved a {e(shared['conflict'])}."
-    line = line.strip()
+    if written:
+        typical = f.get("typical_crashes")
+        parts = []
+        if typical is not None and not _typical_given(
+            written, facts.text(typical), facts.value(typical)
+        ):
+            parts.append(
+                f"{like[0].upper()}{like[1:]} would typically see {facts.text(typical)}"
+                f" in {_years(facts)}."
+            )
+        if shared and not (
+            _says(written, facts.text(shared["crashes"]), re.escape(e(str(shared["conflict"]))))
+        ):
+            parts.append(
+                f"{facts.text(shared['crashes'])} of the bike crashes involved a"
+                f" {e(shared['conflict'])}."
+            )
+        line = " ".join(parts)
     return f'<ul class="stats">{"".join(stats)}</ul>' + (f"<p>{line}</p>" if line else "")
 
 
@@ -604,7 +675,7 @@ def _entry(
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{written}{_figures(facts, entry)}{_routes(facts, entry)}"
+        f"{corners}{written}{_figures(facts, entry, written)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 

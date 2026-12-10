@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -278,7 +279,9 @@ def test_a_percentage_must_match_a_share_of_at_least_5_crashes() -> None:
     }
     index = nv.Index(nv.writer_input(facts, {}))
     cited = ["pattern.1.share", "pattern.2.share"]
-    assert nv.check("Half were broadside, 50% of them.", cited, index, "patterns") == []
+    assert nv.check("50% were broadside.", cited, index, "patterns") == []
+    # "Half" in words cannot be tied to the share it stands for (NAR-04, narrative-3).
+    assert nv.check("Half were broadside, 50% of them.", cited, index, "patterns")
     assert nv.check("60% were broadside.", cited, index, "patterns")
 
 
@@ -412,3 +415,897 @@ def test_a_plan_reference_must_belong_to_the_corner_named() -> None:
     assert any(
         "does not name" in p for p in problems(text, ["corner.1", "corner.2.plan"], plans=plans)
     )
+
+
+def richer() -> dict[str, Any]:
+    """The made-up city with the kinds of facts the real reports carry."""
+    facts = made_up()
+    corner = facts["entries"][0]
+    corner["shared_conflict"] = {"conflict": "car or truck left turn"}
+    corner.setdefault("routes", {})["schools"] = ["Georgina P. Blach Junior High School"]
+    corner["recent_redesigns"] = [
+        {"changes": [{"month": "2023-08"}, {"month": "2024-08", "label": "planned for 2024"}]}
+    ]
+    facts["patterns"].append({"id": "pattern.2", "label": "3 to 7 pm"})
+    facts["next_steps"] += [
+        {
+            "id": "step.pattern_review",
+            "text": "Ask city staff to look at the crash pattern repeated here.",
+        },
+        {
+            "id": "step.plan_check",
+            "text": "Check the list against the city's adopted active transportation plan and"
+            " capital improvement program, and ask how each corner is covered.",
+        },
+    ]
+    facts["route_findings"] = {
+        "places": [{"where": "Maple Road from Cedar Avenue to Larch Street"}],
+        "barriers": [],
+    }
+    facts["numbers"].update(
+        {
+            "corner.1.severe_crashes": {"value": 0, "text": "0"},
+            "corner.1.injury_crashes": {"value": 5, "text": "5"},
+            "corner.1.first_year": {"value": 2015, "text": "2015"},
+            "corner.1.last_year": {"value": 2026, "text": "2026"},
+            "corner.1.shared_conflict_crashes": {"value": 4, "text": "4"},
+            "watch.1.bike_crashes": {"value": 2, "text": "2"},
+            "watch.1.trips": {"value": 1372, "text": "1,372"},
+            "patterns.total_crashes": {"value": 8, "text": "8"},
+            "pattern.2.crashes": {"value": 3, "text": "3"},
+            "pattern.2.corners": {"value": 2, "text": "2"},
+            "routes.place.1.people": {"value": 190, "text": "190"},
+        }
+    )
+    return facts
+
+
+def rich_problems(text: str, facts: list[str], field: str = "corners") -> list[str]:
+    return nv.check(text, facts, nv.Index(nv.writer_input(richer(), {})), field)
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field"),
+    [
+        (
+            "Birch Way / Fir Drive had 2 bike crashes, with 1,372 potential walking and cycling"
+            " trips a day (modelled, not counted); this is weak evidence on its own.",
+            ["watch.1", "watch.1.bike_crashes", "watch.1.trips"],
+            "watch",
+        ),
+        (
+            "Elm Road / Oak Street had 5 bike crashes, none serious or fatal.",
+            ["corner.1", "corner.1.bike_crashes", "corner.1.severe_crashes"],
+            "corners",
+        ),
+        (
+            "Elm Road / Oak Street lies on heavy children's routes to school and had 5 bike crashes.",
+            ["corner.1", "corner.1.bike_crashes"],
+            "summary",
+        ),
+        (
+            "3 crashes happened from 3 to 7 pm, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+        ),
+        (
+            "Of the 8 bike crashes at the listed corners, 3 involved a child cyclist.",
+            ["patterns.total_crashes", "pattern.1.crashes"],
+            "patterns",
+        ),
+        (
+            "Elm Road / Oak Street had 5 bike crashes; Elm Road was redesigned in August 2023,"
+            " with a second redesign planned for August 2024.",
+            ["corner.1", "corner.1.bike_crashes"],
+            "corners",
+        ),
+        (
+            "Check this list against the city's adopted active transportation plan and capital"
+            " improvement program, and ask how each corner is covered.",
+            ["step.plan_check"],
+            "next_steps",
+        ),
+        (
+            "For Elm Road / Oak Street, ask city staff to look at the crash pattern repeated there,"
+            " where 4 bike crashes involved a car or truck left turn.",
+            ["step.pattern_review", "corner.1", "corner.1.shared_conflict_crashes"],
+            "next_steps",
+        ),
+        (
+            "Elm Road / Oak Street, on routes to Georgina P. Blach Junior High School, had 5 bike crashes.",
+            ["corner.1", "corner.1.bike_crashes"],
+            "corners",
+        ),
+        (
+            "Elm Road / Oak Street had 5 bike crashes from 2015 to 2026, all 5 injury crashes.",
+            [
+                "corner.1",
+                "corner.1.bike_crashes",
+                "corner.1.first_year",
+                "corner.1.last_year",
+                "corner.1.injury_crashes",
+            ],
+            "corners",
+        ),
+        (
+            "In the schools route study, the first priority street for cycling is Maple Road from"
+            " Cedar Avenue to Larch Street, with 190 potential trips.",
+            ["routes.place.1.people"],
+            "routes",
+        ),
+    ],
+)
+def test_sentences_the_real_reports_wrote_correctly_pass(
+    text: str, facts: list[str], field: str
+) -> None:
+    # Made-up versions of correct sentences the first live runs refused.
+    assert rich_problems(text, facts, field) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "why"),
+    [
+        (  # NAR-03: the total given as the serious or fatal count
+            "At Elm Road / Oak Street 0 crashes were serious and the serious or fatal crash count was 5.",
+            ["corner.1", "corner.1.bike_crashes", "corner.1.severe_crashes"],
+            "severe_crashes",
+        ),
+        (
+            "Elm Road / Oak Street had 0 fatal crashes.",
+            ["corner.1", "corner.1.severe_crashes"],
+            "fatal_crashes",
+        ),
+        ("One of the cyclists was injured at Elm Road / Oak Street.", ["corner.1"], "in words"),
+        ("Maple Road and Elm Road / Oak Street had crashes.", ["corner.1"], "Maple Road"),
+        ("The redesign made Elm Road / Oak Street less hazardous.", ["corner.1"], "did"),
+    ],
+)
+def test_round_3_findings_are_refused(text: str, facts: list[str], why: str) -> None:
+    assert any(why in p for p in rich_problems(text, facts)), rich_problems(text, facts)
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field", "why"),
+    [
+        (  # NAR-03: a count bound by the words before it, far from the number
+            "The number of recorded crashes that caused a serious injury at Elm Road / Oak Street"
+            " was 5, alongside 0 serious or fatal crashes.",
+            [
+                "corner.1",
+                "corner.1.bike_crashes",
+                "corner.1.injury_crashes",
+                "corner.1.severe_crashes",
+            ],
+            "corners",
+            "severe_crashes",
+        ),
+        (  # NAR-03: a time of day the cited pattern does not give
+            "3 crashes happened from 11 pm to 12 am, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+            "time",
+        ),
+        ("Only one was injured at Elm Road / Oak Street.", ["corner.1"], "corners", "in words"),
+        (  # NAR-07: a claim of plan coverage dressed as the plan-check step
+            "The city's adopted active transportation plan covered Elm Road / Oak Street.",
+            ["step.plan_check", "corner.1"],
+            "next_steps",
+            "beside a plan",
+        ),
+        (
+            "The redesign was a success at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "did",
+        ),
+    ],
+)
+def test_narrative_2_round_1_findings_are_refused(
+    text: str, facts: list[str], field: str, why: str
+) -> None:
+    found = rich_problems(text, facts, field)
+    assert any(why in p for p in found), found
+
+
+def test_a_route_street_is_its_own_places() -> None:
+    # NAR-05: Alder Street cannot take Maple Road's count.
+    facts = richer()
+    facts["route_findings"]["places"].append({"where": "Alder Street"})
+    facts["numbers"]["routes.place.2.people"] = {"value": 75, "text": "75"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    found = nv.check(
+        "Alder Street has 190 potential trips.", ["routes.place.1.people"], index, "routes"
+    )
+    assert any("Alder Street" in p for p in found), found
+    assert (
+        nv.check("Alder Street has 75 potential trips.", ["routes.place.2.people"], index, "routes")
+        == []
+    )
+
+
+def test_a_longer_street_name_in_lower_case_is_not_the_corner() -> None:
+    # NAR-06: "ash lane extension" is another place's street, whatever its case.
+    facts = made_up()
+    other = copy.deepcopy(facts["watch"][0])
+    other["id"] = "watch.9"
+    other["name"] = "Ash Lane Extension / Birch Way"
+    other["corners"] = [
+        {**c, "name": other["name"], "roads": ["Ash Lane Extension", "Birch Way"]}
+        for c in other.get("corners", [])
+    ]
+    facts["watch"].append(other)
+    index = nv.Index(nv.writer_input(facts, {}))
+    found = nv.check(
+        "pine avenue / ash lane extension had 3 bike crashes.",
+        ["corner.2", "corner.2.bike_crashes"],
+        index,
+        "corners",
+    )
+    assert any("does not name" in p for p in found), found
+
+
+def test_a_written_corner_line_keeps_the_typical_count_and_the_conflict() -> None:
+    # NAR-09: only figures the written sentence gives are left out below it.
+    facts = city_report.Facts(
+        {
+            "years": "2015–2026",
+            "numbers": {
+                "c.bike": {"value": 5, "text": "5"},
+                "c.injury": {"value": 5, "text": "5"},
+                "c.severe": {"value": 0, "text": "0"},
+                "c.child": {"value": 0, "text": "0"},
+                "c.typical": {"value": 0.48, "text": "about 0.5"},
+                "c.conflict": {"value": 4, "text": "4"},
+            },
+        }
+    )
+    entry = {
+        "kind": "corner",
+        "figures": {
+            "bike_crashes": "c.bike",
+            "injury_crashes": "c.injury",
+            "severe_crashes": "c.severe",
+            "child_crashes": "c.child",
+            "typical_crashes": "c.typical",
+        },
+        "shared_conflict": {"conflict": "car or truck left turn", "crashes": "c.conflict"},
+    }
+    page = city_report._figures(facts, entry, "Elm Road / Oak Street had 5 bike crashes.")
+    assert "about 0.5" in page and "4 of the bike crashes involved a car or truck left turn" in page
+    full = (
+        "Elm Road / Oak Street had 5 bike crashes, where about 0.5 would be typical;"
+        " 4 involved a car or truck left turn."
+    )
+    assert "<p>" not in city_report._figures(facts, entry, full)
+    # NAR-09, round 2: an injury count of 3 is not a typical count of about 3.
+    facts.numbers["c.typical"]["text"] = "about 3"  # type: ignore[index]
+    facts.numbers["c.injury"]["text"] = "3"  # type: ignore[index]
+    page = city_report._figures(
+        facts, entry, "Elm Road / Oak Street had 5 bike crashes, with 3 injury crashes."
+    )
+    assert "typically see about 3" in page
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field", "why"),
+    [
+        (  # NAR-03: the cited interval, meridiem and all
+            "3 crashes happened from 3 to 7 am, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+            "time",
+        ),
+        (
+            "3 crashes happened from 2 to 7 pm, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+            "time",
+        ),
+        ("One of those was injured at Elm Road / Oak Street.", ["corner.1"], "corners", "in words"),
+        (
+            "The redesign fixed the safety problem at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "did",
+        ),
+    ],
+)
+def test_narrative_2_round_2_findings_are_refused(
+    text: str, facts: list[str], field: str, why: str
+) -> None:
+    found = rich_problems(text, facts, field)
+    assert any(why in p for p in found), found
+
+
+def test_route_counts_cannot_be_swapped() -> None:
+    # NAR-05, round 2: each count belongs to the street named just before it.
+    facts = richer()
+    facts["route_findings"]["places"].append({"where": "Alder Street"})
+    facts["numbers"]["routes.place.2.people"] = {"value": 75, "text": "75"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    both = ["routes.place.1.people", "routes.place.2.people"]
+    swapped = nv.check(
+        "Alder Street has 190 potential trips and Maple Road has 75.", both, index, "routes"
+    )
+    assert any("route count" in p for p in swapped), swapped
+    assert (
+        nv.check(
+            "Maple Road has 190 potential trips and Alder Street has 75.", both, index, "routes"
+        )
+        == []
+    )
+
+
+def test_a_street_inside_a_longer_street_name_is_not_the_corner() -> None:
+    # NAR-06, round 2: "Ash Lane" inside "North Ash Lane".
+    facts = made_up()
+    other = copy.deepcopy(facts["watch"][0])
+    other["id"] = "watch.9"
+    other["name"] = "North Ash Lane / Birch Way"
+    other["corners"] = [
+        {**c, "name": other["name"], "roads": ["North Ash Lane", "Birch Way"]}
+        for c in other.get("corners", [])
+    ]
+    facts["watch"].append(other)
+    index = nv.Index(nv.writer_input(facts, {}))
+    found = nv.check(
+        "Pine Avenue at North Ash Lane had 3 bike crashes.",
+        ["corner.2", "corner.2.bike_crashes"],
+        index,
+        "corners",
+    )
+    assert any("does not name" in p for p in found), found
+
+
+def test_a_plan_check_step_may_ask_but_a_plan_must_be_the_one_referenced() -> None:
+    # NAR-07, round 2.
+    assert (
+        rich_problems(
+            "Check the city's adopted active transportation plan and ask how"
+            " Elm Road / Oak Street is covered.",
+            ["step.plan_check", "corner.1"],
+            "next_steps",
+        )
+        == []
+    )
+    plans = {"corner.1": {"name": "Testville Active Transportation Plan", "page": 7}}
+    index = nv.Index(nv.writer_input(made_up(), plans))
+    found = nv.check(
+        "Elm Road / Oak Street is in the Testville Housing Plan.",
+        ["corner.1", "corner.1.plan"],
+        index,
+        "summary",
+    )
+    assert any("not the referenced plan" in p for p in found), found
+    assert (
+        nv.check(
+            "Elm Road / Oak Street is in the Testville Active Transportation Plan.",
+            ["corner.1", "corner.1.plan"],
+            index,
+            "summary",
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field", "why"),
+    [
+        (  # NAR-03: an endpoint is not the cited interval
+            "3 crashes happened at 7 pm, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+            "time",
+        ),
+        (
+            "One-half of the crashes at Elm Road / Oak Street involved a child cyclist.",
+            ["corner.1"],
+            "corners",
+            "in words",
+        ),
+        (  # NAR-07: the asking clause does not excuse a claim beside it
+            "The city's adopted active transportation plan covered Elm Road / Oak Street,"
+            " and ask how each corner is covered.",
+            ["step.plan_check", "corner.1"],
+            "next_steps",
+            "beside a plan",
+        ),
+        (  # NAR-08: any verb acting on crashes or safety
+            "The redesign stopped crashes at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "did",
+        ),
+        (
+            "The redesign curbed bike crashes at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "do not give: curbed",
+        ),
+    ],
+)
+def test_narrative_2_round_3_findings_are_refused(
+    text: str, facts: list[str], field: str, why: str
+) -> None:
+    found = rich_problems(text, facts, field)
+    assert any(why in p for p in found), found
+
+
+def test_route_counts_are_bound_clause_by_clause() -> None:
+    # NAR-05, round 3: a count and its street in the same clause, in either order.
+    facts = richer()
+    facts["route_findings"]["places"].append({"where": "Alder Street"})
+    facts["numbers"]["routes.place.2.people"] = {"value": 75, "text": "75"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    both = ["routes.place.1.people", "routes.place.2.people"]
+    swapped = nv.check(
+        "An estimated 190 potential trips use Alder Street, and 75 use Maple Road.",
+        both,
+        index,
+        "routes",
+    )
+    assert any("route count" in p for p in swapped), swapped
+    assert (
+        nv.check(
+            "An estimated 190 potential trips use Maple Road, and 75 use Alder Street.",
+            both,
+            index,
+            "routes",
+        )
+        == []
+    )
+    # Two places that really share a count.
+    facts["numbers"]["routes.place.2.people"] = {"value": 190, "text": "190"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    assert (
+        nv.check(
+            "Maple Road has 190 potential trips and Alder Street has 190.", both, index, "routes"
+        )
+        == []
+    )
+
+
+def test_a_plan_reference_missing_from_the_facts_is_refused_not_a_crash() -> None:
+    # NAR-10: a stored draft citing an unknown plan reference.
+    found = rich_problems(
+        "Elm Road / Oak Street is in the Testville Plan.", ["corner.1", "corner.1.plan"], "summary"
+    )
+    assert any("unknown fact corner.1.plan" in p for p in found), found
+
+
+def test_the_report_keeps_the_typical_count_unless_given_as_such() -> None:
+    # NAR-09, round 3: "expected" in the clause, but 3 counts injuries.
+    facts = city_report.Facts(
+        {
+            "years": "2015–2026",
+            "numbers": {
+                "c.bike": {"value": 5, "text": "5"},
+                "c.injury": {"value": 3, "text": "3"},
+                "c.severe": {"value": 0, "text": "0"},
+                "c.child": {"value": 0, "text": "0"},
+                "c.typical": {"value": 3.0, "text": "about 3"},
+            },
+        }
+    )
+    entry = {
+        "kind": "corner",
+        "figures": {
+            "bike_crashes": "c.bike",
+            "injury_crashes": "c.injury",
+            "severe_crashes": "c.severe",
+            "child_crashes": "c.child",
+            "typical_crashes": "c.typical",
+        },
+    }
+    written = (
+        "Elm Road / Oak Street had 5 bike crashes, of which 3 were injury crashes at a corner"
+        " expected to see fewer."
+    )
+    assert "typically see about 3" in city_report._figures(facts, entry, written)
+    # NAR-09, narrative-3: a difference of 3 is not the typical count of about 3.
+    facts.numbers["c.bike"]["value"] = 6  # type: ignore[index]
+    facts.numbers["c.bike"]["text"] = "6"  # type: ignore[index]
+    difference = "Elm Road / Oak Street had 3 more crashes than expected."
+    assert "typically see about 3" in city_report._figures(facts, entry, difference)
+    later = "Elm Road / Oak Street was expected to have 3 fewer bike crashes than were recorded."
+    assert "typically see about 3" in city_report._figures(facts, entry, later)
+    # NAR-09, round 3: the baseline named in a comparison is given.
+    named = "At Elm Road / Oak Street the 6 recorded crashes were more than the expected 3."
+    assert "<p>" not in city_report._figures(facts, entry, named)
+    named = (
+        "At Elm Road / Oak Street the 6 recorded crashes were more than the 3 bike crashes"
+        " that would be typical."
+    )
+    assert "<p>" not in city_report._figures(facts, entry, named)
+    # NAR-09, narrative-4 round 2: an injury count beside "typical", and "3.0" for "about 3".
+    injuries = "Elm Road / Oak Street had 3 injury crashes at this typical corner."
+    assert "typically see about 3" in city_report._figures(facts, entry, injuries)
+    decimal = "Elm Road / Oak Street had 6 bike crashes, where about 3.0 would be typical."
+    assert "<p>" not in city_report._figures(facts, entry, decimal)
+    group = (
+        "Elm Road / Oak Street had 6 bike crashes, where the typical total for a similar"
+        " corner was 3."
+    )
+    assert "<p>" not in city_report._figures(facts, entry, group)
+    given = "Elm Road / Oak Street had 5 bike crashes, where about 3 would be typical."
+    assert "<p>" not in city_report._figures(facts, entry, given)
+
+
+def narrative_3_facts() -> dict[str, Any]:
+    """The richer city with a second time pattern and a second route place."""
+    facts = richer()
+    facts["patterns"].append({"id": "pattern.3", "label": "9 am to 12 pm"})
+    facts["numbers"]["pattern.3.crashes"] = {"value": 5, "text": "5"}
+    facts["route_findings"]["places"].append({"where": "Alder Street"})
+    facts["numbers"]["routes.place.2.people"] = {"value": 75, "text": "75"}
+    return facts
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field", "why"),
+    [
+        (  # NAR-03: each count with its own time
+            "3 crashes happened from 9 am to 12 pm, and 5 from 3 to 7 pm.",
+            ["pattern.2.crashes", "pattern.3.crashes"],
+            "patterns",
+            "not a cited count at",
+        ),
+        (  # NAR-05: the nearest count, within one clause
+            "Alder Street has 190 potential trips versus 75 on Maple Road.",
+            ["routes.place.1.people", "routes.place.2.people"],
+            "routes",
+            "route count",
+        ),
+        (  # NAR-05: a trailing street with no number of its own
+            "An estimated 190 potential trips use this route, which runs along Alder Street.",
+            ["routes.place.1.people"],
+            "routes",
+            "route count",
+        ),
+        (  # NAR-07: only the asking clause itself is let off
+            "Ask how each corner is covered and check the city's adopted active transportation"
+            " plan that covered Elm Road / Oak Street.",
+            ["step.plan_check", "corner.1"],
+            "next_steps",
+            "beside a plan",
+        ),
+        (  # NAR-08: no words for an effect, whatever the verb
+            "The redesign brought crashes to an end at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "do not give",
+        ),
+    ],
+)
+def test_narrative_3_round_1_findings_are_refused(
+    text: str, facts: list[str], field: str, why: str
+) -> None:
+    found = nv.check(text, facts, nv.Index(nv.writer_input(narrative_3_facts(), {})), field)
+    assert any(why in p for p in found), found
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field"),
+    [
+        (
+            "3 crashes happened from 3 pm to 7 pm, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+        ),
+        (
+            "Elm Road / Oak Street had 5 documented bike crashes.",
+            ["corner.1", "corner.1.bike_crashes"],
+            "corners",
+        ),
+        (
+            "5 crashes happened from 9 am to 12 pm, and 3 from 3 to 7 pm.",
+            ["pattern.2.crashes", "pattern.3.crashes"],
+            "patterns",
+        ),
+    ],
+)
+def test_narrative_3_round_1_correct_sentences_pass(
+    text: str, facts: list[str], field: str
+) -> None:
+    assert nv.check(text, facts, nv.Index(nv.writer_input(narrative_3_facts(), {})), field) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field", "why"),
+    [
+        (  # NAR-03: the time's corner count is not its crash count
+            "2 crashes happened from 3 to 7 pm.",
+            ["pattern.2.crashes", "pattern.2.corners"],
+            "patterns",
+            "not a cited count at",
+        ),
+        (  # NAR-08: no words for an effect
+            "The redesign was the end of bike crashes at Elm Road / Oak Street.",
+            ["corner.1"],
+            "corners",
+            "do not give",
+        ),
+    ],
+)
+def test_narrative_3_round_2_findings_are_refused(
+    text: str, facts: list[str], field: str, why: str
+) -> None:
+    found = nv.check(text, facts, nv.Index(nv.writer_input(narrative_3_facts(), {})), field)
+    assert any(why in p for p in found), found
+
+
+@pytest.mark.parametrize(
+    ("text", "facts", "field"),
+    [
+        (
+            "Maple Road has 190 potential trips and Alder Street has an estimated 75 potential"
+            " trips.",
+            ["routes.place.1.people", "routes.place.2.people"],
+            "routes",
+        ),
+        (
+            "Check if the city's adopted active transportation plan covered Elm Road / Oak Street.",
+            ["step.plan_check", "corner.1"],
+            "next_steps",
+        ),
+        (
+            "Police reported 5 bike crashes at Elm Road / Oak Street.",
+            ["corner.1", "corner.1.bike_crashes"],
+            "corners",
+        ),
+        (
+            "3 of the 8 crashes happened from 3 to 7 pm, at 2 corners.",
+            ["pattern.2.crashes", "pattern.2.corners", "patterns.total_crashes"],
+            "patterns",
+        ),
+    ],
+)
+def test_narrative_3_round_2_correct_sentences_pass(
+    text: str, facts: list[str], field: str
+) -> None:
+    assert nv.check(text, facts, nv.Index(nv.writer_input(narrative_3_facts(), {})), field) == []
+
+
+def test_a_plan_named_in_lower_case_must_be_the_referenced_one() -> None:
+    # NAR-07, narrative-3 round 2.
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    index = nv.Index(nv.writer_input(made_up(), plans))
+    cited = ["corner.1", "corner.1.plan"]
+    wrong = nv.check(
+        "Elm Road / Oak Street is in the active transportation plan.", cited, index, "summary"
+    )
+    assert any("not the referenced plan" in p for p in wrong), wrong
+    right = "Elm Road / Oak Street is in the city's complete streets master plan."
+    assert nv.check(right, cited, index, "summary") == []
+
+
+def test_narrative_3_round_3_findings() -> None:
+    facts = narrative_3_facts()
+    index = nv.Index(nv.writer_input(facts, {}))
+    # NAR-03: each number with its own measure.
+    found = nv.check(
+        "2 bike crashes happened at 2 corners from 3 to 7 pm.",
+        ["pattern.2.crashes", "pattern.2.corners"],
+        index,
+        "patterns",
+    )
+    assert any("not a cited count at" in p for p in found), found
+    # NAR-07: "it covered" is a claim of coverage; a negation is never a fact.
+    found = nv.check(
+        "Check if the city's adopted active transportation plan covered each corner and it"
+        " covered Elm Road / Oak Street.",
+        ["step.plan_check", "corner.1"],
+        index,
+        "next_steps",
+    )
+    assert any("beside a plan" in p for p in found), found
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    planned = nv.Index(nv.writer_input(made_up(), plans))
+    found = nv.check(
+        "Elm Road / Oak Street is not in the city's complete streets master plan.",
+        ["corner.1", "corner.1.plan"],
+        planned,
+        "summary",
+    )
+    assert any("not in a plan" in p for p in found), found
+    # NAR-08: a conflict's word only as its whole phrase.
+    rear = richer()
+    rear["entries"][0]["shared_conflict"] = {"conflict": "car or truck rear end"}
+    found = nv.check(
+        "The redesign was the end of bike crashes at Elm Road / Oak Street.",
+        ["corner.1"],
+        nv.Index(nv.writer_input(rear, {})),
+        "corners",
+    )
+    assert any("do not give: end" in p for p in found), found
+    # NAR-05: a crossing named "X and Y" stays whole.
+    crossing = narrative_3_facts()
+    crossing["route_findings"]["places"][0] = {
+        "where": "the crossing at Maple Road and Cedar Avenue"
+    }
+    assert (
+        nv.check(
+            "190 potential trips use the crossing at Maple Road and Cedar Avenue, with 75 on"
+            " Alder Street.",
+            ["routes.place.1.people", "routes.place.2.people"],
+            nv.Index(nv.writer_input(crossing, {})),
+            "routes",
+        )
+        == []
+    )
+
+
+def test_narrative_4_round_1_findings() -> None:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    timed = ["pattern.2.crashes", "pattern.2.corners", "patterns.total_crashes"]
+    for text in (
+        "2 of the 8 crashes happened from 3 to 7 pm.",  # NAR-03: the share's part
+        "3 of the 2 crashes happened from 3 to 7 pm.",  # NAR-03: the share's whole
+    ):
+        assert any("not a cited count at" in p for p in nv.check(text, timed, index, "patterns"))
+    found = nv.check(  # NAR-08: "changed" is not a word the facts give
+        "The redesign changed the crash pattern at Elm Road / Oak Street.",
+        ["corner.1"],
+        index,
+        "corners",
+    )
+    assert any("do not give: changed" in p for p in found), found
+    # NAR-05: a crossing's second street may start with a digit or an accent.
+    for second in ("7th Avenue", "Élan Avenue"):
+        facts = narrative_3_facts()
+        facts["route_findings"]["places"][0] = {"where": f"the crossing at Maple Road and {second}"}
+        text = f"190 potential trips use the crossing at Maple Road and {second}, with 75 on Alder Street."
+        cited = ["routes.place.1.people", "routes.place.2.people"]
+        assert nv.check(text, cited, nv.Index(nv.writer_input(facts, {})), "routes") == []
+    # NAR-07: "no" about crashes is not a negated plan reference.
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    facts = richer()
+    planned = nv.Index(nv.writer_input(facts, plans))
+    text = (
+        "Elm Road / Oak Street is in the city's complete streets master plan, with no serious"
+        " or fatal crashes."
+    )
+    assert (
+        nv.check(text, ["corner.1", "corner.1.plan", "corner.1.severe_crashes"], planned, "summary")
+        == []
+    )
+
+
+def test_narrative_4_round_2_findings() -> None:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    timed = ["pattern.2.crashes", "pattern.2.corners", "patterns.total_crashes"]
+    found = nv.check(  # NAR-03: only the denominator is exempt, not another 8
+        "3 of the 8 crashes happened at 8 corners from 3 to 7 pm.", timed, index, "patterns"
+    )
+    assert any("not a cited count at" in p for p in found), found
+    found = nv.check(  # NAR-08: a comparison without its counts
+        "After the redesign, Elm Road / Oak Street had fewer bike crashes.",
+        ["corner.1"],
+        index,
+        "corners",
+    )
+    assert any("comparison without" in p for p in found), found
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    planned = nv.Index(nv.writer_input(richer(), plans))
+    text = (  # NAR-07: "no" in the crash clause after "and"
+        "Elm Road / Oak Street is in the city's complete streets master plan and had no"
+        " serious or fatal crashes."
+    )
+    cited = ["corner.1", "corner.1.plan", "corner.1.severe_crashes"]
+    assert nv.check(text, cited, planned, "summary") == []
+
+
+def test_narrative_5_round_2_findings() -> None:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    subset = "8 bike crashes were recorded, including 3 from 3 to 7 pm."  # NAR-03
+    cited = ["patterns.total_crashes", "pattern.2.crashes"]
+    assert nv.check(subset, cited, index, "patterns") == []
+    swapped = "3 crashes were recorded from 9 am to 12 pm while 5 were recorded from 3 to 7 pm."
+    cited = ["pattern.2.crashes", "pattern.3.crashes"]
+    assert any("not a cited count" in p for p in nv.check(swapped, cited, index, "patterns"))
+    # NAR-07: a "'s" in the name itself stays.
+    facts = json.loads(json.dumps(richer()).replace("Elm Road", "King's Road"))
+    kings = nv.Index(nv.writer_input(facts, {}))
+    text = "King's Road / Oak Street had 5 bike crashes."
+    assert nv.check(text, ["corner.1", "corner.1.bike_crashes"], kings, "corners") == []
+    rich = nv.Index(nv.writer_input(richer(), {}))  # NAR-08
+    cited = ["corner.1", "corner.1.bike_crashes"]
+    unsupported = "a comparison its numbers do not support"
+    gap = "Elm Road / Oak Street had 5 bike crashes, 1 more than the expected 4."
+    assert unsupported not in nv.check(gap, cited, rich, "corners")
+    gap = "Elm Road / Oak Street had 5 bike crashes, 3 more than the expected 4."
+    assert unsupported in nv.check(gap, cited, rich, "corners")
+    bound = "Elm Road / Oak Street had fewer than 3 bike crashes."
+    assert unsupported in nv.check(bound, cited, rich, "corners")
+    assert city_report._typical_given(  # NAR-09
+        "Elm Road / Oak Street had 6 bike crashes, where the typical total was under 0.10.",
+        "under 0.1",
+        0.04,
+    )
+
+
+def test_narrative_5_round_1_findings() -> None:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    timed = ["pattern.2.crashes", "pattern.2.corners"]
+    found = nv.check("From 3 to 7 pm, there were 2 recorded crashes.", timed, index, "patterns")
+    assert any("not a cited count at" in p for p in found), found  # NAR-03
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    planned = nv.Index(nv.writer_input(richer(), plans))
+    text = "Elm Road / Oak Street is in Testville's Complete Streets Master Plan."
+    assert nv.check(text, ["corner.1", "corner.1.plan"], planned, "summary") == []  # NAR-07
+    rich = nv.Index(nv.writer_input(richer(), {}))
+    cited = ["corner.1", "corner.1.bike_crashes", "corner.1.typical_crashes"]
+    wrong = "Elm Road / Oak Street had 6 bike crashes, fewer than the expected 3."
+    assert "a comparison its numbers do not support" in nv.check(wrong, cited, rich, "corners")
+    right = "Elm Road / Oak Street had 6 bike crashes, more than the expected 3."
+    assert "a comparison its numbers do not support" not in nv.check(right, cited, rich, "corners")
+
+
+def test_the_typical_count_is_given_by_its_display_text_or_stored_value() -> None:
+    assert city_report._typical_given(
+        "Elm Road / Oak Street had 6 bike crashes, where the typical total was under 0.1.",
+        "under 0.1",
+        0.04,
+    )
+    assert city_report._typical_given(
+        "Elm Road / Oak Street had 6 bike crashes, where the typical total was 3.04.",
+        "about 3.0",
+        3.04,
+    )
+    assert not city_report._typical_given(
+        "Elm Road / Oak Street had 6 bike crashes, 3 more than typical.", "about 3.0", 3.04
+    )
+
+
+def test_narrative_4_round_3_findings() -> None:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    timed = ["pattern.2.crashes", "pattern.2.corners"]
+    found = nv.check("2 recorded bike crashes happened from 3 to 7 pm.", timed, index, "patterns")
+    assert any("not a cited count at" in p for p in found), found  # NAR-03
+    found = nv.check(  # NAR-08: a difference with nothing it is compared with
+        "After the redesign in 2024, Elm Road / Oak Street had 5 fewer bike crashes.",
+        ["corner.1", "corner.1.bike_crashes"],
+        index,
+        "corners",
+    )
+    assert any("comparison without" in p for p in found), found
+    plans = {"corner.1": {"name": "Testville Complete Streets Master Plan", "page": 7}}
+    planned = nv.Index(nv.writer_input(richer(), plans))
+    text = (  # NAR-07: "while" separates the crash clause
+        "Elm Road / Oak Street is in the city's complete streets master plan while no serious"
+        " or fatal crashes were recorded there."
+    )
+    cited = ["corner.1", "corner.1.plan", "corner.1.severe_crashes"]
+    assert nv.check(text, cited, planned, "summary") == []
+
+
+def test_a_longer_name_or_a_reversed_plan_is_refused() -> None:
+    plans = {"corner.2": {"name": "Testville Plan", "page": 7}}
+    index = nv.Index(nv.writer_input(made_up(), plans))
+    longer = nv.check(
+        "Pine Avenue / Ash Lane Extension had 3 bike crashes.",
+        ["corner.2", "corner.2.bike_crashes"],
+        index,
+        "corners",
+    )
+    assert any("does not name" in p for p in longer)
+    reversed_ = nv.check(
+        "Elm Road / Oak Street is in the Testville Plan, unlike Pine Avenue / Ash Lane.",
+        ["corner.1", "corner.2", "corner.2.plan"],
+        index,
+        "summary",
+    )
+    assert any("not in" in p for p in reversed_)
+
+
+def test_a_damaged_stored_draft_is_written_again() -> None:
+    assert nv._whole({"draft": None, "stop_reason": "refusal"})
+    assert not nv._whole({"draft": {"summary": 3}})
+    # A record holding only the hash has no answer in it: ask again (NAR-02).
+    assert not nv._whole({"input_hash": "abc"})
+
+
+def test_a_pattern_listing_its_corners_by_name_is_read() -> None:
+    facts = made_up()
+    facts["patterns"][0]["corners"] = ["Elm Road / Oak Street"]
+    assert "elm road / oak street" in nv.Index(nv.writer_input(facts, {})).names(["pattern.1"])

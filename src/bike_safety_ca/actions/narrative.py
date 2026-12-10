@@ -182,7 +182,8 @@ FORBIDDEN = [
     (
         r"\b(worked|succeeded|failed|effective|ineffective|reduc\w*|improv\w*|prevent\w*"
         r"|helped|safer|because|due to|thanks to|as a result|led to|lead to|result\w*|cut|lower\w*"
-        r"|dropp?\w*|fell|declin\w*|rose|increas\w*|halved|doubled)\b",
+        r"|dropp?\w*|fell|declin\w*|rose|increas\w*|halved|doubled|stopp\w*|made(?! up)|makes?|hazard\w*|danger\w*"
+        r"|risky|riskier|success\w*|better|worse|fix\w*|solv\w*|resolv\w*|eliminat\w*)\b",
         "says what a change or a street did",
     ),
 ]
@@ -194,40 +195,89 @@ PRESCRIPTIONS = (
     r"|diverters?|chicanes?|traffic calming|cycle ?tracks?|redesign\w*)\b"
 )
 PERCENT = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:%|per ?cent\b)", re.I)
+# Words that end the name before "plan" ("in the city's adopted …").
+PLAN_STOPS = set(
+    "the a an city's city adopted its their this that current same in of is are was were"
+    " to and or by from on under for with not".split()
+)
 PLAN_WORDS = r"\bplan\b|\bCSMP\b|\bATP\b"
 # Counts are written in digits (rule 6); a spelled-out count cannot be checked.
 WORD_COUNTS = re.compile(
     r"\b(zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|hundreds?"
-    r"|thousands?|none|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty"
-    r"|sixty|seventy|eighty|ninety|several|many)\b|\bone\s+(?:\w+\s+){0,2}?(crash|crashes|corner|corners|place|trip"
-    r"|trips|child|cyclist|people|person)\b",
+    r"|thousands?|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty"
+    r"|sixty|seventy|eighty|ninety|several|many)\b|\bone\s+(?:\w+\s+){0,2}?(crash(?:es)?|corners?|places?|trips?"
+    r"|child(?:ren)?|cyclists?|people|persons?|riders?)\b"
+    # A bare "one" standing for a count ("only one was injured"), but not "no one",
+    # "one-way" or "one another"; and a share in words ("half of them").
+    r"|(?<!\bno )\bone\b(?!-way\b|\s+another\b)|\b(?:half|halves|majority)\b",
     re.I,
 )
 # Words after a number that say what it counts, and the fact a matching value must be.
 MEASURES = [
-    (r"serious|fatal|severe", ("severe_crashes", "fatal_crashes")),
-    (r"child", ("child_crashes",)),
+    (r"severe|serious", ("severe_crashes",)),
+    (r"fatal", ("fatal_crashes",)),
+    (r"child(?!ren'?s? routes?)", ("child_crashes",)),
     (r"injur", ("injury_crashes",)),
     (r"walk", ("walk_trips", "school_walk_trips")),
     (r"cycling trip|bike trip|riding", ("bike_trips", "school_bike_trips")),
+    (r"combined trips", (".trips",)),
 ]
+# Words after a number that say what it counts.
+COUNTED = (
+    r"crash|trip|corner|place|people|person|cyclist|rider|child|injur|severe|serious|fatal"
+    r"|walk|cycl|combined|year|time|street|school|student|involv|share"
+)
+SEVERE = re.compile(r"serious(?:-injury)? or fatal|fatal or serious(?:-injury)?", re.I)
+# Read before the checks: a combined count, "none" as 0, clock times dropped.
+COMBINED = re.compile(
+    r"walking and (?:cycling|biking|bike)(?= trips)|walking and cycling(?= route)", re.I
+)
+CLOCK = re.compile(
+    r"\b\d{1,2}(?::\d\d)?\s*(?:(?:am|pm)\s*)?(?:to|-|–)\s*\d{1,2}(?::\d\d)?\s*(?:am|pm)\b"
+    r"|\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b",
+    re.I,
+)
 STREET_TYPES = (
     "Road|Street|Avenue|Drive|Boulevard|Way|Lane|Expressway|Court|Place|Real|Parkway"
     "|Highway|Terrace|Circle|Plaza|Square|Alley|Loop|Trail|Path|Row|Crescent|Walk|Commons"
     "|Rd|St|Ave|Blvd|Dr|Ct|Ln|Pl|Pkwy|Hwy|Ter|Cir"
 )
-STREET = re.compile(rf"((?:[\w'.-]+\s+){{1,4}})({STREET_TYPES})\b", re.I)
+STREET = re.compile(
+    rf"((?:(?!(?:and|or|{STREET_TYPES})\b)[\w'.-]+\s+){{1,4}})({STREET_TYPES})\b", re.I
+)
 # Lower-case words before a street type that make it an ordinary noun ("a hard street").
 COMMON = set(
     "a an the this that these those its each every any some same hard busy side"
-    " cross city school local quiet nearby other one two of on at to from along".split()
+    " cross city school local quiet nearby other one two of on at to from along priority"
+    " first second third cycling walking".split()
 )
 # Words a next step may use besides its cited step's own words and place names.
 STEP_WORDS = set(
     "and or for with its their city city's staff also both these corners corner them"
-    " here there".split()
+    " here there bike crash crashes involved where repeated pattern next application".split()
 )
-NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
+# Words any other sentence may use besides the cited facts' own words and names. A
+# sentence is built from these and the facts, so a claim the facts cannot support (what
+# a change did, how safe a street is) has no words to be written in.
+GENERAL = set(
+    "and or for with its their also both them here there where which who when while than"
+    " was were are had has have been not none all each more most fewer less only about"
+    " almost nearly total together another per after before since until through between"
+    " among across against into over day days year years month months time times"
+    " january february march april may june july august september october november december"
+    " bike crash crashes corner corners street streets road roads crossing crossings route"
+    " routes trip trips study study's studies child children children's cyclist cyclists"
+    " injury injuries injured serious fatal severe police recorded documented records"
+    " reports listed list places place watch weak evidence own rest line lie lies lying"
+    " heavy heavily high busiest typical typically similar expected estimated potential"
+    " modelled counted involved involving involve include including included happened"
+    " occurred spread separately extra plan planned adopted active transportation capital"
+    " improvement program redesign redesigned view schools schools'"
+    " look review team check ask how covered pass passes passing pattern patterns repeated"
+    " traffic reported they would city's"
+    " use uses used using combined stood stand stands out too".split()
+)
+NUMBER = re.compile(r"(?<![\w.])\d(?:[\d,]*\d)?(?:\.\d+)?")
 
 
 class Index:
@@ -240,6 +290,22 @@ class Index:
             for item in given.get(group, []):
                 self.items[item["id"]] = item
         self.city = str(given.get("city", {}).get("name", ""))
+        # Each route place or barrier by its fact id ("routes.place.2"): a street named
+        # with a route count must be that place's own street, not another's.
+        found = given.get("route_findings") or {}
+        self.routes: dict[str, str] = {
+            f"routes.{kind}.{i}": "\n".join(_strings(item))
+            for kind, group in (("place", "places"), ("barrier", "barriers"))
+            for i, item in enumerate(found.get(group, []) if isinstance(found, Mapping) else [], 1)
+        }
+        # Every place and street name, for telling a name from the start of a longer one.
+        self.all_names: list[str] = []
+        for item in self.items.values():
+            for c in [item, *item.get("corners", [])]:
+                name = str(c.get("name", "")) if isinstance(c, Mapping) else str(c)
+                self.all_names += [name, *(n.strip() for n in name.split("/"))]
+                if isinstance(c, Mapping):
+                    self.all_names += [str(r) for r in c.get("roads", [])]
         self.children = list(given.get("children_first", []))
 
     def known(self, key: str) -> bool:
@@ -261,13 +327,26 @@ class Index:
             item = self.owner(key)
             if item:
                 out.append(str(item.get("name", "")))
+                out.append(str(item.get("label", "")))
+                routes = item.get("routes")
+                if isinstance(routes, Mapping):
+                    out.extend(str(x) for x in routes.get("schools", []) or [])
                 for corner in item.get("corners", []):
+                    if not isinstance(corner, Mapping):
+                        out.append(str(corner))
+                        continue
                     out.append(str(corner.get("name", "")))
                     out.extend(str(r) for r in corner.get("roads", []))
                 for d in item.get("destinations", []):
                     out.append(str(d.get("name", d)) if isinstance(d, dict) else str(d))
+                conflict = item.get("shared_conflict")
+                if isinstance(conflict, Mapping):
+                    out.append(str(conflict.get("conflict", "")))
+            if key.startswith("routes."):
+                out.append(self.routes.get(".".join(key.split(".")[:3]), ""))
             n = self.numbers.get(key, {})
             out.append(str(n.get("text", "")))
+            out.append(str(n.get("unit", "")))
         return "\n".join(out).lower()
 
     def values(self, keys: Iterable[str]) -> set[float]:
@@ -284,7 +363,29 @@ class Index:
             item = self.items.get(key)
             if item and isinstance(item.get("place"), int):
                 found.add(float(item["place"]))
+            owner = self.owner(key)
+            for redesign in (owner or {}).get("recent_redesigns", []) or []:
+                found |= {float(y) for y in re.findall(r"\b(?:19|20)\d\d\b", json.dumps(redesign))}
         return found
+
+    def kind(self, key: str, kinds: tuple[str, ...], words: str) -> bool:
+        """The cited fact counts what ``words`` names: by its id, or a pattern's label."""
+        if key.endswith(kinds):
+            return True
+        if key.startswith("pattern.") and key.endswith(".crashes"):
+            label = str(self.items.get(key.removesuffix(".crashes"), {}).get("label", ""))
+            return bool(re.search(words, label.lower()))
+        return False
+
+
+def _strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, Mapping):
+        return [s for v in value.values() for s in _strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    return []
 
 
 def _numbers(text: str) -> set[float]:
@@ -298,35 +399,76 @@ def _streets_ok(text: str, names: str) -> list[str]:
         words = m.group(1).split()
         tail = m.group(2).lower()
         if m.group(2).islower() and words[-1].lower() in COMMON:
-            continue  # an ordinary noun: "a hard street", "the road"
+            continue  # an ordinary noun: "a hard street", "the first priority street"
         if not any(f"{' '.join(words[i:]).lower()} {tail}" in names for i in range(len(words))):
             bad.append(m.group(0).strip())
     return bad
 
 
-def mentions(text: str, item: Mapping[str, Any]) -> bool:
-    """The text names the corner or place, or one of its streets."""
-    low = text.lower()
-    whole = [str(item.get("name", ""))] + [str(c.get("name", "")) for c in item.get("corners", [])]
-    if any(n and n.lower() in low for n in whole):
+def mentions(text: str, item: Mapping[str, Any], others: Sequence[str] = ()) -> bool:
+    """The text names the corner or place, or one of its streets. ``others``: every
+    place name, so that the start of a longer one is not taken for this one."""
+    whole = [str(item.get("name", ""))] + [
+        str(c.get("name", "")) if isinstance(c, Mapping) else str(c)
+        for c in item.get("corners", [])
+    ]
+    # The whole name, not the start of a longer one ("Ash Lane Extension").
+    if any(n and _whole_name(n, text, others) for n in whole):
         return True
     # Or every street of the place: a shared street alone names another corner too.
     parts = [[n.strip() for n in str(item.get("name", "")).split("/") if n.strip()]]
-    parts += [[str(r) for r in c.get("roads", [])] for c in item.get("corners", [])]
-    return any(len(ps) > 1 and all(r.lower() in low for r in ps) for ps in parts)
+    parts += [
+        [str(r) for r in c.get("roads", [])]
+        for c in item.get("corners", [])
+        if isinstance(c, Mapping)
+    ]
+    return any(len(ps) > 1 and all(_whole_name(r, text, others) for r in ps) for ps in parts)
+
+
+def _whole_name(name: str, text: str, others: Sequence[str] = ()) -> bool:
+    """The name in the text, not the start of a longer one ("Ash Lane Extension"),
+    in any letter case: not followed by a capitalised word, nor by the rest of a
+    longer place name in ``others``."""
+    # The name, or its last street ("Ash Lane" of "Pine Avenue / Ash Lane"), followed
+    # by the rest of a longer known name ("Ash Lane Extension").
+    ends = {name, name.split("/")[-1].strip()}
+    longer = [
+        o[len(t) :]
+        for t in ends
+        if t
+        for o in others
+        if len(o) > len(t) and o.lower().startswith(t.lower())
+    ]
+    # Or preceded by the start of one ("North Ash Lane", "Pine Avenue at North Ash Lane").
+    starts = {name, name.split("/")[0].strip()}
+    leading = [
+        o[: len(o) - len(t)]
+        for t in starts
+        if t
+        for o in others
+        if len(o) > len(t) and o.lower().endswith(t.lower())
+    ]
+    for m in re.finditer(rf"(?i:{re.escape(name)})(?![\w-]|\s+[A-Z])", text):
+        before, after = text[: m.start()].lower(), text[m.end() :].lower()
+        if not any(after.startswith(rest.lower()) for rest in longer if rest.strip()) and not any(
+            before.endswith(lead.lower()) for lead in leading if lead.strip()
+        ):
+            return True
+    return False
 
 
 def _measured(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
     """Numbers followed by words naming what they count must match a cited fact of
     that kind ("1 serious or fatal crash" needs a cited count of severe crashes of 1)."""
     problems = []
+    sentence = SEVERE.sub("severe", sentence)
     said = {round(n, 2) for n in _numbers(sentence)}
     for words, kinds in MEASURES:
         if (
             re.search(words, sentence.lower())
             and said
             and not any(
-                k.endswith(kinds)
+                index.kind(k, kinds, words)
                 and isinstance(index.numbers[k].get("value"), int | float)
                 and round(float(index.numbers[k]["value"]), 2) in said
                 for k in cited
@@ -336,10 +478,16 @@ def _measured(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
             problems.append(f"names {kinds[0]} but gives none of the cited counts of it")
     for m in NUMBER.finditer(sentence):
         n = round(float(m.group(0).replace(",", "")), 2)
-        after = " ".join(sentence[m.end() :].split()[:3]).lower()
+        after = " ".join(re.split(r"[,;:]", sentence[m.end() :])[0].split()[:3]).lower()
+        # A number that says nothing after it of what it counts is bound by the words
+        # before it, back to the last number or comma ("the number of crashes that
+        # caused a serious injury there was 5").
+        if not re.search(COUNTED, after):
+            before = re.split(r"[,;:]|\d|\band\b", sentence[: m.start()])[-1]
+            after += " | " + " ".join(before.split()).lower()
         for words, kinds in MEASURES:
             if re.search(words, after) and not any(
-                k.endswith(kinds)
+                index.kind(k, kinds, words)
                 and isinstance(index.numbers[k].get("value"), int | float)
                 and round(float(index.numbers[k]["value"]), 2) == n
                 for k in cited
@@ -365,16 +513,189 @@ def _percent_ok(p: float, cited: Sequence[str], index: Index) -> bool:
     return False
 
 
+def _clock_words(text: str) -> str:
+    """A time written one way: "3–7 PM" and "3 to 7 pm" both "3 to 7 pm"."""
+    text = re.sub(r"\s*(?:-|–|—)\s*", " to ", text.lower())
+    text = re.sub(r"(\d)\s*(am|pm)\b", r"\1 \2", text)
+    # "3 pm to 7 pm" is "3 to 7 pm".
+    text = re.sub(r"(\d+(?::\d\d)?) (am|pm) to (\d+(?::\d\d)?) \2\b", r"\1 to \3 \2", text)
+    return " ".join(text.split())
+
+
+def _direction_ok(word: str, before: str, rest: str, cited: Sequence[str], index: Index) -> bool:
+    """A comparison goes the way its numbers do. The count compared is the last number
+    before the word, compared with the number after "than", or else with each cited
+    typical count: "6 bike crashes, fewer than the expected 3" does not hold. A number
+    right before the word is a difference ("6 bike crashes, 2 more than the expected
+    4"): the count before it, less the other side, must be that difference. With no
+    count before the word ("fewer than 3 bike crashes") it is a bound, not a count."""
+    counts = [float(m.group(0).replace(",", "")) for m in NUMBER.finditer(before)]
+    if not counts:
+        return False
+    after = re.search(
+        r"\bthan\s+(?:the\s+|about\s+)*(?:(?:typical|expected)\s+)?(\d[\d,]*(?:\.\d+)?)",
+        rest,
+        flags=re.I,
+    )
+    if after:
+        against = [float(after.group(1).replace(",", ""))]
+    else:
+        against = [
+            float(v)
+            for k in cited
+            if re.search(r"typical|expected", k)
+            and isinstance((v := index.numbers.get(k, {}).get("value")), int | float)
+        ]
+    if not against:
+        return False
+    lower = word.lower() in ("fewer", "less")
+    if re.search(r"\d\s*$", before):  # "2 more than": a difference
+        if len(counts) < 2:
+            return False
+        count, gap = counts[-2], counts[-1]
+        return all(abs((a - count if lower else count - a) - gap) < 0.01 for a in against)
+    return all(counts[-1] < a if lower else counts[-1] > a for a in against)
+
+
+def _times_ok(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
+    """A count next to a time of day is a cited count of the pattern at that time:
+    "3 from 9 am to 12 pm" needs 3 to be that pattern's own count. Each count goes
+    with the nearest time in its clause (split at ";", ",", "and", "while", "whereas",
+    "but"); a clause that is only a time ("From 3 to 7 pm,") goes with the next."""
+    own: dict[str, set[tuple[float, str]]] = {}
+    for k in cited:
+        pattern = index.owner(k) or {}
+        value = index.numbers.get(k, {}).get("value")
+        if str(pattern.get("id", "")).startswith("pattern.") and isinstance(value, int | float):
+            for m in CLOCK.finditer(str(pattern.get("label", ""))):
+                own.setdefault(_clock_words(m.group(0)), set()).add(
+                    (round(float(value), 2), "." + k.rsplit(".", 1)[-1])
+                )
+    # The base of a share ("17 of the 39 crashes") is the whole, not the time's count.
+    # Only a cited crash count (the whole) can be that base.
+    totals = {
+        round(float(v), 2)
+        for k in cited
+        if k.endswith("crashes")
+        and isinstance((v := index.numbers.get(k, {}).get("value")), int | float)
+    }
+    problems = []
+    lead: str | None = None
+    for clause in re.split(r";|,(?!\d{3})|\b(?:and|while|whereas|but)\b", sentence):
+        clocks = [(m.start(), _clock_words(m.group(0))) for m in CLOCK.finditer(clause)]
+        # The times blanked out where they stand, so positions still line up.
+        rest = CLOCK.sub(lambda m: " " * len(m.group(0)), clause).lower()
+        counts = list(NUMBER.finditer(rest))
+        if not counts:
+            lead = clocks[-1][1] if clocks else lead
+            continue
+        if not clocks and lead is None:
+            continue
+        bases = set()  # where the denominators stand
+        for b in re.finditer(r"(\d[\d,]*)\s+of (?:the |all )?(\d[\d,]*)", rest):
+            whole = round(float(b.group(2).replace(",", "")), 2)
+            if whole in totals and whole >= float(b.group(1).replace(",", "")):
+                bases.add(b.start(2))
+        for m in counts:
+            if m.start() in bases:
+                continue
+            n = round(float(m.group(0).replace(",", "")), 2)
+            after = rest[m.end() :]
+            measure = (
+                ".corners"
+                if re.match(r"\s+(?:\w+\s+){0,2}corners?", after)
+                else ".crashes"
+                if re.match(r"\s+of\s+(?:the\s+|all\s+)?\d|\s+(?:\w+\s+){0,2}crash", after)
+                else ""
+            )
+            time = min(clocks, key=lambda c: abs(c[0] - m.start()))[1] if clocks else lead
+            assert time is not None
+            if not any(
+                v == n and (not measure or measure == kind) for v, kind in own.get(time, set())
+            ):
+                problems.append(f"{n:g} is not a cited count at {time}")
+        lead = None
+    return problems
+
+
+def _route_places_ok(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
+    """Each street in a sentence giving route counts belongs to the count of its own
+    statement (split at ";", ",", "and", "versus", "while"): "Maple Road has 190 … and
+    Alder Street has an estimated 75" binds Alder Street to 75. Streets in a statement
+    with no count go with the next statement's count, or the last one's at the end.
+    Within one statement a street takes the nearest count. Places may share a count."""
+    routes = [
+        (round(float(n["value"]), 2), index.routes.get(".".join(k.split(".")[:3]), "").lower())
+        for k in cited
+        if k.startswith("routes.")
+        and isinstance((n := index.numbers.get(k, {})).get("value"), int | float)
+    ]
+    values = {v for v, _ in routes}
+    problems: list[str] = []
+
+    def bind(streets: list[str], value: float) -> None:
+        owners = "\n".join(own for v, own in routes if v == value)
+        for street in streets:
+            for bad in _streets_ok(street, owners):
+                problems.append(f"the route count of {bad}'s statement is not its own")
+
+    pending: list[str] = []
+    last: float | None = None
+    # "Maple Road and Cedar Avenue" names one crossing: not split at its "and".
+    joined = re.sub(
+        rf"\b({STREET_TYPES})\s+and\s+(?=(?:(?:\d+(?:st|nd|rd|th)|[^\W\d_a-z][\w'.-]*)\s+){{1,4}}(?:{STREET_TYPES})\b)",
+        r"\1 & ",
+        sentence,
+    )
+    for piece in re.split(r";|,(?!\d{3})|\band\b|\bversus\b|\bvs\.?|\bwhile\b|\bwhereas\b", joined):
+        counts = [
+            (m.start(), v)
+            for m in NUMBER.finditer(piece)
+            if (v := round(float(m.group(0).replace(",", "")), 2)) in values
+        ]
+        streets = [(m.start(), m.group(0)) for m in STREET.finditer(piece)]
+        if not counts:
+            pending += [name for _, name in streets]
+            continue
+        bind(pending, counts[0][1])
+        pending = []
+        for at, name in streets:
+            bind([name], min(counts, key=lambda c: abs(c[0] - at))[1])
+        last = counts[-1][1]
+    if pending and last is not None:
+        bind(pending, last)
+    return problems
+
+
 def check(
     sentence: str, cited: Sequence[str], index: Index, field: str, most_words: int = MOST_WORDS
 ) -> list[str]:
     """Why a sentence cannot be used; empty when it can."""
-    problems = [f"unknown fact {k}" for k in cited if not index.known(k)]
+    original = sentence
+    # A possessive is its name ("Testville's plan" names Testville), unless the "'s"
+    # is part of a known name ("King's Road").
+    named = " ".join(index.all_names).lower().replace("\u2019", "'")
+    sentence = re.sub(
+        r"(\w+)['\u2019]s\b",
+        lambda m: m.group(0) if f"{m.group(1).lower()}'s" in named else m.group(1),
+        sentence,
+    )
+    told = {_clock_words(m.group(0)) for m in CLOCK.finditer(index.names(cited))}
+    problems = [
+        f"time {m.group(0)} not in the cited facts"
+        for m in CLOCK.finditer(sentence)
+        if _clock_words(m.group(0)) not in told
+    ]
+    problems += _times_ok(sentence, cited, index)
+    sentence = CLOCK.sub(
+        " ", re.sub(r"\bnone\b", "0", COMBINED.sub("combined", sentence), flags=re.I)
+    )
+    problems += [f"unknown fact {k}" for k in cited if not index.known(k)]
     if not cited:
         problems.append("cites no fact")
     if len(sentence.split()) > most_words:
         problems.append("too long")
-    if len(re.findall(r"[.!?](?:\s+|$)", sentence.strip())) > 1:
+    if len(re.findall(r"(?<!\b[A-Z])[.!?](?:\s+|$)", original.strip())) > 1:
         problems.append("more than one sentence")
     values = index.values(cited)
     for n in sorted(_numbers(sentence)):
@@ -383,28 +704,105 @@ def check(
     for m in WORD_COUNTS.finditer(sentence):
         problems.append(f"count in words ({m.group(0)}): write it in digits")
     problems += _measured(sentence, cited, index)
+    problems += _route_places_ok(sentence, cited, index)
+    # A comparison ("fewer bike crashes") needs the numbers it compares, or a cited
+    # typical count to compare with.
+    # Each "fewer/more/less" must say what it is compared with: "than" and a number or
+    # the typical count ("more than typical"); "5 fewer after the redesign" is a claim.
+    if field != "next_steps":
+        for m in re.finditer(r"\b(?:fewer|more|less)\b", sentence, flags=re.I):
+            rest = re.split(r"[;,]", sentence[m.end() :])[0]
+            if not re.search(
+                r"\bthan\s+(?:the\s+|about\s+)*(?:\d|typical|expected)", rest, flags=re.I
+            ):
+                problems.append("a comparison without the counts it compares")
+                break
+            if not _direction_ok(m.group(0), sentence[: m.start()], rest, cited, index):
+                problems.append("a comparison its numbers do not support")
+                break
     for street in _streets_ok(sentence, index.names(cited)):
         problems.append(f"street {street} not in the cited facts")
+    steps = [index.items[k] for k in cited if k.startswith("step.") and k in index.items]
+    step_text = " ".join(str(step.get("text", "")) for step in steps).lower()
+    # A route change's own modelled count is worded "would make routes easier".
+    plain = sentence
+    if any(k.endswith(".helped") for k in cited):
+        plain = re.sub(r"\bwould make (?:\w+ ){0,2}?routes? easier\b", " ", plain, flags=re.I)
     for pattern, why in FORBIDDEN:
-        if re.search(pattern, sentence, flags=re.I if "A-Z" not in pattern else 0):
+        flags = re.I if "A-Z" not in pattern else 0
+        found = [m.group(0) for m in re.finditer(pattern, plain, flags=flags)]
+        # A next step may repeat its cited step's own words ("how each corner is covered").
+        if found and not (field == "next_steps" and all(f.lower() in step_text for f in found)):
             problems.append(why)
     for m in PERCENT.finditer(sentence):
         if not _percent_ok(float(m.group(1)), cited, index):
             problems.append(f"{m.group(0)} is not a cited share of at least 5 crashes")
-    if re.search(PLAN_WORDS, sentence, flags=re.I) and not any(k.endswith(".plan") for k in cited):
+    plan_step = field == "next_steps" and all(
+        m.group(0).lower() in step_text for m in re.finditer(PLAN_WORDS, sentence, flags=re.I)
+    )
+    if (
+        re.search(PLAN_WORDS, sentence, flags=re.I)
+        and not plan_step
+        and not any(k.endswith(".plan") for k in cited)
+    ):
         problems.append("names the city's plan without a plan reference")
+    # A next step may ask whether the plan covers a place; only the asking clause is let
+    # off (up to a comma, "and" or a relative "that/which/who"), so a claim of coverage
+    # elsewhere in the sentence still needs its reference.
+    claims = sentence
+    if field == "next_steps":
+        claims = re.sub(
+            r"\b(?:ask|check)\s+(?:how|whether|if)\b(?:(?!\b(?:and|that|which|who)\b)[^,;])*",
+            " ",
+            sentence,
+            flags=re.I,
+        )
+    if re.search(PLAN_WORDS, sentence, flags=re.I) and any(k.endswith(".plan") for k in cited):
+        named = " ".join(
+            str(index.numbers.get(k, {}).get("text", "")) for k in cited if k.endswith(".plan")
+        ).lower()
+        # The words naming a plan ("active transportation plan") must all be in the
+        # referenced plan's own name, in any letter case.
+        for m in re.finditer(r"\bplan\b", sentence, flags=re.I):
+            words = []
+            for w in reversed(re.findall(r"[\w'()-]+", sentence[: m.start()])):
+                if w.lower() in PLAN_STOPS or re.fullmatch(r"\(?\d{4}\)?", w):
+                    break
+                words.append(w.lower())
+            missing = [w for w in words if w not in set(re.findall(r"[\w'-]+", named))]
+            if missing:
+                problems.append(
+                    f"names a {' '.join(reversed(words))} plan, not the referenced plan"
+                )
+    if any(
+        re.search(PLAN_WORDS, clause, flags=re.I)
+        and re.search(
+            r"\b(?:not|no|never|isn't|aren't|wasn't|weren't|without|outside|missing)\b",
+            clause,
+            flags=re.I,
+        )
+        for clause in re.split(r"[;]|,(?!\d{3})|\b(?:and|while|whereas|but)\b", sentence)
+    ):
+        problems.append("says a place is not in a plan: the facts give only references")
+    # "… and it covered Elm Road": a coverage word stands for the plan too.
+    if re.search(PLAN_WORDS + r"|\bcover\w*", claims, flags=re.I):
+        planned = {str((index.owner(k) or {}).get("id", "")) for k in cited if k.endswith(".plan")}
+        for k in cited:
+            owner = index.owner(k)
+            if owner and str(owner.get("id", "")).startswith(("corner.", "watch.")):
+                if mentions(claims, owner, index.all_names) and str(owner.get("id")) not in planned:
+                    problems.append(f"names {owner.get('name')} beside a plan it is not in")
     for k in cited:
         owner = index.owner(k)
         if (
             owner
             and str(owner.get("id", "")).startswith(("corner.", "watch."))
-            and not mentions(sentence, owner)
+            and not mentions(sentence, owner, index.all_names)
         ):
             problems.append(f"cites {k} for a place the sentence does not name")
     if field == "next_steps":
         if re.search(PRESCRIPTIONS, sentence, flags=re.I):
             problems.append("prescribes a design")
-        steps = [index.items[k] for k in cited if k.startswith("step.") and k in index.items]
         if not steps:
             problems.append("a next step that cites none of the facts' next steps")
         allowed = set(re.findall(r"[a-z']+", index.names(cited))) | COMMON | STEP_WORDS
@@ -415,6 +813,29 @@ def check(
         )
         if extra:
             problems.append(f"words not in the cited next step: {', '.join(extra)}")
+    else:
+        # A pattern's label or a shared conflict ("car or truck rear end") lends its
+        # words only as the whole phrase, so "end" alone is not a word the facts give.
+        phrases = [
+            p.lower()
+            for k in cited
+            for p in (
+                str((index.owner(k) or {}).get("label", "")),
+                str(((index.owner(k) or {}).get("shared_conflict") or {}).get("conflict", "")),
+            )
+            if p.strip()
+        ]
+        names = index.names(cited)
+        for p in phrases:
+            names = names.replace(p, " ")
+        allowed = set(re.findall(r"[a-z']+", names)) | COMMON | GENERAL
+        plain = re.sub(r"\bmade up\b", " ", sentence.lower())
+        for p in sorted(phrases, key=len, reverse=True):
+            plain = plain.replace(p, " ")
+        words = re.findall(r"[a-z']+", plain)
+        extra = sorted({w for w in words if len(w) > 2} - allowed)
+        if extra:
+            problems.append(f"words the facts do not give: {', '.join(extra)}")
     if field == "watch" and "weak evidence" not in sentence.lower():
         problems.append('a place to watch not called "weak evidence"')
     return problems
@@ -434,7 +855,7 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
         ("summary", MOST_SUMMARY),
         ("routes", MOST_PARAGRAPH),
         ("patterns", MOST_PARAGRAPH),
-        ("next_steps", MOST_PARAGRAPH),
+        ("next_steps", max(MOST_PARAGRAPH, len(given.get("next_steps", [])))),
     ):
         sentences = draft.get(field) or []
         if not sentences:
@@ -446,7 +867,7 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
             first = sentences[0]
             if not any(
                 (index.owner(k) or {}).get("id") == child
-                and mentions(first["text"], index.items[child])
+                and mentions(first["text"], index.items[child], index.all_names)
                 for child in index.children
                 for k in first["facts"]
             ):
@@ -567,6 +988,20 @@ def answer(body: Mapping[str, Any], parse: Any) -> tuple[dict[str, Any] | None, 
     return (parsed.model_dump() if parsed is not None else None), record
 
 
+def _whole(held: Mapping[str, Any]) -> bool:
+    """A stored answer that can be used: no usable answer (an explicit null draft, kept
+    with its stop reason) or a draft that validates. An object with no draft is not one."""
+    if "draft" not in held:
+        return False
+    if held["draft"] is None:
+        return True
+    try:
+        Draft.model_validate(held["draft"])
+    except ValidationError:
+        return False
+    return True
+
+
 def run(folder: Path, root: Path, force: bool = False) -> dict[str, Any]:
     """Write ``narrative.json`` for the facts in ``folder``; skip the call when it is
     already up to date."""
@@ -576,7 +1011,7 @@ def run(folder: Path, root: Path, force: bool = False) -> dict[str, Any]:
     path = folder / NAME
     if not force:
         held = _read(path)
-        if isinstance(held, dict) and held.get("input_hash") == digest:
+        if isinstance(held, dict) and held.get("input_hash") == digest and _whole(held):
             return dict(held, skipped=True)
     draft, record = ask(given)
     kept, left = accept(draft, given) if draft else ({}, [])
