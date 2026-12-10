@@ -101,8 +101,8 @@ cities:
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
-      - ../walkbike-routes-reports/los_altos_schools_2026-12-08e/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-12-08e/site
+      - ../walkbike-routes-reports/los_altos_schools_2026-12-09g/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-09g/site
   - id: menlo-park
     name: Menlo Park
     county: san-mateo
