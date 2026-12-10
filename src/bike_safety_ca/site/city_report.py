@@ -264,21 +264,26 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             )
         out.append(line)
     seen: set[tuple[object, ...]] = set()
+    kept: list[Mapping[str, Any]] = []
     for place in routes.get("priority_places", []):
         # A study can mark one spot more than once (one tag a route), and one place is
         # matched again at each corridor corner it reaches: said once here for each
-        # route model, since a walking C1 and a cycling C1 are two findings. Places
+        # mode, since a walking C1 and a cycling C1 are two findings, but two cycling
+        # models (a child's and an adult's) saying the same of one spot are one. Places
         # are told apart by where they are, and without a location by their tag.
         at = (place.get("lat"), place.get("lon"))
         said = (
             place.get("study"),
-            place.get("run") or place.get("mode"),
+            place.get("mode") or place.get("run"),
+            place.get("kind"),
             at if None not in at else f"tag {place.get('tag')}",
             _plain(str(place.get("why") or "")),
         )
         if said in seen:
             continue
         seen.add(said)
+        kept.append(place)
+    for place in kept:
         out.append(_place(facts, place))
     for barrier in routes.get("barriers", []):
         out.append(_barrier(facts, barrier))
@@ -337,6 +342,8 @@ def _place(facts: Facts, place: Mapping[str, Any]) -> str:
         if link:
             at = _linked(link, at or "on the route map")
         return _hard_crossing(facts, place, f" at {at}" if words else f" {at}".rstrip(), why)
+    if kind == "street":
+        return _hard_street(facts, place, words, why)
     return (
         f"{_study(place)} {what}{where}"
         + (f": {e(why)}" if why else "")
@@ -373,7 +380,56 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
         )
     elif none:
         line += f"{'; and' if reasons else ':'} no marked crosswalk on the map"
-    return line + f".{'' if mapped else _already(facts, place)}"
+    return line + f".{_people(facts, place)}{'' if mapped else _already(facts, place)}"
+
+
+def _people(facts: Facts, place: Mapping[str, Any]) -> str:
+    """How many people's modelled routes use a priority place, where the facts say."""
+    if not place.get("people") or not facts.value(place["people"]):
+        return ""
+    return f" It is on about {facts.text(place['people'])} people's modelled routes."
+
+
+def _hard_street(facts: Facts, place: Mapping[str, Any], words: str, why: str) -> str:
+    """A route study's priority street in plain words, parallel to a hard crossing: where
+    it is ("Main Street (First Avenue to Second Avenue)") and what people face along it
+    (the findings section says what a hard street is)."""
+    mode = MODE_WORDS.get(str(place.get("mode")))
+    stretches = place.get("stretches") or []
+    road, span = facts_module.street_name(words)
+    named = f"{road} ({span})" if span and not span.startswith("near ") else words
+    # Stretches with different spans are named by the street alone, each span listed
+    # below; stretches the study labels alike keep the label ("Main Street near A").
+    spans = [facts_module.street_name(str(s.get("where") or ""))[1] for s in stretches]
+    if stretches and len(set(spans)) > 1:
+        named = road
+    # Merged stretches are linked one by one below, not by the street's name.
+    url = (
+        routes_link(facts, place, str(place["tag"])) if place.get("tag") and not stretches else None
+    )
+    at = e(named) if named else ""
+    if url:
+        at = _linked(url, at or "on the route map")
+    reasons = [FACE.get(r.strip(), r.strip()) for r in why.split(";") if r.strip()]
+    line = f"{_study(place)} finds a hard street{f' for {mode}' if mode else ''}"
+    if at:
+        line += f" on {at}" if named else f" {at}"
+    if stretches:
+        # Each stretch by its own span where the study names one, else "map 2"; each
+        # linked to where it is on the study's map.
+        alike = len(set(spans)) < len(spans) or not all(spans)
+        parts = []
+        for i, (s, span) in enumerate(zip(stretches, spans, strict=True), start=1):
+            text = f"map {i}" if alike else span
+            link = routes_link(facts, s, str(s["tag"])) if s.get("tag") else None
+            parts.append(_linked(link, e(text)) if link else e(text))
+        line += f" ({facts.text(place['stretch_count'])} stretches: {', '.join(parts)})"
+    if reasons:
+        line += f": {e(_and(reasons))}"
+    people = _people(facts, place)
+    if stretches:
+        people = people.replace(" on about ", " on up to about ")
+    return line + f".{people}"
 
 
 def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
@@ -623,7 +679,10 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
         f"<p>{e(found['rule'])} A hard crossing is one where the study counts 3 or more"
         " danger points: 1 to 4 for the traffic (by vehicles a day), 1 for 4 or more lanes, 1"
         " for a speed limit of 35 mph or more and, for walking, 1 where no marked crosswalk"
-        " is mapped; a signal cuts the points to a quarter. These are the studies' findings"
+        " is mapped; a signal cuts the points to a quarter. A hard street is one where the"
+        " study counts 3 or more danger points along it: for cycling, 3 for high and 5 for"
+        " very high traffic stress; for walking, points for no known sidewalk by the"
+        " street's traffic, and 1 more for 35 mph or faster. These are the studies' findings"
         " from modelled routes, not"
         " designs: what a street needs is for the city's engineers to decide.</p>"
         f"{lists}</section>"

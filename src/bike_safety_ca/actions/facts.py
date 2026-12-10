@@ -742,6 +742,66 @@ def _barrier(
     return out
 
 
+def already_there(b: dict[str, Any], osm: dict[str, Any] | None) -> bool:
+    """Whether OpenStreetMap already shows what a barrier change asks for at its spot."""
+    if b["key"] not in ALREADY:
+        return False
+    return bool(_crossing_check(osm, b["at"][0], b["at"][1], ALREADY[b["key"]]).get("already"))
+
+
+def street_name(where: str) -> tuple[str, str]:
+    """A route study's street label as (street, span): "Main Street: A to B" and "Main
+    Street near A" give "Main Street" and "A to B" or "near A"."""
+    words = where.strip()
+    road, sep, span = words.partition(": ")
+    if sep and span:
+        return road.strip(), span.strip()
+    road, sep, span = words.partition(" near ")
+    return (road.strip(), f"near {span.strip()}") if sep and span else (words, "")
+
+
+def _stretches(numbers: Numbers, key: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A listed place's priority places, each finding once: one spot a study marks again
+    under another route model of the same mode is said once, and stretches of one street
+    a study scores alike (often either side of a junction) are one item, its
+    ``stretches`` each stretch and its people the most on any of them (their routes
+    overlap)."""
+    seen: set[tuple[Any, ...]] = set()
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for i, p in enumerate(items):
+        at = (p.get("lat"), p.get("lon"))
+        why = re.sub(r" \(\+\d+(?:\.\d+)?\)", "", str(p.get("why") or ""))
+        said = (p.get("study"), p.get("mode"), p.get("kind"), at, why)
+        if said in seen:
+            continue
+        seen.add(said)
+        road = street_name(str(p.get("where") or ""))[0] if p.get("kind") == "street" else ""
+        which = (p.get("study"), p.get("mode"), "street", road, why) if road else (i,)
+        groups.setdefault(which, []).append(p)
+    out = []
+    for n, group in enumerate(groups.values(), start=1):
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+        most = max(group, key=lambda p: numbers.held[p["people"]]["value"])
+        out.append(
+            {
+                **group[0],
+                "people": most["people"],
+                "stretches": [
+                    {k: p.get(k) for k in ("study", "run", "mode", "tag", "where", "lat", "lon")}
+                    for p in group
+                ],
+                "stretch_count": numbers.add(
+                    f"{key}.route_place_group.{n}.stretches",
+                    len(group),
+                    unit="stretches of one street the route study scores alike",
+                ),
+            }
+        )
+    return out
+
+
 def _route_items(
     numbers: Numbers, key: str, uses: Sequence[RouteUse], osm: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -752,14 +812,15 @@ def _route_items(
     for u in uses:
         for b in u.barriers:
             said = (b["study"], b["run"], b["key"], b["rank"])
-            if said not in seen:
+            if said not in seen and not already_there(b, osm):
                 seen.add(said)
                 found.append(b)
+    items = [
+        _place(numbers, f"{key}.route_place.{i}", p, osm)
+        for i, p in enumerate([p for p in places if still_priority(p, osm)], start=1)
+    ]
     return {
-        "priority_places": [
-            _place(numbers, f"{key}.route_place.{i}", p, osm)
-            for i, p in enumerate([p for p in places if still_priority(p, osm)], start=1)
-        ],
+        "priority_places": _stretches(numbers, key, items),
         "barriers": [
             _barrier(numbers, f"{key}.barrier.{i}", b, osm, b["near"])
             for i, b in enumerate(found, start=1)
@@ -804,11 +865,20 @@ def route_findings(
             places.append(found)
     # One change of each kind from each study: its rank-1 change helping the most people,
     # over the modes (a walking and a cycling crosswalk are one kind).
+    # A change OpenStreetMap shows is there already (a crosswalk where one is mapped) is
+    # left out, as a crossing is, and the run's next change of that kind takes its turn.
     best: dict[tuple[Any, str], dict[str, Any]] = {}
     for study in studies:
-        for b in barriers(study, first_runs(study)):
+        first: dict[tuple[Any, str], dict[str, Any]] = {}
+        for b in sorted(barriers(study, first_runs(study)), key=lambda b: b["rank"]):
+            # An unranked change (rank 0) never takes a ranked one's turn.
+            if b["rank"] < 1 or (b["run"], b["key"]) in first:
+                continue
+            if not already_there(b, osm):
+                first[b["run"], b["key"]] = b
+        for b in first.values():
             which = (study.get("study", ""), b["key"])
-            if b["rank"] == 1 and (which not in best or b["helped"] > best[which]["helped"]):
+            if which not in best or b["helped"] > best[which]["helped"]:
                 best[which] = b
     ranked = sorted(best.values(), key=lambda b: -b["helped"])
 

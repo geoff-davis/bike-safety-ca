@@ -1327,8 +1327,9 @@ def test_two_places_with_the_same_words_are_both_said(tmp_path: Path) -> None:
     ]
     page = city_report.body(found, "December 2026")
     # The tags are left off the page (they mean nothing off the study's map), so the
-    # two spots read alike and are told apart by where their links open.
-    assert page.count(">(Main Street)</a>") == 2
+    # two spots read alike and are told apart by where their links open. (The facts
+    # file merges alike stretches; these are set on the page's input directly.)
+    assert page.count("finds a hard street for cycling on <a") == 2
     assert page.count(',bike-kid,S1"') == 1 and page.count(',bike-kid,S2"') == 1
 
 
@@ -1438,3 +1439,125 @@ def test_crossed_roads_reads_the_study_s_words() -> None:
         "Tyndall Street",
     ]
     assert F.crossed_roads("10,000 to 20,000 vehicles a day (+2)") == []
+
+
+def test_a_priority_street_reads_like_a_hard_crossing() -> None:
+    """A street the study ranks first reads "finds a hard street", with its span in
+    brackets, its reasons joined, and the people whose modelled routes use it."""
+    from bike_safety_ca.site import city_report
+
+    numbers: dict[str, Any] = {"p.people": {"text": "20", "value": 20}}
+    held = {"city": {"id": "town"}, "numbers": numbers}
+    street = {
+        "study": "Town schools",
+        "mode": "walk",
+        "kind": "street",
+        "where": "Main Street: First Avenue to Second Avenue",
+        "why": "no known sidewalk, on a street with 10,000 vehicles a day (+2); 35 mph or"
+        " faster (+1)",
+        "people": "p.people",
+    }
+    line = city_report._place(city_report.Facts(held), street)
+    assert line == (
+        "The route study Town schools finds a hard street for walking on Main Street (First"
+        " Avenue to Second Avenue): no known sidewalk, on a street with 10,000 vehicles a"
+        " day and traffic at 35 mph or faster. It is on about 20 people's modelled routes."
+    )
+    # A child's and an adult's cycling model saying the same of one spot: said once.
+    bike = {**street, "mode": "bike", "why": "high traffic stress", "lat": 37.0, "lon": -122.0}
+    entry = {"routes": {"priority_places": [{**bike, "run": "kid"}, {**bike, "run": "adult"}]}}
+    assert city_report._routes(city_report.Facts(held), entry).count("hard street") == 1
+
+
+def test_alike_stretches_of_one_street_are_one_item() -> None:
+    """RW-01, RW-04: stretches of one street a study scores alike are one item, its count
+    a figure in the facts; a crossing at the same spot stays its own finding (RW-02)."""
+    from bike_safety_ca.site import city_report
+
+    numbers = F.Numbers()
+    base = {"study": "s", "mode": "bike", "run": "kid", "why": "high traffic stress (+3)"}
+    places = [
+        {
+            **base,
+            "tag": "S1",
+            "where": "Main Street: A Avenue to B Avenue",
+            "people": 9,
+            "lon": -122.0,
+        },
+        {
+            **base,
+            "tag": "S2",
+            "where": "Main Street: B Avenue to C Avenue",
+            "people": 17,
+            "lon": -122.001,
+        },
+        {**base, "tag": "C1", "where": "Main Street and B Avenue", "people": 5, "lon": -122.001},
+    ]
+    items = [
+        F._place(numbers, f"k.route_place.{i}", {**p, "lat": 37.0}, None)
+        for i, p in enumerate(places, start=1)
+    ]
+    out = F._stretches(numbers, "k", items)
+    # RW-02: the crossing at S2's own spot, in the same words, is its own finding.
+    assert [x["kind"] for x in out] == ["street", "crossing"]
+    street = out[0]
+    assert numbers.held[street["stretch_count"]]["value"] == 2
+    assert numbers.held[street["people"]]["value"] == 17
+    # The same spot under a second model of the same mode is one finding, not a stretch.
+    again = F._stretches(numbers, "j", [items[0], {**items[0], "run": "adult"}])
+    assert len(again) == 1 and "stretches" not in again[0]
+    held = {
+        "city": {"id": "town"},
+        "numbers": numbers.held,
+        "route_studies": [{"study": "s", "page": "routes/s/"}],
+    }
+    line = city_report._place(city_report.Facts(held), street)
+    # Each span links to its own stretch on the study's map (round 2 of RW-01).
+    assert line.count(',kid,S1"') == 1 and line.count(',kid,S2"') == 1
+    assert (
+        "finds a hard street for cycling on Main Street (2 stretches: " in line
+        and "B Avenue to C Avenue</a>): high traffic stress. It is on up to about 17" in line
+    )
+
+
+def test_a_change_the_map_already_shows_is_left_out() -> None:
+    """A marked crosswalk the study suggests where OpenStreetMap maps one is not listed."""
+    node = {
+        "id": 1,
+        "lat": 37.0,
+        "lon": -122.0,
+        "tags": {"highway": "crossing", "crossing": "uncontrolled"},
+    }
+    change = {"key": "crosswalk", "at": [37.0, -122.0]}
+    assert F.already_there(change, _cut_with(node))
+    assert not F.already_there(change, _cut_with())
+    assert not F.already_there({**change, "key": "sidewalk"}, _cut_with(node))
+
+
+def test_an_unranked_change_never_takes_a_ranked_one_s_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RW-03: city-wide, a change with no rank (0) is passed over; a ranked one the map
+    already shows is passed over too, and the run's next ranked change takes its turn."""
+    node = {"id": 1, "lat": 37.0, "lon": -122.0, "tags": {"highway": "traffic_signals"}}
+
+    def change(rank: int, lon: float, helped: float) -> dict[str, Any]:
+        return {
+            "study": "s",
+            "mode": "bike",
+            "run": "kid",
+            "label": f"spot {rank}",
+            "treatment": "signal",
+            "key": "signal",
+            "rank": rank,
+            "helped": helped,
+            "at": [37.0, lon],
+            "lines": [],
+            "points": [[37.0, lon]],
+        }
+
+    found = [change(0, -122.005, 900), change(1, -122.0, 50), change(2, -122.008, 40)]
+    monkeypatch.setattr(F, "barriers", lambda study, runs: found)
+    monkeypatch.setattr(F, "first_runs", lambda study: {"bike": "kid"})
+    out = F.route_findings(F.Numbers(), [{"study": "s", "priority": []}], _cut_with(node), [])
+    assert [b["label"] for b in out["barriers"]] == ["spot 2"]
