@@ -34,8 +34,15 @@ every figure the text cites.
 - Next steps come from a fixed menu of process steps (safety study, corridor
   study, Safe Routes to School, review of severe crashes, of a repeated
   pattern, check against the city's plan); no engineering treatments.
-- No watch list of low-confidence corners. Written for city staff and
-  advocates alike. Data downloads are not redistributed yet.
+- Corners resting on two crashes or fewer, none severe, are listed apart as
+  places to watch (decided 2026-12-09): up to 5, ranked by the potential walking
+  and cycling trips through them from the route studies; heavily used when at
+  or above the median at the city's stand-out corners. Next steps stay process
+  steps. This version is written for city staff and committee members; an
+  advocate version comes later. Data downloads are not redistributed yet.
+- The printable page was built next (2026-12-09), from the facts alone, by the
+  site build with `--reports` for cities switched on in `site/cities.yaml`; the
+  language-model narrative follows and is part of the first public version.
 - The check against the city's own plan (`actions.plan_check`) is internal and
   not published. The hand-made table of plan projects stays outside the
   repository.

@@ -1128,6 +1128,25 @@ are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners a
 the city only. The file holds counts for single corners, like the crash map:
 read it before passing it on.
 
+Corners that also stand out but rest on two crashes or fewer, none fatal or
+serious, are listed apart as places to watch (`watch` in the file): up to five,
+those with the most potential walking and cycling trips through them first,
+from the city's route studies. One with at least as many trips as half of the
+city's stand-out corners is marked as heavily used.
+
+The site build turns the facts into a two-page printable report at
+`<city>/report/`, for a city whose entry in `site/cities.yaml` says
+`report: true`, and only when the build is run with `--reports`:
+
+```bash
+uv run --locked python -m bike_safety_ca.site --root . --out output/site --reports
+```
+
+The page holds nothing the facts file does not: each figure in its words, a
+picture of the crash map at each listed place, the places to watch, children's
+routes to school (for a city with a route study), the shared patterns, the next
+steps and the limits. The check against the city's plan stays off it.
+
 `python -m bike_safety_ca.actions.plan_check FACTS PLAN --ranking CSV` is an
 internal check, not published: it tags each listed corner as in, near or not in
 the city's own plan, from a hand-made table of the plan's projects kept outside

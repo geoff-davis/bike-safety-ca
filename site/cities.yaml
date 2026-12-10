@@ -95,6 +95,9 @@ cities:
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
+    # A printable report of its priority corners (<city>/report/), written only by a
+    # build with --reports, for local pilots until it is reviewed.
+    report: true
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
@@ -116,6 +119,7 @@ cities:
     files: mountain-view
     summary: mountain_view
     config: ../config/mountain_view.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/mountain_view_schools_2026-12-08e/site
   - id: napa
