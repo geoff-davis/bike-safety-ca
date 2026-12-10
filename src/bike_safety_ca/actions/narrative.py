@@ -19,6 +19,7 @@ read a ``narrative.json`` whose hash matches the facts they built.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -33,8 +34,11 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
+REVISE = Path(__file__).with_name("narrative_revise.md")
+REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
+MOST_REVISIONS = 2
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_TOKENS = 16000
 PRICE_PER_MTOK = {"input": 4.0, "output": 20.0}  # US dollars, the model's list price
@@ -50,15 +54,35 @@ MOST_PARAGRAPH = 4
 # --- what the model returns -------------------------------------------------------
 
 
+class Claim(BaseModel):
+    fact: str = Field(description="id of the number fact, such as corner.2.bike_crashes")
+    value: float = Field(description="the number as the sentence writes it")
+    words: str = Field(
+        description="the sentence's own words that give this number, copied exactly: the"
+        " place it belongs to, its time of day if it has one, the number and what it counts,"
+        " such as 'Elm Road / Oak Street had 6 bike crashes'"
+    )
+    place: str = Field(
+        description="the name of the place the fact belongs to, as the fact file gives it;"
+        " empty for a city-wide figure"
+    )
+    time: str = Field(
+        description="the time of day the fact belongs to, as the fact file gives it; empty"
+        " when it has none"
+    )
+
+
 class Sentence(BaseModel):
     text: str
     facts: list[str] = Field(description="ids of the facts the sentence uses")
+    claims: list[Claim] = Field(default=[], description="one claim for each number written")
 
 
 class Line(BaseModel):
     id: str = Field(description="the corner's or place's id, such as corner.2 or watch.1")
     text: str
     facts: list[str]
+    claims: list[Claim] = Field(default=[], description="one claim for each number written")
 
 
 class Draft(BaseModel):
@@ -68,6 +92,17 @@ class Draft(BaseModel):
     routes: list[Sentence] = []
     patterns: list[Sentence] = []
     next_steps: list[Sentence] = []
+
+
+class Flag(BaseModel):
+    field: str = Field(description="summary, corners, watch, routes, patterns or next_steps")
+    part: str = Field(default="", description="the corner's or place's id, for corners and watch")
+    guideline: str = Field(description="tone, alarm, causation, evidence, children_first or other")
+    reason: str
+
+
+class Review(BaseModel):
+    flags: list[Flag] = []
 
 
 # --- the writer's input -------------------------------------------------------------
@@ -164,7 +199,8 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
 
 def input_hash(given: Mapping[str, Any]) -> str:
     text = json.dumps(given, sort_keys=True, ensure_ascii=False)
-    blob = f"{MODEL}\n{PROMPT_VERSION}\n{PROMPT.read_text()}\n{text}"
+    prompts = "\n".join(p.read_text() for p in (PROMPT, REVISE, REVIEWER))
+    blob = f"{MODEL}\n{PROMPT_VERSION}\n{prompts}\n{text}"
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -298,10 +334,21 @@ class Index:
             for kind, group in (("place", "places"), ("barrier", "barriers"))
             for i, item in enumerate(found.get(group, []) if isinstance(found, Mapping) else [], 1)
         }
+        # Each route place or barrier's own name ("Cuesta Drive and Fordham Way").
+        self.route_names: dict[str, str] = {
+            f"routes.{kind}.{i}": re.sub(
+                r"\s*\(.*?\)", "", str(item.get("where") or item.get("label") or "")
+            ).strip()
+            for kind, group in (("place", "places"), ("barrier", "barriers"))
+            for i, item in enumerate(found.get(group, []) if isinstance(found, Mapping) else [], 1)
+            if isinstance(item, Mapping)
+        }
         # Every place and street name, for telling a name from the start of a longer one.
         self.all_names: list[str] = []
+        for name in self.route_names.values():
+            self.all_names += [name, *_route_streets(name)]
         for item in self.items.values():
-            for c in [item, *item.get("corners", [])]:
+            for c in [item, *_listed(item.get("corners"))]:
                 name = str(c.get("name", "")) if isinstance(c, Mapping) else str(c)
                 self.all_names += [name, *(n.strip() for n in name.split("/"))]
                 if isinstance(c, Mapping):
@@ -331,7 +378,7 @@ class Index:
                 routes = item.get("routes")
                 if isinstance(routes, Mapping):
                     out.extend(str(x) for x in routes.get("schools", []) or [])
-                for corner in item.get("corners", []):
+                for corner in _listed(item.get("corners")):
                     if not isinstance(corner, Mapping):
                         out.append(str(corner))
                         continue
@@ -376,6 +423,18 @@ class Index:
             label = str(self.items.get(key.removesuffix(".crashes"), {}).get("label", ""))
             return bool(re.search(words, label.lower()))
         return False
+
+
+def _route_streets(name: str) -> list[str]:
+    """The streets in a route place's name ("Maple Road: Cedar Avenue to Larch Street",
+    "Pepper Drive, Elm Road and Oak Street")."""
+    parts = re.split(r":|,| and | from | to |/", name)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _listed(value: Any) -> list[Any]:
+    """A list as it stands; anything else (a pattern's ``corners`` is a fact id) none."""
+    return list(value) if isinstance(value, list) else []
 
 
 def _strings(value: Any) -> list[str]:
@@ -667,6 +726,233 @@ def _route_places_ok(sentence: str, cited: Sequence[str], index: Index) -> list[
     return problems
 
 
+# What a claimed number counts, by its fact id: the words after the number must say it.
+MEASURE_OF = [
+    (r"severe_crashes$", r"serious|severe"),
+    (r"fatal_crashes$", r"fatal"),
+    (r"injury_crashes$", r"injur"),
+    (r"child_crashes$", r"child"),
+    (r"shared_conflict_crashes$", r"involv|crash"),
+    (r"school_walk_trips$", r"walk"),
+    (r"school_bike_trips$", r"bike|bicycl|cycl|riding"),
+    (r"\.trips$|heavy_use_trips$|\.people$", r"trip"),
+    (r"helped$", r"people|riders?|trips?"),
+    (
+        r"\.corners$|\.listed$|listed_places$|standout_corners$|\.standout$",
+        r"corner|place|intersection",
+    ),
+    (r"stretches$", r"stretch"),
+    (r"share$", r"%|per ?cent"),
+    (r"\.left$", r"pattern"),
+    (r"crashes$", r"crash"),
+]
+# A typical, beyond-typical or expected count is said by its word beside the number
+# ("about 0.5 typical", "about 6.1 extra", "typically see about 3").
+BASELINE = {
+    "typical": (r"typical_crashes$|\.expected$", r"typical\w*|expected|expect"),
+    "extra": (r"extra_crashes$", r"more|extra|beyond|above"),
+}
+# The measure words of each family; the first one after a number says what it counts.
+FAMILIES = {
+    "crash": r"crash\w*|injur\w*|serious|severe|fatal|child\w*|involv\w*|broadside",
+    "trip": r"trips?|walk\w*|people|riders?|cycling",
+    "place": r"corners?|places?|intersections?|streets?|crossings?",
+    "share": r"%|per ?cent",
+}
+
+
+def _family(key: str) -> str:
+    if key.endswith("share"):
+        return "share"
+    if re.search(r"crashes$|\.expected$", key):
+        return "crash"
+    if re.search(r"trips$|people$|helped$", key):
+        return "trip"
+    if re.search(r"corners$|listed$|places$|standout$|stretches$", key):
+        return "place"
+    return ""
+
+
+def _measure_ok(key: str, words: str, hit: re.Match[str]) -> list[str]:
+    """Why the words do not give the number at ``hit`` as what ``key`` counts. The words
+    after it are read past a list of numbers ("2, 0 and 2 crashes") or a whole ("4 of the
+    5 corners"), up to the next number: the first measure word there must be the fact's
+    own. A typical or extra count is said by its word beside the number instead."""
+    if key.endswith("_year"):
+        return []
+    rest = words[hit.end() :]
+    rest = re.sub(r"^(?:\s*(?:,|\band\b|\bor\b)\s*\d[\d,.]*)+", " ", rest)
+    rest = re.sub(r"^\s+of\s+(?:the\s+|all\s+)?\d[\d,.]*", " ", rest)
+    rest = re.split(r"(?<![\w.])\d", rest)[0]
+    after = re.findall(r"%|[\w'-]+", rest.lower())[:6]
+    text = " ".join(after)
+    for name, (keys, said) in BASELINE.items():
+        if not re.search(keys, key):
+            continue
+        before = " ".join(re.findall(r"[\w'-]+", words[: hit.start()].lower())[-4:])
+        beside = re.match(rf"(?:\w+\s+){{0,2}}(?:{said})\b", text)
+        if not beside and not re.search(rf"\b(?:{said})\b", before):
+            return [f"is not given as the {name} count"]
+        # "3 expected walking trips": the word after "typical" names another measure.
+        nxt = re.search(rf"\b(?:{said})\s+(?!for\b|at\b|of\b|in\b|on\b)(\w+)(?:\s+(\w+))?", text)
+        lead = re.match(r"(\w+)(?:\s+(\w+))?", text)
+        for w in [w for m in (nxt, lead) if m for w in m.groups() if w]:
+            if re.fullmatch(FAMILIES["trip"] + "|" + FAMILIES["place"], w):
+                return [f"is given as another measure than {key}"]
+        return []
+    if re.match(r"(?:fewer|more|less|over|under|above|below)\b", text):
+        return [f"is given as a difference, which {key} is not"]
+    first = next((f for w in after for f, r in FAMILIES.items() if re.fullmatch(r, w)), "")
+    if first and _family(key) and first != _family(key):
+        return [f"is given as another measure than {key}"]
+    measure = next((m for r, m in MEASURE_OF if re.search(r, key)), "")
+    if measure and not re.search(measure, text):
+        return [f"is not given as what {key} counts"]
+    return []
+
+
+def _places_in(text: str, names: Sequence[str], city: str) -> list[str]:
+    """The known places named whole in ``text``, in order; a part of a longer name
+    named there is not named on its own."""
+    found: list[tuple[int, str]] = []
+    for name in sorted({n for n in names if n and n != city and len(n) > 2}, key=len, reverse=True):
+        for m in re.finditer(rf"(?<![\w']){re.escape(name)}(?![\w'])", text, flags=re.I):
+            if not any(s <= m.start() < s + len(n) for s, n in found):
+                found.append((m.start(), name))
+    return [n for _, n in sorted(found)]
+
+
+def _value_ok(n: float, fact: Mapping[str, Any]) -> bool:
+    """``n`` is the fact's value, or the number its text shows ("about 4.5", "62%")."""
+    shown = (
+        {round(float(fact["value"]), 2)} if isinstance(fact.get("value"), int | float) else set()
+    )
+    return round(n, 2) in shown | {round(x, 2) for x in _numbers(str(fact.get("text", "")))}
+
+
+def _place_of(key: str, index: Index) -> list[str]:
+    """The names one of which a claim's words must give: the fact's corner or place, a
+    route place's streets; none for a city-wide figure."""
+    route = ".".join(key.split(".")[:3])
+    if key.startswith("routes.") and route in index.route_names:
+        name = index.route_names[route]
+        return [name, *_route_streets(name)]
+    owner = index.owner(key) or {}
+    if str(owner.get("id", "")).startswith("pattern.") or not owner.get("name"):
+        return []
+    return [str(owner["name"])]
+
+
+def check_claims(
+    sentence: str, claims: Sequence[Mapping[str, Any]], index: Index, line: str = ""
+) -> list[str]:
+    """Why a sentence's claims do not hold; empty when they do. Each claim's words are
+    the sentence's own, give its number with what that number counts, name the fact's
+    place (unless the line is that place's own) and its time of day (and no other); every
+    other number in the sentence must be some claim's."""
+    problems = []
+    covered: set[int] = set()
+    facts_at: dict[int, str] = {}
+    compares: list[tuple[int, str]] = []
+    low = sentence.lower()
+    for c in claims:
+        key, words = str(c.get("fact", "")), str(c.get("words", ""))
+        fact = index.numbers.get(key)
+        at = low.find(words.lower()) if words else -1
+        if not isinstance(fact, Mapping):
+            problems.append(f"claim of an unknown fact {key}")
+            continue
+        if at < 0:
+            problems.append(f"claim words not in the sentence: {words!r}")
+            continue
+        value = float(c.get("value", float("nan")))
+        if not _value_ok(value, fact):
+            problems.append(f"claim {value:g} is not {key}")
+            continue
+        blank = CLOCK.sub(lambda m: " " * len(m.group(0)), words)
+        hit = next(
+            (
+                m
+                for m in NUMBER.finditer(blank)
+                if round(float(m.group(0).replace(",", "")), 2) == round(value, 2)
+            ),
+            None,
+        )
+        if hit is None:
+            problems.append(f"claim words do not give {value:g}: {words!r}")
+            continue
+        covered.add(at + hit.start())
+        facts_at[at + hit.start()] = key
+        problems += [f"{value:g} {p}" for p in _measure_ok(key, blank, hit)]
+        number_at = at + hit.start()
+        # The place, time and period a number belongs to: those its own words give, or
+        # else the nearest before it in its clause (back to ";"), which carries forward
+        # ("From 3 to 7 pm, 3 crashes … at 4 corners"; "Elm Road … had 5, and 2 more …").
+        context = sentence[:number_at][sentence[:number_at].rfind(";") + 1 :]
+        names = _place_of(key, index)
+        owner = (index.owner(key) or {}).get("id")
+        own = [n.lower() for n in names] + [
+            p.strip().lower() for n in names for p in re.split(r"/", n) if p.strip()
+        ]
+        others = index.all_names
+        said = _places_in(words, others, index.city)
+        governing = said or _places_in(context, others, index.city)[-1:]
+        if names:
+            if not governing and not (line and owner == line):
+                problems.append(f"claim words do not name the place of {key}")
+            for place in governing:
+                if place.lower() not in own and not any(place.lower() in o for o in own):
+                    problems.append(f"{value:g} is given for {place}, not the place of {key}")
+        elif governing:
+            problems.append(f"{value:g} is given for {governing[-1]}, but {key} is city-wide")
+        declared = str(c.get("place", "")).strip().lower()
+        if declared and declared not in [n.lower() for n in names]:
+            problems.append(f"claim place {c.get('place')!r} is not the place of {key}")
+        label = str((index.owner(key) or {}).get("label", "")) if key.startswith("pattern.") else ""
+        times = {_clock_words(m.group(0)) for m in CLOCK.finditer(label)}
+        given = [_clock_words(m.group(0)) for m in CLOCK.finditer(words)]
+        given = given or [_clock_words(m.group(0)) for m in CLOCK.finditer(context)][-1:]
+        if set(given) != times:
+            problems.append(f"{value:g} is given for a time that is not the time of {key}")
+        if str(c.get("time", "")).strip() and _clock_words(str(c["time"])) not in times:
+            problems.append(f"claim time {c.get('time')!r} is not the time of {key}")
+        # A count before or after a street change is a count of that period.
+        period = re.search(
+            r"\b(?:before|after|since)\b[^;]{0,60}\b(?:redesign\w*|chang\w*|rebuil\w*)",
+            context,
+            flags=re.I,
+        ) or re.match(r"\s*(?:\w+\s+){0,3}?(?:before|after|between|since)\b", words[hit.end() :])
+        if period and ".redesign." not in key:
+            problems.append(f"{value:g} is given for a period, which {key} is not")
+        if key.endswith("extra_crashes"):
+            than = re.match(
+                r"\s*(?:more|extra)\s+than\s+(?:the\s+|about\s+)*(\d[\d,.]*)", words[hit.end() :]
+            )
+            if than:
+                compares.append((at + hit.end() + than.start(1), key))
+    # "3 more than the 5": beyond-typical counts compare only with the typical count.
+    for where, key in compares:
+        if not re.search(r"typical_crashes$|\.expected$", facts_at.get(where, "")):
+            problems.append(f"{key} compared with a count that is not the typical count")
+    # Every other number must be some claim's: not a time, a year the facts give, or part
+    # of a name.
+    blank = CLOCK.sub(lambda m: " " * len(m.group(0)), sentence)
+    for name in sorted(set(index.all_names), key=len, reverse=True):
+        if name and re.search(r"\d", name):
+            blank = re.sub(re.escape(name), lambda m: " " * len(m.group(0)), blank, flags=re.I)
+    years = {
+        round(float(y), 2)
+        for y in re.findall(r"\b(?:19|20)\d\d\b", json.dumps([index.numbers, index.items]))
+    }
+    for m in NUMBER.finditer(blank):
+        n = round(float(m.group(0).replace(",", "")), 2)
+        if m.start() not in covered and not (
+            re.fullmatch(r"(?:19|20)\d\d", m.group(0)) and n in years
+        ):
+            problems.append(f"number {m.group(0)} has no claim")
+    return problems
+
+
 def check(
     sentence: str, cited: Sequence[str], index: Index, field: str, most_words: int = MOST_WORDS
 ) -> list[str]:
@@ -841,6 +1127,12 @@ def check(
     return problems
 
 
+def _cited(part: Mapping[str, Any]) -> list[str]:
+    """The facts a sentence cites, with those its claims name."""
+    out = list(part.get("facts") or [])
+    return out + [c["fact"] for c in part.get("claims") or [] if c.get("fact") not in out]
+
+
 def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, list[dict]]:
     """The parts of a draft that pass :func:`check`, and why the rest were left out.
     A paragraph is kept whole or not at all; corner and watch lines one by one."""
@@ -862,7 +1154,12 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
             continue
         problems = [f"more than {most} sentences"] if len(sentences) > most else []
         for s in sentences:
-            problems += [f"{s['text']!r}: {p}" for p in check(s["text"], s["facts"], index, field)]
+            cited = _cited(s)
+            problems += [
+                f"{s['text']!r}: {p}"
+                for p in check(s["text"], cited, index, field)
+                + check_claims(s["text"], s.get("claims") or [], index)
+            ]
         if field == "summary" and index.children:
             first = sentences[0]
             if not any(
@@ -875,7 +1172,7 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
         if problems:
             failed(field, "", problems)
         else:
-            kept[field] = [{"text": s["text"], "facts": list(s["facts"])} for s in sentences]
+            kept[field] = [{"text": s["text"], "facts": _cited(s)} for s in sentences]
     for field, group in (("corners", "entries"), ("watch", "watch")):
         ids = {x["id"] for x in given.get(group, [])}
         lines: dict[str, Any] = {}
@@ -885,11 +1182,12 @@ def accept(draft: Mapping[str, Any], given: Mapping[str, Any]) -> tuple[dict, li
                 problems.append("a second line for the same place")
             if not any((index.owner(k) or {}).get("id") == line["id"] for k in line["facts"]):
                 problems.append("does not cite its own place")
-            problems += check(line["text"], line["facts"], index, field)
+            problems += check(line["text"], _cited(line), index, field)
+            problems += check_claims(line["text"], line.get("claims") or [], index, line["id"])
             if problems:
                 failed(field, line["id"], problems)
             else:
-                lines[line["id"]] = {"text": line["text"], "facts": list(line["facts"])}
+                lines[line["id"]] = {"text": line["text"], "facts": _cited(line)}
         if lines:
             kept[field] = lines
     return kept, left
@@ -929,6 +1227,7 @@ def load(facts: Mapping[str, Any], folder: Path, root: Path) -> dict[str, Any] |
     except ValidationError:
         return None
     kept, _ = accept(draft, given)
+    kept = _unflagged(kept, held.get("flagged") or [])
     source = plan_sources(root / PLAN_SOURCES, str(facts["city"]["id"])) or {}
     kept["plans"] = {
         k: {"name": v["text"], "url": source.get("url", ""), "page": v["page"]}
@@ -947,23 +1246,115 @@ def cost(usage: Mapping[str, Any]) -> float:
     return round(inp * PRICE_PER_MTOK["input"] / 1e6 + out * PRICE_PER_MTOK["output"] / 1e6, 4)
 
 
-def ask(given: Mapping[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-    """Ask the model for a draft. Returns the draft (None on a refusal or a cut-off
-    answer) and what to record about the call."""
+def _call(
+    system: str, content: Mapping[str, Any], fmt: type[BaseModel]
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """One call to the model with a structured answer: the answer (None on a refusal or
+    a cut-off answer) and what to record about the call."""
     import anthropic
 
     client = anthropic.Anthropic()
     raw = client.beta.messages.with_raw_response.parse(
         model=MODEL,
         max_tokens=MAX_TOKENS,
-        system=PROMPT.read_text(),
-        messages=[{"role": "user", "content": json.dumps(given, ensure_ascii=False)}],
+        system=system,
+        messages=[{"role": "user", "content": json.dumps(content, ensure_ascii=False)}],
+        thinking={"type": "adaptive"},
         output_config={"effort": "high"},
-        output_format=Draft,
+        output_format=fmt,
         betas=[FALLBACK_BETA],
         fallbacks="default",
     )
     return answer(raw.http_response.json(), raw.parse)
+
+
+def ask(given: Mapping[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Ask the writer for a draft."""
+    return _call(PROMPT.read_text(), given, Draft)
+
+
+def review(
+    given: Mapping[str, Any], kept: Mapping[str, Any]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Ask the reviewer to flag kept passages against the guidelines. It can only flag:
+    a passage it does not flag still had to pass :func:`check`. A failed call flags
+    nothing (the check has already passed what is kept)."""
+    if not kept:
+        return [], {}
+    found, record = _call(REVIEWER.read_text(), {"facts": given, "passages": kept}, Review)
+    if found is None and record.get("stop_reason") == "end_turn":
+        # Finished, but nothing usable: not a review, so earlier flags stand.
+        record = dict(record, stop_reason="end_turn, but no usable review")
+    flags = (found or {}).get("flags") or []
+    # Only flags on passages that were kept count.
+    return [
+        f
+        for f in flags
+        if f.get("field") in kept
+        and (f.get("field") not in ("corners", "watch") or f.get("part") in kept[f["field"]])
+    ], record
+
+
+def revise(
+    given: Mapping[str, Any], draft: Mapping[str, Any], todo: Sequence[Mapping[str, Any]]
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Ask the writer to rewrite the refused or flagged parts, given the reasons."""
+    system = PROMPT.read_text() + "\n\n" + REVISE.read_text()
+    return _call(system, {"facts": given, "draft": draft, "fix": list(todo)}, Draft)
+
+
+def merge(
+    draft: Mapping[str, Any], fix: Mapping[str, Any], todo: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """The draft with the rewritten parts in place: only the parts asked for."""
+    out = copy.deepcopy(dict(draft))
+    for item in todo:
+        field, part = item["field"], item.get("part", "")
+        if field in ("corners", "watch"):
+            new = [x for x in fix.get(field) or [] if x.get("id") == part]
+            rest = [x for x in out.get(field) or [] if x.get("id") != part]
+            out[field] = rest + new[:1]
+        elif fix.get(field):
+            out[field] = fix[field]
+    return out
+
+
+def _todo(left: Sequence[Mapping[str, Any]], flags: Sequence[Mapping[str, Any]]) -> list[dict]:
+    """The parts to rewrite, each once, with every reason given for it."""
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for item in left:
+        key = (item["field"], item.get("part", ""))
+        out.setdefault(key, {"field": key[0], "part": key[1], "reasons": []})["reasons"] += item[
+            "reasons"
+        ]
+    for f in flags:
+        key = (f["field"], f.get("part", "") if f["field"] in ("corners", "watch") else "")
+        out.setdefault(key, {"field": key[0], "part": key[1], "reasons": []})["reasons"].append(
+            f"{f.get('guideline', 'other')}: {f.get('reason', '')}"
+        )
+    return list(out.values())
+
+
+def _part(kept: Mapping[str, Any], flag: Mapping[str, Any]) -> str:
+    """The text of the kept passage a flag is on ("" when it is not kept)."""
+    found = kept.get(flag.get("field", ""))
+    if isinstance(found, Mapping):
+        found = found.get(flag.get("part", ""))
+    return json.dumps(found, sort_keys=True) if found else ""
+
+
+def _unflagged(kept: Mapping[str, Any], flags: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The kept passages without those the reviewer still flags."""
+    out = copy.deepcopy(dict(kept))
+    for f in flags:
+        field = f.get("field", "")
+        if field in ("corners", "watch") and field in out:
+            out[field].pop(f.get("part", ""), None)
+            if not out[field]:
+                del out[field]
+        else:
+            out.pop(field, None)
+    return out
 
 
 def answer(body: Mapping[str, Any], parse: Any) -> tuple[dict[str, Any] | None, dict[str, Any]]:
@@ -1014,15 +1405,54 @@ def run(folder: Path, root: Path, force: bool = False) -> dict[str, Any]:
         if isinstance(held, dict) and held.get("input_hash") == digest and _whole(held):
             return dict(held, skipped=True)
     draft, record = ask(given)
-    kept, left = accept(draft, given) if draft else ({}, [])
+    calls = [dict(record, call="writer")]
+    rounds: list[dict[str, Any]] = []
+    kept: dict[str, Any] = {}
+    left: list[dict[str, Any]] = []
+    flags: list[dict[str, Any]] = []
+    if draft:
+        # Check, have the reviewer flag what passed, and send what was refused or
+        # flagged back with its reasons; at most MOST_REVISIONS times.
+        for n in range(MOST_REVISIONS + 1):
+            kept, left = accept(draft, given)
+            earlier = flags
+            flags, seen = review(given, kept)
+            if not seen or seen.get("stop_reason") != "end_turn":
+                # No review this time: a flag stands while its passage is unchanged.
+                flags = [f for f in earlier if f.get("text") == _part(kept, f)]
+            else:
+                flags = [dict(f, text=_part(kept, f)) for f in flags]
+            if seen:
+                calls.append(dict(seen, call=f"reviewer, round {n}"))
+            rounds.append({"round": n, "kept": sorted(kept), "left_out": left, "flags": flags})
+            todo = _todo(left, flags)
+            if not todo or n == MOST_REVISIONS:
+                break
+            fix, done = revise(given, draft, todo)
+            calls.append(dict(done, call=f"reviser, round {n + 1}"))
+            if fix:
+                draft = merge(draft, fix, todo)
+        kept = _unflagged(kept, flags)
+        left = left + [
+            {
+                "field": f["field"],
+                "part": f.get("part", ""),
+                "reasons": [f"flagged ({f.get('guideline', 'other')}): {f.get('reason', '')}"],
+            }
+            for f in flags
+        ]
     held = {
-        "format": 1,
+        "format": 2,
         "model": MODEL,
         "prompt_version": PROMPT_VERSION,
         "input_hash": digest,
         "written": datetime.now(UTC).isoformat(timespec="seconds"),
         **record,
+        "cost_usd": round(sum(float(c.get("cost_usd") or 0) for c in calls), 4),
+        "calls": calls,
+        "rounds": rounds,
         "draft": draft,
+        "flagged": flags,
         "kept": sorted(kept),
         "left_out": left
         if draft

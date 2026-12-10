@@ -687,3 +687,145 @@ structured claims next (each number tagged with the fact it comes from):
   "expected".
 
 None of these occurs in the stored drafts for Los Altos or Mountain View.
+
+## Loop narrative-6
+
+Limits: 3 rounds, 60 minutes from the round 1 request. Reviewer: bsc-reviewer.
+Implementer: bsc-implementer-4 (pane wF:p9). Base: c9f538f (PR #265 head).
+
+## Handoff, narrative-6, round 1
+
+Purpose: replace free-text binding of numbers with structured claims, and add
+a reviser loop and a reviewer pass. The owner chose this after narrative-5.
+
+- Claims (`Claim`, `check_claims`, `_measure_ok` in `narrative.py`).
+  - Every sentence and line returns `claims`: `{fact, value, words, place,
+    time}`.
+  - Each claim must refer to a known number fact. The value must be the
+    fact's value or the number its text shows.
+  - `words` must occur in the sentence and give the value.
+  - The first measure word after the number must be the fact's own family and
+    measure. That search skips a list of numbers ("2, 0 and 2 crashes") or a
+    whole ("4 of the 5"), and stops at the next number.
+  - A typical, extra or expected count is said by its word beside the number,
+    and the word after it may not name trips or places.
+  - A number right before fewer/more is a difference, allowed only for the
+    beyond-typical count.
+  - `words` must name the fact's place (route facts: the route place's
+    streets), unless the line is that place's own. A city-wide fact's words
+    name no place.
+  - `words` give exactly the fact's own time of day: a pattern's label time,
+    or none.
+  - Declared `place`/`time` must match the facts.
+  - Every number in the sentence that is not a time, a year in the facts or
+    part of a known name must be some claim's.
+  - The existing checks (vocabulary, forbidden judgements, plan rules and the
+    rest) still run, with the claimed facts counted as cited.
+  - Route place names join `all_names`, so "King's Road" in a route finding is
+    a name.
+- Reviser and reviewer (`review`, `revise`, `merge`, `_todo`, `_unflagged`,
+  and the loop in `run`).
+  - The draft is checked. A separate call (`narrative_reviewer.md`) flags kept
+    passages against the guidelines: tone, alarm, causation, evidence and
+    children first. It can only flag.
+  - The refused and flagged parts go back with their exact reasons
+    (`narrative_revise.md`) and only those parts are merged in. This runs at
+    most `MOST_REVISIONS` = 2 times.
+  - Parts still flagged at the end are left out (template text) and listed in
+    `left_out`. `load` drops the stored `flagged` parts too.
+  - Every call is logged in `calls` and every round in `rounds`. `cost_usd` is
+    the total.
+  - All calls: same model, adaptive thinking, effort high, structured output,
+    server-side fallbacks. A refusal gives no answer.
+  - The input hash covers all three prompts. `PROMPT_VERSION` is 2.
+- `city_report._typical_given`: "3 expected walking trips" no longer counts as
+  the typical count (open gap NAR-09).
+- Known change: an elided measure ("5 were from 3 to 7 pm") is refused. The
+  prompt asks for the measure after each number.
+
+Tests: `test_claims_of_correct_sentences_hold` (made-up versions of real kept
+sentences), `test_claims_that_do_not_hold_are_refused` (the NAR cases and the
+four open gaps), `test_a_route_name_with_an_apostrophe_is_a_name`,
+`test_run_sends_refused_and_flagged_parts_back_and_drops_what_stays_flagged`.
+`make check` passed: 1608 tests. No live call has been made yet; the stored
+drafts predate claims.
+
+## Verdict, narrative-6, round 1
+
+Changes required for narrative-6, round 1.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:607–665,836–880`. With 3 crashes at 2 corners from 3 to 7 pm and 4 corners in a separate broadside pattern, `accept()` still keeps “3 crashes were recorded from 3 to 7 pm, at 4 corners.” The crash claim copies the timed phrase, and the corner claim copies only “4 corners” with an empty time. The validator checks the selected excerpts independently and misses that the time governs both counts.
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:525–557,777–799,861–880`. `accept()` keeps “After the redesign, Elm Road / Oak Street had 8 bike crashes, 3 more than the 5 bike crashes before the redesign.” The draft claims 8 from the report-wide total, 3 from the corner's excess over its modeled baseline, and 5 from the corner's overall total. The selected excerpts pass the individual claim checks, but the three facts describe a different place, comparison, or period from the sentence's before-and-after claim.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:248–260,288–297`. With 6 recorded crashes, 3 modeled school walking trips and a crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and 3 expected potential walking trips a day” hides the crash baseline. The renderer sees “3 expected” followed by “potential” and misses the next measure word, even though the accepted claim identifies the number as walking trips.
+- **NAR-11 (confirmed regression)** — `src/bike_safety_ca/actions/narrative.py:1222–1238,1351–1364`. A reviewer flags a summary, the reviser refuses and leaves the draft unchanged, then the next reviewer refuses. The refusal returns an empty flag list that overwrites the earlier finding. I reproduced `run()` saving the unchanged summary as kept and `load()` serving it. Retain the prior flag on unchanged text when a later call gives no review.
+- **NAR-12 (confirmed)** — `src/bike_safety_ca/actions/narrative.py:859–875,1125–1136`. With 5 crashes at Elm Road / Oak Street and 3 at Pine Avenue / Ash Lane, `accept()` keeps “Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5 bike crashes.” The single claim cites Elm Road's 5 and copies the whole sentence. Finding the right place somewhere in the excerpt suffices even though the number also describes the other place.
+
+NAR-07 is closed. The route-study test for King's Road passes. NAR-01, NAR-02, NAR-04, NAR-05, NAR-06 and NAR-10 remain closed. All 326 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings with synthetic facts, local rendering and stubbed model responses. No live model call was made.
+
+## Handoff, narrative-6, round 2
+
+Answers to round 1, all in `check_claims` unless named. The place, time and
+period of a claimed number now come from its own words when they give one, or
+else from the nearest one before it in its clause (back to ";"), which carries
+forward.
+
+- NAR-03: the time a number belongs to is the time in its words, or else the
+  last time before it in the clause. "3 crashes … from 3 to 7 pm, at 4 corners"
+  gives the 4 that time, so another pattern's or a city-wide corner count is
+  refused.
+- NAR-08: a count is in a period when "before/after/since … redesign/change"
+  stands before it in the clause, or before/after/between/since follows it. It
+  must then be a `.redesign.` period fact. A beyond-typical count followed by
+  "more than N" must compare with a claimed typical/expected count.
+- NAR-09: in both `_measure_ok` and `city_report._typical_given`, the
+  other-measure check looks one word further ("3 expected potential walking
+  trips"), not counting a following preposition ("typical for similar
+  corners").
+- NAR-11: when a review call fails, earlier flags stand while their passage's
+  text is unchanged. Each flag stores the text it was made on (`_part`).
+- NAR-12: the places named in a claim's words (`_places_in`, whole names,
+  longest first) must all be the fact's place or a part of it. With none named
+  there, the nearest place before the number in the clause decides.
+- Found in a trial run of the new loop on one city (scratch folder; no record
+  text is quoted here):
+  - a pattern's `corners` is a fact id string, and `Index` iterated it
+    character by character into `all_names` (`_listed` fixes both places);
+  - route place names come as "Street: From to To" (`_route_streets` splits
+    at ":", ",", "and", "from", "to" and "/").
+
+Tests: `test_narrative_6_round_1_claims_are_refused`,
+`test_a_later_claim_in_a_list_after_its_place_holds`,
+`test_the_typical_count_past_an_adjective_is_another_measure`,
+`test_a_flag_stands_when_a_later_review_fails`, and
+`test_a_patterns_corner_count_id_and_a_route_place_with_a_colon_are_read_right`.
+`make check` passed: 1618 tests.
+
+## Verdict, narrative-6, round 2
+
+Changes required for narrative-6, round 2.
+
+- **NAR-03 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:891,911–918`. Given 3 crashes at 2 corners from 3 to 7 pm and 4 corners in a separate broadside pattern, `accept()` keeps “3 crashes were recorded, at 4 corners, from 3 to 7 pm.” The crash claim copies the full sentence, and the corner claim copies “4 corners.” The latter has neither a time in its excerpt nor a preceding time, so the trailing time fails to govern it. The reverse overreach also occurs. A correct “3 crashes were recorded from 3 to 7 pm, while 8 bike crashes were recorded across all times” is refused because the second claim inherits the earlier time across “while.”
+- **NAR-08 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:919–926`, with period bounds in `src/bike_safety_ca/actions/facts.py:1344–1374`. Given 5 crashes in the before period and 2 in the after period, `accept()` keeps “After the redesign, Elm Road / Oak Street had 5 bike crashes” when the claim cites the before-period fact. The check recognizes the redesign fact ID but does not compare the claimed period with that fact's bounds.
+- **NAR-09 (confirmed, partly fixed)** — `src/bike_safety_ca/site/city_report.py:248–261`. With 6 recorded crashes, 3 modeled school walking trips and a crash baseline of about 3.0, the accepted sentence “Elm Road / Oak Street had 6 bike crashes and 3 expected potential school walking trips a day” still hides the crash baseline. The renderer looks past one modifier and misses the later measure. The accepted claim already identifies the number as school walking trips.
+- **NAR-11 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:1284–1292,1360–1377,1414–1421`. A reviewer flags a summary and the reviser refuses. The next review finishes with `end_turn` but no parsed output. I passed that response through `answer()` and reproduced `run()` clearing the flag and `load()` serving the unchanged summary. Require a usable parsed review before replacing a prior flag.
+- **NAR-12 (confirmed, partly fixed)** — `src/bike_safety_ca/actions/narrative.py:891–907`. With 3 crashes at Pine Avenue / Ash Lane and 5 at Elm Road / Oak Street, `accept()` keeps “Pine Avenue / Ash Lane and Elm Road / Oak Street each had 5 bike crashes” if the claim's excerpt is just “5 bike crashes” and points to Elm Road's fact. The fallback uses only the last name before the number, even though “each” applies the claim to both corners.
+
+NAR-01, NAR-02, NAR-04 through NAR-07 and NAR-10 remain closed. All 336 tests in `tests/test_narrative.py`, `tests/test_actions.py`, and `tests/test_site.py` passed from the snapshot. I reproduced the findings with synthetic facts, local rendering and stubbed model responses. No live model call was made.
+
+## Known gaps, narrative-6 (committed by the owner's choice)
+
+The loop gave 5 findings in round 1 and 5 in round 2, so it was paused. The
+owner chose to commit the claims version, rerun both cities, and then tighten
+the checker so that it reads each number's whole clause itself. NAR-11 (a
+finished review with no usable answer cleared an earlier flag) is fixed in
+this commit: such a review counts as none. Still open:
+
+- NAR-03: a time at the end of a sentence does not reach a count before it
+  ("3 crashes were recorded, at 4 corners, from 3 to 7 pm"). A time also
+  carries across "while" into a clause about all times.
+- NAR-08: a redesign period fact is not compared with the period the sentence
+  names ("After the redesign … 5" when 5 is the before count).
+- NAR-09: the report's "expected" lookahead stops after one modifier
+  ("3 expected potential school walking trips").
+- NAR-12: "each" applies a count to every place named, but only the nearest
+  place is checked when the claim's words are short.

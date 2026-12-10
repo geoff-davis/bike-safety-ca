@@ -54,6 +54,11 @@ def made_up() -> dict[str, Any]:
     }
 
 
+def claim(fact: str, value: float, words: str, place: str = "", time: str = "") -> dict:
+    """A structured claim: the number ``value`` of ``fact``, given by ``words``."""
+    return {"fact": fact, "value": value, "words": words, "place": place, "time": time}
+
+
 def given(plans: dict[str, Any] | None = None) -> dict[str, Any]:
     return nv.writer_input(made_up(), plans or {})
 
@@ -139,19 +144,24 @@ def test_accept_keeps_what_passes_and_says_why_the_rest_was_left_out() -> None:
         "summary": [
             {
                 "text": "Pine Avenue / Ash Lane had 3 bike crashes.",
-                "facts": ["corner.2", "corner.2.bike_crashes"],
+                "facts": ["corner.2"],
+                "claims": [
+                    claim("corner.2.bike_crashes", 3, "Pine Avenue / Ash Lane had 3 bike crashes")
+                ],
             }
         ],
         "corners": [
             {
                 "id": "corner.1",
                 "text": "Elm Road / Oak Street had 5 bike crashes.",
-                "facts": ["corner.1", "corner.1.bike_crashes"],
+                "facts": ["corner.1"],
+                "claims": [claim("corner.1.bike_crashes", 5, "5 bike crashes")],
             },
             {
                 "id": "corner.2",
                 "text": "Pine Avenue / Ash Lane had 4 bike crashes.",
-                "facts": ["corner.2", "corner.2.bike_crashes"],
+                "facts": ["corner.2"],
+                "claims": [claim("corner.2.bike_crashes", 4, "4 bike crashes")],
             },
         ],
         "watch": [],
@@ -196,14 +206,18 @@ GOOD = {
     "summary": [
         {
             "text": "Pine Avenue / Ash Lane had 3 bike crashes.",
-            "facts": ["corner.2", "corner.2.bike_crashes"],
+            "facts": ["corner.2"],
+            "claims": [
+                claim("corner.2.bike_crashes", 3, "Pine Avenue / Ash Lane had 3 bike crashes")
+            ],
         }
     ],
     "corners": [
         {
             "id": "corner.1",
             "text": "Elm Road / Oak Street had 5 bike crashes.",
-            "facts": ["corner.1", "corner.1.bike_crashes"],
+            "facts": ["corner.1"],
+            "claims": [claim("corner.1.bike_crashes", 5, "5 bike crashes")],
         }
     ],
 }
@@ -1222,6 +1236,11 @@ def test_narrative_5_round_2_findings() -> None:
         "under 0.1",
         0.04,
     )
+    assert not city_report._typical_given(  # NAR-09, open gap
+        "Elm Road / Oak Street had 6 bike crashes and 3 expected walking trips a day.",
+        "about 3.0",
+        3.0,
+    )
 
 
 def test_narrative_5_round_1_findings() -> None:
@@ -1309,3 +1328,350 @@ def test_a_pattern_listing_its_corners_by_name_is_read() -> None:
     facts = made_up()
     facts["patterns"][0]["corners"] = ["Elm Road / Oak Street"]
     assert "elm road / oak street" in nv.Index(nv.writer_input(facts, {})).names(["pattern.1"])
+
+
+# --- structured claims ---------------------------------------------------------------
+
+
+def claim_problems(text: str, claims: list[dict], line: str = "") -> list[str]:
+    index = nv.Index(nv.writer_input(narrative_3_facts(), {}))
+    return nv.check_claims(text, claims, index, line)
+
+
+C = claim
+
+
+@pytest.mark.parametrize(
+    ("text", "claims", "line"),
+    [  # made-up versions of sentences the real reports wrote correctly
+        (
+            "Elm Road / Oak Street had 5 police-recorded bike crashes from 2015 to 2026 against"
+            " about 0.5 typical for similar corners; 0 were serious or fatal and 4 involved a car"
+            " or truck left turn.",
+            [
+                C("corner.1.bike_crashes", 5, "5 police-recorded bike crashes"),
+                C("corner.1.typical_crashes", 0.5, "about 0.5 typical for similar corners"),
+                C("corner.1.severe_crashes", 0, "0 were serious or fatal"),
+                C("corner.1.shared_conflict_crashes", 4, "4 involved a car or truck left turn"),
+            ],
+            "corner.1",
+        ),
+        (
+            "Birch Way / Fir Drive had 2 bike crashes, with 1,372 potential walking and cycling"
+            " trips a day (modelled, not counted); this is weak evidence on its own.",
+            [
+                C("watch.1.bike_crashes", 2, "2 bike crashes"),
+                C("watch.1.trips", 1372, "1,372 potential walking and cycling trips"),
+            ],
+            "watch.1",
+        ),
+        (
+            "Of the 8 bike crashes at the listed corners, 3 crashes were from 3 to 7 pm, at 2 corners.",
+            [
+                C("patterns.total_crashes", 8, "8 bike crashes"),
+                C("pattern.2.crashes", 3, "3 crashes were from 3 to 7 pm", time="3 to 7 pm"),
+                C("pattern.2.corners", 2, "3 to 7 pm, at 2 corners"),
+            ],
+            "",
+        ),
+        (
+            "In the schools route study, the first priority street is Maple Road from Cedar Avenue"
+            " to Larch Street, with 190 potential trips on modelled routes, not counted.",
+            [
+                C(
+                    "routes.place.1.people",
+                    190,
+                    "Maple Road from Cedar Avenue to Larch Street, with 190 potential trips",
+                )
+            ],
+            "",
+        ),
+    ],
+)
+def test_claims_of_correct_sentences_hold(text: str, claims: list[dict], line: str) -> None:
+    assert claim_problems(text, claims, line) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "claims"),
+    [
+        # A number with no claim.
+        (
+            "Elm Road / Oak Street had 5 bike crashes and 2 more.",
+            [C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes")],
+        ),
+        # The claim's words are not the sentence's.
+        (
+            "Elm Road / Oak Street had 5 bike crashes.",
+            [C("corner.1.bike_crashes", 5, "Elm Road had 5 crashes")],
+        ),
+        # The value is not the fact's.
+        (
+            "Elm Road / Oak Street had 4 bike crashes.",
+            [C("corner.1.bike_crashes", 4, "Elm Road / Oak Street had 4 bike crashes")],
+        ),
+        # Another place's count (NAR-01, NAR-05).
+        (
+            "Pine Avenue / Ash Lane had 5 bike crashes.",
+            [C("corner.1.bike_crashes", 5, "Pine Avenue / Ash Lane had 5 bike crashes")],
+        ),
+        # NAR-03, open gap: a corner count of another time across a comma.
+        (
+            "3 crashes were recorded from 9 am to 12 pm, at 2 corners.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were recorded from 9 am to 12 pm"),
+                C("pattern.2.corners", 2, "at 2 corners"),
+            ],
+        ),
+        (
+            "5 crashes were recorded from 9 am to 12 pm, at 2 corners.",
+            [
+                C("pattern.3.crashes", 5, "5 crashes were recorded from 9 am to 12 pm"),
+                C("pattern.2.corners", 2, "from 9 am to 12 pm, at 2 corners"),
+            ],
+        ),
+        # Times swapped between two patterns.
+        (
+            "3 crashes were from 9 am to 12 pm while 5 were from 3 to 7 pm.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were from 9 am to 12 pm"),
+                C("pattern.3.crashes", 5, "5 were from 3 to 7 pm"),
+            ],
+        ),
+        # NAR-08, open gap: a difference and a city-wide whole given as a place's counts.
+        (
+            "Elm Road / Oak Street had 5 bike crashes, 3 fewer than the 8 before the redesign.",
+            [
+                C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes"),
+                C("pattern.2.crashes", 3, "3 fewer than the 8"),
+                C("patterns.total_crashes", 8, "the 8 before the redesign"),
+            ],
+        ),
+        # A count in the wrong measure ("2 recorded bike crashes" as corners, NAR-03).
+        (
+            "2 recorded bike crashes happened from 3 to 7 pm.",
+            [C("pattern.2.corners", 2, "2 recorded bike crashes happened from 3 to 7 pm")],
+        ),
+        # NAR-09, open gap: an expected count of another measure.
+        (
+            "Elm Road / Oak Street had 5 bike crashes and 0.5 expected walking trips.",
+            [
+                C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes"),
+                C(
+                    "corner.1.typical_crashes",
+                    0.5,
+                    "Elm Road / Oak Street had 5 bike crashes and 0.5 expected walking trips",
+                ),
+            ],
+        ),
+        # A route count bound to another street (NAR-04).
+        (
+            "Alder Street has 190 potential trips.",
+            [C("routes.place.1.people", 190, "Alder Street has 190 potential trips")],
+        ),
+        # A city-wide figure given as a corner's.
+        (
+            "Elm Road / Oak Street had 8 bike crashes.",
+            [C("patterns.total_crashes", 8, "Elm Road / Oak Street had 8 bike crashes")],
+        ),
+    ],
+)
+def test_claims_that_do_not_hold_are_refused(text: str, claims: list[dict]) -> None:
+    assert claim_problems(text, claims)
+
+
+def test_a_route_name_with_an_apostrophe_is_a_name() -> None:
+    facts = narrative_3_facts()  # NAR-07, open gap
+    facts["route_findings"]["places"][0]["where"] = "King's Road"
+    index = nv.Index(nv.writer_input(facts, {}))
+    text = "King's Road has 190 potential trips."
+    claims = [C("routes.place.1.people", 190, "King's Road has 190 potential trips")]
+    assert nv.check_claims(text, claims, index) == []
+    assert nv.check(text, ["routes.place.1.people"], index, "routes") == []
+
+
+def test_run_sends_refused_and_flagged_parts_back_and_drops_what_stays_flagged(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    folder = write_city(tmp_path, GOOD, digest="old")
+    first = copy.deepcopy(GOOD)
+    first["corners"].append(
+        {
+            "id": "corner.2",
+            "text": "Pine Avenue / Ash Lane had 4 bike crashes.",
+            "facts": ["corner.2"],
+            "claims": [claim("corner.2.bike_crashes", 4, "4 bike crashes")],
+        }
+    )
+    fixed = {
+        "corners": [
+            {
+                "id": "corner.2",
+                "text": "Pine Avenue / Ash Lane had 3 bike crashes.",
+                "facts": ["corner.2"],
+                "claims": [claim("corner.2.bike_crashes", 3, "3 bike crashes")],
+            }
+        ]
+    }
+    asked: list[Any] = []
+    monkeypatch.setattr(
+        nv, "ask", lambda given: (first, {"stop_reason": "end_turn", "cost_usd": 1})
+    )
+
+    def revise(given: Any, draft: Any, todo: Any) -> Any:
+        asked.append(todo)
+        return fixed, {"stop_reason": "end_turn", "cost_usd": 0.5}
+
+    def review(given: Any, kept: Any) -> Any:  # flags the summary every time
+        flag = {"field": "summary", "part": "", "guideline": "tone", "reason": "made up"}
+        return ([flag] if "summary" in kept else []), {"stop_reason": "end_turn", "cost_usd": 0.25}
+
+    monkeypatch.setattr(nv, "revise", revise)
+    monkeypatch.setattr(nv, "review", review)
+    held = nv.run(folder, tmp_path, force=True)
+    # Round 1 sends the refused corner and the flagged summary, with their reasons.
+    assert {(t["field"], t["part"]) for t in asked[0]} == {("corners", "corner.2"), ("summary", "")}
+    assert any("not corner.2.bike_crashes" in r for t in asked[0] for r in t["reasons"])
+    assert len(asked) == nv.MOST_REVISIONS and len(held["rounds"]) == nv.MOST_REVISIONS + 1
+    assert held["kept"] == ["corners"]  # the summary stayed flagged
+    assert ("summary", "") in {(x["field"], x["part"]) for x in held["left_out"]}
+    assert held["cost_usd"] == 1 + 2 * 0.5 + 3 * 0.25
+    kept = nv.load(made_up(), folder, tmp_path)
+    assert (
+        kept is not None
+        and "summary" not in kept
+        and set(kept["corners"]) == {"corner.1", "corner.2"}
+    )
+
+
+def test_a_patterns_corner_count_id_and_a_route_place_with_a_colon_are_read_right() -> None:
+    facts = narrative_3_facts()
+    facts["patterns"][0]["corners"] = "pattern.1.corners"  # a fact id, not a list of names
+    facts["route_findings"]["places"][0]["where"] = "Maple Road: Cedar Avenue to Larch Street"
+    index = nv.Index(nv.writer_input(facts, {}))
+    assert all(len(n) > 1 for n in index.all_names if n)
+    text = (
+        "The first priority street is Maple Road from Cedar Avenue to Larch Street, with 190"
+        " potential trips."
+    )
+    claims = [
+        C(
+            "routes.place.1.people",
+            190,
+            "Maple Road from Cedar Avenue to Larch Street, with 190 potential trips",
+        )
+    ]
+    assert nv.check_claims(text, claims, index) == []
+    text = "At the listed corners, 3 bike crashes involved a child cyclist."
+    claims = [
+        C("pattern.1.crashes", 3, "At the listed corners, 3 bike crashes involved a child cyclist")
+    ]
+    assert nv.check_claims(text, claims, index) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "claims"),
+    [
+        # NAR-03: the time carries to a corner count after it.
+        (
+            "3 crashes were recorded from 3 to 7 pm, at 4 corners.",
+            [
+                C("pattern.2.crashes", 3, "3 crashes were recorded from 3 to 7 pm"),
+                C("city.listed", 4, "4 corners"),
+            ],
+        ),
+        # NAR-08: a period count and a comparison with something other than typical.
+        (
+            "After the redesign, Elm Road / Oak Street had 5 bike crashes.",
+            [C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes")],
+        ),
+        (
+            "Elm Road / Oak Street had 5 bike crashes before the redesign.",
+            [C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes before")],
+        ),
+        (
+            "Elm Road / Oak Street had 8 bike crashes, 3 more than the 5 bike crashes.",
+            [
+                C("patterns.total_crashes", 8, "8 bike crashes"),
+                C("corner.1.extra_crashes", 3, "3 more than the 5"),
+                C("corner.1.bike_crashes", 5, "5 bike crashes"),
+            ],
+        ),
+        # NAR-09: an expected count of another measure, past an adjective.
+        (
+            "Elm Road / Oak Street had 5 bike crashes and 0.5 expected potential walking trips.",
+            [
+                C("corner.1.bike_crashes", 5, "Elm Road / Oak Street had 5 bike crashes"),
+                C("corner.1.typical_crashes", 0.5, "0.5 expected potential walking trips"),
+            ],
+        ),
+        # NAR-12: one count given for two places.
+        (
+            "Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5 bike crashes.",
+            [
+                C(
+                    "corner.1.bike_crashes",
+                    5,
+                    "Elm Road / Oak Street and Pine Avenue / Ash Lane each had 5 bike crashes",
+                )
+            ],
+        ),
+    ],
+)
+def test_narrative_6_round_1_claims_are_refused(text: str, claims: list[dict]) -> None:
+    facts = narrative_3_facts()
+    facts["numbers"]["city.listed"] = {"value": 4, "text": "4", "unit": "corners in the report"}
+    facts["numbers"]["corner.1.extra_crashes"] = {"value": 3, "text": "3"}
+    index = nv.Index(nv.writer_input(facts, {}))
+    assert nv.check_claims(text, claims, index)
+
+
+def test_a_later_claim_in_a_list_after_its_place_holds() -> None:
+    text = (
+        "Pine Avenue / Ash Lane had 3 bike crashes, and Elm Road / Oak Street had 5 bike crashes."
+    )
+    claims = [
+        C("corner.2.bike_crashes", 3, "Pine Avenue / Ash Lane had 3 bike crashes"),
+        C("corner.1.bike_crashes", 5, "5 bike crashes"),
+    ]
+    assert claim_problems(text, claims) == []
+
+
+def test_the_typical_count_past_an_adjective_is_another_measure() -> None:
+    assert not city_report._typical_given(  # NAR-09
+        "Elm Road / Oak Street had 6 bike crashes and 3 expected potential walking trips a day.",
+        "about 3.0",
+        3.0,
+    )
+    assert city_report._typical_given(
+        "Elm Road / Oak Street had 6 bike crashes against about 3.0 typical for similar corners.",
+        "about 3.0",
+        3.0,
+    )
+
+
+def test_a_flag_stands_when_a_later_review_fails(tmp_path: Path, monkeypatch: Any) -> None:
+    folder = write_city(tmp_path, GOOD, digest="old")  # NAR-11
+    monkeypatch.setattr(nv, "ask", lambda given: (copy.deepcopy(GOOD), {"stop_reason": "end_turn"}))
+    monkeypatch.setattr(nv, "revise", lambda *a: (None, {"stop_reason": "refusal"}))
+    answers = iter(
+        [
+            (
+                [{"field": "summary", "part": "", "guideline": "tone", "reason": "x"}],
+                {"stop_reason": "end_turn"},
+            ),
+            ([], {"stop_reason": "refusal"}),
+            ([], {"stop_reason": "refusal"}),
+        ]
+    )
+    monkeypatch.setattr(nv, "review", lambda given, kept: next(answers))
+    held = nv.run(folder, tmp_path, force=True)
+    assert "summary" not in held["kept"]
+    kept = nv.load(made_up(), folder, tmp_path)
+    assert kept is not None and "summary" not in kept
+
+
+def test_a_finished_review_with_no_answer_is_no_review(monkeypatch: Any) -> None:
+    monkeypatch.setattr(nv, "_call", lambda *a: (None, {"stop_reason": "end_turn"}))
+    flags, record = nv.review({}, {"summary": [{"text": "x", "facts": []}]})
+    assert flags == [] and record["stop_reason"] != "end_turn"

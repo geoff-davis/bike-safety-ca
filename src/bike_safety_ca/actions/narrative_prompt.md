@@ -42,6 +42,17 @@ Write only from the fact file. Follow these rules:
 13. `children_first` lists the corners with heavy children's routes. When it is
     not empty, the summary's first sentence is about those corners and cites at
     least one of them.
+14. Give every number you write a claim in that sentence's `claims`: the id of
+    the number fact (`fact`), the number as you wrote it (`value`), and `words`,
+    the sentence's own words copied exactly that give the number. The words name
+    the place the fact belongs to (unless the line is that place's own line),
+    give its time of day when it has one (and no other time), and follow the
+    number with what it counts ("Elm Road / Oak Street had 6 bike crashes",
+    "3 crashes were from 3 to 7 pm", "about 0.5 typical"). Say what each number
+    counts right after it: write "5 crashes were from 3 to 7 pm", not "5 were
+    from 3 to 7 pm". Fill `place` and `time` from the fact file, or leave them
+    empty for a city-wide figure or one with no time. Years from the fact file
+    need no claim.
 
 Each sentence is a single sentence of at most 45 words. Return the passages in
 the requested structure: the summary, a sentence for each corner (by its id), a

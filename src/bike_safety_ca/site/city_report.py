@@ -252,7 +252,12 @@ def _typical_given(written: str, text: str, stored: Any = None) -> bool:
         if m.group(0) != "\u27e8T\u27e9" and round(float(m.group(0)), 2) not in values:
             continue
         before, after = written[: m.start()], written[m.end() :]
-        if re.match(rf"\s+{word}{{0,5}}?(?:typical|expected)\b", after, flags=re.I):
+        if re.match(
+            rf"\s+{word}{{0,5}}?(?:typical|expected)\b"
+            rf"(?!\s+(?!(?:for|at|of|in|on)\b)(?:\w+\s+)?(?:{other}|walk\w*|corners?)\b)",
+            after,
+            flags=re.I,
+        ):
             return True
         if re.search(
             rf"(?:typical|typically|expected|expect)\w*\s+{word}{{0,6}}?$", before, flags=re.I
