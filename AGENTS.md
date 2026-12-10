@@ -186,6 +186,15 @@ rule the reviewer keeps: it does not open files outside the snapshot.
   (390 px), in print preview, and opened from a shared link to a crash. The
   handoff says what was seen. Those three cases produced most of the findings
   that came back round after round in the long map loops.
+- `/tmp` is a 16 GB RAM disk shared by every agent on the machine. To look at a
+  page in a browser or take a screenshot, use `site.build.thumbnail` or
+  `hospital.pdf.print_url`. A new Chrome launch goes inside a
+  `tempfile.TemporaryDirectory` with `env=pdf.chrome_env(folder)`. Never leave
+  a Chrome profile or a `mkdtemp` folder behind. Build a site to look at into a
+  temporary folder and delete it when done, rather than keeping copies of
+  whole builds in the scratchpad.
+- When the loop ends (accepted, abandoned or at expiry), delete your
+  snapshots: `rm -rf /tmp/bsc-review/<task>-r*`.
 - Answer findings by changing the staged files and sending the next round
   with a new snapshot. Round 1 needs a passing `make check`. A later round
   needs `make lint`, `make typecheck` and the test files that cover the change,

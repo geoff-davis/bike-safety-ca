@@ -45,6 +45,8 @@ testpaths = ["tests"]
 # the 18 s demo tests (one passed 60 s on a 3.12 runner, 2026-11-22).
 timeout = 180
 faulthandler_timeout = 300
+# Keep tmp_path folders only for failed tests; parallel runs otherwise pile them up in /tmp.
+tmp_path_retention_policy = "failed"
 markers = ["slow: takes most of a minute (deselected by default; `make test-all` runs it)"]
 addopts = "-m 'not slow'"
 filterwarnings = [
