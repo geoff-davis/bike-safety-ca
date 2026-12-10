@@ -482,6 +482,8 @@ def found_standouts(city: build.City) -> pd.DataFrame:
 
 
 def test_redesign_periods(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
     other = (
         "- city: elsewhere\n  streets: [Main Street]\n  what: not this town\n"
         "  changes: [{month: 2016-01, cutoff: confirmed, label: x, source: s}]\n"
@@ -507,10 +509,82 @@ def test_redesign_periods(tmp_path: Path) -> None:
     ]
     assert [c["cutoff"] for c in redesign["changes"]] == ["confirmed", "planned"]
     assert redesign["crash_months"] == ["2016-01", "2017-06", "2019-03"]
+    # Each crash from the first change on, by month, with its severity and kind only.
+    one = {"severity": "other visible injury", "kind": "broadside crash"}
+    assert redesign["since"] == {
+        "from": "2017-06",
+        "crashes": [{"month": "2017-06", **one}, {"month": "2019-03", **one}],
+        "known": True,
+    }
+    page = city_report.body(found, "December 2026")
+    assert "<p>Recorded since Jun 2017:</p>" in page
+    assert "<li>Mar 2019: other visible injury, broadside crash</li>" in page
+    # The Jun 2017 crash came before the second change: no claim that all came after.
+    assert "came after" not in page
+    # Only the Mar 2019 crash: after both, the planned one by its planned month.
+    later = {**redesign["since"], "crashes": redesign["since"]["crashes"][1:]}
+    record = {**redesign, "since": later, "changes": [*redesign["changes"]]}
+    assert "<p>It came after both changes as planned (Jan 2018); when it was" in (
+        city_report._since(record)
+    )
+    # With a likely finish from the sources, it is counted from then.
+    record["changes"][-1] = {**record["changes"][-1], "likely_done_by": "2018-06"}
+    assert "and after Jun 2018, by when the last was likely finished." in city_report._since(record)
+    # CRF-11: a crash in the stated finish month is not after it.
+    record["changes"][-1]["likely_done_by"] = "2019-03"
+    assert "came after" not in city_report._since(record)
+    # CRF-14: three or more are "all of them", no count made on the page.
+    three = {**record["since"], "crashes": record["since"]["crashes"] * 3}
+    record["changes"][-1]["likely_done_by"] = "2018-06"
+    assert "<p>All of them came after" in city_report._since({**record, "since": three})
+    # A crash before that likely finish leaves the claim out.
+    record["changes"][-1]["likely_done_by"] = "2019-06"
+    assert "came after" not in city_report._since(record)
+    # One change alone: nothing to add.
+    assert "came after" not in city_report._since({**record, "changes": record["changes"][:1]})
     assert "Too few crashes" in redesign["caution"]
     assert sum("recent_redesigns" in e for e in found["entries"]) == 1
     note = P.summary(P.check(found, [], found_standouts(city)))
     assert "2018-01 (planned)" in note and "2019-03" in note
+
+
+def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
+    """The model's riskiest corners, each with its expected figure and whether the report
+    lists it, and a section setting them against the stand-out corners."""
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    found = F.facts(city)
+    risky = found["modelled_risk"]
+    assert [r["rank"] for r in risky] == list(range(1, min(F.RISK_TOP, len(CORNERS)) + 1))
+    held = found["numbers"]
+    # Expected over the ranking's ten years, shown per ten years: the same figure.
+    assert held[risky[0]["expected"]]["value"] == CORNERS[0][4] + 0.5
+    assert risky[0]["per"] == "per 10 years"
+    assert all(r["city_line"] == "" for r in risky)  # none of the made-up corners is on it
+    entries = {c["name"]: x["id"] for x in found["entries"] for c in x["corners"]}
+    for r in risky:
+        assert r["entry"] == entries.get(r["name"])
+        assert r["listed"] == (r["entry"] is not None)
+    assert held["risk.standout"]["value"] == sum(r["standout"] for r in risky)
+    page = city_report.body(found, "December 2026")
+    assert "Where the model expects the most bike crashes" in page
+    # CRF-01: each opens the map's risky view, where the corner is ranked.
+    first = risky[0]
+    assert f"crash-map.html?view=risk#{first['lat']:.5f},{first['lon']:.5f}" in page
+    # CRF-04: the recorded count names the ranking's years.
+    assert f"recorded in {found['years']}" in page
+    assert "https://bikesafetyca.org/town/methods/risky-intersections.html" not in page
+    assert '<a href="https://bikesafetyca.org/methods/risky-intersections.html">' in page
+    listed = next(r for r in risky if r["listed"])
+    place = next(x["place"] for x in found["entries"] if x["id"] == listed["entry"])
+    assert f"(listed above as place {place})" in page
+    risky[0]["city_line"] = "On the city line with Elsewhere."
+    assert (
+        f"recorded in {found['years']}. On the city line with Elsewhere.</li>"
+        in city_report.body(found, "December 2026").replace(f" (listed above as place {place})", "")
+    )
+    # A city without a ranking file has no such section.
 
 
 def test_redesign_after_the_records_has_no_count(tmp_path: Path) -> None:
@@ -599,6 +673,130 @@ def test_redesign_counts_only_covered_months(tmp_path: Path) -> None:
     assert numbers.held[after["crashes"]]["value"] == 0
 
 
+def test_crashes_since_a_change_only_in_covered_months(tmp_path: Path) -> None:
+    # CRF-02: the list of crashes since a change keeps to the months the records cover.
+    from bike_safety_ca.site import city_report
+
+    crashes = [
+        {"ym": m, "sv": "3", "coll": "broadside", "pk": ""} for m in ("Jun 2017", "Mar 2019")
+    ]
+    # Records from 2018 on: the 2017 crash is left out, and the list says where it starts.
+    later = F._since(crashes, "2017-06", ("2018-01", "2024-11"))
+    assert later is not None and later["from"] == "2018-01"
+    assert [c["month"] for c in later["crashes"]] == ["2019-03"]
+    # Records ending before the change: no list, and the page claims no crash-free time.
+    assert F._since(crashes, "2025-01", ("2015-01", "2024-11")) is None
+    late = ELM.replace("2017-06", "2025-01").replace("2018-01", "2025-06")
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, late), "town"))
+    entry = next(e for e in found["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert entry["recent_redesigns"][0]["since"] is None
+    page = city_report.body(found, "December 2026")
+    assert "No bike crash recorded there since" not in page and "Recorded since" not in page
+    # Records that do cover the change but hold no crash after it say so.
+    empty = F._since(crashes, "2020-01", ("2015-01", "2024-11"))
+    assert empty == {"from": "2020-01", "crashes": [], "known": True}
+    assert "No bike crash recorded there since Jan 2020." in city_report._since({"since": empty})
+    # CRF-02, round 3: with the months unknown, crashes are listed but none is no claim.
+    unknown = F._since(crashes, "2025-01", None)
+    assert unknown == {"from": "2025-01", "crashes": [], "known": False}
+    assert city_report._since({"since": unknown}) == ""
+    listed = F._since(crashes, "2019-01", None)
+    assert listed is not None and [c["month"] for c in listed["crashes"]] == ["2019-03"]
+    assert "Mar 2019" in city_report._since({"since": listed})
+
+
+NOTE = (
+    "- city: town\n"
+    "  streets: [Cedar Street, Elm Street]\n"
+    "  notes:\n"
+    "    - {text: The lanes here are painted., source: https://example.org/n}\n"
+)
+
+
+def test_a_note_without_a_dated_change(tmp_path: Path) -> None:
+    """A changes-file item with notes and no changes is context for a corner: shown with
+    its source, never counted as a redesign."""
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE), "town"))
+    entry = next(e for e in found["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert entry["street_notes"] == [
+        {
+            "corner": "Cedar Street / Elm Street",
+            "text": "The lanes here are painted.",
+            "source": "https://example.org/n",
+        }
+    ]
+    assert "recent_redesigns" not in entry
+    assert sum("street_notes" in e for e in found["entries"]) == 1
+    page = city_report.body(found, "December 2026")
+    assert (
+        '<p class="context">The lanes here are painted.'
+        ' <a href="https://example.org/n">Source</a></p>' in page
+    )
+    # With a redesign of the same streets, both are given.
+    both = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM + NOTE), "town"))
+    entry = next(e for e in both["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert len(entry["recent_redesigns"]) == 1 and len(entry["street_notes"]) == 1
+    # CRF-10: notes ahead of a dated item leave its figures' ids as they were.
+    plain = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    noted = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE * 2 + ELM), "town"))
+    ids = [[k for k in x["numbers"] if ".redesign." in k] for x in (plain, noted)]
+    assert ids[0] == ids[1]
+    # CRF-09: the same words from two sources are both kept; exact repeats once.
+    other = NOTE.replace("example.org/n", "example.org/m")
+    twice = F.facts(city, changes=F.street_changes(_changes(tmp_path, NOTE * 2 + other), "town"))
+    entry = next(e for e in twice["entries"] if e["name"] == "Cedar Street / Elm Street")
+    assert [n["source"] for n in entry["street_notes"]] == [
+        "https://example.org/n",
+        "https://example.org/m",
+    ]
+    # CRF-08: on a corridor's card the note names its corner.
+    corridor = next(e for e in found["entries"] if e["kind"] == "corridor")
+    name = corridor["corners"][1]["name"]
+    corridor["street_notes"] = [{"corner": name, "text": "Painted.", "source": "https://e.org"}]
+    page = city_report.body(found, "December 2026")
+    assert f'<p class="context">{html.escape(name)}: Painted.' in page
+
+
+@pytest.mark.parametrize(
+    "notes",
+    [
+        "  notes: []\n",
+        "  notes:\n    - {text: no source}\n",
+        "  notes:\n    - just words\n",
+        "  notes:\n    - {text: ' ', source: ' '}\n",
+        "  notes: words\n",
+        "  notes:\n    - {text: [Painted, lanes], source: 123}\n",
+    ],
+)
+def test_a_note_needs_text_and_source(tmp_path: Path, notes: str) -> None:
+    body = "- city: town\n  streets: [Elm Street]\n" + notes
+    with pytest.raises(ValueError, match="each note needs text and source"):
+        F.street_changes(_changes(tmp_path, body), "town")
+
+
+@pytest.mark.parametrize("done", ["2017-12", "2018", "2018-13"])
+def test_likely_done_by_checked(tmp_path: Path, done: str) -> None:
+    body = ELM.replace("cutoff: planned,", f"cutoff: planned, likely_done_by: '{done}',")
+    with pytest.raises(ValueError, match="likely_done_by"):
+        F.street_changes(_changes(tmp_path, body), "town")
+    confirmed = ELM.replace("cutoff: confirmed,", "cutoff: confirmed, likely_done_by: '2018-06',")
+    with pytest.raises(ValueError, match="likely_done_by"):
+        F.street_changes(_changes(tmp_path, confirmed), "town")
+
+
+def test_an_item_gives_changes_or_notes_not_both(tmp_path: Path) -> None:
+    # CRF-07: a dated item with notes would skip their checks.
+    body = ELM + "  notes:\n    - {text: words}\n"
+    with pytest.raises(ValueError, match="changes or notes, not both"):
+        F.street_changes(_changes(tmp_path, body), "town")
+
+
 def test_places_to_watch_by_walking_and_cycling() -> None:
     # Weak corners go to the watch list, most potential trips first, up to WATCH; one
     # with at least the city's median trips is marked; the rest are left out with why.
@@ -658,9 +856,13 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert "Places to watch" in page and "Ash Street / Birch Street" in page
     assert "Changed recently." in page and "planned date" in page
     assert "Too few crashes to tell" in page
-    # No routes study: no section on children's routes.
-    assert "Children's routes" not in page
-    assert "Children's routes" in city_report.body(held, "December 2026", has_routes=True)
+    # The school routes are said on each card, so there is no section of them.
+    routed = city_report.body(held, "December 2026", has_routes=True)
+    assert "Children's routes" not in page and "Children's routes" not in routed
+    # The patterns follow the corners they describe, before anything else.
+    if held["patterns"]:
+        assert "What the crashes at these corners share" in page
+        assert page.index('</ol><section class="patterns">') < page.index("Places to watch")
     assert "compared with others in the city only" in page
     # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
     assert held["entries"][0]["kind"] == "corridor"
@@ -668,12 +870,19 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert f"over {held['years']}" in page
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
-        assert "of the listed corners," in page and "listed places," not in page
+        assert "bike crashes at the listed corners (" in page and "listed places," not in page
     # CRP-04: a priority place with its optional words missing still renders.
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
     ]
-    assert "The route study marks a priority place for cycling (S1)." in city_report.body(
+    assert "The route study marks a priority place for cycling." in city_report.body(
+        held, "December 2026"
+    )
+    # CRF-06: words of blanks are no words; with no link either, nothing is bracketed.
+    held["entries"][0]["routes"]["priority_places"] = [
+        {"study": None, "mode": "bike", "tag": "S1", "where": "   ", "why": None}
+    ]
+    assert "The route study marks a priority place for cycling." in city_report.body(
         held, "December 2026"
     )
     # Two places in one study with no location but distinct tags are both said.
@@ -682,7 +891,8 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
         for tag in ("W1", "W2")
     ]
     both = city_report.body(held, "December 2026")
-    assert "(W1)" in both and "(W2)" in both
+    assert both.count("marks a priority place for cycling: busy.") == 2
+    assert "W1" not in both and "W2" not in both
     # More patterns than shown: the page gives the count the facts hold.
     one = {
         "id": "pattern.x",
@@ -811,7 +1021,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert f'href="{lane}"' in page
     assert "a bike lane on <a" in page and "a signal at <a" in page
     assert "flags a crossing for cycling <a" in page
-    assert ">(C1, Main Street and Oak Street)</a>" in page
+    assert ">(Main Street and Oak Street)</a>" in page
     assert "What the route studies found" in page
     assert "(at place to watch 1)" in page
     # City-wide, grouped under the study's name: each line starts with what it found.
@@ -875,6 +1085,40 @@ def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.M
     # Only what is mapped for crossing, not the bike lanes there.
     assert "already maps marked crosswalks there: check on site" in text
     assert "bike lanes" not in text
+    # A place the study says has no crosswalk, where the map shows one: the study's claim
+    # is dropped, its other reasons kept, and the two claims are never printed together.
+    facts = city_report.Facts(held)
+    why = (
+        "crossing A Road: 10,000 vehicles a day (+2); no marked crosswalk on the map (+1); 4 lanes"
+    )
+    both = F._place(numbers, "p.4", {**place, "tag": "C4", "why": why}, {})
+    line = city_report._place(facts, both)
+    assert "no marked crosswalk" not in line
+    assert ": crossing A Road: 10,000 vehicles a day; 4 lanes." in line
+    assert "maps marked crosswalks there, so the other reasons the study gives" in line
+    # With no other reason, the finding is left for a check on site.
+    line = city_report._place(facts, said)
+    assert "no marked crosswalk" not in line
+    assert "maps marked crosswalks there: check on site what the finding still asks for." in line
+    # CRF-12: a location prefix alone is no reason; with one, its punctuation is kept.
+    w = "crossing A Road: no marked crosswalk on the map (+1)"
+    line = city_report._place(facts, F._place(numbers, "p.5", {**place, "tag": "C5", "why": w}, {}))
+    assert ": crossing A Road. OpenStreetMap" in line and "check on site" in line
+    w += "; 4 lanes"
+    line = city_report._place(facts, F._place(numbers, "p.6", {**place, "tag": "C6", "why": w}, {}))
+    assert ": crossing A Road: 4 lanes. OpenStreetMap" in line
+    # CRF-13: the study's words are matched whatever their case.
+    w = "No marked crosswalk on the map (+1); 4 lanes"
+    upper = F._place(numbers, "p.7", {**place, "tag": "C7", "why": w}, {})
+    assert upper["already"] is True
+    line = city_report._place(facts, upper)
+    assert "marked crosswalk on the map" not in line and ": 4 lanes. OpenStreetMap" in line
+    # CRF-15: a crossing mapped at a signal, with no signal node, answers it as well.
+    mapped.update(marked_crossings=False, signal_crossings=1)
+    at_signal = F._place(numbers, "p.8", {**place, "tag": "C8", "why": w}, {})
+    assert at_signal["already"] is True
+    line = city_report._place(facts, at_signal)
+    assert "maps crossings at the signal there" in line and "marked crosswalk on" not in line
 
 
 def test_barrier_screen_missing_or_unreadable(tmp_path: Path) -> None:
@@ -1052,5 +1296,7 @@ def test_two_places_with_the_same_words_are_both_said(tmp_path: Path) -> None:
         {**one, "tag": "S2", "lat": 37.0, "lon": -122.004},
     ]
     page = city_report.body(found, "December 2026")
-    assert page.count(">(S1, Main Street)</a>") == 1
-    assert page.count(">(S2, Main Street)</a>") == 1
+    # The tags are left off the page (they mean nothing off the study's map), so the
+    # two spots read alike and are told apart by where their links open.
+    assert page.count(">(Main Street)</a>") == 2
+    assert page.count(',bike-kid,S1"') == 1 and page.count(',bike-kid,S2"') == 1

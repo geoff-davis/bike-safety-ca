@@ -1123,7 +1123,14 @@ with its words. A listed corner named in `config/streets/changes.yaml`, a
 hand-kept list of street redesigns with their public sources, also gets its
 crashes counted before, between and after the changes (`recent_redesigns`, a
 list with a record for each such corner), with a caution that a few crashes
-cannot show a change in the rate. The rules for choosing and ordering corners
+cannot show a change in the rate. Each crash from the first change on is listed
+on its own (`since`): its month, severity and kind, nothing more. When there was more than one change and every one of those crashes came after
+the last, the report says so; a planned last change counts from
+`likely_done_by` where the sources suggest when it was done.
+An item of that file with `notes` in place of `changes` is context for a corner
+with no dated change to count around (painted lanes only, say, or a project
+planned but not funded): each note is a sentence with its public source, shown
+on the corner's card (`street_notes`), and nothing is counted. The rules for choosing and ordering corners
 are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
 the city only. The file holds counts for single corners, like the crash map:
 read it before passing it on.
@@ -1160,7 +1167,21 @@ kind that helps the most people. The barrier screen is read from the data the st
 carries, since the export's `site.json` does not list it; without that page the
 barriers are left out. Where a study points to a crossing that OpenStreetMap
 already maps (a crosswalk where the study says none is mapped, or a signal it
-would add), the report says so and asks for a check on site.
+would add), the report says so and asks for a check on site. It then leaves out
+the study's "no marked crosswalk" and keeps its other reasons (traffic, lanes to
+cross), which are what still make the crossing hard: the study reads only the
+junction's own map node, so it misses a crosswalk mapped a few metres along the
+road.
+
+Beside the stand-out corners, the facts hold the model's five riskiest
+intersections in the city (`modelled_risk`, the crash map's risky intersections
+view), each with its expected figure and whether the report lists it. The report
+sets the two lists apart: the risky intersections are mostly busy corners, while
+a stand-out corner has more crashes than the model expects for a corner like it,
+which can point to its layout. It links to the model's methods page.
+
+The report leaves out the route studies' own tags for places (C1, S1): they mean
+nothing off the study's map, and each place's link opens the map there.
 
 The report's links are full `https://bikesafetyca.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with

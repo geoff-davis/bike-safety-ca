@@ -4,7 +4,8 @@
 # counted before, between and after the changes. Each change starts on the first
 # of its month (YYYY-MM); cutoff is "confirmed" when a source says the change
 # was in place by then, "planned" when it gives only the planned window. Say
-# only what the sources say.
+# only what the sources say. A planned change may add likely_done_by (YYYY-MM):
+# the month by which its sources suggest it was done, though none confirms it.
 - city: los-altos
   streets: [Casita Way, Jardin Drive]
   what: Jardin Drive, beside Los Altos High School, was redesigned twice.
@@ -17,6 +18,7 @@
       source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
     - month: 2024-08
       cutoff: planned
+      likely_done_by: 2024-12
       # No source found confirms when it was finished. The council accepted the
       # 2024 street resurfacing project as complete on December 10, 2024, without
       # naming its streets (minutes:
@@ -27,3 +29,18 @@
         25, 2024); when it was finished is not confirmed, though likely by
         December 2024.
       source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-
+# Homestead Road / Sweet Oak Street (Fallen Leaf Lane on the north side) has no
+# dated change to count around, so it gets notes only. Searched December 2026:
+# no source dates its painted bike lanes. Los Altos's Homestead Road Safety
+# Improvements (approved March 2013, completion accepted by Resolution 2014-25)
+# added a lighted crosswalk with flashing beacons at Fallen Leaf Lane before the
+# crash records begin (2015), so there is no before period to count.
+- city: los-altos
+  streets: [Homestead Road, Sweet Oak Street]
+  notes:
+    - text: >-
+        The bike lanes on Homestead Road here are painted, with nothing between
+        them and traffic. VTA's Homestead Safe Routes to School project plans a
+        traffic signal and separated bikeways at this corner; funding for its
+        final design and construction was not settled as of October 2025.
+      source: https://www.vta.org/sites/default/files/2025-10/FS-Homestead-SRTS.pdf

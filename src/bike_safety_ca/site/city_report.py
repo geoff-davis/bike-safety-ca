@@ -27,6 +27,7 @@ PATTERNS = facts_module.SHOWN_PATTERNS  # listed, most widely shared first; the 
 # map opens on its stand-out corners, the layer every listed place comes from.
 SITE = "https://bikesafetyca.org"
 CRASH_MAP = "crash-map.html?view=unusual"
+RISK_MAP = "crash-map.html?view=risk"  # the map's risky intersections view
 ROUTES_ZOOM = 17  # the route map's zoom at a place: its streets and crossings
 MODE_WORDS = {"walk": "walking", "bike": "cycling"}
 
@@ -60,9 +61,10 @@ def _site(facts: Facts, path: str) -> str:
     return f"{SITE}/{facts.held['city']['id']}/{path}"
 
 
-def crash_link(facts: Facts, lat: float, lon: float) -> str:
-    """The crash map on the published site, at a place, with stand-out corners shown."""
-    return e(_site(facts, CRASH_MAP) + view(lat, lon))
+def crash_link(facts: Facts, lat: float, lon: float, page: str = CRASH_MAP) -> str:
+    """The crash map on the published site, at a place, with stand-out corners shown
+    (or with ``page``'s view, such as the risky intersections)."""
+    return e(_site(facts, page) + view(lat, lon))
 
 
 def routes_link(facts: Facts, item: Mapping[str, Any], place: str) -> str:
@@ -126,6 +128,7 @@ def _redesign(facts: Facts, record: Mapping[str, Any]) -> str:
             periods.append(
                 f"{_period(period)}: {_crashes(facts, period['crashes'])}{_counted(period)}"
             )
+    planned = any(c["cutoff"] == "planned" for c in record["changes"])
     return (
         f'<div class="redesign"><p><strong>Changed recently.</strong> {e(record["what"])}'
         f" {changes}</p><p>Recorded at {e(record['corner'])}: "
@@ -133,11 +136,67 @@ def _redesign(facts: Facts, record: Mapping[str, Any]) -> str:
         + ". Too few crashes to tell whether the changes made a difference."
         + (
             " A planned date is when the work was meant to be done, not a confirmed finish."
-            if any(c["cutoff"] == "planned" for c in record["changes"])
+            if planned
             else ""
         )
-        + "</p></div>"
+        + f"</p>{_since(record)}</div>"
     )
+
+
+def _span(facts: Facts) -> str:
+    """ ", of records from 2015 to November 2026": the ranking's years, which every
+    corner's count covers, ending at the month the records reach when that is in them."""
+    if "city.first_year" not in facts.numbers or "city.last_year" not in facts.numbers:
+        return ""
+    last = facts.text("city.last_year")
+    through = str(facts.held.get("records_through") or "")
+    end = through if through.endswith(last) else last
+    return f", of records from {facts.text('city.first_year')} to {e(end)}"
+
+
+def _since(record: Mapping[str, Any]) -> str:
+    """The crashes recorded since the first change, one a line: month, severity, kind."""
+    since = record.get("since")
+    if since is None:  # the records do not reach the first change
+        return ""
+    first = _month(since["from"])
+    if not since["crashes"]:
+        # Only where the records' months are known to reach the period.
+        return f"<p>No bike crash recorded there since {first}.</p>" if since["known"] else ""
+    rows = "".join(
+        f"<li>{_month(c['month'])}: {e(c['severity'])}"
+        + (f", {e(c['kind'])}" if c["kind"] else "")
+        + "</li>"
+        for c in since["crashes"]
+    )
+    return f'<p>Recorded since {first}:</p><ul class="since">{rows}</ul>{_after_all(record)}'
+
+
+def _after_all(record: Mapping[str, Any]) -> str:
+    """Whether every crash since came after the last change too, said plainly when there
+    was more than one change; a planned last change counts from when it was likely done
+    by, if the sources say, else from its planned month."""
+    changes, crashes = record.get("changes", []), record["since"]["crashes"]
+    if len(changes) < 2:
+        return ""
+    last = changes[-1]
+    end = last.get("likely_done_by") or last["month"]
+    # After a stated finish month means the month after it; a planned month alone is
+    # when the change starts, so a crash in it counts as after.
+    if not all(
+        c["month"] > end if last.get("likely_done_by") else c["month"] >= end for c in crashes
+    ):
+        return ""
+    who = "It" if len(crashes) == 1 else "Both" if len(crashes) == 2 else "All of them"
+    what = "both changes" if len(changes) == 2 else "every change"
+    line = f"{who} came after {what}"
+    if last["cutoff"] == "planned":
+        line += (
+            f", and after {_month(end)}, by when the last was likely finished"
+            if last.get("likely_done_by")
+            else f" as planned ({_month(end)}); when it was finished is not confirmed"
+        )
+    return f"<p>{line}.</p>"
 
 
 def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -154,12 +213,13 @@ def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
         )
     if facts.value(f["child_crashes"]):
         stats.append(f"<li><b>{facts.text(f['child_crashes'])}</b> with a child cyclist</li>")
-    line = "Recorded"
+    # The years of the corner's own first and latest crash, against the records' span,
+    # which is the same for every corner: a later first year is not a shorter record.
+    line = ""
     if "first_year" in f and "last_year" in f:
         first, last = facts.text(f["first_year"]), facts.text(f["last_year"])
-        line += f" from {first} to {last}." if first != last else f" in {first}."
-    else:
-        line += "."
+        line = f"First in {first}, latest in {last}" if first != last else f"All in {first}"
+        line += f"{_span(facts)}."
     if "typical_crashes" in f and "extra_crashes" in f:
         # The comparison is over the ranking's years, and for a corridor it is the
         # typical count of its corners together.
@@ -176,7 +236,8 @@ def _figures(facts: Facts, entry: Mapping[str, Any]) -> str:
     shared = entry.get("shared_conflict")
     if shared:
         line += f" {facts.text(shared['crashes'])} of them involved a {e(shared['conflict'])}."
-    return f'<ul class="stats">{"".join(stats)}</ul><p>{line}</p>'
+    line = line.strip()
+    return f'<ul class="stats">{"".join(stats)}</ul>' + (f"<p>{line}</p>" if line else "")
 
 
 def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -251,12 +312,41 @@ def _place(facts: Facts, place: Mapping[str, Any]) -> str:
     mode = MODE_WORDS.get(str(place.get("mode")))
     if mode:
         what += f" for {mode}"
-    where = _bracket([str(place[k]) for k in ("tag", "where") if place.get(k)])
-    if where and place.get("tag"):
-        where = f" {_linked(routes_link(facts, place, str(place['tag'])), where.strip())}"
+    # The study's own tag (C1, S1) means nothing off its map: it only finds the place there.
+    words = str(place.get("where") or "").strip()
+    where = _bracket([words] if words else [])
+    if place.get("tag"):
+        url = routes_link(facts, place, str(place["tag"]))
+        if url:
+            where = f" {_linked(url, where.strip() or 'on the route map')}"
+    why = _plain(str(place.get("why") or ""))
+    mapped = facts_module.NO_CROSSWALK in why.lower() and _already(facts, place)
+    if mapped:
+        # The map shows a crosswalk (or signal) the study's own check missed: its claim of
+        # none is dropped, never printed beside the map's, and the rest is what is left.
+        # The reasons follow a "crossing Main Street: " prefix, kept as it is.
+        prefix = re.match(r"crossing [^:;]*:\s*", why)
+        head = prefix.group(0) if prefix else ""
+        reasons = why[len(head) :]
+        left = [
+            r.strip()
+            for r in reasons.split(";")
+            if r.strip() and facts_module.NO_CROSSWALK not in r.lower()
+        ]
+        why = head + "; ".join(left) if left else head.strip(" :")
+        found = _and(_crossing(place["existing"]))
+        return (
+            f"{_study(place)} {what}{where}" + (f": {e(why)}" if why else "") + "."
+            f" OpenStreetMap ({_as_of(facts)}) maps {found} there"
+            + (
+                ", so the other reasons the study gives are what still make it hard to cross."
+                if left
+                else ": check on site what the finding still asks for."
+            )
+        )
     return (
         f"{_study(place)} {what}{where}"
-        + (f": {e(_plain(str(place['why'])))}" if place.get("why") else "")
+        + (f": {e(why)}" if why else "")
         + f".{_already(facts, place)}"
     )
 
@@ -351,6 +441,17 @@ def _existing(facts: Facts, entry: Mapping[str, Any]) -> str:
     )
 
 
+def _notes(entry: Mapping[str, Any]) -> str:
+    """Hand-kept context for a corner from public sources, each with its source; a
+    corridor's names the corner it is about."""
+    corridor = entry.get("kind") == "corridor"
+    return "".join(
+        f'<p class="context">{e(n["corner"]) + ": " if corridor else ""}{e(n["text"])}'
+        f' <a href="{e(n["source"])}">Source</a></p>'
+        for n in entry.get("street_notes", [])
+    )
+
+
 def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) -> str:
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
@@ -373,7 +474,7 @@ def _entry(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str]) 
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
         f"{corners}{_figures(facts, entry)}{_routes(facts, entry)}"
-        f"{_existing(facts, entry)}{redesigns}</div></li>"
+        f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
 
@@ -412,6 +513,51 @@ def _watch(facts: Facts) -> str:
         f"<p>{e(facts.held['watch_rule'])} Too few crashes to be sure about any of them;"
         " worth a look where many people walk and cycle.</p>"
         f'<ol class="watch">{"".join(rows)}</ol></section>'
+    )
+
+
+def _risk(facts: Facts, names: Mapping[str, str]) -> str:
+    """The model's riskiest intersections, set against the stand-out corners above."""
+    risky = facts.held.get("modelled_risk") or []
+    if not risky:
+        return ""
+    years = f" in {e(str(facts.held['years']))}" if facts.held.get("years") else ""
+    rows = []
+    for r in risky:
+        line = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP)}">{e(r["name"])}</a>: '
+        if r.get("expected"):
+            line += f"{facts.text(r['expected'])} bike crashes expected {e(r['per'])}; "
+        line += f"{_crashes(facts, r['bike_crashes'])} recorded{years}"
+        if r["listed"] and names.get(str(r.get("entry"))):
+            line += f" (listed above as place {e(names[str(r['entry'])])})"
+        elif r["listed"]:
+            line += " (also listed above)"
+        elif r["standout"]:
+            line += " (also a stand-out corner)"
+        line += "."
+        if r.get("city_line"):
+            line += f" {e(r['city_line'])}"
+        rows.append(f"<li>{line}</li>")
+    both = facts.value("risk.standout")
+    overlap = (
+        "None of them is also a stand-out corner."
+        if not both
+        else f"{facts.text('risk.standout')} of them {'is' if both == 1 else 'are'} also"
+        " a stand-out corner."
+    )
+    method = f"{SITE}/methods/risky-intersections.html"  # the site's, not the city's
+    return (
+        '<section class="risk"><h2>Where the model expects the most bike crashes</h2>'
+        "<p>The site's crash model estimates how many bike crashes a corner like each"
+        " intersection would have, from its car crashes and the bike crashes along its"
+        " streets, moved part of the way towards its own record. These are mostly busy"
+        " corners: car crashes and nearby bike crashes stand in for traffic."
+        " The corners above are a different list: they had more bike crashes than the model"
+        " expects for corners like them, which can point to how the corner is laid out."
+        f" {overlap}</p>"
+        f'<ol class="risk">{"".join(rows)}</ol>'
+        f'<p class="how">How the model works: <a href="{e(method)}">'
+        f"{e(method.removeprefix('https://'))}</a></p></section>"
     )
 
 
@@ -460,10 +606,11 @@ def _patterns(facts: Facts) -> str:
     if not patterns:
         return ""
     more = len(patterns) > PATTERNS
+    total = facts.text("patterns.total_crashes")
     rows = "".join(
         f"<li><strong>{e(p['label'][:1].upper() + p['label'][1:])}</strong>:"
-        f" at {facts.text(p['corners'])} of the listed corners,"
-        f" {facts.text(p['crashes'])} crashes ({facts.text(p['share'])} of theirs).</li>"
+        f" {facts.text(p['crashes'])} of the {total} bike crashes at the listed corners"
+        f" ({facts.text(p['share'])}), at {facts.text(p['corners'])} of the corners.</li>"
         for p in patterns[:PATTERNS]
     )
     if more:
@@ -474,28 +621,10 @@ def _patterns(facts: Facts) -> str:
             " listed here.</li>"
         )
     return (
-        '<section class="patterns"><h2>What the crashes share</h2>'
-        "<p>Each is shared by at least three of the listed corners, or half of them.</p>"
+        '<section class="patterns"><h2>What the crashes at these corners share</h2>'
+        "<p>Across the bike crashes at the corners listed above, each pattern is shared by"
+        " at least three of the corners, or half of them.</p>"
         f'<ul class="patterns">{rows}</ul></section>'
-    )
-
-
-def _kids(facts: Facts, has_routes: bool) -> str:
-    if not has_routes:
-        return ""
-    on_routes = [x for x in facts.held["entries"] if (x.get("routes") or {}).get("schools")]
-    if on_routes:
-        line = (
-            "Listed places on modelled routes to school: "
-            + _and([f"{e(x['name'])} ({e(_and(x['routes']['schools']))})" for x in on_routes])
-            + "."
-        )
-    else:
-        line = "None of the listed places is on a modelled route to school."
-    return (
-        '<section class="kids"><h2>Children\'s routes to school</h2>'
-        f"<p>{line} Route counts are potential trips from a model of where children live"
-        " and how they would go, not counts of real trips.</p></section>"
     )
 
 
@@ -574,7 +703,7 @@ def body(
 ) -> str:
     """The report's page body from the city's facts. ``pictures`` maps an entry's id to
     its picture's address beside the page; ``has_routes``: the city has a routes study,
-    so the page has a section on children's routes. ``credits``: the sources to list, by
+    so the page points to the route studies' sources. ``credits``: the sources to list, by
     default the facts file's."""
     facts = Facts(held)
     city = e(held["city"]["name"])
@@ -597,14 +726,15 @@ def body(
         f'<div class="report"><div class="band"><p class="kicker">Bike safety briefing</p>'
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
-        f' · <a href="{e(_site(facts, "index.html"))}">the city\'s page</a></p>'
+        f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
         f"{_headline(facts)}</div>"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"<p>The places in {city} where more bike crashes were recorded than"
         " at corners like them, most first. Each name opens the crash map there.</p>"
-        f'<ol class="corners">{listed}</ol>{_watch(facts)}{left_line}'
-        f"{_findings(facts, spots)}{_kids(facts, has_routes)}{_patterns(facts)}"
+        f'<ol class="corners">{listed}</ol>{_patterns(facts)}{_watch(facts)}{left_line}'
+        f"{_risk(facts, names)}"
+        f"{_findings(facts, spots)}"
         f"{_steps(facts, names)}"
         f"{_limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'

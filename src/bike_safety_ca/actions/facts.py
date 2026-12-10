@@ -62,6 +62,7 @@ SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
 MOST = 10  # the most corners a report lists
+RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
@@ -646,8 +647,11 @@ def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | 
     }
     # Only where the study says no crosswalk is mapped: a crossing it flags for its traffic
     # alone is not answered by the crosswalk already there.
-    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or ""):
-        out.update(_crossing_check(osm, p["lat"], p["lon"], ALREADY["crosswalk"]))
+    if out["kind"] == "crossing" and NO_CROSSWALK in str(p.get("why") or "").lower():
+        # A crossing mapped at a signal (a footway crossing tagged with the signal, no
+        # signal node of its own) answers it too; barriers keep ALREADY as it is.
+        needs = (*ALREADY["crosswalk"], "signal_crossings")
+        out.update(_crossing_check(osm, p["lat"], p["lon"], needs))
     return out
 
 
@@ -918,6 +922,60 @@ def patterns(
     return found
 
 
+def modelled_risk(
+    numbers: Numbers,
+    city: build.City,
+    years: tuple[int, int] | None,
+    found: Sequence[Corner],
+    grouped: Sequence[tuple[str, Sequence[Corner]]],
+    n: int = RISK_TOP,
+) -> list[dict[str, Any]]:
+    """The model's riskiest intersections in the city, the crash map's "risky intersections"
+    view: the most bike crashes expected at a corner like each, a figure driven mostly by
+    how busy it is. Each says whether it is also a stand-out corner, and the report's
+    entry (``grouped``: entry key and its corners) that lists it, if one does."""
+    # The report needs the ranking (``candidates``), so it is there.
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    standout = {int(c.row.intersection) for c in found}
+    listed = {int(c.row.intersection): key for key, members in grouped for c in members}
+    out = []
+    for place, (_, row) in enumerate(ranking.top(path, n).iterrows(), start=1):
+        key = f"risk.{place}"
+        expected = ranking._per(ranking._estimate(row.expected_bike_crashes), years)
+        item: dict[str, Any] = {
+            "id": key,
+            "rank": int(row["rank"]),
+            "name": ranking.named(row.streets),
+            "lat": round(float(row.latitude), 6),
+            "lon": round(float(row.longitude), 6),
+            "bike_crashes": numbers.add(
+                f"{key}.bike_crashes",
+                int(row.observed_bike_crashes),
+                unit="police-recorded bike crashes in the ranking's years",
+            ),
+            "standout": int(row.intersection) in standout,
+            "listed": int(row.intersection) in listed,
+            "entry": listed.get(int(row.intersection)),
+            "per": ranking.unit(years),
+            # A corner on the city line counts for the city, as on its page and map.
+            "city_line": ranking._line(row).strip(),
+        }
+        if expected is not None:
+            item["expected"] = numbers.add(
+                f"{key}.expected",
+                expected,
+                ranking.shown(expected),
+                unit=f"bike crashes expected at a corner like this {ranking.unit(years)}",
+            )
+        out.append(item)
+    numbers.add(
+        "risk.standout",
+        sum(1 for r in out if r["standout"]),
+        unit="of the model's riskiest intersections in the report that are stand-out corners",
+    )
+    return out
+
+
 def _order(key: str) -> tuple[int, str]:
     tail = key.rsplit(".", 1)[-1]
     return (int(tail), key) if tail.isdigit() else (0, key)
@@ -947,7 +1005,9 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
     """The city's known street redesigns (``config/streets/changes.yaml``); none without
-    the file. Months are real calendar months, each later than the one before."""
+    the file. Months are real calendar months, each later than the one before. An item
+    with ``notes`` in place of ``changes`` is context for a corner with no dated change
+    to count around: each note a sentence and its public source."""
     if path is None or not path.exists():
         return []
     found = []
@@ -956,6 +1016,22 @@ def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
             continue
         if not item.get("streets") or not all(street_key(str(x)) for x in item["streets"]):
             raise ValueError(f"{path}: {item.get('streets')}: name at least one street")
+        if "notes" in item:
+            if "changes" in item:
+                raise ValueError(f"{path}: {item['streets']}: give changes or notes, not both")
+            notes = item["notes"]
+            if (
+                not isinstance(notes, list)
+                or not notes
+                or not all(
+                    isinstance(n, dict)
+                    and all(isinstance(n.get(k), str) and n[k].strip() for k in ("text", "source"))
+                    for n in notes
+                )
+            ):
+                raise ValueError(f"{path}: {item['streets']}: each note needs text and source")
+            found.append(item)
+            continue
         months = [str(c["month"]) for c in item["changes"]]
         try:
             for month in months:
@@ -970,6 +1046,17 @@ def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
         for change in item["changes"]:
             if change.get("cutoff") not in ("confirmed", "planned"):
                 raise ValueError(f"{path}: {item['streets']}: cutoff is confirmed or planned")
+            # A planned change may say when it was likely done by, as its sources suggest.
+            done = change.get("likely_done_by")
+            if done is not None and not (
+                change["cutoff"] == "planned"
+                and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(done))
+                and str(done) >= str(change["month"])
+            ):
+                raise ValueError(
+                    f"{path}: {item['streets']}: likely_done_by is YYYY-MM, on a planned"
+                    " change, not before its month"
+                )
         found.append(item)
     return found
 
@@ -983,6 +1070,63 @@ def _month_before(month: str) -> str:
     """The calendar month before a YYYY-MM month."""
     year, n = int(month[:4]), int(month[5:])
     return f"{year - 1}-12" if n == 1 else f"{year}-{n - 1:02d}"
+
+
+def _since(
+    crashes: Sequence[dict[str, Any]], first: str, covered: tuple[str, str] | None
+) -> dict[str, Any] | None:
+    """Each crash recorded from the first change on, by month, with only its severity and
+    kind, so a reader can see what happened after the street changed: ``from``, the
+    month the list starts (the first change, or the records' first month if later), and
+    ``crashes``. Only months the records cover count; ``None`` when they end before the
+    first change. Without known months (``covered`` None) crashes are still listed, but
+    an empty list proves nothing."""
+    if covered is not None and first > covered[1]:
+        return None
+    start = max(first, covered[0]) if covered is not None else first
+    out = []
+    for crash in crashes:
+        month = _month(str(crash["ym"]))
+        if month < start or (covered is not None and month > covered[1]):
+            continue
+        conflict = movement.conflict(str(crash.get("pk") or ""))
+        kind = str(crash.get("coll") or "")
+        out.append(
+            {
+                "month": month,
+                "severity": codes.SEVERITY.get(str(crash.get("sv")), "severity not recorded"),
+                "kind": conflict
+                or (f"{kind} crash" if kind and kind not in ("not stated", "other") else ""),
+            }
+        )
+    # ``known``: the records' months are known, so an empty list means none was recorded.
+    return {
+        "from": start,
+        "crashes": sorted(out, key=lambda c: c["month"]),
+        "known": covered is not None,
+    }
+
+
+def street_notes(
+    members: Sequence[Corner], changes: Sequence[dict[str, Any]]
+) -> list[dict[str, str]]:
+    """The hand-kept notes (``notes`` items of the changes file) for the entry's corners:
+    the corner, the sentence and its source, each note once."""
+    found: list[dict[str, str]] = []
+    for member in members:
+        streets = set(member.streets)
+        for item in changes:
+            if "notes" not in item or not {street_key(s) for s in item["streets"]} <= streets:
+                continue
+            for note in item["notes"]:
+                said = {
+                    "corner": member.name,
+                    "text": str(note["text"]).strip(),
+                    "source": str(note["source"]).strip(),
+                }
+                if said not in found:  # exact repeats only
+                    found.append(said)
+    return found
 
 
 def redesigns(
@@ -1001,7 +1145,9 @@ def redesigns(
     for member in members:
         streets = set(member.streets)
         si = int(member.row.intersection)
-        for i, item in enumerate(changes, start=1):
+        # Numbered among the dated items only, so adding notes never renumbers a figure.
+        dated = [item for item in changes if "changes" in item]
+        for i, item in enumerate(dated, start=1):
             if not {street_key(s) for s in item["streets"]} <= streets:
                 continue
             months = [str(c["month"]) for c in item["changes"]]
@@ -1044,10 +1190,16 @@ def redesigns(
                     "what": item["what"],
                     "changes": [
                         {k: str(c[k]) for k in ("month", "cutoff", "label", "source")}
+                        | (
+                            {"likely_done_by": str(c["likely_done_by"])}
+                            if c.get("likely_done_by")
+                            else {}
+                        )
                         for c in item["changes"]
                     ],
                     "crash_months": crashes,
                     "periods": periods,
+                    "since": _since(member.crashes, months[0], covered),
                     "caution": (
                         "Too few crashes to tell whether the redesign changed the crash rate;"
                         " say only whether crashes were recorded after it. A planned cutoff is"
@@ -1133,6 +1285,9 @@ def facts(
         changed = redesigns(numbers, key, members, changes, covered)
         if changed:
             entry["recent_redesigns"] = changed
+        notes = street_notes(members, changes)
+        if notes:
+            entry["street_notes"] = notes
         if shared >= CORRIDOR and shared * 2 >= len(crashes):
             entry["shared_conflict"] = {
                 "conflict": conflict,
@@ -1196,6 +1351,7 @@ def facts(
             for s in studies
         ],
         "route_findings": findings,
+        "modelled_risk": modelled_risk(numbers, city, years, found, grouped),
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,
