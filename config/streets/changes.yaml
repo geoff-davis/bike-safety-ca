@@ -1,0 +1,28 @@
+# Known street redesigns at ranked corners, from public sources, for the city
+# action reports (python -m bike_safety_ca.actions). A corner whose streets
+# include every street named here gets a "recent_redesigns" fact: its crashes
+# counted before, between and after the changes. Each change starts on the first
+# of its month (YYYY-MM); cutoff is "confirmed" when a source says the change
+# was in place by then, "planned" when it gives only the planned window. Say
+# only what the sources say.
+- city: los-altos
+  streets: [Casita Way, Jardin Drive]
+  what: Jardin Drive, beside Los Altos High School, was redesigned twice.
+  changes:
+    - month: 2023-08
+      cutoff: confirmed
+      label: >-
+        First reconfiguration of Jardin Drive, in place when school reopened in
+        2023: a two-way protected bike lane, with parking.
+      source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
+    - month: 2024-08
+      cutoff: planned
+      label: >-
+        Second redesign: the city's final design plan is dated June 25, 2024,
+        and construction was planned for June to August 2024, opening in August.
+        No source found confirms when it was finished. The council accepted the
+        2024 street resurfacing project as complete on December 10, 2024, without
+        naming its streets, so complete by December 2024 at the latest is
+        likely but unconfirmed. Minutes:
+        https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf
+      source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-
