@@ -669,7 +669,12 @@ def _crosswalk_check(p: dict[str, Any], osm: dict[str, Any] | None) -> dict[str,
     if roads and all(a is not None for a in across):
         # What the report says is there follows the crossed road's own check, at its
         # reach, and a signal still answers a missing crosswalk.
-        existing = out["existing"] = {**existing, "marked_crossings": any(across)}
+        # So do its beacons: not those of a crosswalk on the side street.
+        existing = out["existing"] = {
+            **existing,
+            "marked_crossings": any(across),
+            **facilities.beacons_on(osm, p["lat"], p["lon"], roads),
+        }
         out["already"] = bool(existing["signal"] or existing["signal_crossings"] or any(across))
     return out
 
@@ -742,6 +747,66 @@ def _barrier(
     return out
 
 
+def already_there(b: dict[str, Any], osm: dict[str, Any] | None) -> bool:
+    """Whether OpenStreetMap already shows what a barrier change asks for at its spot."""
+    if b["key"] not in ALREADY:
+        return False
+    return bool(_crossing_check(osm, b["at"][0], b["at"][1], ALREADY[b["key"]]).get("already"))
+
+
+def street_name(where: str) -> tuple[str, str]:
+    """A route study's street label as (street, span): "Main Street: A to B" and "Main
+    Street near A" give "Main Street" and "A to B" or "near A"."""
+    words = where.strip()
+    road, sep, span = words.partition(": ")
+    if sep and span:
+        return road.strip(), span.strip()
+    road, sep, span = words.partition(" near ")
+    return (road.strip(), f"near {span.strip()}") if sep and span else (words, "")
+
+
+def _stretches(numbers: Numbers, key: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A listed place's priority places, each finding once: one spot a study marks again
+    under another route model of the same mode is said once, and stretches of one street
+    a study scores alike (often either side of a junction) are one item, its
+    ``stretches`` each stretch and its people the most on any of them (their routes
+    overlap)."""
+    seen: set[tuple[Any, ...]] = set()
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for i, p in enumerate(items):
+        at = (p.get("lat"), p.get("lon"))
+        why = re.sub(r" \(\+\d+(?:\.\d+)?\)", "", str(p.get("why") or ""))
+        said = (p.get("study"), p.get("mode"), p.get("kind"), at, why)
+        if said in seen:
+            continue
+        seen.add(said)
+        road = street_name(str(p.get("where") or ""))[0] if p.get("kind") == "street" else ""
+        which = (p.get("study"), p.get("mode"), "street", road, why) if road else (i,)
+        groups.setdefault(which, []).append(p)
+    out = []
+    for n, group in enumerate(groups.values(), start=1):
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+        most = max(group, key=lambda p: numbers.held[p["people"]]["value"])
+        out.append(
+            {
+                **group[0],
+                "people": most["people"],
+                "stretches": [
+                    {k: p.get(k) for k in ("study", "run", "mode", "tag", "where", "lat", "lon")}
+                    for p in group
+                ],
+                "stretch_count": numbers.add(
+                    f"{key}.route_place_group.{n}.stretches",
+                    len(group),
+                    unit="stretches of one street the route study scores alike",
+                ),
+            }
+        )
+    return out
+
+
 def _route_items(
     numbers: Numbers, key: str, uses: Sequence[RouteUse], osm: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -752,14 +817,15 @@ def _route_items(
     for u in uses:
         for b in u.barriers:
             said = (b["study"], b["run"], b["key"], b["rank"])
-            if said not in seen:
+            if said not in seen and not already_there(b, osm):
                 seen.add(said)
                 found.append(b)
+    items = [
+        _place(numbers, f"{key}.route_place.{i}", p, osm)
+        for i, p in enumerate([p for p in places if still_priority(p, osm)], start=1)
+    ]
     return {
-        "priority_places": [
-            _place(numbers, f"{key}.route_place.{i}", p, osm)
-            for i, p in enumerate([p for p in places if still_priority(p, osm)], start=1)
-        ],
+        "priority_places": _stretches(numbers, key, items),
         "barriers": [
             _barrier(numbers, f"{key}.barrier.{i}", b, osm, b["near"])
             for i, b in enumerate(found, start=1)
@@ -804,11 +870,20 @@ def route_findings(
             places.append(found)
     # One change of each kind from each study: its rank-1 change helping the most people,
     # over the modes (a walking and a cycling crosswalk are one kind).
+    # A change OpenStreetMap shows is there already (a crosswalk where one is mapped) is
+    # left out, as a crossing is, and the run's next change of that kind takes its turn.
     best: dict[tuple[Any, str], dict[str, Any]] = {}
     for study in studies:
-        for b in barriers(study, first_runs(study)):
+        first: dict[tuple[Any, str], dict[str, Any]] = {}
+        for b in sorted(barriers(study, first_runs(study)), key=lambda b: b["rank"]):
+            # An unranked change (rank 0) never takes a ranked one's turn.
+            if b["rank"] < 1 or (b["run"], b["key"]) in first:
+                continue
+            if not already_there(b, osm):
+                first[b["run"], b["key"]] = b
+        for b in first.values():
             which = (study.get("study", ""), b["key"])
-            if b["rank"] == 1 and (which not in best or b["helped"] > best[which]["helped"]):
+            if which not in best or b["helped"] > best[which]["helped"]:
                 best[which] = b
     ranked = sorted(best.values(), key=lambda b: -b["helped"])
 
@@ -1098,6 +1173,26 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+LOCAL = "local_facilities.yaml"  # beside config/streets/changes.yaml
+
+
+def local_facilities(path: Path | None, city: str) -> list[dict[str, Any]]:
+    """Local reports of what is there and OpenStreetMap does not yet show
+    (``config/streets/local_facilities.yaml``): each the city, the road (matched within
+    the names of the roads a crosswalk crosses), the facility ("beacons") and its source."""
+    if path is None or not path.exists():
+        return []
+    found = []
+    for item in yaml.safe_load(path.read_text()) or []:
+        if item.get("city") != city:
+            continue
+        named = all(isinstance(item.get(k), str) and item[k].strip() for k in ("road", "source"))
+        if not named or item.get("facility") != "beacons":
+            raise ValueError(f"{path}: {item}: name a road, facility: beacons and a source")
+        found.append(item)
+    return found
+
+
 def street_changes(path: Path | None, city: str) -> list[dict[str, Any]]:
     """The city's known street redesigns (``config/streets/changes.yaml``); none without
     the file. Months are real calendar months, each later than the one before. An item
@@ -1306,7 +1401,10 @@ def redesigns(
 
 
 def facts(
-    city: build.City, most: int = MOST, changes: Sequence[dict[str, Any]] = ()
+    city: build.City,
+    most: int = MOST,
+    changes: Sequence[dict[str, Any]] = (),
+    local: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """The facts for the city's report, as ``facts.json`` holds them."""
     found, years = candidates(city)
@@ -1316,6 +1414,8 @@ def facts(
         corner.routes = use
     kept, weak, left = choose(found, most)
     osm = facilities.load(city.folder)
+    if osm is not None and local:
+        osm = {**osm, "local": list(local)}
     numbers = Numbers()
     numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
     numbers.add("city.listed", len(kept), unit="corners in the report")
@@ -1465,7 +1565,10 @@ def facts(
 
 
 def write(city: build.City, out: Path, most: int = MOST, changes: Path | None = None) -> Path:
-    found = facts(city, most, street_changes(changes, city.id))
+    """Write the city's facts, with the street changes in ``changes`` and the local
+    reports in the ``local_facilities.yaml`` beside it, as the site build reads them."""
+    local = local_facilities(changes.parent / LOCAL if changes else None, city.id)
+    found = facts(city, most, street_changes(changes, city.id), local)
     target = out / city.id / "facts.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")

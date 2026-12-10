@@ -58,6 +58,7 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 CHANGES = "config/streets/changes.yaml"  # beside site/, in the repository
+LOCAL_FACILITIES = "config/streets/local_facilities.yaml"  # local reports, beside it
 REDIRECTS = "_redirects"  # Cloudflare Pages: old addresses sent on to new ones
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
 GUIDE, GUIDE_PAGE = "how-to.md", "how-to/index.html"
@@ -213,6 +214,8 @@ class Site:
     images: Path | None = None
     # The known street redesigns (``config/streets/changes.yaml``) the city reports note.
     changes: Path | None = None
+    # Local reports of what OpenStreetMap does not yet show (``LOCAL_FACILITIES``).
+    local: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -278,6 +281,11 @@ def load(path: Path, root: Path) -> Site:
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
         images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
         changes=path.parent.parent / CHANGES if (path.parent.parent / CHANGES).is_file() else None,
+        local=(
+            path.parent.parent / LOCAL_FACILITIES
+            if (path.parent.parent / LOCAL_FACILITIES).is_file()
+            else None
+        ),
     )
 
 
@@ -3107,7 +3115,11 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
     from bike_safety_ca.actions import facts as action_facts
     from bike_safety_ca.site import city_report
 
-    held = action_facts.facts(city, changes=action_facts.street_changes(site.changes, city.id))
+    held = action_facts.facts(
+        city,
+        changes=action_facts.street_changes(site.changes, city.id),
+        local=action_facts.local_facilities(site.local, city.id),
+    )
     pictures = {}
     (out / city.id / "report").mkdir(parents=True, exist_ok=True)
     for entry in held["entries"]:
