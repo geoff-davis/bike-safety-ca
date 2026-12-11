@@ -18,6 +18,8 @@ from urllib.parse import quote
 
 from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.actions import narrative as nv
+from bike_safety_ca.plan_items import name_key as _name_key
+from bike_safety_ca.plan_items import route_id
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
 PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
@@ -774,13 +776,47 @@ def _plan_ref(plan: Mapping[str, Any], page: object) -> str:
     return _linked(e(url), f"{e(str(plan['plan']))}, p.{e(str(page))}")
 
 
+def _distinct(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Plan items with the same place and use said once (the first, the nearest): a plan
+    can describe one project in a table and again on its own page."""
+    seen: dict[tuple, Mapping[str, Any]] = {}
+    for m in items:
+        # PRF-03: a segment read from either end is the same place.
+        # PRF-03: "Maple Ave., Elm Rd. to Oak St." is "Maple Avenue, Oak Street to Elm
+        # Road"; "Maple Court" is not "Maple Avenue".
+        ends = tuple(sorted(_name_key(str(m.get(k) or "")) for k in ("cross_a", "cross_b")))
+        # PRF-08: a spot at Elm Road and a stretch from Elm Road are two places.
+        seen.setdefault((_name_key(str(m["street"])), ends, m["type"], m.get("kind")), m)
+    return list(seen.values())
+
+
+def _plan_said(plan: Mapping[str, Any], item: Mapping[str, Any]) -> str:
+    """One plan item as every section gives it: where, in the plan's words; its use;
+    its priority; and the plan's name and page, linked (Geoff, 2026-12-11)."""
+    use = TYPE_WORDS.get(str(item.get("type")), str(item.get("type") or "use not given"))
+    priority = f"priority {item['priority']}" if item.get("priority") else "no priority given"
+    return f"{e(_plan_item(item))} ({e(use)}, {e(priority)}): {_plan_ref(plan, item['page'])}"
+
+
 def _plan_item(item: Mapping[str, Any]) -> str:
-    """Where a plan item is, in the plan's words: "Oak, Truman to Ravenswood"."""
-    return str(item["street"]) + (
-        f", {item['cross_a']} to {item['cross_b']}"
-        if item["cross_b"]
-        else (f" at {item['cross_a']}" if item["cross_a"] else "")
-    )
+    """Where a plan item is, in the plan's words: "Oak, Truman to Ravenswood". The
+    wording follows the item's kind (PRF-07): a segment with one end unnamed says so,
+    and only a spot reads "at"."""
+    street, a, b = str(item["street"]), item.get("cross_a"), item.get("cross_b")
+    kind = item.get("kind") or ("segment" if b else "spot" if a else "")
+    if kind == "segment":
+        if a and b:
+            return f"{street}, {a} to {b}"
+        if a or b:
+            return (
+                f"{street}, from {a} (other end not given)"
+                if a
+                else f"{street}, to {b} (other end not given)"
+            )
+        return street
+    if kind == "spot" and (a or b):
+        return f"{street} at {a or b}"
+    return street
 
 
 def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -798,20 +834,10 @@ def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
         # Rounded to 10 m: the places are points on a map, not surveyed.
         metres = max(10, round(near["metres"] / 10) * 10)
         return (
-            f'<p class="plan">Not named in {e(str(plan["plan"]))}. Nearest plan item:'
-            f" {e(_plan_item(near))}, about {metres} m away ({_plan_ref(plan, near['page'])}).</p>"
+            f'<p class="plan">Not named in {e(str(plan["plan"]))}. Nearest plan item, about'
+            f" {metres} m away: {_plan_said(plan, near)}.</p>"
         )
-    said = []
-    for item in items:
-        what = _plan_item(item)
-        extra = [TYPE_WORDS.get(item["type"], "")] + (
-            [f"priority {item['priority']}"] if item["priority"] else []
-        )
-        extra = [x for x in extra if x]
-        said.append(
-            f"{e(what)}{f' ({e(", ".join(extra))})' if extra else ''}: "
-            f"{_plan_ref(plan, item['page'])}"
-        )
+    said = [_plan_said(plan, item) for item in _distinct(items)]
     return f'<p class="plan">In the city\'s plan: {"; ".join(said)}.</p>'
 
 
@@ -820,12 +846,52 @@ def plan_summary(facts: Facts) -> str:
     lines = facts.held.get("plan_lines")
     if not lines:
         return ""
-    ids = [x["id"] for x in facts.held["entries"]]
-    named = sum(1 for i in ids if lines["entries"].get(i))
-    return (
-        f'<p class="plan">{named} of {len(ids)} places listed here'
-        f" are named in {e(str(lines['plan']['plan']))}.</p>"
-    )
+    found = facts.held.get("route_findings") or {}
+    sections = [
+        ("places listed here", [[x["id"]] for x in facts.held["entries"]]),
+        ("places to watch", [[x["id"]] for x in facts.held.get("watch", [])]),
+        (
+            "corners where the model expects the most bike crashes",
+            [[x["id"]] for x in facts.held.get("modelled_risk") or [] if not x.get("listed")],
+        ),
+        (
+            "route-study findings",
+            [x["plan_ids"] for x in _merged(found.get("places", []))]
+            + [[route_id(x)] for x in found.get("barriers", [])],
+        ),
+    ]
+    said = [
+        f"{sum(1 for ids in groups if any(lines['entries'].get(i) for i in ids))} of"
+        f" {len(groups)} {what}"
+        for what, groups in sections
+        if groups
+    ]
+    return f'<p class="plan">Named in {e(str(lines["plan"]["plan"]))}: {_and(said)}.</p>'
+
+
+def _plan_note(facts: Facts, ids: Sequence[str]) -> str:
+    """A short plan reference after a route-study finding: the plan items there, each
+    with its page, or that the plan names none (and the nearest item, if one is near)."""
+    lines = facts.held.get("plan_lines")
+    if not lines:
+        return ""
+    plan = lines["plan"]
+    items = _distinct([m for i in ids for m in lines["entries"].get(i, [])])
+    if items:
+        # The plan is named once, in the count above the list; two items at most.
+        said = "; ".join(_plan_said(plan, m) for m in items[:2]) + (
+            f"; and {len(items) - 2} more" if len(items) > 2 else ""
+        )
+        return f' <span class="plan">(In the city\'s plan: {said})</span>'
+    near = [n for i in ids if (n := (lines.get("nearest") or {}).get(i))]
+    if near:
+        m = min(near, key=lambda n: n["metres"])
+        metres = max(10, round(m["metres"] / 10) * 10)
+        return (
+            f' <span class="plan">(Not named in {e(str(plan["plan"]))}; nearest item, about'
+            f" {metres} m away: {_plan_said(plan, m)})</span>"
+        )
+    return f' <span class="plan">(Not named in {e(str(lines["plan"]["plan"]))})</span>'
 
 
 def _watch(facts: Facts) -> str:
@@ -862,6 +928,7 @@ def _watch(facts: Facts) -> str:
             # After the corner's name, so it is read as this corner's and not the last one's.
             + (f" {_by_children(facts, kids)}" if kids.get("heavy_children") else "")
             + "".join(f'<span class="routes"> {x}</span>' for x in found)
+            + _in_plan(facts, w)
             + "</li>"
         )
     return (
@@ -892,7 +959,8 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         line += "."
         if r.get("city_line"):
             line += f" {e(r['city_line'])}"
-        rows.append(f"<li>{line}</li>")
+        # A corner listed above has its plan line there.
+        rows.append(f"<li>{line}{'' if r['listed'] else _in_plan(facts, r)}</li>")
     both = facts.value("risk.standout")
     overlap = (
         "None of them is also a stand-out corner."
@@ -945,7 +1013,7 @@ def _merged(places: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             None,
         )
         if twin is None:
-            out.append(dict(p))
+            out.append({**p, "plan_ids": [route_id(p)]})
             continue
         walk, bike = (twin, p) if twin.get("mode") == "walk" else (p, twin)
         why = [str(walk.get("why") or ""), str(bike.get("why") or "")]
@@ -956,6 +1024,7 @@ def _merged(places: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             reasons += [r.strip() for r in w[m.end() if m else 0 :].split(";") if r.strip()]
         twin.update(
             {
+                "plan_ids": [*twin["plan_ids"], route_id(p)],
                 "mode": "both",
                 "modes": {"walk": walk.get("people"), "bike": bike.get("people")},
                 "why": (prefix.group(0) if prefix else "") + "; ".join(dict.fromkeys(reasons)),
@@ -994,7 +1063,9 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
     found = facts.held.get("route_findings") or {}
     corridors = {x["id"] for x in facts.held["entries"] if x["kind"] == "corridor"}
     items = [(_place(facts, x), x) for x in _merged(found.get("places", []))]
-    items += [(_barrier(facts, x), x) for x in found.get("barriers", [])]
+    items += [
+        (_barrier(facts, x), {**x, "plan_ids": [route_id(x)]}) for x in found.get("barriers", [])
+    ]
     if not items:
         return ""
     # Grouped under each study's name, so each line starts with what it found.
@@ -1014,6 +1085,7 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
         groups.setdefault(str(item.get("study") or ""), []).append(
             f"<li>{text}"
             + (f' <span class="at">(at {_and(near)})</span>' if near else "")
+            + _plan_note(facts, item["plan_ids"])
             + "</li>"
         )
     lists = "".join(

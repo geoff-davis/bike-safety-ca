@@ -280,7 +280,8 @@ def test_an_unplaceable_limit_is_flagged_for_a_human_not_guessed() -> None:
     found = PI.match(_facts(), RANKING, _items(SIDEWALK))
     rows = {f["id"]: f for f in found["findings"]}
     assert found["placed"] == 0 and found["not_placed"] == 1
-    for fid in ("corner.1", "corner.2", "route.place.1"):  # all on Birch Lane
+    route = PI.route_id(_facts()["route_findings"]["places"][0])
+    for fid in ("corner.1", "corner.2", route):  # all on Birch Lane
         assert rows[fid]["tag"] == "needs a human look"
         assert rows[fid]["needs_a_human_look"][0]["id"] == "W4"
         assert "city limit" in rows[fid]["needs_a_human_look"][0]["why"]
@@ -513,3 +514,99 @@ def test_an_ambiguous_confirmation_confirms_nothing() -> None:
     }
     lines = PI.report_lines(found, [sure])
     assert lines["entries"]["corner.1"] == [] and lines["entries"]["corner.2"] == []
+
+
+def test_the_models_corners_and_the_route_studies_streets_are_matched_too() -> None:
+    facts = _facts()
+    facts["modelled_risk"] = [
+        {"id": "risk.1", "name": "Elm Road / Maple Avenue", "lat": 37.40, "lon": -122.100}
+    ]
+    on_maple = {"treatment": "bike lane", "mode": "bike", "lat": 37.40, "lon": -122.1075}
+    facts["route_findings"]["barriers"] = [
+        {**on_maple, "label": "Maple Avenue: Oak Street to Ash Way"},
+        # At the same point, but a street crossing Maple: the Maple item is not its.
+        {**on_maple, "label": "Ash Way: Maple Avenue to Birch Lane"},
+    ]
+    found = PI.match(facts, RANKING, _items(GOOD))
+    rows = {f["id"]: f for f in found["findings"]}
+    assert rows["risk.1"]["section"] == "modelled risk"
+    assert [m["id"] for m in rows["risk.1"]["items"]] == ["B1"]
+    along, across = (PI.route_id(b) for b in facts["route_findings"]["barriers"])
+    assert along != across
+    assert [m["id"] for m in rows[along]["items"]] == ["B1"]
+    assert rows[across]["items"] == [] and rows[across]["tag"] == "not in plan"
+    # A route finding keeps its id whatever its place in the list.
+    facts["route_findings"]["barriers"].reverse()
+    again = {f["id"]: f for f in PI.match(facts, RANKING, _items(GOOD))["findings"]}
+    assert [m["id"] for m in again[along]["items"]] == ["B1"]
+
+
+def test_a_route_crossing_and_a_route_street_at_one_point_are_told_apart() -> None:
+    # PRF-01: same study, mode, words and point, but a place and a barrier.
+    at = {"study": "S", "mode": "bike", "lat": 37.40, "lon": -122.105}
+    place = {**at, "kind": "crossing", "where": "Ash Way and Maple Avenue"}
+    barrier = {**at, "treatment": "bike lane", "label": "Ash Way and Maple Avenue"}
+    assert PI.route_id(place) != PI.route_id(barrier)
+
+
+def test_a_route_street_near_a_cross_street_is_that_street() -> None:
+    # PRF-02: "A near B" names A; B only says where along it.
+    assert PI._streets_in("Maple Avenue near Oak Street") == {PI.road_key("Maple Avenue")}
+    facts = _facts()
+    facts["route_findings"]["barriers"] = [
+        {
+            "treatment": "bike lane",
+            "mode": "bike",
+            "label": "Maple Avenue near Ash Way",
+            "lat": 37.40,
+            "lon": -122.1075,
+        }
+    ]
+    rows = {f["id"]: f for f in PI.match(facts, RANKING, _items(GOOD))["findings"]}
+    barrier = PI.route_id(facts["route_findings"]["barriers"][0])
+    assert [m["id"] for m in rows[barrier]["items"]] == ["B1"]
+
+
+def test_a_route_street_naming_no_street_is_given_no_plan_item() -> None:
+    # PRF-04: no street named, so no evidence that a plan item is on it.
+    facts = _facts()
+    facts["route_findings"]["barriers"] = [
+        {"treatment": "bike lane", "mode": "bike", "label": "", "lat": 37.40, "lon": -122.1075}
+    ]
+    rows = {f["id"]: f for f in PI.match(facts, RANKING, _items(GOOD))["findings"]}
+    assert rows[PI.route_id(facts["route_findings"]["barriers"][0])]["items"] == []
+
+
+def test_a_route_street_is_not_another_street_type_of_the_same_name() -> None:
+    # PRF-05: "Oak Street" is not "Oak Court"; a name without a type is either.
+    assert PI._same_street(["Oak Street"], "Oak St.")
+    assert not PI._same_street(["Oak Street"], "Oak Ct")
+    assert PI._same_street(["Oak"], "Oak Ct") and PI._same_street(["Oak Street"], "Oak")
+    # PRF-06: a compass letter is a name of its own.
+    assert PI.name_key("N Street") != PI.name_key("North Street")
+    assert PI.name_key("Maple Ave.") == PI.name_key("maple avenue")
+
+
+def test_a_street_type_before_a_direction_still_counts() -> None:
+    # PRF-05 (loop 2): "Oak Ct N" is a court, so not "Oak Street".
+    assert PI.street_type("Oak Ct N") == "court"
+    assert not PI._same_street(["Oak Street"], "Oak Ct N")
+    assert PI.street_type("N Street") == "street"  # a lone letter before the type is its name
+
+
+def test_an_unplaced_item_on_another_street_type_is_not_a_route_streets_look() -> None:
+    # PRF-05 (loop 2): an unplaced "Maple Court" item is not for a Maple Avenue barrier.
+    court = dict(SIDEWALK, id="W9", street="Maple Court", cross_a="Oak Street")
+    avenue = dict(SIDEWALK, id="W8", street="Maple Ave", cross_a="Oak Street")
+    facts = _facts()
+    barrier = {
+        "treatment": "bike lane",
+        "mode": "bike",
+        "label": "Maple Avenue: Oak Street to Ash Way",
+        "lat": 37.40,
+        "lon": -122.1075,
+    }
+    facts["route_findings"]["barriers"] = [barrier]
+    rows = {f["id"]: f for f in PI.match(facts, RANKING, _items(court, avenue))["findings"]}
+    look = [m["id"] for m in rows[PI.route_id(barrier)]["needs_a_human_look"]]
+    assert look == ["W8"]
