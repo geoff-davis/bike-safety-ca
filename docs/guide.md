@@ -781,6 +781,24 @@ The city's summary still takes the crashes its table files under the city
 (`CITY`), so a crash just inside the line that the neighbour filed is in the
 area's figures and not in the city's.
 
+A city on a county line (Palo Alto, beside San Mateo County) needs both
+counties' crashes. Build each county's tables on their own, then join them
+into the city's folder:
+`python -m bike_safety_ca.crashes.combine --tables <one county>/crashes
+--tables <the other>/crashes --out data/processed/<city>/crashes`. A table
+missing from one folder is left out, a crash in both folders stops it, and the
+output folder must be new or empty; a failed join writes nothing.
+Build each county's `merge` step with the city's street table, so the crashes
+reported by street names alone get a position and the duplicate checks see it,
+as in the city's own build: run the city's `network build` first, then
+`python -m bike_safety_ca.crashes merge --config <county config> --raw
+<county raw>/crashes --out <city copy of the county tables> --streets
+data/processed/<city>/network/streets_<epsg>.parquet --boundaries
+data/raw/<city>/boundaries`. Without it the build warns that unlocated crashes
+stay unlocated. With "Unincorporated" in
+`ccrs_cities`, the area takes the open land of every county that holds a
+listed city, not only the config's own county.
+
 Add `--offline` to build the map library (Leaflet,
 BSD licence, in `src/bike_safety_ca/report/vendor/`) into the page, so the
 single file opens and works with no internet connection. The optional

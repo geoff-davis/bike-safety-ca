@@ -14,8 +14,19 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 43
+# Its neighbours too, in both counties, so the crash tables (the Santa Clara and San
+# Mateo County tables joined) hold the crashes they filed at corners on the city
+# line; the area is the city and 150 m around it, within these cities and the
+# county land of both counties (Stanford, West Menlo Park).
 ccrs_cities:
+  - East Palo Alto
+  - Los Altos
+  - Los Altos Hills
+  - Menlo Park
+  - Mountain View
   - Palo Alto
+  - Unincorporated
+area_margin_m: 150
 latitude: [36.0, 38.5]
 longitude: [-123.0, -120.5]
 
