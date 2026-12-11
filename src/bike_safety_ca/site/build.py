@@ -520,6 +520,57 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     return f'<span class="sub">On the city line{" with " + words if words else ""}</span>'
 
 
+# Roads the city does not run, by street key (``junctions.street_key``): state routes are
+# keyed "RT <number>" (El Camino Real is RT 82), and a few state routes and Santa Clara
+# County's expressways keep their own names.
+STATE_ROUTE = re.compile(r"RT \d+")
+STATE_NAMED = frozenset({"BAYFRONT EXPRESSWAY"})  # State Route 84
+COUNTY_EXPRESSWAYS = frozenset(
+    f"{name} EXPRESSWAY"
+    for name in (
+        "ALMADEN",
+        "CAPITOL",
+        "CENTRAL",
+        "FOOTHILL",
+        "LAWRENCE",
+        "MONTAGUE",
+        "OREGON",
+        "SAN TOMAS",
+    )
+)
+
+
+def road_owner(keys: str) -> str:
+    """Who else runs a road at a corner, from its ranking's ``street_keys`` ("; " between
+    keys): "On a state highway", "On a county expressway", both, or "" (review 3, M6).
+    City staff want to know who owns the road before they act."""
+    parts = [k.strip() for k in keys.split(";")]
+    kinds = []
+    if any(STATE_ROUTE.fullmatch(k) or k in STATE_NAMED for k in parts):
+        kinds.append("a state highway")
+    if any(k in COUNTY_EXPRESSWAYS for k in parts):
+        kinds.append("a county expressway")
+    return f"On {' and '.join(kinds)}" if kinds else ""
+
+
+def road_note(city: City, view: str, number: int, name: str) -> str:
+    """Under a corner, ``road_owner``'s note for the ``number``-th corner of the city's list
+    (``risk`` or ``unusual``); nothing where that corner is not ``name`` or has no note."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return ""
+    top, odd = _ranked(path)
+    table = top if view == "risk" else odd
+    if table is None or not 1 <= number <= min(TOP, len(table)):
+        return ""
+    row = table.iloc[number - 1]
+    if ranking.label(row) != name:
+        return ""
+    keys = row.get("street_keys")
+    owner = road_owner(keys) if isinstance(keys, str) else ""
+    return f'<span class="sub">{owner}</span>' if owner else ""
+
+
 def _drops(city: City) -> pd.DataFrame | None:
     """The city's table of falls in police reporting (``report`` writes it), if any."""
     path = city.folder / "summary" / f"{city.summary}_reporting.csv"
@@ -626,22 +677,14 @@ def unusual(city: City) -> pd.DataFrame | None:
 MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*"c"\s*:\s*\[\s*\{')
 
 
-MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+MAP_CORNERS = ranking.MAP_CORNERS
 
 
 def _map_unusual(city: City) -> list[dict[str, Any]]:
     """The crash map's corners with unusually many crashes, as it holds them; none for a
     map made before it held them or a page that cannot be read."""
     page = found(city, "crash-map.html")
-    at = MAP_CORNERS.search(text := page.read_text()) if page is not None else None
-    if at is None:
-        return []
-    try:
-        held, _ = json.JSONDecoder().raw_decode(text, at.end())
-    except ValueError:
-        return []
-    corners = held.get("c") if isinstance(held, dict) else None
-    return [c for c in corners if isinstance(c, dict)] if isinstance(corners, list) else []
+    return ranking.held_unusual(page.read_text()) if page is not None else []
 
 
 def map_holds(city: City) -> set[tuple[int, str]]:
@@ -666,21 +709,7 @@ def map_shared(city: City) -> dict[tuple[int, str], tuple[int, int, str]]:
     whose crashes share nothing.  The number and the streets together are the key, so a
     map made from another ranking than the page's gives a corner nothing, not another's.
     """
-    out: dict[tuple[int, str], tuple[int, int, str]] = {}
-    for corner in _map_unusual(city):
-        common = corner.get("p")
-        if not (isinstance(common, list) and len(common) == 3):
-            continue
-        count, of, pattern = common
-        number, streets = corner.get("c"), corner.get("n")
-        if (
-            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
-            and isinstance(pattern, str)
-            and isinstance(number, int)
-            and isinstance(streets, str)
-        ):
-            out[(number, streets)] = (count, of, pattern)
-    return out
+    return ranking.shared_patterns(_map_unusual(city))
 
 
 MAP_RANKED = re.compile(r"\bconst\s+RANKED\s*=\s*")
@@ -845,6 +874,7 @@ def _unusual(site: Site, city: City) -> str:
         key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
         also += line_note(site, city, "unusual", number, streets)
+        also += road_note(city, "unusual", number, streets)
         rows.append(
             f'<tr><td class="n">{number}</td>'
             f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
@@ -1378,7 +1408,11 @@ def city_page(
 
         def name(corner: dict[str, Any]) -> str:
             shown = _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
-            return shown + line_note(site, city, "risk", corner["c"], corner["n"])
+            return (
+                shown
+                + line_note(site, city, "risk", corner["c"], corner["n"])
+                + road_note(city, "risk", corner["c"], corner["n"])
+            )
 
         counted = [_counted(c["w"]) for c in top]
         expects = any(x for _, x in counted)
@@ -1523,13 +1557,14 @@ NATIVE = {
     "risky-intersections.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
     "unusual-corners.pdf": "unusual_corners.pdf",
+    "unusual-corners-list.pdf": "unusual_list.pdf",
 }
 # Names the site published a file under before, by its name now: the old address is
 # sent on to the new (``redirects``), and a folder may still hold a copy under it.
 # "Predicted risk" went in December 2026: the model gives a rate, not a forecast.
 FORMER = {"risky-intersections.pdf": "predicted-risk.pdf"}
 # The names the site gives the risk map, the corner list and the unusual corners' map.
-RESERVED = {"risky-intersections", "top-corners", "unusual-corners"}
+RESERVED = {"risky-intersections", "top-corners", "unusual-corners", "unusual-corners-list"}
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
 
@@ -1560,7 +1595,13 @@ def pdfs(city: City) -> dict[str, Path]:
             if match:
                 corners.add(int(match.group(1)))
         framings = ["city.pdf", *(f"corner-{n}.pdf" for n in sorted(corners))]
-    names = [*framings, "risky-intersections.pdf", "top-corners.pdf", "unusual-corners.pdf"]
+    names = [
+        *framings,
+        "risky-intersections.pdf",
+        "top-corners.pdf",
+        "unusual-corners.pdf",
+        "unusual-corners-list.pdf",
+    ]
     return {
         f"{city.files}-{name}": source
         for name in names
@@ -1586,6 +1627,7 @@ def _pdf_label(published: str, city: City) -> str:
         "risky-intersections": "Risky intersections map",
         "top-corners": "Risky intersections list",
         "unusual-corners": f"{ranking.UNUSUAL_SHORT} map",
+        "unusual-corners-list": f"{ranking.UNUSUAL_SHORT} list",
     }
     if name in fixed:
         return fixed[name]
@@ -1840,7 +1882,7 @@ def region_page(site: Site) -> str:
         items = []
         for number, name in rows:
             place = places.get((number, name))
-            note = line_note(site, city, view, number, name)
+            note = line_note(site, city, view, number, name) + road_note(city, view, number, name)
             items.append(
                 f'<li><a href="../{city.id}/crash-map.html?view={view}&amp;corner={place}">'
                 f"{e(name)}</a>{note}</li>"
