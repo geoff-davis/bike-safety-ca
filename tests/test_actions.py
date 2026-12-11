@@ -903,6 +903,31 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     item = item[: item.index("</li>")]
     assert item.index(watch["name"]) < item.index("Heavily used by children")
     watch["routes"] = {}
+    # RW-01: a place to watch's route finding starts with what was found, as a corner's.
+    watch["priority_places"] = [
+        {"study": "s", "mode": "bike", "tag": "W9", "where": None, "why": "busy"}
+    ]
+    watched = city_report.body(held, "December 2026")
+    assert "A priority place for cycling: busy. (s route study)" in watched
+    assert "The route study s marks" not in watched
+    watch["priority_places"] = []
+    # RW-02: a barrier on an unnamed street is named without its road class.
+    watch["barriers"] = [
+        {
+            "study": "s",
+            "mode": "bike",
+            "key": "bike_lane",
+            "rank": 1,
+            "treatment": "bike lane",
+            "along": True,
+            "label": "unnamed secondary link (Elm Avenue to Jay Street)",
+            "helped": watch["bike_crashes"],
+        }
+    ]
+    lane = city_report.body(held, "December 2026")
+    assert "A bike lane on the unnamed street between Elm Avenue and Jay Street would" in lane
+    assert "secondary link" not in lane
+    watch["barriers"] = []
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
         assert "bike crashes at the listed corners (" in page and "listed places," not in page
@@ -926,7 +951,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
         for tag in ("W1", "W2")
     ]
     both = city_report.body(held, "December 2026")
-    assert both.count("marks a priority place for cycling: busy.") == 2
+    assert both.count("A priority place for cycling: busy. (") == 2
     assert "W1" not in both and "W2" not in both
     # More patterns than shown: the page gives the count the facts hold.
     one = {
@@ -1054,9 +1079,9 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
         "#37.00000,-122.00200,17,bike-kid,b:bike_lane:1"
     )
     assert f'href="{lane}"' in page
-    assert "a bike lane on <a" in page and "a signal at <a" in page
+    assert "A bike lane on <a" in page and "A signal at <a" in page
     # A crossing is said in plain words, "at" the place, linked to the study's map.
-    assert "finds a hard crossing at <a" in page
+    assert "A hard crossing at <a" in page
     assert ">Main Street and Oak Street</a>" in page
     assert "A hard crossing is one where the study counts 3 or more danger points" in page
     assert "What the route studies found" in page
@@ -1364,7 +1389,7 @@ def test_two_places_with_the_same_words_are_both_said(tmp_path: Path) -> None:
     # The tags are left off the page (they mean nothing off the study's map), so the
     # two spots read alike and are told apart by where their links open. (The facts
     # file merges alike stretches; these are set on the page's input directly.)
-    assert page.count("finds a hard street for cycling on <a") == 2
+    assert page.count("A hard street for cycling on <a") == 2
     assert page.count(',bike-kid,S1"') == 1 and page.count(',bike-kid,S2"') == 1
 
 
@@ -1747,3 +1772,29 @@ def test_only_the_table_reaching_the_last_month_says_it_is_partial(tmp_path: Pat
     assert build.records_partial(city) is False
     os.utime(area, (datetime(2024, 11, 20).timestamp(),) * 2)
     assert build.records_partial(city) is True
+
+
+def test_a_corners_route_finding_starts_with_what_was_found() -> None:
+    from bike_safety_ca.site.city_report import _found
+
+    item = {"study": "Town schools"}
+    said = "The route study Town schools finds a hard crossing at A and B: busy."
+    assert _found(said, item) == "A hard crossing at A and B: busy. (Town schools route study)"
+    lane = "The route study Town schools finds that a bike lane on A Road would help."
+    assert _found(lane, item) == "A bike lane on A Road would help. (Town schools route study)"
+    # Without a study's name the sentence keeps its subject.
+    plain = "The route study marks a priority place."
+    assert _found(plain, {}) == plain
+
+
+def test_an_unnamed_street_is_named_by_its_ends() -> None:
+    from bike_safety_ca.site.city_report import _unnamed
+
+    assert (
+        _unnamed("unnamed secondary link (North El Monte Avenue to Jay Street (south))")
+        == "the unnamed street between North El Monte Avenue and Jay Street (south)"
+    )
+    assert _unnamed("unnamed service road") == "an unnamed street"
+    # RW-02: the "near" form keeps its place without the road class.
+    assert _unnamed("unnamed secondary link near Jay Street") == "an unnamed street near Jay Street"
+    assert _unnamed("Main Street (A to B)") == "Main Street (A to B)"
