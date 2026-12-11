@@ -101,6 +101,22 @@ def test_years_after_a_fall_in_reporting_are_not_also_marked_low() -> None:
     assert [s[2] for s in marks["s"]] == ["covid", "drop"]
 
 
+def test_a_gap_that_ended_is_shaded_to_its_last_year_and_later_years_count_again() -> None:
+    # Reports fell in 2022-2023 and came back in 2024 (``until_year``): the shading stops at
+    # the end of 2023, and a low year after it (2025) is marked low again.
+    counts = {**STEADY, 2022: 20, 2023: 20, 2025: 30}
+    drops = pd.DataFrame([{"from_year": 2022, "after": 20.0, "to_month": "", "until_year": 2023}])
+    marks = movement.timeline(_crashes(counts), drops, 2015)
+    assert marks is not None
+    assert ["2022-01", "2023-12", "drop"] in marks["s"]
+    assert ["2025-01", "2025-12", "low"] in marks["s"]
+    # As read back from a CSV, a blank year is NaN and the fall lasts to the end.
+    lasting = drops.assign(until_year=[float("nan")])
+    marks = movement.timeline(_crashes(counts), lasting, 2015)
+    assert marks is not None
+    assert ["2022-01", "2025-12", "drop"] in marks["s"]
+
+
 def test_the_months_only_ccrs_has_are_shaded_from_the_month_after_tims_ends() -> None:
     def source(dates: pd.Series) -> pd.Series:
         return dates.map(lambda d: "ccrs" if d >= pd.Timestamp("2026-07-01") else "tims")

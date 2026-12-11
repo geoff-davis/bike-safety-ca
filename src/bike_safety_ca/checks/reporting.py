@@ -447,8 +447,43 @@ DROP_FIELDS = [
 # are always short of reports that come in late.
 STOP_RATIO = 0.25
 # ``to_month`` (YYYY-MM) is set for a recent stop, whose ``after`` is the reports in the
-# year of records to that month; blank for a lasting step from ``from_year``.
-DROP_COLUMNS = ["reporting_agency", "share", "from_year", "before", "after", "to_month"]
+# year of records to that month; blank for a step from ``from_year``.  ``until_year`` is
+# the last year of a step's lower level where the department's reports came back after
+# it (a gap: Palo Alto 2023-2025); blank where the step lasts to the end of the records.
+# For a recent stop still filing some whose count in the 12 calendar months to the city's
+# own last month does not agree with the area's year, both are kept (RW-01, RW-02):
+# ``after`` and ``to_month`` stay the area's, which decided it is a stop and whether it is
+# a complete one, ``to_date`` (YYYY-MM-DD) is the day the area's year ends on, and
+# ``city_after`` and ``city_month`` (YYYY-MM) are the city's calendar count and its last
+# month.  All three are blank otherwise.
+DROP_COLUMNS = [
+    "reporting_agency", "share", "from_year", "before", "after", "to_month", "until_year",
+    "to_date", "city_after", "city_month",
+]  # fmt: skip
+# The departments named in the warnings, by the code the records give them.  Codes from
+# 9000 are California Highway Patrol area offices; any other code not listed here is
+# named by its code alone.
+AGENCIES = {
+    "0101": "Alameda Police Department",
+    "0106": "Hayward Police Department",
+    "4300": "Santa Clara County Sheriff's Office",
+    "4305": "Los Altos Police Department",
+    "4312": "Palo Alto Police Department",
+    "4314": "Santa Clara Police Department",
+    "4905": "Santa Rosa Police Department",
+}
+
+
+def agency_name(code: object) -> str:
+    """A department as a reader knows it, with its code: "the Palo Alto Police Department,
+    agency 4312"; "police agency 1234" for a code not in ``AGENCIES``.  Commas, not
+    brackets: the warning gives it inside brackets of its own."""
+    code = str(code).strip()
+    if code in AGENCIES:
+        return f"the {AGENCIES[code]}, agency {code}"
+    if re.fullmatch(r"9\d{3}", code):
+        return f"the California Highway Patrol, agency {code}"
+    return f"police agency {code}"
 
 
 def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> pd.DataFrame:
@@ -476,17 +511,54 @@ def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> p
         counts = known.year[known.reporting_agency.eq(agency)].value_counts()
         step = level_step(counts.reindex(years, fill_value=0))
         if step is not None and step[2] < step[1]:
-            rows.append([agency, round(float(shares[agency]), 3), *step, ""])
+            rows.append(
+                [agency, round(float(shares[agency]), 3), *_gap(step, counts, crashes), "", "", ""]
+            )
             continue
         stop = recent_stop(known[known.reporting_agency.eq(agency)], mine, crashes)
         if stop is not None:
-            rows.append([agency, round(float(shares[agency]), 3), *stop])
+            rows.append([agency, round(float(shares[agency]), 3), *stop[:4], "", *stop[4:]])
     return pd.DataFrame(rows, columns=DROP_COLUMNS)
+
+
+def _gap(
+    step: tuple[int, float, float], counts: pd.Series, crashes: pd.DataFrame
+) -> tuple[int, float, float, str, str]:
+    """A fall ``level_step`` found, and whether the department's reports came back after it.
+
+    ``counts`` is the department's yearly reports in the city, ``crashes`` the area's.  The
+    years from the step to the last of the records are read, the last one scaled up to a
+    full year when the records end partway through it.  Where the latest of them are back
+    above the midpoint between the two levels (as ``level_step`` draws it), the lower level
+    ended with the year before them: its median over those years is the new ``after`` and
+    that year the ``until_year``.  Otherwise the step lasts: (from_year, before, after,
+    "", "").  ``level_step`` allows one year out of place, so a single year back at the
+    end of the finished years shows as a step, not a gap, without this.
+    """
+    first, before, after = step
+    last = pd.to_datetime(crashes.collision_date).max()
+    years = list(range(first, int(last.year) + 1)) if not pd.isna(last) else []
+    level = counts.reindex(years, fill_value=0).astype(float)
+    if years and last_year_ends(crashes) is not None:
+        level.iloc[-1] *= 365 / max(int(last.day_of_year), 1)
+    middle = math.sqrt(after * before) if after else before / 2
+    back = 0
+    while back < len(level) - 1 and level.iloc[-1 - back] > middle:
+        back += 1
+    if back == 0:
+        return first, before, after, "", ""
+    low = level.iloc[: len(level) - back]
+    if low.gt(middle).any():
+        # The years before the return are not all low: no single gap to name.
+        return first, before, after, "", ""
+    # Counted years only: the scaled-up last year is never among the low ones.
+    gap = counts.reindex(low.index, fill_value=0)
+    return first, before, float(gap.median()), "", str(int(low.index[-1]))
 
 
 def recent_stop(
     agency: pd.DataFrame, city: pd.DataFrame, crashes: pd.DataFrame
-) -> tuple[int, float, float, str] | None:
+) -> tuple[int, float, float, str, str, float | str, str] | None:
     """A department that has stopped, or nearly, in the last year of the records.
 
     ``agency`` is its reports in the city, ``city`` every report naming the city (any
@@ -498,11 +570,42 @@ def recent_stop(
     taken up half of the fall: a change of the department filing is not a stop.  A stop
     the yearly steps cannot see yet, since they need ``STEP_YEARS`` years after it: (the
     year of that year's first day, usual level, reports in that year, its last month as
-    YYYY-MM).  None when there is no stop.
+    YYYY-MM, then ``to_date``, ``city_after`` and ``city_month`` as ``DROP_COLUMNS`` says).
+    None when there is no stop.
     """
     last = pd.to_datetime(crashes.collision_date).max()
     if pd.isna(last):
         return None
+    found = _stop_to(last, agency, city, crashes)
+    if found is None:
+        return None
+    # The warning names 12 calendar months: those to the city's own last record, the month
+    # the city's page says its records run to (Santa Clara: records to November, a
+    # neighbour's to December), with the department's reports in them counted again, even
+    # when the area's records end in the same month (RW-01).  The area's year decides
+    # whether it is a stop and whether any reports remain (#191).  Where the calendar count
+    # agrees with it (still some, still under STOP_RATIO of the usual level) it is told in
+    # place of the area's.  Where it does not, both are kept, each with the days it covers
+    # (RW-01, RW-02).  None in the area's year is none in the calendar months to its last
+    # month too, which lie inside it.
+    usual, recent = found[1], found[2]
+    mine = pd.to_datetime(city.collision_date).max()
+    if recent > 0 and not pd.isna(mine):
+        ends = mine.to_period("M").to_timestamp(how="end")
+        starts = (ends - pd.DateOffset(months=11)).to_period("M").to_timestamp()
+        when = pd.to_datetime(agency.collision_date)
+        calendar = int((when.ge(starts) & when.le(ends)).sum())
+        if 0 < calendar < STOP_RATIO * usual:
+            return found[0], usual, float(calendar), f"{mine:%Y-%m}", "", "", ""
+        return *found, f"{last:%Y-%m-%d}", float(calendar), f"{mine:%Y-%m}"
+    return *found, "", "", ""
+
+
+def _stop_to(
+    last: pd.Timestamp, agency: pd.DataFrame, city: pd.DataFrame, crashes: pd.DataFrame
+) -> tuple[int, float, float, str] | None:
+    """``recent_stop``'s judgement of the year of records that ends on ``last``, the area's
+    last crash date."""
     begins = (last - pd.DateOffset(years=1)) + pd.Timedelta(days=1)
     years = all_years(crashes)
     earlier = range(years[0] if years else begins.year, begins.year)
@@ -534,15 +637,29 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     and so years across the change compare with care.  Then the counts, then which
     department's reports fell, last and in brackets.  That crashes went unreported is a
     possibility, since a real fall in crashes would look the same.  The department is
-    named by its code: where a crash happened does not say who reported it.
+    named by its code, and by name where ``AGENCIES`` knows it: where a crash happened does
+    not say who reported it.  A gap that ended (``until_year``) names its years and says
+    the reports came back, so the years after it are read as they are.
     """
     notes = []
     for row in drops.to_dict("records"):
         before, after = float(row["before"]), float(row["after"])
+        named = agency_name(row["reporting_agency"])
         who = (
-            f" (The agency is police agency {row['reporting_agency']}, which filed"
+            f" (The agency is {named}, which filed"
             f" {float(row['share']):.0%} of the city's reports.)"
         )
+        until = _year(row.get("until_year"))
+        if until is not None:
+            span = f"{int(row['from_year'])}–{until}"
+            notes.append(
+                f"Police reporting appears to have fallen in {span}. Fewer crash reports in"
+                f" {city} came from one police agency in those years: about {after:,.0f} a"
+                f" year, against about {before:,.0f} a year before. Its reports picked up"
+                f" again in {until + 1}. Counts for {span} may be lower than the real number"
+                " of crashes, so take care comparing them with other years." + who
+            )
+            continue
         to = str(row.get("to_month") or "")
         if re.fullmatch(r"\d{4}-\d{2}", to):
             month = pd.Timestamp(f"{to}-01")
@@ -557,6 +674,24 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
                     f" {city} by {_around(begins)}. It has filed none there in the 12 months"
                     f" to {month:%B %Y}, against about {before:,.0f} a year before."
                     " Crashes it would have recorded are missing, so recent years read low." + who
+                )
+                continue
+            day, mine = str(row.get("to_date") or ""), str(row.get("city_month") or "")
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{4}-\d{2}", mine):
+                # The area's year and the city's calendar months disagree (RW-01, RW-02):
+                # the first is why it is a warning, the second what the city's own months
+                # hold, told plainly and without "since then".
+                ended = pd.Timestamp(day)
+                began = ended - pd.DateOffset(years=1) + pd.Timedelta(days=1)
+                count = float(row["city_after"])
+                held = "none" if count == 0 else f"{count:,.0f}"
+                notes.append(
+                    f"Police reporting appears to have changed by {_around(began)}. One"
+                    f" police agency filed {after:,.0f} crash report{'' if after == 1 else 's'} in {city} in the year"
+                    f" to {ended:%-d %B %Y}, against about {before:,.0f} a year before. In the"
+                    f" 12 months to {pd.Timestamp(f'{mine}-01'):%B %Y} it filed {held} there."
+                    " Recent counts may be lower than the real number of crashes, so take"
+                    " care comparing years across the change." + who
                 )
                 continue
             notes.append(
@@ -575,6 +710,13 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
             " across the change." + who
         )
     return notes
+
+
+def _year(value: object) -> int | None:
+    """A year written in a drops table (``until_year``), or None where it is blank."""
+    text = "" if value is None or (isinstance(value, float) and math.isnan(value)) else str(value)
+    match = re.fullmatch(r"(\d{4})(?:\.0)?", text.strip())
+    return int(match.group(1)) if match else None
 
 
 def stopped(drops: pd.DataFrame, records_end: str) -> bool:
