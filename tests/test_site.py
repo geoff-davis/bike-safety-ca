@@ -1432,7 +1432,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
-        '<td class="n" data-label="Typical for a corner like it">about 0.2</td>'
+        '<td class="n" data-label="Typical for a corner like it">about&nbsp;0.2</td>'
         '<td data-label="Could it be chance?">Very unlikely</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
@@ -2515,9 +2515,10 @@ def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
         ["Oak Middle", "school", "Exampleton", f"{study}/oak.html"],
         ["Pine High", "destination", "Exampleton", f"{study}/map.html"],
     ]
-    # Plainville's map has no street names, so it has no entry.
+    # Plainville's map has no street names, so it has no entry.  Each name carries the
+    # bike crashes at its ranked corners: the fixture's ranking has 5 on Main Street.
     assert index["streets"] == [
-        ["Exampleton", "exampleton/crash-map.html", ["Ash Lane", "Main Street"]]
+        ["Exampleton", "exampleton/crash-map.html", ["Ash Lane", "Main Street"], [0, 5]]
     ]
     home = (out / "index.html").read_text()
     assert '<label for="find">Find a city, a school or a street</label>' in home
@@ -2629,6 +2630,37 @@ def test_search_lists_the_name_as_typed_before_others_that_start_alike() -> None
     names = [h.split("#")[0] for h in got["found"]]
     assert names[0].startswith("beeton/") and len(names) == 4
     assert got["say"] == "4 matches."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_streets_that_match_alike_are_listed_by_their_crashes() -> None:
+    # Alphabetically Castro Avenue comes first; Castro Street has more crashes at its
+    # ranked corners, so it leads (site review 3).  An index without counts still works.
+    index = {
+        "cities": [],
+        "places": [],
+        "streets": [
+            ["Aton", "aton/crash-map.html", ["Castro Avenue"], [1]],
+            ["Beeton", "beeton/crash-map.html", ["Castro Street"], [40]],
+            ["Ceeton", "ceeton/crash-map.html", ["Castro Court"]],
+        ],
+    }
+    got = _search_run(index, "box.on.focus();box.value='castro';box.on.input();release();" + REPORT)
+    assert [h.split("/")[0] for h in got["found"]] == ["beeton", "aton", "ceeton"]
+
+
+def test_street_crashes_sum_each_street_s_ranked_corners(tmp_path: Path) -> None:
+    folder = tmp_path / "ranking"
+    folder.mkdir()
+    pd.DataFrame(
+        {
+            "streets": ["Castro Street / Elm Street", "Castro Street / Oak Road", None],
+            "observed_bike_crashes": [3, 4, 9],
+        }
+    ).to_csv(folder / "intersection_ranking.csv", index=False)
+    city: Any = types.SimpleNamespace(folder=tmp_path)
+    assert site.street_crashes(city) == {"castro street": 7, "elm street": 3, "oak road": 4}
+    assert site.street_crashes(types.SimpleNamespace(folder=tmp_path / "none")) == {}  # type: ignore[arg-type]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

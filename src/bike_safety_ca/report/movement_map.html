@@ -31,7 +31,7 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 #nofilt{color:var(--muted)}.leaflet-control.covered{visibility:hidden}
 #count{order:9}#y0,#y1{width:5em}header .w{display:none}#ftog,#credits,.cs{display:none}
 #count{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
-#fon{color:var(--muted);font-size:13px}#fon button{margin-left:6px}
+#fon{color:var(--muted);font-size:13px}#here{flex-basis:100%;font-size:14px}#fon button{margin-left:6px}
 #find,#lk{position:relative;display:inline-flex;max-width:100%}
 #q,#linkf{font:inherit;color:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}#q{width:13em;max-width:100%}
 #fbox,#lkb{position:absolute;z-index:1500;top:100%;margin-top:4px;width:max-content;max-width:min(26em,calc(100vw - 24px))}#fbox{left:0}#lkb{right:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
@@ -126,7 +126,7 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
-  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}}
+  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}}
 @media screen and (max-width:480px){
   body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
   body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
@@ -209,7 +209,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 <div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
 <span id="lk"><button id="link" type="button">Copy link<span class="w"> to this view</span></button><span id="lkb"><span id="linked" role="status"></span><input id="linkf" type="text" readonly hidden aria-label="Link to this view, to copy by hand"></span></span>
 <span id="count" role="status"></span>
-<span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
+<span id="here" hidden></span><span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
 <main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and corners, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main><div id="said" class="vh" role="status" data-hi=""></div>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
@@ -528,7 +528,15 @@ map.on("popupclose",()=>{sel="";pick="";address();});
 const place=(c,z)=>{const snap=map.options.zoomSnap;map.options.zoomSnap=0;map.setView(c,z,{reset:true});map.options.zoomSnap=snap;};
 // Every pop-up, however it is bound or opened, is laid out no wider or taller than fits inside the map as it then is: a narrow
 // screen's map is narrower than a full pop-up. `room` is the height a pop-up may take, if not the map's; the 60s are its own frame, its tip and a little air.
-const popSize=p=>{const s=map.getSize();return {maxWidth:Math.max(120,Math.min(380,s.x-60)),maxHeight:Math.max(80,(p.options.room||s.y)-60)};};
+// On a phone-sized map (up to PHONE_MAP px wide) it takes at most PHONE_POP of the map's height and scrolls inside, so the corner it is
+// about stays in view beside it (site review 3: a shared corner's pop-up covered two thirds of the map).
+// The cap is the whole pop-up's: POP_FRAME is what Leaflet adds around the scrolling content
+// (13 px content margins top and bottom, 1 px wrapper padding each side, a 20 px tip), and on a
+// phone there is no 80 px floor, which on a short map would break the cap (MR3-01).
+const PHONE_MAP=600,PHONE_POP=.45,POP_FRAME=48;
+const popSize=p=>{const s=map.getSize(),width=Math.max(120,Math.min(380,s.x-60)),fit=(p.options.room||s.y)-60;
+  if(s.x>PHONE_MAP)return {maxWidth:width,maxHeight:Math.max(80,fit)};
+  return {maxWidth:width,maxHeight:Math.max(1,Math.min(fit,Math.round(s.y*PHONE_POP)-POP_FRAME))};};
 L_.Popup.include({update(){if(this._map)Object.assign(this.options,popSize(this));return L_.DivOverlay.prototype.update.call(this);}});
 // A pop-up open while the map changes size (a window narrowed, a phone turned) is laid out again for the map as it now is.
 // One opened from the list of intersections was placed by hand for the old size, so it is placed afresh (see listPopup);
@@ -570,6 +578,9 @@ const measure=(()=>{try{return document.createElement("canvas").getContext("2d")
 const textWidth=(s,px=11.5,wt=600)=>{if(!measure)return s.length*px*.63;measure.font=`${wt} ${px}px ${getComputedStyle(document.body).fontFamily||"sans-serif"}`;return measure.measureText(s).width;};
 const LABEL_FROM={M:13,T:15,L:17,S:18},LABEL_ORDER={M:0,T:1,L:2,S:3};
 const BYCLASS=[...LABELS].sort((a,b)=>LABEL_ORDER[a[4]]-LABEL_ORDER[b[4]]);
+// Street names under the corners' circles and the crashes (site review 3, M3: a name drawn over a numbered circle hid
+// its number), above the veil beyond the city line. Leaflet's own marker pane would put them over everything.
+{const lp=map.createPane("labels");lp.style.zIndex=430;lp.style.pointerEvents="none";}
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
   for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f),color:level()===2&&SW_NEAR[k]||SW[k][1]});
   labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05),placed=[],named=new Map();
@@ -579,7 +590,7 @@ function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)
     if(placed.some(q=>Math.abs(q.x-p.x)<hw+q.hw&&Math.abs(q.y-p.y)<hh+q.hh))continue;
     if((named.get(s)||[]).some(q=>Math.hypot(q.x-p.x,q.y-p.y)<220))continue;
     placed.push({x:p.x,y:p.y,hw,hh});if(!named.has(s))named.set(s,[]);named.get(s).push(p);
-    L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(s)}</span>`})}).addTo(labs);}}
+    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(s)}</span>`})}).addTo(labs);}}
 map.on("zoomend moveend",base);map.on("baselayerchange",()=>{base();address();});base();
 map.createPane("crashes").style.zIndex=450;
 // The city line: the outline the crashes are counted inside (CITYLINE, rings of lat,lon), with the streets beyond it faded but not
@@ -879,7 +890,7 @@ const TOP=5,figure=x=>x===null||x===undefined?"–":x<.05?"under 0.1":x.toFixed(
 const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk:":"un:")+list[TOP].c;return inPrint?list.slice(0,PRINTN):open.has(id)?list:list.slice(0,TOP);};
 // Capped (the unusual corners past UCAP have no number on the map, so none in the list), the button offers the top n, not all.
 const showAll=(id,n,capped)=>inPrint?(n>PRINTN?onMap(n-PRINTN):""):n>TOP?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
-const unusualTable=()=>`<h2>${tip(`More crashes than similar corners: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Both for ${esc(UNUSUAL.y)}. The badge's colour is the circle's: dark purple, very unlikely to be chance alone; light purple, unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
+const unusualTable=()=>`<h2>${tip(`More crashes than similar corners: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Recorded and typical are both for ${esc(UNUSUAL.y)}. Dark purple: very unlikely to be chance alone. Light purple: unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
 const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the corners that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip(`Expected ${PER}`,TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button></td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Recorded: ${esc(CIRCLES.y||"the years used")}. Expected: ${esc(PER)}, as in the circles and the pop-ups.<span class="screen"> Click a corner for what the model saw there.</span></div>`;
 // Counts are written with thousands separators, as the city pages write them (#229).
 const num=n=>Number(n).toLocaleString("en-US");
@@ -1014,6 +1025,9 @@ function head(n,lv){
   if($("moretog").textContent!==label){$("moretog").textContent=label;placeMore();}}
   for(const i of ["y0","y1"])$(i).setAttribute("aria-invalid",String(faulty.includes(i)));
   // At a corner the reader came to for its crashes (see seeAt), filters still on may hide some: said beside the count, with the way to all of them. Area was seen to on the way.
+  // Its name and its crashes' count head the panel (site review 3, M2: the view around it lists its neighbours' crashes too).
+  {const sk=spotted(),hr=sk?crashesAt(sk):[],hs=hr.find(r=>r.si!==null&&r.si!==undefined&&SITE[r.si]);$("here").hidden=!sk;
+   if(sk){const n=hr.filter(r=>passes(r)).length;$("here").innerHTML=`<b>${esc(hs?SITE[hs.si].n:"This corner")}</b>: ${num(hr.length)} bike crash${hr.length===1?"":"es"} recorded here${n<hr.length?`, ${num(n)} shown with the filters on`:""}`;}}
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}`
@@ -1295,7 +1309,7 @@ function riskLegend(){
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
   return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join(""):"")+
     (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+
-    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's streets and its estimate. Switch "Show" back to recorded crashes for the crash key.</span></div>`+
+    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's streets and its estimate. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
 function unusualLegend(){
@@ -1305,7 +1319,7 @@ function unusualLegend(){
     `<div>${udot(lo,true)} very unlikely to be chance alone</div><div>${udot(lo,false)} unlikely to be chance alone</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
     `<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`+
     `<div style='color:#5d646c'>The number on a circle is the corner's in the list.</div>`+
-    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's record. Switch "Show" back to recorded crashes for the crash key.</span></div>`+
+    `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's record. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a></div>`;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a tall, wide screen; on a small or narrow one the key would cover the map, so it starts closed.
