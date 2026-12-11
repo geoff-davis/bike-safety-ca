@@ -1432,7 +1432,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
-        '<td class="n" data-label="Typical for a corner like it">about 0.2</td>'
+        '<td class="n" data-label="Typical for a corner like it">about&nbsp;0.2</td>'
         '<td data-label="Could it be chance?">Very unlikely</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
