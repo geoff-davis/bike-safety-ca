@@ -14,8 +14,20 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 41
+# Its neighbours too, in both counties, so the crash tables (the San Mateo and Santa
+# Clara County tables joined) hold the crashes they filed at corners on the city
+# line; the area is the city and 150 m around it, within these cities and the county
+# land of both counties (West Menlo Park, North Fair Oaks, Stanford).
 ccrs_cities:
+  - Atherton
+  - East Palo Alto
   - Menlo Park
+  - Palo Alto
+  - Portola Valley
+  - Redwood City
+  - Woodside
+  - Unincorporated
+area_margin_m: 150
 latitude: [36.0, 38.5]
 longitude: [-123.0, -120.5]
 

@@ -14,8 +14,16 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 1
+# Its neighbours too, so the crash tables hold the crashes they filed at corners on
+# the city line; the area is the city and 150 m around it, within these cities and
+# Alameda County land. Kensington (Contra Costa County) is left out: few shared corners.
 ccrs_cities:
+  - Albany
   - Berkeley
+  - Emeryville
+  - Oakland
+  - Unincorporated
+area_margin_m: 150
 latitude: [37.4, 37.95]
 longitude: [-122.4, -121.4]
 
