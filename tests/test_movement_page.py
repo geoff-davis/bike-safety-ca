@@ -4655,3 +4655,155 @@ def test_screen_only_instructions_stay_off_paper() -> None:
         '<span class="screen"> "Reset filters", under More filters, puts every filter back.</span>',
     ):
         assert marked in TEMPLATE, marked
+
+
+def test_a_renamed_corner_is_one_search_entry_with_its_site_and_circle() -> None:
+    # NN-01: a crash site recorded as Oak Road and the model's circle at the same corner,
+    # renamed "Oak Road near Elm Street" for readers, are one intersection found by either name.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [[34.05, -118.05, 2.0, "Oak Road near Elm Street", "Oak Road"]],
+    }
+    sites = [{"i": 7, "n": "Oak Road", "lat": 34.05, "lon": -118.05}]
+    found = _node(
+        _page_script([AWAY], circles=circles, sites=sites),
+        "const xs=sIndex().corners;"
+        "console.log(JSON.stringify({xs:xs.map(e=>[e.n,e.si,!!e.risk]),"
+        "elm:sSearch('elm').out.filter(x=>x.k==='x').length,oak:sSearch('oak').out.filter(x=>x.k==='x').length}));",
+    )
+    assert found["xs"] == [["Oak Road near Elm Street", 7, True]]
+    assert found["elm"] == 1 and found["oak"] == 1
+
+
+def test_a_reader_name_is_not_a_street_of_a_pair_in_search() -> None:
+    # NN-04: "Oak Road near Elm Street" 33 m from Oak Road / Elm Street is not found as
+    # an intersection of the two streets; only the real one is.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [
+            [34.05, -118.05, 2.0, "Oak Road near Elm Street", "Oak Road"],
+            [34.0503, -118.05, 2.0, "Oak Road / Elm Street"],
+        ],
+    }
+    found = _node(
+        _page_script([AWAY], circles=circles),
+        "console.log(JSON.stringify(sSearch('Oak Road and Elm Street').out.map(x=>x.n)));",
+    )
+    assert found == ["Oak Road / Elm Street"]
+
+
+def test_a_reader_name_typed_whole_is_found_in_search() -> None:
+    # NN-05: the full reader name, as the field holds it after a pick, finds that corner
+    # though it has "at" in it. NN-04: "Big Expressway at Cross Avenue" asks for the
+    # intersection of the two streets, and finds it alone.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [
+            [
+                34.05,
+                -118.05,
+                2.0,
+                "Big Expressway at the Cross Avenue exit, near Side Road",
+                "Big Expressway",
+            ],
+            [34.06, -118.05, 2.0, "Big Expressway / Cross Avenue"],
+        ],
+    }
+    found = _node(
+        _page_script([AWAY], circles=circles),
+        "console.log(JSON.stringify(['Big Expressway at the Cross Avenue exit, near Side Road',"
+        "'Big Expressway at Cross Avenue'].map(t=>sSearch(t).out.map(x=>x.n))));",
+    )
+    name = "Big Expressway at the Cross Avenue exit, near Side Road"
+    assert found == [[name], ["Big Expressway / Cross Avenue"]]
+
+
+def test_each_layer_joins_the_nearest_corner_of_its_street() -> None:
+    # NN-06: two Oak Road corners 69 m apart, crash sites in one order and the ranking's
+    # circles in the other: each reader name joins the crash site at its own place.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [
+            [34.05, -118.04925, 2.0, "Oak Road near Birch Street", "Oak Road"],
+            [34.05, -118.05, 2.0, "Oak Road near Elm Street", "Oak Road"],
+        ],
+    }
+    sites = [
+        {"i": 1, "n": "Oak Road", "lat": 34.05, "lon": -118.05},
+        {"i": 2, "n": "Oak Road", "lat": 34.05, "lon": -118.04925},
+    ]
+    found = _node(
+        _page_script([AWAY], circles=circles, sites=sites),
+        "console.log(JSON.stringify(sIndex().corners.map(e=>[e.n,e.si]).sort()));",
+    )
+    assert found == [["Oak Road near Birch Street", 2], ["Oak Road near Elm Street", 1]]
+
+
+def test_a_corner_with_no_crash_site_keeps_its_own_place() -> None:
+    # NN-06: of two Oak Road corners 69 m apart only the Elm Street one has a crash
+    # site; the Birch Street corner does not take it, whichever comes first.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [
+            [34.05, -118.04925, 2.0, "Oak Road near Birch Street", "Oak Road"],
+            [34.05, -118.05, 2.0, "Oak Road near Elm Street", "Oak Road"],
+        ],
+    }
+    sites = [{"i": 1, "n": "Oak Road", "lat": 34.05, "lon": -118.05}]
+    found = _node(
+        _page_script([AWAY], circles=circles, sites=sites),
+        "console.log(JSON.stringify(sIndex().corners.map(e=>[e.n,e.si??null,e.lo]).sort()));",
+    )
+    assert found == [
+        ["Oak Road near Birch Street", None, -118.04925],
+        ["Oak Road near Elm Street", 1, -118.05],
+    ]
+
+
+def test_a_renamed_corner_never_takes_a_crash_site_without_a_marker() -> None:
+    # NN-06: Oak Road near Birch Street has a circle and no crash; the Elm Street corner
+    # 69 m away has a crash site and no marker in the ranking's layers. The Birch corner
+    # keeps its place; the crash site stays its own intersection.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [[34.05, -118.04925, 2.0, "Oak Road near Birch Street", "Oak Road"]],
+    }
+    sites = [{"i": 1, "n": "Oak Road", "lat": 34.05, "lon": -118.05}]
+    found = _node(
+        _page_script([AWAY], circles=circles, sites=sites),
+        "console.log(JSON.stringify(sIndex().corners.map(e=>[e.n,e.si??null,e.lo]).sort()));",
+    )
+    assert sorted(found, key=str) == sorted(
+        [["Oak Road", 1, -118.05], ["Oak Road near Birch Street", None, -118.04925]], key=str
+    )
+
+
+def test_a_circle_never_joins_a_corner_renamed_in_a_later_layer() -> None:
+    # NN-06: Oak Road near Elm Street is a stand-out corner with a crash site and no risk
+    # marker; an unrenamed Oak Road circle 69 m away does not join it before the
+    # stand-out layer names it.
+    circles = {
+        "y": "2019–2023",
+        "u": "per 10 years",
+        "c": [[34.05, -118.04925, 2.0, "Oak Road"]],
+    }
+    sites = [{"i": 1, "n": "Oak Road", "lat": 34.05, "lon": -118.05}]
+    unusual = {
+        "y": "2019–2023",
+        "c": [
+            {"c": 1, "n": "Oak Road near Elm Street", "s": "Oak Road", "lat": 34.05, "lon": -118.05}
+        ],
+    }
+    found = _node(
+        _page_script([AWAY], circles=circles, sites=sites, unusual=unusual),
+        "console.log(JSON.stringify(sIndex().corners.map(e=>[e.n,e.si??null,!!e.risk,!!e.unusual])));",
+    )
+    assert sorted(found, key=str) == sorted(
+        [["Oak Road near Elm Street", 1, False, True], ["Oak Road", None, True, False]], key=str
+    )

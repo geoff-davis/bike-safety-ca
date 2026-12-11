@@ -756,8 +756,9 @@ def _watch(facts: Facts) -> str:
         kids = w.get("routes", {})
         rows.append(
             f'<li class="{"heavy" if kids.get("heavy_children") else ""}">'
-            + (f"{_by_children(facts, kids)} " if kids.get("heavy_children") else "")
             + f"{line}."
+            # After the corner's name, so it is read as this corner's and not the last one's.
+            + (f" {_by_children(facts, kids)}" if kids.get("heavy_children") else "")
             + "".join(f'<span class="routes"> {x}</span>' for x in found)
             + "</li>"
         )

@@ -894,6 +894,15 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert "modelled walking and cycling trips to school a school day" in shown
     assert "trips in all pass through each day" in shown and "Heavily used.<" not in shown
     routes["heavy_children"] = False
+    # On a place to watch the badge follows the corner's name, inside its own item, so it
+    # is not read as the item above's.
+    watch = held["watch"][0]
+    watch["routes"] = {"heavy_children": True, "school_trips": watch["bike_crashes"]}
+    listed = city_report.body(held, "December 2026")
+    item = listed[listed.index('<li class="heavy">') :]
+    item = item[: item.index("</li>")]
+    assert item.index(watch["name"]) < item.index("Heavily used by children")
+    watch["routes"] = {}
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
         assert "bike crashes at the listed corners (" in page and "listed places," not in page

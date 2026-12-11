@@ -713,26 +713,27 @@ def _unusual(city: City) -> str:
         else ""
     )
 
-    def pattern(number: int, streets: str) -> str:
-        if (number, streets) not in holds:
+    def pattern(key: tuple[int, str]) -> str:
+        if key not in holds:
             # The map was made from another list, or names the corner otherwise: what its
             # crashes share there is not known, which is not to say it is not there.
             return '<td class="sub">Not available</td>'
-        if (number, streets) not in common:
+        if key not in common:
             return '<td class="sub">None repeated</td>'
-        count, of, name = common[(number, streets)]
+        count, of, name = common[key]
         return f"<td>{count} of {of}: {e(name)}</td>"
 
     rows = []
     for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1):
-        streets = ranking.named(row.streets)
+        streets = ranking.label(row)
+        key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
         rows.append(
             f'<tr><td class="n">{number}</td>'
-            f"<td>{_on_the_map(streets, 'unusual', places.get((number, streets)))}{also}</td>"
+            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
             f'<td class="n">{e(ranking.typical(row))}</td><td>{ranking.chance(row)}</td>'
-            + (pattern(number, streets) if common else "")
+            + (pattern(key) if common else "")
             + "</tr>"
         )
     head = (
@@ -1713,7 +1714,7 @@ def region_page(site: Site) -> str:
         odd = unusual(city)
         stand = (
             [
-                (number, ranking.named(row.streets))
+                (number, ranking.label(row))
                 for number, (_, row) in enumerate(odd.head(REGION_TOP).iterrows(), start=1)
             ]
             if odd is not None

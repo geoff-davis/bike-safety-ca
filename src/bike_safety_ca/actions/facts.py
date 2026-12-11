@@ -477,7 +477,7 @@ class Corner:
 
     @property
     def name(self) -> str:
-        return ranking.named(self.row.streets)
+        return ranking.label(self.row)
 
     @property
     def bike(self) -> int:
@@ -590,7 +590,7 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
         corner = (float(row.latitude), float(row.longitude))
         if int(row.observed_bike_crashes) and (site is None or metres(site, corner) > SITE_M):
             raise ValueError(
-                f"{city.name}: {ranking.named(row.streets)}: the crash map's intersection"
+                f"{city.name}: {ranking.label(row)}: the crash map's intersection"
                 f" {int(row.intersection)} is not at the ranked corner; the map and the"
                 " ranking were made from different builds: remake one"
             )
@@ -602,7 +602,7 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
         ]
         if len(at) != int(row.observed_bike_crashes):
             raise ValueError(
-                f"{city.name}: {ranking.named(row.streets)}: the map holds {len(at)} bike"
+                f"{city.name}: {ranking.label(row)}: the map holds {len(at)} bike"
                 f" crashes there, the ranking {int(row.observed_bike_crashes)}; remake one"
             )
         found.append(Corner(row, at))
@@ -1140,7 +1140,7 @@ def modelled_risk(
         item: dict[str, Any] = {
             "id": key,
             "rank": int(row["rank"]),
-            "name": ranking.named(row.streets),
+            "name": ranking.label(row),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "bike_crashes": numbers.add(
