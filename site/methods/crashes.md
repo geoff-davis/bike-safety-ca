@@ -41,6 +41,8 @@ When two reports describe one crash, for example from two agencies, they are fla
 
 Nearness does not count when the report names two streets and neither meets at that intersection; that points to somewhere else, such as a freeway above a surface street, or a wrong point. A crash recorded up to 100 m outside the city's outline can count at an intersection inside it. Other crashes are "away from an intersection": about a quarter of located bike crashes in the median city.
 
+**Corners on the city line.** A crash at a corner on the city line is often reported by the neighbouring city's police and filed under that city. For most Bay Area cities on the site, the area is the city and 150 m around it, within the neighbouring cities and county land, and the crashes the neighbours filed there count too, so corners on the line are ranked with the full count. Corners just past the line are ranked with the city's own.
+
 ## The filters and terms on the map
 
 The filters apply to the recorded crashes, the view the map opens on. The count at the top right says how many match them in the area chosen; the side panel says how many of those are in the map's window. The **?** beside a filter or the view buttons says what it means, and pressing it leaves the filter as it was.
