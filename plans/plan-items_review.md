@@ -89,3 +89,21 @@ Snapshot: /tmp/bsc-review/plan-items-r2
 __PI-01, PI-02 and PI-03 resolved.__ A malformed items response fails before extraction writes the cache, while an explicit empty list succeeds. Quote checks use whole-word boundaries on the cited page and when looking across pages. The match command rejects another city's extraction before writing either report. The staged regression tests cover the original cases, and the diff reverse-checks against the snapshot. I relied on the implementer's reported test run.
 
 - Verdict: accepted
+
+## Handoff, round 3
+
+- Implementer: `bsc-implementer-4` (pane `wF:p9`); reviewer `bsc-reviewer-2`
+- Base commit: `1154aad`; snapshot: `/tmp/bsc-review/plan-items-r3/`
+- Tree: `0004f738c7e17378c67d68f959efba866131d30f`
+- The only change since the round-2 tree (`d638277`) is one heading in
+  `docs/guide.md`, from h4 to h3, which markdownlint (MD001) required at commit.
+  No code changed. The staged diff is this round's record alone; the snapshot
+  holds the full tree.
+
+## Verdict, plan-items-1, round 3
+
+- Reviewer: bsc-reviewer-2
+
+The staged delta promotes one guide heading from level 4 to level 3 and leaves the heading text and section contents intact. The diff reverse-checks against the snapshot. The round-two code review still applies. I did not rerun project tests for this documentation-only delta.
+
+- Verdict: accepted
