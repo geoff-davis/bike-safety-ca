@@ -1,8 +1,9 @@
 // The home page's search (site/build.py: search_index writes search.json): cities, the
 // places of the route studies (schools, say) and the streets written on each crash map.
 // The index is fetched when the field is first used. Every word typed must begin a word of
-// the name; cities come first, then places, then streets. A street opens its city's crash
-// map with the street to find. Enter opens the first match.
+// the name; cities come first, then places, then streets. Streets that match alike are
+// ordered by the bike crashes at their ranked corners, most first. A street opens its
+// city's crash map with the street to find. Enter opens the first match.
 (function () {
   var box = document.getElementById("find"),
     list = document.getElementById("found"),
@@ -19,10 +20,18 @@
       .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
   }
-  function entry(n, sub, href, rank) {
+  function entry(n, sub, href, rank, crashes) {
     // Matched on its name and on what follows it (its kind and city), so that the city's
-    // name narrows a name found in many; ordered on its name alone.
-    return { n: n, sub: sub, href: href, rank: rank, w: words(n), all: words(n + " " + sub) };
+    // name narrows a name found in many; ordered on its name, then its crashes.
+    return {
+      n: n,
+      sub: sub,
+      href: href,
+      rank: rank,
+      c: crashes || 0,
+      w: words(n),
+      all: words(n + " " + sub),
+    };
   }
   function load() {
     if (asked) return asked;
@@ -41,8 +50,9 @@
           all.push(entry(p[0], p[1] + ", " + p[2] + ": routes map", p[3], 1));
         });
         d.streets.forEach(function (s) {
-          s[2].forEach(function (n) {
-            all.push(entry(n, "street, " + s[0] + " crash map", s[1] + "?find=" + encodeURIComponent(n), 2));
+          s[2].forEach(function (n, i) {
+            var c = s[3] ? s[3][i] : 0;
+            all.push(entry(n, "street, " + s[0] + " crash map", s[1] + "?find=" + encodeURIComponent(n), 2, c));
           });
         });
         index = all;
@@ -91,6 +101,7 @@
         a.rank - b.rank ||
         close(a) - close(b) ||
         starts(a) - starts(b) ||
+        b.c - a.c ||
         a.n.localeCompare(b.n) ||
         a.sub.localeCompare(b.sub)
       );

@@ -1537,8 +1537,10 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
 
     ``cities``: name and page. ``places``: each destination of a route study (a school,
     say), its kind, its city and its map: its own map when the study has one for it,
-    else the study's. ``streets``: for each city, its crash map and the street names
-    written on that map; the search opens the map with the name to find (``?find=``).
+    else the study's. ``streets``: for each city, its crash map, the street names
+    written on that map and, for each name, the bike crashes recorded at the city's
+    ranked corners on that street (``street_crashes``), which order names that match
+    alike; the search opens the map with the name to find (``?find=``).
     """
     cities, places, streets = [], [], []
     for city in site.cities:
@@ -1558,8 +1560,28 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
         page = out / city.id / "crash-map.html"
         names = map_streets(page.read_text()) if page.is_file() else []
         if names:
-            streets.append([city.name, f"{city.id}/crash-map.html", names])
+            counts = street_crashes(city)
+            crashes = [counts.get(n.casefold(), 0) for n in names]
+            streets.append([city.name, f"{city.id}/crash-map.html", names, crashes])
     return {"cities": cities, "places": places, "streets": streets}
+
+
+def street_crashes(city: City) -> dict[str, int]:
+    """Bike crashes recorded at the city's ranked corners, summed for each street that
+    meets there, by its name in lower case; empty without a ranking.  A street with more
+    crashes is listed first among names the search matches alike (site review 3: typed
+    "Castro", Mountain View's Castro Street before a quiet Castro Avenue elsewhere)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.is_file():
+        return {}
+    table = pd.read_csv(path, usecols=["streets", "observed_bike_crashes"])
+    counts: dict[str, int] = {}
+    for names, crashes in zip(table.streets, table.observed_bike_crashes, strict=True):
+        if not isinstance(names, str) or pd.isna(crashes):
+            continue
+        for name in {n.strip().casefold() for n in names.split(" / ") if n.strip()}:
+            counts[name] = counts.get(name, 0) + int(crashes)
+    return counts
 
 
 def _figure(number: str, label: str) -> str:
