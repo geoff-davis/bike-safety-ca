@@ -58,6 +58,7 @@ MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be rep
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
 CHANGES = "config/streets/changes.yaml"  # beside site/, in the repository
+NARRATIVES = "output/reports"
 LOCAL_FACILITIES = "config/streets/local_facilities.yaml"  # local reports, beside it
 REDIRECTS = "_redirects"  # Cloudflare Pages: old addresses sent on to new ones
 # The guide to using the site: its Markdown beside ``cities.yaml``, and its page.
@@ -216,6 +217,11 @@ class Site:
     changes: Path | None = None
     # Local reports of what OpenStreetMap does not yet show (``LOCAL_FACILITIES``).
     local: Path | None = None
+    # The city reports' written passages (``output/reports/<city>/narrative.json``),
+    # read only when written from the same facts; and the repository they belong to,
+    # for its plan sources (``actions/narrative.py``).
+    narratives: Path | None = None
+    repo: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -286,6 +292,8 @@ def load(path: Path, root: Path) -> Site:
             if (path.parent.parent / LOCAL_FACILITIES).is_file()
             else None
         ),
+        narratives=root / NARRATIVES if (root / NARRATIVES).is_dir() else None,
+        repo=path.parent.parent,
     )
 
 
@@ -705,26 +713,27 @@ def _unusual(city: City) -> str:
         else ""
     )
 
-    def pattern(number: int, streets: str) -> str:
-        if (number, streets) not in holds:
+    def pattern(key: tuple[int, str]) -> str:
+        if key not in holds:
             # The map was made from another list, or names the corner otherwise: what its
             # crashes share there is not known, which is not to say it is not there.
             return '<td class="sub">Not available</td>'
-        if (number, streets) not in common:
+        if key not in common:
             return '<td class="sub">None repeated</td>'
-        count, of, name = common[(number, streets)]
+        count, of, name = common[key]
         return f"<td>{count} of {of}: {e(name)}</td>"
 
     rows = []
     for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1):
-        streets = ranking.named(row.streets)
+        streets = ranking.label(row)
+        key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
         rows.append(
             f'<tr><td class="n">{number}</td>'
-            f"<td>{_on_the_map(streets, 'unusual', places.get((number, streets)))}{also}</td>"
+            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
             f'<td class="n">{e(ranking.typical(row))}</td><td>{ranking.chance(row)}</td>'
-            + (pattern(number, streets) if common else "")
+            + (pattern(key) if common else "")
             + "</tr>"
         )
     head = (
@@ -1705,7 +1714,7 @@ def region_page(site: Site) -> str:
         odd = unusual(city)
         stand = (
             [
-                (number, ranking.named(row.streets))
+                (number, ranking.label(row))
                 for number, (_, row) in enumerate(odd.head(REGION_TOP).iterrows(), start=1)
             ]
             if odd is not None
@@ -3113,6 +3122,7 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
     picture of the crash map at each listed place. Taken before the map is dressed for
     the site, so the pictures show the map alone."""
     from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
     from bike_safety_ca.site import city_report
 
     held = action_facts.facts(
@@ -3142,6 +3152,12 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         # The crash and street credits; the routes studies' many sources are on
         # the city's page, which the report names, so the two pages print in full.
         credits=credits,
+        # The edits apply with or without the writer's passages.
+        narrative=report_edits.load(
+            held, (site.narratives or site.repo / NARRATIVES) / city.id, site.repo
+        )
+        if site.repo
+        else None,
     )
     return shell(
         site,

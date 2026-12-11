@@ -1416,13 +1416,28 @@ let sAll=null;
 const sIndex=()=>{if(sAll)return sAll;const by=new Map(),streets=[],corners=[],seen=new Map(),circled=new Set(CIRCLES.c.map(c=>at(c[0],c[1])));
   for(const [n,la,lo,ang] of LABELS){if(!by.has(n))by.set(n,[]);by.get(n).push([la,lo,ang]);}
   for(const [n,pts] of by){const gs=sGroups(pts);for(const g of gs)streets.push({k:"s",n,w:sWords(n),pts:g,of:gs.length});}
-  const add=(n,la,lo,as,v)=>{if(!n)return;const w=String(n).split(" / ").map(sWords).filter(x=>x.length),key=w.map(x=>x.join(" ")).sort().join("|"),same=seen.get(key)||[];
-    let e=same.find(e=>e[as]===undefined&&Math.abs(e.la-la)<6e-4&&Math.abs(e.lo-lo)<8e-4);
-    if(!e){e={k:"x",n:String(n),la,lo,w};corners.push(e);seen.set(key,[...same,e]);}e[as]=v;};
-  for(const s of SITES)add(s.n,s.lat,s.lon,"si",s.i);
-  for(const [la,lo,,n] of CIRCLES.c)add(n,la,lo,"risk",at(la,lo));
-  for(const k of RANKED)if(!circled.has(at(k.lat,k.lon)))add(k.n,k.lat,k.lon,"risk",at(k.lat,k.lon)); // a ranked corner with no estimate has an outline for a circle
-  for(const k of UNUSUAL.c)add(k.n,k.lat,k.lon,"unusual",at(k.lat,k.lon));
+  // A corner the ranking renamed for readers ("Oak Road near Elm Street") also carries its streets (raw), which join it to its other
+  // layers; its reader name is the one shown and is searched too.
+  const keyOf=t=>{const w=String(t).split(" / ").map(sWords).filter(x=>x.length);return [w,w.map(x=>x.join(" ")).sort().join("|")];};
+  const dist=(a,la,lo)=>Math.hypot(a.la-la,a.lo-lo),near=(e,la,lo)=>Math.abs(e.la-la)<6e-4&&Math.abs(e.lo-lo)<8e-4;
+  // Each layer's corners of one street, to join each to the corner it is nearest, and only if no other of the layer is nearer to that
+  // corner: two corners of one street can both be in reach, and a corner with no crash site keeps its own place.
+  const items=[["si",SITES.map(s=>[s.n,s.lat,s.lon,s.i])],["risk",[...CIRCLES.c.map(([la,lo,,n,raw])=>[n,la,lo,at(la,lo),raw]),
+    ...RANKED.filter(k=>!circled.has(at(k.lat,k.lon))).map(k=>[k.n,k.lat,k.lon,at(k.lat,k.lon),k.s])]], // a ranked corner with no estimate has an outline for a circle
+    ["unusual",UNUSUAL.c.map(k=>[k.n,k.lat,k.lon,at(k.lat,k.lon),k.s])]],peers=new Map();
+  const renamed=new Set(); // the places of the corners renamed in any layer
+  for(const [as,xs] of items)for(const [n,la,lo,,raw] of xs)if(n){const k=as+"#"+keyOf(raw||n)[1];peers.set(k,[...(peers.get(k)||[]),{la,lo}]);
+    if(raw&&raw!==n)renamed.add(at(la,lo));}
+  const add=(n,la,lo,as,v,raw)=>{if(!n)return;const [w,key]=keyOf(raw||n),same=seen.get(key)||[],mine=peers.get(as+"#"+key)||[];
+    // A renamed corner is one corner of a street, named for where it is, so it joins another layer only at its own place (the map's
+    // crash sites and the ranking's corners are the same intersections): a corner of the street nearby, with no marker of its own in
+    // the ranking's layers, is another corner. This holds from the first layer on, before the renamed corner's own layer gives it its name.
+    const here=at(la,lo);
+    let e=same.filter(e=>e[as]===undefined&&(renamed.has(here)||renamed.has(at(e.la,e.lo))?at(e.la,e.lo)===here:near(e,la,lo))).sort((a,b)=>dist(a,la,lo)-dist(b,la,lo))[0];
+    if(e&&mine.some(p=>dist(p,e.la,e.lo)<dist(e,la,lo)))e=undefined;
+    if(!e){e={k:"x",n:String(n),la,lo,w};corners.push(e);seen.set(key,[...same,e]);}
+    if(raw&&raw!==n&&!e.aka){e.n=String(n);e.aka=sWords(n);}e[as]=v;}; // the reader name is searched alone, never as a street of a pair
+  for(const [as,xs] of items)for(const [n,la,lo,v,raw] of xs)add(n,la,lo,as,v,raw);
   const named=new Map();for(const e of corners)named.set(e.n,(named.get(e.n)||0)+1);for(const e of corners)e.of=named.get(e.n); // several intersections may have one name: a long street's, each with a ramp or a path of no name
   return sAll={streets,corners};};
 // How far a street or an intersection is from the middle of the map and which way, to tell apart those of one name.
@@ -1435,9 +1450,14 @@ const SMOST=12;
 const sSearch=t=>{const {streets,corners}=sIndex(),ps=t.split(/\s+and\s+|[&\/@]|\s+at\s+/i).map(sWords).filter(w=>w.length);if(!ps.length)return {out:[],say:""};
   const lead=x=>((x.k==="s"?x.w[0]:(x.w[0]||[])[0])||"").startsWith(ps[0][0])?0:1,order=xs=>xs.sort((a,b)=>lead(a)-lead(b)||a.n.localeCompare(b.n)); // a name that begins with what was typed comes first
   let say="",out;
-  if(ps.length>1){out=order(corners.filter(e=>ps.length===2?e.w.some((a,i)=>sHas(a,ps[0])&&e.w.some((b,j)=>j!==i&&sHas(b,ps[1]))):ps.every(q=>e.w.some(a=>sHas(a,q)))));
+  // A reader name typed whole, word for word ("Big Expressway at the Cross Avenue exit, near Side Road", as the field holds it after
+  // that corner is picked), finds that corner though the text splits at "at"; it follows the intersections of two streets so named.
+  // Any fewer words ("Big Expressway at Cross Avenue") ask for the intersection alone.
+  const whole=sWords(t),named=ps.length>1?order(corners.filter(e=>e.aka&&e.aka.length===whole.length&&whole.every((w,i)=>e.aka[i].startsWith(w)))):[];
+  if(ps.length>1){out=order(corners.filter(e=>!named.includes(e)&&(ps.length===2?e.w.some((a,i)=>sHas(a,ps[0])&&e.w.some((b,j)=>j!==i&&sHas(b,ps[1]))):ps.every(q=>e.w.some(a=>sHas(a,q))))));
+    out=[...out,...named];
     if(!out.length){out=order(streets.filter(s=>ps.some(q=>sHas(s.w,q))));if(out.length)say="No intersection of these streets is among the map's. The streets themselves: ";}}
-  else out=[...order(streets.filter(s=>sHas(s.w,ps[0]))),...order(corners.filter(e=>e.w.some(a=>sHas(a,ps[0]))))];
+  else out=[...order(streets.filter(s=>sHas(s.w,ps[0]))),...order(corners.filter(e=>e.w.some(a=>sHas(a,ps[0]))||(e.aka&&sHas(e.aka,ps[0]))))];
   const n=out.length;
   say=!n?`No street or intersection on this map matches "${t}".`:say+(n>SMOST?`${SMOST} of ${num(n)} shown: type more of the name for fewer.`:`${num(n)} found.`);
   return {out:out.slice(0,SMOST).map(x=>({...x,sub:(x.k==="x"?"intersection":"street")+(x.of>1?", "+sAway(x.k==="x"?[[x.la,x.lo]]:x.pts):"")})),say};};

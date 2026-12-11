@@ -884,11 +884,25 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # One lead line: the count and the typical count over the same years, no first and
     # latest years, and no second sentence of the period.
     assert "First in" not in page and "of records from" not in page
-    # Heavy use is said on a corner's card as on a place to watch.
-    held["entries"][0]["heavy_use"] = True
+    # Heavy use by children (modelled school trips) is the badge, on a corner's card as
+    # on a place to watch; the all-trip count is said without one.
+    routes = held["entries"][0].setdefault("routes", {})
+    routes |= {"heavy_children": True, "school_trips": held["watch"][0]["bike_crashes"]}
     held["entries"][0]["trips"] = held["watch"][0]["bike_crashes"]
-    assert "<strong>Heavily used.</strong> An estimated" in city_report.body(held, "December 2026")
-    held["entries"][0]["heavy_use"] = False
+    shown = city_report.body(held, "December 2026")
+    assert "<strong>Heavily used by children.</strong>" in shown
+    assert "modelled walking and cycling trips to school a school day" in shown
+    assert "trips in all pass through each day" in shown and "Heavily used.<" not in shown
+    routes["heavy_children"] = False
+    # On a place to watch the badge follows the corner's name, inside its own item, so it
+    # is not read as the item above's.
+    watch = held["watch"][0]
+    watch["routes"] = {"heavy_children": True, "school_trips": watch["bike_crashes"]}
+    listed = city_report.body(held, "December 2026")
+    item = listed[listed.index('<li class="heavy">') :]
+    item = item[: item.index("</li>")]
+    assert item.index(watch["name"]) < item.index("Heavily used by children")
+    watch["routes"] = {}
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
         assert "bike crashes at the listed corners (" in page and "listed places," not in page

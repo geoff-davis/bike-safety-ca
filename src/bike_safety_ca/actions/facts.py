@@ -37,7 +37,7 @@ import math
 import re
 import statistics
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +68,9 @@ NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
+# Modelled school walking plus cycling trips a day that mark a corner as heavily used by
+# children: the one rule for the badge, the opening paragraph and the written passages.
+HEAVY_SCHOOL_TRIPS = 50
 TOP_PLACES = 1  # city-wide, each study's first priority places listed, of each kind and mode
 TOP_BARRIERS = 4  # city-wide, the barrier changes listed: each kind's best, most helped first
 PLACE_KINDS = {"C": "crossing", "S": "street"}  # a priority place's kind, by its tag's letter
@@ -111,6 +114,20 @@ STEPS = {
     "plan_check": (
         "Check the list against the city's adopted active transportation plan and capital"
         " improvement program, and ask how each corner is covered."
+    ),
+    "walk_audit": (
+        "Ask city staff to include the hard crossings the route studies found in the next"
+        " Safe Routes to School walk audit, and to say whether each is already in the"
+        " city's adopted plans."
+    ),
+    "watch_recheck": (
+        "Look at the places to watch again when new crash records arrive, and move any"
+        " that gain crashes into the main list."
+    ),
+    "watch_visit": "Ask for an early site visit at the places to watch heavily used by children.",
+    "risk_review": (
+        "Consider the crash model's riskiest corners for a safety review before crashes"
+        " happen, in the city's Local Road Safety Plan or another systemic safety review."
     ),
 }
 
@@ -460,7 +477,7 @@ class Corner:
 
     @property
     def name(self) -> str:
-        return ranking.named(self.row.streets)
+        return ranking.label(self.row)
 
     @property
     def bike(self) -> int:
@@ -573,7 +590,7 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
         corner = (float(row.latitude), float(row.longitude))
         if int(row.observed_bike_crashes) and (site is None or metres(site, corner) > SITE_M):
             raise ValueError(
-                f"{city.name}: {ranking.named(row.streets)}: the crash map's intersection"
+                f"{city.name}: {ranking.label(row)}: the crash map's intersection"
                 f" {int(row.intersection)} is not at the ranked corner; the map and the"
                 " ranking were made from different builds: remake one"
             )
@@ -585,7 +602,7 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
         ]
         if len(at) != int(row.observed_bike_crashes):
             raise ValueError(
-                f"{city.name}: {ranking.named(row.streets)}: the map holds {len(at)} bike"
+                f"{city.name}: {ranking.label(row)}: the map holds {len(at)} bike"
                 f" crashes there, the ranking {int(row.observed_bike_crashes)}; remake one"
             )
         found.append(Corner(row, at))
@@ -925,17 +942,33 @@ def route_findings(
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    schools = sorted({s for m in members for s in m.routes.school_names})
+    out = _school_facts(numbers, key, [m.routes for m in members])
+    out.update(_route_items(numbers, key, [m.routes for m in members], osm))
+    return out
+
+
+def _school_facts(numbers: Numbers, key: str, uses: Sequence[RouteUse]) -> dict[str, Any]:
+    """The schools a corner's modelled routes lead to, its modelled school trips a day by
+    mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more)."""
+    schools = sorted({s for u in uses for s in u.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
+    total = 0
     for mode, word in (("walk", "walking"), ("bike", "cycling")):
-        people = max((m.routes.people(mode, True) for m in members), default=0.0)
+        people = max((u.people(mode, True) for u in uses), default=0.0)
         if people >= KID_PEOPLE:
+            total += round(people)
             out[f"school_{mode}_trips"] = numbers.add(
                 f"{key}.school_{mode}_trips",
                 round(people),
                 unit=f"potential {word} trips to school through it a school day (modelled, not counted)",
             )
-    out.update(_route_items(numbers, key, [m.routes for m in members], osm))
+    out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
+    if out["heavy_children"]:
+        out["school_trips"] = numbers.add(
+            f"{key}.school_trips",
+            total,
+            unit="modelled walking and cycling trips to school a school day (modelled, not counted)",
+        )
     return out
 
 
@@ -1002,6 +1035,7 @@ def _watch(
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
         out["existing"] = existing
+    out["routes"] = _school_facts(numbers, key, [use])
     out.update(_route_items(numbers, key, [use], osm))
     if use.destinations:
         out["trips"] = numbers.add(
@@ -1106,7 +1140,7 @@ def modelled_risk(
         item: dict[str, Any] = {
             "id": key,
             "rank": int(row["rank"]),
-            "name": ranking.named(row.streets),
+            "name": ranking.label(row),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "bike_crashes": numbers.add(
@@ -1151,8 +1185,15 @@ def _order(key: str) -> tuple[int, str]:
     return (int(tail), key) if tail.isdigit() else (0, key)
 
 
-def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The next steps from the fixed menu (``STEPS``), each with the entries it is for."""
+def steps(
+    entries: Sequence[dict[str, Any]],
+    watch: Sequence[dict[str, Any]] = (),
+    findings: Mapping[str, Any] | None = None,
+    risk: Sequence[dict[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """The next steps from the fixed menu (``STEPS``), each with what it is for: listed
+    entries, places to watch, or a section (``route_findings``, ``watch``,
+    ``modelled_risk``) as a whole."""
     for_step: dict[str, list[str]] = {name: [] for name in STEPS}
     for entry in entries:
         if entry["kind"] == "corridor":
@@ -1166,6 +1207,15 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
         if entry["shared_conflict"]:
             for_step["pattern_review"].append(entry["id"])
     for_step["plan_check"] = ["city"]
+    if findings and any(p.get("kind") == "crossing" for p in findings.get("places", [])):
+        for_step["walk_audit"] = ["route_findings"]
+    if watch:
+        for_step["watch_recheck"] = ["watch"]
+        for_step["watch_visit"] = [
+            w["id"] for w in watch if w.get("routes", {}).get("heavy_children")
+        ]
+    if risk:
+        for_step["risk_review"] = ["modelled_risk"]
     return [
         {"id": f"step.{name}", "step": name, "text": STEPS[name], "for": ids}
         for name, ids in for_step.items()
@@ -1515,7 +1565,8 @@ def facts(
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
-    next_steps = steps(entries)
+    risk = modelled_risk(numbers, city, years, found, grouped)
+    next_steps = steps(entries, watch, findings, risk)
     for entry in entries:
         del entry["_severe"]
     credits = [ranking.CREDIT.strip("*")]
@@ -1538,7 +1589,7 @@ def facts(
         "watch": watch,
         "watch_rule": (
             f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
-            f" serious or fatal: weak evidence on its own. Up to {WATCH}, those with the most"
+            f" serious or fatal: weaker evidence on its own. Up to {WATCH}, those with the most"
             " potential walking and cycling trips through them first (modelled routes to"
             " schools and other destinations)."
         ),
@@ -1556,7 +1607,7 @@ def facts(
             for s in studies
         ],
         "route_findings": findings,
-        "modelled_risk": modelled_risk(numbers, city, years, found, grouped),
+        "modelled_risk": risk,
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,
