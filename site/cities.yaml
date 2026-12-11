@@ -41,7 +41,7 @@ cities:
     folder: output/alameda_2026-12-05
     files: alameda
     summary: alameda
-    config: ../config/held_back/selection/alameda.yaml
+    config: ../config/held_back/site/alameda.yaml
   - id: berkeley
     name: Berkeley
     county: alameda
@@ -57,7 +57,7 @@ cities:
     folder: output/concord_2026-12-05
     files: concord
     summary: concord
-    config: ../config/held_back/final_test/concord.yaml
+    config: ../config/held_back/site/concord.yaml
   - id: cupertino
     name: Cupertino
     county: santa-clara
@@ -73,21 +73,21 @@ cities:
     folder: output/fairfield_2026-12-05
     files: fairfield
     summary: fairfield
-    config: ../config/held_back/final_test/fairfield.yaml
+    config: ../config/held_back/site/fairfield.yaml
   - id: fremont
     name: Fremont
     county: alameda
     folder: output/fremont_2026-12-05
     files: fremont
     summary: fremont
-    config: ../config/held_back/selection/fremont.yaml
+    config: ../config/held_back/site/fremont.yaml
   - id: hayward
     name: Hayward
     county: alameda
     folder: output/hayward_2026-12-05
     files: hayward
     summary: hayward
-    config: ../config/held_back/selection/hayward.yaml
+    config: ../config/held_back/site/hayward.yaml
   - id: los-altos
     name: Los Altos
     county: santa-clara
@@ -129,7 +129,7 @@ cities:
     folder: output/napa_2026-12-05
     files: napa
     summary: napa
-    config: ../config/held_back/final_test/napa.yaml
+    config: ../config/held_back/site/napa.yaml
   - id: oakland
     name: Oakland
     county: alameda
@@ -154,7 +154,7 @@ cities:
     folder: output/pleasanton_2026-12-05
     files: pleasanton
     summary: pleasanton
-    config: ../config/held_back/final_test/pleasanton.yaml
+    config: ../config/held_back/site/pleasanton.yaml
   - id: redwood-city
     name: Redwood City
     county: san-mateo
@@ -170,7 +170,7 @@ cities:
     folder: output/richmond_2026-12-05
     files: richmond
     summary: richmond
-    config: ../config/held_back/final_test/richmond.yaml
+    config: ../config/held_back/site/richmond.yaml
   - id: san-francisco
     name: San Francisco
     county: san-francisco
@@ -195,7 +195,7 @@ cities:
     folder: output/san_rafael_2026-12-05
     files: san-rafael
     summary: san_rafael
-    config: ../config/held_back/final_test/san_rafael.yaml
+    config: ../config/held_back/site/san_rafael.yaml
   - id: santa-clara
     name: Santa Clara
     county: santa-clara
@@ -209,7 +209,7 @@ cities:
     folder: output/santa_rosa_2026-12-05
     files: santa-rosa
     summary: santa_rosa
-    config: ../config/held_back/final_test/santa_rosa.yaml
+    config: ../config/held_back/site/santa_rosa.yaml
   - id: sunnyvale
     name: Sunnyvale
     county: santa-clara
