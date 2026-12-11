@@ -1029,12 +1029,13 @@ def _summary(facts: Facts) -> str:
     if kids and one:
         lines.append("It is on a route many children take to school.")
     elif kids and len(kids) == len(entries):
-        lines.append("All of them are on routes many children take to school.")
+        every = "Both" if len(entries) == 2 else f"All {len(entries)}"
+        lines.append(f"{every} {noun}s are on routes many children take to school.")
     elif len(kids) == 1:
-        lines.append(f"One of them, {names}, is on a route many children take to school.")
+        lines.append(f"One of the {noun}s, {names}, is on a route many children take to school.")
     elif kids:
         lines.append(
-            f"{_opening(len(kids), str(len(kids)))} of them ({names}) are on routes many"
+            f"{_opening(len(kids), str(len(kids)))} of the {noun}s ({names}) are on routes many"
             " children take to school."
         )
     lines.append(_shared(facts))
