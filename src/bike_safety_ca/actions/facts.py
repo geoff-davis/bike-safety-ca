@@ -250,6 +250,8 @@ class RouteUse:
     schools: set[tuple[str, str]] = field(default_factory=set)  # those of them that count
     priority: list[dict[str, Any]] = field(default_factory=list)
     barriers: list[dict[str, Any]] = field(default_factory=list)
+    # study folder -> the study's name and each mode's first route model, for its map
+    studies: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def people(self, mode: str, schools_only: bool = False) -> float:
         return sum(
@@ -444,6 +446,10 @@ def route_use(
                     found[i].kinds[key] = str(dest.get("kind") or "other")
                     if dest.get("kind") == "school" and people >= KID_PEOPLE:
                         found[i].schools.add(key)
+                        found[i].studies[str(folder)] = {
+                            "study": str(study.get("study", "")),
+                            "runs": dict(runs),
+                        }
         for place in study.get("priority", []):
             at = place.get("at")
             if not (isinstance(at, list) and len(at) == 2):
@@ -942,14 +948,26 @@ def route_findings(
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    out = _school_facts(numbers, key, [m.routes for m in members])
+    out = _school_facts(
+        numbers,
+        key,
+        [m.routes for m in members],
+        [(float(m.row.latitude), float(m.row.longitude)) for m in members],
+    )
     out.update(_route_items(numbers, key, [m.routes for m in members], osm))
     return out
 
 
-def _school_facts(numbers: Numbers, key: str, uses: Sequence[RouteUse]) -> dict[str, Any]:
+def _school_facts(
+    numbers: Numbers,
+    key: str,
+    uses: Sequence[RouteUse],
+    at: Sequence[tuple[float, float]] = (),
+) -> dict[str, Any]:
     """The schools a corner's modelled routes lead to, its modelled school trips a day by
-    mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more)."""
+    mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more).
+    ``at``: each use's corner, (lat, lon); with it, a corner heavily used by children
+    names the route map that shows the most of its school trips (``school_map``)."""
     schools = sorted({s for u in uses for s in u.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
     total = 0
@@ -969,7 +987,36 @@ def _school_facts(numbers: Numbers, key: str, uses: Sequence[RouteUse]) -> dict[
             total,
             unit="modelled walking and cycling trips to school a school day (modelled, not counted)",
         )
+        shown = _school_map(uses, at)
+        if shown:
+            out["school_map"] = shown
     return out
+
+
+def _school_map(
+    uses: Sequence[RouteUse], at: Sequence[tuple[float, float]]
+) -> dict[str, Any] | None:
+    """The route map showing the most of a corner's school trips: the study, the mode's
+    first route model and the corner, for the study whose school routes carry the most
+    trips through it in one mode; None without a corner's place or a study's name."""
+    best: tuple[float, str, str, int] | None = None
+    for i, use in enumerate(uses):
+        if i >= len(at):
+            break
+        for folder, study in use.studies.items():
+            for mode, run in study["runs"].items():
+                people = sum(
+                    modes.get(mode, 0.0)
+                    for k, modes in use.destinations.items()
+                    if k in use.schools and k[0] == folder
+                )
+                # The most trips; a tie goes to the first study and mode met.
+                if study["study"] and people > 0 and (best is None or people > best[0]):
+                    best = (people, study["study"], str(run), i)
+    if best is None:
+        return None
+    _, name, run, i = best
+    return {"study": name, "run": run, "lat": round(at[i][0], 6), "lon": round(at[i][1], 6)}
 
 
 def heavy_use(demand: Sequence[float]) -> float | None:
@@ -1035,7 +1082,7 @@ def _watch(
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
         out["existing"] = existing
-    out["routes"] = _school_facts(numbers, key, [use])
+    out["routes"] = _school_facts(numbers, key, [use], [(out["lat"], out["lon"])])
     out.update(_route_items(numbers, key, [use], osm))
     if use.destinations:
         out["trips"] = numbers.add(

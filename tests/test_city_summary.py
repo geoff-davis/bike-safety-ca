@@ -199,3 +199,36 @@ def test_a_crossing_found_for_walking_and_for_cycling_is_given_once() -> None:
     far = crossing("bike", -122.01)
     far["where"] = "Elm Road and Oak Street"
     assert len(c._merged([crossing("walk", -122.0), far])) == 2
+
+
+def test_a_corner_heavily_used_by_children_names_the_map_with_most_of_its_school_trips() -> None:
+    from bike_safety_ca.actions import facts as F
+
+    big, small = ("/s/schools", "elm"), ("/s/downtown", "oak")
+    use = F.RouteUse(
+        destinations={big: {"walk": 40, "bike": 25}, small: {"walk": 30}},
+        names={big: "Elm School", small: "Oak School"},
+        schools={big, small},
+        studies={
+            "/s/schools": {
+                "study": "Town schools",
+                "runs": {"walk": "walk-child", "bike": "bike-kid"},
+            },
+            "/s/downtown": {"study": "Downtown", "runs": {"walk": "walk-adult"}},
+        },
+    )
+    numbers = F.Numbers()
+    out = F._school_facts(numbers, "watch.1", [use], [(37.4, -122.1)])
+    # 40 walking trips on the schools study beat 30 on downtown and 25 cycling.
+    assert out["school_map"] == {
+        "study": "Town schools",
+        "run": "walk-child",
+        "lat": 37.4,
+        "lon": -122.1,
+    }
+    # Without the corner's place, no map is named; nor below the heavy-use line.
+    assert "school_map" not in F._school_facts(numbers, "watch.2", [use])
+    light = F.RouteUse(
+        destinations={big: {"walk": 10}}, schools={big}, studies=use.studies, names=use.names
+    )
+    assert "school_map" not in F._school_facts(numbers, "watch.3", [light], [(37.4, -122.1)])
