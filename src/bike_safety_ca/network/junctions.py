@@ -102,6 +102,31 @@ def _joined(keys: Iterable[str]) -> dict[str, str]:
     return out
 
 
+def one_name_each(name: object) -> object:
+    """A corner's name with each street in it once.
+
+    OpenStreetMap can name one street two ways at a corner, as where "East
+    Homestead Road" becomes "Homestead Road"; both have one street key (see
+    ``_joined``), so one name stays: a name of the street's own type first, then
+    the one with fewest words, which drops the compass word.  The rest keep their
+    order.  Anything but a string comes back as it is.
+    """
+    if not isinstance(name, str):
+        return name
+    parts = list(dict.fromkeys(p.strip() for p in name.split(" / ") if p.strip()))
+    keys = {p: street_key(p) for p in parts}
+    joined = _joined(set(keys.values()) - {""})
+    best: dict[str, str] = {}
+    for p in parts:
+        street = joined.get(keys[p], "") or p
+        rank = (keys[p] != street, len(p.split()), p)
+        held = best.get(street)
+        if held is None or rank < (keys[held] != street, len(held.split()), held):
+            best[street] = p
+    kept = set(best.values())
+    return " / ".join(p for p in parts if p in kept)
+
+
 HIGHWAY_RANK = {
     "trunk": 5,
     "primary": 5,
@@ -365,7 +390,7 @@ def _build_junctions(
             # Unnamed ways (ramps) have no road to average over; named roads are
             # replaced below by their typical lane count near the intersection.
             "lanes": g.lanes[g.name.isna()].max(),
-            "name": " / ".join(names[:3]),
+            "name": " / ".join(str(one_name_each(" / ".join(names))).split(" / ")[:3]),
         }
 
     x = pd.DataFrame.from_dict(

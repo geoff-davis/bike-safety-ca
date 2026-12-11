@@ -181,6 +181,15 @@ def _span(low: float, high: float, scale: float = 1, places: int = 0, unit: str 
     return f"{a}{unit}" if a == b else f"{a} to {b}{unit}"
 
 
+def _point(low: float, high: float, scale: float = 1, places: int = 0, unit: str = "") -> str:
+    """One figure for a range, for the opening key points: its middle, rounded as usual, and
+    "about" when counts are hidden.  The tables keep the full range."""
+    if math.isnan(low) or math.isnan(high):
+        return "none"
+    text = f"{(low + high) / 2 * scale:,.{places}f}{unit}"
+    return text if low == high else f"about {text}"
+
+
 def _wilson(k: float, n: float) -> tuple[float, float]:
     """The 95% Wilson score interval for ``k`` cases in ``n``."""
     if n <= 0:
@@ -239,6 +248,11 @@ def _per(low: float, high: float) -> str:
 
 def _rate_text(figure: pd.Series) -> str:
     text = _per(figure["low"], figure["high"])
+    return f"{text} (suppressed)" if figure["suppressed"] else text
+
+
+def _rate_point(figure: pd.Series) -> str:
+    text = _point(figure["low"], figure["high"], places=1)
     return f"{text} (suppressed)" if figure["suppressed"] else text
 
 
@@ -521,18 +535,22 @@ def _names(picked: tuple[str, str]) -> list[str]:
     return picked[0].removesuffix(" (too close to tell apart)").replace(" or ", ", ").split(", ")
 
 
-def _ends(frame: pd.DataFrame) -> tuple[tuple[str, str] | None, tuple[str, str] | None]:
+def _ends(
+    frame: pd.DataFrame, text: Callable[[pd.Series], str] | None = None
+) -> tuple[tuple[str, str] | None, tuple[str, str] | None]:
     """The lowest and the highest group (see ``_pick``), each None when it cannot be named;
-    both None when the same group could be either."""
-    low, high = (_pick(frame, h, _share_text) for h in (False, True))
+    both None when the same group could be either.  Figures as ``text`` puts them, a
+    share's range by default."""
+    low, high = (_pick(frame, h, text or _share_text) for h in (False, True))
     if low and high and set(_names(low)) & set(_names(high)):
         return None, None
     return low, high
 
 
 def _admitted_line(share: pd.DataFrame, whole: str) -> str:
-    """The share admitted by age: each end that can be named, and the share for all ages."""
-    least, most = _ends(share)
+    """The share admitted by age: each end that can be named, and the share for all ages,
+    each as one figure (``_point``)."""
+    least, most = _ends(share, _share_point)
     if least and most:
         return (
             f"- **The share admitted was lowest at ages {least[0]} and highest at {most[0]}:** "
@@ -609,7 +627,7 @@ def key_points(
     """One or two things to take from each chart, worked out from its figures."""
     treated, share = _split(everyone, "treated"), _split(everyone, "admitted")
     ages = [a for a in treated.index if a != ALL]
-    top = _pick(treated.loc[ages], True, _rate_text)
+    top = _pick(treated.loc[ages], True, _rate_point)
     female, male = (_at(_split(rates[s], "treated"), ALL) for s in ("Female", "Male"))
     by_sex = (male["low"] / female["high"], male["high"] / female["low"])
     used = _pick(ebikes["share"], True, _share_text)
@@ -628,8 +646,8 @@ def key_points(
                 if top
                 else "- **No age group clearly had the most injuries treated per resident:**"
             )
-            + f" per 100,000 a year, against {_rate_text(_at(treated, ALL))} for all ages.",
-            _admitted_line(share.loc[ages], _share_text(_at(share, ALL))),
+            + f" per 100,000 a year, against {_rate_point(_at(treated, ALL))} for all ages.",
+            _admitted_line(share.loc[ages], _share_point(_at(share, ALL))),
         ],
         "sexes": [
             f"- **Males were treated at {_times(*by_sex)} times the rate of females**, all ages "
@@ -741,6 +759,10 @@ def _table(columns: list[tuple[pd.DataFrame, Callable[[pd.Series], str]]]) -> li
 
 def _share_text(figure: pd.Series) -> str:
     return _percent(figure["low"], figure["high"])
+
+
+def _share_point(figure: pd.Series) -> str:
+    return _point(figure["low"], figure["high"], 100, unit="%")
 
 
 def charts(

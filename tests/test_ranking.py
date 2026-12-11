@@ -442,3 +442,46 @@ def test_the_flags_follow_the_rule_inside_the_city_and_on_its_line() -> None:
     # The blend has no background, so nothing is said either way.
     listed, sure = ranking.flags(table.assign(chance_above_background=float("nan")))
     assert listed.isna().all() and sure.isna().all()
+
+
+def test_the_stand_out_list_gives_the_crash_maps_pattern_where_it_has_one(tmp_path: Path) -> None:
+    # R3T-02: the printed list has the city page's pattern column when the map has one.
+    table = pd.DataFrame(
+        {
+            "rank": [1, 2],
+            "streets": ["Elm Street / Oak Avenue", "Pine Street / Main Street"],
+            "observed_bike_crashes": [3, 4],
+            "background_bike_crashes": [0.4, 0.02],
+            "chance_above_background": [0.99, 0.9],
+        }
+    )
+    names = [report_ranking.label(row) for _, row in table.iterrows()]
+    page = (
+        "<script>const UNUSUAL="
+        + json.dumps({"c": [{"c": 1, "n": names[0], "p": [2, 3, "right turns"]}]})
+        + ";</script>"
+    )
+    patterns = report_ranking.shared_patterns(report_ranking.held_unusual(page))
+    assert patterns == {(1, names[0]): (2, 3, "right turns")}
+    text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns)
+    assert "| Chance alone? | Pattern on the crash map |" in text
+    assert "| 3 | about 0.4 | Very unlikely | 2 of 3: right turns |" in text
+    assert "| 4 | under 0.1 | Unlikely | None repeated |" in text
+    # A corner the map does not hold is "Not available", as on the city page (R3T-02).
+    held = {(1, names[0])}
+    text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns, held)
+    assert "| 4 | under 0.1 | Unlikely | Not available |" in text
+    # Without a pattern anywhere the column is left out, as on the city page.
+    plain = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020))
+    assert "Pattern" not in plain and "| 3 | about 0.4 | Very unlikely |\n" in plain
+    # A page with no corners, or one that cannot be read, gives none.
+    assert report_ranking.held_unusual("<html></html>") == []
+    assert report_ranking.held_unusual("const UNUSUAL={broken") == []
+    # Nothing to list: the files written before go, and nothing is written.
+    # A rewrite without a PDF takes away the PDF an earlier run left (R3T-01).
+    (tmp_path / "unusual_list.pdf").write_bytes(b"%PDF-1.4")
+    report_ranking.write_unusual(table, "Exampleton", None, tmp_path, pdf=False)
+    assert (tmp_path / "unusual_list.md").exists()
+    assert not (tmp_path / "unusual_list.pdf").exists()
+    assert report_ranking.write_unusual(table.head(0), "Exampleton", None, tmp_path, False) == []
+    assert not (tmp_path / "unusual_list.md").exists()
