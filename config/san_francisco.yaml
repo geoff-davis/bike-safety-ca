@@ -14,8 +14,16 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 38
+# Its neighbours too, in San Mateo County, so the crash tables (the San Francisco and
+# San Mateo County tables joined) hold the crashes they filed at corners on the city
+# line; the area is the city and 150 m around it, within these cities and San Mateo
+# County land (Broadmoor).
 ccrs_cities:
+  - Brisbane
+  - Daly City
   - San Francisco
+  - Unincorporated
+area_margin_m: 150
 # The box leaves out the Farallon Islands, which are inside the city limit
 # but have no streets.
 latitude: [37.6, 37.95]
