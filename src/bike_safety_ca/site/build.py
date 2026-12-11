@@ -749,7 +749,7 @@ def _unusual(city: City) -> str:
             f'<tr><td class="n">{number}</td>'
             f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
-            f'<td class="n">{e(ranking.typical(row))}</td><td>{ranking.chance(row)}</td>'
+            f'<td class="n">{e(ranking.typical(row)).replace(" ", "&nbsp;")}</td><td>{ranking.chance(row)}</td>'
             + (pattern(key) if common else "")
             + "</tr>"
         )
@@ -1283,7 +1283,8 @@ def city_page(
         expects = any(x for _, x in counted)
         rows = "".join(
             f'<tr><td class="n">{c["c"]}</td><td>{name(c)}</td><td class="n">{seen}</td>'
-            + (f'<td class="n">{expected}</td>' if expects else "")
+            # "about" kept with its number on a narrow screen (site review 3).
+            + (f'<td class="n">{expected.replace(" ", "&nbsp;")}</td>' if expects else "")
             + "</tr>"
             for c, (seen, expected) in zip(top, counted, strict=True)
         )
@@ -1536,8 +1537,10 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
 
     ``cities``: name and page. ``places``: each destination of a route study (a school,
     say), its kind, its city and its map: its own map when the study has one for it,
-    else the study's. ``streets``: for each city, its crash map and the street names
-    written on that map; the search opens the map with the name to find (``?find=``).
+    else the study's. ``streets``: for each city, its crash map, the street names
+    written on that map and, for each name, the bike crashes recorded at the city's
+    ranked corners on that street (``street_crashes``), which order names that match
+    alike; the search opens the map with the name to find (``?find=``).
     """
     cities, places, streets = [], [], []
     for city in site.cities:
@@ -1557,8 +1560,28 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
         page = out / city.id / "crash-map.html"
         names = map_streets(page.read_text()) if page.is_file() else []
         if names:
-            streets.append([city.name, f"{city.id}/crash-map.html", names])
+            counts = street_crashes(city)
+            crashes = [counts.get(n.casefold(), 0) for n in names]
+            streets.append([city.name, f"{city.id}/crash-map.html", names, crashes])
     return {"cities": cities, "places": places, "streets": streets}
+
+
+def street_crashes(city: City) -> dict[str, int]:
+    """Bike crashes recorded at the city's ranked corners, summed for each street that
+    meets there, by its name in lower case; empty without a ranking.  A street with more
+    crashes is listed first among names the search matches alike (site review 3: typed
+    "Castro", Mountain View's Castro Street before a quiet Castro Avenue elsewhere)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.is_file():
+        return {}
+    table = pd.read_csv(path, usecols=["streets", "observed_bike_crashes"])
+    counts: dict[str, int] = {}
+    for names, crashes in zip(table.streets, table.observed_bike_crashes, strict=True):
+        if not isinstance(names, str) or pd.isna(crashes):
+            continue
+        for name in {n.strip().casefold() for n in names.split(" / ") if n.strip()}:
+            counts[name] = counts.get(name, 0) + int(crashes)
+    return counts
 
 
 def _figure(number: str, label: str) -> str:
@@ -3134,13 +3157,18 @@ def _fresh(out: Path) -> None:
     (out / MARKER).write_text("made by python -m bike_safety_ca.site\n")
 
 
-def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str:
+def city_report_page(
+    site: Site, city: City, out: Path, thumbnails: bool
+) -> tuple[str, dict[str, str]]:
     """The city's printable report (``site/city_report.py``) from its facts, with a
     picture of the crash map at each listed place. Taken before the map is dressed for
-    the site, so the pictures show the map alone."""
+    the site, so the pictures show the map alone. With it, the residents' version and
+    its counts (``site/advocate_report.py``) by their names in the report's folder, for
+    a city ``config/reports/advocate.yaml`` lists."""
     from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import narrative as nv
     from bike_safety_ca.actions import report_edits
-    from bike_safety_ca.site import city_report
+    from bike_safety_ca.site import advocate_report, city_report
 
     held = action_facts.facts(
         city,
@@ -3181,7 +3209,7 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         if site.repo
         else None,
     )
-    return shell(
+    staff = shell(
         site,
         f"{city.name}: places to start",
         body,
@@ -3189,6 +3217,34 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         trail=[(city.name, "../index.html"), ("Report", None)],
         kind="report",
     )
+    who = (
+        advocate_report.contacts(site.repo / advocate_report.CONTACTS, city.id)
+        if site.repo
+        else None
+    )
+    if not who or site.repo is None:
+        return staff, {}
+    folder = (site.narratives or site.repo / NARRATIVES) / city.id
+    advocate = advocate_report.body(
+        held,
+        site.built,
+        who,
+        pictures,
+        plans=advocate_report.plan_refs(held, folder, site.repo),
+        plan_source=nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id),
+        credits=credits,
+    )
+    return staff, {
+        advocate_report.PAGE: shell(
+            site,
+            f"{city.name}: places to raise",
+            advocate,
+            depth=2,
+            trail=[(city.name, "../index.html"), ("For residents", None)],
+            kind="report",
+        ),
+        advocate_report.COUNTS: advocate_report.counts_csv(held, CRASH_CREDIT),
+    }
 
 
 def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:
@@ -3245,9 +3301,10 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 size=CITY_MAP,
             )
         }
-        report = None
+        report: str | None = None
+        extra: dict[str, str] = {}
         if reports and city.report:
-            report = city_report_page(site, city, out, thumbnails)
+            report, extra = city_report_page(site, city, out, thumbnails)
         # After the previews, so they show the map alone.
         add_bar(
             out / city.id / "crash-map.html",
@@ -3302,6 +3359,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         )
         if report is not None:
             page(f"{city.id}/report/index.html", report)
+            for name, text in extra.items():
+                if name.endswith(".html"):
+                    page(f"{city.id}/report/{name}", text)
+                else:  # a download beside the pages, not a page to check
+                    (out / city.id / "report" / name).write_text(text, encoding="utf-8")
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
