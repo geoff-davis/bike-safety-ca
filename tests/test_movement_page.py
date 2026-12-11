@@ -60,7 +60,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -1081,7 +1081,10 @@ def test_a_pop_up_is_no_wider_than_a_narrow_map() -> None:
         # A pop-up is sized when it is laid out, for the map as it then is: read once open.
         "console.log(JSON.stringify(T_.crashes().map(m=>m.openPopup().getPopup().options)));",
     )
-    assert [(o["maxWidth"], o["maxHeight"]) for o in found] == [(330, 446)]
+    # On a phone-sized map a pop-up takes at most 45% of its height, 228 of 506 px, frame and
+    # tip included (48 px), and scrolls inside, so the corner stays in view (site review 3,
+    # MR3-01); 446 px before.
+    assert [(o["maxWidth"], o["maxHeight"]) for o in found] == [(330, 180)]
 
 
 @pytest.mark.parametrize("hashed", [True, False], ids=["framed", "opening"])
@@ -1244,8 +1247,10 @@ def test_a_model_corner_s_pop_up_fits_the_map_it_opens_in(view: str, row: str) -
     )
     assert found["open"] and ("C / D" if view == "risk" else "A / B") in found["said"]
     # 60 pixels less than the map each way: the pop-up's frame, its tip and a little air.
-    assert found["size"] == [260, 360]
-    assert len(found["all"]) >= 2 and all(size == [260, 360] for size in found["all"])
+    # 45% of a 420 px phone map, 189 px, less the 48 px frame and tip (site review 3,
+    # MR3-01), not the map's height less 60.
+    assert found["size"] == [260, 141]
+    assert len(found["all"]) >= 2 and all(size == [260, 141] for size in found["all"])
 
 
 @pytest.mark.parametrize(("view", "row"), [("risk", "rk"), ("unusual", "un"), ("crashes", "si")])
@@ -1714,7 +1719,7 @@ def test_a_collision_diagram_is_reached_by_tab_and_keeps_the_focus() -> None:
     assert found["kept"] == [True, True] and found["gone"]
     # A street's name on the map was a stop for Tab as well, with nothing to open.
     assert (
-        'L_.marker([la,lo],{interactive:false,keyboard:false,icon:L_.divIcon({className:"sl"'
+        'L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:"sl"'
         in TEMPLATE
     )
 
@@ -2750,10 +2755,18 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
         f"?view={view}",
         then=f"T_.set('view','crashes');T_.set('who','child');T_.set('dk',true);T_.set('view','{view}');"
         f"row('{kind}',1,1);out.pop=T_.map._popup.said;T_.see({corner});out.there=page_();"
+        "out.here=[T_.ids.here.hidden,T_.ids.here.innerHTML];"
         "const n=T_.went.length;T_.ids.allhere.fire('click');out.moved=T_.went.length-n;"
         "out.focus=document.activeElement===T_.ids.map;",
     )
     assert f'<a href="#" data-see="{corner}">See this corner\'s crashes</a>' in found["pop"]
+    # The panel is headed by the corner's name and its crashes (site review 3, M2): the
+    # view around it lists other corners' crashes too. The child filter hides some here.
+    hidden, said = found["here"]
+    assert not hidden
+    assert re.fullmatch(
+        r"<b>[^<]+</b>: \d+ bike crash(es)? recorded here, 0 shown with the filters on", said
+    )
     there = found["there"]
     assert there["view"] == "crashes" and there["pop"] == ""
     assert there["centre"] + [there["zoom"]] == [*map(float, corner.split(",")), 18]
@@ -4029,7 +4042,7 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     # both; on the narrowest phones the field has a row and the two buttons the next.
     assert (
         "#filters[hidden]~#find{flex-basis:13em}"
-        "#filters[hidden]~#count,#filters[hidden]~#fon{order:2}" in phone
+        "#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}" in phone
     )
     assert "#filters[hidden]~#find{flex-basis:100%}}" in TEMPLATE
 

@@ -732,7 +732,7 @@ def _unusual(city: City) -> str:
             f'<tr><td class="n">{number}</td>'
             f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
-            f'<td class="n">{e(ranking.typical(row))}</td><td>{ranking.chance(row)}</td>'
+            f'<td class="n">{e(ranking.typical(row)).replace(" ", "&nbsp;")}</td><td>{ranking.chance(row)}</td>'
             + (pattern(key) if common else "")
             + "</tr>"
         )
@@ -1266,7 +1266,8 @@ def city_page(
         expects = any(x for _, x in counted)
         rows = "".join(
             f'<tr><td class="n">{c["c"]}</td><td>{name(c)}</td><td class="n">{seen}</td>'
-            + (f'<td class="n">{expected}</td>' if expects else "")
+            # "about" kept with its number on a narrow screen (site review 3).
+            + (f'<td class="n">{expected.replace(" ", "&nbsp;")}</td>' if expects else "")
             + "</tr>"
             for c, (seen, expected) in zip(top, counted, strict=True)
         )
