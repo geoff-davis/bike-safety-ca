@@ -344,10 +344,14 @@ def _school(name: str) -> str:
 
 
 def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
-    """The badge for a corner heavily used by children, with its school-trip count."""
+    """The badge for a corner heavily used by children, with its school-trip count and a
+    link to the route map that shows the most of those trips there (Geoff, 2026-12-11)."""
+    shown = routes.get("school_map")
+    url = routes_link(facts, shown, "") if shown else ""
+    see = f' <a href="{url}">See the routes to school on the map.</a>' if url else ""
     return (
         f"<strong>Heavily used by children.</strong> {facts.text(routes['school_trips'])}"
-        " modelled walking and cycling trips to school a school day (modelled, not counted)."
+        " modelled walking and cycling trips to school a school day (modelled, not counted)." + see
     )
 
 

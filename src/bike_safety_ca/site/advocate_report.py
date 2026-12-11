@@ -177,36 +177,6 @@ def _lead(city: str) -> str:
     )
 
 
-def _counts(facts: cr.Facts) -> str:
-    held = facts.held
-    heavy = {x["id"] for x in _kids(held)}
-    rows = []
-    for x in held["entries"]:
-        f = x["figures"]
-        typical = f.get("typical_crashes")
-        many = len(x.get("corners") or [x])
-        group = f" ({many} corners, counted together)" if many > 1 else ""
-        rows.append(
-            f"<tr><td>{e(str(x['place']))}</td><td>{e(x['name'])}{group}</td>"
-            f"<td>{facts.text(f['bike_crashes'])}</td>"
-            f"<td>{facts.text(typical) if typical in facts.numbers else '–'}</td>"
-            f"<td>{facts.text(f['severe_crashes'])}</td>"
-            f"<td>{'yes' if x['id'] in heavy else ''}</td></tr>"
-        )
-    return (
-        '<section class="counts"><h2>The counts</h2>'
-        f"<p>Police-recorded bike crashes at each place, {cr._years(facts)}, and what a"
-        " corner like it typically records over the same years (from the crash model,"
-        " modelled, not counted); for a group of corners, both are for all of them"
-        f' together. <a href="{COUNTS}">Download these counts (CSV)</a>.'
-        " The file holds counts only, no crash on its own.</p>"
-        '<table class="counts"><thead><tr><th>Place</th><th>Where</th>'
-        "<th>Bike crashes</th><th>Typical</th><th>Serious or fatal</th>"
-        "<th>Heavily used by children</th></tr></thead>"
-        f"<tbody>{''.join(rows)}</tbody></table></section>"
-    )
-
-
 def _raise(
     facts: cr.Facts,
     who: Mapping[str, Any],
@@ -318,7 +288,13 @@ def body(
         f"<h2>The places</h2><p>The place that stands out most first. Each name opens"
         " the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>'
-        f"{_counts(facts)}{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
+        f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
         f"{cr._findings(facts, spots)}{cr._limits(facts)}"
-        f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
+        f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
+        # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
+        f"<p>The figures for each place, {cr._years(facts)}: police-recorded bike crashes,"
+        " what a corner like it typically records (from the crash model, modelled, not"
+        " counted), serious or fatal crashes, and whether it is heavily used by children."
+        f' <a href="{COUNTS}">Download them (CSV)</a>. The file holds counts only, no'
+        " crash on its own.</p></section></div>"
     )
