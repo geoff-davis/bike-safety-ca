@@ -1,0 +1,324 @@
+"""The residents' version of a city's printable report, at ``<city>/report/advocate.html``.
+
+The same corners, figures and order as the city's report (``site/city_report.py``),
+from the same facts file, for residents rather than city staff: a plain opening on
+what the report is for, how to bring a corner to the city (the bodies that handle
+street safety, from ``config/reports/advocate.yaml``; process only, never a street
+design), the city's own plan where a corner is in it, and the corners' counts as a
+table and a CSV file beside the page. Counts only: no crash is listed on its own.
+No language model writes any of it.
+"""
+
+from __future__ import annotations
+
+import copy
+import csv
+import html
+import io
+import re
+from collections.abc import Mapping, Sequence
+from html import escape as e
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from bike_safety_ca.actions import facts as facts_module
+from bike_safety_ca.actions import narrative as nv
+from bike_safety_ca.site import city_report as cr
+
+CONTACTS = "config/reports/advocate.yaml"
+PAGE = "advocate.html"
+COUNTS = "corner-counts.csv"
+COLUMNS = (
+    "place",
+    "name",
+    "period",
+    "corners",
+    "bike_crashes",
+    "injury_crashes",
+    "serious_or_fatal_crashes",
+    "child_cyclist_crashes",
+    "typical_crashes",
+    "heavily_used_by_children",
+)
+
+
+def contacts(path: Path, city: str) -> dict[str, Any] | None:
+    """The city's entry in ``advocate.yaml``; None when the city is not listed, and so
+    gets no residents' version."""
+    if not path.is_file():
+        return None
+    for item in yaml.safe_load(path.read_text(encoding="utf-8")) or []:
+        if item.get("city") == city:
+            return dict(item)
+    return None
+
+
+def plan_refs(held: Mapping[str, Any], folder: Path, root: Path) -> dict[str, dict[str, Any]]:
+    """Each listed place in the city's own plan, by its id: the plan's name, address
+    and page, from the plan check beside the facts (``narrative.given_for``). Only a
+    place the check finds in the plan, with a page for its project, is given."""
+    if not (folder / "plan_check.json").is_file():
+        return {}
+    numbers = nv.given_for(held, folder, root)["numbers"]
+    return {
+        key.removesuffix(".plan"): dict(v)
+        for key, v in numbers.items()
+        if key.endswith(".plan") and v.get("url") and v.get("page")
+    }
+
+
+def _without(value: Any, key: str) -> Any:
+    """``value`` with every mapping's ``key`` emptied, however deep."""
+    if isinstance(value, Mapping):
+        return {k: [] if k == key else _without(v, key) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_without(v, key) for v in value]
+    return value
+
+
+def residents_facts(held: Mapping[str, Any]) -> dict[str, Any]:
+    """The facts as the residents' version reads them; ``held`` is left as it is.
+
+    - No crash is listed on its own: a redesigned corner keeps its counts before and
+      after the change, not the list of crashes since it.
+    - No street design: the route studies' barrier changes (a bike lane or a crosswalk
+      they model, and the people it would help) are left out; what the studies
+      observed stays.
+    - A group of corners is never said to be heavily used by children: its walking
+      and cycling counts can come from different corners, so no one corner is known to
+      reach the mark.
+    """
+    out: dict[str, Any] = copy.deepcopy(dict(held))
+    for part in ("entries", "watch", "route_findings"):
+        if part in out:
+            out[part] = _without(out[part], "barriers")
+    for x in out.get("entries", []):
+        for record in x.get("recent_redesigns", []):
+            record["since"] = None
+        if x.get("kind") == "corridor" and "routes" in x:
+            x["routes"]["heavy_children"] = False
+    return out
+
+
+def _kids(held: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    heavy = set(nv.children_first(held))
+    return [x for x in held["entries"] if x["id"] in heavy]
+
+
+def counts_rows(held: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """One row of counts for each listed place, as the facts file gives them. Every
+    count covers the ranking's years (``period``); a group of corners is counted
+    together, its typical count too (``corners``)."""
+    held = residents_facts(held)
+    facts = cr.Facts(held)
+    period = html.unescape(cr._years(facts))
+    heavy = {x["id"] for x in _kids(held)}
+    rows = []
+    for x in held["entries"]:
+        f = x["figures"]
+
+        def figure(key: str, f: Mapping[str, Any] = f) -> Any:
+            got = f.get(key)
+            if got is None or got not in facts.numbers:
+                return ""
+            # The figure exactly as the page words it ("about 2.5"), so the table
+            # and the download never round the same count two ways.
+            shown = html.unescape(facts.text(got)).strip().removeprefix("about ").strip()
+            # A bound stays a bound ("under 0.1"), never a point figure (AR-05).
+            if not re.fullmatch(r"\d[\d,]*(?:\.\d+)?", shown):
+                return shown
+            number = shown.replace(",", "")
+            return float(number) if "." in number else int(number)
+
+        rows.append(
+            {
+                "place": x["place"],
+                "name": x["name"],
+                "period": period,
+                "corners": len(x.get("corners") or [x]),
+                "bike_crashes": figure("bike_crashes"),
+                "injury_crashes": figure("injury_crashes"),
+                "serious_or_fatal_crashes": figure("severe_crashes"),
+                "child_cyclist_crashes": figure("child_crashes"),
+                "typical_crashes": figure("typical_crashes"),
+                # A group of corners is not judged: its walking and cycling counts can
+                # come from different corners, so "no" would say more than is known.
+                "heavily_used_by_children": (
+                    "not judged for a group of corners"
+                    if x.get("kind") == "corridor"
+                    else "yes"
+                    if x["id"] in heavy
+                    else "no"
+                ),
+            }
+        )
+    return rows
+
+
+def counts_csv(held: Mapping[str, Any], credit: str) -> str:
+    """The listed places' counts as CSV, for residents to reuse; ``credit``, the crash
+    records' credit, goes on every row, so a copied row keeps it."""
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=(*COLUMNS, "source"), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows({**row, "source": credit} for row in counts_rows(held))
+    return out.getvalue()
+
+
+def _lead(city: str) -> str:
+    """The opening for residents: what the report is for, in two sentences."""
+    return (
+        f'<p class="lead">For residents of {city} who want safer streets for people on'
+        " bikes: the corners where police recorded more bike crashes than at corners like"
+        " them, and how to bring one to the city. What to build there is for the city's"
+        " engineers to work out with the people who use the corner.</p>"
+    )
+
+
+def _counts(facts: cr.Facts) -> str:
+    held = facts.held
+    heavy = {x["id"] for x in _kids(held)}
+    rows = []
+    for x in held["entries"]:
+        f = x["figures"]
+        typical = f.get("typical_crashes")
+        many = len(x.get("corners") or [x])
+        group = f" ({many} corners, counted together)" if many > 1 else ""
+        rows.append(
+            f"<tr><td>{e(str(x['place']))}</td><td>{e(x['name'])}{group}</td>"
+            f"<td>{facts.text(f['bike_crashes'])}</td>"
+            f"<td>{facts.text(typical) if typical in facts.numbers else '–'}</td>"
+            f"<td>{facts.text(f['severe_crashes'])}</td>"
+            f"<td>{'yes' if x['id'] in heavy else ''}</td></tr>"
+        )
+    return (
+        '<section class="counts"><h2>The counts</h2>'
+        f"<p>Police-recorded bike crashes at each place, {cr._years(facts)}, and what a"
+        " corner like it typically records over the same years (from the crash model,"
+        " modelled, not counted); for a group of corners, both are for all of them"
+        f' together. <a href="{COUNTS}">Download these counts (CSV)</a>.'
+        " The file holds counts only, no crash on its own.</p>"
+        '<table class="counts"><thead><tr><th>Place</th><th>Where</th>'
+        "<th>Bike crashes</th><th>Typical</th><th>Serious or fatal</th>"
+        "<th>Heavily used by children</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></section>"
+    )
+
+
+def _raise(
+    facts: cr.Facts,
+    who: Mapping[str, Any],
+    plans: Mapping[str, Mapping[str, Any]],
+    plan_source: Mapping[str, Any] | None,
+) -> str:
+    held = facts.held
+    city = e(str(held["city"]["name"]))
+    steps = []
+    committee = who.get("committee") or {}
+    if committee:
+        steps.append(
+            f"<li><strong>Start with the {cr._linked(e(committee['url']), e(committee['name']))}"
+            if committee.get("url")
+            else f"<li><strong>Start with the {e(committee['name'])}"
+        )
+        steps[-1] += (
+            ".</strong> It advises the city council on walking and cycling. Each meeting has"
+            " a time for public comment, and its agenda says how to send written comments"
+            " beforehand.</li>"
+        )
+    if who.get("council"):
+        steps.append(
+            f"<li><strong>Speak at a {e(who['council'])} meeting.</strong> During public"
+            " comment anyone may speak briefly on a matter not on the agenda. The council"
+            " does not act on it that night, but it goes on the record, and staff may be"
+            " asked to look into it.</li>"
+        )
+    kids = _kids(held)
+    safe = who.get("safe_routes") or {}
+    if kids and safe:
+        name = cr._linked(e(safe["url"]), e(safe["name"])) if safe.get("url") else e(safe["name"])
+        places = cr._places([str(x["place"]) for x in kids])
+        steps.append(
+            f"<li><strong>For {places}, also contact the {name}.</strong>"
+            f" {'It is' if len(kids) == 1 else 'Each is'} heavily used by children, with"
+            f" {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
+            " to school a school day through the corner (modelled, not counted). Schools and"
+            " parent groups there may already be asking about it.</li>"
+        )
+    if plan_source and plan_source.get("url"):
+        named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
+        listed = {x["id"]: str(x["place"]) for x in held["entries"]}
+        found = [
+            f"place {e(listed[k])} (page {e(str(v['page']))})"
+            for k, v in sorted(plans.items(), key=lambda kv: int(listed.get(kv[0], "0")))
+            if k in listed
+        ]
+        steps.append(
+            f"<li><strong>Point to the city's own plan.</strong> The {named} sets the city's"
+            " priorities for walking and cycling."
+            + (
+                f" It has projects at {cr._and(found)}, by the page of the plan's PDF."
+                if found
+                else ""
+            )
+            + " Asking where a place stands in the plan keeps the talk on what the city has"
+            " already agreed.</li>"
+        )
+    steps.append(
+        "<li><strong>What to bring.</strong> The place's name and number in this report, and"
+        " its link to the crash map; its row in the counts below; what you see there"
+        " yourself (when it is busy, where people wait to cross); and this report's sources."
+        " Ask what the city already knows or plans there, rather than proposing a design.</li>"
+    )
+    return (
+        '<section class="steps"><h2>How to raise this</h2>'
+        f"<p>Who at the City of {city} handles street safety, and how to reach them.</p>"
+        f"<ol>{''.join(steps)}</ol></section>"
+    )
+
+
+def body(
+    held: Mapping[str, Any],
+    built: str,
+    who: Mapping[str, Any],
+    pictures: Mapping[str, str] | None = None,
+    plans: Mapping[str, Mapping[str, Any]] | None = None,
+    plan_source: Mapping[str, Any] | None = None,
+    credits: Sequence[str] | None = None,
+) -> str:
+    """The residents' page body from the city's facts. ``who``: the city's entry in
+    ``advocate.yaml``. ``plans``: the places in the city's plan (``plan_refs``);
+    ``plan_source``: the plan's name and address (``narrative.plan_sources``)."""
+    held = residents_facts(held)
+    facts = cr.Facts(held)
+    city = e(held["city"]["name"])
+    entries = held["entries"]
+    names = {x["id"]: str(x["place"]) for x in entries}
+    spots = {x["id"]: f"place {x['place']}" for x in entries}
+    spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
+    printed = cr._site(facts, cr.CRASH_MAP)
+    opening = cr._summary(facts)
+    listed = "".join(cr._entry(facts, x, pictures or {}) for x in entries)
+    watch = cr._watch(facts).replace(
+        "<h2>Places to watch</h2>", "<h2>Places to watch (weaker evidence)</h2>"
+    )
+    sources = " · ".join(e(c) for c in (held.get("credits", []) if credits is None else credits))
+    return (
+        f'<div class="report"><div class="band"><p class="kicker">For residents</p>'
+        f"<h1>Bike safety in {city}: places to raise</h1>"
+        f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
+        f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'
+        f"{cr._headline(facts)}</div>{_lead(city)}"
+        + (f"<p>{opening}</p>" if opening else "")
+        + f'<p class="map-address">Every place listed here is on the crash map:'
+        f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
+        f"{_raise(facts, who, plans or {}, plan_source)}"
+        f"<h2>The places</h2><p>The place that stands out most first. Each name opens"
+        " the crash map there.</p>"
+        f'<ol class="corners">{listed}</ol>'
+        f"{_counts(facts)}{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
+        f"{cr._findings(facts, spots)}{cr._limits(facts)}"
+        f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
+    )
