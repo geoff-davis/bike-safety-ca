@@ -2667,7 +2667,13 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
         "T_.set('who','child');out.gone=[c.open,T_.focused===T_.ids.map,T_.url.includes('who=child')];",
     )
     assert found["kept"] == [True, True, True, "si:7", "A / B 2 bike crashes, 2022"]
-    assert found["none"] == [True, True, "A / B No bike crash here matches the filters."]
+    # The corner is on the stand-out list, so its pop-up says so even with none of its crashes
+    # matching the filters: the marked corners' pop-ups give what the model's lists say of them.
+    assert found["none"] == [
+        True,
+        True,
+        "A / B No bike crash here matches the filters. Stand-out corner 1: 3 bike crashes recorded.",
+    ]
     assert found["back"] == [False, True]
     assert found["crash"] == [True, True, True] and found["gone"] == [False, True, True]
 
@@ -3884,7 +3890,9 @@ def test_openstreetmap_tiles_are_lighter_and_carry_their_own_street_names() -> N
     # outside the city line is stronger over them, and our street names are left off
     # (the tiles have their own).
     assert ".leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.7)}" in TEMPLATE
-    assert "fillOpacity:map.hasLayer(osm)?.55:.4" in TEMPLATE
+    # Raised a step from the redesign's 55% and 40% when the owner asked for the city line
+    # to read more clearly beside the marked corners.
+    assert "fillOpacity:map.hasLayer(osm)?.6:.5" in TEMPLATE
     assert "labs.clearLayers();if(!map.hasLayer(builtin))return;" in TEMPLATE
 
 
@@ -4881,3 +4889,62 @@ def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> No
     other = settings.Print(name="downtown", at="Elm Street / Oak Avenue", zoom=18, view="risk")
     assert "?view=risk&place=Elm+Street+%2F+Oak+Avenue#" in framing_url(other, page)
     assert "?" not in framing_url(settings.Print(name="city"), page)
+
+
+def test_stand_out_corners_are_marked_over_the_crashes_and_the_choice_is_kept() -> None:
+    """Over the recorded crashes the stand-out corners are marked as the page opens and the
+    risky intersections are not; the panel lists the marked corners in view, and the
+    address keeps a choice that differs from the opening one (marks=..., or marks=none)."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const text=()=>T_.ids.panel.innerHTML.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ');"
+        "const out={start:[[...marked],text().includes('Marked corners in view: 1'),"
+        "(T_.url||'').includes('marks=')]};"
+        "marked.add('risk');draw();"
+        "out.both=[(T_.url||'').includes('marks=risk,unusual'),text().includes('C / D')];"
+        "marked.clear();draw();"
+        "out.none=[(T_.url||'').includes('marks=none'),text().includes('Marked corners')];"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["start"] == [["unusual"], True, False]
+    assert found["both"] == [True, True]
+    assert found["none"] == [True, False]
+
+
+def test_the_address_chooses_the_marks() -> None:
+    found = _node(
+        LAYERS,
+        'location.search="?marks=risk";',
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "console.log(JSON.stringify([...marked]));",
+    )
+    assert found == ["risk"]
+
+
+def test_a_marked_corner_with_crashes_on_both_sides_of_the_line_is_not_said_beyond_it() -> None:
+    """CMM-02: a city crash hidden by a filter and a margin crash at one corner; the
+    panel must not say that the corner's crashes are beyond the city line."""
+    both = [_crash(si=7), _crash(si=7, la=False, child=True, adult=False), AWAY]
+    away = [_crash(si=7, la=False), AWAY]
+    out = [
+        _node(
+            LAYERS,
+            _page_script(rows, sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
+            "T_.set('area','la');T_.set('who','child');T_.map.setView([34.05,-118.05],14);"
+            "console.log(JSON.stringify(T_.ids.panel.innerHTML.includes('beyond the city line. ')));",
+        )
+        for rows in (both, away)
+    ]
+    assert out == [False, True]
+
+
+def test_the_filters_never_resize_a_mark() -> None:
+    """CMM-01: a mark is sized by every crash at its corner, not by those the filters keep."""
+    found = _node(
+        LAYERS,
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
+        "T_.map.setView([34.05,-118.05],14);const r=()=>mkLayer._items.map(m=>m.o&&m.o.radius).filter(Boolean);"
+        "const a=r();T_.set('who','child');console.log(JSON.stringify([a,r()]));",
+    )
+    assert found[0] and found[0] == found[1]
