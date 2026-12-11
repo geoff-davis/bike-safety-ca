@@ -40,6 +40,28 @@ def test_every_config_in_the_repository_loads(path: Path) -> None:
     assert config.load(path).city
 
 
+HELD_BACK = ROOT / "config" / "held_back"
+BORDER = {"ccrs_cities", "area_margin_m"}
+
+
+@pytest.mark.parametrize("path", sorted((HELD_BACK / "site").glob("*.yaml")), ids=lambda p: p.stem)
+def test_a_site_copy_of_a_held_back_city_differs_only_in_its_border(path: Path) -> None:
+    # The evaluation reads the selection and final-test folders alone, so the site's
+    # copy may add neighbours; anything else changed there would be a different city.
+    (held,) = [
+        HELD_BACK / s / path.name
+        for s in ("selection", "final_test")
+        if (HELD_BACK / s / path.name).exists()
+    ]
+    site, kept = yaml.safe_load(path.read_text()), yaml.safe_load(held.read_text())
+    assert {k: v for k, v in site.items() if k not in BORDER} == {
+        k: v for k, v in kept.items() if k not in BORDER
+    }
+    assert set(kept["ccrs_cities"]) < set(site["ccrs_cities"])
+    assert "area_margin_m" not in kept
+    assert config.load(path).city == config.load(held).city
+
+
 def test_the_made_up_config_loads(tmp_path: Path) -> None:
     assert config.load(_settings(tmp_path)).ccrs_cities == ("Alder", "Birch")
 
