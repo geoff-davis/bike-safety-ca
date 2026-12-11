@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import geopandas as gpd
@@ -756,3 +757,48 @@ def test_the_area_label_names_the_city_line_only_for_the_city_s_own_outline() ->
     city = box(0, 0, 1000, 1000)
     assert _same_shape(city, box(0, 0, 1000, 1000.0000001))
     assert not _same_shape(city, box(0, 0, 2000, 1000))
+
+
+def test_an_area_given_with_area_is_not_named_for_the_configured_margin() -> None:
+    # CLN-04: "<city> and 150 m around it" names only an outline that is the city and that
+    # margin; another area, from --area or the config's area_file, keeps "whole area".
+    # A map margin names its own view.
+    from bike_safety_ca.report.__main__ import _city_and_margin, area_label
+
+    def label(
+        on_line: bool = False,
+        area_margin_m: float | None = 150.0,
+        map_margin_m: float | None = None,
+        from_margin: bool = True,
+    ) -> str:
+        return area_label(
+            "Alder",
+            on_line=on_line,
+            area_margin_m=area_margin_m,
+            map_margin_m=map_margin_m,
+            from_margin=from_margin,
+        )
+
+    assert label() == "Alder and 150 m around it"
+    assert label(from_margin=False) == "whole area"
+    assert label(on_line=True) == "Alder, with corners on the city line"
+    assert label(area_margin_m=None) == "whole area"
+    assert label(from_margin=False, map_margin_m=150.0) == "Alder and 150 m around it"
+    alder = box(0, 0, 1000, 1000)
+    # The margin clipped on one side (a neighbour not listed) is still the margin outline.
+    clipped = alder.buffer(150).intersection(box(-500, -500, 1000, 1500)).union(alder)
+    assert _city_and_margin(alder, alder.buffer(150), 150)
+    assert _city_and_margin(alder, clipped, 150)
+    birch = box(2000, 0, 3000, 1000)
+    assert not _city_and_margin(alder, birch, 150)
+    assert not _city_and_margin(alder, alder.union(birch), 150)
+    # A supplied outline is never taken for the margin, even one that lies within it.
+    from bike_safety_ca.report.__main__ import _from_margin
+
+    near = alder.buffer(50)
+    config = replace(CONFIG, area_margin_m=150.0, area_file=None)
+    assert _from_margin(config, None, alder, clipped)
+    assert not _from_margin(config, Path("near.geojson"), alder, near)
+    assert not _from_margin(replace(config, area_file=Path("near.geojson")), None, alder, near)
+    assert not _from_margin(replace(config, area_margin_m=None), None, alder, clipped)
+    assert not _from_margin(config, None, None, clipped)

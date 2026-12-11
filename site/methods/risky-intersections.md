@@ -22,6 +22,10 @@ The picture is of a demo city: its streets are real, but every crash, count and 
 3. It combines that background with the bike crashes actually recorded at the corner, as a weighted average.
 4. It ranks the corners by the result. The site shows the result as "bike crashes expected per 10 years at a corner like this".
 
+### Corners on the city line
+
+Police in the next city often file a crash at a corner on the line under their own city. So for each city we count crashes within 150 m of the city line too, whichever police filed them. Los Altos is fitted together with its five neighbours, so their crashes count already. That gives corners on the line their full count, and such a corner can be on both cities' lists. The city pages say when a corner is on the city line, and its rank in the other city where it is on that list too.
+
 ## What the ranking is for, and what it is not
 
 The ranking points to places worth a closer look. It is not a verdict on any corner. A rank says the crash records make a corner stand out; it does not say what is wrong there. Deciding what is wrong at a corner, and what to change, is for a qualified engineer who has looked at it.
