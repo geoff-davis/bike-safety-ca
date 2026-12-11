@@ -3014,9 +3014,14 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert [c.report for c in loaded.cities] == [False, True]
     asked: list[str] = []
 
-    def report(_site: site.Site, city: site.City, _out: Path, _thumbs: bool) -> str:
+    def report(
+        _site: site.Site, city: site.City, _out: Path, _thumbs: bool
+    ) -> tuple[str, dict[str, str]]:
         asked.append(city.id)
-        return f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+        page = f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+        # The residents' version and its counts, written beside the report.
+        residents = page.replace("</p>", '</p><a href="corner-counts.csv">counts</a>')
+        return page, {"advocate.html": residents, "corner-counts.csv": "place,name\n"}
 
     monkeypatch.setattr(site, "city_report_page", report)
     out = tmp_path / "site"
@@ -3028,6 +3033,8 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     site.build(loaded, out, thumbnails=False, reports=True)
     assert asked == ["plainville"]
     assert (out / "plainville" / "report" / "index.html").is_file()
+    assert (out / "plainville" / "report" / "advocate.html").is_file()
+    assert (out / "plainville" / "report" / "corner-counts.csv").read_text() == "place,name\n"
     assert not (out / "exampleton" / "report").exists()
     assert 'href="report/index.html"' in (out / "plainville" / "index.html").read_text()
     assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
@@ -3162,3 +3169,34 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
         '<span class="sub">On the city line with Beta (#1 there)</span>'
     )
+
+
+def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two corners left without a picture in a printed report: a gap is a stop, not a
+    # quiet blank; and no picture is loaded lazily, so the print has every one.
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
+    from bike_safety_ca.site import city_report
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    corner = {"lat": 34.0, "lon": -118.0, "name": "A Street / B Street"}
+    held = {
+        "entries": [
+            {"id": f"corner.{i}", "name": f"Corner {i}", "corners": [corner]} for i in (1, 2)
+        ]
+    }
+    monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    took = iter([True, False])
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: next(took))
+    with pytest.raises(SystemExit, match="no picture of Corner 2"):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    # No browser at all: the report goes without pictures rather than stopping.
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]

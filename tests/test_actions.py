@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import math
 from pathlib import Path
@@ -1062,7 +1064,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert "What the route studies found" in page
     assert "(at place to watch 1)" in page
     # City-wide, grouped under the study's name: each line starts with what it found.
-    assert '<h3>Town schools</h3><ul class="findings"><li>Finds a hard crossing at <a' in page
+    assert '<h3>Town schools</h3><ul class="findings"><li>A hard crossing at <a' in page
     assert "(at place 1 (Main Street / Oak Street))" in page
 
 
@@ -1687,3 +1689,224 @@ def test_flashing_beacons_are_named_from_the_map_or_a_local_report(tmp_path: Pat
     path.write_text("- {city: town, road: San Antonio Road, facility: beacons}\n")
     with pytest.raises(ValueError, match="source"):
         F.local_facilities(path, "town")
+
+
+WHO = {
+    "city": "town",
+    "committee": {"name": "Street Safety Committee", "url": "https://example.org/ssc"},
+    "council": "Town Council",
+    "safe_routes": {"name": "Town Safe Routes to School", "url": "https://example.org/srts"},
+}
+
+
+def test_residents_report_lists_the_staff_reports_places_with_their_counts(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path))
+    assert found["entries"]
+    staff = city_report.body(found, "December 2026")
+    page = A.body(found, "December 2026", WHO, credits=[build.CRASH_CREDIT])
+    names = [html.escape(x["name"]) for x in found["entries"]]
+    # The same places, in the same order, with the same headline figures.
+    assert sorted(names, key=page.index) == names == sorted(names, key=staff.index)
+    assert city_report._headline(city_report.Facts(found)) in page
+    assert "For residents" in page and "<h2>How to raise this</h2>" in page
+    assert "Street Safety Committee" in page and "Town Council" in page
+    assert "Next steps" not in page and html.escape(build.CRASH_CREDIT) in page
+    assert f'href="{A.COUNTS}"' in page
+    if found.get("watch"):
+        assert "<h2>Places to watch (weaker evidence)</h2>" in page
+    # The counts file: one row a place, counts only, the crash credit on each row.
+    rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
+    assert [r["name"] for r in rows] == [x["name"] for x in found["entries"]]
+    assert set(rows[0]) == {*A.COLUMNS, "source"}
+    assert all(r["source"] == build.CRASH_CREDIT for r in rows)
+    held = found["numbers"]
+    first = found["entries"][0]["figures"]
+    assert rows[0]["bike_crashes"] == str(int(held[first["bike_crashes"]]["value"]))
+    # Every count covers the ranking's years, said once for every row (AR-01).
+    assert {r["period"] for r in rows} == {
+        html.unescape(city_report._years(city_report.Facts(found)))
+    }
+
+
+def test_residents_report_names_safe_routes_only_for_corners_children_use(
+    tmp_path: Path,
+) -> None:
+    from bike_safety_ca.site import advocate_report as A
+
+    found = F.facts(_city(tmp_path))
+    for x in found["entries"]:
+        x.setdefault("routes", {})["heavy_children"] = False
+    assert "Safe Routes" not in A.body(found, "December 2026", WHO)
+    one = next(x for x in found["entries"] if x["kind"] == "corner")
+    key = f"{one['id']}.school_trips"
+    found["numbers"][key] = {"value": 60, "text": "60"}
+    one["routes"] |= {"heavy_children": True, "school_trips": key}
+    place = one["place"]
+    page = A.body(found, "December 2026", WHO)
+    assert f"For place {place}, also contact the" in page
+    assert "Town Safe Routes to School" in page
+    # A city with no program listed gets no such step.
+    assert "Safe Routes" not in A.body(found, "December 2026", {**WHO, "safe_routes": None})
+
+
+def test_residents_report_points_to_the_plan_page_of_each_place_in_it(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report as A
+
+    found = F.facts(_city(tmp_path))
+    first = found["entries"][0]
+    plan = {"name": "Town Active Plan", "url": "https://example.org/plan.pdf"}
+    page = A.body(
+        found,
+        "December 2026",
+        WHO,
+        plans={first["id"]: {"page": 12, **plan}},
+        plan_source=plan,
+    )
+    assert "Town Active Plan" in page and f"place {first['place']} (page 12)" in page
+    # Without a listed plan the step is left out; with no place in it, no pages.
+    assert "Point to the city's own plan" not in A.body(found, "December 2026", WHO)
+    alone = A.body(found, "December 2026", WHO, plan_source=plan)
+    assert "Town Active Plan" in alone and "(page" not in alone
+
+
+def test_residents_contacts_list_the_pilot_cities(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report as A
+
+    path = Path(__file__).parent.parent / A.CONTACTS
+    for city in ("los-altos", "mountain-view"):
+        who = A.contacts(path, city)
+        assert who and who["committee"]["name"] and who["council"]
+    assert A.contacts(path, "nowhere") is None
+    assert A.contacts(tmp_path / "missing.yaml", "los-altos") is None
+
+
+def test_residents_report_lists_no_crash_on_its_own(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    found = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    staff = city_report.body(found, "December 2026")
+    page = A.body(found, "December 2026", WHO)
+    # The staff report lists the crashes since the redesign; the residents' keeps the
+    # counts before and after it, and the facts it was given are left as they were.
+    assert "Recorded since Jun 2017:" in staff and "Recorded since" not in page
+    assert "Changed recently." in page and "Too few crashes to tell" in page
+    assert any(r.get("since") for x in found["entries"] for r in x.get("recent_redesigns", []))
+
+
+def test_residents_counts_give_the_typical_count_as_the_page_words_it(tmp_path: Path) -> None:
+    # AR-05: the download carries the figure the table shows, rounded once.
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path))
+    key = found["entries"][0]["figures"]["typical_crashes"]
+    found["numbers"][key]["value"] = 2.55  # the facts file's own rounding of 2.546
+    shown = city_report.Facts(found).text(key)
+    rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
+    assert rows[0]["typical_crashes"] in html.unescape(shown)
+    # A count shown as a bound is exported as that bound, not as a point.
+    found["numbers"][key]["value"] = 0.046
+    shown = html.unescape(city_report.Facts(found).text(key))
+    rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
+    assert rows[0]["typical_crashes"] == shown.removeprefix("about ")
+
+
+def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
+    tmp_path: Path,
+) -> None:
+    # AR-02, AR-03, AR-04: a group of corners is counted together, is never said to be
+    # heavily used by children, and no modelled bike lane or crosswalk is shown.
+    from bike_safety_ca.site import advocate_report as A
+
+    found = F.facts(_city(tmp_path))
+    corridor = {
+        **found["entries"][0],
+        "kind": "corridor",
+        "corners": [found["entries"][0]["corners"][0]] * 3,
+        "routes": {"heavy_children": True, "barriers": [{"treatment": "protected bike lane"}]},
+    }
+    found["entries"][0] = corridor
+    found.setdefault("watch", [])
+    found["route_findings"] = {"barriers": [{"treatment": "marked crosswalk"}], "places": []}
+    held = A.residents_facts(found)
+    assert held["entries"][0]["routes"] == {"heavy_children": False, "barriers": []}
+    assert held["route_findings"]["barriers"] == []
+    assert found["entries"][0]["routes"]["heavy_children"] is True  # left as it was
+    rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
+    # Not judged rather than "no": one of its corners may reach the mark (AR-03, round 2).
+    assert rows[0]["corners"] == "3"
+    assert rows[0]["heavily_used_by_children"] == "not judged for a group of corners"
+    page = A.body(found, "December 2026", WHO)
+    assert "(3 corners, counted together)" in page
+    assert "protected bike lane" not in page and "marked crosswalk" not in page
+
+
+def test_a_finding_under_its_study_starts_with_what_was_found() -> None:
+    from bike_safety_ca.site.city_report import _finding_first
+
+    assert _finding_first("finds a hard crossing at A and B.") == "A hard crossing at A and B."
+    assert (
+        _finding_first("finds that a protected bike lane on A Road would help.")
+        == "A protected bike lane on A Road would help."
+    )
+    assert _finding_first("flags a street on A Road.") == "A flagged street on A Road."
+    assert _finding_first("marks a priority place.") == "A priority place."
+
+
+def test_a_report_s_pictures_load_for_print(tmp_path: Path) -> None:
+    # A lazily loaded picture below the first page never loaded in a printed report.
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path))
+    pictures = {x["id"]: f"{i}.webp" for i, x in enumerate(found["entries"])}
+    page = city_report.body(found, "December 2026", pictures)
+    assert page.count('.webp"') == len(pictures) and 'loading="lazy"' not in page
+
+
+def test_a_month_the_records_hold_only_part_of_reads_into(tmp_path: Path) -> None:
+    # Records tabled in their own last month hold only part of it: "into", not "through".
+    import os
+    from datetime import datetime
+
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    table = city.folder / "summary" / "area_records.csv"
+    found = F.facts(city)
+    assert found["records_partial"] is False  # tabled long after November 2024
+    page = city_report.body(found, "December 2026")
+    assert "records through November 2024" in page and "Records through" in page
+    stamp = datetime(2024, 11, 20).timestamp()
+    os.utime(table, (stamp, stamp))
+    found = F.facts(city)
+    assert found["records_partial"] is True
+    page = city_report.body(found, "December 2026")
+    assert "records into November 2024" in page and "Records into November 2024" in page
+    # AR-06: the residents' report says the same at the top and in its limits.
+    from bike_safety_ca.site import advocate_report as A
+
+    residents = A.body(found, "December 2026", WHO)
+    assert "Records into November 2024" in residents and "Records through" not in residents
+
+
+def test_only_the_table_reaching_the_last_month_says_it_is_partial(tmp_path: Path) -> None:
+    # CPT-01: a city table ending in October, written in November, says nothing about
+    # the area table's November, written in December.
+    import os
+    from datetime import datetime
+
+    city = _city(tmp_path)
+    area = city.folder / "summary" / "area_records.csv"
+    own = city.folder / "summary" / f"{city.summary}_records.csv"
+    own.write_text("first,last\n2015-01,2024-10\n")
+    for table, day in ((area, datetime(2024, 12, 2)), (own, datetime(2024, 11, 5))):
+        os.utime(table, (day.timestamp(), day.timestamp()))
+    assert build.records_partial(city) is False
+    os.utime(area, (datetime(2024, 11, 20).timestamp(),) * 2)
+    assert build.records_partial(city) is True

@@ -37,6 +37,7 @@ from shapely.ops import linemerge
 from shapely.strtree import STRtree
 
 from bike_safety_ca import ADULT, CHILD, links
+from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes.groups import BICYCLE as BICYCLE_PARTY
 from bike_safety_ca.crashes.groups import MAX_AGE
@@ -747,7 +748,8 @@ def timeline(
 
     - ``covid``: ``COVID``.
     - ``drop`` or ``stop``: a department's lasting fall in reports, or its stop, from when
-      ``city_drops`` places it to the end of the records; none that starts after them.
+      ``city_drops`` places it to the end of the records, or to the end of a gap's last
+      year (``until_year``); none that starts after them.
     - ``low``: full years under ``LOW_SHARE`` of the usual year, joined when consecutive,
       outside the COVID months and any drop or stop.
     - ``ccrs``: the latest months, recorded only in CCRS: TIMS has not caught up with them,
@@ -771,14 +773,22 @@ def timeline(
             kind = "stop" if float(row["after"]) == 0 else "drop"
         else:
             begins, kind = f"{int(row['from_year'])}-01", "drop"
-        spans.append([max(begins, a), b, kind])
-    fell = [s[0] for s in spans if s[2] in ("drop", "stop")]
+        # A gap that ended (``until_year``) is shaded to its last year, not to the end.
+        until = reporting._year(row.get("until_year"))
+        ends = min(b, f"{until}-12") if until is not None else b
+        if begins <= ends:
+            spans.append([max(begins, a), ends, kind])
+    fell = [(s[0], s[1]) for s in spans if s[2] in ("drop", "stop")]
     year = dates.dt.year
     # A year is full when it ends before the records do, or the records reach December.
     full = list(range(first_year, end.year + (end.month == 12)))
     counts = year.value_counts().reindex(full, fill_value=0)
     covid = range(int(COVID[0][:4]), int(COVID[1][:4]) + 1)
-    usual_years = [y for y in full if y not in covid and not any(f"{y}-12" >= f for f in fell)]
+    usual_years = [
+        y
+        for y in full
+        if y not in covid and not any(f"{y}-12" >= f and f"{y}-01" <= t for f, t in fell)
+    ]
     low: list[int] = []
     if len(usual_years) >= LOW_YEARS:
         usual = float(counts[usual_years].median())

@@ -12,9 +12,9 @@
 
 - Loop ID and round: `city-line-note-1`, round 1 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer-5` (Claude, over Remote Control), worktree `/home/geoff/Projects/personal/bike-safety-ca-city-line`. It has no pane of its own (pane `wF:p9` is shared with `bsc-implementer-4`), so it polls this file: append the verdict here and send no reply prompt.
-- Reviewer (every round of the loop goes to it): `bsc-reviewer-2` (Codex)
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-11T21:19:31Z
+- Expires (UTC): 2026-12-11T21:38:40Z
 
 ## Handoff, round 1
 
@@ -122,5 +122,25 @@ Loop 1 ended at round 3 with CLN-04 open; Geoff said to start this second loop. 
 - Reviewer: bsc-reviewer-2
 
 **CLN-04 resolved.** The report entry point passes both sources of a supplied outline to the label decision. A 50 m outline supplied via either the CLI or configuration cannot inherit the configured 150 m area label. The build's generated clipped margin still qualifies. I traced both paths through outline selection and the label call, checked the regression assertions, and reverse-checked the diff against the snapshot. I relied on the implementer's reported test run. The handoff lists bsc-reviewer, but the direct request and matching reviewer-2 lock identify this review.
+
+- Verdict: accepted
+
+## Handoff, loop 2, round 2
+
+- Implementer: bsc-implementer-5 (append the verdict here; no reply prompt needed)
+- Reviewer: bsc-reviewer (bsc-reviewer-2 was busy; this round checks the merge with main only)
+- Snapshot: /tmp/bsc-review/city-line-note-loop2-r2 (staged.diff is main merged into the accepted branch, so it holds main's own changes too)
+- Tree: f6ee416209edb51cbb05e7db58d10c8db3a4f994
+- Why: GitHub found the accepted head conflicting with main (#278, #279 and the print-title change merged since). I merged origin/main (a3c339c) into the branch. The only conflicts were in tests/test_movement_page.py and tests/test_site.py, where both sides had appended new tests at the end of the file; both sides are kept whole, ours first. Every other file merged cleanly, including movement_map.html and site/build.py.
+- Please check that the resolution keeps both sides' tests and that the clean merges of movement_map.html, `site/build.py` and `report/__main__.py` leave this change's behaviour (accepted in loop 2 round 1) intact.
+- Checks: make lint, make typecheck, tests/test_movement_page.py, tests/test_site.py, tests/test_report.py (469 passed).
+- Expires: 2026-12-11T21:38:40Z
+- Verdict form: please end with the template line `- Verdict: accepted` or `- Verdict: changes required`.
+
+## Verdict, city-line-note-2, round 2
+
+The merged snapshot keeps the city-line tests and main's print-title and report-picture tests in both conflict files, with no duplicate test names. The staged diff reverse-check passed.
+
+All 666 targeted tests passed. The merged map keeps the city default, reopens the crash and draws the wider-area key for a legacy link, and renders the supplied print title. Synthetic region pages still distinguish same-named corners, select the nearest neighbour rank, and refresh it after a ranking rewrite. The real report command on synthetic inputs keeps the 150 m label for its generated clipped margin and says “whole area” for a custom 50 m outline supplied by either `--area` or `area_file`.
 
 - Verdict: accepted

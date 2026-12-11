@@ -32,7 +32,7 @@ import subprocess
 import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
 from importlib import resources
@@ -341,6 +341,23 @@ def _records_end(city: City) -> str:
             if re.fullmatch(r"\d{4}-\d{2}", last):
                 found.append(last)
     return max(found, default="")
+
+
+def records_partial(city: City) -> bool:
+    """True when the records' last month (``records_to``) was not over when they were
+    tabled: the table was written in that same month, so it holds only part of it."""
+    last = _records_end(city)
+    for prefix in ("area", city.summary):
+        table = city.folder / "summary" / f"{prefix}_records.csv"
+        if not last or not table.exists():
+            continue
+        # Only a table that reaches that month says whether it was over: one ending
+        # earlier was written about another month (CPT-01).
+        ends = str(pd.read_csv(table, dtype=str).get("last", pd.Series([""])).iloc[0])
+        written = datetime.fromtimestamp(table.stat().st_mtime)
+        if ends == last and f"{written:%Y-%m}" == last:
+            return True
+    return False
 
 
 def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
@@ -3215,13 +3232,18 @@ def _fresh(out: Path) -> None:
     (out / MARKER).write_text("made by python -m bike_safety_ca.site\n")
 
 
-def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str:
+def city_report_page(
+    site: Site, city: City, out: Path, thumbnails: bool
+) -> tuple[str, dict[str, str]]:
     """The city's printable report (``site/city_report.py``) from its facts, with a
     picture of the crash map at each listed place. Taken before the map is dressed for
-    the site, so the pictures show the map alone."""
+    the site, so the pictures show the map alone. With it, the residents' version and
+    its counts (``site/advocate_report.py``) by their names in the report's folder, for
+    a city ``config/reports/advocate.yaml`` lists."""
     from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import narrative as nv
     from bike_safety_ca.actions import report_edits
-    from bike_safety_ca.site import city_report
+    from bike_safety_ca.site import advocate_report, city_report
 
     held = action_facts.facts(
         city,
@@ -3241,6 +3263,11 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
             size=city_report.PICTURE,
         ):
             pictures[entry["id"]] = name
+    # A browser that took some pictures and not others leaves a gap in the printed
+    # report; no pictures at all means no browser, and the report goes without them.
+    missing = [x["name"] for x in held["entries"] if x["id"] not in pictures]
+    if pictures and missing:
+        raise SystemExit(f"{city.name} report: no picture of {'; '.join(missing)}")
     credits = [CRASH_CREDIT, OSM_CREDIT]
     body = city_report.body(
         held,
@@ -3257,7 +3284,7 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         if site.repo
         else None,
     )
-    return shell(
+    staff = shell(
         site,
         f"{city.name}: places to start",
         body,
@@ -3265,6 +3292,34 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
         trail=[(city.name, "../index.html"), ("Report", None)],
         kind="report",
     )
+    who = (
+        advocate_report.contacts(site.repo / advocate_report.CONTACTS, city.id)
+        if site.repo
+        else None
+    )
+    if not who or site.repo is None:
+        return staff, {}
+    folder = (site.narratives or site.repo / NARRATIVES) / city.id
+    advocate = advocate_report.body(
+        held,
+        site.built,
+        who,
+        pictures,
+        plans=advocate_report.plan_refs(held, folder, site.repo),
+        plan_source=nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id),
+        credits=credits,
+    )
+    return staff, {
+        advocate_report.PAGE: shell(
+            site,
+            f"{city.name}: places to raise",
+            advocate,
+            depth=2,
+            trail=[(city.name, "../index.html"), ("For residents", None)],
+            kind="report",
+        ),
+        advocate_report.COUNTS: advocate_report.counts_csv(held, CRASH_CREDIT),
+    }
 
 
 def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:
@@ -3321,9 +3376,10 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 size=CITY_MAP,
             )
         }
-        report = None
+        report: str | None = None
+        extra: dict[str, str] = {}
         if reports and city.report:
-            report = city_report_page(site, city, out, thumbnails)
+            report, extra = city_report_page(site, city, out, thumbnails)
         # After the previews, so they show the map alone.
         add_bar(
             out / city.id / "crash-map.html",
@@ -3378,6 +3434,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         )
         if report is not None:
             page(f"{city.id}/report/index.html", report)
+            for name, text in extra.items():
+                if name.endswith(".html"):
+                    page(f"{city.id}/report/{name}", text)
+                else:  # a download beside the pages, not a page to check
+                    (out / city.id / "report" / name).write_text(text, encoding="utf-8")
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(

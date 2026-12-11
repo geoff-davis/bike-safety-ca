@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 from pathlib import Path
+from urllib.parse import urlencode
 
 import geopandas as gpd
 import pandas as pd
@@ -36,8 +38,13 @@ def framing_url(framing: settings.Print, page: Path) -> str:
 
     An ``at`` is looked up among the intersections the page draws, and must name exactly one.
     """
-    url = page.resolve().as_uri() + ("?view=risk" if framing.view == "risk" else "")
+    asked = [("view", "risk")] if framing.view == "risk" else []
     centre = framing.centre
+    if framing.at is not None:
+        # The paper's title names the corner, with its rank for a ``corner-N`` framing.
+        rank = re.fullmatch(r"corner-(\d+)", framing.name)
+        asked.append(("place", f"#{rank.group(1)} · {framing.at}" if rank else framing.at))
+    url = page.resolve().as_uri() + (f"?{urlencode(asked)}" if asked else "")
     if framing.at is not None:
         text = page.read_text()
         drawn, _ = json.JSONDecoder().raw_decode(text, text.index("const SITES=") + 12)
