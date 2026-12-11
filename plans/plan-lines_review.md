@@ -200,3 +200,29 @@ __PL-04 resolved.__ I reran the same-title reproduction with two synthetic PDFs.
 All 369 targeted plan-items, actions, site, narrative, and report-edit tests passed. The previously resolved findings remain closed. The review covered the configured source and synthetic PDFs. The live municipal PDF and the separate advocate report integration were outside the snapshot.
 
 - Verdict: accepted
+
+## Loop 3
+
+Loop ID `plan-lines-3`: at most 3 rounds and 60 minutes, from 21:33Z on
+2026-12-11. Started on the user's standing yes for report-work loops.
+
+## Handoff, plan-lines-3 round 1
+
+- Implementer: `bsc-implementer-4` (pane `wF:p9`); reviewer `bsc-reviewer`
+- Base commit: `9ee9aa2` (the commit accepted in plan-lines-2 round 3); snapshot:
+  `/tmp/bsc-review/plan-lines-3-r1/`
+- Tree: `47fc6b96d3eb596907e70aae453d5f8a861f749e`
+- Change: `config/plans/plan_sources.yaml` names Palo Alto's plan "(August 2026)", the
+  title the saved items were extracted under (and the date in the PDF file name), so
+  the source matches the items and Palo Alto's report gets page links. Checked against
+  the real saved items, outside the snapshot: every city's source now matches its items'
+  plan name, PDF path and SHA-256.
+- Checks: `make check` passed (1760 tests).
+
+## Verdict, plan-lines-3, round 1
+
+The staged title matches the August 2026 extraction named in the handoff. I ran the lookup with the staged configuration, a synthetic extraction with that title, and matching local PDF bytes. The report used the configured document URL with a page fragment. Using the previous configuration title in the same fixture kept the extraction's saved landing URL. The path and checksum checks remain in place.
+
+All 225 targeted plan-items, actions, and site tests passed. The real extraction and municipal PDF were outside the review snapshot. The handoff records the implementer's verification against those files.
+
+- Verdict: accepted

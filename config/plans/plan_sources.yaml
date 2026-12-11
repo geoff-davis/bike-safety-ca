@@ -36,7 +36,7 @@
     B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph
 
 - city: palo-alto
-  name: Palo Alto Bicycle and Pedestrian Transportation Plan (2026)
+  name: Palo Alto Bicycle and Pedestrian Transportation Plan (August 2026)
   # The adopted plan's PDF on the city's site (the file name says August 2026; the plan
   # was adopted by the City Council on June 15, 2026), the file data/plans/palo_alto_2026.pdf
   # was downloaded from. Its plan page is https://www.paloalto.gov/bikepedplan.
