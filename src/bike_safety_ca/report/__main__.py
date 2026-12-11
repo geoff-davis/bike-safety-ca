@@ -146,7 +146,7 @@ def main() -> None:
         "--ranking",
         type=Path,
         help="the model's intersection_ranking.csv: adds a switch to its top corners on the"
-        " map and writes top_corners.md beside it",
+        " map and writes top_corners.md beside it, and unusual_list.md if any corner stands out",
     )
     parser.add_argument("--top", type=int, default=20, help="how many top corners (default 20)")
     parser.add_argument(
@@ -155,7 +155,7 @@ def main() -> None:
         help="print the config's map framings (prints:) when the map is made; with --ranking,"
         " also top_corners.pdf, predicted_risk.pdf (the map's risk view with its list of"
         " corners) and, if the city has any, unusual_corners.pdf (its view of the corners with"
-        " unusually many crashes, with their list)",
+        " unusually many crashes, with their list) and unusual_list.pdf (that list alone)",
     )
     parser.add_argument(
         "--offline",
@@ -295,6 +295,23 @@ def main() -> None:
                 logging.info("wrote %s", target)
     if top is not None:
         for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
+            logging.info("wrote %s", written)
+        odd_list = ranking.unusual(args.ranking)
+        # What each corner's crashes share, as the map just written holds it.
+        page = args.out / "crash_movement_map.html"
+        on_map = ranking.held_unusual(page.read_text()) if page.is_file() else []
+        patterns = ranking.shared_patterns(on_map)
+        held = {
+            (c["c"], c["n"])
+            for c in on_map
+            if isinstance(c.get("c"), int)
+            and not isinstance(c.get("c"), bool)
+            and isinstance(c.get("n"), str)
+        }
+        listed = odd_list.head(args.top) if odd_list is not None else None
+        for written in ranking.write_unusual(
+            listed, config.city, ranked_years, args.out, args.pdf, patterns, held
+        ):
             logging.info("wrote %s", written)
 
 

@@ -434,12 +434,12 @@ def test_one_clear_end_is_named_when_the_other_is_not(flip):
     admitted = profile._admitted_line(frame, "ALL")
     vehicle = profile._vehicle_line(frame)
     if flip:
-        assert admitted.startswith("- **The share admitted was highest at ages e:** 98 to 99%")
+        assert admitted.startswith("- **The share admitted was highest at ages e:** about 98%")
         assert admitted.endswith("no age group clearly had the lowest.")
         assert vehicle.startswith("- **A motor vehicle was involved most often at ages e**")
         assert vehicle.endswith("no age group clearly had one involved least often.")
     else:
-        assert admitted.startswith("- **The share admitted was lowest at ages e:** 1 to 2%")
+        assert admitted.startswith("- **The share admitted was lowest at ages e:** about 2%")
         assert admitted.endswith("no age group clearly had the highest.")
         assert vehicle.startswith("- **A motor vehicle was involved least often at ages e**")
         assert vehicle.endswith("no age group clearly had one involved most often.")
@@ -449,6 +449,18 @@ def test_one_clear_end_is_named_when_the_other_is_not(flip):
     blur = pd.DataFrame(dict.fromkeys("abcde", (0.1, 0.9)), index=["low", "high"]).T
     assert profile._admitted_line(blur, "ALL").startswith("- **No age group clearly had")
     assert profile._vehicle_line(blur).startswith("- **No age group clearly had")
+
+
+def test_the_opening_points_give_one_figure_for_each_range():
+    # The middle of a range, rounded as usual, with "about"; an exact figure stays as it is.
+    assert profile._point(120.6, 120.8, places=1) == "about 120.7"
+    assert profile._point(0.021, 0.027, 100, unit="%") == "about 2%"
+    assert profile._point(0.29, 0.29, 100, unit="%") == "29%"
+    assert profile._point(float("nan"), 1.0) == "none"
+    row = pd.Series({"low": 10.0, "high": 12.0, "suppressed": True})
+    assert profile._rate_point(row) == "about 11.0 (suppressed)"
+    # The tables keep the range.
+    assert profile._rate_text(row) == "10.0 to 12.0 (suppressed)"
 
 
 def test_the_e_bike_admission_point_says_when_it_cannot_tell():

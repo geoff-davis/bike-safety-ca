@@ -107,7 +107,7 @@ class Config:
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
-MADE_BY_PDF = frozenset({"predicted_risk", "top_corners", "unusual_corners"})
+MADE_BY_PDF = frozenset({"predicted_risk", "top_corners", "unusual_corners", "unusual_list"})
 
 
 def _prints(raw: object, path: str | Path) -> tuple[Print, ...]:
