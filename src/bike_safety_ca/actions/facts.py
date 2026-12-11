@@ -68,6 +68,9 @@ NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
+# Modelled school walking plus cycling trips a day that mark a corner as heavily used by
+# children: the one rule for the badge, the opening paragraph and the written passages.
+HEAVY_SCHOOL_TRIPS = 50
 TOP_PLACES = 1  # city-wide, each study's first priority places listed, of each kind and mode
 TOP_BARRIERS = 4  # city-wide, the barrier changes listed: each kind's best, most helped first
 PLACE_KINDS = {"C": "crossing", "S": "street"}  # a priority place's kind, by its tag's letter
@@ -925,17 +928,33 @@ def route_findings(
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    schools = sorted({s for m in members for s in m.routes.school_names})
+    out = _school_facts(numbers, key, [m.routes for m in members])
+    out.update(_route_items(numbers, key, [m.routes for m in members], osm))
+    return out
+
+
+def _school_facts(numbers: Numbers, key: str, uses: Sequence[RouteUse]) -> dict[str, Any]:
+    """The schools a corner's modelled routes lead to, its modelled school trips a day by
+    mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more)."""
+    schools = sorted({s for u in uses for s in u.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
+    total = 0
     for mode, word in (("walk", "walking"), ("bike", "cycling")):
-        people = max((m.routes.people(mode, True) for m in members), default=0.0)
+        people = max((u.people(mode, True) for u in uses), default=0.0)
         if people >= KID_PEOPLE:
+            total += round(people)
             out[f"school_{mode}_trips"] = numbers.add(
                 f"{key}.school_{mode}_trips",
                 round(people),
                 unit=f"potential {word} trips to school through it a school day (modelled, not counted)",
             )
-    out.update(_route_items(numbers, key, [m.routes for m in members], osm))
+    out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
+    if out["heavy_children"]:
+        out["school_trips"] = numbers.add(
+            f"{key}.school_trips",
+            total,
+            unit="modelled walking and cycling trips to school a school day (modelled, not counted)",
+        )
     return out
 
 
@@ -1002,6 +1021,7 @@ def _watch(
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
         out["existing"] = existing
+    out["routes"] = _school_facts(numbers, key, [use])
     out.update(_route_items(numbers, key, [use], osm))
     if use.destinations:
         out["trips"] = numbers.add(

@@ -1431,12 +1431,14 @@ def test_a_bracket_does_not_hide_the_measure() -> None:
 
 def test_a_heavy_childrens_route_is_a_fact_the_writer_can_cite() -> None:
     facts = narrative_3_facts()
-    facts["entries"][0].setdefault("routes", {})["kid_route"] = True
+    facts["entries"][0].setdefault("routes", {})["heavy_children"] = True
     given = nv.writer_input(facts, {})
     first = given["entries"][0]["id"]
     assert given["children_first"][0] == first
     key = f"{first}.heavy_school_route"
-    assert given["numbers"][key]["text"] == "on a route the city marks for children"
+    assert given["numbers"][key]["text"] == (
+        "heavily used by children, by modelled school trips a day"
+    )
     assert given["numbers"]["city.heavy_school_trips"]["value"] == nv.HEAVY_SCHOOL_TRIPS
     index = nv.Index(given)
     assert index.known(key) and index.known("city.heavy_school_trips")

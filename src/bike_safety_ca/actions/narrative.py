@@ -34,6 +34,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from bike_safety_ca.actions import narrative_slots as slots
+from bike_safety_ca.actions.facts import HEAVY_SCHOOL_TRIPS
 
 MODEL = "claude-opus-5-5"
 PROMPT_VERSION = 7
@@ -48,7 +49,6 @@ PLAN_SOURCES = "config/plans/plan_sources.yaml"
 REPORTS = "output/reports"
 NAME = "narrative.json"
 KEY = "ANTHROPIC_API_KEY"
-HEAVY_SCHOOL_TRIPS = 50  # school walking plus cycling trips a day through a corner
 MOST_WORDS = 45
 MOST_SUMMARY = 3
 MOST_PARAGRAPH = 4
@@ -145,13 +145,13 @@ def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
 
 
 def children_first(facts: Mapping[str, Any]) -> list[str]:
-    """Listed corners on heavy children's routes: on a route the city marked for
-    children, or with at least ``HEAVY_SCHOOL_TRIPS`` modelled school trips a day."""
+    """Listed corners heavily used by children: at least ``HEAVY_SCHOOL_TRIPS``
+    modelled school walking and cycling trips a day (the facts' ``heavy_children``)."""
     numbers = facts.get("numbers", {})
     return [
         e["id"]
         for e in facts.get("entries", [])
-        if e.get("routes", {}).get("kid_route") or school_trips(e, numbers) >= HEAVY_SCHOOL_TRIPS
+        if e.get("routes", {}).get("heavy_children", school_trips(e, numbers) >= HEAVY_SCHOOL_TRIPS)
     ]
 
 
@@ -208,12 +208,9 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         }
     for entry in held.get("entries", []):
         if entry["id"] in held["children_first"]:
-            marked = entry.get("routes", {}).get("kid_route")
             entry["heavy_school_route"] = f"{entry['id']}.heavy_school_route"
             numbers[entry["heavy_school_route"]] = {
-                "text": "on a route the city marks for children"
-                if marked
-                else "modelled school trips a day at or above the heavy children's route mark",
+                "text": "heavily used by children, by modelled school trips a day",
             }
     return held
 

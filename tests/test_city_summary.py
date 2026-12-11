@@ -32,7 +32,7 @@ def made_up(corners: int = 3, kids: int = 2, watch: int = 2) -> dict[str, Any]:
                 "kind": "corner",
                 "name": f"Elm Road / Oak Street {i}",
                 "figures": {"typical_crashes": f"corner.{i}.typical_crashes"},
-                "routes": {"kid_route": i <= kids},
+                "routes": {"kid_route": i <= kids, "heavy_children": i <= kids},
             }
         )
     return {
@@ -74,7 +74,7 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         "These 3 corners stand out in Testville: they had 12 police-recorded bike crashes"
         " in 2015–Nov 2026, 2 of them serious or fatal. Three typical corners like these"
         " would see about 1.5 bike crashes in total over the same years. Two of the corners (Elm Road / Oak Street 1 and Elm Road / Oak"
-        " Street 2) are on routes many children take to school. Eight of the 12 crashes"
+        " Street 2) are heavily used by children, each with 50 or more modelled trips to school a day. Eight of the 12 crashes"
         " were broadside crashes. The report also names 2 places to watch, on weaker"
         " evidence."
     )
@@ -92,12 +92,16 @@ def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
     one = summary(made_up(corners=1, kids=1, watch=1))
     assert one.startswith("This corner stands out in Testville: it had 12")
     assert (
-        "A typical corner like this would see about 0.5 over the same years. It is on a route many children take to school."
+        "A typical corner like this would see about 0.5 over the same years. It is heavily used by children, with 50 or more modelled trips to school a day."
         in one
     )
     assert "names 1 place to watch" in one
-    assert "Both corners are on routes" in summary(made_up(corners=2, kids=2))
-    assert "One of the corners, Elm Road / Oak Street 1, is on a route" in summary(made_up(kids=1))
+    assert "Both corners are heavily used by children, each with" in summary(
+        made_up(corners=2, kids=2)
+    )
+    assert "One of the corners, Elm Road / Oak Street 1, is heavily used by children" in summary(
+        made_up(kids=1)
+    )
 
 
 def test_no_serious_crashes_and_a_majority_pattern() -> None:
@@ -111,3 +115,22 @@ def test_no_serious_crashes_and_a_majority_pattern() -> None:
     facts["numbers"]["pattern.1.crashes"] = n(11)
     facts["numbers"]["patterns.total_crashes"] = n(20)
     assert "Of the 20 crashes, 11 happened from 3 to 7 pm." in summary(facts)
+
+
+def test_heavily_used_by_children_is_fifty_modelled_school_trips_a_day() -> None:
+    from bike_safety_ca.actions import facts as F
+
+    def use(walk: float, bike: float) -> F.RouteUse:
+        key = ("study", "school-1")
+        return F.RouteUse(
+            destinations={key: {"walk": walk, "bike": bike}, ("study", "shop"): {"walk": 500}},
+            names={key: "Elm School", ("study", "shop"): "Downtown"},
+            schools={key},
+        )
+
+    numbers = F.Numbers()
+    busy = F._school_facts(numbers, "watch.1", [use(20, 30)])
+    assert busy["heavy_children"] and numbers.held["watch.1.school_trips"]["value"] == 50
+    # Trips to other places do not count: 500 to downtown, 49 to school.
+    quiet = F._school_facts(numbers, "watch.2", [use(20, 29)])
+    assert quiet["kid_route"] and not quiet["heavy_children"] and "school_trips" not in quiet

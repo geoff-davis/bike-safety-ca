@@ -146,7 +146,7 @@ def test_narrative_10_round_1(tmp_path: Path) -> None:
     facts, folder, root = setup(
         tmp_path / "d",
         "patterns:\n  sentences:\n"
-        "    - '{corner.2} has modelled school trips a day at or above the heavy children''s route mark.'\n"
+        "    - '{corner.2} is heavily used by children, by modelled school trips a day.'\n"
         "    - '{corner.1} had {corner.1.bike_crashes}.'\n"
         "  facts: [corner.2.heavy_school_route]\n",
     )

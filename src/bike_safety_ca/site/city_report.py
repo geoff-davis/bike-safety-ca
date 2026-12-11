@@ -336,15 +336,24 @@ def _school(name: str) -> str:
     return short if short.strip() else name
 
 
+def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
+    """The badge for a corner heavily used by children, with its school-trip count."""
+    return (
+        f"<strong>Heavily used by children.</strong> {facts.text(routes['school_trips'])}"
+        " modelled walking and cycling trips to school a school day (modelled, not counted)."
+    )
+
+
 def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
     routes = entry.get("routes") or {}
     out = []
-    if entry.get("heavy_use") and entry.get("trips"):
-        # The same rule as for places to watch: the city's busiest quarter on the routes.
+    if routes.get("heavy_children"):
+        out.append(_by_children(facts, routes))
+    if entry.get("trips"):
         out.append(
-            f"<strong>Heavily used.</strong> An estimated {facts.text(entry['trips'])} walking"
-            " and cycling trips pass through each day on modelled routes to schools and other"
-            " destinations (modelled, not counted)."
+            f"An estimated {facts.text(entry['trips'])} walking and cycling trips in all pass"
+            " through each day on modelled routes to schools and other destinations"
+            " (modelled, not counted)."
         )
     if routes.get("schools"):
         line = f"On routes to {e(_and([_school(x) for x in routes['schools']]))}."
@@ -724,7 +733,7 @@ def _watch(facts: Facts) -> str:
         if w.get("trips"):
             kinds = _and([KINDS.get(k, k) for k in w["destination_kinds"]])
             line += (
-                f". An estimated {facts.text(w['trips'])} walking and cycling trips pass through"
+                f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
                 f" each day on modelled routes to {e(kinds)} (modelled, not counted)"
             )
         said = _mapped(w["existing"]) if w.get("existing") else []
@@ -732,9 +741,10 @@ def _watch(facts: Facts) -> str:
             line += f". Mapped there: {_and(said)}"
         found = [_place(facts, x) for x in w.get("priority_places", [])]
         found += [_barrier(facts, x) for x in w.get("barriers", [])]
+        kids = w.get("routes", {})
         rows.append(
-            f'<li class="{"heavy" if w["heavy_use"] else ""}">'
-            + ("<strong>Heavily used.</strong> " if w["heavy_use"] else "")
+            f'<li class="{"heavy" if kids.get("heavy_children") else ""}">'
+            + (f"{_by_children(facts, kids)} " if kids.get("heavy_children") else "")
             + f"{line}."
             + "".join(f'<span class="routes"> {x}</span>' for x in found)
             + "</li>"
@@ -896,11 +906,11 @@ def _methods(words: str) -> str:
 def _limits(facts: Facts) -> str:
     held = facts.held
     heavy = (
-        "<li>Heavily used: among the busiest quarter of the city's corners on the route"
-        " studies' routes, by potential walking and cycling trips a day (modelled, not"
-        f" counted): about {facts.text('city.heavy_use_trips')} or more. Stand-out corners and"
-        " places to watch are judged by this one rule.</li>"
-        if "city.heavy_use_trips" in facts.numbers
+        f"<li>Heavily used by children: {facts_module.HEAVY_SCHOOL_TRIPS} or more potential"
+        " walking and cycling trips to school a school day through the corner, on the route"
+        " studies' modelled routes (modelled, not counted). Stand-out corners and places to"
+        " watch are judged by this one rule, in the opening paragraph too.</li>"
+        if held.get("route_studies")
         else ""
     )
     return (
@@ -1025,18 +1035,19 @@ def _summary(facts: Facts) -> str:
             f" would see {typical} bike crashes in total over the same years."
         )
     kids = [x for x in entries if x["id"] in set(nv.children_first(held))]
+    kid_mark = f"{facts_module.HEAVY_SCHOOL_TRIPS} or more modelled trips to school a day"
     names = e(_and([str(x["name"]) for x in kids])) if kids else ""
     if kids and one:
-        lines.append("It is on a route many children take to school.")
+        lines.append(f"It is heavily used by children, with {kid_mark}.")
     elif kids and len(kids) == len(entries):
         every = "Both" if len(entries) == 2 else f"All {len(entries)}"
-        lines.append(f"{every} {noun}s are on routes many children take to school.")
+        lines.append(f"{every} {noun}s are heavily used by children, each with {kid_mark}.")
     elif len(kids) == 1:
-        lines.append(f"One of the {noun}s, {names}, is on a route many children take to school.")
+        lines.append(f"One of the {noun}s, {names}, is heavily used by children, with {kid_mark}.")
     elif kids:
         lines.append(
-            f"{_opening(len(kids), str(len(kids)))} of the {noun}s ({names}) are on routes many"
-            " children take to school."
+            f"{_opening(len(kids), str(len(kids)))} of the {noun}s ({names}) are heavily used"
+            f" by children, each with {kid_mark}."
         )
     lines.append(_shared(facts))
     watch = len(held.get("watch", []))

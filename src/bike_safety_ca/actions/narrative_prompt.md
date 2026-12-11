@@ -39,9 +39,8 @@ Write only from the fact file. Follow these rules:
     gives a plan reference for it (`plan` on the entry, with an id ending
     `.plan`); cite that id. Name the plan, but do not write its address or page:
     the page adds them.
-13. `children_first` lists the corners with heavy children's routes: on a
-    route the city marks for children, or with at least 50 modelled school
-    trips a day (`city.heavy_school_trips`, a mark: write its slot only after
+13. `children_first` lists the corners heavily used by children: at least
+    50 modelled school walking and cycling trips a day (`city.heavy_school_trips`, a mark: write its slot only after
     "at least" or "above"). Each has a fact
     `<corner id>.heavy_school_route` saying which; cite it when you call a
     corner a heavy children's route. When `children_first` is not empty, the
@@ -71,7 +70,7 @@ Write only from the fact file. Follow these rules:
 
 Vary the wording and do not repeat a clause: say what several corners share
 once, naming them together ("{corner.1}, {corner.2} and {corner.3} are on
-routes the city marks for children", citing each corner's
+heavily used by children", citing each corner's
 `heavy_school_route` fact), not once for each corner. This is only for words:
 a count is still given for one place.
 
