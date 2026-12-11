@@ -20,7 +20,9 @@ section 4.5).
 from __future__ import annotations
 
 import html
+import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -566,4 +568,134 @@ def write(
         from bike_safety_ca.hospital import pdf as printer
 
         written.append(printer.write("top_corners", text, {}, out, credit=FOOTER))
+    return written
+
+
+# Where a crash map's page holds its corners with unusually many crashes.
+MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+
+
+def held_unusual(text: str) -> list[dict[str, Any]]:
+    """The corners with unusually many crashes a crash map's page holds; none for a page
+    made before it held them or one that cannot be read."""
+    at = MAP_CORNERS.search(text)
+    if at is None:
+        return []
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return []
+    corners = held.get("c") if isinstance(held, dict) else None
+    return [c for c in corners if isinstance(c, dict)] if isinstance(corners, list) else []
+
+
+def shared_patterns(corners: list[dict[str, Any]]) -> dict[tuple[int, str], tuple[int, int, str]]:
+    """What the crashes at each of a map's ``held_unusual`` corners share: by the corner's
+    number in the list and its streets, how many of its bike crashes on the map share a
+    conflict, how many it has there, and the conflict.  Nothing for a corner whose crashes
+    share nothing, or whose entry is not in that form."""
+    out: dict[tuple[int, str], tuple[int, int, str]] = {}
+    for corner in corners:
+        common = corner.get("p")
+        if not (isinstance(common, list) and len(common) == 3):
+            continue
+        count, of, pattern = common
+        number, streets = corner.get("c"), corner.get("n")
+        if (
+            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
+            and isinstance(pattern, str)
+            and isinstance(number, int)
+            and not isinstance(number, bool)
+            and isinstance(streets, str)
+        ):
+            out[(number, streets)] = (count, of, pattern)
+    return out
+
+
+def unusual_markdown(
+    table: pd.DataFrame,
+    city: str,
+    years: tuple[int, int] | None,
+    patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
+    held: set[tuple[int, str]] | None = None,
+) -> str:
+    """The printed list of the stand-out corners, as the city page's table gives them:
+    each with its bike crashes recorded and typical, how likely chance alone is, and,
+    where the crash map found any (``shared_patterns``), what its crashes share.  A
+    corner the map does not hold (``held``, by number and name, when given) is "Not
+    available" there, as on the city page, not "None repeated"."""
+    over = _period(years)
+    patterns = patterns or {}
+    lines = [
+        f"# {UNUSUAL_SHORT}: {city}",
+        "",
+        f"{UNUSUAL_HINT} The {len(table)} with the most extra bike crashes in {city}, from "
+        f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} A corner here is a place "
+        "worth a closer look, not a finding: deciding what is wrong at a corner, and what to "
+        "change, is for an engineer who has looked at it.",
+        "",
+        "| # | Intersection | Recorded | Typical | Chance alone? |"
+        + (" Pattern on the crash map |" if patterns else ""),
+        "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
+    ]
+    for number, (_, row) in enumerate(table.iterrows(), start=1):
+        name = label(row)
+        line = (
+            f"| {number} | {html.escape(name)} | {int(row.observed_bike_crashes)} | "
+            f"{typical(row)} | {chance(row)} |"
+        )
+        if patterns:
+            common = patterns.get((number, name))
+            if common:
+                line += f" {common[0]} of {common[1]}: {html.escape(common[2])} |"
+            elif held is not None and (number, name) not in held:
+                line += " Not available |"
+            else:
+                line += " None repeated |"
+        lines.append(line)
+    lines += [
+        "",
+        f"*Recorded and typical are both bike crashes in {over}. Chance alone: whether so "
+        "many crashes would be unlikely or very unlikely at a corner like it by chance alone. "
+        f"A small crash count can reflect chance as well as the road.* {CREDIT}",
+        "",
+        "*How the model works, and how well it ranked corners in 28 California cities: "
+        f"[{links.MODEL_DOC.removeprefix('https://')}]({links.MODEL_DOC}).*",
+        "",
+        links.MADE_WITH,
+    ]
+    return "\n".join(lines)
+
+
+UNUSUAL_LIST = ("unusual_list.md", "unusual_list.pdf")
+
+
+def write_unusual(
+    table: pd.DataFrame | None,
+    city: str,
+    years: tuple[int, int] | None,
+    out: Path,
+    pdf: bool,
+    patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
+    held: set[tuple[int, str]] | None = None,
+) -> list[Path]:
+    """Write ``unusual_list.md``, and ``unusual_list.pdf`` when ``pdf`` is set (site
+    review 3: the risky intersections had a printed list, the stand-out corners only a
+    map).  A list an earlier run left that this one does not rewrite is removed, so the
+    site does not publish an outdated one: both files with no corner to list (``table``
+    None or empty), and the PDF when ``pdf`` is not set."""
+    if table is None or table.empty:
+        for name in UNUSUAL_LIST:
+            (out / name).unlink(missing_ok=True)
+        return []
+    if not pdf:
+        (out / UNUSUAL_LIST[1]).unlink(missing_ok=True)
+    text = unusual_markdown(table, city, years, patterns, held)
+    out.mkdir(parents=True, exist_ok=True)
+    written = [out / "unusual_list.md"]
+    written[0].write_text(text + "\n")
+    if pdf:
+        from bike_safety_ca.hospital import pdf as printer
+
+        written.append(printer.write("unusual_list", text, {}, out, credit=FOOTER))
     return written

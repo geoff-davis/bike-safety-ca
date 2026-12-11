@@ -183,7 +183,8 @@ def rank(
     table = pd.DataFrame(
         {
             "intersection": sites.index,
-            "streets": sites.name,
+            # Processed before one_name_each, a corner can still name a street twice.
+            "streets": sites.name.map(junctions.one_name_each),
             "street_keys": streets.map(lambda keys: "; ".join(sorted(keys))),
             "major": sites.major,
             "minor": sites.minor,

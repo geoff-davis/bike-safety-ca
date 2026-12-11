@@ -70,7 +70,14 @@ def _outputs(root: Path, routes: dict[str, object] | None = None) -> Path:
                 (folder / f"{city}-{name}.pdf").write_bytes(b"%PDF-1.4")
         else:  # files as `report map --pdf` names them
             (folder / "crash_movement_map.html").write_text("<html><body>map</body></html>")
-            for name in ("city", "predicted_risk", "unusual_corners", "corner-1", "corner-12"):
+            for name in (
+                "city",
+                "predicted_risk",
+                "unusual_corners",
+                "unusual_list",
+                "corner-1",
+                "corner-12",
+            ):
                 (folder / f"{name}.pdf").write_bytes(b"%PDF-1.4")
             (folder / "top_corners.html").write_text("not for the site")
         (folder / "model.log").write_text("not for the site")
@@ -165,6 +172,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-city.pdf",
         "plainville/plainville-risky-intersections.pdf",
         "plainville/plainville-unusual-corners.pdf",
+        "plainville/plainville-unusual-corners-list.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
@@ -261,6 +269,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert (
         '<a href="plainville-unusual-corners.pdf">Stand-out corners map</a> <span class="sub">PDF, '
     ) in plain
+    # Site review 3: the stand-out corners have a printed list, as the risky ones do.
+    assert '<a href="plainville-unusual-corners-list.pdf">Stand-out corners list</a>' in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
@@ -3232,6 +3242,34 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     # No browser at all: the report goes without pictures rather than stopping.
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]
+
+
+def test_a_corner_on_a_state_highway_or_county_expressway_says_so(tmp_path: Path) -> None:
+    # Site review 3 (M6): city staff want to know who runs the road before they act.
+    assert site.road_owner("ELM STREET; RT 82") == "On a state highway"
+    assert site.road_owner("LAWRENCE EXPRESSWAY; OAK AVENUE") == "On a county expressway"
+    assert site.road_owner("RT 9; SAN TOMAS EXPRESSWAY") == (
+        "On a state highway and a county expressway"
+    )
+    assert site.road_owner("BAYFRONT EXPRESSWAY; MARSH ROAD") == "On a state highway"
+    # A street of another name, or with a route number only in its name, is the city's.
+    assert site.road_owner("ELM EXPRESSWAY; RTE ROAD") == ""
+    assert site.road_owner("") == ""
+    _line_ranking(
+        tmp_path / "a",
+        [("Elm Street / Lawrence Expressway", 9, "", 37.0), ("Oak Avenue / Main Street", 5, "", 37.01)],
+    )  # fmt: skip
+    table = pd.read_csv(tmp_path / "a" / "ranking" / "intersection_ranking.csv")
+    table["street_keys"] = ["ELM STREET; LAWRENCE EXPRESSWAY", "MAIN STREET; OAK AVENUE"]
+    table.to_csv(tmp_path / "a" / "ranking" / "intersection_ranking.csv", index=False)
+    alpha = site.City(id="alpha", name="Alpha", county="example", folder=tmp_path / "a",
+                      files="alpha", summary="alpha")  # fmt: skip
+    note = site.road_note(alpha, "risk", 1, "Elm Street / Lawrence Expressway")
+    assert note == '<span class="sub">On a county expressway</span>'
+    assert site.road_note(alpha, "risk", 2, "Oak Avenue / Main Street") == ""
+    # Another corner's name at that number, or a number past the list: nothing.
+    assert site.road_note(alpha, "risk", 1, "Oak Avenue / Main Street") == ""
+    assert site.road_note(alpha, "risk", 9, "Elm Street / Lawrence Expressway") == ""
 
 
 def test_the_residents_report_lists_the_places_the_plan_lines_name(

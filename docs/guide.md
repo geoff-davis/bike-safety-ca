@@ -659,12 +659,13 @@ whole), beside the count on record for those years. It is a rate for
 comparing corners at a corner like this, not a forecast: tested on later
 years the model's order held up, but its level did not (see section 4.5 of
 `docs/forecasting_model.md`). The
-command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
-prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
-and, if the city has corners with unusually many crashes,
-`unusual_corners.pdf` (that view with its list); this needs Google Chrome or
-Chromium. The site publishes the last as "Stand-out corners map" (the list is "More
-crashes than similar corners" on the city page). Opening the map with `?view=risk` after
+command also writes `top_corners.md`, a one-page list of them, and, if the city
+has corners with unusually many crashes, `unusual_list.md`, a list of those
+(it can run onto a second page when the crash patterns are long). With `--pdf` it prints `top_corners.pdf`, `predicted_risk.pdf` (the risk
+view with its list) and, for those corners, `unusual_corners.pdf` (that view
+with its list) and `unusual_list.pdf`; this needs Google Chrome or Chromium. The
+site publishes the last two as "Stand-out corners map" and "Stand-out corners
+list" (the list is "More crashes than similar corners" on the city page). Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
