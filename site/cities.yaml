@@ -202,7 +202,7 @@ cities:
     folder: output/santa_clara_2026-12-05
     files: santa-clara
     summary: santa_clara
-    config: ../config/held_back/final_test/santa_clara.yaml
+    config: ../config/held_back/site/santa_clara.yaml
   - id: santa-rosa
     name: Santa Rosa
     county: sonoma
