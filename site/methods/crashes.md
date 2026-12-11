@@ -41,7 +41,7 @@ When two reports describe one crash, for example from two agencies, they are fla
 
 Nearness does not count when the report names two streets and neither meets at that intersection; that points to somewhere else, such as a freeway above a surface street, or a wrong point. A crash recorded up to 100 m outside the city's outline can count at an intersection inside it. Other crashes are "away from an intersection": about a quarter of located bike crashes in the median city.
 
-**Corners on the city line.** A crash at a corner on the city line is often reported by the neighbouring city's police and filed under that city. For most Bay Area cities on the site, the area is the city and 150 m around it, within the neighbouring cities and county land, and the crashes the neighbours filed there count too, so corners on the line are ranked with the full count. Corners just past the line are ranked with the city's own.
+**Crashes on the city line.** Police in the next city often file a crash at a corner on the line under their own city. So each city's area is the city and 150 m around it, and every crash in it counts, whichever police filed it. Los Altos is fitted together with its five neighbours, so their crashes count there already. The map opens on the city and can show the 150 m around it too. How this works in the ranking is under [corners on the city line](risky-intersections.md#corners-on-the-city-line).
 
 ## The filters and terms on the map
 

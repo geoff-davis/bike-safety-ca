@@ -2348,7 +2348,8 @@ def test_a_method_page_s_link_to_another_works_on_github_and_on_the_site() -> No
     # repository does not, so the link was broken where the Markdown is read on GitHub.
     folder = Path(__file__).parents[1] / "site/methods"
     named = re.findall(r"\]\(([\w-]+\.(?:md|html))[#)]", (folder / "crashes.md").read_text())
-    assert named == ["risky-intersections.md"]
+    # The city-line paragraph links its section there too (site review 3, M4).
+    assert named == ["risky-intersections.md", "risky-intersections.md"]
     assert all((folder / n).is_file() for n in named)
     pages = {"crashes": ("", ""), "risky-intersections": ("", "")}
     body = (
@@ -3081,3 +3082,83 @@ def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Pat
         page = (out / "exampleton" / "index.html").read_text()
         assert (f"2 of 3: {hook}" in page) is said
         assert html.escape(shown) in page
+
+
+def _line_ranking(folder: Path, rows: list[tuple[str, int, str, float]]) -> None:
+    """A made-up ranking: (streets, bike crashes, the city across the line or "", latitude)."""
+    (folder / "ranking").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "rank": range(1, len(rows) + 1),
+            "streets": [r[0] for r in rows],
+            "latitude": [r[3] for r in rows],
+            "longitude": -122.0,
+            "in_city": True,
+            "major": "Arterial",
+            "minor": "Local",
+            "observed_bike_crashes": [r[1] for r in rows],
+            "car_crashes": 5,
+            "expected_bike_crashes": [float(r[1]) for r in rows],
+            "on_city_line": [bool(r[2]) for r in rows],
+            "shared_with": [r[2] for r in rows],
+        }
+    ).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+
+
+def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
+    tmp_path: Path,
+) -> None:
+    # Site review 3 (H1): a corner on the line can top both cities' lists; each page says
+    # so under its name, with its rank in the other city where that city lists it too.
+    # A second corner of Alpha's with the same name, inside the city: each keeps its own
+    # note (CLN-01).  Beta names the corner on the line otherwise; it is found by place.
+    _line_ranking(
+        tmp_path / "a",
+        [("Elm Street / Line Road", 9, "Beta", 37.0), ("Oak Avenue / Main Street", 5, "", 37.01),
+         ("Pine Street / Line Road", 4, "Beta; Gamma", 37.02),
+         ("Elm Street / Line Road", 3, "", 37.03)],
+    )  # fmt: skip
+    beta_rows = [
+        ("Ash Street / Main Street", 8, "", 37.05),
+        ("Line Road / Elm St", 7, "Alpha", 37.0),
+    ]
+    _line_ranking(tmp_path / "b", beta_rows)
+    cities = tuple(
+        site.City(id=i, name=n, county="example", folder=tmp_path / f, files=i, summary=i)
+        for i, n, f in (("alpha", "Alpha", "a"), ("beta", "Beta", "b"))
+    )
+    whole = site.Site(title="t", intro="", state_reports=(), counties={}, cities=cities)
+    alpha, beta = cities
+    assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
+        '<span class="sub">On the city line with Beta (#2 there)</span>'
+    )
+    assert site.line_note(whole, alpha, "risk", 4, "Elm Street / Line Road") == ""
+    assert site.line_note(whole, beta, "risk", 2, "Line Road / Elm St") == (
+        '<span class="sub">On the city line with Alpha (#1 there)</span>'
+    )
+    # Not on Beta's list; Gamma is not a city on the site.
+    assert site.line_note(whole, alpha, "risk", 3, "Pine Street / Line Road") == (
+        '<span class="sub">On the city line with Beta and Gamma</span>'
+    )
+    # Inside the city, or not the list's corner of that number: nothing.
+    assert site.line_note(whole, alpha, "risk", 2, "Oak Avenue / Main Street") == ""
+    assert site.line_note(whole, alpha, "risk", 2, "Nowhere Lane / Main Street") == ""
+    # A different junction 7 m away, first in Beta: the exact one, second, is matched;
+    # two equally near give no rank (CLN-01).
+    assert (
+        site._same_corner([("x", [], (37.00006, -122.0)), ("y", [], (37.0, -122.0))], 37.0, -122.0)
+        == 2
+    )
+    pair: list[tuple[str, list[str], tuple[float, float]]] = [
+        ("x", [], (37.00005, -122.0)),
+        ("y", [], (36.99995, -122.0)),
+    ]
+    assert site._same_corner(pair, 37.0, -122.0) is None
+    # Beta's ranking rewritten with the corner first: read again, not kept (CLN-02).
+    path = tmp_path / "b" / "ranking" / "intersection_ranking.csv"
+    path.unlink()
+    _line_ranking(tmp_path / "b", [("Line Road / Elm St", 9, "Alpha", 37.0), beta_rows[0]])
+    os.utime(path, ns=(path.stat().st_mtime_ns + 10**9,) * 2)
+    assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
+        '<span class="sub">On the city line with Beta (#1 there)</span>'
+    )

@@ -73,6 +73,55 @@ def print_framings(
     return [printer.print_url(url, out / f"{name}.pdf", wait_ms=15000) for name, url in urls]
 
 
+def area_label(
+    city: str,
+    *,
+    on_line: bool,
+    area_margin_m: float | None,
+    map_margin_m: float | None,
+    from_margin: bool,
+) -> str:
+    """The crash map's name for its wider area, the area menu's second choice.
+
+    A map drawn to a margin (``map_margin_m``) is the city and that margin.  Where the
+    outline is the city limit (``on_line``) the wider area adds only the crashes on its
+    line.  An outline that is the city and ``area_margin_m`` around it (``from_margin``,
+    see ``_city_and_margin``) is named as the methods page names it; any other, such as
+    an area given with --area or the config's ``area_file`` (CLN-04), keeps the plain
+    "whole area".
+    """
+    if map_margin_m is not None:
+        return f"{city} and {map_margin_m:g} m around it"
+    if on_line:
+        return f"{city}, with corners on the city line"
+    if area_margin_m is not None and from_margin:
+        return f"{city} and {area_margin_m:g} m around it"
+    return "whole area"
+
+
+def _from_margin(
+    config: settings.Config, area: Path | None, city: BaseGeometry | None, outline: BaseGeometry
+) -> bool:
+    """Whether the outline is the one the build made from ``area_margin_m``: none was
+    supplied (--area, ``area`` here, or the config's ``area_file``), since a supplied
+    outline is not known to be that margin however it lies (CLN-04), and it is the city
+    and that margin (``_city_and_margin``)."""
+    if city is None or config.area_margin_m is None:
+        return False
+    if area is not None or config.area_file is not None:
+        return False
+    return _city_and_margin(city, outline, config.area_margin_m)
+
+
+def _city_and_margin(city: BaseGeometry, outline: BaseGeometry, margin_m: float) -> bool:
+    """Whether an outline is the city and at most ``margin_m`` metres around it, as
+    ``area_margin_m`` makes it (kept within the listed cities, so it need not reach the
+    full margin everywhere): it covers the city and lies within the margin, allowing for
+    how each was stored."""
+    lost = city.difference(outline).area <= 1e-6 * city.area
+    return bool(lost and outline.difference(city.buffer(margin_m + 1)).area <= 1e-6 * outline.area)
+
+
 def _same_shape(a: BaseGeometry, b: BaseGeometry) -> bool:
     """Whether two outlines cover the same ground, allowing for how each was stored."""
     return bool(a.symmetric_difference(b).area <= 1e-6 * max(a.area, b.area))
@@ -176,20 +225,24 @@ def main() -> None:
         # ``at_edge`` marks the ones outside the outline, for the page and the site,
         # whose summary counts only the crashes inside.
         shown = nearby[inside | nearby.merged_id.isin(at_edge)].assign(at_edge=~inside)
-        view, view_label = None, "whole area"
+        view = None
         # The line drawn on the map is the city limit where there is one, even where the
         # outline takes in more (a pooled area, of which the map shows the city and a margin);
         # a custom area with no city limit has its own edge drawn.
         city = read_shapes(limit).to_crs(config.crs).union_all() if limit is not None else None
         # Where the outline is the city limit, the whole area adds only the crashes on its
         # line (at_edge): say so.  An outline that takes in more (a custom area) keeps its name.
-        if city is not None and _same_shape(city, outline):
-            view_label = f"{config.city}, with corners on the city line"
         if config.map_margin_m is not None:
             if city is None:
                 parser.error("map_margin_m in the config needs a city limit to measure from")
             view = city.buffer(config.map_margin_m)
-            view_label = f"within {config.map_margin_m:g} m of {config.city}"
+        view_label = area_label(
+            config.city,
+            on_line=city is not None and _same_shape(city, outline),
+            area_margin_m=config.area_margin_m,
+            map_margin_m=config.map_margin_m,
+            from_margin=_from_margin(config, args.area, city, outline),
+        )
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
         written = movement.build(
             shown,

@@ -21,8 +21,10 @@ the copied maps and PDFs included.
 from __future__ import annotations
 
 import argparse
+import functools
 import html
 import json
+import math
 import posixpath
 import re
 import shutil
@@ -404,6 +406,99 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     return ranking.markers(ranking.top(path, n), ranking.period(path, None))
 
 
+def _ranked(path: Path) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """A ranking's top corners and its corners with unusually many crashes, read once while
+    the file stays as it was: every city page and the region page look at every other
+    city's lists, and a ranking rewritten at the same path is read again (CLN-02)."""
+    found = path.stat()
+    return _read_ranked(path, found.st_mtime_ns, found.st_size)
+
+
+@functools.lru_cache(maxsize=64)
+def _read_ranked(path: Path, _mtime: int, _size: int) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """``_ranked``'s reading, kept for the path as last modified."""
+    return ranking.top(path, TOP), ranking.unusual(path)
+
+
+# A corner on two cities' lists is the same corner where they put it within this many
+# degrees of each other (about 10 m), whatever each calls it.
+SAME_CORNER = 1e-4
+
+
+def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, float]]]]:
+    """The city's top ``TOP`` corners in each view (``risk``, ``unusual``), in order: each
+    corner's name, the cities across the line from it (``[""]`` for a corner on the line
+    whose neighbour is not known, ``[]`` for one inside the city) and where it is
+    (latitude, longitude; NaN where the ranking does not say)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return {"risk": [], "unusual": []}
+    top, odd = _ranked(path)
+
+    def across(row: pd.Series) -> list[str]:
+        if str(row.get("on_city_line", "")).lower() != "true":
+            return []
+        shared = row.get("shared_with")
+        return [c for c in shared.split("; ") if c] if isinstance(shared, str) else [""]
+
+    def at(row: pd.Series) -> tuple[float, float]:
+        where = pd.to_numeric(
+            pd.Series([row.get("latitude"), row.get("longitude")]), errors="coerce"
+        )
+        return float(where[0]), float(where[1])
+
+    def rows(table: pd.DataFrame | None) -> list[tuple[str, list[str], tuple[float, float]]]:
+        if table is None:
+            return []
+        return [(ranking.label(row), across(row), at(row)) for _, row in table.head(TOP).iterrows()]
+
+    return {"risk": rows(top), "unusual": rows(odd)}
+
+
+def _same_corner(
+    listed: list[tuple[str, list[str], tuple[float, float]]], lat: float, lon: float
+) -> int | None:
+    """Which of a list's corners (its number, from 1) is the one at ``lat``, ``lon``: the
+    nearest within ``SAME_CORNER``, and only if no other is as near (CLN-01): two
+    junctions a few metres apart can both be in reach, and list order must not choose."""
+    near = sorted(
+        (math.hypot(la - lat, lo - lon), i)
+        for i, (_, _, (la, lo)) in enumerate(listed, start=1)
+        if abs(la - lat) <= SAME_CORNER and abs(lo - lon) <= SAME_CORNER
+    )
+    if not near or (len(near) > 1 and near[1][0] - near[0][0] <= 1e-7):
+        return None
+    return near[0][1]
+
+
+def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
+    """Under a corner on the city line, the city across it, and the corner's rank in that
+    city's list of the same kind where it is in that city's top ``TOP`` too: "On the city
+    line with Mountain View (#2 there)".  A corner can top two cities' lists, since each
+    counts the crashes on its line whichever police filed them; without this a reader of
+    one city's page sees a corner they think of as the neighbour's, unexplained.  The
+    corner is the ``number``-th of the city's list, so two corners of one name keep their
+    own notes; it is found in the neighbour's list by where it is, and without a place no
+    rank is given (CLN-01).  Nothing for a corner inside the city, or where the list's
+    ``number``-th corner is not ``name``."""
+    held = _listed(city)[view]
+    if not 1 <= number <= len(held) or held[number - 1][0] != name or not held[number - 1][1]:
+        return ""
+    _, sides, (lat, lon) = held[number - 1]
+    others = {c.name: c for c in site.cities if c.id != city.id}
+    named = []
+    for across in sides:
+        if not across:
+            continue
+        other = others.get(across)
+        listed = _listed(other)[view] if other is not None else []
+        rank = _same_corner(listed, lat, lon)
+        there = f" (#{rank} there)" if rank is not None else ""
+        named.append(f"{e(across)}{there}")
+    words = " and ".join(named)
+    return f'<span class="sub">On the city line{" with " + words if words else ""}</span>'
+
+
 def _drops(city: City) -> pd.DataFrame | None:
     """The city's table of falls in police reporting (``report`` writes it), if any."""
     path = city.folder / "summary" / f"{city.summary}_reporting.csv"
@@ -688,7 +783,7 @@ def shows_unusual(city: City) -> bool:
     return page is not None and MAP_UNUSUAL.search(page.read_text()) is not None
 
 
-def _unusual(city: City) -> str:
+def _unusual(site: Site, city: City) -> str:
     """The city page's table of corners with unusually many crashes, if the ranking has one.
 
     The first ``TOP`` are listed, each with its record against its background and whether
@@ -728,6 +823,7 @@ def _unusual(city: City) -> str:
         streets = ranking.label(row)
         key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
+        also += line_note(site, city, "unusual", number, streets)
         rows.append(
             f'<tr><td class="n">{number}</td>'
             f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
@@ -1260,7 +1356,8 @@ def city_page(
         places = map_places(city)["risk"]
 
         def name(corner: dict[str, Any]) -> str:
-            return _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
+            shown = _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
+            return shown + line_note(site, city, "risk", corner["c"], corner["n"])
 
         counted = [_counted(c["w"]) for c in top]
         expects = any(x for _, x in counted)
@@ -1308,7 +1405,7 @@ def city_page(
             f'<p class="caveat">{ranking.ROADS_GLOSS}</p></details>'
             f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
             f" {ranking.TESTED} What to change at a corner is for an engineer who has looked"
-            " at it.</p>" + _unusual(city)
+            " at it.</p>" + _unusual(site, city)
         )
 
     if studies:
@@ -1699,11 +1796,12 @@ def region_page(site: Site) -> str:
         items = []
         for number, name in rows:
             place = places.get((number, name))
+            note = line_note(site, city, view, number, name)
             items.append(
                 f'<li><a href="../{city.id}/crash-map.html?view={view}&amp;corner={place}">'
-                f"{e(name)}</a></li>"
+                f"{e(name)}</a>{note}</li>"
                 if place is not None
-                else f"<li>{e(name)}</li>"
+                else f"<li>{e(name)}{note}</li>"
             )
         return "<ol>" + "".join(items) + "</ol>"
 

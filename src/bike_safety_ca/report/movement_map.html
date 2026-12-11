@@ -893,9 +893,10 @@ TIPS.views=[TIPS.views,
   "The filters apply to recorded crashes only."].filter(Boolean).join(" ");
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
-// Redesign 8.1: where the map has a margin round the city (MARGIN metres), it opens on the city and that margin, the
-// crashes outside the line drawn faded; the city alone is one choice away. Set before START, so it is the default.
-const MARGIN=/*MARGIN*/;if(MARGIN)$("area").value="all";
+// Where the map has a margin round the city (MARGIN metres), the margin is one choice away, its crashes outside the
+// line drawn faded. The map opens on the city, as every city's does, so its count is the city page's (site review 3,
+// H2: redesign 8.1 opened it on the margin, the only map that did).
+const MARGIN=/*MARGIN*/;
 // Beyond the city line as the map draws it, by the even-odd rule over its rings (separate parts and holes included).
 // A point on the line, within ON degrees of it (about a centimetre), is inside, on every side alike.
 // A mark is tested where it is drawn at this zoom, and from the same point for a mark and the panel's count: at the
@@ -1363,6 +1364,10 @@ if(DATA.some(r=>r.pk&&r.pk===ASK.get("pattern")))hi=ASK.get("pattern");
 // to open, and otherwise close enough for the collision diagrams. A corner come to that the address's place leaves out of the window is let go (see unspot).
 const CK=(v=>v.length===2&&v.every(isFinite)?at(v[0],v[1]):"")((ASK.get("corner")||"").split(",").map(Number)),CLL=CK.split(",").map(Number),
   CAME=!!CK&&(risk()?rkAt.has(CK):odd()?unAt.has(CK):rkAt.has(CK)||unAt.has(CK)||SITES.some(s=>at(s.lat,s.lon)===CK)),OPEN=CAME&&shown()==="crashes"&&ASK.get("open")==="1";
+// A link to a crash copied when a map with a margin opened on the whole area writes no area (CLN-03): a crash it names beyond the
+// city line, still in the margin, is shown with the margin's crashes rather than hidden by the city's.
+// Set here, before the key and the header are drawn, so they describe the margin (CLN-03).
+if(shown()==="crashes"&&ASK.get("crash")&&!ASK.has("area")&&$("area").value==="la"&&DATA.some(r=>r.k===ASK.get("crash")&&!r.la))$("area").value="all";
 if(CAME&&shown()==="crashes"&&!OPEN){spot=CK;if(!HASHED&&$("area").value==="la"&&crashesAt(CK).some(r=>!r.la))$("area").value="all";}
 head(DATA.filter(keep).length,level());
 // The key goes on the map before the map is framed, with the view's own contents: the framing leaves room for it (see clear).
