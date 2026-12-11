@@ -2139,9 +2139,12 @@ def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
     facts = city_report.Facts({"city": {"name": "Exampleton"}})
     inside = {"name": "A / B", "on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
     outside = {**inside, "name": "C / D", "in_city": False}
-    assert city_report._city_line(facts, inside) == "On the city line with Elmtown."
+    assert city_report._city_line(facts, inside) == (
+        "On the city line with Elmtown. A fix may need Exampleton and Elmtown to work together."
+    )
     assert city_report._city_line(facts, outside) == (
         "On the city line with Elmtown: the corner itself is just outside Exampleton."
+        " A fix may need Exampleton and Elmtown to work together."
         " Crashes on both sides of the line are counted."
     )
     assert city_report._city_line(facts, {**outside, "shared_with": []}).startswith(
@@ -2151,7 +2154,8 @@ def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
     one = city_report._city_lines(facts, {"corners": [outside]})
     assert one.startswith('<p class="line">On the city line with Elmtown: the corner itself')
     many = city_report._city_lines(facts, {"corners": [inside, {"name": "E / F"}]})
-    assert many == '<p class="line">A / B: On the city line with Elmtown.</p>'
+    assert many.startswith('<p class="line">A / B: On the city line with Elmtown. A fix')
+    assert many.count("<p") == 1
 
 
 def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
@@ -2166,3 +2170,27 @@ def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
         "in_city": True,
         "shared_with": [],
     }
+
+
+def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file() -> None:
+    # Geoff, 2026-12-11: corners on the city line are pointed out everywhere.
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    line = {"on_city_line": True, "in_city": False, "shared_with": ["Elmtown"]}
+    held: dict[str, Any] = {
+        "city": {"name": "Exampleton"},
+        "entries": [
+            {"corners": [{"name": "A / B", **line}]},
+            {"corners": [{"name": "C / D"}, {"name": "E / F", **line, "shared_with": []}]},
+            {"corners": [{"name": "G / H"}]},
+        ],
+    }
+    facts = city_report.Facts(held)
+    # CL-02: the listed places are the denominator; neighbours are not tied to each place.
+    assert city_report.on_line_count(facts) == (
+        '<p class="line">2 of the 3 places listed are on the city line; a fix there may'
+        " need work across it. Across the line: Elmtown.</p>"
+    )
+    assert city_report.on_line_count(city_report.Facts({"entries": []})) == ""
+    assert [A._on_line(x) for x in held["entries"]] == ["with Elmtown", "yes", "no"]
