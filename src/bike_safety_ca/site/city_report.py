@@ -881,13 +881,26 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
     steps = facts.held.get("next_steps", [])
     if not steps:
         return ""
+    watched = {w["id"]: str(w["place"]) for w in facts.held.get("watch", [])}
+    sections = {
+        "route_findings": "the route studies' findings",
+        "watch": "places to watch",
+        "modelled_risk": "the model's riskiest corners",
+    }
+
+    def what(ids: Sequence[str]) -> str:
+        found = [names[f] for f in ids if f in names]
+        if found:
+            return _places(found)
+        found = [watched[f] for f in ids if f in watched]
+        if found:
+            return f"place{'' if len(found) == 1 else 's'} to watch {_and(found)}"
+        found = [sections[f] for f in ids if f in sections]
+        return _and(found) if found else ""
+
     rows = "".join(
         f"<li>{e(s['text'])}"
-        + (
-            f' <span class="sub">({_places([names[f] for f in s["for"] if f in names])})</span>'
-            if any(f in names for f in s["for"])
-            else ""
-        )
+        + (f' <span class="sub">({e(what(s["for"]))})</span>' if what(s["for"]) else "")
         + "</li>"
         for s in steps
     )

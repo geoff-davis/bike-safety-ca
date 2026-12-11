@@ -134,3 +134,29 @@ def test_heavily_used_by_children_is_fifty_modelled_school_trips_a_day() -> None
     # Trips to other places do not count: 500 to downtown, 49 to school.
     quiet = F._school_facts(numbers, "watch.2", [use(20, 29)])
     assert quiet["kid_route"] and not quiet["heavy_children"] and "school_trips" not in quiet
+
+
+def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() -> None:
+    from bike_safety_ca.actions import facts as F
+
+    entry: dict[str, Any] = {"id": "corner.1", "kind": "corner", "routes": {"kid_route": True}}
+    entry |= {"_severe": False, "shared_conflict": False}
+    watch = [
+        {"id": "watch.1", "place": 1, "routes": {"heavy_children": False}},
+        {"id": "watch.2", "place": 2, "routes": {"heavy_children": True}},
+    ]
+    found = {"places": [{"kind": "crossing"}]}
+    made = {s["step"]: s["for"] for s in F.steps([entry], watch, found, [{"id": "risk.1"}])}
+    assert made["srts_funding"] == ["corner.1"]  # still any modelled school route
+    assert made["walk_audit"] == ["route_findings"] and made["risk_review"] == ["modelled_risk"]
+    assert made["watch_recheck"] == ["watch"] and made["watch_visit"] == ["watch.2"]
+    held = made_up()
+    held["next_steps"] = [
+        {"id": f"step.{k}", "step": k, "text": F.STEPS[k], "for": v} for k, v in made.items()
+    ]
+    page = c._steps(c.Facts(held), {"corner.1": "1"})
+    assert "(place to watch 2)" in page and "(the model&#x27;s riskiest corners)" in page
+    assert "(places to watch)" in page and "(the route studies&#x27; findings)" in page
+    # No route findings, places to watch or riskiest corners: none of those steps.
+    plain = {s["step"] for s in F.steps([entry])}
+    assert plain == {"srts_funding", "plan_check"}

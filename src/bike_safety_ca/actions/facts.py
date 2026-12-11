@@ -37,7 +37,7 @@ import math
 import re
 import statistics
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -114,6 +114,20 @@ STEPS = {
     "plan_check": (
         "Check the list against the city's adopted active transportation plan and capital"
         " improvement program, and ask how each corner is covered."
+    ),
+    "walk_audit": (
+        "Ask city staff to include the hard crossings the route studies found in the next"
+        " Safe Routes to School walk audit, and to say whether each is already in the"
+        " city's adopted plans."
+    ),
+    "watch_recheck": (
+        "Look at the places to watch again when new crash records arrive, and move any"
+        " that gain crashes into the main list."
+    ),
+    "watch_visit": "Ask for an early site visit at the places to watch heavily used by children.",
+    "risk_review": (
+        "Consider the crash model's riskiest corners for a safety review before crashes"
+        " happen, in the city's Local Road Safety Plan or another systemic safety review."
     ),
 }
 
@@ -1171,8 +1185,15 @@ def _order(key: str) -> tuple[int, str]:
     return (int(tail), key) if tail.isdigit() else (0, key)
 
 
-def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The next steps from the fixed menu (``STEPS``), each with the entries it is for."""
+def steps(
+    entries: Sequence[dict[str, Any]],
+    watch: Sequence[dict[str, Any]] = (),
+    findings: Mapping[str, Any] | None = None,
+    risk: Sequence[dict[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """The next steps from the fixed menu (``STEPS``), each with what it is for: listed
+    entries, places to watch, or a section (``route_findings``, ``watch``,
+    ``modelled_risk``) as a whole."""
     for_step: dict[str, list[str]] = {name: [] for name in STEPS}
     for entry in entries:
         if entry["kind"] == "corridor":
@@ -1186,6 +1207,15 @@ def steps(entries: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
         if entry["shared_conflict"]:
             for_step["pattern_review"].append(entry["id"])
     for_step["plan_check"] = ["city"]
+    if findings and any(p.get("kind") == "crossing" for p in findings.get("places", [])):
+        for_step["walk_audit"] = ["route_findings"]
+    if watch:
+        for_step["watch_recheck"] = ["watch"]
+        for_step["watch_visit"] = [
+            w["id"] for w in watch if w.get("routes", {}).get("heavy_children")
+        ]
+    if risk:
+        for_step["risk_review"] = ["modelled_risk"]
     return [
         {"id": f"step.{name}", "step": name, "text": STEPS[name], "for": ids}
         for name, ids in for_step.items()
@@ -1535,7 +1565,8 @@ def facts(
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
-    next_steps = steps(entries)
+    risk = modelled_risk(numbers, city, years, found, grouped)
+    next_steps = steps(entries, watch, findings, risk)
     for entry in entries:
         del entry["_severe"]
     credits = [ranking.CREDIT.strip("*")]
@@ -1576,7 +1607,7 @@ def facts(
             for s in studies
         ],
         "route_findings": findings,
-        "modelled_risk": modelled_risk(numbers, city, years, found, grouped),
+        "modelled_risk": risk,
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,
