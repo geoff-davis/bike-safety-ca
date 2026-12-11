@@ -1425,6 +1425,11 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
         out,
     )
     assert (out / "unusual_corners.pdf").exists()
+    # Its list is printed alone too (site review 3), with the corner's figures.
+    assert (out / "unusual_list.pdf").exists()
+    listed = (out / "unusual_list.md").read_text()
+    assert listed.startswith("# Stand-out corners: ") and "| 1 | " in listed
+    assert "| 3 | about 0.4 | Very unlikely |" in listed
     odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
     assert "--virtual-time-budget=15000" in odd
     # Without --pdf the map still has the view, and nothing is printed.
@@ -1436,6 +1441,11 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
         '"c":[{"c":1,' in (out / "crash_movement_map.html").read_text().split("const UNUSUAL=")[1]
     )
     table.to_csv(ranked, index=False)
+    # Rerun with no corner standing out: the list an earlier run left is taken away, so
+    # the site does not publish it (R3T-01).
+    (out / "unusual_list.pdf").write_bytes(b"%PDF-1.4")
+    _run(monkeypatch, report_command.main, "map", *arguments, "--ranking", ranked, "--out", out)
+    assert not (out / "unusual_list.md").exists() and not (out / "unusual_list.pdf").exists()
 
     # With no ranked corner in the city the page has no risk view, so none is printed.
     printed.clear()
