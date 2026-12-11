@@ -4057,9 +4057,22 @@ def _margin_page(rows: list[dict[str, Any]], **kw: Any) -> str:
     return _page_script(rows, city_line=[SQUARE], margin_m=300, **kw)
 
 
-def test_a_map_with_a_margin_opens_on_it_with_crashes_beyond_the_line_faded() -> None:
-    # Redesign 8.1: where the map shows the city and a margin round it, it opens on both.
-    # A mark drawn beyond the city line is at half strength with a dashed outline,
+def test_a_map_with_a_margin_opens_on_the_city() -> None:
+    # Site review 3 (H2): a map with a margin opens on the city, as every city's map does,
+    # so its count is the city page's; the margin is the area menu's second choice. The
+    # menu opens on its first option, and nothing at load moves it to the margin.
+    page = movement.page(
+        [_crash(34.05, -118.05)], {key: [] for key in "MTLSP"}, [], CONFIG, (34.05, -118.05),
+        city_line=[SQUARE], margin_m=300,
+    )  # fmt: skip
+    assert '<select id="area"><option value="la">' in page
+    assert 'if(MARGIN)$("area").value="all"' not in page
+    assert "const MARGIN=300;" in page
+
+
+def test_a_map_with_a_margin_fades_crashes_beyond_the_line() -> None:
+    # With the margin chosen (the harness opens every page on "all"): a mark drawn beyond
+    # the city line is at half strength with a dashed outline,
     # whatever city the report names (MA-01): here one named for a neighbour is drawn
     # inside the line, and one named for the city beyond it.
     rows = [_crash(34.05, -118.05, la=False), _crash(34.07, -118.05)]
@@ -4821,6 +4834,17 @@ def test_a_circle_never_joins_a_corner_renamed_in_a_later_layer() -> None:
     assert sorted(found, key=str) == sorted(
         [["Oak Road near Elm Street", 1, False, True], ["Oak Road", None, True, False]], key=str
     )
+
+
+def test_an_old_link_to_a_crash_beyond_the_line_shows_the_margin() -> None:
+    # CLN-03: links copied when margin maps opened on the whole area carry no area; a crash
+    # they name beyond the line, still in the margin, switches the menu to the margin.
+    # Seen in headless Chrome: plain load "la", ?crash=<beyond> "all", ?area=la&crash= "la".
+    page = _margin_page([_crash(34.0605, -118.05, la=False, k="c2")])
+    assert (
+        'if(shown()==="crashes"&&ASK.get("crash")&&!ASK.has("area")&&$("area").value==="la"'
+        '&&DATA.some(r=>r.k===ASK.get("crash")&&!r.la))$("area").value="all";'
+    ) in page
 
 
 def test_a_printed_corner_framing_names_its_corner_in_the_title() -> None:

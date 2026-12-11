@@ -36,8 +36,9 @@ longitude: [-123.0, -120.5]
 agency_reassignments:
   - {filed_as: "4312", agency: "4305", beat_prefix: LA, city: Los Altos, from_year: 2023}
 # The crash map draws only streets and crashes within this many metres of the
-# Los Altos limit, not all six cities; the model still uses all six.
-map_margin_m: 300
+# Los Altos limit, not all six cities; the model still uses all six. The same
+# 150 m as every other city's area (area_margin_m), so the site names it alike.
+map_margin_m: 150
 
 # Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
 # `at` is an intersection as the map names it; `centre` is [latitude, longitude].
