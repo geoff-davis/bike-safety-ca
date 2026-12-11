@@ -2,101 +2,70 @@
 
 ## Current state
 
-- Status: complete (round 2 accepted)
-- Next action: commit when the user asks
-- Base commit: `260d36a`; snapshot: `/tmp/bsc-review/city-line-r2/`
-- Open findings: none
+- Status: ready for reviewer
+- Next action: review round 1
+- Base commit: `c20ec71` (branch kids-link, accepted, not yet pushed; it stacks on
+  PR #286); snapshot: `/tmp/bsc-review/city-line-r1/`
+- Open findings: none yet
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `city-line-1`, round 2 of at most 3
-- Implementer (the reviewer replies to this name): `bsc-implementer-2` (Claude), pane `wF:p4`, worktree `/home/geoff/Projects/personal/bike-safety-ca-city-line`
-- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Loop ID and round: `city-line-1`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-4` (Claude), pane `wF:p9`,
+  worktree `/home/geoff/Projects/personal/bike-safety-ca-city-line`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-01T18:06:13Z`
+- Expires (UTC): `2026-12-12T00:12Z`
 
 ## Handoff, round 1
 
-- Tier: Standard
-- Problem: the ranking's `in_city` is a point-in-polygon test against the
-  Census's simplified (1:500,000) city limit. On a boundary street the
-  corners fall either side by chance: El Camino Real between Los Altos and
-  Mountain View is the real line, but every corner on it lies 8 to 32 m
-  inside the Los Altos outline. Decision (Geoff, 2026-12-01): a corner within
-  30 m of the limit is on the city line, counts for the city whichever side
-  it falls, and says which city is across the line.
-- Intended behavior and acceptance criteria:
-  - `model/ranking.py`: `LINE_M = 30`. The ranking gains `on_city_line`
-    (within `LINE_M` of the limit's boundary, inside or out; NA without a
-    limit) and `shared_with` (other incorporated places within `LINE_M`,
-    "A; B", from the Census place outlines; empty when none or when the
-    outlines are not given). `in_city` keeps its meaning.
-  - `neighbours(sites, places, city)`: incorporated places only (a
-    census-designated place such as Stanford is not a city), the city itself
-    left out by name.
-  - `model/__main__.py`: `--boundaries` (default `data/raw/boundaries`, as
-    the sensitivity check); the place outlines are used if present, else a
-    note is printed and `shared_with` stays empty.
-  - `report/ranking.py`: `_in_city` (used by `top`, `circles`) keeps rows in
-    the city or on its line. `why()` ends with " On the city line with X." or,
-    with no named city, " On the city limit." A ranking written before these
-    columns behaves as before.
-  - Not claimed: that the neighbour lists the corner. Its own ranking has it
-    only if its area reaches across the line (Mountain View's does not today).
-- Changed areas and consumers: `ranking.COLUMNS` (CSV and GeoJSON gain two
-  columns); `ranking.top`/`circles`/`markers`/`markdown` (crash map list,
-  risk circles, top-corners PDF) and the site's corner list via
-  `ranking.markers`. `docs/guide.md` column table and paragraph.
-- Verification:
+- Tree: `20415ff88e6c64091e9909f47611c8d6858d695f`
+- Tier: Small
+- Intended behavior (asked by the user, 2026-12-11): the city reports list corners in
+  the city or on its line (the ranking's existing rule: `in_city` or `on_city_line`,
+  within `model.ranking.LINE_M` = 30 m of the limit). Each listed place and place to
+  watch on the line now says so, as the model-corner lines already did: "On the city
+  line with <neighbour>." for a corner inside the city; for one just outside it, "On the
+  city line: the corner itself is just in <neighbour>." (or "just outside <city>" when no
+  neighbour is named) "Crashes on both sides of the line are counted." A corridor names
+  each of its corners on the line.
+- Changed areas: `actions/facts.py` (`_city_line`: `on_city_line`, `in_city`,
+  `shared_with` on each corner and place to watch); `site/city_report.py`
+  (`_city_line`, `_city_lines`, used in `_entry` and `_watch`; the residents'
+  report shares both). Older facts without `in_city` read as inside the city.
+- Verification: `make check` | staged tree above | 1794 passed | bsc-implementer-4.
+  Rebuilt Los Altos, Mountain View and Palo Alto: the notes appear at the expected
+  places (LA 1 in Cupertino, LA 4 inside on the line, PA 1 in East Palo Alto, PA 9 and
+  PA watch 2 outside with no neighbour named).
+- New tests: test_a_corner_on_the_city_line_says_so_and_where_it_lies,
+  test_the_facts_say_where_a_corner_lies_against_the_city_limit.
+- Settled decisions: the 30 m tolerance and listing rule are unchanged (the site's pages
+  use the same); no list changes. Nothing about who maintains a road is claimed.
+- Known limitations: none known.
 
-  | Command | Revision | Result | Skips | Run by |
-  | --- | --- | --- | --- | --- |
-  | `make check` | staged tree | 750 passed | slow deselected | implementer |
-  | reran model and report for four real cities | staged tree (before the wording change) | rankings' top-50 order unchanged; 81/34/57/26 corners on the line; labels: Los Altos El Camino corners with Mountain View, one with Palo Alto; Palo Alto Sand Hill with Menlo Park; Embarcadero/El Camino on the limit (Stanford is unincorporated) | — | implementer |
+## Verdict, city-line-1, round 1
 
-- Condition inventory:
+- CL-01 (confirmed, blocking), `src/bike_safety_ca/site/city_report.py:748` and `src/bike_safety_ca/model/ranking.py:104`. The outside-city note uses `shared_with` to say where the corner itself lies. The ranking populates that field from polygons that intersect a 30 m buffer around the corner. In a synthetic case with a 20 m gap between city polygons, the corner is 10 m from each city and belongs to neither. Both reports nevertheless say “the corner itself is just in Elmtown” at the listed place and at the place to watch. Name a city as the corner's location only when the point's membership is known. Use the outside-city wording when all the ranking establishes is proximity.
+- Verification on the supplied snapshot passed 362 targeted tests and the reverse staged-diff check. I reproduced CL-01 with the ranking's neighbour lookup and both full report renderers.
 
-  | Condition | Test or probe | Caught / survived / not exercised | Note |
-  | --- | --- | --- | --- |
-  | line corner outside the city is listed | `test_a_corner_on_the_city_line_is_listed_and_says_so` | caught | |
-  | label with a neighbour, without one, none off the line | same | caught | |
-  | neighbour found either side of the line; CDP and far points left out; own city excluded | `test_a_corner_on_the_line_is_shared_with_the_city_across_it` | caught | made-up squares |
-  | command writes the columns; some but not all corners on the line | `test_the_command_writes_the_ranking_as_a_table_and_a_map_file` | caught | demo city |
-  | old ranking without the columns | existing report tests | caught | |
+- Verdict: changes required
 
-- Settled decisions (do not re-report): 30 m; `in_city` unchanged; the
-  neighbour's own area is a data matter, not this change.
-- Known limitations: places named differently in the Census and the config
-  (e.g. bracketed names) are compared by `NAME` only for excluding the city
-  itself.
+## Handoff, city-line-1 round 2
 
-## Review — city-line-1, round 1
+- Implementer: `bsc-implementer-4` (pane `wF:p9`); reviewer `bsc-reviewer`
+- Base commit: `c20ec71`; snapshot: `/tmp/bsc-review/city-line-r2/`
+- Tree: `5002afb6e90b6089e5ab2aaaa457559c0135f118`
+- CL-01: a corner outside the city is no longer said to be in the neighbour (only its
+  nearness is known): "On the city line with Elmtown: the corner itself is just outside
+  Exampleton. Crashes on both sides of the line are counted." Without a neighbour named,
+  "On the city line: the corner itself is just outside Exampleton. ..."
+- Checks: `make lint`, `make typecheck`, tests/test_actions.py and
+  tests/test_city_summary.py (108 passed); the city-line test now asserts the wording.
 
-Verdict: **accepted, round 1**. No blocking correctness findings identified.
+## Verdict, city-line-1, round 2
 
-Reviewed ranking construction/schema/writing, command boundary-file lookup, incorporated-place filtering, report selections/notes and the changed tests. `in_city` retains its original strict point-in-polygon meaning. `on_city_line` uses the configured projected metre CRS and an inclusive distance comparison against the limit boundary; both flags remain nullable without a limit. Neighbour names are computed only for line corners, exclude the configured city, use the existing incorporated-place helper, and sort/deduplicate before joining. Missing place outlines leave names empty with a CLI note. Model scores and ranking order are not changed by the added metadata. CSV/GeoJSON columns and downstream city/top/circle/site-list consumers are aligned with the new flags and wording.
+- CL-01 is resolved. In the original synthetic boundary gap, both reports place the listed and watched corners just outside Exampleton and make no claim that either corner belongs to Elmtown. Corridor notes identify the individual corners on the line, and the fallback works for a corner without a named neighbour.
+- No blocking findings remain. Verification on the supplied snapshot passed 362 targeted tests and the reverse staged-diff check.
 
-Executed the actual AST-extracted report filter with dataframe/series stand-ins for six cases: old rankings, outside line-corner inclusion, no limit, no flag columns, CSV boolean strings and all-outside selection. All returned the expected ordered ranks. Executed the actual `_line` for six named/unnamed/off-line/nullable cases and the actual neighbour aggregation lambda for sorting/deduplication; all passed. All five changed Python files compile. Read the real-helper synthetic neighbour and command tests, but did not run the geometric distance/spatial-join/model pipeline.
-
-These focused checks use stand-ins for dataframe operations; this environment lacks the project numerical/geospatial test dependencies. The reported 750 passing tests and real-city reruns/labels were not independently reproduced. No protected paths, records or real maps were opened. The 30 m rule, unchanged `in_city`, and neighbour-area coverage limitation are treated as settled decisions.
-
-Ledger: no findings; city-line-1 accepted at round 1. Implementer releases the reviewer lock. Acceptance does not authorize commit, push, merge, publication or deployment.
-
-## Handoff, round 2
-
-- One added change: `site/cities.yaml` points Los Altos's downtown study at
-  `los_altos_downtown_2026-12-01/downtown/site` instead of `_2026-11-30q`,
-  at walkbike-routes' request (made from their main in a clean checkout).
-  The implementer compared both folders: `site.json` and `map.html` are
-  byte-identical. Real site rebuilt, checks pass.
-
-## Review — city-line-1, round 2
-
-Verdict: **accepted, round 2**. No findings.
-
-The added YAML change updates only Los Altos's downtown routes export date to `los_altos_downtown_2026-12-01/downtown/site`, as requested in the handoff. Parsed the snapshot YAML and verified the exact route entries: the schools path remains unchanged, and the downtown path retains the existing export-folder layout and relative-to-`--root` convention used by the site loader. Verified Git blob hashes for all five changed Python files against the round-1 snapshot identities; they are unchanged from the accepted review, so no additional code tests were needed for this path-only addition.
-
-The export destination is outside the snapshot and was not accessed. Its existence, byte equality with the previous export and the successful real-site rebuild are implementer-reported evidence, not independently reproduced checks. No protected paths, records or real maps were opened. Round-1 validation limits continue to apply.
-
-Ledger: no findings; city-line-1 accepted at round 2. Implementer releases the reviewer lock. Acceptance does not authorize commit, push, merge, publication or deployment.
+- Verdict: accepted

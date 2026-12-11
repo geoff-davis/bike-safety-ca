@@ -734,6 +734,38 @@ def _after_heading(section: str, sentences: Sequence[Mapping[str, Any]], plans: 
     return section.replace("</h2>", f'</h2><p class="written">{_written(sentences, plans)}</p>', 1)
 
 
+def _city_line(facts: Facts, corner: Mapping[str, Any]) -> str:
+    """Words for a corner on the city line (Geoff, 2026-12-11): the city across it, and
+    whether the corner itself is just outside the city. Its crashes are counted
+    on both sides of the line. "" for a corner not on the line."""
+    if not corner.get("on_city_line"):
+        return ""
+    names = [str(x) for x in corner.get("shared_with") or []]
+    across = _and(names) if names else ""
+    if corner.get("in_city", True):
+        return f"On the city line{' with ' + e(across) if across else ''}."
+    # CL-01: the neighbour is only near (``shared_with``), so the corner is said to be
+    # outside the city, not inside the neighbour.
+    city = e(str(facts.held["city"]["name"]))
+    return (
+        f"On the city line{' with ' + e(across) if across else ''}: the corner itself is"
+        f" just outside {city}. Crashes on both sides of the line are counted."
+    )
+
+
+def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """The city-line words for a place: its corner's, or each of a corridor's corners on the
+    line, by name."""
+    corners = entry.get("corners") or [entry]
+    said = [(c, _city_line(facts, c)) for c in corners]
+    said = [(c, x) for c, x in said if x]
+    if not said:
+        return ""
+    if len(corners) == 1:
+        return f'<p class="line">{said[0][1]}</p>'
+    return "".join(f'<p class="line">{e(c["name"])}: {x}</p>' for c, x in said)
+
+
 def _entry(
     facts: Facts,
     entry: Mapping[str, Any],
@@ -762,7 +794,8 @@ def _entry(
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{written}{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
+        f"{corners}{_city_lines(facts, entry)}{written}"
+        f"{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
@@ -920,6 +953,8 @@ def _watch(facts: Facts) -> str:
                 f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
                 f" each day on modelled routes to {e(kinds)} (modelled, not counted)"
             )
+        if _city_line(facts, w):
+            line += f". {_city_line(facts, w).removesuffix('.')}"
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
             line += f". Mapped there: {_and(said)}"

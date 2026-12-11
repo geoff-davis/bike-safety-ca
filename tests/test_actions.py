@@ -2129,3 +2129,40 @@ def test_a_spot_and_a_stretch_from_it_are_both_said() -> None:
     items = [{**spot, "kind": "spot", "page": 5}, {**spot, "kind": "segment", "page": 9}]
     assert [m["page"] for m in city_report._distinct(items)] == [5, 9]
     assert len(city_report._distinct([items[0], {**items[0], "page": 7}])) == 1
+
+
+def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
+    # Geoff, 2026-12-11: a listed corner just outside the city says it is in the
+    # neighbour; one inside, on the line, names the city across.
+    from bike_safety_ca.site import city_report
+
+    facts = city_report.Facts({"city": {"name": "Exampleton"}})
+    inside = {"name": "A / B", "on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
+    outside = {**inside, "name": "C / D", "in_city": False}
+    assert city_report._city_line(facts, inside) == "On the city line with Elmtown."
+    assert city_report._city_line(facts, outside) == (
+        "On the city line with Elmtown: the corner itself is just outside Exampleton."
+        " Crashes on both sides of the line are counted."
+    )
+    assert city_report._city_line(facts, {**outside, "shared_with": []}).startswith(
+        "On the city line: the corner itself is just outside Exampleton."
+    )
+    assert city_report._city_line(facts, {**inside, "on_city_line": False}) == ""
+    one = city_report._city_lines(facts, {"corners": [outside]})
+    assert one.startswith('<p class="line">On the city line with Elmtown: the corner itself')
+    many = city_report._city_lines(facts, {"corners": [inside, {"name": "E / F"}]})
+    assert many == '<p class="line">A / B: On the city line with Elmtown.</p>'
+
+
+def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
+    row = pd.Series({"on_city_line": True, "in_city": False, "shared_with": "Elmtown; Oakton"})
+    assert F._city_line(row) == {
+        "on_city_line": True,
+        "in_city": False,
+        "shared_with": ["Elmtown", "Oakton"],
+    }
+    assert F._city_line(pd.Series({"in_city": "True", "shared_with": float("nan")})) == {
+        "on_city_line": False,
+        "in_city": True,
+        "shared_with": [],
+    }
