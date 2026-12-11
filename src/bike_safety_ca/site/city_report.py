@@ -757,6 +757,21 @@ def _city_line(facts: Facts, corner: Mapping[str, Any]) -> str:
     )
 
 
+def _across(facts: Facts, hit: Mapping[str, Any]) -> str | None:
+    """For a route finding's listed corner (entry id and corner name): the cities across
+    the city line, "" when on the line with none named, None when not on the line."""
+    for place in [*facts.held["entries"], *facts.held.get("watch", [])]:
+        if place["id"] != hit["id"]:
+            continue
+        for corner in place.get("corners") or [place]:
+            if corner.get("name", place.get("name")) == hit["corner"] and corner.get(
+                "on_city_line"
+            ):
+                names = [str(x) for x in corner.get("shared_with") or []]
+                return _and(names) if names else ""
+    return None
+
+
 def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
     """The city-line words for a place: its corner's, or each of a corridor's corners on the
     line, by name."""
@@ -1123,6 +1138,10 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
             # A corridor's corner is named, so the reader can tell which of them it is.
             if said and hit["id"] in corridors:
                 said += f" ({e(hit['corner'])})"
+            # Geoff, 2026-12-11: a corner on the city line is pointed out everywhere.
+            across = _across(facts, hit)
+            if said and across is not None:
+                said += f" (on the city line{' with ' + e(across) if across else ''})"
             if said and said not in near:
                 near.append(said)
         groups.setdefault(str(item.get("study") or ""), []).append(
@@ -1193,12 +1212,14 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
     }
 
     def what(ids: Sequence[str]) -> str:
-        found = [names[f] for f in ids if f in names]
-        if found:
-            return _places(found)
-        found = [watched[f] for f in ids if f in watched]
-        if found:
-            return f"place{'' if len(found) == 1 else 's'} to watch {_and(found)}"
+        # A step can be for listed places and places to watch both (the city line's).
+        listed = [names[f] for f in ids if f in names]
+        held = [watched[f] for f in ids if f in watched]
+        said = [_places(listed)] if listed else []
+        if held:
+            said.append(f"place{'' if len(held) == 1 else 's'} to watch {_and(held)}")
+        if said:
+            return ", and ".join(said) if len(listed) > 1 else " and ".join(said)
         found = [sections[f] for f in ids if f in sections]
         return _and(found) if found else ""
 
