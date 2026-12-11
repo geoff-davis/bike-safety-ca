@@ -757,7 +757,74 @@ def _entry(
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
         f"{corners}{written}{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
-        f"{_existing(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
+        f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
+    )
+
+
+TYPE_WORDS = {"bike": "cycling", "walk": "walking", "both": "walking and cycling"}
+
+
+def _plan_ref(plan: Mapping[str, Any], page: object) -> str:
+    """The plan's name and page, linked to that page: no plan claim goes without both."""
+    url = str(plan.get("url") or "")
+    # PL-04: "#page=N" only where plan_sources.yaml says the url opens the PDF itself;
+    # a plan's landing page is linked as it is.
+    if plan.get("page_links"):
+        url += f"#page={page}"
+    return _linked(e(url), f"{e(str(plan['plan']))}, p.{e(str(page))}")
+
+
+def _plan_item(item: Mapping[str, Any]) -> str:
+    """Where a plan item is, in the plan's words: "Oak, Truman to Ravenswood"."""
+    return str(item["street"]) + (
+        f", {item['cross_a']} to {item['cross_b']}"
+        if item["cross_b"]
+        else (f" at {item['cross_a']}" if item["cross_a"] else "")
+    )
+
+
+def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """What the city's own plan names at this place (``plan_items.report_lines``): each
+    item with its page, or plainly that the plan does not name the place."""
+    lines = facts.held.get("plan_lines")
+    if not lines:
+        return ""
+    plan = lines["plan"]
+    items = lines["entries"].get(entry["id"], [])
+    if not items:
+        near = (lines.get("nearest") or {}).get(entry["id"])
+        if not near:
+            return f'<p class="plan">Not named in {e(str(plan["plan"]))}.</p>'
+        # Rounded to 10 m: the places are points on a map, not surveyed.
+        metres = max(10, round(near["metres"] / 10) * 10)
+        return (
+            f'<p class="plan">Not named in {e(str(plan["plan"]))}. Nearest plan item:'
+            f" {e(_plan_item(near))}, about {metres} m away ({_plan_ref(plan, near['page'])}).</p>"
+        )
+    said = []
+    for item in items:
+        what = _plan_item(item)
+        extra = [TYPE_WORDS.get(item["type"], "")] + (
+            [f"priority {item['priority']}"] if item["priority"] else []
+        )
+        extra = [x for x in extra if x]
+        said.append(
+            f"{e(what)}{f' ({e(", ".join(extra))})' if extra else ''}: "
+            f"{_plan_ref(plan, item['page'])}"
+        )
+    return f'<p class="plan">In the city\'s plan: {"; ".join(said)}.</p>'
+
+
+def plan_summary(facts: Facts) -> str:
+    """How many of the report's places the city's plan names."""
+    lines = facts.held.get("plan_lines")
+    if not lines:
+        return ""
+    ids = [x["id"] for x in facts.held["entries"]]
+    named = sum(1 for i in ids if lines["entries"].get(i))
+    return (
+        f'<p class="plan">{named} of {len(ids)} places listed here'
+        f" are named in {e(str(lines['plan']['plan']))}.</p>"
     )
 
 
@@ -1250,7 +1317,7 @@ def body(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{summary}"
+        f"{_headline(facts)}</div>{summary}{plan_summary(facts)}"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"

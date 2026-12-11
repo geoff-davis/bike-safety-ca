@@ -224,6 +224,9 @@ class Site:
     # for its plan sources (``actions/narrative.py``).
     narratives: Path | None = None
     repo: Path | None = None
+    # The saved plan items (``data/plans/<city>_plan_items.json``), under --root like the
+    # other data, where ``plan_items extract --root`` writes them.
+    plans: Path | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -296,6 +299,7 @@ def load(path: Path, root: Path) -> Site:
         ),
         narratives=root / NARRATIVES if (root / NARRATIVES).is_dir() else None,
         repo=path.parent.parent,
+        plans=root / "data" / "plans",
     )
 
 
@@ -3273,6 +3277,7 @@ def city_report_page(
         changes=action_facts.street_changes(site.changes, city.id),
         local=action_facts.local_facilities(site.local, city.id),
     )
+    held["plan_lines"] = plan_lines(site, city, held)
     pictures = {}
     (out / city.id / "report").mkdir(parents=True, exist_ok=True)
     for entry in held["entries"]:
@@ -3343,6 +3348,65 @@ def city_report_page(
         ),
         advocate_report.COUNTS: advocate_report.counts_csv(held, CRASH_CREDIT),
     }
+
+
+def plan_lines(site: Site, city: City, held: dict[str, Any]) -> dict[str, Any] | None:
+    """What the city's own plan names at each listed place, from the plan's saved items
+    (``plan_items``) and the confirmations in ``config/plans/plan_confirm.yaml``; None
+    without saved items or a ranking."""
+    import json
+
+    import pandas as pd
+    import yaml
+
+    from bike_safety_ca import plan_items
+
+    # PL-03: the items are data, under --root; the confirmations are config, beside
+    # cities.yaml.
+    if not site.plans:
+        return None
+    items = site.plans / f"{city.id.replace('-', '_')}_plan_items.json"
+    ranking = city.folder / "ranking" / "intersection_ranking.csv"
+    if not items.exists() or not ranking.exists():
+        return None
+    plan = json.loads(items.read_text())
+    if plan.get("city") != city.id:
+        raise SystemExit(f"{items} holds items for {plan.get('city')!r}, not {city.id!r}")
+    sure = site.repo / "config" / "plans" / "plan_confirm.yaml" if site.repo else None
+    confirm = (
+        (yaml.safe_load(sure.read_text()) or {}).get(city.id, []) if sure and sure.exists() else []
+    )
+    found = plan_items.match(held, pd.read_csv(ranking), plan)
+    lines = plan_items.report_lines(found, confirm)
+    lines["plan"]["page_links"] = False
+    # The plan's url as plan_sources.yaml gives it now (the saved items keep the one of
+    # their extraction), and whether it opens the PDF itself, so page links name a page;
+    # a source naming another edition of the plan leaves the saved url, without pages.
+    listed = site.repo / plan_items.SOURCES if site.repo else None
+    saved = lines["plan"]
+    for source in (yaml.safe_load(listed.read_text()) or []) if listed and listed.exists() else []:
+        # PL-04: only for the edition the items were read from, whose pages they give: the
+        # same title is not enough (a revision can keep it), so the source must name the
+        # PDF they were read from, still holding the bytes they were read from.
+        if (
+            source.get("city") == city.id
+            and source.get("name") == saved.get("plan")
+            and _same_pdf(site.plans.parent.parent, source.get("pdf"), saved)
+        ):
+            saved["url"] = source.get("url") or saved.get("url")
+            saved["page_links"] = bool(source.get("page_links"))
+    return lines
+
+
+def _same_pdf(root: Path, pdf: object, saved: dict[str, Any]) -> bool:
+    """Whether ``pdf`` (a plan source's path, under ``root``) is the file the saved items
+    were extracted from: the same path, and still the bytes whose SHA-256 they record."""
+    from bike_safety_ca import plan_items
+
+    if not pdf or str(pdf) != saved.get("pdf") or not saved.get("pdf_sha256"):
+        return False
+    path = root / str(pdf)
+    return path.is_file() and plan_items.sha256(path) == saved["pdf_sha256"]
 
 
 def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:

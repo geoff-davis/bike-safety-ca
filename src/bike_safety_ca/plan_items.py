@@ -34,13 +34,14 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import yaml
 
+from bike_safety_ca.actions.facts import metres
 from bike_safety_ca.actions.plan_check import (
     IN_M,
     NEAR_M,
@@ -512,6 +513,7 @@ def match(facts: dict[str, Any], table: pd.DataFrame, plan: dict[str, Any]) -> d
                 "id": f["id"],
                 "section": f["section"],
                 "name": f["name"],
+                "point": list(f["point"]),
                 "tag": "in plan"
                 if "in plan" in tags
                 else "near plan"
@@ -574,6 +576,86 @@ def summary(found: dict[str, Any]) -> str:
             lines.append("- nothing in the plan's items here")
         lines.append("")
     return "\n".join(lines)
+
+
+# How far a confirmed place may be from where a person checked it: the same junction
+# moves a few metres between OpenStreetMap snapshots, and the next junction is farther.
+SAME_PLACE_M = 25.0
+# What identifies a plan item across extractions: its page and the plan's own words for
+# where it is (an item's id can change when the plan is read again).
+ITEM_KEYS = ("page", "street", "cross_a", "cross_b", "type", "kind", "priority")
+
+
+def _identity(item: Mapping[str, Any]) -> tuple:
+    """An item as a whole: two items can share a printed id and page (PL-02)."""
+    return tuple(str(item.get(k) or "") for k in ("id", *ITEM_KEYS, "quote"))
+
+
+def _fits(f: Mapping[str, Any], item: Mapping[str, Any], c: Mapping[str, Any]) -> bool:
+    """Whether a confirmation fits this item at this place: the place by its name and
+    where it is (two junctions can share a name), the item by its page, ends, type, kind
+    and priority (its id can change when the plan is read again)."""
+    at: list = list(c.get("at") or [])
+    return bool(
+        c.get("place") == f.get("name")
+        and len(at) == 2
+        and f.get("point")
+        and metres(tuple(f["point"]), (float(at[0]), float(at[1]))) <= SAME_PLACE_M
+        and all(
+            str(item.get(k) or "") == str((c.get("item") or {}).get(k) or "") for k in ITEM_KEYS
+        )
+    )
+
+
+def _confirmed(found: Mapping[str, Any], confirm: Sequence[Mapping]) -> set[tuple[int, tuple]]:
+    """PL-02: the (finding, item) pairs people confirmed. A confirmation that fits more
+    than one place or more than one item is ambiguous and confirms nothing, so it is
+    never applied to a place or a project the person did not check."""
+    sure = set()
+    for c in confirm:
+        fits = {
+            (i, _identity(m))
+            for i, f in enumerate(found["findings"])
+            for m in [*f["items"], *f["needs_a_human_look"]]
+            if _fits(f, m, c)
+        }
+        if len(fits) == 1:
+            sure |= fits
+    return sure
+
+
+def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """What a report says of each place from a match: items within 50 m by themselves,
+    and a nearer look ("near plan", "needs a human look") only once a person lists it
+    under its city in ``config/plans/plan_confirm.yaml``."""
+    entries: dict[str, list[dict]] = {}
+    seen: dict[str, set] = {}
+    # PL-01: a corridor has one finding for each of its corners, all under its id, so
+    # the items of every corner are gathered under the one entry.
+    sure = _confirmed(found, confirm)
+    for i, f in enumerate(found["findings"]):
+        shown = entries.setdefault(f["id"], [])
+        had = seen.setdefault(f["id"], set())
+        for m in [*f["items"], *f["needs_a_human_look"]]:
+            key = _identity(m)
+            if key in had or not (m.get("tag") == "in plan" or (i, key) in sure):
+                continue
+            had.add(key)
+            shown.append(m)
+    # A place the plan does not name is given the nearest item within the near distance,
+    # with how far off it is, so a reader can look at it.
+    nearest: dict[str, dict] = {}
+    for f in found["findings"]:
+        if entries[f["id"]]:
+            continue
+        for m in f["items"]:
+            if "metres" in m and m["metres"] < nearest.get(f["id"], {}).get("metres", NEAR_M + 1):
+                nearest[f["id"]] = m
+    return {
+        "plan": found["plan"],
+        "entries": entries,
+        "nearest": {k: v for k, v in nearest.items() if not entries[k]},
+    }
 
 
 def run_match(facts_path: Path, ranking_csv: Path, items: Path) -> Path:

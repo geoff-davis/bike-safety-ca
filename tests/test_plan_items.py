@@ -10,6 +10,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import yaml
 
 from bike_safety_ca import plan_items as PI
 
@@ -237,6 +238,11 @@ def _facts() -> dict[str, Any]:
     }
 
 
+def _sure(place: str, at: tuple[float, float], item: dict[str, Any]) -> dict[str, Any]:
+    """A person's confirmation of an item at a place, as plan_confirm.yaml holds it."""
+    return {"place": place, "at": list(at), "item": {k: item[k] for k in PI.ITEM_KEYS}}
+
+
 def _items(*items: dict[str, Any]) -> dict[str, Any]:
     return {
         "city": "made-up-town",
@@ -337,3 +343,173 @@ def test_match_refuses_another_citys_items(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="'elsewhere'"):
         PI.run_match(tmp_path / "facts.json", tmp_path / "ranking.csv", tmp_path / "items.json")
     assert not (tmp_path / "plan_match.md").exists()
+
+
+def test_a_report_shows_items_in_plan_and_only_confirmed_nearer_looks() -> None:
+    found = PI.match(_facts(), RANKING, _items(GOOD, SIDEWALK))
+    lines = PI.report_lines(found, [])
+    assert lines["plan"]["plan"] == "Made-up Town Active Plan"
+    assert [m["id"] for m in lines["entries"]["corner.1"]] == ["B1"]
+    # W4 needs a human look at corner.2: not said until a person confirms it.
+    assert lines["entries"]["corner.2"] == []
+    sure = PI.report_lines(found, [_sure("Birch Lane / Pine Street", (37.41, -122.105), SIDEWALK)])
+    assert [m["id"] for m in sure["entries"]["corner.2"]] == ["W4"]
+    # A confirmation names one place: corner.1 is unchanged.
+    assert [m["id"] for m in sure["entries"]["corner.1"]] == ["B1"]
+    # PL-02: a junction of the same name elsewhere is not the place checked, and an item
+    # with other ends (read in another order, given the same id) is not the item checked.
+    far = _sure("Birch Lane / Pine Street", (37.42, -122.105), SIDEWALK)
+    assert PI.report_lines(found, [far])["entries"]["corner.2"] == []
+    other = _sure("Birch Lane / Pine Street", (37.41, -122.105), dict(SIDEWALK, cross_b="Elm"))
+    assert PI.report_lines(found, [other])["entries"]["corner.2"] == []
+
+
+def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
+    tmp_path: Path,
+) -> None:
+    from bike_safety_ca.site import build
+
+    data, repo = tmp_path / "data_root", tmp_path / "repo"
+    (data / "data" / "plans").mkdir(parents=True)
+    (data / "data" / "plans" / "made_up_town_plan_items.json").write_text(
+        json.dumps(_items(GOOD, SIDEWALK))
+    )
+    folder = data / "out" / "town"
+    (folder / "ranking").mkdir(parents=True)
+    RANKING.to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    (repo / "config" / "plans").mkdir(parents=True)
+    (repo / "config" / "plans" / "plan_confirm.yaml").write_text(
+        yaml.safe_dump(
+            {"made-up-town": [_sure("Birch Lane / Pine Street", (37.41, -122.105), SIDEWALK)]}
+        )
+    )
+    sources = repo / "config" / "plans" / "plan_sources.yaml"
+    sources.write_text(
+        "- {city: made-up-town, name: Made-up Town Active Plan, pdf: data/plans/plan.pdf,"
+        " url: 'https://example.org/plan.pdf', page_links: true}\n"
+    )
+    pdf = data / "data" / "plans" / "plan.pdf"
+    pdf.write_bytes(b"%PDF made-up edition 1")
+    edition = {"pdf": "data/plans/plan.pdf", "pdf_sha256": PI.sha256(pdf)}
+    saved = data / "data" / "plans" / "made_up_town_plan_items.json"
+    saved.write_text(json.dumps(dict(_items(GOOD, SIDEWALK), **edition)))
+    made = build.Site("T", "", (), {}, (), repo=repo, plans=data / "data" / "plans")
+    city = SimpleNamespace(id="made-up-town", folder=folder)
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None
+    assert [m["id"] for m in lines["entries"]["corner.1"]] == ["B1"]
+    assert [m["id"] for m in lines["entries"]["corner.2"]] == ["W4"]
+    assert lines["plan"]["page_links"] is True
+    # PL-04: the url is plan_sources.yaml's as it is now, not the one saved with the
+    # items when they were extracted, so the page flag and the link agree.
+    saved.write_text(
+        json.dumps(dict(_items(GOOD, SIDEWALK), url="https://example.org/landing", **edition))
+    )
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["url"] == "https://example.org/plan.pdf"
+    assert lines["plan"]["page_links"] is True
+    # A revision under the same title, at another path or replacing the same file, is
+    # not the edition the items' pages come from: the saved url, with no page links.
+    revised = sources.read_text()
+    sources.write_text(revised.replace("data/plans/plan.pdf", "data/plans/revised.pdf"))
+    (data / "data" / "plans" / "revised.pdf").write_bytes(b"%PDF made-up edition 2")
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["page_links"] is False
+    assert lines["plan"]["url"] == "https://example.org/landing"
+    sources.write_text(revised)
+    pdf.write_bytes(b"%PDF made-up edition 2")
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["page_links"] is False
+    # Saved items without a recorded PDF give no page links either.
+    saved.write_text(json.dumps(_items(GOOD, SIDEWALK)))
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["page_links"] is False
+    # A source naming another edition leaves the saved url, with no page links.
+    saved.write_text(
+        json.dumps(dict(_items(GOOD), plan="Made-up Town Active Plan 2022", url="https://x/2022"))
+    )
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None
+    assert lines["plan"]["url"] == "https://x/2022" and lines["plan"]["page_links"] is False
+    # Without saved items for the city the report says nothing of a plan.
+    other = SimpleNamespace(id="other-town", folder=folder)
+    assert build.plan_lines(made, other, _facts()) is None  # type: ignore[arg-type]
+
+
+def test_a_corridors_items_are_gathered_from_all_its_corners() -> None:
+    found = {
+        "plan": {"plan": "P"},
+        "findings": [
+            {
+                "id": "corridor.1",
+                "name": "A / B",
+                "items": [dict(GOOD, tag="in plan")],
+                "needs_a_human_look": [],
+            },
+            {"id": "corridor.1", "name": "A / C", "items": [], "needs_a_human_look": []},
+        ],
+    }
+    lines = PI.report_lines(found, [])
+    assert [m["id"] for m in lines["entries"]["corridor.1"]] == ["B1"]
+
+
+def test_a_place_the_plan_does_not_name_is_given_its_nearest_item() -> None:
+    near = dict(GOOD, tag="near plan", metres=113)
+    farther = dict(GOOD, id="B2", cross_b="Pine Street", tag="near plan", metres=140)
+    found = {
+        "plan": {"plan": "P"},
+        "findings": [
+            {
+                "id": "corner.1",
+                "name": "A / B",
+                "point": [37.4, -122.1],
+                "items": [farther, near],
+                "needs_a_human_look": [],
+            },
+        ],
+    }
+    lines = PI.report_lines(found, [])
+    assert lines["entries"]["corner.1"] == []
+    assert lines["nearest"]["corner.1"]["id"] == "B1"
+    # Once confirmed, the item is said and no nearest is given.
+    sure = PI.report_lines(found, [_sure("A / B", (37.4, -122.1), GOOD)])
+    assert "corner.1" not in sure["nearest"]
+
+
+def test_an_ambiguous_confirmation_confirms_nothing() -> None:
+    walk = dict(GOOD, id="B1", type="walk", tag="near plan", metres=80)
+    twin = dict(walk, id="B2", quote="another project, same words for where it is")
+    bike = dict(walk, id="B3", type="bike", priority="High")
+
+    def finding(name: str, point: list[float], *items: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": "corner.1",
+            "name": name,
+            "point": point,
+            "items": list(items),
+            "needs_a_human_look": [],
+        }
+
+    sure = _sure("A / B", (37.4, -122.1), walk)
+    # A different project on the same page and stretch (another type) is not confirmed.
+    found = {"plan": {"plan": "P"}, "findings": [finding("A / B", [37.4, -122.1], walk, bike)]}
+    assert [m["id"] for m in PI.report_lines(found, [sure])["entries"]["corner.1"]] == ["B1"]
+    # Two items the confirmation cannot tell apart: neither is said.
+    found = {"plan": {"plan": "P"}, "findings": [finding("A / B", [37.4, -122.1], walk, twin)]}
+    assert PI.report_lines(found, [sure])["entries"]["corner.1"] == []
+    # PL-02: two items with the same printed id and page are told apart as wholes: the
+    # confirmed walking item is said, not the cycling one listed first.
+    same_id = dict(bike, id="B1")
+    found = {"plan": {"plan": "P"}, "findings": [finding("A / B", [37.4, -122.1], same_id, walk)]}
+    said = PI.report_lines(found, [sure])["entries"]["corner.1"]
+    assert [(m["id"], m["type"]) for m in said] == [("B1", "walk")]
+    # Two places of the same name a few metres apart: neither is confirmed.
+    found = {
+        "plan": {"plan": "P"},
+        "findings": [
+            finding("A / B", [37.4, -122.1], walk),
+            dict(finding("A / B", [37.40006, -122.1], walk), id="corner.2"),
+        ],
+    }
+    lines = PI.report_lines(found, [sure])
+    assert lines["entries"]["corner.1"] == [] and lines["entries"]["corner.2"] == []
