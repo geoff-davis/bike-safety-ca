@@ -1,7 +1,8 @@
 """The outline of the area the crash tables cover, from the config's city list.
 
 The area is the listed cities and towns joined together.  If the list includes
-"Unincorporated", county land outside every city is added where it lies inside
+"Unincorporated", county land outside every city, in the config's county and
+in any other county that holds a listed city, is added where it lies inside
 the hull drawn around the listed cities: the pockets between and beside them,
 not the whole unincorporated county.  Supply your own outline instead if that
 does not match where your crashes are.
@@ -68,12 +69,14 @@ def outlines(
     cities = _named(places, [c for c in wanted if c != UNINCORPORATED])
     shape = cities.union_all()
     if UNINCORPORATED in wanted:
-        county = counties[
-            counties.STATEFP.eq(CALIFORNIA) & counties.NAME.str.upper().eq(config.county.upper())
-        ].to_crs(config.crs)
-        if len(county) != 1:
+        state = counties[counties.STATEFP.eq(CALIFORNIA)].to_crs(config.crs)
+        own = state.NAME.str.upper().eq(config.county.upper())
+        if own.sum() != 1:
             raise ValueError(f"no Census county named {config.county}")
-        open_land = county.union_all().difference(places.union_all())
+        # And the county of each listed city in another county (East Palo Alto,
+        # for Palo Alto): its open land beside the city is in the crash tables too.
+        holds = state.intersects(cities.representative_point().union_all())
+        open_land = state[own | holds].union_all().difference(places.union_all())
         shape = shape.union(open_land.intersection(shape.convex_hull))
     area = gpd.GeoDataFrame({"name": ["area"]}, geometry=[shape], crs=config.crs)
     limit = _named(places, [config.city.upper()]).dissolve()[["geometry"]].assign(name=config.city)

@@ -60,6 +60,23 @@ def test_area_is_the_listed_cities_and_the_open_land_between_them() -> None:
     assert limit.name.tolist() == ["Alder"]
 
 
+def test_open_land_comes_from_every_county_holding_a_listed_city() -> None:
+    # Birch lies in a second county: the open land on its side of the line counts too,
+    # and a third county holding no listed city adds nothing.
+    counties = _layer(
+        [
+            ("Made Up", "06", "06", (-5000, -5000, 1500, 6000)),
+            ("Next Door", "06", "06", (1500, -5000, 3500, 6000)),
+            ("Far Off", "06", "06", (3500, -5000, 8000, 6000)),
+        ]
+    )
+    outline, _ = area.outlines(PLACES, counties, CONFIG)
+    assert outline.area.iloc[0] == pytest.approx(3_000_000 - 600 * 400)
+    alone = _layer([("Made Up", "06", "06", (-5000, -5000, 1500, 6000))])
+    outline, _ = area.outlines(PLACES, alone, CONFIG)
+    assert outline.area.iloc[0] == pytest.approx(2_000_000 + 500 * 1000 - 300 * 400)
+
+
 def test_without_unincorporated_the_area_is_only_the_cities() -> None:
     config = replace(CONFIG, ccrs_cities=("Alder", "Birch"))
     outline, _ = area.outlines(PLACES, COUNTIES, config)
