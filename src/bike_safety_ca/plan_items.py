@@ -369,10 +369,68 @@ def extract(
 # --- stage 2: match ------------------------------------------------------------------
 
 
-def _streets_in(text: str) -> set[str]:
-    """Street keys named in a route finding's words: "A: B to C" names A; "A and B" or
-    "A / B" names both; a bracketed note is left out."""
+# Street-type words as plans abbreviate them, read in full. Compass letters are left as
+# they are (PRF-06): "N Street" is a street of its own, not "North Street".
+NAME_WORDS = {
+    "av": "avenue",
+    "ave": "avenue",
+    "st": "street",
+    "rd": "road",
+    "dr": "drive",
+    "blvd": "boulevard",
+    "ct": "court",
+    "ln": "lane",
+    "wy": "way",
+    "pl": "place",
+    "expy": "expressway",
+    "hwy": "highway",
+    "pkwy": "parkway",
+    "cir": "circle",
+    "ter": "terrace",
+}
+STREET_TYPES = set(NAME_WORDS.values())
+DIRECTION_WORDS = {"n", "s", "e", "w", "north", "south", "east", "west"}
+
+
+def name_key(name: str) -> str:
+    """A street's name with its type abbreviations read in full and case and stops left
+    out, its street type kept: "Maple Ave." and "Maple Avenue" agree, "Maple Ct" does
+    not."""
+    words = re.sub(r"[^a-z0-9]+", " ", name.lower()).split()
+    return " ".join(NAME_WORDS.get(w, w) for w in words)
+
+
+def street_type(name: str) -> str | None:
+    """The street type a name gives ("court" for "Oak Ct."), or None without one."""
+    words = name_key(name).split()
+    while len(words) > 1 and words[-1] in DIRECTION_WORDS:  # PRF-05: "Oak Ct N"
+        words.pop()
+    return words[-1] if words and words[-1] in STREET_TYPES else None
+
+
+def _same_street(names: Iterable[str], street: str) -> bool:
+    """Whether a plan item's street is one a finding names: the same name, and (PRF-05)
+    not another street type where both give one ("Oak Street" is not "Oak Court")."""
+    kind = street_type(street)
+    return any(
+        road_key(n) == road_key(street) and (kind is None or street_type(n) in (None, kind))
+        for n in names
+    )
+
+
+def _street_names(text: str) -> list[str]:
+    """The street names in a route finding's words, as ``_streets_in`` reads them."""
     text = re.sub(r"\([^)]*\)", "", str(text)).split(":")[0]
+    text = re.split(r"\s+(?:near|between|from)\s+", text)[0]
+    return [p.strip() for p in re.split(r"\s+and\s+|\s*/\s*", text) if p.strip()]
+
+
+def _streets_in(text: str) -> set[str]:
+    """Street keys named in a route finding's words: "A: B to C" and "A near B" name A
+    (PRF-02: B only says where on A); "A and B" or "A / B" names both; a bracketed note
+    is left out."""
+    text = re.sub(r"\([^)]*\)", "", str(text)).split(":")[0]
+    text = re.split(r"\s+(?:near|between|from)\s+", text)[0]
     parts = re.split(r"\s+and\s+|\s*/\s*", text)
     return {k for k in (road_key(p.strip()) for p in parts) if k}
 
@@ -412,28 +470,57 @@ def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]
                 "streets": keys(place) or _streets_in(place["name"]),
             }
         )
-    rf = facts.get("route_findings") or {}
-    for n, p in enumerate(rf.get("places", []), start=1):
+    for r in facts.get("modelled_risk") or []:
         out.append(
             {
-                "id": f"route.place.{n}",
+                "id": r["id"],
+                "section": "modelled risk",
+                "name": r["name"],
+                "point": (r["lat"], r["lon"]),
+                "streets": keys(r) or _streets_in(r["name"]),
+            }
+        )
+    rf = facts.get("route_findings") or {}
+    for p in rf.get("places", []):
+        out.append(
+            {
+                "id": route_id(p),
                 "section": f"route study ({p.get('mode')})",
                 "name": f"{p.get('kind')}: {p.get('where')}",
                 "point": (p["lat"], p["lon"]),
                 "streets": _streets_in(p.get("where", "")),
+                "names": _street_names(p.get("where", "")),
+                "along": p.get("kind") == "street",
             }
         )
-    for n, b in enumerate(rf.get("barriers", []), start=1):
+    for b in rf.get("barriers", []):
         out.append(
             {
-                "id": f"route.barrier.{n}",
+                "id": route_id(b),
                 "section": f"route study ({b.get('mode')})",
                 "name": f"{b.get('treatment')}: {b.get('label')}",
                 "point": (b["lat"], b["lon"]),
                 "streets": _streets_in(b.get("label", "")),
+                "names": _street_names(b.get("label", "")),
+                # A street: only a plan item on that street speaks of it, not one on a
+                # street that crosses it near the point the study gives.
+                "along": True,
             }
         )
     return out
+
+
+def route_id(item: Mapping[str, Any]) -> str:
+    """A route-study place or barrier's id in a match, from its study, mode, words and
+    point, so the report finds it again whatever order the findings are listed in."""
+    # PRF-01: a place and a barrier can share study, mode, words and point; their kinds
+    # keep them apart, since a street is matched by its own rule.
+    kind = "barrier" if "label" in item else "place"
+    words = item.get("where") or item.get("label") or ""
+    at = ",".join(
+        f"{float(item[k]):.5f}" if item.get(k) is not None else "" for k in ("lat", "lon")
+    )
+    return f"route:{kind}:{item.get('study')}:{item.get('mode')}:{words}:{at}"
 
 
 def place(
@@ -492,6 +579,9 @@ def match(facts: dict[str, Any], table: pd.DataFrame, plan: dict[str, Any]) -> d
     for f in findings(facts, table):
         found = []
         for item, project in placed:
+            # PRF-04: a street finding naming no street has no evidence of one shared.
+            if f.get("along") and not _same_street(f["names"], project.street):
+                continue
             gap = distance(f["point"], project)
             if gap <= NEAR_M:
                 found.append(
@@ -505,7 +595,9 @@ def match(facts: dict[str, Any], table: pd.DataFrame, plan: dict[str, Any]) -> d
         look = [
             {**_ref(item), "why": item["why"]}
             for item in unplaced
-            if item.get("street") and road_key(item["street"]) in f["streets"]
+            if item.get("street")
+            and road_key(item["street"]) in f["streets"]
+            and (not f.get("along") or _same_street(f["names"], item["street"]))
         ]
         tags = {m["tag"] for m in found}
         rows.append(
