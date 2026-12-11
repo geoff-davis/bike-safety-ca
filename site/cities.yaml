@@ -146,6 +146,7 @@ cities:
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
+    report: true  # a printable report, as for Los Altos (only with --reports)
     routes:
       - ../walkbike-routes-reports/palo_alto_schools_2026-12-09h/site
   - id: pleasanton
