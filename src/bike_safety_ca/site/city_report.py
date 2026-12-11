@@ -394,10 +394,19 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
         seen.add(said)
         kept.append(place)
     for place in kept:
-        out.append(_place(facts, place))
+        out.append(_found(_place(facts, place), place))
     for barrier in routes.get("barriers", []):
-        out.append(_barrier(facts, barrier))
+        out.append(_found(_barrier(facts, barrier), barrier))
     return "".join(f'<p class="routes">{line}</p>' for line in out)
+
+
+def _found(text: str, item: Mapping[str, Any]) -> str:
+    """A route study's finding under a corner, starting with what was found and naming
+    the study after it: "A hard crossing at ... (Los Altos schools route study)"."""
+    lead = f"{_study(item)} "
+    if not item.get("study") or not text.startswith(lead):
+        return text
+    return f"{_finding_first(text[len(lead) :])} ({e(str(item['study']))} route study)"
 
 
 def _study(item: Mapping[str, Any]) -> str:
@@ -534,6 +543,7 @@ def _hard_street(facts: Facts, place: Mapping[str, Any], words: str, why: str) -
     spans = [facts_module.street_name(str(s.get("where") or ""))[1] for s in stretches]
     if stretches and len(set(spans)) > 1:
         named = road
+    named = _unnamed(named)
     # Merged stretches are linked one by one below, not by the street's name.
     url = (
         routes_link(facts, place, str(place["tag"])) if place.get("tag") and not stretches else None
@@ -563,6 +573,24 @@ def _hard_street(facts: Facts, place: Mapping[str, Any], words: str, why: str) -
     return line + f".{people}"
 
 
+# A street OpenStreetMap gives no name, as a route study labels it by its road class:
+# "unnamed secondary link (North El Monte Avenue to Jay Street)".
+UNNAMED = re.compile(r"unnamed [a-z_ ]+?(?: \((?P<a>.+?) to (?P<b>.+)\)| near (?P<near>.+))?")
+
+
+def _unnamed(named: str) -> str:
+    """An unnamed street named by the streets at its ends, without OpenStreetMap's road
+    class: "the unnamed street between North El Monte Avenue and Jay Street"."""
+    found = UNNAMED.fullmatch(named.strip())
+    if not found:
+        return named
+    if found["a"]:
+        return f"the unnamed street between {found['a']} and {found['b']}"
+    if found["near"]:
+        return f"an unnamed street near {found['near']}"
+    return "an unnamed street"
+
+
 def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     """A barrier change from a route study's screen: what it would do for routes."""
     url = routes_link(facts, barrier, f"b:{barrier['key']}:{barrier['rank']}")
@@ -570,7 +598,7 @@ def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     return (
         f"{_study(barrier)} finds that a {e(str(barrier['treatment']))}"
         f" {'on' if barrier.get('along') else 'at'}"
-        f" {_linked(url, e(str(barrier['label'])))} would make modelled {mode} routes"
+        f" {_linked(url, e(_unnamed(str(barrier['label']))))} would make modelled {mode} routes"
         f" easier for about {facts.text(barrier['helped'])} people.{_already(facts, barrier)}"
     )
 
@@ -758,8 +786,8 @@ def _watch(facts: Facts) -> str:
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
             line += f". Mapped there: {_and(said)}"
-        found = [_place(facts, x) for x in w.get("priority_places", [])]
-        found += [_barrier(facts, x) for x in w.get("barriers", [])]
+        found = [_found(_place(facts, x), x) for x in w.get("priority_places", [])]
+        found += [_found(_barrier(facts, x), x) for x in w.get("barriers", [])]
         kids = w.get("routes", {})
         rows.append(
             f'<li class="{"heavy" if kids.get("heavy_children") else ""}">'
