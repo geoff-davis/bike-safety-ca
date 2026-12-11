@@ -95,6 +95,15 @@ def around_points(
     return gpd.GeoDataFrame({"name": ["area"]}, geometry=[shape], crs=crs)
 
 
+def beyond_limit(
+    area: gpd.GeoDataFrame, limit: gpd.GeoDataFrame, margin_m: float
+) -> gpd.GeoDataFrame:
+    """The city limit and ``margin_m`` metres around it, the margin kept within ``area``."""
+    city = limit.to_crs(area.crs).union_all() if area.crs else limit.union_all()
+    shape = city.buffer(margin_m).intersection(area.union_all()).union(city)
+    return gpd.GeoDataFrame({"name": ["area"]}, geometry=[shape], crs=area.crs)
+
+
 def centres(config: Config, school_directory: Path | None = None) -> pd.DataFrame:
     """The points the config asks for circles around (longitude, latitude)."""
     found = [pd.DataFrame(list(config.area_points), columns=["longitude", "latitude"])]
@@ -117,24 +126,39 @@ def build(
     """Write the area and city-limit outlines.
 
     They come from the Census zips in ``sources`` unless the config says
-    otherwise: ``city_limit`` (the city's own layer, already downloaded)
-    replaces the Census city limit, and ``area_buffer_m`` makes the area
+    otherwise: ``city_limit_file``, or else ``city_limit`` (the city's own layer,
+    already downloaded), replaces the Census city limit (``own_limit``), and ``area_buffer_m`` makes the area
     circles around the config's schools and points, joined with the city limit.
+    ``area_margin_m`` makes it the city limit and that many metres around it, kept
+    within the listed cities, which the crash tables cover.
     """
     area, limit = outlines(
         gpd.read_file(sources["places"]), gpd.read_file(sources["counties"]), config
     )
-    if city_limit is not None:
-        limit = read_shapes(city_limit).to_crs(config.crs).dissolve()[["geometry"]]
-        limit = limit.assign(name=config.city)
+    limit = own_limit(config, limit, city_limit)
     if config.area_buffer_m is not None:
         points = centres(config, school_directory)
         area = around_points(points, config.area_buffer_m, limit, config.crs)
+    if config.area_margin_m is not None:
+        area = beyond_limit(area, limit, config.area_margin_m)
     out.mkdir(parents=True, exist_ok=True)
     written = paths(out, config.crs)
     area.to_parquet(written["area"], index=False)
     limit.to_parquet(written["city_limit"], index=False)
     return written
+
+
+def own_limit(
+    config: Config, census: gpd.GeoDataFrame, city_limit: Path | None = None
+) -> gpd.GeoDataFrame:
+    """The city limit the area is built from, as the model and report choose it
+    (``chosen``): the config's ``city_limit_file`` first, then the city's own layer
+    (``city_limit``, already downloaded), else the Census outline."""
+    path = config.city_limit_file or city_limit
+    if path is None:
+        return census
+    limit = read_shapes(path).to_crs(config.crs).dissolve()[["geometry"]]
+    return limit.assign(name=config.city)
 
 
 def chosen(config: Config, out: Path, area: Path | None = None) -> dict[str, Path | None]:

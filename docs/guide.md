@@ -768,6 +768,19 @@ area menu's second choice reads "within 300 m of Los Altos" instead of
 "whole area". The model, the rankings and the summaries still use the whole
 area. It needs a city limit.
 
+A city whose limit runs down the middle of a street (Mountain View along El
+Camino Real) loses the corners on the far side, and the crashes filed by the
+city next door, when its area is the city alone. `area_margin_m: 150` makes
+the area the city limit and 150 m around it, kept within the cities in
+`ccrs_cities`: list the neighbours there, so the crash tables hold their
+reports too. The area, the model and the corner ranking then take crashes by
+where they happened, whichever city filed them: corners within 30 m of the
+line count for the city on either side, and the rest of the margin feeds the
+model and the area's own figures (the area summary takes every crash in it).
+The city's summary still takes the crashes its table files under the city
+(`CITY`), so a crash just inside the line that the neighbour filed is in the
+area's figures and not in the city's.
+
 Add `--offline` to build the map library (Leaflet,
 BSD licence, in `src/bike_safety_ca/report/vendor/`) into the page, so the
 single file opens and works with no internet connection. The optional
