@@ -9,6 +9,7 @@ Pick what you came to do:
 - **[Find intersections to investigate](#find-intersections-to-investigate):** the corners in a city worth a closer look.
 - **[Find bicycle injury figures](#find-bicycle-injury-figures):** how many people are hurt, from hospital records.
 - **[Taking it to a meeting](#taking-it-to-a-meeting):** prints, links and sources.
+- **[Improve the street data](street-data.html):** for city staff and residents, how to share a city's street data and fix OpenStreetMap.
 
 The pictures are of a demo city, Claremont. Its streets are real, but every crash, count and rank in them is made up. The route maps have no demo here, so their pictures are of a published route study, Berkeley's schools, which is still a draft. The route maps' own guide uses a different demo town, where the streets are made up too. Click or tap a picture to open it full size.
 

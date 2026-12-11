@@ -2258,6 +2258,10 @@ def guide_page(site: Site) -> str:
     """The guide to using the site, from ``site/how-to.md``."""
     assert site.guide is not None
     text = localise(site, site.guide.read_text(), "how-to")
+    if street_data(site) is None:  # no page to send the guide's task to
+        text = re.sub(
+            rf"^.*\]\({re.escape(_leaf(STREET_DATA_PAGE))}[)#].*\n?", "", text, flags=re.M
+        )
     title = _heading(text, "How to use this site")
     return shell(
         site,
@@ -2290,6 +2294,60 @@ def maps_guide_page(site: Site) -> str:
         + f' <a href="{ROUTES_CODE}">source code</a> is public.</p>'
     )
     return shell(site, title, _text(body), depth=1, trail=trail, part="guide", kind="page")
+
+
+# For city staff and advocates: the data the site is made from, and how a city can
+# open its own and help keep OpenStreetMap current. Its Markdown sits beside the
+# guide's, and its page under the guide's.
+STREET_DATA, STREET_DATA_PAGE = "street-data.md", "how-to/street-data.html"
+
+
+def street_data(site: Site) -> Path | None:
+    """The street data page's Markdown (``site/street-data.md``), when the site has a
+    guide to put it under and the file is there."""
+    if site.guide is None:
+        return None
+    source = site.guide.with_name(STREET_DATA)
+    return source if source.is_file() else None
+
+
+METHOD_LINK = re.compile(r'<a href="\.\./methods/([\w-]+)\.html(?:#[^"]*)?">(.*?)</a>', re.S)
+
+
+def _leaf(page: str) -> str:
+    """A page's file name, as a page in the same folder links it."""
+    return page.rsplit("/", 1)[-1]
+
+
+def _known_methods(site: Site, body: str) -> str:
+    """A page one folder down with its links to method pages the site lacks left as
+    plain words, so a build without them has no link to a missing file."""
+    pages = methods(site)
+    return METHOD_LINK.sub(lambda m: m[0] if m[1] in pages else m[2], body)
+
+
+def street_data_page(site: Site) -> str:
+    """The page on the site's data and how a city can help with it, under the guide."""
+    source = street_data(site)
+    assert source is not None and site.guide is not None
+    text = source.read_text()
+    title = _heading(text, "Street data")
+    own = _heading(site.guide.read_text(), "How to use this site")
+    return shell(
+        site,
+        title,
+        _text(
+            _reading(
+                _known_methods(site, _render(text)),
+                _folder(STREET_DATA_PAGE),
+                published_pictures(site),
+            )
+        ),
+        depth=1,
+        trail=[(own, "index.html"), (title, None)],
+        part="guide",
+        kind="page",
+    )
 
 
 # Where to find each of the site's own sources, shown beside its credit.
@@ -2377,6 +2435,12 @@ def credits_page(site: Site) -> str:
         "<h2>Crash maps, the crash model and the hospital figures</h2><ul>"
         + "".join(_credit(i) for i in items)
         + "</ul>"
+        + (
+            f'<p class="how"><a href="../{STREET_DATA_PAGE}">How a city can share its street'
+            " data and help keep OpenStreetMap current</a></p>"
+            if street_data(site)
+            else ""
+        )
         + routes
         + "<p>All data are used as provided by their sources, without warranty. The"
         f' code is at <a href="{CODE}">github.com/geoff-davis/bike-safety-ca</a> and'
@@ -3315,6 +3379,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         page(MAPS_GUIDE, maps_guide_page(site))
         for address, image in _guide_pictures(site).items():
             _copy(image, out / address)
+    if street_data(site):
+        page(STREET_DATA_PAGE, street_data_page(site))
     # Always written: every page's bar links it.
     page("methods/index.html", methods_index(site))
     for name in methods(site):
