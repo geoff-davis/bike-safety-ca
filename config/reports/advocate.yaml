@@ -1,0 +1,32 @@
+# Who at each city handles street safety, for the residents' version of a city
+# report (site/advocate_report.py). Process only: the bodies to bring a corner
+# to, never a street design. A city not listed here gets no residents' version.
+#
+# committee: the city's advisory body on walking and cycling, which advises the
+#   council; its agendas say how to comment in person or in writing.
+# council: the city council, where anyone may speak during public comment.
+# safe_routes: the city's Safe Routes to School program, named for corners
+#   heavily used by children.
+#
+# Names and addresses were checked against the cities' own pages on 2026-12-11
+# where a URL is given; the cities' sites refuse automated requests, so check
+# them again by hand before a report goes out.
+
+- city: los-altos
+  committee:
+    name: Complete Streets Commission
+    # The commission's pages sit under /completestreets on the city's site.
+    url: "https://www.losaltosca.gov/completestreets"
+  council: Los Altos City Council
+  safe_routes:
+    name: Los Altos Safe Routes to School program
+    url: "https://losaltosca.gov/completestreets/page/safe-routes-school"
+
+- city: mountain-view
+  committee:
+    name: Bicycle/Pedestrian Advisory Committee (BPAC)
+    url: "https://mountainview.gov/our-city/city-council/boards-commissions-and-committees/bicycle-and-pedestrian-advisory-committee"
+  council: Mountain View City Council
+  safe_routes:
+    name: Mountain View Safe Routes to School program
+    url: "https://www.mountainview.gov/our-city/departments/public-works/roads-and-transportation/walking-and-bicycling-in-mountain-view/suggested-routes-to-schools"
