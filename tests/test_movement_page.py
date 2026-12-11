@@ -17,6 +17,7 @@ import subprocess
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import geopandas as gpd
 import pandas as pd
@@ -4820,3 +4821,39 @@ def test_a_circle_never_joins_a_corner_renamed_in_a_later_layer() -> None:
     assert sorted(found, key=str) == sorted(
         [["Oak Road near Elm Street", 1, False, True], ["Oak Road", None, True, False]], key=str
     )
+
+
+def test_a_printed_corner_framing_names_its_corner_in_the_title() -> None:
+    # Geoff, 2026-12-11: on a printed corner map the street names may be cut off, so
+    # the paper's title says which corner it is; a page opened without it is unchanged.
+    script = _page_script([AWAY])
+    place = "#3 · Elm Street / Oak Avenue"
+    found = _node(
+        LAYERS,
+        f"location.search={json.dumps('?place=' + quote(place))};",
+        script,
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        "toPrint();console.log(JSON.stringify(T_.ids.ptitleh.textContent));",
+    )
+    assert found == f"Bike crashes, Los Altos · {place}"
+    plain = _node(
+        LAYERS,
+        script,
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        "toPrint();console.log(JSON.stringify(T_.ids.ptitleh.textContent));",
+    )
+    assert plain == "Bike crashes, Los Altos"
+
+
+def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> None:
+    from bike_safety_ca import config as settings
+    from bike_safety_ca.report.__main__ import framing_url
+
+    page = tmp_path / "map.html"
+    page.write_text('const SITES=[{"n":"Elm Street / Oak Avenue","lat":34.1,"lon":-118.1}];')
+    ranked = settings.Print(name="corner-3", at="Elm Street / Oak Avenue", zoom=18)
+    url = framing_url(ranked, page)
+    assert "?place=%233+%C2%B7+Elm+Street+%2F+Oak+Avenue#34.10000,-118.10000,18" in url
+    other = settings.Print(name="downtown", at="Elm Street / Oak Avenue", zoom=18, view="risk")
+    assert "?view=risk&place=Elm+Street+%2F+Oak+Avenue#" in framing_url(other, page)
+    assert "?" not in framing_url(settings.Print(name="city"), page)
