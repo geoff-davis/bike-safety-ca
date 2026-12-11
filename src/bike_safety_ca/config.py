@@ -80,6 +80,10 @@ class Config:
     area_points: tuple[tuple[float, float], ...] = ()
     area_points_file: Path | None = None
     area_buffer_m: float | None = None
+    # Optional: make the area the city limit and this many metres beyond it, within
+    # the listed cities (``ccrs_cities``), whose crash tables cover it. Corners and
+    # crashes on a street that forms the city line then count from both sides.
+    area_margin_m: float | None = None
     # Optional OpenStreetMap snapshot time ("2026-08-22T23:47:01Z") to pin the streets.
     osm_date: str | None = None
     # Optional ready-made street extract (Overpass JSON, plain or gzipped) to
@@ -285,7 +289,7 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
             f"{path}: ccrs_county_code: must be the county's number in CCRS, a whole number "
             f"from {COUNTIES[0]} to {COUNTIES[1]}, not {raw['ccrs_county_code']!r}"
         )
-    for key in ("area_buffer_m", "map_margin_m"):
+    for key in ("area_buffer_m", "area_margin_m", "map_margin_m"):
         buffer = raw.get(key)
         if not (buffer is None or (_number(buffer) and math.isfinite(buffer) and buffer >= 0)):
             raise ValueError(
@@ -367,6 +371,8 @@ def load(path: str | Path) -> Config:
     has_points = bool(config.area_schools or config.area_points or config.area_points_file)
     if has_points != (config.area_buffer_m is not None):
         raise ValueError("area_buffer_m goes with area_schools, area_points or area_points_file")
+    if config.area_margin_m is not None and config.area_buffer_m is not None:
+        raise ValueError("area_margin_m and area_buffer_m each make the area: give one")
     if config.crash_source not in CRASH_SOURCES:
         raise ValueError(
             f"crash_source must be {CRASH_SOURCES[0]!r}, not {config.crash_source!r}. "

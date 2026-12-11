@@ -14,8 +14,17 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 43
+# Its neighbours too, so the crash tables (the Los Altos six-city tables, the same
+# download) hold the crashes they filed at corners on the city line, El Camino Real
+# above all; the area is the city and 150 m around it, within these cities.
 ccrs_cities:
+  - Cupertino
+  - Los Altos
+  - Los Altos Hills
   - Mountain View
+  - Palo Alto
+  - Sunnyvale
+area_margin_m: 150
 latitude: [36.0, 38.5]
 longitude: [-123.0, -120.5]
 
