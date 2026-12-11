@@ -160,3 +160,42 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     # No route findings, places to watch or riskiest corners: none of those steps.
     plain = {s["step"] for s in F.steps([entry])}
     assert plain == {"srts_funding", "plan_check"}
+
+
+def test_a_crossing_found_for_walking_and_for_cycling_is_given_once() -> None:
+    def crossing(mode: str, lon: float, where: str = "Pepper Drive and Elm Road") -> Any:
+        return {
+            "study": "Downtown",
+            "mode": mode,
+            "kind": "crossing",
+            "where": where,
+            "why": "crossing Elm Road: 4 or more lanes to cross (+1)"
+            + ("; no marked crosswalk (+1)" if mode == "walk" else ""),
+            "lat": 37.0,
+            "lon": lon,
+            "people": f"{mode}.people",
+        }
+
+    other = {"study": "Downtown", "mode": "walk", "kind": "street", "where": "Elm Road"}
+    places = [
+        crossing("walk", -122.0),
+        other,
+        crossing("bike", -122.0001, "Elm Road and Pepper Drive"),
+    ]
+    merged = c._merged(places)
+    assert len(merged) == 2 and merged[0]["mode"] == "both"
+    assert merged[0]["modes"] == {"walk": "walk.people", "bike": "bike.people"}
+    assert (
+        merged[0]["why"].count("4 or more lanes") == 1 and "no marked crosswalk" in merged[0]["why"]
+    )
+    held = made_up()
+    held["numbers"] |= {"walk.people": n(40), "bike.people": n(25)}
+    said = c._people(c.Facts(held), merged[0])
+    assert said == (
+        " It is on about 40 people's modelled walking routes and about 25 people's"
+        " modelled cycling routes."
+    )
+    # Far apart, or another study's: kept apart.
+    far = crossing("bike", -122.01)
+    far["where"] = "Elm Road and Oak Street"
+    assert len(c._merged([crossing("walk", -122.0), far])) == 2

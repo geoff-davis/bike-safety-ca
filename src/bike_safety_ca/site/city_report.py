@@ -30,7 +30,7 @@ SITE = "https://bikesafetyca.org"
 CRASH_MAP = "crash-map.html?view=unusual"
 RISK_MAP = "crash-map.html?view=risk"  # the map's risky intersections view
 ROUTES_ZOOM = 17  # the route map's zoom at a place: its streets and crossings
-MODE_WORDS = {"walk": "walking", "bike": "cycling"}
+MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
 
 
 class Facts:
@@ -472,7 +472,11 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
     none = any(facts_module.no_crosswalk(r) for r in reasons)
     reasons = [FACE.get(r, r) for r in reasons if not facts_module.no_crosswalk(r)]
     mapped = (none or bool(reasons)) and _already(facts, place)
-    who = {"walk": "people walking", "bike": "people cycling"}.get(str(place.get("mode")), "people")
+    who = {
+        "walk": "people walking",
+        "bike": "people cycling",
+        "both": "people walking and cycling",
+    }.get(str(place.get("mode")), "people")
     line = f"{_study(place)} finds a hard crossing{where}"
     if reasons:
         line += f": {who} {f'across {e(road)}' if road else 'here'} face {e(_and(reasons))}"
@@ -499,6 +503,14 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
 
 def _people(facts: Facts, place: Mapping[str, Any]) -> str:
     """How many people's modelled routes use a priority place, where the facts say."""
+    modes = place.get("modes")
+    if modes:
+        said = [
+            f"about {facts.text(modes[m])} people's modelled {word} routes"
+            for m, word in (("walk", "walking"), ("bike", "cycling"))
+            if modes.get(m) and facts.value(modes[m])
+        ]
+        return f" It is on {_and(said)}." if said else ""
     if not place.get("people") or not facts.value(place["people"]):
         return ""
     return f" It is on about {facts.text(place['people'])} people's modelled routes."
@@ -799,12 +811,64 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
     )
 
 
+def _streets(where: str) -> set[str]:
+    return {x.strip() for x in re.split(r",| and ", where) if x.strip()}
+
+
+def _one_crossing(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """The same crossing found twice by one study, once for walking and once for
+    cycling: the same words, or within 35 m sharing a street name."""
+    if a.get("kind") != "crossing" or b.get("kind") != "crossing":
+        return False
+    if a.get("study") != b.get("study") or a.get("mode") == b.get("mode"):
+        return False
+    if a.get("where") == b.get("where"):
+        return True
+    near = all(k in x for x in (a, b) for k in ("lat", "lon")) and (
+        facts_module.metres((a["lat"], a["lon"]), (b["lat"], b["lon"])) <= 35
+    )
+    return near and bool(_streets(str(a.get("where") or "")) & _streets(str(b.get("where") or "")))
+
+
+def _merged(places: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The route studies' places with a crossing found for both walking and cycling
+    given once, with each mode's people and the reasons of both."""
+    out: list[dict[str, Any]] = []
+    for p in places:
+        twin = next(
+            (q for q in out if "modes" not in q and _one_crossing(q, p)),
+            None,
+        )
+        if twin is None:
+            out.append(dict(p))
+            continue
+        walk, bike = (twin, p) if twin.get("mode") == "walk" else (p, twin)
+        why = [str(walk.get("why") or ""), str(bike.get("why") or "")]
+        prefix = re.match(r"crossing [^:;]*:\s*", why[0])
+        reasons: list[str] = []
+        for w in why:
+            m = re.match(r"crossing [^:;]*:\s*", w)
+            reasons += [r.strip() for r in w[m.end() if m else 0 :].split(";") if r.strip()]
+        twin.update(
+            {
+                "mode": "both",
+                "modes": {"walk": walk.get("people"), "bike": bike.get("people")},
+                "why": (prefix.group(0) if prefix else "") + "; ".join(dict.fromkeys(reasons)),
+                "near": [
+                    *twin.get("near", []),
+                    *[h for h in p.get("near", []) if h not in twin.get("near", [])],
+                ],
+            }
+        )
+    return out
+
+
 def _findings(facts: Facts, names: Mapping[str, str]) -> str:
     """City-wide, what the route studies rank first, each naming the listed places it
     reaches."""
     found = facts.held.get("route_findings") or {}
     corridors = {x["id"] for x in facts.held["entries"] if x["kind"] == "corridor"}
-    items = [(_place(facts, x), x) for x in found.get("places", [])]
+    items = [(_place(facts, x), x) for x in _merged(found.get("places", []))]
     items += [(_barrier(facts, x), x) for x in found.get("barriers", [])]
     if not items:
         return ""
