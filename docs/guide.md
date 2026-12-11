@@ -1247,6 +1247,56 @@ the city's own plan, from a hand-made table of the plan's projects kept outside
 the repository, and lists the plan's top-tier projects that no listed corner
 is near.
 
+### The plan's items, read once by a model
+
+The hand-made tables miss things: the Los Altos one left out the plan's
+walkway table (Table 17), so a corner on a planned walkway read as not in the
+plan. `bike_safety_ca.plan_items` replaces them in two stages, also internal.
+
+Stage 1 reads a plan PDF once with a model (Claude Opus) and costs money. It
+is never run by `make site` or a report build:
+
+```bash
+uv run --locked python -m bike_safety_ca.plan_items extract los-altos --root /path/to/main/checkout
+```
+
+The PDF and its address come from the city's `pdf` and `url` in
+`config/plans/plan_sources.yaml`. The model lists every item tied to a place,
+from every table and list: projects, spot improvements, bikeways, walkways
+and sidewalk gaps, Safe Routes to School items, and problem spots residents
+named. Each item has its street and limits as written, its kind (spot,
+segment or area), who it serves (bike, walk or both), priority, cost, status,
+PDF page, table and a quote of 5 to 30 words. Every quote is checked against
+the text of the page it cites; an item whose quote is not there goes to
+`dropped` with the reason, never into `items`. The result is
+`data/plans/<city id, underscores>_plan_items.json`, with the PDF's SHA-256,
+the model, the date, and the tokens and dollars spent. A long plan is asked
+about a page range at a time, with the plan's text cached between calls; an
+answer cut off at the token limit fails the run.
+
+The command first prints an estimate (about four characters a token; $4 per
+million input tokens, $5 to write the cache, $20 per million output) and sends
+nothing without `--yes`. A PDF whose items file already has its SHA-256 is not
+read again unless `--force`.
+
+Stage 2 is free and needs no model:
+
+```bash
+uv run --locked python -m bike_safety_ca.plan_items match output/reports/los-altos/facts.json \
+    --ranking output/<city>_<date>/ranking/intersection_ranking.csv \
+    --items data/plans/los_altos_plan_items.json
+```
+
+It places each item as the plan check places a row (a spot where its street
+meets `cross_a`, a segment along its street from `cross_a` to `cross_b`,
+streets matched by `road_key`) and writes `plan_match.json` and
+`plan_match.md` beside the facts: for each corner, place to watch and
+route-study finding, the items in it (within 50 m) or near it (150 m), with
+type and PDF page. A match on walking items alone is labelled walking only.
+An item whose limits cannot be placed ("city limit", "N of Covington Rd", an
+unnamed end) is not guessed: it is listed as needing a human look for every
+finding on its street.
+
 ### Editing the written passages
 
 For now a city report's pages use the template's own words and this edits

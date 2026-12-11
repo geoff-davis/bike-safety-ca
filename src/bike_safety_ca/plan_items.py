@@ -1,0 +1,623 @@
+"""A city plan's location-specific items, read once by a model, matched to corners for free.
+
+Two stages:
+
+``python -m bike_safety_ca.plan_items extract CITY_ID [--yes] [--force]``
+    The model reads the city's plan PDF (``pdf`` and ``url`` in
+    ``config/plans/plan_sources.yaml``) and lists every item tied to a place:
+    projects, spot improvements, walkways, bikeways, Safe Routes to School items
+    and problem spots residents named, from every table and list. Each item's
+    quote is checked against the text of the page it cites; an item whose quote
+    is not there is set aside in ``dropped`` with the reason. The items go to
+    ``data/plans/<city_id with underscores>_plan_items.json`` with the PDF's
+    SHA-256, so the plan is read again only when the PDF changes (or with
+    ``--force``). It costs money: the estimate is printed first, and nothing is
+    sent without ``--yes``. Nothing in ``make site`` or a report build runs it.
+
+``python -m bike_safety_ca.plan_items match FACTS --ranking CSV --items JSON``
+    No model: each item is placed as the plan check places a hand-made row
+    (:mod:`bike_safety_ca.actions.plan_check`): a spot where ``street`` meets
+    ``cross_a``, a segment along ``street`` from ``cross_a`` to ``cross_b``.
+    Every corner and place to watch in the report's facts, and every route-study
+    finding, gets the items in or near it. An item whose ends cannot be placed
+    (a city limit, "N of Covington Rd", an unnamed end) is never guessed: it is
+    listed as needing a human look for each finding on its street. Writes
+    ``plan_match.json`` and ``plan_match.md`` beside the facts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import yaml
+
+from bike_safety_ca.actions.plan_check import (
+    IN_M,
+    NEAR_M,
+    Point,
+    Project,
+    distance,
+    intersections,
+    locate,
+)
+from bike_safety_ca.network.junctions import road_key
+
+MODEL = "claude-opus-5-5"
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+MAX_TOKENS = 100_000
+SOURCES = Path("config/plans/plan_sources.yaml")
+PLANS = Path("data/plans")
+# US dollars per million tokens: fresh input, writing and reading the prompt cache, output.
+PRICE_PER_MTOK = {"input": 4.0, "cache_write": 5.0, "cache_read": 0.2, "output": 20.0}
+OUTPUT_GUESS = 25_000  # output tokens assumed for a plan, at least
+OUTPUT_PER_CALL = 16_000  # and at least this many per call (adaptive thinking counts; the first runs averaged about 15K)
+CHUNK_CHARS = 50_000  # page text asked about per call, so the answer stays short
+MIN_QUOTE_WORDS = 4
+FIELDS = (
+    "id",
+    "type",
+    "kind",
+    "street",
+    "cross_a",
+    "cross_b",
+    "priority",
+    "cost",
+    "status",
+    "page",
+    "table",
+    "quote",
+)
+
+PageReader = Callable[[Path], list[str]]
+
+# --- stage 1: extract ----------------------------------------------------------------
+
+
+def pdf_pages(pdf: Path) -> list[str]:
+    """Each page's text (``pdftotext``), page 1 first; runs of spaces made one."""
+    text = subprocess.run(
+        ["pdftotext", str(pdf), "-"], capture_output=True, text=True, check=True
+    ).stdout
+    pages = text.split("\f")
+    if pages and not pages[-1].strip():
+        pages = pages[:-1]  # pdftotext ends the last page with a form feed too
+    return [re.sub(r"[ \t]+", " ", p).strip() for p in pages]
+
+
+def norm(text: str) -> str:
+    """Text for comparing a quote with a page: curly quotes and dashes plain, words broken
+    at a line end joined, whitespace single, lower case."""
+    for a, b in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"'), ("–", "-"), ("—", "-")):
+        text = text.replace(a, b)
+    text = re.sub(r"-\s*\n\s*", "", text)
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source(sources: Path, city: str) -> dict[str, Any]:
+    for item in yaml.safe_load(sources.read_text()) or []:
+        if item.get("city") == city:
+            return dict(item)
+    raise SystemExit(f"{city}: not in {sources}")
+
+
+def items_path(root: Path, city: str) -> Path:
+    return root / PLANS / f"{city.replace('-', '_')}_plan_items.json"
+
+
+def chunks(pages: Sequence[str], size: int = CHUNK_CHARS) -> list[tuple[int, int]]:
+    """Page ranges (first, last; counted from 1) of about ``size`` characters each."""
+    out: list[tuple[int, int]] = []
+    start, held = 1, 0
+    for n, text in enumerate(pages, start=1):
+        if held and held + len(text) > size:
+            out.append((start, n - 1))
+            start, held = n, 0
+        held += len(text)
+    if pages:
+        out.append((start, len(pages)))
+    return out
+
+
+def plan_text(name: str, pages: Sequence[str]) -> str:
+    body = "".join(f"=== PDF page {n} ===\n{t}\n\n" for n, t in enumerate(pages, start=1))
+    return f"PLAN TEXT ({name})\n\n{body}"
+
+
+def estimate(pages: Sequence[str], calls: int) -> dict[str, Any]:
+    """Tokens and dollars for reading a plan in ``calls`` calls: the plan's text is
+    written to the cache once and read from it after (about four characters a token)."""
+    tokens = sum(len(p) for p in pages) // 4 + 2_000 * calls
+    output = max(OUTPUT_GUESS, OUTPUT_PER_CALL * calls)
+    usd = (
+        tokens * PRICE_PER_MTOK["cache_write"]
+        + tokens * (calls - 1) * PRICE_PER_MTOK["cache_read"]
+        + output * PRICE_PER_MTOK["output"]
+    ) / 1e6
+    return {"input_tokens": tokens, "calls": calls, "output_tokens": output, "usd": round(usd, 2)}
+
+
+PROMPT = """The text above is a city's adopted transportation plan, page by page.
+"=== PDF page N ===" starts PDF page N, counted from the PDF's first page: use those
+numbers, never the page numbers printed in the plan.
+
+List every location-specific item that STARTS on PDF pages {first} to {last}: every
+row of every project table (bikeways, walkways, sidewalk gaps, crossings, spot or
+intersection improvements, Safe Routes to School items, corridor projects), every
+project cutsheet, and every problem spot residents named (survey or workshop
+comments) that names a street. Include tables of every kind: a walkway or sidewalk
+table counts as much as a bikeway table. Skip items with no street or place.
+
+For each item give:
+- id: the plan's own id as printed (e.g. "B52", "PP7", "#34"), else "".
+- type: "bike", "walk" or "both" (who it serves; a sidewalk or walkway is "walk").
+- kind: "spot" (one intersection or point), "segment" (a stretch of one street
+  between two limits) or "area" (a district, a school area, a network).
+- street: the street it is on, as written.
+- cross_a, cross_b: the limits as written: for a spot the cross street in cross_a;
+  for a segment its two ends (e.g. "Berry Ave", "Los Altos city limit (N of
+  Covington Rd)"). "" where the plan names none. Never invent or tidy a limit.
+- priority, cost, status: as printed (tier, rank, score, dollars, "proposed",
+  "funded", "built"...), else "".
+- page: the PDF page the item's text is on.
+- table: the table's or list's name as printed (e.g. "Table 17: Walkway
+  Recommendations"), else a short description of where it is ("project cutsheet").
+- quote: 5 to 30 words copied exactly, character for character, from that page's
+  text above, that identify the item (usually its row). No ellipses, no
+  paraphrase, no words joined from different pages.
+
+Answer with one JSON object only, no prose around it:
+{{"items": [{{"id": "", "type": "", "kind": "", "street": "", "cross_a": "",
+"cross_b": "", "priority": "", "cost": "", "status": "", "page": 0, "table": "",
+"quote": ""}}]}}
+If no item starts on these pages, answer {{"items": []}}."""
+
+
+def call(client: Any, plan: str, first: int, last: int) -> tuple[list[dict[str, Any]], dict]:
+    """Ask for the items starting on pages ``first`` to ``last``; the plan's text is the
+    same cached prefix on every call."""
+    with client.beta.messages.stream(
+        model=MODEL,
+        max_tokens=MAX_TOKENS,
+        thinking={"type": "adaptive"},
+        output_config={"effort": "medium"},
+        betas=[FALLBACK_BETA],
+        extra_body={"fallbacks": "default"},
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": plan, "cache_control": {"type": "ephemeral"}},
+                    {"type": "text", "text": PROMPT.format(first=first, last=last)},
+                ],
+            }
+        ],
+    ) as stream:
+        msg = stream.get_final_message()
+    u = msg.usage
+    usage = {
+        "input_tokens": int(getattr(u, "input_tokens", 0) or 0),
+        "cache_creation_input_tokens": int(getattr(u, "cache_creation_input_tokens", 0) or 0),
+        "cache_read_input_tokens": int(getattr(u, "cache_read_input_tokens", 0) or 0),
+        "output_tokens": int(getattr(u, "output_tokens", 0) or 0),
+    }
+    where = f"pages {first}-{last}"
+    if msg.stop_reason == "max_tokens":
+        raise RuntimeError(
+            f"{where}: the answer reached max_tokens ({MAX_TOKENS}); use smaller page ranges"
+        )
+    if msg.stop_reason == "refusal":
+        raise RuntimeError(f"{where}: the model refused ({getattr(msg, 'stop_details', None)})")
+    text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    try:
+        got, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
+    except ValueError as err:
+        raise RuntimeError(f"{where}: no JSON object in the answer ({err})") from err
+    items = got.get("items") if isinstance(got, dict) else None
+    # PI-01: an answer without a list of items is a failed range, not an empty one.
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise RuntimeError(f"{where}: the answer has no list of items")
+    return items, usage
+
+
+def cost(usage: dict[str, int]) -> float:
+    return round(
+        (
+            usage.get("input_tokens", 0) * PRICE_PER_MTOK["input"]
+            + usage.get("cache_creation_input_tokens", 0) * PRICE_PER_MTOK["cache_write"]
+            + usage.get("cache_read_input_tokens", 0) * PRICE_PER_MTOK["cache_read"]
+            + usage.get("output_tokens", 0) * PRICE_PER_MTOK["output"]
+        )
+        / 1e6,
+        4,
+    )
+
+
+def on_page(quote: str, text: str) -> bool:
+    """Whether a normalized quote is in normalized page text as whole words (PI-02)."""
+    return bool(quote) and re.search(rf"(?<!\w){re.escape(quote)}(?!\w)", text) is not None
+
+
+def verify(found: Iterable[dict[str, Any]], pages: Sequence[str]) -> tuple[list[dict], list[dict]]:
+    """The items whose quote is on the page they cite, and the rest with the reason.
+    Items without the plan's own id get one from their page (``p12.3``)."""
+    normed = [norm(p) for p in pages]
+    kept: list[dict] = []
+    dropped: list[dict] = []
+    per_page: dict[int, int] = {}
+    for raw in found:
+        item = {f: raw.get(f, "") for f in FIELDS}
+        for f in FIELDS:
+            if f != "page":
+                item[f] = "" if item[f] is None else str(item[f]).strip()
+        try:
+            page = int(raw.get("page") or 0)
+        except TypeError, ValueError:
+            page = 0
+        item["page"] = page
+        quote = norm(item["quote"])
+        reason = ""
+        if not 1 <= page <= len(pages):
+            reason = f"page {raw.get('page')!r} is not in the PDF"
+        elif len(quote.split()) < MIN_QUOTE_WORDS:
+            reason = f"quote has fewer than {MIN_QUOTE_WORDS} words"
+        elif not on_page(quote, normed[page - 1]):
+            elsewhere = [n for n, t in enumerate(normed, start=1) if on_page(quote, t)]
+            reason = f"quote not on page {page}" + (
+                f" (it is on page {', '.join(map(str, elsewhere))})" if elsewhere else ""
+            )
+        if reason:
+            dropped.append({**item, "reason": reason})
+            continue
+        if not item["id"]:
+            per_page[page] = per_page.get(page, 0) + 1
+            item["id"] = f"p{page}.{per_page[page]}"
+        kept.append(item)
+    return kept, dropped
+
+
+def extract(
+    city: str,
+    *,
+    root: Path,
+    sources: Path,
+    yes: bool = False,
+    force: bool = False,
+    client: Any = None,
+    read_pages: PageReader = pdf_pages,
+    today: dt.date | None = None,
+    say: Callable[[str], None] = print,
+) -> Path | None:
+    """Read a city's plan into its items file; ``None`` when nothing was sent."""
+    plan = source(sources, city)
+    if not plan.get("pdf"):
+        raise SystemExit(f"{city}: no pdf in {sources}")
+    pdf = root / str(plan["pdf"])
+    out = items_path(root, city)
+    digest = sha256(pdf)
+    if out.exists() and not force:
+        held = json.loads(out.read_text())
+        if held.get("pdf_sha256") == digest:
+            say(f"{city}: {out} is from this PDF already; --force reads it again")
+            return out
+    pages = read_pages(pdf)
+    ranges = chunks(pages, CHUNK_CHARS)
+    guess = estimate(pages, len(ranges))
+    say(
+        f"{city}: {len(pages)} pages in {guess['calls']} calls; about"
+        f" {guess['input_tokens']:,} input tokens (cached after the first call) and"
+        f" {guess['output_tokens']:,} output tokens: about ${guess['usd']:.2f}"
+    )
+    if not yes:
+        say(f"{city}: nothing sent; add --yes to read the plan")
+        return None
+    if client is None:
+        import anthropic
+
+        client = anthropic.Anthropic()
+    text = plan_text(pdf.name, pages)
+    found: list[dict[str, Any]] = []
+    usage = {
+        "input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 0,
+    }
+    for first, last in ranges:
+        got, used = call(client, text, first, last)
+        found += got
+        for k, v in used.items():
+            usage[k] += v
+        say(f"{city}: pages {first}-{last}: {len(got)} items, {used['output_tokens']:,} out")
+    kept, dropped = verify(found, pages)
+    record = {
+        "city": city,
+        "plan": plan.get("name", ""),
+        "url": plan.get("url", ""),
+        "pdf": str(plan["pdf"]),
+        "pdf_sha256": digest,
+        "model": MODEL,
+        "extracted": (today or dt.date.today()).isoformat(),
+        "calls": len(ranges),
+        "usage": usage,
+        "cost_usd": cost(usage),
+        "items": kept,
+        "dropped": dropped,
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n")
+    say(
+        f"{city}: wrote {out}: {len(kept)} items, {len(dropped)} dropped, ${record['cost_usd']:.2f}"
+    )
+    return out
+
+
+# --- stage 2: match ------------------------------------------------------------------
+
+
+def _streets_in(text: str) -> set[str]:
+    """Street keys named in a route finding's words: "A: B to C" names A; "A and B" or
+    "A / B" names both; a bracketed note is left out."""
+    text = re.sub(r"\([^)]*\)", "", str(text)).split(":")[0]
+    parts = re.split(r"\s+and\s+|\s*/\s*", text)
+    return {k for k in (road_key(p.strip()) for p in parts) if k}
+
+
+def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]:
+    """The report's places: each corner of each entry, each place to watch, each
+    route-study place and barrier; with their point and street keys."""
+    keys_at = {
+        int(i): {road_key(s) for s in str(k).split(";") if s.strip()}
+        for i, k in zip(table.intersection, table.street_keys, strict=True)
+        if pd.notna(k)
+    }
+
+    def keys(where: dict[str, Any]) -> set[str]:
+        at = where.get("intersection")
+        return set(keys_at.get(int(at), set())) if at is not None else set()
+
+    out: list[dict[str, Any]] = []
+    for entry in facts.get("entries", []):
+        for corner in entry.get("corners", []):
+            out.append(
+                {
+                    "id": entry["id"],
+                    "section": "stand-out corner",
+                    "name": corner["name"],
+                    "point": (corner["lat"], corner["lon"]),
+                    "streets": keys(corner) or _streets_in(corner["name"]),
+                }
+            )
+    for place in facts.get("watch", []):
+        out.append(
+            {
+                "id": place["id"],
+                "section": "place to watch",
+                "name": place["name"],
+                "point": (place["lat"], place["lon"]),
+                "streets": keys(place) or _streets_in(place["name"]),
+            }
+        )
+    rf = facts.get("route_findings") or {}
+    for n, p in enumerate(rf.get("places", []), start=1):
+        out.append(
+            {
+                "id": f"route.place.{n}",
+                "section": f"route study ({p.get('mode')})",
+                "name": f"{p.get('kind')}: {p.get('where')}",
+                "point": (p["lat"], p["lon"]),
+                "streets": _streets_in(p.get("where", "")),
+            }
+        )
+    for n, b in enumerate(rf.get("barriers", []), start=1):
+        out.append(
+            {
+                "id": f"route.barrier.{n}",
+                "section": f"route study ({b.get('mode')})",
+                "name": f"{b.get('treatment')}: {b.get('label')}",
+                "point": (b["lat"], b["lon"]),
+                "streets": _streets_in(b.get("label", "")),
+            }
+        )
+    return out
+
+
+def place(
+    items: Iterable[dict[str, Any]], places: list[tuple[set[str], Point]]
+) -> tuple[list[tuple[dict, Project]], list[dict]]:
+    """Items placed on the map, and the ones that could not be, each with why."""
+    placed: list[tuple[dict, Project]] = []
+    unplaced: list[dict] = []
+    for item in items:
+        street = str(item.get("street", ""))
+        if item.get("kind") == "area":
+            unplaced.append({**item, "why": "an area, not a spot or a stretch"})
+            continue
+        ends = [str(item.get("cross_a", ""))]
+        if item.get("kind") == "segment":
+            ends.append(str(item.get("cross_b", "")))
+        points = [locate(street, end, places) for end in ends]
+        missing = [end or "(unnamed)" for end, at in zip(ends, points, strict=True) if at is None]
+        if missing:
+            unplaced.append(
+                {**item, "why": f"no intersection of {street} and {' or '.join(missing)}"}
+            )
+            continue
+        project = Project(
+            plan_id=str(item.get("id", "")),
+            tier=str(item.get("priority", "")),
+            kind=str(item.get("kind", "")),
+            street=street,
+            description=str(item.get("table", "")),
+            points=[p for p in points if p is not None],
+        )
+        placed.append((item, project))
+    return placed, unplaced
+
+
+def _ref(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": item.get("id", ""),
+        "type": item.get("type", ""),
+        "walking_only": item.get("type") == "walk",
+        "kind": item.get("kind", ""),
+        "street": item.get("street", ""),
+        "cross_a": item.get("cross_a", ""),
+        "cross_b": item.get("cross_b", ""),
+        "priority": item.get("priority", ""),
+        "page": item.get("page"),
+        "table": item.get("table", ""),
+        "quote": item.get("quote", ""),
+    }
+
+
+def match(facts: dict[str, Any], table: pd.DataFrame, plan: dict[str, Any]) -> dict[str, Any]:
+    places = intersections(table)
+    placed, unplaced = place(plan.get("items", []), places)
+    rows = []
+    for f in findings(facts, table):
+        found = []
+        for item, project in placed:
+            gap = distance(f["point"], project)
+            if gap <= NEAR_M:
+                found.append(
+                    {
+                        **_ref(item),
+                        "tag": "in plan" if gap <= IN_M else "near plan",
+                        "metres": round(gap),
+                    }
+                )
+        found.sort(key=lambda m: (m["metres"], str(m["id"])))
+        look = [
+            {**_ref(item), "why": item["why"]}
+            for item in unplaced
+            if item.get("street") and road_key(item["street"]) in f["streets"]
+        ]
+        tags = {m["tag"] for m in found}
+        rows.append(
+            {
+                "id": f["id"],
+                "section": f["section"],
+                "name": f["name"],
+                "tag": "in plan"
+                if "in plan" in tags
+                else "near plan"
+                if tags
+                else "needs a human look"
+                if look
+                else "not in plan",
+                "walking_only": bool(found) and all(m["walking_only"] for m in found),
+                "items": found,
+                "needs_a_human_look": look,
+            }
+        )
+    return {
+        "city": facts["city"],
+        "plan": {k: plan.get(k) for k in ("plan", "url", "pdf", "pdf_sha256", "extracted")},
+        "rule": (
+            f"in plan: within {IN_M:g} m of a placed plan item; near plan: within {NEAR_M:g} m;"
+            " needs a human look: an item on one of its streets whose limits could not be placed"
+        ),
+        "placed": len(placed),
+        "not_placed": len(unplaced),
+        "findings": rows,
+    }
+
+
+def _say(m: dict[str, Any], url: str) -> str:
+    where = m["street"] + (f" at {m['cross_a']}" if m["kind"] == "spot" else "")
+    if m["kind"] == "segment":
+        where += f", {m['cross_a'] or '?'} to {m['cross_b'] or '?'}"
+    walk = " **walking only**" if m["walking_only"] else ""
+    page = f"p.{m['page']}"
+    if url:
+        page = f"[{page}]({url}#page={m['page']})"
+    table = f", {m['table']}" if m["table"] else ""
+    return f'{m["id"]} ({m["type"]}{walk}) {where}{table}, {page}: "{m["quote"]}"'
+
+
+def summary(found: dict[str, Any]) -> str:
+    plan = found["plan"]
+    url = str(plan.get("url") or "")
+    lines = [
+        f"# Plan match: {found['city']['name']} (internal, not for publishing)",
+        "",
+        f"Plan: {plan.get('plan') or plan.get('pdf')}, items read {plan.get('extracted')}.",
+        f"Rule: {found['rule']}.",
+        f"{found['placed']} items placed on the map; {found['not_placed']} could not be.",
+        "",
+    ]
+    for f in found["findings"]:
+        tag = f["tag"] + (" (walking only)" if f["walking_only"] else "")
+        lines.append(f"## {f['id']} {f['name']}: {tag}")
+        lines.append("")
+        lines.append(f"_{f['section']}_")
+        lines.append("")
+        for m in f["items"]:
+            lines.append(f"- {m['tag']}, {m['metres']} m: {_say(m, url)}")
+        for m in f["needs_a_human_look"]:
+            lines.append(f"- needs a human look ({m['why']}): {_say(m, url)}")
+        if not f["items"] and not f["needs_a_human_look"]:
+            lines.append("- nothing in the plan's items here")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def run_match(facts_path: Path, ranking_csv: Path, items: Path) -> Path:
+    facts = json.loads(facts_path.read_text())
+    plan = json.loads(items.read_text())
+    # PI-03: another city's items would be placed at this city's corners of the same name.
+    want = facts["city"]["id"] if isinstance(facts.get("city"), dict) else facts.get("city")
+    if plan.get("city") != want:
+        raise SystemExit(f"{items} holds items for {plan.get('city')!r}, not {want!r}")
+    found = match(facts, pd.read_csv(ranking_csv), plan)
+    (facts_path.parent / "plan_match.json").write_text(json.dumps(found, indent=1) + "\n")
+    out = facts_path.parent / "plan_match.md"
+    out.write_text(summary(found))
+    return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="python -m bike_safety_ca.plan_items",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    ex = sub.add_parser("extract", help="read a city's plan PDF into its items file (costs money)")
+    ex.add_argument("city", help="the city's id, as in plan_sources.yaml")
+    ex.add_argument("--root", type=Path, default=Path(), help="where data/ is (default: here)")
+    ex.add_argument("--sources", type=Path, default=SOURCES, help="plan_sources.yaml")
+    ex.add_argument("--yes", action="store_true", help="send it, after the printed estimate")
+    ex.add_argument("--force", action="store_true", help="read the plan even if it is unchanged")
+    mt = sub.add_parser("match", help="match a report's places to the plan's items (free)")
+    mt.add_argument("facts", type=Path, help="the city's facts.json")
+    mt.add_argument("--ranking", type=Path, required=True, help="intersection_ranking.csv")
+    mt.add_argument("--items", type=Path, required=True, help="the plan's items file")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)  # progress shows as each call ends
+    if args.command == "extract":
+        try:
+            extract(args.city, root=args.root, sources=args.sources, yes=args.yes, force=args.force)
+        except RuntimeError as err:
+            sys.exit(f"{args.city}: {err}")
+    else:
+        print(f"wrote {run_match(args.facts, args.ranking, args.items)}")
+
+
+if __name__ == "__main__":
+    main()
