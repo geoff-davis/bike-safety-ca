@@ -70,3 +70,6 @@ Verification used the staged source and the bundled Leaflet code and styles. I d
 MR3-01 is resolved. The phone calculation budgets 48 px for the margins, wrapper and tip inside the rounded 45% cap, and removes the 80 px content floor on phones. The handoff records rendered heights of 193 px on a 428 px map and 135 px on a 300 px map. The fixed frame and 1 px content minimum still bound how small the pop-up can get on a map shorter than about 109 px.
 
 I reviewed the staged calculation against the bundled Leaflet styles and relied on the implementer's recorded browser measurements. I did not rerun the tests or browser checks.
+
+- Reviewer: bsc-reviewer-2
+- Verdict: accepted
