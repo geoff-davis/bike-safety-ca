@@ -75,7 +75,7 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         " in 2015–Nov 2026, 2 of them serious or fatal. Three typical corners like these"
         " would see about 1.5 bike crashes in total over the same years. Two of the corners (Elm Road / Oak Street 1 and Elm Road / Oak"
         " Street 2) are on routes many children take to school. Eight of the 12 crashes"
-        " were broadside crashes. The report also names 2 places to watch, on weak"
+        " were broadside crashes. The report also names 2 places to watch, on weaker"
         " evidence."
     )
 

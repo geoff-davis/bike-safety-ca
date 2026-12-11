@@ -1042,7 +1042,7 @@ def _summary(facts: Facts) -> str:
     watch = len(held.get("watch", []))
     if watch:
         places = "place" if watch == 1 else "places"
-        lines.append(f"The report also names {watch} {places} to watch, on weak evidence.")
+        lines.append(f"The report also names {watch} {places} to watch, on weaker evidence.")
     return " ".join(x for x in lines if x)
 
 

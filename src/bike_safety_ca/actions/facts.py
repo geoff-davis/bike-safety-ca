@@ -1538,7 +1538,7 @@ def facts(
         "watch": watch,
         "watch_rule": (
             f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
-            f" serious or fatal: weak evidence on its own. Up to {WATCH}, those with the most"
+            f" serious or fatal: weaker evidence on its own. Up to {WATCH}, those with the most"
             " potential walking and cycling trips through them first (modelled routes to"
             " schools and other destinations)."
         ),

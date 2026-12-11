@@ -20,7 +20,7 @@ Write only from the fact file. Follow these rules:
 5. Keep the kinds of evidence apart. Listed corners had more crashes than
    similar corners (recorded crashes). Corners the crash model rates highest are
    "the model's riskiest" (expected risk, not recorded crashes). Places to watch
-   always carry the words "weak evidence".
+   always carry the words "weaker evidence".
 6. Give small numbers as counts, never as percentages. Write every count as digits, never in words.
 7. Never assign fault or blame, never say what caused a crash, and never
    describe the people involved beyond what the fact names (for example "a

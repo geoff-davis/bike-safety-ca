@@ -88,7 +88,7 @@ def test_the_file_s_own_mistakes_are_named_one_by_one(tmp_path: Path) -> None:
         tmp_path,
         "corner.9.x: 'a'\n"
         "corner.1:\n  txt: 'a'\n"
-        "watch.1:\n  sentences: ['{watch.1} is weak evidence.', 'Another.']\n"
+        "watch.1:\n  sentences: ['{watch.1} is weaker evidence.', 'Another.']\n"
         "summary: {}\n",
     )
     _, notes = re_.apply(WRITER, facts, folder, root)
@@ -172,10 +172,10 @@ def test_narrative_10_round_2(tmp_path: Path) -> None:
     # NAR-23: one place to watch reads as a count of places, not a comparison.
     facts, folder, root = setup(tmp_path / "c", "")
     shown, found, *_ = re_.nv._slotted(
-        "There is {city.watch_places}, on weak evidence.",
+        "There is {city.watch_places}, on weaker evidence.",
         re_.nv.Index(re_.nv.writer_input(facts, {})),
     )
-    assert shown == "There is 1 place to watch, on weak evidence." and found == []
+    assert shown == "There is 1 place to watch, on weaker evidence." and found == []
     index = re_.nv.Index(re_.nv.writer_input(facts, {}))
     assert (
         re_.nv.check(shown, ["city.watch_places"], index, "patterns", lent="place to watch") == []

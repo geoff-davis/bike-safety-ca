@@ -15,7 +15,7 @@ Flag a passage (by its field, and for `corners` and `watch` by its id in
   street change worked or failed.
 - `evidence`: mixes kinds of evidence: recorded crashes against typical counts,
   the model's expected risk, modelled (not counted) route trips, and places to
-  watch on weak evidence. Each must be named as what it is.
+  watch on weaker evidence. Each must be named as what it is.
 - `children_first`: when `children_first` in the facts is not empty, the
   summary's first sentence is not about those corners. A "heavy children's
   route" is a corner on a route the city marks for children or with at least 50

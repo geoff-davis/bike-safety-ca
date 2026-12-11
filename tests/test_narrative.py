@@ -108,8 +108,8 @@ def test_next_steps_name_no_design_and_watch_lines_say_weak_evidence() -> None:
     step = "Install a protected bike lane on Elm Road."
     assert "prescribes a design" in problems(step, ["corner.1"], "next_steps")
     watch = "Birch Way / Fir Drive stood out too."
-    assert any("weak evidence" in p for p in problems(watch, ["watch.1"], "watch"))
-    watch = "Birch Way / Fir Drive stood out too, on weak evidence."
+    assert any("weaker evidence" in p for p in problems(watch, ["watch.1"], "watch"))
+    watch = "Birch Way / Fir Drive stood out too, on weaker evidence."
     assert problems(watch, ["watch.1"], "watch") == []
 
 
@@ -456,7 +456,7 @@ def rich_problems(text: str, facts: list[str], field: str = "corners") -> list[s
     [
         (
             "Birch Way / Fir Drive had 2 bike crashes, with 1,372 potential walking and cycling"
-            " trips a day (modelled, not counted); this is weak evidence on its own.",
+            " trips a day (modelled, not counted); this is weaker evidence on its own.",
             ["watch.1", "watch.1.bike_crashes", "watch.1.trips"],
             "watch",
         ),

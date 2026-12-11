@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field, ValidationError
 from bike_safety_ca.actions import narrative_slots as slots
 
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 6
+PROMPT_VERSION = 7
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
 REVISE = Path(__file__).with_name("narrative_revise.md")
 REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
@@ -325,7 +325,7 @@ GENERAL = set(
     " bike crash crashes corner corners street streets road roads crossing crossings route"
     " routes trip trips study study's studies child children children's cyclist cyclists"
     " injury injuries injured serious fatal severe police recorded documented records"
-    " reports listed list places place watch weak evidence own rest line lie lies lying"
+    " reports listed list places place watch weak weaker evidence own rest line lie lies lying"
     " heavy heavily high busiest typical typically similar expected estimated potential"
     " modelled counted involved involving involve include including included happened"
     " occurred spread separately extra plan planned adopted active transportation capital"
@@ -933,8 +933,8 @@ def check(
         extra = sorted({w for w in words if len(w) > 2} - allowed)
         if extra:
             problems.append(f"words the facts do not give: {', '.join(extra)}")
-    if field == "watch" and "weak evidence" not in sentence.lower():
-        problems.append('a place to watch not called "weak evidence"')
+    if field == "watch" and "weaker evidence" not in sentence.lower():
+        problems.append('a place to watch not called "weaker evidence"')
     return problems
 
 
