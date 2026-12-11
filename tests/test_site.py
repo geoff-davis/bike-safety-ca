@@ -3232,3 +3232,56 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     # No browser at all: the report goes without pictures rather than stopping.
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]
+
+
+def test_the_residents_report_lists_the_places_the_plan_lines_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # PL-05: with the plan's saved items, the residents' report's plan step names the
+    # places and pages of the entries' plan lines, not the older plan check.
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
+    from bike_safety_ca.site import advocate_report, city_report
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    corner = {"lat": 34.0, "lon": -118.0, "name": "A Street / B Street"}
+    held = {
+        "entries": [
+            {"id": f"corner.{i}", "name": f"Corner {i}", "corners": [corner]} for i in (1, 2)
+        ]
+    }
+    lines = {
+        "plan": {"plan": "Town Active Plan", "url": "https://example.org/plan.pdf"},
+        "entries": {"corner.1": [], "corner.2": [{"id": "B1", "page": 14}, {"id": "W2"}]},
+    }
+    monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    monkeypatch.setattr(site, "plan_lines", lambda *_a, **_k: lines)
+    monkeypatch.setattr(advocate_report, "contacts", lambda *_a, **_k: {"name": "Town"})
+
+    def stale(*_a: object, **_k: object) -> None:
+        raise AssertionError("the plan check is read despite the plan lines")
+
+    monkeypatch.setattr(advocate_report, "plan_refs", stale)
+    given: dict[str, Any] = {}
+
+    class Given(Exception):
+        pass
+
+    def body(*_a: object, **k: Any) -> str:
+        given.update(k)
+        raise Given
+
+    monkeypatch.setattr(advocate_report, "body", body)
+    with pytest.raises(Given):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert given["plans"] == {"corner.2": {"page": 14}}
+    assert given["plan_source"] == {
+        "name": "Town Active Plan",
+        "url": "https://example.org/plan.pdf",
+    }
