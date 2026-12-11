@@ -1961,3 +1961,53 @@ def test_an_unnamed_street_is_named_by_its_ends() -> None:
     # RW-02: the "near" form keeps its place without the road class.
     assert _unnamed("unnamed secondary link near Jay Street") == "an unnamed street near Jay Street"
     assert _unnamed("Main Street (A to B)") == "Main Street (A to B)"
+
+
+def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    first, *rest = [x["id"] for x in held["entries"]]
+    item = {
+        "id": "B1",
+        "type": "bike",
+        "street": "Maple Avenue",
+        "cross_a": "Oak Street",
+        "cross_b": "Elm Road",
+        "priority": "High",
+        "page": 12,
+    }
+    plan = {
+        "plan": "Made-up Active Plan",
+        "url": "https://example.org/plan.pdf",
+        "page_links": True,
+    }
+    held["plan_lines"] = {"plan": plan, "entries": {first: [item]}}
+    page = city_report.body(held, "December 2026")
+    # Each claim names the plan and its page, linked to that page.
+    assert (
+        "In the city's plan: Maple Avenue, Oak Street to Elm Road (cycling, priority High):"
+        ' <a href="https://example.org/plan.pdf#page=12">Made-up Active Plan, p.12</a>.'
+    ) in page
+    assert page.count("Not named in Made-up Active Plan.") == len(rest)
+    assert f"1 of {len(rest) + 1} places listed here are named in Made-up Active Plan." in page
+    # PL-04: a plan whose url plan_sources.yaml does not mark as opening the PDF itself
+    # (a landing page) is linked without a page number.
+    plan |= {"url": "https://example.org/plan", "page_links": False}
+    page = city_report.body(held, "December 2026")
+    assert '<a href="https://example.org/plan">Made-up Active Plan, p.12</a>' in page
+    # A place the plan does not name is given the nearest item, rounded to 10 m.
+    plan |= {"url": "https://example.org/plan.pdf", "page_links": True}
+    held["plan_lines"]["nearest"] = {rest[0]: {**item, "street": "Oak Street", "metres": 113}}
+    near = city_report.body(held, "December 2026")
+    assert (
+        "Not named in Made-up Active Plan. Nearest plan item: Oak Street, Oak Street to"
+        " Elm Road, about 110 m away"
+        ' (<a href="https://example.org/plan.pdf#page=12">Made-up Active Plan, p.12</a>).'
+    ) in near
+    # Without saved plan items the report says nothing of a plan.
+    del held["plan_lines"]
+    plain = city_report.body(held, "December 2026")
+    assert "Made-up Active Plan" not in plain and "city's plan" not in plain

@@ -5,6 +5,9 @@
 #
 # pages: the plan's project id (as in data/plans/<file>.csv) -> the PDF page
 # (counted from the PDF's first page) where the project is described.
+#
+# pdf: the plan's PDF in the main checkout (not committed), which
+# `python -m bike_safety_ca.plan_items extract <city>` reads.
 
 - city: mountain-view
   name: Mountain View Active Transportation Plan (September 2026)
@@ -12,6 +15,9 @@
   # project page (collaborate.mountainview.gov/atp); adopted by the City Council
   # on September 22, 2026.
   url: "https://collaborate.mountainview.gov/32407/widgets/115022/documents/88364"
+  # The url opens the PDF itself, so a report links "#page=N" to a page of it.
+  page_links: true
+  pdf: data/plans/mountain_view_atp.pdf
   pages:
     PP7: 108   # West Middlefield Road cutsheet
     PP8: 109   # Latham Street cutsheet
@@ -24,16 +30,23 @@
   name: Los Altos Complete Streets Master Plan (2022)
   # The city's document center copy of the 2022 plan (250 pages).
   url: "https://www.losaltosca.gov/DocumentCenter/View/1443"
+  page_links: true
+  pdf: data/plans/los_altos_csmp_2022.pdf
   pages:
     B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph
 
 - city: palo-alto
-  name: Palo Alto Bicycle and Pedestrian Transportation Plan (2026)
-  # The city's plan page; the plan was adopted by the City Council on June 15, 2026.
+  name: Palo Alto Bicycle and Pedestrian Transportation Plan (August 2026)
+  # The adopted plan's PDF on the city's site (the file name says August 2026; the plan
+  # was adopted by the City Council on June 15, 2026), the file data/plans/palo_alto_2026.pdf
+  # was downloaded from. Its plan page is https://www.paloalto.gov/bikepedplan.
   # Pages count from the PDF's first page (130 pages). Projects whose ends the plan
   # gives only on its network map (SB_10, BLVD_10, SB_13a/SB_13b) have no page here,
   # so a corner placed by them gets no plan reference.
-  url: "https://www.paloalto.gov/bikepedplan"
+  url: "https://www.paloalto.gov/files/assets/public/v/1/transportation/bicycling-walking/bptp-update-2024/adopted-final-plan/palo-alto_2026-bptp_august-2026.pdf"
+  # The url opens the PDF itself, so a report links "#page=N" to a page of it.
+  page_links: true
+  pdf: data/plans/palo_alto_2026.pdf
   pages:
     BLVD_16: 117          # Table 10: Colorado Avenue bike boulevard, Bryant to Middlefield
     BLVD_CROSSING_3: 86   # project list: Wilkie Way crossing of West Charleston Road

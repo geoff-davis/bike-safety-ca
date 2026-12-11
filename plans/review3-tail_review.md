@@ -4,19 +4,19 @@ The last four findings of site review 3 (2026-12-11), in one change.
 
 ## Current state
 
-- Status: ready for reviewer (round 3)
-- Next action: reviewer reviews round 3
-- Base commit: `e6bce0802374eefe0fece21f97890dd055f7b2c9`; snapshot: `/tmp/bsc-review/review3-tail-r3/`
+- Status: ready for reviewer (loop 2, round 1: merge of main)
+- Next action: reviewer reviews loop 2, round 1
+- Base commit: `e6bce0802374eefe0fece21f97890dd055f7b2c9`; snapshot: `/tmp/bsc-review/review3-tail-2-r1/`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `review3-tail-1`, round 3 of at most 3
+- Loop ID and round: `review3-tail-2`, round 1 of at most 3 (loop 1 accepted in round 3)
 - Implementer (the reviewer replies to this name): `bsc-implementer-5` (Claude), no pane of its own (polls this file), worktree `/home/geoff/Projects/personal/bike-safety-ca-review3-tail`
-- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Reviewer (every round of the loop goes to it): `bsc-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-11T22:42:58Z
+- Expires (UTC): 2026-12-11T23:10:38Z
 
 Please end your round with the template line `- Verdict: accepted` or
 `- Verdict: changes required` under "Review, round 1": the merge script reads
@@ -177,5 +177,39 @@ Accepted for review3-tail-1, round 3.
 - **R3T-03 resolved.** The guide now accounts for the added pattern column taking the printed list onto a second page.
 
 All 527 targeted hospital-profile, junctions, site, command, ranking, and movement-page tests passed. The staged diff reverse-check passed.
+
+- Verdict: accepted
+
+## Loop 2: merge of main
+
+- Loop ID and round: `review3-tail-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-5` (Claude), no pane (polls this file)
+- Reviewer: `bsc-reviewer-2` (Codex)
+- Expires (UTC): 2026-12-11T23:10:38Z
+
+## Handoff, loop 2, round 1
+
+- Tree: `45bb01d3d0d056a83a15843288ffce4a11ddae7e` (the staged merge, this file aside)
+- Why: the merge script stopped on PR 285 because it conflicted with `main`
+  (`8ac76a62`). `main` is merged into the branch. The only conflict was at the
+  end of `tests/test_site.py`, where both sides appended a test (this branch's
+  `test_a_corner_on_a_state_highway_or_county_expressway_says_so`, and main's
+  `test_the_residents_report_lists_the_places_the_plan_lines_name`). Both are
+  kept, unchanged. `docs/guide.md` and `src/bike_safety_ca/site/build.py`
+  merged without conflict.
+- Snapshot: `staged.diff` is `git diff --cached origin/main`, so it shows this
+  branch's change on top of the new main. It has the same 15 files and the
+  same counts (587+, 52-) as the tree accepted in loop 1. The tree is the
+  merged staged files.
+- Verification: `make check` on the merged tree passed, with 1785 tests (main
+  added tests), run by bsc-implementer-5.
+- Please end with the template line `- Verdict: accepted` or
+  `- Verdict: changes required` under "Review, loop 2, round 1".
+
+## Review, loop 2, round 1
+
+- Reviewer: bsc-reviewer-2
+
+Both tests at the conflict site are present as separate functions. The site changes compose the road-owner note with the current city-line note, and the stand-out list still uses the shared map-pattern reader and download registration. The staged diff reverse-checks against the merged snapshot. I relied on the implementer's reported `make check` run for the merged tree.
 
 - Verdict: accepted
