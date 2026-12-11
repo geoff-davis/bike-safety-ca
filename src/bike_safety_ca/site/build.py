@@ -30,7 +30,7 @@ import subprocess
 import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
 from importlib import resources
@@ -339,6 +339,23 @@ def _records_end(city: City) -> str:
             if re.fullmatch(r"\d{4}-\d{2}", last):
                 found.append(last)
     return max(found, default="")
+
+
+def records_partial(city: City) -> bool:
+    """True when the records' last month (``records_to``) was not over when they were
+    tabled: the table was written in that same month, so it holds only part of it."""
+    last = _records_end(city)
+    for prefix in ("area", city.summary):
+        table = city.folder / "summary" / f"{prefix}_records.csv"
+        if not last or not table.exists():
+            continue
+        # Only a table that reaches that month says whether it was over: one ending
+        # earlier was written about another month (CPT-01).
+        ends = str(pd.read_csv(table, dtype=str).get("last", pd.Series([""])).iloc[0])
+        written = datetime.fromtimestamp(table.stat().st_mtime)
+        if ends == last and f"{written:%Y-%m}" == last:
+            return True
+    return False
 
 
 def _priorities(entries: list[dict]) -> list[tuple[str, str, int]]:
@@ -3143,6 +3160,11 @@ def city_report_page(site: Site, city: City, out: Path, thumbnails: bool) -> str
             size=city_report.PICTURE,
         ):
             pictures[entry["id"]] = name
+    # A browser that took some pictures and not others leaves a gap in the printed
+    # report; no pictures at all means no browser, and the report goes without them.
+    missing = [x["name"] for x in held["entries"] if x["id"] not in pictures]
+    if pictures and missing:
+        raise SystemExit(f"{city.name} report: no picture of {'; '.join(missing)}")
     credits = [CRASH_CREDIT, OSM_CREDIT]
     body = city_report.body(
         held,

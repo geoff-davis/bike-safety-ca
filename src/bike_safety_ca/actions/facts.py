@@ -1576,6 +1576,8 @@ def facts(
         "format": FORMAT,
         "city": {"id": city.id, "name": city.name},
         "records_through": build.records_to(city),
+        # The last month only partly in the records: the report says "into" it.
+        "records_partial": build.records_partial(city),
         "years": ranking._period(years),
         "rule": (
             f"Stand-out corners in {city.name} only, never compared with other cities, in"

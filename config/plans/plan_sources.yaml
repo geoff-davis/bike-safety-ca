@@ -26,3 +26,18 @@
   url: "https://www.losaltosca.gov/DocumentCenter/View/1443"
   pages:
     B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph
+
+- city: palo-alto
+  name: Palo Alto Bicycle and Pedestrian Transportation Plan (2026)
+  # The city's plan page; the plan was adopted by the City Council on June 15, 2026.
+  # Pages count from the PDF's first page (130 pages). Projects whose ends the plan
+  # gives only on its network map (SB_10, BLVD_10, SB_13a/SB_13b) have no page here,
+  # so a corner placed by them gets no plan reference.
+  url: "https://www.paloalto.gov/bikepedplan"
+  pages:
+    BLVD_16: 117          # Table 10: Colorado Avenue bike boulevard, Bryant to Middlefield
+    BLVD_CROSSING_3: 86   # project list: Wilkie Way crossing of West Charleston Road
+    SB_11c: 115           # Table 10: Middlefield Road separated bikeway
+    SB_21b: 88            # project list: East Charleston Road, Middlefield to Alma
+    INTERSECTION_4: 87    # project list: Greer Road and Oregon Expressway intersection
+    INTERSECTION_11: 87   # project list: Quarry Road and Arboretum Road

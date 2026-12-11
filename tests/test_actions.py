@@ -1062,7 +1062,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert "What the route studies found" in page
     assert "(at place to watch 1)" in page
     # City-wide, grouped under the study's name: each line starts with what it found.
-    assert '<h3>Town schools</h3><ul class="findings"><li>Finds a hard crossing at <a' in page
+    assert '<h3>Town schools</h3><ul class="findings"><li>A hard crossing at <a' in page
     assert "(at place 1 (Main Street / Oak Street))" in page
 
 
@@ -1687,3 +1687,63 @@ def test_flashing_beacons_are_named_from_the_map_or_a_local_report(tmp_path: Pat
     path.write_text("- {city: town, road: San Antonio Road, facility: beacons}\n")
     with pytest.raises(ValueError, match="source"):
         F.local_facilities(path, "town")
+
+
+def test_a_finding_under_its_study_starts_with_what_was_found() -> None:
+    from bike_safety_ca.site.city_report import _finding_first
+
+    assert _finding_first("finds a hard crossing at A and B.") == "A hard crossing at A and B."
+    assert (
+        _finding_first("finds that a protected bike lane on A Road would help.")
+        == "A protected bike lane on A Road would help."
+    )
+    assert _finding_first("flags a street on A Road.") == "A flagged street on A Road."
+    assert _finding_first("marks a priority place.") == "A priority place."
+
+
+def test_a_report_s_pictures_load_for_print(tmp_path: Path) -> None:
+    # A lazily loaded picture below the first page never loaded in a printed report.
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path))
+    pictures = {x["id"]: f"{i}.webp" for i, x in enumerate(found["entries"])}
+    page = city_report.body(found, "December 2026", pictures)
+    assert page.count('.webp"') == len(pictures) and 'loading="lazy"' not in page
+
+
+def test_a_month_the_records_hold_only_part_of_reads_into(tmp_path: Path) -> None:
+    # Records tabled in their own last month hold only part of it: "into", not "through".
+    import os
+    from datetime import datetime
+
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    table = city.folder / "summary" / "area_records.csv"
+    found = F.facts(city)
+    assert found["records_partial"] is False  # tabled long after November 2024
+    page = city_report.body(found, "December 2026")
+    assert "records through November 2024" in page and "Records through" in page
+    stamp = datetime(2024, 11, 20).timestamp()
+    os.utime(table, (stamp, stamp))
+    found = F.facts(city)
+    assert found["records_partial"] is True
+    page = city_report.body(found, "December 2026")
+    assert "records into November 2024" in page and "Records into November 2024" in page
+
+
+def test_only_the_table_reaching_the_last_month_says_it_is_partial(tmp_path: Path) -> None:
+    # CPT-01: a city table ending in October, written in November, says nothing about
+    # the area table's November, written in December.
+    import os
+    from datetime import datetime
+
+    city = _city(tmp_path)
+    area = city.folder / "summary" / "area_records.csv"
+    own = city.folder / "summary" / f"{city.summary}_records.csv"
+    own.write_text("first,last\n2015-01,2024-10\n")
+    for table, day in ((area, datetime(2024, 12, 2)), (own, datetime(2024, 11, 5))):
+        os.utime(table, (day.timestamp(), day.timestamp()))
+    assert build.records_partial(city) is False
+    os.utime(area, (datetime(2024, 11, 20).timestamp(),) * 2)
+    assert build.records_partial(city) is True
