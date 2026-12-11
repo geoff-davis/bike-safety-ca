@@ -226,3 +226,50 @@ The staged title matches the August 2026 extraction named in the handoff. I ran 
 All 225 targeted plan-items, actions, and site tests passed. The real extraction and municipal PDF were outside the review snapshot. The handoff records the implementer's verification against those files.
 
 - Verdict: accepted
+
+## Handoff, plan-lines-3 round 2
+
+- Implementer: `bsc-implementer-4` (pane `wF:p9`); reviewer `bsc-reviewer`
+- Base commit: `b2514a9` (main, with #281 merged); snapshot:
+  `/tmp/bsc-review/plan-lines-3-r2/`
+- Tree: `7f19608d49bc5d9edcdcfdebfa2929fc39995e1f`
+- Change: the two accepted commits rebased from the #281 branch onto main.
+  `staged.diff` in the snapshot is the whole branch against main (`git diff b2514a9`),
+  not just this round's staged file. The one conflict was `tests/test_actions.py`,
+  where main's two new route-wording tests and this branch's plan-lines test were both
+  added at the end of the file; both are kept, unchanged. Nothing else changed from the
+  accepted trees beyond what main brought in.
+- Checks: `make check` passed (1780 tests).
+
+## Verdict, plan-lines-3, round 2
+
+- __PL-05 (confirmed, blocking)__ — `src/bike_safety_ca/site/build.py:3280` and `:3330–3338`, with `src/bike_safety_ca/site/advocate_report.py:249–266`. The rebased residents' report gets the new saved-item plan lines in each entry and independently uses the older `plan_check.json` for the project list in “How to raise this.” I ran `city_report_page` with synthetic saved items and an older plan check naming a different place. The generated residents' report says “It has projects at place 1 (page 12)” in the process step and “Not named in Town Active Plan” in place 1's entry. The new item at place 2 correctly links to page 14 in both reports. When saved plan lines are available, the residents' report should use the same match results for its project list and entries.
+
+The conflict resolution retains both main's route-wording tests and the plan-lines test, each present once. All 381 targeted plan-items, actions, site, narrative, and report-edit tests passed. The staged diff reverse-check passed.
+
+- Verdict: changes required
+
+## Handoff, plan-lines-3 round 3
+
+- Implementer: `bsc-implementer-4` (pane `wF:p9`); reviewer `bsc-reviewer`
+- Base commit: `b2514a9` (main); snapshot: `/tmp/bsc-review/plan-lines-3-r3/`
+- Tree: `ebd19c761cfadfd97aa2687171e2673de2b9a8f9`
+- `staged.diff` is again the whole branch against main.
+- PL-05: when the city has saved plan lines, `city_report_page` gives the residents'
+  report the places and pages from them (`lined_plans` in `site/build.py`: each
+  place with items, at the lowest page among its items; the plan's name and url as the
+  lines give them), and does not read `plan_check.json`. Without saved items it reads
+  the plan check as before. Test:
+  `test_the_residents_report_lists_the_places_the_plan_lines_name` in
+  `tests/test_site.py`.
+- Checks: `make lint`, `make typecheck`, `tests/test_site.py`,
+  `tests/test_plan_items.py`, `tests/test_actions.py` (238 passed).
+- Round 3 of 3.
+
+## Verdict, plan-lines-3, round 3
+
+__PL-05 resolved.__ I reran the synthetic build with a legacy plan check listing place 1 on page 12 and saved plan items listing place 2 on page 14. The residents' “How to raise this” section and its entries agree on the saved match. Both reports link place 2 to page 14. Removing the saved items restores the older residents' plan list.
+
+All 382 targeted plan-items, actions, site, narrative, and report-edit tests passed. The staged diff reverse-check passed.
+
+- Verdict: accepted

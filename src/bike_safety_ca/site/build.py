@@ -3328,14 +3328,18 @@ def city_report_page(
     if not who or site.repo is None:
         return staff, {}
     folder = (site.narratives or site.repo / NARRATIVES) / city.id
+    # PL-05: with the plan's saved items, the residents' report names the same places
+    # and pages as each entry's plan line; the older plan check only without them.
+    plans, source = (
+        lined_plans(held["plan_lines"])
+        if held.get("plan_lines")
+        else (
+            advocate_report.plan_refs(held, folder, site.repo),
+            nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id),
+        )
+    )
     advocate = advocate_report.body(
-        held,
-        site.built,
-        who,
-        pictures,
-        plans=advocate_report.plan_refs(held, folder, site.repo),
-        plan_source=nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id),
-        credits=credits,
+        held, site.built, who, pictures, plans=plans, plan_source=source, credits=credits
     )
     return staff, {
         advocate_report.PAGE: shell(
@@ -3348,6 +3352,20 @@ def city_report_page(
         ),
         advocate_report.COUNTS: advocate_report.counts_csv(held, CRASH_CREDIT),
     }
+
+
+def lined_plans(
+    lines: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any] | None]:
+    """The places the plan lines name, by id, each with the first page of its items, and
+    the plan's name and address: what the residents' report's plan step lists."""
+    plan = lines["plan"]
+    source = {"name": plan.get("plan"), "url": plan.get("url")} if plan.get("plan") else None
+    pages = {
+        k: [int(m["page"]) for m in items if m.get("page")] for k, items in lines["entries"].items()
+    }
+    plans = {key: {"page": min(found)} for key, found in pages.items() if found}
+    return plans, source
 
 
 def plan_lines(site: Site, city: City, held: dict[str, Any]) -> dict[str, Any] | None:
