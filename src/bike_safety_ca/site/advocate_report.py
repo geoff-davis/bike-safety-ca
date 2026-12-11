@@ -308,7 +308,7 @@ def body(
     return (
         f'<div class="report"><div class="band"><p class="kicker">For residents</p>'
         f"<h1>Bike safety in {city}: places to raise</h1>"
-        f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
+        f'<p class="sub">Records {cr._through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'
         f"{cr._headline(facts)}</div>{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")

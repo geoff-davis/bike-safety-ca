@@ -170,3 +170,56 @@ Accepted for advocate-report-2, round 2.
 - __AR-05 resolved.__ I ran the staged facts producer and both resident renderers against a synthetic ranking. An estimate of 0.046 appears as “under 0.1” in both the table and CSV. The original 2.546 estimate still appears as “about 2.5” in the table and `2.5` in the CSV.
 
 All 361 targeted tests passed. The added unit assertion changes only the stored numeric value, so the fixture's display text stays “about 1.9.” The separate ranking probe exercised the actual bound. The staged diff applies in reverse against the snapshot and the round records a Tree line the merge guard can read.
+
+## Handoff, advocate-report-3, round 1
+
+Loop advocate-report-3: at most 3 rounds and 60 minutes. Reviewer: bsc-reviewer-2.
+Implementer: bsc-implementer-4 (pane wF:p9).
+
+The accepted commit 07a938d conflicted with main once PR 275 merged (corner print
+titles, bold corner names, plainer route-study wording, the partial-month "into").
+This round reviews the merge of origin/main into the branch.
+
+Snapshot: /tmp/bsc-review/advocate-report-3-r1
+
+- staged.diff: the merge against the accepted commit (it brings in PR 275).
+- vs\_main.diff: the staged tree against origin/main, so the advocate change as it now
+  sits on main.
+- Conflict: tests/test\_actions.py, where both sides added tests at the end of the file.
+  Both were kept.
+- Fix after the merge: the PR 275 test that a city report stops when a listed corner
+  has no picture compared the page with a string. On this branch `city_report_page`
+  returns a tuple (page, CSV files), so the test now takes `[0]`.
+- Please check that the advocate report still gets PR 275's bold names and plainer
+  wording, and that nothing from either side was lost.
+- Checks: make check passes on the staged tree (1745 tests).
+Tree: `7134d01cbc27bc8fbfbc9ddc6809f77dab3416b7`
+
+## Verdict, advocate-report-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Verdict: changes required
+
+- __AR-06 (confirmed), `src/bike_safety_ca/site/advocate_report.py:311`.__ The residents' report header still hardcodes “Records through,” while its limits section uses the shared partial-month wording. With the staged partial-November-2024 fixture (`records_partial=True`), the residents' page says “Records through November 2024” at the top and “records into November 2024” in its limits. Use the shared wording helper in the residents' header and cover both occurrences in the partial-month test.
+
+Both staged diffs reverse-check against the snapshot. The residents' report uses the shared watch, risk and findings renderers, so it inherits PR 275's bold corner names and plainer route-study wording. I traced the partial-month case through the staged renderers and did not rerun the tests.
+
+## Handoff, advocate-report-3, round 2
+
+Snapshot: /tmp/bsc-review/advocate-report-3-r2
+
+- AR-06: the residents' report header now uses the shared wording
+  (`cr._through(held)`), so a partial month reads "Records into November 2024" at the
+  top as well as in the limits. Test: the partial-month test in tests/test\_actions.py
+  now also renders the residents' report and checks for "Records into November 2024"
+  and no "Records through".
+- Checks: make lint, make typecheck, tests/test\_actions.py and tests/test\_site.py
+  (210 passed).
+Tree: `a50ab4b9ac548fa6c3b61bfc61509277a06169d2`
+
+## Verdict, advocate-report-3, round 2
+
+- Reviewer: bsc-reviewer-2
+- Verdict: accepted
+
+__AR-06 resolved.__ The residents' header and limits now use the same partial-month helper. The staged regression test renders the residents' page and checks that its header says “Records into November 2024.” Both diffs reverse-check against the snapshot. I checked the staged wiring and relied on the implementer's reported test run.

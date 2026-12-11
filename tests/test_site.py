@@ -3088,3 +3088,34 @@ def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Pat
         page = (out / "exampleton" / "index.html").read_text()
         assert (f"2 of 3: {hook}" in page) is said
         assert html.escape(shown) in page
+
+
+def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two corners left without a picture in a printed report: a gap is a stop, not a
+    # quiet blank; and no picture is loaded lazily, so the print has every one.
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
+    from bike_safety_ca.site import city_report
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    corner = {"lat": 34.0, "lon": -118.0, "name": "A Street / B Street"}
+    held = {
+        "entries": [
+            {"id": f"corner.{i}", "name": f"Corner {i}", "corners": [corner]} for i in (1, 2)
+        ]
+    }
+    monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    took = iter([True, False])
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: next(took))
+    with pytest.raises(SystemExit, match="no picture of Corner 2"):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    # No browser at all: the report goes without pictures rather than stopping.
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]

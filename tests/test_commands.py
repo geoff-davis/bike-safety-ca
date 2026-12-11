@@ -1369,7 +1369,8 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     maps = [c[-1] for c in printed if "crash_movement_map.html" in c[-1]]
     urls = {u.split("crash_movement_map.html")[1] for u in maps}
     assert "" in urls and "?view=risk#34.05000,-118.05000,15" in urls
-    assert any(u.startswith("#") and u.endswith(",18") for u in urls)
+    # A framing at a corner asks for its title by name (the paper says which corner it is).
+    assert any(u.startswith("?place=") and "#" in u and u.endswith(",18") for u in urls)
     assert all((out / f"{n}.pdf").exists() for n in ("whole", "corner", "spot"))
 
     # A name that is not on the map stops the command before anything is printed.

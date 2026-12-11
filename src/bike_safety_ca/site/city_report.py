@@ -155,6 +155,11 @@ def _years(facts: Facts) -> str:
     return f"{facts.text('city.first_year')}–{e(end)}"
 
 
+def _through(held: Mapping[str, Any]) -> str:
+    """ "through" a month the records cover in full, "into" one they hold only part of."""
+    return "into" if held.get("records_partial") else "through"
+
+
 def _lead(facts: Facts, crashes: str, typical: str | None, like: str, more: str = "") -> str:
     """ "6 bike crashes in 2015–Nov 2026; a corner like this would typically see about
     1.2": the count recorded and the model's typical count over the same years. ``more``
@@ -707,7 +712,8 @@ def _entry(
     figure = (
         f'<a class="pic" href="{crash_link(facts, first["lat"], first["lon"])}">'
         f'<img src="{e(picture)}" width="{PICTURE[0]}" height="{PICTURE[1]}"'
-        f' alt="Crash map at {e(first["name"])}" loading="lazy"></a>'
+        # Not loaded lazily: a printed report has no scrolling to load the later ones.
+        f' alt="Crash map at {e(first["name"])}"></a>'
         if picture
         else ""
     )
@@ -739,7 +745,8 @@ def _watch(facts: Facts) -> str:
             else ""
         )
         line = (
-            f'<a href="{crash_link(facts, w["lat"], w["lon"])}">{e(w["name"])}</a>:'
+            # The name in bold, so the list is easy to scan (Geoff, 2026-12-11).
+            f'<strong><a href="{crash_link(facts, w["lat"], w["lon"])}">{e(w["name"])}</a></strong>:'
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), 'a corner like this', kid)}"
         )
         if w.get("trips"):
@@ -777,7 +784,9 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         return ""
     rows = []
     for r in risky:
-        line = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP)}">{e(r["name"])}</a>: '
+        # The name in bold, as in the places to watch, so the list is easy to scan.
+        link = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP)}">{e(r["name"])}</a>'
+        line = f"<strong>{link}</strong>: "
         line += _lead(facts, r["bike_crashes"], r.get("typical_crashes"), "a corner like this")
         if r["listed"] and names.get(str(r.get("entry"))):
             line += f" (listed above as place {e(names[str(r['entry'])])})"
@@ -864,6 +873,26 @@ def _merged(places: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+# Under a study's heading a line starts with the finding, not the study's verb:
+# "A hard crossing at ..." rather than "Finds a hard crossing at ...".
+LEADS = (
+    ("finds that ", ""),
+    ("finds ", ""),
+    ("flags a crossing", "a flagged crossing"),
+    ("flags a street", "a flagged street"),
+    ("marks a priority place", "a priority place"),
+)
+
+
+def _finding_first(text: str) -> str:
+    """A finding's words without the study's verb, starting with a capital."""
+    for verb, noun in LEADS:
+        if text.startswith(verb):
+            text = noun + text[len(verb) :]
+            break
+    return text[:1].upper() + text[1:]
+
+
 def _findings(facts: Facts, names: Mapping[str, str]) -> str:
     """City-wide, what the route studies rank first, each naming the listed places it
     reaches."""
@@ -878,7 +907,7 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
     for text, item in items:
         lead = f"{_study(item)} "
         if item.get("study") and text.startswith(lead):
-            text = text[len(lead)].upper() + text[len(lead) + 1 :]
+            text = _finding_first(text[len(lead) :])
         near = []
         for hit in item.get("near", []):
             said = names.get(hit["id"])
@@ -994,8 +1023,8 @@ def _limits(facts: Facts) -> str:
     return (
         '<section class="limits"><h2>How the list was made, and its limits</h2>'
         f"<p>{e(held['rule'])}</p>"
-        f"<ul><li>Police-recorded bike crashes, {e(held['years'])}, records through"
-        f" {e(held['records_through'])}. Many crashes, minor ones above all, never reach a"
+        f"<ul><li>Police-recorded bike crashes, {e(held['years'])}, records"
+        f" {_through(held)} {e(held['records_through'])}. Many crashes, minor ones above all, never reach a"
         " police report.</li>"
         "<li>Places are compared with others in the city only. The list says nothing"
         " about how this city compares with another.</li>"
@@ -1191,7 +1220,7 @@ def body(
     return (
         f'<div class="report"><div class="band"><p class="kicker">Bike safety briefing</p>'
         f"<h1>Bike safety in {city}: places to start</h1>"
-        f'<p class="sub">Records through {e(held["records_through"])} · made {e(built)}'
+        f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
         f"{_headline(facts)}</div>{summary}"
         f'<p class="map-address">Every place listed here is on the crash map:'
