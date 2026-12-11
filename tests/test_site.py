@@ -3013,9 +3013,14 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert [c.report for c in loaded.cities] == [False, True]
     asked: list[str] = []
 
-    def report(_site: site.Site, city: site.City, _out: Path, _thumbs: bool) -> str:
+    def report(
+        _site: site.Site, city: site.City, _out: Path, _thumbs: bool
+    ) -> tuple[str, dict[str, str]]:
         asked.append(city.id)
-        return f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+        page = f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+        # The residents' version and its counts, written beside the report.
+        residents = page.replace("</p>", '</p><a href="corner-counts.csv">counts</a>')
+        return page, {"advocate.html": residents, "corner-counts.csv": "place,name\n"}
 
     monkeypatch.setattr(site, "city_report_page", report)
     out = tmp_path / "site"
@@ -3027,6 +3032,8 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     site.build(loaded, out, thumbnails=False, reports=True)
     assert asked == ["plainville"]
     assert (out / "plainville" / "report" / "index.html").is_file()
+    assert (out / "plainville" / "report" / "advocate.html").is_file()
+    assert (out / "plainville" / "report" / "corner-counts.csv").read_text() == "place,name\n"
     assert not (out / "exampleton" / "report").exists()
     assert 'href="report/index.html"' in (out / "plainville" / "index.html").read_text()
     assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
@@ -3111,4 +3118,4 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
         site.city_report_page(loaded, city, tmp_path / "out", True)
     # No browser at all: the report goes without pictures rather than stopping.
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
-    assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]
