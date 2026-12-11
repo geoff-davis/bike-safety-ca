@@ -1229,6 +1229,56 @@ the city's own plan, from a hand-made table of the plan's projects kept outside
 the repository, and lists the plan's top-tier projects that no listed corner
 is near.
 
+### Editing the written passages
+
+For now a city report's pages use the template's own words and this edits
+file only: the AI writer's drafts (`make narrative`) stay off the pages
+(`WRITER` in `actions/report_edits.py`). The template opens with what the
+listed corners are and why they matter: their crashes against the typical
+count for corners like them, the ones on routes many children take to
+school, the largest shared pattern and how many places to watch follow.
+
+The written passages of a city report can be replaced by your own words, part
+by part, in `config/report_edits/<city id>.yaml` (`los-altos.yaml`). Each
+top-level key is the part it replaces: `summary`, `routes`, `patterns` or
+`next_steps` (a paragraph, given as `sentences`), or one line, `corner.3` or
+`watch.2` (given as `text`):
+
+```yaml
+corner.2:
+  text: "{corner.2} had {corner.2.bike_crashes}, against {corner.2.typical_crashes}."
+summary:
+  sentences:
+    - "{corner.2} is on a route the city marks for children."
+  facts: [corner.2.heavy_school_route]
+```
+
+Write numbers, years and place names as slots, the fact ids from `facts.json`
+in braces, exactly as the writer does: the page fills each one in from the
+facts with what it counts ("5 police-recorded bike crashes"), so the numbers
+stay right when the facts are rebuilt. `facts` lists any other fact the part
+uses (a next step, a plan, a heavy children's route); in a paragraph, a fact
+that belongs to a place goes to the sentences that name that place's slot, and
+a sentence can carry its own, written as `- text: "…"` with `facts: […]`.
+
+Every edit goes through the same checks as the writer's text. One the checker
+refuses is left out, with its reasons printed while the site builds, and the
+writer's text (or the template's) is used instead. To use it anyway, add
+`keep_anyway: true`; the build still prints the reasons. A slot that is not in
+the facts is never kept.
+
+Running the writer again never touches this file. To record that you have
+read your edits against the current facts:
+
+```bash
+uv run --locked python -m bike_safety_ca.actions.report_edits check output/reports/los-altos
+uv run --locked python -m bike_safety_ca.actions.report_edits stamp output/reports/los-altos
+```
+
+`stamp` writes `edits_checked.json` beside the facts. When a fact an edit uses
+changes later, the build says which edit, which fact, and its old and new
+value, so you can read the wording again and stamp once more.
+
 ## Crash records
 
 This repository holds no crash, party or victim record tables, and its tests

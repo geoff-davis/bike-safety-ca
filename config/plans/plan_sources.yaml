@@ -1,0 +1,28 @@
+# Where each city's own plan is published, for the plan references a city
+# report's written passages may give. A corner the plan check finds "in plan"
+# gets a plan reference only when its plan has a url and its project a page:
+# without both, the report says nothing about the plan.
+#
+# pages: the plan's project id (as in data/plans/<file>.csv) -> the PDF page
+# (counted from the PDF's first page) where the project is described.
+
+- city: mountain-view
+  name: Mountain View Active Transportation Plan (September 2026)
+  # "Final Active Transportation Plan - Adopted September 2026" on the city's
+  # project page (collaborate.mountainview.gov/atp); adopted by the City Council
+  # on September 22, 2026.
+  url: "https://collaborate.mountainview.gov/32407/widgets/115022/documents/88364"
+  pages:
+    PP7: 108   # West Middlefield Road cutsheet
+    PP8: 109   # Latham Street cutsheet
+    PP9: 110   # South Shoreline Boulevard cutsheet
+    PP12: 113  # Dana Street cutsheet
+    PP14: 58   # Table 6, priority projects with extents (North Shoreline Boulevard)
+    C12: 124   # crossings table: Cuesta Drive / Miramonte Avenue
+
+- city: los-altos
+  name: Los Altos Complete Streets Master Plan (2022)
+  # The city's document center copy of the 2022 plan (250 pages).
+  url: "https://www.losaltosca.gov/DocumentCenter/View/1443"
+  pages:
+    B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph

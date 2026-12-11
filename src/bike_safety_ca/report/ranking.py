@@ -77,7 +77,33 @@ FOOTER = (
 def top(path: Path, n: int = 20) -> pd.DataFrame:
     """The ``n`` highest-ranked intersections: in the city or on its line when the ranking
     has a city limit (none, if no corner is), otherwise in the whole area."""
-    return _in_city(pd.read_csv(path)).head(n).reset_index(drop=True)
+    return _in_city(read(path)).head(n).reset_index(drop=True)
+
+
+def read(path: Path) -> pd.DataFrame:
+    """The ranking, each corner with the name readers see (``place_name``, see ``namer``),
+    named from the whole table, so a corner near the city line takes its cross street
+    from the other side too."""
+    table = pd.read_csv(path)
+    if table.empty or not {"streets", "latitude", "longitude", "intersection"} <= set(table):
+        return table
+    name = namer(table)
+    table["place_name"] = [name(row) for _, row in table.iterrows()]
+    return table
+
+
+def label(row: pd.Series) -> str:
+    """A ranked corner's name for readers: ``place_name`` when the table was read with
+    ``read``, otherwise its streets."""
+    held = row.get("place_name")
+    return held if isinstance(held, str) and held else named(row.get("streets"))
+
+
+def _streets_if_renamed(row: pd.Series) -> dict[str, str]:
+    """The corner's streets as the map's other layers name it (``s``), where its reader
+    name differs: the map joins a corner's layers by these, and searches both."""
+    own = named(row.get("streets"))
+    return {"s": own} if label(row) != own else {}
 
 
 def _in_city(table: pd.DataFrame) -> pd.DataFrame:
@@ -101,6 +127,66 @@ def named(streets: Any) -> str:
     return str(streets) if pd.notna(streets) and str(streets).strip() else "unnamed"
 
 
+# How far to look for a cross street to name a corner of one street by.
+NAME_NEAR_M = 150.0
+
+
+def _squared_m(lat: float, lon: float, lats: Any, lons: Any) -> Any:
+    """Squared metres from one point to many, flat-earth, close enough at this range."""
+    across = (lons - lon) * 111_320.0 * math.cos(math.radians(lat))
+    return ((lats - lat) * 110_540.0) ** 2 + across**2
+
+
+def namer(table: pd.DataFrame) -> Any:
+    """A function naming a ranked corner as readers can find it.
+
+    A corner the ranking knows by one street only (where a street meets an unnamed one,
+    or the ramps of an interchange) is named by the nearest other named street in the
+    ranking within ``NAME_NEAR_M``: "Foothill Expressway near Granger Avenue". Where that
+    range also holds a corner of unnamed streets and one of another street alone, the
+    marks of ramps, it is the exit, placed by the cross street's next corner:
+    "Foothill Expressway at the Fremont Avenue exit, near Miramonte Avenue".
+    Corners of two named streets keep their names.
+    """
+    lats = pd.to_numeric(table.latitude, errors="coerce").to_numpy()
+    lons = pd.to_numeric(table.longitude, errors="coerce").to_numpy()
+    ids = table.intersection.to_numpy()
+    streets = table.streets.to_numpy()
+
+    def name(row: pd.Series) -> str:
+        own = named(row.streets)
+        if own == "unnamed" or " / " in own:
+            return own
+        lat, lon = float(row.latitude), float(row.longitude)
+        squared = _squared_m(lat, lon, lats, lons)
+        within = (squared <= NAME_NEAR_M**2).nonzero()[0]
+        near = [i for i in within[squared[within].argsort()] if ids[i] != row.intersection]
+        names = [named(streets[i]) for i in near]
+        cross = [
+            s.strip() for n in names if n != "unnamed" for s in n.split(" / ") if s.strip() != own
+        ]
+        if not cross:
+            return own
+        # The exit is the street of a corner alone in range, the nearest such: only it is
+        # tied to the ramps, where the nearest name may belong to another street.
+        alone = [n for n in names if " / " not in n and n not in ("unnamed", own)]
+        if "unnamed" not in names or not alone:
+            return f"{own} near {cross[0]}"
+        exit_ = alone[0]
+        # The ramps' own corner, where the exit's street meets a third street, places it.
+        beside = [
+            s.strip()
+            for n in names
+            if " / " in n and exit_ in (t.strip() for t in n.split(" / "))
+            for s in n.split(" / ")
+            if s.strip() not in (own, exit_)
+        ]
+        where = f", near {beside[0]}" if beside else ""
+        return f"{own} at the {exit_} exit{where}"
+
+    return name
+
+
 def unusual(path: Path) -> pd.DataFrame | None:
     """The city's corners with unusually many bike crashes, the most extra crashes first.
 
@@ -112,7 +198,7 @@ def unusual(path: Path) -> pd.DataFrame | None:
     the blend has none, and a ranking written before the column was added records none.
     An empty table means no corner in the city stands out.
     """
-    table = _in_city(pd.read_csv(path)).reset_index(drop=True)
+    table = _in_city(read(path)).reset_index(drop=True)
     table["place"] = range(1, len(table) + 1)
     if not {"background_bike_crashes", "chance_above_background"} <= set(table.columns):
         return None
@@ -215,7 +301,8 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
             {
                 "c": place + 1,
                 "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
-                "n": named(row.streets),
+                "n": label(row),
+                **_streets_if_renamed(row),
                 "lat": round(float(row.latitude), 6),
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
@@ -268,20 +355,24 @@ def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> 
     """The city's intersections expected to have at least ``floor`` bike crashes per
     ``PER`` years, as [lat, lon, expected, streets] for the risk circles; none when the
     blend was used."""
-    table = _in_city(pd.read_csv(path))
+    table = _in_city(read(path))
     expected = pd.to_numeric(table.expected_bike_crashes, errors="coerce") * scale(years)
     keep = expected >= floor
     rows = zip(
         table.latitude[keep].astype(float).tolist(),
         table.longitude[keep].astype(float).tolist(),
         expected[keep].astype(float).tolist(),
-        [named(streets) for streets in table.streets[keep]],
+        [(label(row), named(row.get("streets"))) for _, row in table[keep].iterrows()],
         strict=True,
     )
     return {
         "y": _period(years),
         "u": unit(years),
-        "c": [[round(la, 6), round(lo, 6), round(e, 2), n] for la, lo, e, n in rows],
+        # A renamed corner carries its streets fifth, which the map joins its layers by.
+        "c": [
+            [round(la, 6), round(lo, 6), round(e, 2), n] + ([raw] if raw != n else [])
+            for la, lo, e, (n, raw) in rows
+        ],
     }
 
 
@@ -405,7 +496,8 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
         {
             "r": int(row["rank"]),
             "c": place + 1,
-            "n": named(row.streets),
+            "n": label(row),
+            **_streets_if_renamed(row),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "o": int(row.observed_bike_crashes),
@@ -439,7 +531,7 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
-        lines.append(f"| {place} |{area} {html.escape(named(row.streets))} | {why(row, years)} |")
+        lines.append(f"| {place} |{area} {html.escape(label(row))} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
         "which reaches beyond the city. "

@@ -1,4 +1,4 @@
-.PHONY: help format format-all lint typecheck test test-all check hooks demo walkthrough city city-check site preview publish
+.PHONY: help format format-all lint typecheck test test-all check hooks demo walkthrough city city-check narrative site preview publish
 .DEFAULT_GOAL := help
 help: ## list these targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "make %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -61,6 +61,9 @@ city-check: ## the figures for a city's site files, without refitting (same argu
 # out, and anything but the project's production branch is a preview.
 SITE := output/site
 WRANGLER ?= npx wrangler@4
+narrative: ## draft a city report's written passages with Claude: make narrative CITY=los-altos
+	uv run --locked python -m bike_safety_ca.actions.narrative $(CITY) --root .
+
 site: ## build the public site into output/site and check it (needs the real outputs)
 	uv run --locked python -m bike_safety_ca.site --config site/cities.yaml --out $(SITE)
 preview: ## build the site and upload it to a preview address: make preview PROJECT=name

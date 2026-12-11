@@ -356,3 +356,80 @@ def test_a_blend_ranking_is_described_without_an_expected_count(tmp_path: Path) 
     assert "an order, not an expected count" in text
     assert "expected per 10 years" not in text
     assert ranking.has_estimates(pd.read_csv(_ranking(tmp_path / "s.csv")))
+
+
+def _corners(rows: list[tuple[int, object, float, float]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["intersection", "streets", "latitude", "longitude"])
+
+
+# About 11 m of latitude.
+STEP = 0.0001
+
+
+def test_a_corner_of_one_street_is_named_by_the_nearest_cross_street() -> None:
+    table = _corners(
+        [
+            (1, "Oak Road", 37.0, -122.0),
+            (2, "Oak Road / Elm Street", 37.0 + 3 * STEP, -122.0),
+            (3, "Oak Road / Ash Street", 37.0 + 6 * STEP, -122.0),
+            (4, "Oak Road / Far Lane", 37.0 + 200 * STEP, -122.0),
+            (5, "Pine Road / Fir Lane", 37.0 + 300 * STEP, -122.0),
+        ]
+    )
+    name = ranking.namer(table)
+    assert name(table.iloc[0]) == "Oak Road near Elm Street"
+    # Two named streets keep their names; so does a corner with nothing named near it.
+    assert name(table.iloc[1]) == "Oak Road / Elm Street"
+    alone = _corners([(9, "Oak Road", 38.0, -122.0)])
+    assert ranking.namer(pd.concat([table, alone]))(alone.iloc[0]) == "Oak Road"
+
+
+def test_ramps_name_a_corner_at_an_interchange() -> None:
+    table = _corners(
+        [
+            (1, "Big Expressway", 37.0, -122.0),
+            (2, None, 37.0 + 6 * STEP, -122.0),
+            (3, "Cross Avenue", 37.0 + 7 * STEP, -122.0),
+            (4, "Cross Avenue / Side Road", 37.0 + 11 * STEP, -122.0),
+        ]
+    )
+    assert (
+        ranking.namer(table)(table.iloc[0])
+        == "Big Expressway at the Cross Avenue exit, near Side Road"
+    )
+
+
+def test_read_gives_each_corner_its_reader_name(tmp_path: Path) -> None:
+    path = tmp_path / "intersection_ranking.csv"
+    _corners([(1, "Oak Road", 37.0, -122.0), (2, "Oak Road / Elm Street", 37.0003, -122.0)]).to_csv(
+        path, index=False
+    )
+    table = ranking.read(path)
+    assert [ranking.label(row) for _, row in table.iterrows()] == [
+        "Oak Road near Elm Street",
+        "Oak Road / Elm Street",
+    ]
+    # A table read without ``read`` is named by its streets.
+    assert ranking.label(pd.Series({"streets": float("nan")})) == "unnamed"
+
+
+def test_the_exit_is_the_street_of_the_corner_alone_in_range() -> None:
+    # NN-03: the nearest name (Service Road, of a corner of two streets) is not the one tied
+    # to the ramps; the corner of Cross Avenue alone is.
+    table = _corners(
+        [
+            (1, "Big Expressway", 37.0, -122.0),
+            (2, "Service Road / Birch Street", 37.0 + 2 * STEP, -122.0),
+            (3, None, 37.0 + 4 * STEP, -122.0),
+            (4, "Cross Avenue", 37.0 + 6 * STEP, -122.0),
+        ]
+    )
+    assert ranking.namer(table)(table.iloc[0]) == "Big Expressway at the Cross Avenue exit"
+
+
+def test_a_renamed_corner_keeps_its_streets_for_the_map(tmp_path: Path) -> None:
+    # NN-01: the map joins a corner's layers by its streets, so a renamed one carries them.
+    renamed = pd.Series({"streets": "Oak Road", "place_name": "Oak Road near Elm Street"})
+    assert ranking._streets_if_renamed(renamed) == {"s": "Oak Road"}
+    kept = pd.Series({"streets": "Oak Road / Elm Street", "place_name": "Oak Road / Elm Street"})
+    assert ranking._streets_if_renamed(kept) == {}

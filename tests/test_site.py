@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import random
@@ -3040,3 +3041,43 @@ def test_a_city_report_switch_is_true_or_false(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="report must be true or false"):
         site.load(config, tmp_path)
+
+
+def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Path) -> None:
+    # NN-02: a corner of one street is now named by its cross street on the page. A crash
+    # map made since holds it by that name and matches; one made before the rename holds
+    # it by its streets alone and gives it nothing (rebuild the map), never another's.
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked)
+    elm = table.streets.str.startswith("Elm").to_numpy().nonzero()[0][0]
+    other = 1 - elm
+    table.loc[elm, "streets"] = "Elm Street"
+    table.loc[elm, "latitude"] = float(table.latitude[other]) + 0.0003
+    table.loc[elm, "longitude"] = float(table.longitude[other])
+    table = table.assign(
+        intersection=[1, 2],
+        background_bike_crashes=[0.2, 2.4] if elm == 0 else [2.4, 0.2],
+        chance_above_background=[0.96, 0.6] if elm == 0 else [0.6, 0.96],
+        first_year=2019,
+        last_year=2020,
+    )
+    table.to_csv(ranked, index=False)
+    shown = ranking.label(ranking.read(ranked).iloc[elm])
+    assert shown.startswith("Elm Street near ")
+    crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    hook = "cyclist going straight; car or truck right turn, same direction"
+    here = {"lat": float(table.latitude[elm]), "lon": float(table.longitude[elm])}
+    for corner, said in (
+        ({"c": 1, "n": shown, "s": "Elm Street"} | here, True),
+        ({"c": 1, "n": "Elm Street"} | here, False),
+        # Another number is another corner, whatever its name.
+        ({"c": 2, "n": shown, "s": "Elm Street"} | here, False),
+    ):
+        held = json.dumps({"y": "2019–2020", "c": [corner | {"si": 3, "p": [2, 3, hook]}]})
+        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        page = (out / "exampleton" / "index.html").read_text()
+        assert (f"2 of 3: {hook}" in page) is said
+        assert html.escape(shown) in page
