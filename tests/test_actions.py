@@ -895,6 +895,21 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert "<strong>Heavily used by children.</strong>" in shown
     assert "modelled walking and cycling trips to school a school day" in shown
     assert "trips in all pass through each day" in shown and "Heavily used.<" not in shown
+    assert "See the routes to school on the map." not in shown  # no map named
+    # With the map that shows most of its school trips, the badge links to it there.
+    held["route_studies"] = [{"study": "Town schools", "page": "routes-town-schools/map.html"}]
+    routes["school_map"] = {
+        "study": "Town schools",
+        "run": "walk-child",
+        "lat": 37.4,
+        "lon": -122.1,
+    }
+    shown = city_report.body(held, "December 2026")
+    assert (
+        '/routes-town-schools/map.html#37.40000,-122.10000,17,walk-child,">'
+        "See the routes to school on the map.</a>"
+    ) in shown
+    del routes["school_map"]
     routes["heavy_children"] = False
     # On a place to watch the badge follows the corner's name, inside its own item, so it
     # is not read as the item above's.
@@ -1772,6 +1787,9 @@ def test_residents_report_names_safe_routes_only_for_corners_children_use(
     place = one["place"]
     page = A.body(found, "December 2026", WHO)
     assert f"For place {place}, also contact the" in page
+    # The counts are said at each place; the table is gone, its file a download in Sources.
+    assert "<h2>The counts</h2>" not in page
+    assert page.index('href="corner-counts.csv"') > page.index("<h2>Sources</h2>")
     assert "Town Safe Routes to School" in page
     # A city with no program listed gets no such step.
     assert "Safe Routes" not in A.body(found, "December 2026", {**WHO, "safe_routes": None})
@@ -1868,7 +1886,8 @@ def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
     assert rows[0]["corners"] == "3"
     assert rows[0]["heavily_used_by_children"] == "not judged for a group of corners"
     page = A.body(found, "December 2026", WHO)
-    assert "(3 corners, counted together)" in page
+    # The group is said as one on its card (the counts table that also said so is gone).
+    assert "corners like these together" in page
     assert "protected bike lane" not in page and "marked crosswalk" not in page
 
 
