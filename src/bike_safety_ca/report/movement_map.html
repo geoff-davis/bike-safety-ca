@@ -505,6 +505,9 @@ function sitePopup(s,rs){
 const L_=window.L;
 const hv=location.hash.slice(1).split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
 const ASK=new URLSearchParams(location.search); // what the address says is shown: the view, the filters, a pattern, a corner (see address)
+// A printed framing's own name for the place it shows ("#3 · Elm Street / Oak Avenue"): its
+// paper title says which corner it is, since the street names on the map may be cut off.
+const PLACE=(ASK.get("place")||"").slice(0,160);
 // A framing made here is in quarter steps of zoom (see fitTo), and the address is rewritten with it: read back, it keeps its quarter step. After that the zoom goes in whole steps.
 const map=L_.map("map",{zoomSnap:.25}).setView(HASHED?[hv[0],hv[1]]:/*CENTRE*/,HASHED?hv[2]:14);map.options.zoomSnap=1;
 // While the page is laid out for printing, `saved` is the view it had on the screen. Printing changes neither the page nor its
@@ -1219,7 +1222,7 @@ const onPaper=()=>{const f=filters(),i=f.indexOf(" recorded");$("pfilters").inne
 const mapBox=()=>{const r=byId("map").getBoundingClientRect?byId("map").getBoundingClientRect():null;return r&&r.width>0&&r.height>0?r:null;};
 function toPrint(){if(saved)return;const was=mapBox();const a=document.activeElement,p=byId("panel"),dg=layer.getLayers().find(m=>m.of&&m.getElement&&m.getElement()===a);
   saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];onPaper();
-  $("ptitleh").textContent=titled();
+  $("ptitleh").textContent=titled()+(PLACE?` · ${PLACE}`:""); // a printed corner says which it is
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
   if(refit())fitRanked();else if(refitOdd())fitOdd();else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
   // The key is copied once the paper has its own zoom (MPR-01): crossing a level there changes what the key explains.
