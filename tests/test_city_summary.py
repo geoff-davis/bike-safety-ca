@@ -72,8 +72,8 @@ def summary(facts: dict[str, Any]) -> str:
 def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
     assert summary(made_up()) == (
         "These 3 corners stand out in Testville: they had 12 police-recorded bike crashes"
-        " in 2015–Nov 2026, 2 of them serious or fatal, where about 1.5 would be typical"
-        " for corners like these. Two of them (Elm Road / Oak Street 1 and Elm Road / Oak"
+        " in 2015–Nov 2026, 2 of them serious or fatal. Three typical corners like these"
+        " would see about 1.5 bike crashes in total over the same years. Two of them (Elm Road / Oak Street 1 and Elm Road / Oak"
         " Street 2) are on routes many children take to school. Eight of the 12 crashes"
         " were broadside crashes. The report also names 2 places to watch, on weak"
         " evidence."
@@ -85,13 +85,16 @@ def test_the_opening_leaves_out_what_is_not_there() -> None:
     facts["patterns"][1]["crashes"] = "pattern.1.crashes"  # no pattern stands out
     text = summary(facts)
     assert "children" not in text and "watch" not in text and "crashes were" not in text
-    assert text.endswith("typical for corners like these.")
+    assert text.endswith("in total over the same years.")
 
 
 def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
     one = summary(made_up(corners=1, kids=1, watch=1))
     assert one.startswith("This corner stands out in Testville: it had 12")
-    assert "for a corner like it. It is on a route many children take to school." in one
+    assert (
+        "A typical corner like this would see about 0.5 over the same years. It is on a route many children take to school."
+        in one
+    )
     assert "names 1 place to watch" in one
     assert "All of them are on routes" in summary(made_up(corners=2, kids=2))
     assert "One of them, Elm Road / Oak Street 1, is on a route" in summary(made_up(kids=1))

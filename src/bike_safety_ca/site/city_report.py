@@ -1009,14 +1009,21 @@ def _summary(facts: Facts) -> str:
             f" {'of them ' if facts.value('city.listed_bike_crashes') > 1 else ''}"
             "serious or fatal"
         )
-    given = nv.writer_input(held, {})["numbers"].get("city.listed_typical_crashes")
-    if given:
-        like = f"a {noun} like it" if one else f"{noun}s like these"
-        told += f", where {e(str(given['text']))} would be typical for {like}"
     if one:
         lines = [f"This {noun} stands out in {city}: it had {told}."]
     else:
         lines = [f"These {len(entries)} {noun}s stand out in {city}: they had {told}."]
+    # The typical count is the sum over the listed places, over the same years as their
+    # crash count, so it is said as a total for that many typical places.
+    given = nv.writer_input(held, {})["numbers"].get("city.listed_typical_crashes")
+    if given:
+        typical = e(str(given["text"]))
+        lines.append(
+            f"A typical {noun} like this would see {typical} over the same years."
+            if one
+            else f"{_opening(len(entries), str(len(entries)))} typical {noun}s like these"
+            f" would see {typical} bike crashes in total over the same years."
+        )
     kids = [x for x in entries if x["id"] in set(nv.children_first(held))]
     names = e(_and([str(x["name"]) for x in kids])) if kids else ""
     if kids and one:
