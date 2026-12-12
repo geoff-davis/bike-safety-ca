@@ -129,6 +129,11 @@ STEPS = {
         "Consider the crash model's riskiest corners for a safety review before crashes"
         " happen, in the city's Local Road Safety Plan or another systemic safety review."
     ),
+    # Geoff, 2026-12-11: a fix at a corner on the city line may need both cities.
+    "city_line": (
+        "For the corners on the city line, ask the city whether the city or county across"
+        " the line shares the corner: a fix there may need both to work together."
+    ),
 }
 
 # Hours of the day, as bands a reader knows.
@@ -945,6 +950,23 @@ def route_findings(
     }
 
 
+def _city_line(row: pd.Series) -> dict[str, Any]:
+    """Where a corner lies against the city limit, as the ranking marks it:
+    ``on_city_line`` within ``model.ranking.LINE_M`` of the limit, inside or out;
+    ``in_city`` inside it; ``shared_with`` the cities across the line."""
+    shared = row.get("shared_with")
+    return {
+        "on_city_line": str(row.get("on_city_line", "")).lower() == "true",
+        "in_city": str(row.get("in_city", "")).lower() == "true",
+        "shared_with": [x for x in str(shared).split("; ") if x] if isinstance(shared, str) else [],
+    }
+
+
+def _on_line(place: Mapping[str, Any]) -> bool:
+    """Whether a listed place or place to watch has a corner on the city line."""
+    return any(c.get("on_city_line") for c in place.get("corners") or [place])
+
+
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -1078,6 +1100,7 @@ def _watch(
         "destination_kinds": kinds,
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
+        **_city_line(corner.row),
     }
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
@@ -1263,6 +1286,7 @@ def steps(
         ]
     if risk:
         for_step["risk_review"] = ["modelled_risk"]
+    for_step["city_line"] = [x["id"] for x in [*entries, *watch] if _on_line(x)]
     return [
         {"id": f"step.{name}", "step": name, "text": STEPS[name], "for": ids}
         for name, ids in for_step.items()
@@ -1561,7 +1585,7 @@ def facts(
                     "very_likely": bool(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
-                    "on_city_line": str(m.row.get("on_city_line", "")).lower() == "true",
+                    **_city_line(m.row),
                 }
                 for m in members
             ],

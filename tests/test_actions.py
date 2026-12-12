@@ -2129,3 +2129,124 @@ def test_a_spot_and_a_stretch_from_it_are_both_said() -> None:
     items = [{**spot, "kind": "spot", "page": 5}, {**spot, "kind": "segment", "page": 9}]
     assert [m["page"] for m in city_report._distinct(items)] == [5, 9]
     assert len(city_report._distinct([items[0], {**items[0], "page": 7}])) == 1
+
+
+def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
+    # Geoff, 2026-12-11: a listed corner just outside the city says it is in the
+    # neighbour; one inside, on the line, names the city across.
+    from bike_safety_ca.site import city_report
+
+    facts = city_report.Facts({"city": {"name": "Exampleton"}})
+    inside = {"name": "A / B", "on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
+    outside = {**inside, "name": "C / D", "in_city": False}
+    assert city_report._city_line(facts, inside) == (
+        "On the city line with Elmtown. A fix may need Exampleton and Elmtown to work together."
+    )
+    assert city_report._city_line(facts, outside) == (
+        "On the city line with Elmtown: the corner itself is just outside Exampleton."
+        " A fix may need Exampleton and Elmtown to work together."
+        " Crashes on both sides of the line are counted."
+    )
+    assert city_report._city_line(facts, {**outside, "shared_with": []}).startswith(
+        "On the city line: the corner itself is just outside Exampleton."
+    )
+    assert city_report._city_line(facts, {**inside, "on_city_line": False}) == ""
+    one = city_report._city_lines(facts, {"corners": [outside]})
+    assert one.startswith('<p class="line">On the city line with Elmtown: the corner itself')
+    many = city_report._city_lines(facts, {"corners": [inside, {"name": "E / F"}]})
+    assert many.startswith('<p class="line">A / B: On the city line with Elmtown. A fix')
+    assert many.count("<p") == 1
+
+
+def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() -> None:
+    # Geoff, 2026-12-11: corners on the city line are pointed out everywhere in the reports.
+    from bike_safety_ca.site import city_report
+
+    line = {"on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
+    entries: list[dict[str, Any]] = [
+        {
+            "id": "c1",
+            "place": "1",
+            "kind": "corner",
+            "corners": [{"name": "A / B", **line}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        },
+        {
+            "id": "c2",
+            "place": "2",
+            "kind": "corner",
+            "corners": [{"name": "C / D"}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        },
+    ]
+    watch = [{"id": "w1", "name": "E / F", "place": "E / F", **line, "shared_with": []}]
+    steps = F.steps(entries, watch)
+    assert [s for s in steps if s["step"] == "city_line"] == [
+        {
+            "id": "step.city_line",
+            "step": "city_line",
+            "text": F.STEPS["city_line"],
+            "for": ["c1", "w1"],
+        }
+    ]
+    assert all(s["step"] != "city_line" for s in F.steps(entries[1:]))
+    steps = F.steps(entries, watch)
+    held: dict[str, Any] = {"city": {"name": "Exampleton"}, "entries": entries, "watch": watch}
+    held["next_steps"] = steps
+    facts = city_report.Facts(held)
+    assert city_report._across(facts, {"id": "c1", "corner": "A / B"}) == "Elmtown"
+    assert city_report._across(facts, {"id": "w1", "corner": "E / F"}) == ""
+    assert city_report._across(facts, {"id": "c2", "corner": "C / D"}) is None
+    said = city_report._steps(facts, {"c1": "1", "c2": "2"})
+    assert "(place 1 and place to watch E / F)" in said
+    # CL-05: who is across the line is asked, not assumed; CL-06: residents are told too.
+    assert "ask the city whether the city or county across" in F.STEPS["city_line"]
+    from bike_safety_ca.site import advocate_report as A
+
+    assert A._on_line_places(held) == ("place 1 and place to watch E / F", 2)
+    assert A._on_line_places({**held, "next_steps": []}) == ("", 0)
+    raised = A._raise(facts, {}, {}, None)
+    assert "For place 1 and place to watch E / F, ask who shares the corner." in raised
+    assert "Each is on the city line" in raised
+
+
+def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
+    row = pd.Series({"on_city_line": True, "in_city": False, "shared_with": "Elmtown; Oakton"})
+    assert F._city_line(row) == {
+        "on_city_line": True,
+        "in_city": False,
+        "shared_with": ["Elmtown", "Oakton"],
+    }
+    assert F._city_line(pd.Series({"in_city": "True", "shared_with": float("nan")})) == {
+        "on_city_line": False,
+        "in_city": True,
+        "shared_with": [],
+    }
+
+
+def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file() -> None:
+    # Geoff, 2026-12-11: corners on the city line are pointed out everywhere.
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    line = {"on_city_line": True, "in_city": False, "shared_with": ["Elmtown"]}
+    held: dict[str, Any] = {
+        "city": {"name": "Exampleton"},
+        "entries": [
+            {"corners": [{"name": "A / B", **line}]},
+            {"corners": [{"name": "C / D"}, {"name": "E / F", **line, "shared_with": []}]},
+            {"corners": [{"name": "G / H"}]},
+        ],
+    }
+    facts = city_report.Facts(held)
+    # CL-02: the listed places are the denominator; neighbours are not tied to each place.
+    assert city_report.on_line_count(facts) == (
+        '<p class="line">2 of the 3 places listed are on the city line; a fix there may'
+        " need work across it. Across the line: Elmtown.</p>"
+    )
+    assert city_report.on_line_count(city_report.Facts({"entries": []})) == ""
+    assert [A._on_line(x) for x in held["entries"]] == ["with Elmtown", "yes", "no"]

@@ -41,7 +41,19 @@ COLUMNS = (
     "child_cyclist_crashes",
     "typical_crashes",
     "heavily_used_by_children",
+    "on_city_line",
 )
+
+
+def _on_line(place: Mapping[str, Any]) -> str:
+    """A place's corners on the city line, for the counts file: "with <neighbour>" for
+    each (or "yes" with no neighbour named), "; " between a group's, "no" for none."""
+    said = []
+    for c in place.get("corners") or [place]:
+        if c.get("on_city_line"):
+            across = " and ".join(str(n) for n in c.get("shared_with") or [])
+            said.append(f"with {across}" if across else "yes")
+    return "; ".join(said) if said else "no"
 
 
 def contacts(path: Path, city: str) -> dict[str, Any] | None:
@@ -152,6 +164,8 @@ def counts_rows(held: Mapping[str, Any]) -> list[dict[str, Any]]:
                     if x["id"] in heavy
                     else "no"
                 ),
+                # Geoff, 2026-12-11: corners on the city line are pointed out everywhere.
+                "on_city_line": _on_line(x),
             }
         )
     return rows
@@ -175,6 +189,20 @@ def _lead(city: str) -> str:
         " them, and how to bring one to the city. What to build there is for the city's"
         " engineers to work out with the people who use the corner.</p>"
     )
+
+
+def _on_line_places(held: Mapping[str, Any]) -> tuple[str, int]:
+    """The listed places and places to watch on the city line, as the staff report's
+    next step names them, and how many; ("", 0) with none."""
+    ids: list[str] = next(
+        (s["for"] for s in held.get("next_steps", []) if s["step"] == "city_line"), []
+    )
+    listed = [str(x["place"]) for x in held["entries"] if x["id"] in ids]
+    watched = [str(w["place"]) for w in held.get("watch", []) if w["id"] in ids]
+    said = [cr._places(listed)] if listed else []
+    if watched:
+        said.append(f"place{'' if len(watched) == 1 else 's'} to watch {cr._and(watched)}")
+    return " and ".join(said), len(listed) + len(watched)
 
 
 def _raise(
@@ -216,6 +244,16 @@ def _raise(
             f" {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
             " to school a school day through the corner (modelled, not counted). Schools and"
             " parent groups there may already be asking about it.</li>"
+        )
+    line, many = _on_line_places(held)
+    if line:
+        # Geoff, 2026-12-11: corners on the city line are pointed out everywhere; CL-05:
+        # who is across the line is asked, not assumed.
+        steps.append(
+            f"<li><strong>For {line}, ask who shares the corner.</strong>"
+            f" {'It is' if many == 1 else 'Each is'} on"
+            " the city line, so a fix there may need the city or county across the line"
+            " to work with the city.</li>"
         )
     if plan_source and plan_source.get("url"):
         named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
@@ -282,6 +320,7 @@ def body(
         f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'
         f"{cr._headline(facts)}</div>{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
+        + cr.on_line_count(facts)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
