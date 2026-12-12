@@ -126,8 +126,10 @@ STEPS = {
     ),
     "watch_visit": "Ask for an early site visit at the places to watch heavily used by children.",
     "risk_review": (
-        "Consider the crash model's riskiest corners for a safety review before crashes"
-        " happen, in the city's Local Road Safety Plan or another systemic safety review."
+        # Every one of them may already have crashes recorded, so not "before crashes
+        # happen" (CR-12).
+        "Consider the crash model's riskiest corners for a safety review to prevent further"
+        " crashes, in the city's Local Road Safety Plan or another systemic safety review."
     ),
     # Geoff, 2026-12-11: a fix at a corner on the city line may need both cities.
     "city_line": ("Ask who shares the corners on the city line: a fix there may need both sides."),
@@ -976,6 +978,7 @@ def _route_facts(
         key,
         [m.routes for m in members],
         [(float(m.row.latitude), float(m.row.longitude)) for m in members],
+        [m.name for m in members],
     )
     out.update(_route_items(numbers, key, [m.routes for m in members], osm))
     return out
@@ -986,21 +989,36 @@ def _school_facts(
     key: str,
     uses: Sequence[RouteUse],
     at: Sequence[tuple[float, float]] = (),
+    names: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The schools a corner's modelled routes lead to, its modelled school trips a day by
     mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more).
     ``at``: each use's corner, (lat, lon); with it, a corner heavily used by children
-    names the route map that shows the most of its school trips (``school_map``)."""
+    names the route map that shows the most of its school trips (``school_map``).
+    ``names``: each use's corner name; with more than one corner, the one the school
+    trips are counted at is named (``school_corner``, RRF-03)."""
     schools = sorted({s for u in uses for s in u.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
-    total = 0
+    # One corner's trips, the one with the most to school (a corridor's corners are not
+    # mixed mode by mode), so they never come to more than the trips in all through that
+    # corner or the corridor's busiest (CR-02). The total is rounded once and each mode
+    # rounded to add up to it.
+    pick = max(range(len(uses)), key=lambda i: uses[i].kid_people, default=None)
+    busiest = None if pick is None else uses[pick]
+    kept = {
+        mode: people
+        for mode in ("walk", "bike")
+        if busiest is not None and (people := busiest.people(mode, True)) >= KID_PEOPLE
+    }
+    parts = _rounded_parts(kept)
+    total = sum(parts.values())
+    if parts and len(uses) > 1 and pick is not None and pick < len(names):
+        out["school_corner"] = names[pick]
     for mode, word in (("walk", "walking"), ("bike", "cycling")):
-        people = max((u.people(mode, True) for u in uses), default=0.0)
-        if people >= KID_PEOPLE:
-            total += round(people)
+        if mode in parts:
             out[f"school_{mode}_trips"] = numbers.add(
                 f"{key}.school_{mode}_trips",
-                round(people),
+                parts[mode],
                 unit=f"potential {word} trips to school through it a school day (modelled, not counted)",
             )
     out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
@@ -1010,10 +1028,34 @@ def _school_facts(
             total,
             unit="modelled walking and cycling trips to school a school day (modelled, not counted)",
         )
-        shown = _school_map(uses, at)
+        # The map from the same corner the count is from (RRF-02).
+        shown = (
+            _school_map([uses[pick]], [at[pick]]) if pick is not None and pick < len(at) else None
+        )
         if shown:
             out["school_map"] = shown
     return out
+
+
+def busiest_trips(uses: Sequence[RouteUse]) -> tuple[float, list[str], int | None]:
+    """A corridor's trips in all, from its busiest corner, the kinds of destination
+    those trips go to, from that same corner (RRF-01), and which corner it is (its index):
+    (0.0, [], None) with none."""
+    i = max(range(len(uses)), key=lambda i: uses[i].demand, default=None)
+    if i is None:
+        return 0.0, [], None
+    top = uses[i]
+    return top.demand, sorted({top.kinds.get(k, "other") for k in top.destinations}), i
+
+
+def _rounded_parts(parts: Mapping[str, float]) -> dict[str, int]:
+    """Whole numbers for ``parts`` that add up to their rounded total: each rounded down,
+    and the ones left over to the largest fractions (largest remainder)."""
+    whole = {k: math.floor(v) for k, v in parts.items()}
+    left = round(sum(parts.values())) - sum(whole.values())
+    for k in sorted(parts, key=lambda k: parts[k] - whole[k], reverse=True)[:left]:
+        whole[k] += 1
+    return whole
 
 
 def _school_map(
@@ -1252,7 +1294,8 @@ def modelled_risk(
                 f"{key}.typical_crashes",
                 round(whole, 2),
                 about(whole),
-                unit="bike crashes typical for a corner like this over the ranking's years",
+                unit="bike crashes the model estimates for this corner over the ranking's years, its"
+                " own record included (not the typical count for a corner like it)",
             )
         if expected is not None:
             item["expected"] = numbers.add(
@@ -1642,7 +1685,7 @@ def facts(
         )
     for entry, (_, members) in zip(entries, grouped, strict=True):
         # A corridor's corners share their trips, so its busiest corner speaks for it.
-        busiest = max(m.routes.demand for m in members)
+        busiest, kinds, top = busiest_trips([m.routes for m in members])
         if busiest > 0:
             entry["trips"] = numbers.add(
                 f"{entry['id']}.trips",
@@ -1650,6 +1693,14 @@ def facts(
                 unit="potential walking and cycling trips a day through it, or its busiest"
                 " corner (modelled, not counted)",
             )
+            # The kinds of destination those trips go to, from the same corner as the
+            # count, so the page names only those (not "other destinations" when only
+            # schools were studied; CR-02, RRF-01).
+            entry["destination_kinds"] = kinds
+            # A corridor names the corner the count is from, which need not be the one its
+            # school trips are counted at (RRF-03).
+            if len(members) > 1 and top is not None:
+                entry["trips_corner"] = members[top].name
         entry["heavy_use"] = heavy is not None and busiest > 0 and busiest >= heavy
     watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
     spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
