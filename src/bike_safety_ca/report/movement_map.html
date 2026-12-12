@@ -24,6 +24,9 @@ button{font:inherit;color:inherit;padding:3px 10px;border:1px solid var(--line);
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #skipmap{position:absolute;left:8px;top:8px;z-index:1100;padding:10px 14px;background:var(--panel);color:var(--link);font-weight:600;border:2px solid var(--link);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #skipmap:not(:focus){width:1px;height:1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}main{position:relative}
+.lyr{display:inline-block;position:relative;margin-left:6px}.lyr summary{cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:3px 10px;list-style:none}.lyr summary::-webkit-details-marker{display:none}.lyr[open] summary{background:var(--line)}
+#lyrbox{position:absolute;z-index:1001;left:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.15);width:max-content;max-width:min(320px,80vw)}#lyrbox label{display:flex;align-items:center;gap:2px;min-height:30px;cursor:pointer}#lyrbox input{margin:0 4px 0 0}
+@media print{.lyr{display:none}}body.printing .lyr{display:none}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{border:0;border-radius:0;padding:3px 10px}
 .seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--link);color:#fff}
 #more{position:relative}#morebox{position:absolute;top:calc(100% + 4px);left:0;z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100vw - 16px)}#morebox[hidden]{display:none}
@@ -102,7 +105,7 @@ main{flex:1;display:flex;min-height:0}
 @media (max-width:760px){html,body{height:auto}body{display:block}main{display:block}#map{height:60vh;height:60svh;min-height:300px}
   #panel{width:auto;border-left:0;border-top:1px solid var(--line);overflow:visible}}
 @media screen and (max-width:760px){
-  .markk label{min-height:44px}
+  .markk label{min-height:44px}.lyr summary{min-height:44px;display:flex;align-items:center}#lyrbox label{min-height:44px}
   header{padding:6px 12px;gap:4px 10px}h1{flex-basis:100%;margin:0}#print .w{display:none}
   #rkw{flex:1 1 7em;min-width:0}#rkw select{flex:1;min-width:0}#count{flex-basis:100%;margin-left:0}
   #find{flex:1 1 60%;min-width:0}#q{flex:1;width:auto;min-width:0}#q::placeholder{font-size:14px}#link .w{display:none}#fon{flex-basis:100%}
@@ -196,7 +199,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
-<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
+<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><details id="lyr" class="lyr"><summary>Layers</summary><div id="lyrbox"></div></details><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
 <span id="filters">
@@ -808,14 +811,16 @@ const MKOK=v=>v==="unusual"?UNUSUAL.c.length>0:v==="risk"?RANKED.length>0:v==="c
 for(const v of MKALL)mkOf[v]=new Set(MKDEF[v].filter(MKOK));
 let marked=mkOf.crashes; // the view's own choice: see swap
 const MARKS0=()=>MKDEF[byId("view").value||"crashes"].filter(MKOK);
-const unBy=new Map(UNUSUAL.c.map(k=>[at(k.lat,k.lon),k])),MKBLUE="#1f4f96",UNDARK=k=>k.v?UCOL[1]:"#8a7cc4";
+const unBy=new Map(UNUSUAL.c.map(k=>[at(k.lat,k.lon),k])),MKBLUE="#1f4f96";
 {const mp=map.createPane("marks");mp.style.zIndex=455;mp.style.pointerEvents="none"; // above the crashes, below the pop-ups: only a mark's own line takes a click
  const op=map.createPane("ovc");op.style.zIndex=430;} // the recorded crashes under a model's circles
 const mkLayer=L_.layerGroup().addTo(map),mkLines=L_.svg({pane:"marks",padding:.3}),ovLines=L_.svg({pane:"ovc",padding:.3});
-// A big city can have hundreds of stand-out corners: at the city view only the MKCAP with the most extra crashes are drawn
+// A big city can have hundreds of stand-out corners: at the city view only the 20 (10 on a phone) with the most extra crashes are drawn
 // (UNUSUAL.c comes in that order), every one from the neighbourhood view in.
-const MKCAP=20,mkCapped=()=>marked.has("unusual")&&UNUSUAL.c.length>MKCAP&&level()===0;
-const markedCorners=()=>{const out=[];if(marked.has("unusual"))for(const k of mkCapped()?UNUSUAL.c.slice(0,MKCAP):UNUSUAL.c)out.push({key:at(k.lat,k.lon),lat:k.lat,lon:k.lon,n:k.n});
+const mkCap=()=>map.getSize().x<500?10:20,mkCapped=()=>marked.has("unusual")&&UNUSUAL.c.length>mkCap()&&level()===0; // 10 on a phone
+// The stand-out corners ringed now, by place: the capped ones at the city view. A risky corner beyond the cap keeps its frame and gets no ring (CLM-02).
+const ringed=()=>new Set(marked.has("unusual")?(mkCapped()?UNUSUAL.c.slice(0,mkCap()):UNUSUAL.c).map(k=>at(k.lat,k.lon)):[]);
+const markedCorners=()=>{const out=[];if(marked.has("unusual"))for(const k of mkCapped()?UNUSUAL.c.slice(0,mkCap()):UNUSUAL.c)out.push({key:at(k.lat,k.lon),lat:k.lat,lon:k.lon,n:k.n});
   if(marked.has("risk"))for(const k of RANKED){const key=at(k.lat,k.lon);if(!out.some(o=>o.key===key))out.push({key,lat:k.lat,lon:k.lon,n:k.n});}return out;};
 // The recorded crashes in a model's view: a dot per place, sized by its crashes and coloured by the worst injury, under the circles.
 const WORST={"1":0,"2":1,"3":2,"4":3,"0":4},ovCrash=L_.layerGroup();let ovMade=false;
@@ -826,19 +831,27 @@ const makeOv=()=>{if(ovMade)return;ovMade=true;const by=new Map();
   for(const o of [...by.values()].sort((a,b)=>b.n-a.n))L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(o.sv),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);};
 // A mark is sized by what it surrounds: the circle of every crash on the map at its corner (not those the filters keep, so the
 // filters never change a mark: CMM-01), the model's circle in its own view, or a small default.
+// The crashes panel stays about the crashes; one line says how many ringed corners are in view and where their list is.
+const mkNote=()=>{if(inPrint||!marked.has("unusual"))return "";const b=map.getBounds(),rg=ringed(),n=markedCorners().filter(c=>rg.has(c.key)&&b.contains([c.lat,c.lon])).length;
+  return n?`<div class="note">${num(n)} stand-out corner${n===1?" is":"s are"} ringed in view. <button type="button" class="lk" id="toodd" data-f="toodd">See the stand-out list</button></div>`:"";};
 const abt=x=>{const f=figure(x);return /^[0-9]/.test(f)?"about "+f:f;}; // "about 0.5", but "under 0.1" as it is
-let allAt=null,mkDrawn="";const rkR=new Map(CIRCLES.c.map(([la,lo,e])=>[at(la,lo),rr(e)]));
+let allAt=null,mkDrawn="",mkSmall=null;const rkR=new Map(CIRCLES.c.map(([la,lo,e])=>[at(la,lo),rr(e)]));
 function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has("crashes");
   if(crash){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
   if(v==="unusual"){if(crash)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
   // The marks change only with the view, the zoom and the choice: a move alone (a pop-up's own pan into view, say) keeps them,
   // and with them a mark's open pop-up (CLV-01).
-  const sig=[v,map.getZoom(),[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
+  const sig=[v,map.getZoom(),map.getSize().x<500,[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
   mkLayer.clearLayers();if(!allAt){allAt=new Map();for(const r of DATA){const w=where(r),k=at(w[0],w[1]);allAt.set(k,(allAt.get(k)||0)+1);}}
-  for(const c of markedCorners()){const u=v!=="unusual"&&marked.has("unusual")&&unBy.get(c.key),k=v!=="risk"&&marked.has("risk")&&rankAt.get(c.key);if(!u&&!k)continue;
-    const m=allAt.get(c.key)||0,base=v==="risk"?rkR.get(c.key)||6:v==="unusual"?(unBy.has(c.key)?ur(unBy.get(c.key).x):6):lv===0?(m?radius(m):4):lv===1?10:21,r=base+5;
-    if(u){L_.circleMarker([c.lat,c.lon],{renderer:mkLines,radius:r,fill:false,color:"#fff",weight:6,interactive:false}).addTo(mkLayer);
-      L_.circleMarker([c.lat,c.lon],{renderer:mkLines,radius:r,fill:false,color:UNDARK(u),weight:3}).bindPopup(()=>unPop(u)).addTo(mkLayer);}
+  const small=map.getSize().x<500,rg=ringed();
+  // Crossing the phone width changes the cap: the key and the Layers menu say the new one (CLM-01).
+  if(mkSmall!==null&&small!==mkSmall)legend();mkSmall=small;
+  for(const c of markedCorners()){const u=v!=="unusual"&&rg.has(c.key)&&unBy.get(c.key),k=v!=="risk"&&marked.has("risk")&&rankAt.get(c.key);if(!u&&!k)continue;
+    const m=allAt.get(c.key)||0,base=v==="risk"?rkR.get(c.key)||6:v==="unusual"?(unBy.has(c.key)?ur(unBy.get(c.key).x):6):lv===0?(m?radius(m):4):lv===1?10:30,r=base+5;
+    // Two thin purple rings on a white band: unlike the teal ring of a child's crash and the grey outline of an intersection.
+    if(u){const th=small?1.5:2;L_.circleMarker([c.lat,c.lon],{renderer:mkLines,radius:r+2,fill:false,color:"#fff",weight:small?6:8,interactive:false}).addTo(mkLayer);
+      L_.circleMarker([c.lat,c.lon],{renderer:mkLines,radius:r,fill:false,color:UCOL[1],weight:th,interactive:false}).addTo(mkLayer);
+      L_.circleMarker([c.lat,c.lon],{renderer:mkLines,radius:r+4,fill:false,color:UCOL[1],weight:th}).bindPopup(()=>unPop(u)).addTo(mkLayer);}
     if(k){const s=Math.round(r+(u?5:2)),p=map.latLngToContainerPoint([c.lat,c.lon]),q=[[-s,-s],[s,-s],[s,s],[-s,s]].map(([dx,dy])=>map.containerPointToLatLng({x:p.x+dx,y:p.y+dy}));
       L_.polygon(q,{renderer:mkLines,fill:false,color:"#fff",weight:6,interactive:false}).addTo(mkLayer);
       L_.polygon(q,{renderer:mkLines,fill:false,color:MKBLUE,weight:3}).bindPopup(()=>riskPop(k.n,0,k,k.lat,k.lon)).addTo(mkLayer);}}}
@@ -1268,6 +1281,7 @@ function panel(lv,rows,all=rows,more=0){
       line(nm,"Reported movements do not meet. Drawn beside the corner; the dot is not where they met.")+
       line(un,"Wrong side cited, but not against the cyclist. No cyclist is drawn against traffic.")+"</table>";}
   const chk=piece(at);at=h.length;
+  h+=mkNote();
   h+=`<h2>${tip("Repeated patterns",TIPS.repeated)}</h2>`+(pats.length?patList(pats,k=>k,"morepats"):`<div class="note">No pattern with another party repeats in view.</div>`);
   if(na)h+=`<h2>No other party recorded: ${num(na)}</h2><div class="note">Nobody else is on the report. Listed by what the cyclist was doing.</div>${patList(alone,k=>k.slice(0,-SOLO.length),"morealone")}`;
   if((pats.length||na)&&!hi)h+=`<div class="note screen">Click a pattern to pick out its crashes.</div>`;
@@ -1312,7 +1326,8 @@ function panel(lv,rows,all=rows,more=0){
   {const wb=$("widen");if(wb)wb.onclick=()=>{$("area").value="all";want="";draw();legend();};} // the margin's crashes, shown
   // A section's open or closed, as the reader leaves it. One drawn open for paper fires its toggle late, after printing: not theirs.
   for(const d of p.querySelectorAll?p.querySelectorAll("details.sec"):[])d.ontoggle=()=>{if(inPrint||d.dataset.print)return;if(d.open)open.add(d.dataset.sec);else open.delete(d.dataset.sec);};
-  for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun","allmk"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
+  for(const id of ["morepats","morealone","morecr","warnmore","allrk","allun"]){const b=$(id);if(b)b.onclick=()=>{const opening=!open.delete(id);if(opening)open.add(id);want=opening&&firstHidden[id]||id;reveal=true;draw();};} // onclick: one handler, however often drawn
+  {const b=$("toodd");if(b)b.onclick=()=>{spot="";showView("unusual");};} // the crashes panel's way to the stand-out list
   // In the lowered phone sheet the warning is one line: "Read more" also raises the sheet, so what it opens is in sight (MPK-01).
   {const wm=$("warnmore");if(wm){const f=wm.onclick;wm.onclick=()=>{const raise=phone()&&!document.body.classList.contains("sheet-up")&&!open.has("warnmore");f();if(raise)lay(true);};}}
   const un=$("unpick");if(un)un.addEventListener("click",()=>{want="k:"+hi;hi="";draw();}); // back to the pattern's own row
@@ -1370,14 +1385,17 @@ const cityKey=lv=>{if(!cityRings.length)return "";const sw=`<svg width="26" heig
 function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");let k=d.querySelector(".cityk");
   if(!k){d.insertAdjacentHTML("beforeend",'<div class="cityk"></div>');k=d.querySelector(".cityk");}k.innerHTML=cityKey(shown()==="crashes"?level():shown());
   let mk=d.querySelector(".markk");if(!mk){d.insertAdjacentHTML("beforeend",'<div class="markk"></div>');mk=d.querySelector(".markk");}mk.innerHTML=markKey();
-  for(const b of mk.querySelectorAll("input[data-mk]"))b.onchange=()=>{if(b.checked)marked.add(b.dataset.mk);else marked.delete(b.dataset.mk);b.closest("label").dataset.on=b.checked?"1":"0";if(odd())legendLevel=-1;legend(); // the stand-out key names the grey dots only while they are drawn (CLV-03), the labels say what is drawn (CLV-04)
-    const nb=lg.getContainer().querySelector(`input[data-mk="${b.dataset.mk}"]`);if(nb&&nb.focus)nb.focus();draw();};}
-const markKey=()=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os.length)return "";
+  const lb=byId("lyrbox"),lw=byId("lyr");if(lb){const h=markKey(true);lb.innerHTML=h;if(lw)lw.hidden=!h;}
+  // The Layers menu by the view tabs and the key's "Also show" are the same choice: a change in either redraws both.
+  for(const box of [mk,lb])for(const b of box&&box.querySelectorAll?box.querySelectorAll("input[data-mk]"):[])b.onchange=()=>{if(b.checked)marked.add(b.dataset.mk);else marked.delete(b.dataset.mk);
+    if(odd())legendLevel=-1;legend(); // the stand-out key names the grey dots only while they are drawn (CLV-03), the labels say what is drawn (CLV-04)
+    const nb=box.querySelector(`input[data-mk="${b.dataset.mk}"]`);if(nb&&nb.focus)nb.focus();draw();};}
+const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os.length)return "";
   const sw=inner=>`<svg width="26" height="22" viewBox="-13 -11 26 22" aria-hidden="true">${inner}</svg>`,row=(o,svg,text)=>os.includes(o)?`<label data-on="${marked.has(o)?1:0}"><input type="checkbox" data-mk="${o}"${marked.has(o)?" checked":""}>${svg}${text}</label>`:"";
-  return "<b>Also show</b>"+row("crashes",sw(`<circle cx="-4" cy="2" r="3.5" fill="${sevc("3")}"/><circle cx="4" cy="-2" r="4.5" fill="${sevc("2")}"/>`),"Recorded crashes (every one on this map)")+
-    row("unusual",sw(`<circle r="7.5" fill="none" stroke="${UCOL[1]}" stroke-width="3"/>`),`Stand-out corners (${UNUSUAL.c.length>MKCAP&&level()===0?`top ${MKCAP} of ${num(UNUSUAL.c.length)} at this zoom`:num(UNUSUAL.c.length)})`)+
+  return (menu?"":"<b>Also show</b>")+row("crashes",sw(`<circle cx="-4" cy="2" r="3.5" fill="${sevc("3")}"/><circle cx="4" cy="-2" r="4.5" fill="${sevc("2")}"/>`),"Recorded crashes (every one on this map)")+
+    row("unusual",sw(`<circle r="5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/><circle r="8.5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/>`),`Stand-out corners (${UNUSUAL.c.length>mkCap()&&level()===0?`top ${mkCap()} of ${num(UNUSUAL.c.length)} at this zoom`:num(UNUSUAL.c.length)})`)+
     row("risk",sw(`<rect x="-8" y="-8" width="16" height="16" rx="2" fill="none" stroke="${MKBLUE}" stroke-width="3"/>`),`Risky intersections: the model's top ${RANKED.length}`)+
-    `<div class="mut">Drawn without numbers<span class="screen">: click one to see what it is</span>.${v==="crashes"?" The filters change the crashes, not the marks.":""} A corner with no mark is not shown to be safe.</div>`;};
+    (menu?"":`<div class="mut">Drawn without numbers<span class="screen">: click one to see what it is</span>.${v==="crashes"?" The filters change the crashes, not the marks.":""} A corner with no mark is not shown to be safe.</div>`);};
 // On paper a model view's key names the other layers shown with it (the checkboxes are not printed).
 const mkAlso=()=>marked.size?`<div class="markk">${markKey()}</div>`:"";
 function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
