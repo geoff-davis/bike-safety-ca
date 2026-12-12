@@ -7,6 +7,7 @@ import html
 import io
 import json
 import math
+import shutil
 import types
 from pathlib import Path
 from typing import Any, cast
@@ -847,6 +848,89 @@ def test_places_to_watch_by_walking_and_cycling() -> None:
     assert F.heavy_use([0.0, 7.0]) == 7.0
     assert marked[0]["destination_kinds"] == ["school"]
     assert numbers.held[marked[0]["trips"]]["value"] == 300
+
+
+def test_the_briefing_keeps_the_reports_essentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #303: the two-page briefing beside the full report: its places with their counts,
+    # next steps, limits, reporting notes and sources, and the full report named for the
+    # rest; no pictures, so it stays short.
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    note = "Police reporting appears to have fallen in 2024."
+    page = city_report.briefing(held, "December 2026", ["Crash records: TIMS"], notes=[note])
+    for entry in held["entries"]:
+        assert html.escape(entry["name"]) in page
+    first = held["entries"][0]["figures"]
+    assert f"<b>{held['numbers'][first['bike_crashes']]['text']}</b> bike crashes" in page
+    assert '<ul class="headline">' in page and "<img" not in page
+    assert "<h2>Next steps</h2>" in page and "<h2>Limits</h2>" in page
+    assert "never reach a police report" in page and note in page
+    assert "<h2>Sources</h2><p>Crash records: TIMS</p>" in page
+    assert 'href="https://bikesafetyca.org/town/report/"' in page
+    assert 'href="https://bikesafetyca.org/town/crash-map.html?view=unusual"' in page
+    # Past its limit, the rest are counted and left to the full report.
+    monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
+    page = city_report.briefing(held, "December 2026")
+    assert html.escape(held["entries"][1]["name"]) not in page.split("Next steps")[0]
+    rest = len(held["entries"]) - 1
+    assert f"{rest} more place{'' if rest == 1 else 's'} in the full report." in page
+    # The full report offers the briefing at its top, and only when given its address.
+    full = city_report.body(held, "December 2026", briefing_link="briefing.pdf")
+    assert 'For a meeting: <a href="briefing.pdf">print the two-page briefing</a>' in full
+    assert '<p class="sub briefing-link screen">' in full  # not on the report's print
+    assert "two-page briefing" not in city_report.body(held, "December 2026")
+
+
+@pytest.mark.skipif(
+    not build.can_print(),
+    reason="needs Chrome and pdftotext",
+)
+def test_a_long_briefing_still_prints_on_two_pages(tmp_path: Path) -> None:
+    # #303: ten places with long names, all with high estimated school travel, and a
+    # reporting note: the briefing still prints on two Letter pages, every name whole.
+    from importlib import resources
+
+    from bike_safety_ca.plan_items import pdf_pages
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    model = held["entries"][0]
+    long = "Foothill Expressway at the Fremont Avenue exit, near Miramonte Avenue"
+    held["entries"] = [
+        {
+            **model,
+            "id": f"corner.{n}",
+            "place": n,
+            "name": f"{long} ({n})",
+            "routes": {**model.get("routes", {}), "heavy_children": True},
+        }
+        for n in range(1, city_report.BRIEF_PLACES + 1)
+    ]
+    note = "Police reporting appears to have fallen in 2023-2025. " * 3
+    out = tmp_path / "site" / "town" / "report"
+    out.mkdir(parents=True)
+    style = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css")))
+    shutil.copy(style, tmp_path / "site" / "style.css")
+    page = out / city_report.BRIEFING
+    page.write_text(
+        '<!DOCTYPE html><html><head><link rel="stylesheet" href="../../style.css"></head>'
+        '<body><main class="report">'
+        + city_report.briefing(held, "December 2026", ["Crash records: TIMS"], notes=[note])
+        + "</main></body></html>"
+    )
+    printed = build.print_briefing(page)  # stops past two pages
+    text = " ".join(pdf_pages(printed))
+    assert len(pdf_pages(printed)) <= build.BRIEF_PAGES
+    for n in range(1, city_report.BRIEF_PLACES + 1):
+        assert f"({n})" in text
+    assert "Crash records: TIMS" in text
 
 
 def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
