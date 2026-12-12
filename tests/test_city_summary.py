@@ -239,3 +239,126 @@ def test_a_corner_heavily_used_by_children_names_the_map_with_most_of_its_school
         destinations={big: {"walk": 10}}, schools={big}, studies=use.studies, names=use.names
     )
     assert "school_map" not in F._school_facts(numbers, "watch.3", [light], [(37.4, -122.1)])
+
+
+def test_school_trips_add_up_and_never_exceed_the_trips_in_all() -> None:
+    """CR-02: the school total is rounded once and each mode rounded to add up to it, and
+    a corridor's school trips come from one corner, never more than its trips in all."""
+    from bike_safety_ca.actions import facts as F
+
+    def use(walk: float, bike: float, shop: float = 0.0) -> F.RouteUse:
+        key = ("study", "school-1")
+        destinations = {key: {"walk": walk, "bike": bike}}
+        if shop:
+            destinations[("study", "shop")] = {"walk": shop}
+        return F.RouteUse(destinations=destinations, names={key: "Elm School"}, schools={key})
+
+    numbers = F.Numbers()
+    # 7.6 + 225.6 = 233.2: once rounded 233, with modes that add to it (not 8 + 226).
+    one = use(7.6, 225.6)
+    F._school_facts(numbers, "corner.1", [one])
+    walk = numbers.held["corner.1.school_walk_trips"]["value"]
+    bike = numbers.held["corner.1.school_bike_trips"]["value"]
+    assert numbers.held["corner.1.school_trips"]["value"] == walk + bike == round(one.demand)
+    # A corridor: one corner walks most, the other cycles most. Its school trips are the
+    # corner with the most of them, not the largest of each mode added together.
+    walker, cyclist = use(40, 10), use(5, 60)
+    F._school_facts(numbers, "corner.2", [walker, cyclist])
+    assert numbers.held["corner.2.school_trips"]["value"] == 65
+    assert numbers.held["corner.2.school_walk_trips"]["value"] == 5
+    assert max(u.demand for u in (walker, cyclist)) >= 65
+    assert F._rounded_parts({"a": 0.5, "b": 0.5}) in ({"a": 1, "b": 0}, {"a": 0, "b": 1})
+    assert F._rounded_parts({}) == {}
+
+
+def test_trips_in_all_name_only_the_destinations_studied() -> None:
+    """CR-02: "other destinations" only where a study covers some."""
+    held = made_up(corners=1, kids=0)
+    held["numbers"]["corner.1.trips"] = n(233)
+    entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
+    line = c._routes(c.Facts(held), entry)
+    assert "on modelled routes to schools (modelled" in line and "other" not in line
+    entry["destination_kinds"] = ["downtown", "other", "school"]
+    line = c._routes(c.Facts(held), entry)
+    assert "to downtown, other destinations and schools" in line
+
+
+def test_a_partial_last_month_is_said_wherever_the_years_are() -> None:
+    """CR-14: "into Dec 2026" in the masthead, and "part of Dec 2026" in each count."""
+    held = made_up()
+    held["records_through"] = "Dec 2026"
+    assert c._years(c.Facts(held)) == "2015–Dec 2026"
+    held["records_partial"] = True
+    assert c._years(c.Facts(held)) == "2015–part of Dec 2026"
+    # Records that end before the last year's own months stay as the year alone.
+    held["records_through"] = "Nov 2025"
+    assert c._years(c.Facts(held)) == "2015–2026"
+
+
+def test_a_corridor_s_trips_school_map_and_destinations_come_from_one_corner() -> None:
+    """RRF-01, RRF-02: the trips in all and the kinds named come from the busiest corner,
+    and the school badge's map from the corner its count is from."""
+    from bike_safety_ca.actions import facts as F
+
+    elm, pine, station = ("/s/a", "elm"), ("/s/b", "pine"), ("/s/c", "station")
+    first = F.RouteUse(
+        destinations={elm: {"walk": 40, "bike": 20}},
+        names={elm: "Elm School"},
+        kinds={elm: "school"},
+        schools={elm},
+        studies={"/s/a": {"study": "Elm schools", "runs": {"walk": "w1", "bike": "b1"}}},
+    )
+    second = F.RouteUse(
+        destinations={pine: {"bike": 49}, station: {"walk": 10}},
+        names={pine: "Pine School", station: "Station"},
+        kinds={pine: "school", station: "station"},
+        schools={pine},
+        studies={"/s/b": {"study": "Pine schools", "runs": {"bike": "b2"}}},
+    )
+    trips, kinds, top = F.busiest_trips([first, second])
+    assert trips == 60 and kinds == ["school"] and top == 0  # not the other's station
+    assert F.busiest_trips([]) == (0.0, [], None)
+    out = F._school_facts(F.Numbers(), "corner.1", [first, second], [(1.0, 2.0), (3.0, 4.0)])
+    # The count is the first corner's 60; its map is that corner's study, not Pine's.
+    assert out["school_map"] == {"study": "Elm schools", "run": "w1", "lat": 1.0, "lon": 2.0}
+
+
+def test_a_corridor_names_the_corner_each_count_is_from() -> None:
+    """RRF-03: when a corridor's school trips and its trips in all come from different
+    corners, each count names its own corner, so they do not read as one tally."""
+    from bike_safety_ca.actions import facts as F
+
+    elm, station = ("/s/a", "elm"), ("/s/c", "station")
+    school = F.RouteUse(
+        destinations={elm: {"walk": 40, "bike": 20}},
+        names={elm: "Elm School"},
+        kinds={elm: "school"},
+        schools={elm},
+    )
+    busy = F.RouteUse(
+        destinations={station: {"walk": 100}},
+        names={station: "Station"},
+        kinds={station: "station"},
+    )
+    numbers = F.Numbers()
+    routes = F._school_facts(numbers, "corner.1", [school, busy], (), ["A St / 1st", "A St / 2nd"])
+    assert routes["school_corner"] == "A St / 1st"
+    trips, kinds, top = F.busiest_trips([school, busy])
+    assert (trips, kinds, top) == (100, ["station"], 1)
+    held = made_up(corners=1, kids=0)
+    held["numbers"] |= numbers.held
+    held["numbers"]["corner.1.trips"] = n(100)
+    entry = held["entries"][0] | {
+        "kind": "corridor",
+        "trips": "corner.1.trips",
+        "destination_kinds": kinds,
+        "trips_corner": "A St / 2nd",
+        "routes": routes | {"schools": ["Elm School"]},
+    }
+    line = c._routes(c.Facts(held), entry)
+    assert "trips to school a school day at A St / 1st" in line
+    assert "trips in all pass through A St / 2nd each day on modelled routes to stations" in line
+    assert "trips to school pass through A St / 1st each school day" in line
+    # One corner alone names none.
+    alone = F._school_facts(F.Numbers(), "corner.2", [school], (), ["A St / 1st"])
+    assert "school_corner" not in alone

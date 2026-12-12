@@ -539,29 +539,43 @@ def test_redesign_periods(tmp_path: Path) -> None:
     page = city_report.body(found, "December 2026")
     assert "<p>Recorded since Jun 2017:</p>" in page
     assert "<li>Mar 2019: other visible injury, broadside crash</li>" in page
+
     # The Jun 2017 crash came before the second change: no claim that all came after.
-    assert "came after" not in page
-    # Only the Mar 2019 crash: after both, the planned one by its planned month.
+    def claims(text: str) -> bool:
+        return any(x in text for x in ("came after", "were recorded", "was recorded"))
+
+    told = page[page.index('<div class="redesign">') :]
+    assert not claims(told[: told.index("</div>")])
+    # Only the Mar 2019 crash, with a planned last change: placed against its planned
+    # month only, never said to come after a change not known to be done (CR-04).
     later = {**redesign["since"], "crashes": redesign["since"]["crashes"][1:]}
     record = {**redesign, "since": later, "changes": [*redesign["changes"]]}
-    assert "<p>It came after both changes as planned (Jan 2018); when it was" in (
-        city_report._since(record)
-    )
+    said = city_report._since(record)
+    assert "<p>It was recorded in or after Jan 2018, the last change's planned date;" in said
+    assert "when it was finished is not confirmed" in said and "came after" not in said
     # With a likely finish from the sources, it is counted from then.
     record["changes"][-1] = {**record["changes"][-1], "likely_done_by": "2018-06"}
-    assert "and after Jun 2018, by when the last was likely finished." in city_report._since(record)
+    said = city_report._since(record)
+    assert "It was recorded after Jun 2018, by when the last change was likely finished" in said
+    assert "came after" not in said
     # CRF-11: a crash in the stated finish month is not after it.
     record["changes"][-1]["likely_done_by"] = "2019-03"
-    assert "came after" not in city_report._since(record)
+    assert not claims(city_report._since(record))
     # CRF-14: three or more are "all of them", no count made on the page.
     three = {**record["since"], "crashes": record["since"]["crashes"] * 3}
     record["changes"][-1]["likely_done_by"] = "2018-06"
-    assert "<p>All of them came after" in city_report._since({**record, "since": three})
+    assert "<p>All of them were recorded after" in city_report._since({**record, "since": three})
     # A crash before that likely finish leaves the claim out.
     record["changes"][-1]["likely_done_by"] = "2019-06"
-    assert "came after" not in city_report._since(record)
+    assert not claims(city_report._since(record))
     # One change alone: nothing to add.
-    assert "came after" not in city_report._since({**record, "changes": record["changes"][:1]})
+    assert not claims(city_report._since({**record, "changes": record["changes"][:1]}))
+    # Both changes confirmed: then the crashes did come after both.
+    done = [
+        {k: v for k, v in c.items() if k != "likely_done_by"} | {"cutoff": "confirmed"}
+        for c in record["changes"]
+    ]
+    assert "<p>It came after both changes.</p>" in city_report._since({**record, "changes": done})
     assert "Too few crashes" in redesign["caution"]
     assert sum("recent_redesigns" in e for e in found["entries"]) == 1
     note = P.summary(P.check(found, [], found_standouts(city)))
@@ -592,10 +606,14 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     # CRF-01: each opens the map's risky view, where the corner is ranked.
     first = risky[0]
     assert f"crash-map.html?view=risk#{first['lat']:.5f},{first['lon']:.5f}" in page
-    # CRF-04: the recorded count names the ranking's years, beside the typical count over
-    # the same years (one lead line).
+    # CRF-04: the recorded count names the ranking's years, beside the model's estimate
+    # over the same years (one lead line). CR-01: that estimate takes in the corner's own
+    # record, so it is never called the typical count the corners above are given.
     assert found["years"].split("–")[0] in page
-    assert "; a corner like this would typically see about" in page
+    section = page[page.index('<section class="risk">') :]
+    section = section[: section.index("</section>")]
+    assert "; the model estimates about" in section and "would typically see" not in section
+    assert "its own record included" in section
     # Over the ranking's ten years the typical count is the per-ten-years figure.
     assert held[risky[0]["typical_crashes"]]["value"] == held[risky[0]["expected"]]["value"]
     assert "https://bikesafetyca.org/town/methods/risky-intersections.html" not in page
@@ -605,7 +623,7 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     assert f"(listed above as place {place})" in page
     risky[0]["city_line"] = "On the city line with Elsewhere."
     assert (
-        "would typically see about 1.5. On the city line with Elsewhere.</li>"
+        "the model estimates about 1.5 for it. On the city line with Elsewhere.</li>"
         in city_report.body(found, "December 2026").replace(f" (listed above as place {place})", "")
     )
     # A city without a ranking file has no such section.
@@ -2186,9 +2204,16 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     # above is not counted again among the model's.
     assert cr.plan_summary(facts) == (
         '<p class="plan">Named in Made-up Plan: 1 of 1 places listed here, 1 of 2 places to'
-        " watch, 0 of 1 corners where the model expects the most bike crashes and 1 of 3"
+        " watch, 0 of 1 corners where the model expects the most bike crashes (not counting"
+        " the places listed here) and 1 of 3"
         " route-study findings.</p>"
     )
+    # RRF-04: with no main list (and so none of the model's corners left out), no note
+    # points back to one; a place to watch that is also the model's is counted in both.
+    bare = {**held, "entries": [], "modelled_risk": [{"id": "risk.1", "listed": False}]}
+    said_bare = cr.plan_summary(cr.Facts(bare))
+    assert "not counting" not in said_bare and "places listed here" not in said_bare
+    assert "corners where the model expects the most bike crashes and 1 of 3" in said_bare
     link = '<a href="https://example.org/p.pdf#page=7">Made-up Plan, p.7</a>'
     said = f"Oak St, A to B (cycling, no priority given): {link}"
     # The same item twice is said once.
