@@ -12,7 +12,7 @@
 a,.leaflet-container a{color:var(--link)}.leaflet-container .leaflet-bar a{color:#222}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
-.callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p+p{margin-top:6px}
+.callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p.wshort{display:none}.callout p+p{margin-top:6px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
@@ -145,6 +145,7 @@ main{flex:1;display:flex;min-height:0}
   body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}
   body:not(.printing):not(.sheet-up) #panel .callout{display:flex;align-items:baseline;gap:8px}body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .callout p+p{display:none}body:not(.printing):not(.sheet-up) #panel .callout .lk{flex:none}
+  body:not(.printing):not(.sheet-up) #panel .callout p.wshort{display:block;white-space:normal;overflow:visible}body:not(.printing):not(.sheet-up) #panel .callout p:not(.wshort){display:none}
   body.filtering:not(.printing){--peek:0px}body.filtering:not(.printing) #panel,body.filtering:not(.printing) #grab{display:none}
   body:not(.printing) #filters.open{max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain}
   #grab::before{content:"";position:absolute;left:50%;top:9px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
@@ -1257,7 +1258,8 @@ const sec=(id,title,x)=>{if(!x)return "";const m=x.match(/^<h2>(?:<span tabindex
   return `<details class="sec" data-sec="${id}"${inPrint?' data-print="1" open':open.has(id)?" open":""}><summary data-f="sec:${id}"><h2>${esc(title)}</h2></summary>${def?`<div class="note">${def}</div>`:""}${body}</details>`;};
 const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
-  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}`+
+  // On a phone with the sheet lowered only this line shows (#305): the first sentence, cut to the width, hid what it meant.
+  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":'<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'}`+
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
