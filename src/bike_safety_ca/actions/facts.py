@@ -37,7 +37,7 @@ import math
 import re
 import statistics
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -130,10 +130,7 @@ STEPS = {
         " happen, in the city's Local Road Safety Plan or another systemic safety review."
     ),
     # Geoff, 2026-12-11: a fix at a corner on the city line may need both cities.
-    "city_line": (
-        "For the corners on the city line, ask the city whether the city or county across"
-        " the line shares the corner: a fix there may need both to work together."
-    ),
+    "city_line": ("Ask who shares the corners on the city line: a fix there may need both sides."),
 }
 
 # Hours of the day, as bands a reader knows.
@@ -950,12 +947,16 @@ def route_findings(
     }
 
 
-def _city_line(row: pd.Series) -> dict[str, Any]:
+def _city_line(corner: Corner) -> dict[str, Any]:
     """Where a corner lies against the city limit, as the ranking marks it:
     ``on_city_line`` within ``model.ranking.LINE_M`` of the limit, inside or out;
-    ``in_city`` inside it; ``shared_with`` the cities across the line."""
+    ``in_city`` inside it; ``shared_with`` the cities across the line. And
+    ``crashes_beyond_line``, whether any crash counted there is beyond the line, which
+    the crash map shows only with its margin chosen (its ``area=all``)."""
+    row = corner.row
     shared = row.get("shared_with")
     return {
+        "crashes_beyond_line": any(not c.get("la", True) for c in corner.crashes),
         "on_city_line": str(row.get("on_city_line", "")).lower() == "true",
         "in_city": str(row.get("in_city", "")).lower() == "true",
         "shared_with": [x for x in str(shared).split("; ") if x] if isinstance(shared, str) else [],
@@ -1100,7 +1101,7 @@ def _watch(
         "destination_kinds": kinds,
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
-        **_city_line(corner.row),
+        **_city_line(corner),
     }
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
@@ -1187,6 +1188,21 @@ def patterns(
     return found
 
 
+def beyond_line(city: build.City, years: tuple[int, int] | None) -> set[int]:
+    """The crash map's intersections (its ``si``) with a bike crash in the ranking's
+    years beyond the city line (``la`` false), which the map shows only with its margin."""
+    page = build.found(city, "crash-map.html")
+    if page is None:
+        return set()
+    return {
+        int(c["si"])
+        for c in map_crashes(page)
+        if c.get("si") is not None
+        and not c.get("la", True)
+        and (years is None or years[0] <= int(c.get("y", 0)) <= years[1])
+    }
+
+
 def modelled_risk(
     numbers: Numbers,
     city: build.City,
@@ -1194,11 +1210,14 @@ def modelled_risk(
     found: Sequence[Corner],
     grouped: Sequence[tuple[str, Sequence[Corner]]],
     n: int = RISK_TOP,
+    beyond: Collection[int] = (),
 ) -> list[dict[str, Any]]:
     """The model's riskiest intersections in the city, the crash map's "risky intersections"
     view: the most bike crashes expected at a corner like each, a figure driven mostly by
     how busy it is. Each says whether it is also a stand-out corner, and the report's
-    entry (``grouped``: entry key and its corners) that lists it, if one does."""
+    entry (``grouped``: entry key and its corners) that lists it, if one does, and
+    whether a crash counted there is beyond the city line (``beyond``: the crash map's
+    intersections with one, see ``beyond_line``)."""
     # The report needs the ranking (``candidates``), so it is there.
     path = city.folder / "ranking" / "intersection_ranking.csv"
     standout = {int(c.row.intersection) for c in found}
@@ -1224,6 +1243,7 @@ def modelled_risk(
             "per": ranking.unit(years),
             # A corner on the city line counts for the city, as on its page and map.
             "city_line": ranking._line(row).strip(),
+            "crashes_beyond_line": int(row.intersection) in beyond,
         }
         # The same estimate over the ranking's years, beside the count recorded in them.
         whole = ranking._estimate(row.expected_bike_crashes)
@@ -1585,7 +1605,7 @@ def facts(
                     "very_likely": bool(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
-                    **_city_line(m.row),
+                    **_city_line(m),
                 }
                 for m in members
             ],
@@ -1636,7 +1656,7 @@ def facts(
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
-    risk = modelled_risk(numbers, city, years, found, grouped)
+    risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond_line(city, years))
     next_steps = steps(entries, watch, findings, risk)
     for entry in entries:
         del entry["_severe"]

@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.actions import narrative as nv
+from bike_safety_ca.model.ranking import LINE_M
 from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
 
@@ -60,13 +61,31 @@ def view(lat: float, lon: float) -> str:
     return f"#{lat:.5f},{lon:.5f},{ZOOM}"
 
 
+def area(place: Mapping[str, Any]) -> str:
+    """The crash map's area for a place: ``area=all`` (the city and its margin) where a
+    crash counted at one of its corners is beyond the city line, which the map opens
+    without; else nothing."""
+    corners = place.get("corners") or [place]
+    return "area=all" if any(c.get("crashes_beyond_line") for c in corners) else ""
+
+
 def _site(facts: Facts, path: str) -> str:
     return f"{SITE}/{facts.held['city']['id']}/{path}"
 
 
-def crash_link(facts: Facts, lat: float, lon: float, page: str = CRASH_MAP) -> str:
+def crash_link(
+    facts: Facts,
+    lat: float,
+    lon: float,
+    page: str = CRASH_MAP,
+    place: Mapping[str, Any] | None = None,
+) -> str:
     """The crash map on the published site, at a place, with stand-out corners shown
-    (or with ``page``'s view, such as the risky intersections)."""
+    (or with ``page``'s view, such as the risky intersections), and with the margin
+    beyond the city line where ``place`` has crashes counted there (``area``)."""
+    wide = area(place) if place is not None else ""
+    if wide:
+        page += ("&" if "?" in page else "?") + wide
     return e(_site(facts, page) + view(lat, lon))
 
 
@@ -348,10 +367,11 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     link to the route map that shows the most of those trips there (Geoff, 2026-12-11)."""
     shown = routes.get("school_map")
     url = routes_link(facts, shown, "") if shown else ""
-    see = f' <a href="{url}">See the routes to school on the map.</a>' if url else ""
+    # The words themselves link to the map, with no extra phrase (Geoff, 2026-12-11).
+    said = f'<a href="{url}">Heavily used by children.</a>' if url else "Heavily used by children."
     return (
-        f"<strong>Heavily used by children.</strong> {facts.text(routes['school_trips'])}"
-        " modelled walking and cycling trips to school a school day (modelled, not counted)." + see
+        f"<strong>{said}</strong> {facts.text(routes['school_trips'])}"
+        " modelled walking and cycling trips to school a school day (modelled, not counted)."
     )
 
 
@@ -735,26 +755,17 @@ def _after_heading(section: str, sentences: Sequence[Mapping[str, Any]], plans: 
 
 
 def _city_line(facts: Facts, corner: Mapping[str, Any]) -> str:
-    """Words for a corner on the city line (Geoff, 2026-12-11): the city across it, and
-    whether the corner itself is just outside the city. Its crashes are counted
-    on both sides of the line. "" for a corner not on the line."""
+    """A short tag for a corner on the city line (Geoff, 2026-12-11: an indication, not
+    sentences): "City line", the cities across it, and "just outside <city>" when the
+    corner itself is outside the city (CL-01: never said to be in the neighbour). ""
+    for a corner not on the line."""
     if not corner.get("on_city_line"):
         return ""
     names = [str(x) for x in corner.get("shared_with") or []]
-    across = _and(names) if names else ""
-    city = e(str(facts.held["city"]["name"]))
-    # A fix at a corner on the line may need both sides (Geoff, 2026-12-11); CL-04: only
-    # nearness is known, so it is said as a possibility.
-    both = f"{city} and {e(across)}" if across else f"{city} and whoever is across the line"
-    may = f"A fix may need {both} to work together."
-    if corner.get("in_city", True):
-        return f"On the city line{' with ' + e(across) if across else ''}. {may}"
-    # CL-01: the neighbour is only near (``shared_with``), so the corner is said to be
-    # outside the city, not inside the neighbour.
-    return (
-        f"On the city line{' with ' + e(across) if across else ''}: the corner itself is"
-        f" just outside {city}. {may} Crashes on both sides of the line are counted."
-    )
+    parts = ["City line", *([_and(names)] if names else [])]
+    if not corner.get("in_city", True):
+        parts.append(f"just outside {facts.held['city']['name']}")
+    return e(" · ".join(parts))
 
 
 def _across(facts: Facts, hit: Mapping[str, Any]) -> str | None:
@@ -778,11 +789,9 @@ def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
     corners = entry.get("corners") or [entry]
     said = [(c, _city_line(facts, c)) for c in corners]
     said = [(c, x) for c, x in said if x]
-    if not said:
-        return ""
     if len(corners) == 1:
-        return f'<p class="line">{said[0][1]}</p>'
-    return "".join(f'<p class="line">{e(c["name"])}: {x}</p>' for c, x in said)
+        return "".join(f' <span class="tag">{x}</span>' for _, x in said)
+    return "".join(f' <span class="tag">{x} ({e(c["name"])})</span>' for c, x in said)
 
 
 def _entry(
@@ -795,14 +804,14 @@ def _entry(
     first = entry["corners"][0]
     picture = pictures.get(entry["id"])
     figure = (
-        f'<a class="pic" href="{crash_link(facts, first["lat"], first["lon"])}">'
+        f'<a class="pic" href="{crash_link(facts, first["lat"], first["lon"], place=entry)}">'
         f'<img src="{e(picture)}" width="{PICTURE[0]}" height="{PICTURE[1]}"'
         # Not loaded lazily: a printed report has no scrolling to load the later ones.
         f' alt="Crash map at {e(first["name"])}"></a>'
         if picture
         else ""
     )
-    title = f'<a href="{crash_link(facts, first["lat"], first["lon"])}">{e(entry["name"])}</a>'
+    title = f'<a href="{crash_link(facts, first["lat"], first["lon"], place=entry)}">{e(entry["name"])}</a>'
     severe = facts.value(entry["figures"]["severe_crashes"]) > 0
     corners = (
         f'<p class="sub">Corners: {e(_and([c["name"] for c in entry["corners"]]))}.</p>'
@@ -812,8 +821,9 @@ def _entry(
     redesigns = "".join(_redesign(facts, r) for r in entry.get("recent_redesigns", []))
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
-        f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{_city_lines(facts, entry)}{written}"
+        f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}'
+        f"{_city_lines(facts, entry)}</h3>"
+        f"{corners}{written}"
         f"{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
@@ -963,7 +973,7 @@ def _watch(facts: Facts) -> str:
         )
         line = (
             # The name in bold, so the list is easy to scan (Geoff, 2026-12-11).
-            f'<strong><a href="{crash_link(facts, w["lat"], w["lon"])}">{e(w["name"])}</a></strong>:'
+            f'<strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">{e(w["name"])}</a></strong>:'
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), 'a corner like this', kid)}"
         )
         if w.get("trips"):
@@ -973,7 +983,7 @@ def _watch(facts: Facts) -> str:
                 f" each day on modelled routes to {e(kinds)} (modelled, not counted)"
             )
         if _city_line(facts, w):
-            line += f". {_city_line(facts, w).removesuffix('.')}"
+            line += f' <span class="tag">{_city_line(facts, w)}</span>'
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
             line += f". Mapped there: {_and(said)}"
@@ -1005,7 +1015,7 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
     rows = []
     for r in risky:
         # The name in bold, as in the places to watch, so the list is easy to scan.
-        link = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP)}">{e(r["name"])}</a>'
+        link = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP, place=r)}">{e(r["name"])}</a>'
         line = f"<strong>{link}</strong>: "
         line += _lead(facts, r["bike_crashes"], r.get("typical_crashes"), "a corner like this")
         if r["listed"] and names.get(str(r.get("entry"))):
@@ -1251,12 +1261,20 @@ def _limits(facts: Facts) -> str:
         if held.get("route_studies")
         else ""
     )
+    # Said once here, not at each corner (Geoff, 2026-12-11).
+    line = (
+        f"<li>City line: a corner within {LINE_M:g} m of the city limit, inside it or just"
+        " outside. Its crashes on both sides of the line are counted.</li>"
+        if on_line_count(facts)
+        else ""
+    )
     return (
         '<section class="limits"><h2>How the list was made, and its limits</h2>'
         f"<p>{e(held['rule'])}</p>"
         f"<ul><li>Police-recorded bike crashes, {e(held['years'])}, records"
         f" {_through(held)} {e(held['records_through'])}. Many crashes, minor ones above all, never reach a"
         " police report.</li>"
+        f"{line}"
         "<li>Places are compared with others in the city only. The list says nothing"
         " about how this city compares with another.</li>"
         "<li>A corner's typical count comes from the crash model: what a corner with the"
@@ -1403,14 +1421,21 @@ def on_line_count(facts: Facts) -> str:
     on = [x for x in entries if any(c.get("on_city_line") for c in x.get("corners") or [x])]
     if not on:
         return ""
+    # CL-02: only the cities across the line at every place counted, so "with" holds
+    # for each of them; none shared by all, and the count goes without names.
     across = sorted(
-        {str(n) for x in on for c in x.get("corners") or [x] for n in c.get("shared_with") or []}
+        set.intersection(
+            *(
+                {str(n) for c in x.get("corners") or [x] for n in c.get("shared_with") or []}
+                for x in on
+            )
+        )
     )
-    near = f" Across the line: {e(_and(across))}." if across else ""
+    near = f" with {e(_and(across))}" if across else ""
     return (
         f'<p class="line">{len(on)} of the {len(entries)} places listed'
-        f" {'are' if len(on) != 1 else 'is'} on the city line; a fix there may need"
-        f" work across it.{near}</p>"
+        f" {'are' if len(on) != 1 else 'is'} on the city line{near}; fixes there may need"
+        " both sides.</p>"
     )
 
 

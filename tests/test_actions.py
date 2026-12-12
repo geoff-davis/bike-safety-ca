@@ -7,8 +7,10 @@ import html
 import io
 import json
 import math
+import types
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from unittest import mock
 
 import geopandas as gpd
 import pandas as pd
@@ -895,7 +897,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert "<strong>Heavily used by children.</strong>" in shown
     assert "modelled walking and cycling trips to school a school day" in shown
     assert "trips in all pass through each day" in shown and "Heavily used.<" not in shown
-    assert "See the routes to school on the map." not in shown  # no map named
+    assert "Heavily used by children.</a>" not in shown  # no map named
     # With the map that shows most of its school trips, the badge links to it there.
     held["route_studies"] = [{"study": "Town schools", "page": "routes-town-schools/map.html"}]
     routes["school_map"] = {
@@ -907,8 +909,9 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     shown = city_report.body(held, "December 2026")
     assert (
         '/routes-town-schools/map.html#37.40000,-122.10000,17,walk-child,">'
-        "See the routes to school on the map.</a>"
+        "Heavily used by children.</a></strong>"
     ) in shown
+    assert "See the routes to school" not in shown  # the words themselves link (Geoff)
     del routes["school_map"]
     routes["heavy_children"] = False
     # On a place to watch the badge follows the corner's name, inside its own item, so it
@@ -2139,23 +2142,19 @@ def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
     facts = city_report.Facts({"city": {"name": "Exampleton"}})
     inside = {"name": "A / B", "on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
     outside = {**inside, "name": "C / D", "in_city": False}
-    assert city_report._city_line(facts, inside) == (
-        "On the city line with Elmtown. A fix may need Exampleton and Elmtown to work together."
-    )
+    # Geoff, 2026-12-11: a short tag, not sentences.
+    assert city_report._city_line(facts, inside) == "City line · Elmtown"
     assert city_report._city_line(facts, outside) == (
-        "On the city line with Elmtown: the corner itself is just outside Exampleton."
-        " A fix may need Exampleton and Elmtown to work together."
-        " Crashes on both sides of the line are counted."
+        "City line · Elmtown · just outside Exampleton"
     )
-    assert city_report._city_line(facts, {**outside, "shared_with": []}).startswith(
-        "On the city line: the corner itself is just outside Exampleton."
+    assert city_report._city_line(facts, {**outside, "shared_with": []}) == (
+        "City line · just outside Exampleton"
     )
     assert city_report._city_line(facts, {**inside, "on_city_line": False}) == ""
     one = city_report._city_lines(facts, {"corners": [outside]})
-    assert one.startswith('<p class="line">On the city line with Elmtown: the corner itself')
+    assert one == ' <span class="tag">City line · Elmtown · just outside Exampleton</span>'
     many = city_report._city_lines(facts, {"corners": [inside, {"name": "E / F"}]})
-    assert many.startswith('<p class="line">A / B: On the city line with Elmtown. A fix')
-    assert many.count("<p") == 1
+    assert many == ' <span class="tag">City line · Elmtown (A / B)</span>'
 
 
 def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() -> None:
@@ -2204,28 +2203,76 @@ def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() 
     said = city_report._steps(facts, {"c1": "1", "c2": "2"})
     assert "(place 1 and place to watch E / F)" in said
     # CL-05: who is across the line is asked, not assumed; CL-06: residents are told too.
-    assert "ask the city whether the city or county across" in F.STEPS["city_line"]
+    assert F.STEPS["city_line"].startswith("Ask who shares the corners on the city line")
     from bike_safety_ca.site import advocate_report as A
 
     assert A._on_line_places(held) == ("place 1 and place to watch E / F", 2)
     assert A._on_line_places({**held, "next_steps": []}) == ("", 0)
     raised = A._raise(facts, {}, {}, None)
     assert "For place 1 and place to watch E / F, ask who shares the corner." in raised
-    assert "Each is on the city line" in raised
+    assert "Each is on the city line.</li>" in raised
 
 
 def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
     row = pd.Series({"on_city_line": True, "in_city": False, "shared_with": "Elmtown; Oakton"})
-    assert F._city_line(row) == {
+    beyond = F.Corner(row, [{"si": 1, "la": True}, {"si": 1, "la": False}])
+    assert F._city_line(beyond) == {
+        "crashes_beyond_line": True,
         "on_city_line": True,
         "in_city": False,
         "shared_with": ["Elmtown", "Oakton"],
     }
-    assert F._city_line(pd.Series({"in_city": "True", "shared_with": float("nan")})) == {
+    inside = F.Corner(pd.Series({"in_city": "True", "shared_with": float("nan")}), [{"la": True}])
+    assert F._city_line(inside) == {
+        "crashes_beyond_line": False,
         "on_city_line": False,
         "in_city": True,
         "shared_with": [],
     }
+
+
+def test_a_place_with_crashes_beyond_the_line_opens_the_map_with_its_margin() -> None:
+    # The crash map opens on the city alone, so a corner whose counted crashes lie
+    # beyond the line showed none of them in its picture or at its link: both now ask
+    # for the margin (area=all), and only where a counted crash needs it.
+    from bike_safety_ca.site import city_report
+
+    beyond = {"corners": [{"crashes_beyond_line": False}, {"crashes_beyond_line": True}]}
+    assert city_report.area(beyond) == "area=all"
+    assert city_report.area({"corners": [{"crashes_beyond_line": False}]}) == ""
+    assert city_report.area({"name": "E / F"}) == ""
+    assert city_report.area({"crashes_beyond_line": True}) == "area=all"
+    facts = city_report.Facts({"city": {"id": "town"}, "numbers": {}})
+    link = city_report.crash_link(facts, 37.4, -122.1, place=beyond)
+    assert link.endswith("/town/crash-map.html?view=unusual&amp;area=all#37.40000,-122.10000,18")
+    plain = city_report.crash_link(facts, 37.4, -122.1, place={"corners": [{}]})
+    assert plain.endswith("/town/crash-map.html?view=unusual#37.40000,-122.10000,18")
+    bare = city_report.crash_link(facts, 37.4, -122.1, page="crash-map.html", place=beyond)
+    assert "/town/crash-map.html?area=all#" in bare
+    # The modelled-risk rows carry the flag too (LT-02), and their links use it.
+    row = {"lat": 37.4, "lon": -122.1, "crashes_beyond_line": True}
+    risk = city_report.crash_link(facts, 37.4, -122.1, city_report.RISK_MAP, place=row)
+    assert "crash-map.html?view=risk&amp;area=all#" in risk
+
+
+def test_the_risk_rows_know_the_intersections_with_crashes_beyond_the_line(
+    tmp_path: Path,
+) -> None:
+    # The crash map's intersections with a crash in the years beyond the line (la false).
+    rows = [
+        {"si": 1, "y": 2020, "la": False},
+        {"si": 2, "y": 2020, "la": True},
+        {"si": 3, "y": 2010, "la": False},
+        {"y": 2020, "la": False},
+    ]
+    page = tmp_path / "crash_movement_map.html"
+    page.write_text(f"<script>const DATA={json.dumps(rows)};</script>")
+    city = cast(F.build.City, types.SimpleNamespace(folder=tmp_path, id="town", name="Town"))
+    with mock.patch.object(F.build, "found", return_value=page):
+        assert F.beyond_line(city, (2018, 2022)) == {1}
+        assert F.beyond_line(city, None) == {1, 3}
+    with mock.patch.object(F.build, "found", return_value=None):
+        assert F.beyond_line(city, None) == set()
 
 
 def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file() -> None:
@@ -2245,8 +2292,15 @@ def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file
     facts = city_report.Facts(held)
     # CL-02: the listed places are the denominator; neighbours are not tied to each place.
     assert city_report.on_line_count(facts) == (
-        '<p class="line">2 of the 3 places listed are on the city line; a fix there may'
-        " need work across it. Across the line: Elmtown.</p>"
+        '<p class="line">2 of the 3 places listed are on the city line;'
+        " fixes there may need both sides.</p>"
     )
+    # With a different city across at each place, no one city is named for both;
+    # one shared by every place is.
+    held["entries"][1]["corners"][1]["shared_with"] = ["Oakton"]
+    assert "on the city line;" in city_report.on_line_count(facts)
+    held["entries"][1]["corners"][1]["shared_with"] = ["Oakton", "Elmtown"]
+    assert "are on the city line with Elmtown;" in city_report.on_line_count(facts)
+    held["entries"][1]["corners"][1]["shared_with"] = []
     assert city_report.on_line_count(city_report.Facts({"entries": []})) == ""
     assert [A._on_line(x) for x in held["entries"]] == ["with Elmtown", "yes", "no"]
