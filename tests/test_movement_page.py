@@ -5115,3 +5115,35 @@ def test_the_filters_never_resize_a_mark() -> None:
         "const a=r();T_.set('who','child');console.log(JSON.stringify([a,r()]));",
     )
     assert found[0] and found[0] == found[1]
+
+
+def test_a_corner_on_the_city_line_is_tagged_in_the_lists_and_pop_ups() -> None:
+    """A corner on the city line carries the short tag the city pages give it, in the
+    printed lists and the pop-ups alike; a corner inside the city carries none."""
+    marks = [
+        {"r": 1, "c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "o": 3, "e": 1.0}
+        | {"w": "why", "l": ["West & Co"]},
+        {"r": 2, "c": 2, "n": "C / D", "lat": 34.06, "lon": -118.04, "o": 2, "e": 0.5, "w": "why"},
+    ]
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            {"c": 1, "si": 7, "n": "E / F", "lat": 34.07, "lon": -118.03, "x": 1.2, "v": True}
+            | {"o": 3, "t": 0.4, "w": "stands out", "l": []},
+        ],
+    }
+    # A circle beyond the listed corners, on the line too: its pop-up is tagged as well.
+    circles = {"y": "2019–2024", "u": "per 10 years", "c": [[34.08, -118.02, 0.6, "G / H"]]}
+    circles["l"] = [[34.08, -118.02, ["Oakton"]]]
+    out = _node(
+        _page_script([_crash(si=7)], ranked=marks, unusual=corners, circles=circles),
+        'const t=s=>(s.match(/<span class="tag line">[^<]*<\\/span>/g)||[]);'
+        "console.log(JSON.stringify({rank:t(rankTable()),un:t(unusualTable()),"
+        "risk:[t(riskPop('A / B',0,RANKED[0],34.05,-118.05)),"
+        "t(riskPop('C / D',0,RANKED[1],34.06,-118.04)),t(riskPop('G / H',0.6,undefined,34.08,-118.02))],"
+        "pop:t(unPop(UNUSUAL.c[0]))}));",
+    )
+    west = '<span class="tag line">City line · West &amp; Co</span>'
+    alone = '<span class="tag line">City line</span>'  # no city named across the line
+    oakton = '<span class="tag line">City line · Oakton</span>'
+    assert out == {"rank": [west], "un": [alone], "risk": [[west], [], [oakton]], "pop": [alone]}

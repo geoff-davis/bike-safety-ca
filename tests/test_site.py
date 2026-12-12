@@ -3179,15 +3179,15 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     whole = site.Site(title="t", intro="", state_reports=(), counties={}, cities=cities)
     alpha, beta = cities
     assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
-        '<span class="sub">On the city line with Beta (#2 there)</span>'
+        ' <span class="tag line">City line · Beta (#2 there)</span>'
     )
     assert site.line_note(whole, alpha, "risk", 4, "Elm Street / Line Road") == ""
     assert site.line_note(whole, beta, "risk", 2, "Line Road / Elm St") == (
-        '<span class="sub">On the city line with Alpha (#1 there)</span>'
+        ' <span class="tag line">City line · Alpha (#1 there)</span>'
     )
     # Not on Beta's list; Gamma is not a city on the site.
     assert site.line_note(whole, alpha, "risk", 3, "Pine Street / Line Road") == (
-        '<span class="sub">On the city line with Beta and Gamma</span>'
+        ' <span class="tag line">City line · Beta · Gamma</span>'
     )
     # Inside the city, or not the list's corner of that number: nothing.
     assert site.line_note(whole, alpha, "risk", 2, "Oak Avenue / Main Street") == ""
@@ -3209,7 +3209,7 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     _line_ranking(tmp_path / "b", [("Line Road / Elm St", 9, "Alpha", 37.0), beta_rows[0]])
     os.utime(path, ns=(path.stat().st_mtime_ns + 10**9,) * 2)
     assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
-        '<span class="sub">On the city line with Beta (#1 there)</span>'
+        ' <span class="tag line">City line · Beta (#1 there)</span>'
     )
 
 
