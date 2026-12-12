@@ -40,7 +40,7 @@ COLUMNS = (
     "serious_or_fatal_crashes",
     "child_cyclist_crashes",
     "typical_crashes",
-    "heavily_used_by_children",
+    "high_estimated_school_travel",
     "on_city_line",
 )
 
@@ -157,7 +157,7 @@ def counts_rows(held: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "typical_crashes": figure("typical_crashes"),
                 # A group of corners is not judged: its walking and cycling counts can
                 # come from different corners, so "no" would say more than is known.
-                "heavily_used_by_children": (
+                "high_estimated_school_travel": (
                     "not judged for a group of corners"
                     if x.get("kind") == "corridor"
                     else "yes"
@@ -240,8 +240,8 @@ def _raise(
         places = cr._places([str(x["place"]) for x in kids])
         steps.append(
             f"<li><strong>For {places}, also contact the {name}.</strong>"
-            f" {'It is' if len(kids) == 1 else 'Each is'} heavily used by children, with"
-            f" {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
+            f" {'It has' if len(kids) == 1 else 'Each has'} high estimated school travel, with"
+            f" an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
             " to school a school day through the corner (modelled, not counted). Schools and"
             " parent groups there may already be asking about it.</li>"
         )
@@ -331,7 +331,7 @@ def body(
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place, {cr._years(facts)}: police-recorded bike crashes,"
         " what a corner like it typically records (from the crash model, modelled, not"
-        " counted), serious or fatal crashes, and whether it is heavily used by children."
+        " counted), serious or fatal crashes, and whether it has high estimated school travel."
         f' <a href="{COUNTS}">Download them (CSV)</a>. The file holds counts only, no'
         " crash on its own.</p></section></div>"
     )
