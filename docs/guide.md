@@ -1265,11 +1265,12 @@ picture of the crash map at each listed place, the places to watch, children's
 routes to school (for a city with a route study), the shared patterns, the next
 steps and the limits. The check against the city's plan stays off it.
 
-`python -m bike_safety_ca.actions.plan_check FACTS PLAN --ranking CSV` is an
+`python -m bike_safety_ca.actions.plan_check FACTS ITEMS --ranking CSV` is an
 internal check, not published: it tags each listed corner as in, near or not in
-the city's own plan, from a hand-made table of the plan's projects kept outside
-the repository, and lists the plan's top-tier projects that no listed corner
-is near.
+the city's own plan, from the plan's items as `plan_items extract` read them
+(`data/plans/<city>_plan_items.json`, below), and lists the plan's high-priority
+items that no listed corner is near. Each corner's nearest item carries its page
+in the plan, which the report's plan references link to.
 
 ### The plan's items, read once by a model
 
