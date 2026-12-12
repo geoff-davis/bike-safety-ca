@@ -251,9 +251,7 @@ def _raise(
         # who is across the line is asked, not assumed.
         steps.append(
             f"<li><strong>For {line}, ask who shares the corner.</strong>"
-            f" {'It is' if many == 1 else 'Each is'} on"
-            " the city line, so a fix there may need the city or county across the line"
-            " to work with the city.</li>"
+            f" {'It is' if many == 1 else 'Each is'} on the city line.</li>"
         )
     if plan_source and plan_source.get("url"):
         named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
