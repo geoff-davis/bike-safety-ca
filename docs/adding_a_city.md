@@ -61,16 +61,15 @@ because the commands' defaults read another area without saying so.
 
 ## 3. The city print
 
-The command prints a framing for the printed city map, centred on the middle
-of the 1st to 99th percentile of the cyclist crashes the map draws inside the
-city limit (centred on the city limit's box instead, Sunnyvale's print lost
-118 of its 535 crashes). Add it to the city's config in your worktree, with a
-comment if the zoom is not 13:
+The command prints the framing for the printed city map. With no centre or
+zoom, the print is framed on paper on every crash its filters keep, so the
+whole city fits whatever its shape (#302). Add it to the city's config in your
+worktree:
 
 ```yaml
 # Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
 prints:
-  - {name: city, centre: [37.37436, -122.02636], zoom: 13}
+  - {name: city}
 ```
 
 Then run `make city` again in the main checkout, naming the worktree's
@@ -84,9 +83,8 @@ make city CONFIG=../bike-safety-ca-<task>/config/<city>.yaml OUT=output/<city>_<
 name, and `BOUNDARIES` (the Census place outlines the model names a
 neighbouring city from, at corners on the city line) to `data/raw/<city>/boundaries`
 where step 1 made it, else the shared `data/raw/boundaries`. The command now prints how many crashes the print shows ("city print:
-514 of 535 crashes in view"). Under 95%, try zoom 12 and say so in the
-comment, as Oakland's config does (at 13, 401 of its 1,672 fell off the
-page). `make city-check` prints the figures again without refitting or
+535 of 535 crashes in view"); fewer than all means the framing still has a
+centre or zoom. `make city-check` prints the figures again without refitting or
 printing, for instance to check new route exports.
 
 ## 4. `site/cities.yaml`

@@ -31,4 +31,4 @@ longitude: [-122.56, -122.02]
 # The site's print of the whole city (a ranking from every year is made with
 # the plain model command; the holdout window above is for the evaluation).
 prints:
-  - {name: city, centre: [38.30240, -122.30361], zoom: 12}
+  - {name: city}

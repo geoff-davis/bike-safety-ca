@@ -43,7 +43,7 @@ map_margin_m: 150
 # Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
 # `at` is an intersection as the map names it; `centre` is [latitude, longitude].
 prints:
-  - {name: city, centre: [37.3725, -122.1000], zoom: 13}
+  - {name: city}
   # The city report's top five places, in its order, as corner-1 to corner-5:
   # taken from its facts.json (report --facts) at each run, so they follow it.
   - {top: 5}
