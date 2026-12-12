@@ -113,7 +113,7 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
   attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
 globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),polygon:()=>T_.mark("line"),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
-  layerGroup(){const g={_items:[],addTo(){return this;},getLayers(){return this._items;},
+  layerGroup(){const g={_items:[],addTo(){this.on=true;return this;},remove(){this.on=false;return this;},getLayers(){return this._items;},
     clearLayers(){for(const x of this._items)if(x._pop&&x._pop.open){x._pop.open=false;T_.map.fire("popupclose",{popup:x._pop});}this._items=[];}};T_.groups.push(g);return g;},
   popup:o=>T_.pop("",o),Marker:function(){},
   Popup:{include(o){Object.assign(T_.over,o);}},DivOverlay:{prototype:{update(){this.lay();}}},
@@ -901,7 +901,11 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
     # On paper the key under the map says what the circles are; the same words at the head
     # of the list are for the screen, where the key may be closed.
     template = (Path(movement.__file__).parent / "movement_map.html").read_text()
-    assert '$("pkey").innerHTML=risk()?RISKKEY:odd()?`<div>${UNNOTE}</div>`' in template
+    # The other layers shown with a model view are named after its key (mkAlso).
+    assert (
+        '$("pkey").innerHTML=risk()?RISKKEY+mkAlso():odd()?`<div>${UNNOTE}</div>`+mkAlso()'
+        in template
+    )
     assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
     assert template.count('<div class="note">${UNNOTE}</div>') == 0
 
@@ -1359,10 +1363,9 @@ def test_a_print_leaves_the_view_and_the_address_as_it_found_them(start: str) ->
 TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
 # The styles of a screen up to 760 pixels wide.
 PHONE = TEMPLATE.partition("@media (max-width:760px){")[2].partition("body.printing #credits")[0]
-LAYERS = (
-    "const g_=window.L.layerGroup;"
-    "window.L.layerGroup=()=>Object.assign(g_(),{remove(){return this;}});"
-)
+# The stand-in's layer groups have remove() of their own now (the marks take layers off the map);
+# kept for the tests written with it.
+LAYERS = ""
 RANKED = [
     {"r": 1, "c": 1, "n": "C / D", "lat": 34.06, "lon": -118.04, "o": 2, "e": 1.4, "w": "why"}
 ]
@@ -4892,24 +4895,25 @@ def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> No
 
 
 def test_stand_out_corners_are_marked_over_the_crashes_and_the_choice_is_kept() -> None:
-    """Over the recorded crashes the stand-out corners are marked as the page opens and the
-    risky intersections are not; the panel lists the marked corners in view, and the
-    address keeps a choice that differs from the opening one (marks=..., or marks=none)."""
+    """Over the recorded crashes the stand-out corners are ringed as the page opens and the
+    risky intersections are not; the rings and frames carry no numbers and the panel stays
+    about the crashes; the address keeps a choice that differs from the opening one."""
     found = _node(
         LAYERS,
         _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
         "const text=()=>T_.ids.panel.innerHTML.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ');"
-        "const out={start:[[...marked],text().includes('Marked corners in view: 1'),"
-        "(T_.url||'').includes('marks=')]};"
+        "const n=()=>mkLayer._items.length;"
+        "const out={start:[[...marked],n(),text().includes('Marked corners'),(T_.url||'').includes('marks=')]};"
         "marked.add('risk');draw();"
-        "out.both=[(T_.url||'').includes('marks=risk,unusual'),text().includes('C / D')];"
+        "out.both=[(T_.url||'').includes('marks=risk,unusual'),n()];"
         "marked.clear();draw();"
-        "out.none=[(T_.url||'').includes('marks=none'),text().includes('Marked corners')];"
+        "out.none=[(T_.url||'').includes('marks=none'),n()];"
         "console.log(JSON.stringify(out));",
     )
-    assert found["start"] == [["unusual"], True, False]
-    assert found["both"] == [True, True]
-    assert found["none"] == [True, False]
+    # A ring is a white casing and a purple line; a frame the same in blue.
+    assert found["start"] == [["unusual"], 2, False, False]
+    assert found["both"] == [True, 4]
+    assert found["none"] == [True, 0]
 
 
 def test_the_address_chooses_the_marks() -> None:
@@ -4922,17 +4926,111 @@ def test_the_address_chooses_the_marks() -> None:
     assert found == ["risk"]
 
 
-def test_a_marked_corner_with_crashes_on_both_sides_of_the_line_is_not_said_beyond_it() -> None:
+def test_each_view_leads_with_its_own_layer_and_can_show_the_others() -> None:
+    """The risky and stand-out views open with nothing else shown; the key offers the
+    other two layers, the recorded crashes as dots under the circles, and each view keeps
+    its own choice. In the stand-out view the crashes replace the faint grey dots."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const out={};showView('risk');out.risk=[[...marked],markKey().includes('Recorded crashes'),"
+        "markKey().includes('Risky intersections'),ovCrash.on||false];"
+        "marked.add('crashes');marked.add('unusual');draw();"
+        "out.riskOn=[ovCrash.on,ovCrash._items.length,mkLayer._items.length,(T_.url||'').includes('marks=crashes,unusual')];"
+        "showView('unusual');out.odd=[[...marked],ovCrash.on,unContext.on];"
+        "marked.add('crashes');marked.add('risk');draw();out.oddOn=[ovCrash.on,unContext.on,mkLayer._items.length];"
+        "showView('crashes');out.back=[[...marked],ovCrash.on];showView('risk');out.kept=[...marked].sort();"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["risk"] == [[], True, False, False]
+    # Two places with crashes; the stand-out corner's ring (casing and line).
+    assert found["riskOn"] == [True, 2, 2, True]
+    assert found["odd"] == [[], False, True]
+    # The risky corner's frame, casing and line.
+    assert found["oddOn"] == [True, False, 2]
+    assert found["back"] == [["unusual"], False]
+    assert found["kept"] == ["crashes", "unusual"]
+
+
+def test_a_move_keeps_the_marks_and_a_model_views_paper_names_its_other_layers() -> None:
+    """CLV-01: a move at one zoom (a pop-up panning into view) keeps the marks, and so
+    their open pop-up; a zoom draws them again. CLV-02: a model view's paper says which
+    other layers are shown. CLV-03: the stand-out key names the grey dots only while
+    they are drawn."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const out={};marked.add('risk');draw();const first=mkLayer._items[1];"
+        "T_.map.setView([34.051,-118.049]);draw();out.kept=mkLayer._items[1]===first;"
+        "T_.map.setView([34.05,-118.05],15);draw();out.zoomed=mkLayer._items[1]!==first;"
+        "showView('risk');marked.add('crashes');draw();onPaper();out.paper=T_.ids.pfilters.innerHTML;"
+        "showView('unusual');out.grey=[unusualLegend().includes('for context')];"
+        "marked.add('crashes');out.grey.push(unusualLegend().includes('for context'));"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["kept"] is True
+    assert found["zoomed"] is True
+    assert found["paper"] == "also shown: recorded crashes"
+    assert found["grey"] == [True, False]
+
+
+def test_the_address_chooses_a_model_views_layers() -> None:
+    found = _node(
+        LAYERS,
+        'location.search="?view=unusual&marks=crashes,unusual";',
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "console.log(JSON.stringify([shown(),[...marked]]));",
+    )
+    assert found == ["unusual", ["crashes"]]
+
+
+def test_a_big_city_marks_its_top_stand_out_corners_at_the_city_view() -> None:
+    """With more stand-out corners than MKCAP, the city view rings the MKCAP with the most
+    extra crashes and the key says so; the neighbourhood view rings them all."""
+    many = {
+        "y": "2019–2024",
+        "c": [
+            ODD
+            | {
+                "c": i + 1,
+                "si": 100 + i,
+                "n": f"Street {i} / Avenue {i}",
+                "lat": 34.01 + i * 0.003,
+                "x": 30 - i,
+                "o": 9,
+                "t": 2.0,
+                "w": "9 bike crashes recorded.",
+            }
+            for i in range(25)
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=many),
+        "const out={city:[markedCorners().length,markKey().includes('top 20 of 25 at this zoom')]};"
+        # CLV-04: the label says what a tick would draw, ticked or not, in a model view too.
+        "showView('risk');"
+        "out.risk=markKey().includes('top 20 of 25 at this zoom');showView('crashes');"
+        "T_.map.setView([34.05,-118.05],15);draw();"
+        "out.near=[markedCorners().length,markKey().includes('top 20')];"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["city"] == [20, True]
+    assert found["risk"] is True
+    assert found["near"] == [25, False]
+
+
+def test_a_corner_with_crashes_on_both_sides_of_the_line_is_not_said_beyond_it() -> None:
     """CMM-02: a city crash hidden by a filter and a margin crash at one corner; the
-    panel must not say that the corner's crashes are beyond the city line."""
+    corner's pop-up must not say that its crashes are beyond the city line."""
     both = [_crash(si=7), _crash(si=7, la=False, child=True, adult=False), AWAY]
     away = [_crash(si=7, la=False), AWAY]
     out = [
         _node(
             LAYERS,
-            _page_script(rows, sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
-            "T_.set('area','la');T_.set('who','child');T_.map.setView([34.05,-118.05],14);"
-            "console.log(JSON.stringify(T_.ids.panel.innerHTML.includes('beyond the city line. ')));",
+            _margin_page(rows, sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
+            "T_.set('area','la');T_.set('who','child');"
+            "console.log(JSON.stringify(cornerSays(at(34.05,-118.05)).includes('beyond the city line')));",
         )
         for rows in (both, away)
     ]
