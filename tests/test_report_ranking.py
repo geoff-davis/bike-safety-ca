@@ -56,10 +56,18 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     ).to_csv(path, index=False)
     top = ranking.top(path, 3)
     assert top["rank"].tolist() == [1, 2, 3]  # rank 2 is outside, but on the line
-    notes = [ranking.why(row) for _, row in top.iterrows()]
-    assert notes[1].endswith(" On the city line with Westfield.")
-    assert notes[2].endswith(" On the city line.")  # no city across the line
-    assert "city line" not in notes[0]
+    # The lists tag it, after its name, and their words do not repeat it.
+    tags = [ranking.line_tag(row) for _, row in top.iterrows()]
+    assert tags == [
+        "",
+        ' <span class="tag">City line · Westfield</span>',
+        ' <span class="tag">City line</span>',
+    ]
+    assert all("city line" not in ranking.why(row).lower() for _, row in top.iterrows())
+    listed = ranking.markdown(top, "Alder", None)
+    assert (
+        f'{ranking.label(top.iloc[1])} <span class="tag">City line · Westfield</span> |' in listed
+    )
     # The crash map tags the corner instead of saying so (``l``: the cities across).
     marks = ranking.markers(top)
     assert [m.get("l") for m in marks] == [None, ["Westfield"], []]
