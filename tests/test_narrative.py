@@ -311,6 +311,17 @@ def test_a_stale_or_other_city_plan_check_gives_no_reference() -> None:
     assert list(nv.plan_refs(check, source, made_up())) == ["corner.1"]
     check["city"] = {"id": "elsewhere"}
     assert nv.plan_refs(check, source, made_up()) == {}
+    # A check from the plan's items gives the item's own page, with no table of pages.
+    check["city"] = {"id": "testville"}
+    check["corners"][0]["nearest"] = {"plan_id": "item-9", "page": 12}
+    check["plan"] = {"url": "https://x.test/p.pdf"}
+    refs = nv.plan_refs(check, {"name": "Plan", "url": "https://x.test/p.pdf"}, made_up())
+    assert refs == {"corner.1": {"name": "Plan", "url": "https://x.test/p.pdf", "page": 12}}
+    # CSJ-02: items read from a plan since replaced at the sources' address say nothing of
+    # the new one, even where the new plan's table pages a project of the same id.
+    replaced = {"name": "Plan", "url": "https://x.test/new.pdf"}
+    assert nv.plan_refs(check, replaced, made_up()) == {}
+    assert nv.plan_refs(check, dict(replaced, pages={"item-9": 3}), made_up()) == {}
 
 
 def test_a_damaged_narrative_file_leaves_the_template(tmp_path: Path) -> None:

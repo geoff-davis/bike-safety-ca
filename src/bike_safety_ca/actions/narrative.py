@@ -126,10 +126,21 @@ def plan_refs(
         if (city.get("id") if isinstance(city, dict) else city) != facts["city"].get("id"):
             return {}
         names = {e["id"]: e["name"] for e in facts.get("entries", [])}
+    # A page and a project id belong to one document. A check that names the plan its
+    # items were read from gives pages only while that plan is the one at the sources'
+    # address: a replaced plan's ids and pages say nothing of the new one. A check made
+    # before checks named their plan gives the sources' table of pages, as it did.
+    document = check.get("plan")
+    if isinstance(document, dict) and document:
+        if str(document.get("url") or "").strip() != str(source["url"]).strip():
+            return {}
     refs = {}
     for corner in check.get("corners", []):
         nearest = corner.get("nearest") or {}
-        page = plan_page(source, str(nearest.get("plan_id", "")))
+        given = nearest.get("page")
+        page = (
+            given if isinstance(given, int) else plan_page(source, str(nearest.get("plan_id", "")))
+        )
         same = facts is None or names.get(corner.get("entry")) == corner.get("name")
         if corner.get("tag") == "in plan" and page and same:
             refs[corner["entry"]] = {"name": source["name"], "url": source["url"], "page": page}

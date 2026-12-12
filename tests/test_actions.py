@@ -379,23 +379,30 @@ def test_plan_check(tmp_path: Path) -> None:
     city = _city(tmp_path)
     path = city.folder / "ranking" / "intersection_ranking.csv"
     found = F.facts(city)
-    plan = tmp_path / "plan.csv"
-    pd.DataFrame(
-        [
-            # A segment along Main Street from Elm to Pine: the corridor's corners are on it.
-            ["P1", "High", "segment", "Main St", "Elm St", "Pine St", "bike lanes"],
-            # A spot 0.01 degrees from Cedar / Fir: well over 150 m.
-            ["P2", "High", "spot", "Ash St", "Birch St", "", "crossing"],
-            ["P3", "Low", "spot", "Pine Street", "Oak Street", "", "crossing"],
-            ["P4", "High", "spot", "Nowhere Road", "Elm Street", "", "unknown"],
-        ],
-        columns=list(P.COLUMNS),
-    ).to_csv(plan, index=False)
+    plan = tmp_path / "plan_items.json"
+    rows = [
+        # A segment along Main Street from Elm to Pine: the corridor's corners are on it.
+        ["P1", "High", "segment", "Main St", "Elm St", "Pine St", 4],
+        # A spot 0.01 degrees from Cedar / Fir: well over 150 m.
+        ["P2", "high priority", "spot", "Ash St", "Birch St", "", 5],
+        ["P3", "Low", "spot", "Pine Street", "Oak Street", "", 6],
+        ["P4", "High", "spot", "Nowhere Road", "Elm Street", "", 7],
+        ["P5", "High", "area", "Elm Street", "", "", 8],  # an area is never placed
+    ]
+    keys = ("id", "priority", "kind", "street", "cross_a", "cross_b", "page")
+    items = [dict(zip(keys, row, strict=True)) for row in rows]
+    held = {"city": found["city"]["id"], "url": "https://x.test/plan.pdf", "items": items}
+    plan.write_text(json.dumps(held))
     table = pd.read_csv(path)
-    projects = P.read_plan(plan, P.intersections(table))
+    # CSJ-01: another city's items are refused, not placed at this city's corners.
+    with pytest.raises(ValueError, match="not 'elsewhere'"):
+        P.read_plan(plan, P.intersections(table), "elsewhere")
+    projects, document = P.read_plan(plan, P.intersections(table), found["city"]["id"])
+    assert document["url"] == "https://x.test/plan.pdf"
     standouts = ranking.unusual(path)
     assert standouts is not None
-    result = P.check(found, projects, standouts)
+    result = P.check(found, projects, standouts, document)
+    assert result["plan"]["url"] == "https://x.test/plan.pdf"
     tags = {c["name"]: c["tag"] for c in result["corners"]}
     assert tags["Main Street / Oak Street"] == "in plan"
     assert tags["Cedar Street / Fir Street"] == "not in plan"
@@ -405,7 +412,9 @@ def test_plan_check(tmp_path: Path) -> None:
     assert [s["name"] for s in unflagged["P2"]["standout_corners_near"]] == [
         "Ash Street / Birch Street"
     ]
-    assert [p["plan_id"] for p in result["not_placed"]] == ["P4"]
+    assert [p["plan_id"] for p in result["not_placed"]] == ["P4", "P5"]
+    corner = next(c for c in result["corners"] if c["name"] == "Main Street / Oak Street")
+    assert corner["nearest"]["plan_id"] == "P1" and corner["nearest"]["page"] == 4
     assert "not for publishing" in P.summary(result)
 
 

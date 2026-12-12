@@ -1,10 +1,11 @@
 """An internal check of a city report's corners against the city's own plan.
 
-Not published. A hand-made table of the plan's projects (``plan_id``, ``tier``,
-``kind``, ``street``, ``cross_a``, ``cross_b``, ``description``) is placed on the
-map from the city's intersection ranking: a spot is the intersection of
-``street`` and ``cross_a``, a segment the stretch of ``street`` from ``cross_a``
-to ``cross_b``. Streets are matched as the crash merge matches them
+Not published. The plan's items, as ``plan_items extract`` read them from the plan
+(``data/plans/<city>_plan_items.json``: ``id``, ``priority``, ``kind``, ``street``,
+``cross_a``, ``cross_b``, ``page``), are placed on the map from the city's
+intersection ranking: a spot is the intersection of ``street`` and ``cross_a``, a
+segment the stretch of ``street`` from ``cross_a`` to ``cross_b``; an area is not
+placed. Streets are matched as the crash merge matches them
 (``network.junctions.road_key``), so "N San Antonio Rd" finds "San Antonio Road".
 
 Each corner in the report's facts is then *in plan* (within ``IN_M`` of a plan
@@ -12,7 +13,7 @@ spot or segment), *near plan* (within ``NEAR_M``) or *not in plan*; and every
 plan project of the top tier that no listed corner is near is listed, with its
 place among the city's stand-out corners if it is one.
 
-``python -m bike_safety_ca.actions.plan_check FACTS PLAN --ranking CSV``
+``python -m bike_safety_ca.actions.plan_check FACTS ITEMS --ranking CSV``
 writes ``plan_check.json`` and ``plan_check.md`` beside the facts.
 """
 
@@ -33,7 +34,8 @@ from bike_safety_ca.report import ranking
 
 IN_M = 50.0
 NEAR_M = 150.0
-COLUMNS = ("plan_id", "tier", "kind", "street", "cross_a", "cross_b", "description")
+# An item of the top tier: its priority, as the plan words it, begins so ("High",
+# "high priority").
 TOP_TIER = "high"
 
 Point = tuple[float, float]  # (lat, lon)
@@ -48,6 +50,34 @@ class Project:
     description: str
     points: list[Point]  # one for a spot, the two ends for a segment; none if not found
     missing: str = ""  # why it could not be placed
+    page: int | None = None  # the plan's page it is on
+
+
+def project_of(item: dict[str, Any], places: list[tuple[set[str], Point]]) -> Project:
+    """A plan item placed on the map, or with why it could not be (``missing``)."""
+    street = str(item.get("street", ""))
+    project = Project(
+        plan_id=str(item.get("id", "")),
+        tier=str(item.get("priority", "")),
+        kind=str(item.get("kind", "")),
+        street=street,
+        description=str(item.get("table", "")),
+        points=[],
+        page=item["page"] if isinstance(item.get("page"), int) else None,
+    )
+    if project.kind == "area":
+        project.missing = "an area, not a spot or a stretch"
+        return project
+    ends = [str(item.get("cross_a", ""))]
+    if project.kind == "segment":
+        ends.append(str(item.get("cross_b", "")))
+    points = [locate(street, end, places) for end in ends]
+    missing = [end or "(unnamed)" for end, at in zip(ends, points, strict=True) if at is None]
+    if missing:
+        project.missing = f"no intersection of {street} and {' or '.join(missing)}"
+    else:
+        project.points = [p for p in points if p is not None]
+    return project
 
 
 def _keys(streets: Any) -> set[str]:
@@ -76,32 +106,22 @@ def locate(a: str, b: str, places: list[tuple[set[str], Point]]) -> Point | None
     return next((at for keys, at in places if want <= keys), None)
 
 
-def read_plan(path: Path, places: list[tuple[set[str], Point]]) -> list[Project]:
-    table = pd.read_csv(path, dtype=str).fillna("")
-    lacking = set(COLUMNS) - set(table.columns)
-    if lacking:
-        raise ValueError(f"{path}: no column {', '.join(sorted(lacking))}")
-    projects = []
-    for row in table.itertuples():
-        ends = [str(row.cross_a)] + ([str(row.cross_b)] if row.kind == "segment" else [])
-        points = [locate(str(row.street), end, places) for end in ends]
-        missing = [end for end, at in zip(ends, points, strict=True) if at is None]
-        projects.append(
-            Project(
-                plan_id=str(row.plan_id),
-                tier=str(row.tier),
-                kind=str(row.kind),
-                street=str(row.street),
-                description=str(row.description),
-                points=[p for p in points if p is not None] if not missing else [],
-                missing=(
-                    f"no intersection of {row.street} and {' or '.join(missing)} in the ranking"
-                    if missing
-                    else ""
-                ),
-            )
-        )
-    return projects
+def read_plan(
+    path: Path, places: list[tuple[set[str], Point]], city: str
+) -> tuple[list[Project], dict[str, Any]]:
+    """The items in ``path`` (a ``plan_items`` file), each placed if it can be, and the
+    plan document they were read from (``plan``, ``url``, ``pdf_sha256``).
+
+    Items read from another city's plan are refused: placed at this city's corners of
+    the same name they would read as this city's plan."""
+    held = json.loads(path.read_text())
+    items = held.get("items") if isinstance(held, dict) else None
+    if not isinstance(items, list):
+        raise ValueError(f"{path}: not a plan items file (no list of items)")
+    if held.get("city") != city:
+        raise ValueError(f"{path} holds items for {held.get('city')!r}, not {city!r}")
+    document = {k: held.get(k) for k in ("plan", "url", "pdf_sha256")}
+    return [project_of(item, places) for item in items if isinstance(item, dict)], document
 
 
 def distance(point: Point, project: Project) -> float:
@@ -125,8 +145,13 @@ def distance(point: Point, project: Project) -> float:
 
 
 def check(
-    facts: dict[str, Any], projects: list[Project], standouts: pd.DataFrame
+    facts: dict[str, Any],
+    projects: list[Project],
+    standouts: pd.DataFrame,
+    document: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """The check of the facts' corners against the plan's ``projects``; ``document``,
+    the plan the projects' pages are in, is kept with them."""
     corners = []
     for entry in facts["entries"]:
         for corner in entry["corners"]:
@@ -144,7 +169,12 @@ def check(
                     else "not in plan",
                     "nearest": None
                     if nearest is None or math.isinf(gap)
-                    else {"plan_id": nearest.plan_id, "tier": nearest.tier, "metres": round(gap)},
+                    else {
+                        "plan_id": nearest.plan_id,
+                        "tier": nearest.tier,
+                        "metres": round(gap),
+                        "page": nearest.page,
+                    },
                 }
             )
     places = [(c["lat"], c["lon"]) for e in facts["entries"] for c in e["corners"]]
@@ -156,7 +186,7 @@ def check(
     ]
     unflagged = []
     for project in projects:
-        if project.tier.strip().lower() != TOP_TIER or not project.points:
+        if not project.tier.strip().lower().startswith(TOP_TIER) or not project.points:
             continue
         if any(distance(p, project) <= NEAR_M for p in places):
             continue
@@ -187,6 +217,7 @@ def check(
     ]
     return {
         "city": facts["city"],
+        "plan": document or {},
         "redesigned": redesigned,
         "rule": f"in plan: within {IN_M:g} m of a plan project; near plan: within {NEAR_M:g} m",
         "corners": corners,
@@ -227,14 +258,18 @@ def summary(found: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("facts", type=Path, help="the city's facts.json")
-    parser.add_argument("plan", type=Path, help="the hand-made table of the plan's projects")
+    parser.add_argument("plan", type=Path, help="the city's plan items (plan_items.json)")
     parser.add_argument("--ranking", type=Path, required=True, help="intersection_ranking.csv")
     args = parser.parse_args(argv)
     facts = json.loads(args.facts.read_text())
     table = pd.read_csv(args.ranking)
-    projects = read_plan(args.plan, intersections(table))
+    city = facts["city"]["id"] if isinstance(facts.get("city"), dict) else facts.get("city")
+    try:
+        projects, document = read_plan(args.plan, intersections(table), str(city))
+    except ValueError as err:
+        raise SystemExit(str(err)) from err
     standouts = ranking.unusual(args.ranking)
-    found = check(facts, projects, standouts if standouts is not None else table.head(0))
+    found = check(facts, projects, standouts if standouts is not None else table.head(0), document)
     (args.facts.parent / "plan_check.json").write_text(json.dumps(found, indent=1) + "\n")
     (args.facts.parent / "plan_check.md").write_text(summary(found))
     print(f"wrote {args.facts.parent / 'plan_check.md'}")

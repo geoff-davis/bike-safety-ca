@@ -49,7 +49,7 @@ from bike_safety_ca.actions.plan_check import (
     Project,
     distance,
     intersections,
-    locate,
+    project_of,
 )
 from bike_safety_ca.network.junctions import road_key
 
@@ -530,29 +530,11 @@ def place(
     placed: list[tuple[dict, Project]] = []
     unplaced: list[dict] = []
     for item in items:
-        street = str(item.get("street", ""))
-        if item.get("kind") == "area":
-            unplaced.append({**item, "why": "an area, not a spot or a stretch"})
-            continue
-        ends = [str(item.get("cross_a", ""))]
-        if item.get("kind") == "segment":
-            ends.append(str(item.get("cross_b", "")))
-        points = [locate(street, end, places) for end in ends]
-        missing = [end or "(unnamed)" for end, at in zip(ends, points, strict=True) if at is None]
-        if missing:
-            unplaced.append(
-                {**item, "why": f"no intersection of {street} and {' or '.join(missing)}"}
-            )
-            continue
-        project = Project(
-            plan_id=str(item.get("id", "")),
-            tier=str(item.get("priority", "")),
-            kind=str(item.get("kind", "")),
-            street=street,
-            description=str(item.get("table", "")),
-            points=[p for p in points if p is not None],
-        )
-        placed.append((item, project))
+        project = project_of(item, places)
+        if project.missing:
+            unplaced.append({**item, "why": project.missing})
+        else:
+            placed.append((item, project))
     return placed, unplaced
 
 
