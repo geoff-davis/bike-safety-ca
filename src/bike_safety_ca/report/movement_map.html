@@ -131,7 +131,12 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
-  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}}
+  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}
+  #find{flex:1 1 0;min-width:0}#lk{flex:none}#filters[hidden]~#find{flex:1 1 13em}
+  body:not(.printing) #filters.open #fend{display:flex;position:sticky;bottom:0;flex-basis:100%;align-items:center;gap:8px;margin-top:4px;padding:6px 0;background:var(--panel);border-top:1px solid var(--line)}
+  #fsum{flex:1;min-width:0;font-weight:600;font-size:15px}#fend button{padding:0 14px}#morebox #reset{display:none}
+  body.filtering:not(.printing) #count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+#fend{display:none}
 @media screen and (max-width:480px){
   body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
   body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
@@ -214,6 +219,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option><option value="unclear">cited, but not against the cyclist</option></select></span>
 <span class="f"><label><input type="checkbox" id="dk"> after dark only</label><button type="button" class="def" data-term="dark" aria-label="What after dark means">?</button></span>
 <button id="reset" type="button">Reset filters</button></span></span>
+<span id="fend"><span id="fsum" aria-hidden="true"></span><button id="freset" type="button">Reset filters</button><button id="fdone" type="button">Done</button></span>
 </span>
 <button id="print" type="button">Print<span class="w"> this view</span></button>
 <div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
@@ -1071,6 +1077,12 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden
 // On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
   document.body.classList.toggle("filtering",open);if(open)sheet(false);});
+// On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
+// (the one under More filters is hidden there) and Done, which puts the filters away as set and gives the focus back to
+// Filters. Escape in them does the same, once More filters is closed (Escape closes that first).
+$("freset").addEventListener("click",()=>$("reset").click());
+$("fdone").addEventListener("click",()=>{if($("filters").classList.contains("open"))$("ftog").click();$("ftog").focus();});
+$("filters").addEventListener("keydown",e=>{if(e.key==="Escape"&&phone()&&$("morebox").hidden&&$("filters").classList.contains("open"))$("fdone").click();});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
 // least and greatest: so empty or not a number, not a whole year, before the first, after the last), and both are when
@@ -1151,6 +1163,7 @@ function head(n,lv){
   {const sk=spotted(),hr=sk?crashesAt(sk):[],hs=hr.find(r=>r.si!==null&&r.si!==undefined&&SITE[r.si]);$("here").hidden=!sk;
    if(sk){const n=hr.filter(r=>passes(r)).length;$("here").innerHTML=`<b>${esc(hs?SITE[hs.si].n:"This corner")}</b>: ${num(hr.length)} bike crash${hr.length===1?"":"es"} recorded here${n<hr.length?`, ${num(n)} shown with the filters on`:""}`;}}
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
+  $("fsum").textContent=bad||`${num(n)} crash${n===1?"":"es"} match${n===1?"es":""}`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}`
     :bad||`${num(n)} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;

@@ -61,7 +61,8 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said",
+  "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -4571,6 +4572,40 @@ def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
     assert short in found["shut"] and "changed by late 2025." in found["shut"]
     assert 'id="warnmore"' in found["shut"]
     assert short not in found["opened"] and "More." in found["opened"]
+
+
+def test_on_a_phone_the_open_filters_end_in_a_summary_reset_and_done() -> None:
+    # #310: at 390 px Copy link took a row of its own and open filters left a strip of
+    # map. Copy link now shares the Filters row; the open filters end in a foot pinned as
+    # they scroll, with how many crashes match, Reset filters and Done; the count line
+    # under the bar is left to screen readers while they are open. Done (or Escape once
+    # More filters is shut) puts them away as set, the focus back on Filters.
+    assert "#find{flex:1 1 0;min-width:0}#lk{flex:none}" in TEMPLATE
+    assert "body:not(.printing) #filters.open #fend{display:flex;position:sticky;bottom:0;" in (
+        TEMPLATE
+    )
+    assert "#morebox #reset{display:none}" in TEMPLATE and "\n#fend{display:none}" in TEMPLATE
+    found = _run(
+        [_crash(), _crash(y=2019)],
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});"
+        "T_.ids.ftog.click=()=>T_.ids.ftog.fire('click');T_.ids.reset.click=()=>T_.ids.reset.fire('click');"
+        "T_.ids.fdone.click=()=>T_.ids.fdone.fire('click');"
+        "T_.ids.ftog.click();const out={open:T_.ids.filters.classList.contains('open'),"
+        "sum:T_.ids.fsum.textContent};T_.set('y0','2020');out.one=T_.ids.fsum.textContent;"
+        "T_.ids.fdone.click();out.done={open:T_.ids.filters.classList.contains('open'),"
+        "filtering:document.body.classList.contains('filtering'),"
+        "focus:document.activeElement===T_.ids.ftog,y0:T_.ids.y0.value,label:T_.ids.ftog.innerHTML};"
+        "T_.ids.ftog.click();T_.ids.freset.fire('click');out.reset=[T_.ids.y0.value,T_.ids.fsum.textContent];"
+        "T_.ids.morebox.hidden=true;T_.ids.filters.fire('keydown',{key:'Escape'});out.esc=T_.ids.filters.classList.contains('open');"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["open"] and found["sum"] == "2 crashes match"
+    assert found["one"] == "1 crash matches"
+    assert found["done"]["open"] is False and found["done"]["filtering"] is False
+    assert found["done"]["focus"] and found["done"]["y0"] == "2020"  # kept as set
+    assert found["done"]["label"].startswith("Filters (1")
+    assert found["reset"][1] == "2 crashes match" and found["reset"][0] != "2020"
+    assert found["esc"] is False
 
 
 def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
