@@ -897,16 +897,18 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # One lead line: the count and the typical count over the same years, no first and
     # latest years, and no second sentence of the period.
     assert "First in" not in page and "of records from" not in page
-    # Heavy use by children (modelled school trips) is the badge, on a corner's card as
-    # on a place to watch; the all-trip count is said without one.
+    # High estimated school travel (modelled school trips) is the badge, on a corner's card
+    # as on a place to watch; the all-trip count is said without one. The badge never says
+    # children use the corner, and "estimated" comes before the count (#304).
     routes = held["entries"][0].setdefault("routes", {})
     routes |= {"heavy_children": True, "school_trips": held["watch"][0]["bike_crashes"]}
     held["entries"][0]["trips"] = held["watch"][0]["bike_crashes"]
     shown = city_report.body(held, "December 2026")
-    assert "<strong>Heavily used by children.</strong>" in shown
-    assert "modelled walking and cycling trips to school a school day" in shown
-    assert "trips in all pass through each day" in shown and "Heavily used.<" not in shown
-    assert "Heavily used by children.</a>" not in shown  # no map named
+    badge = shown[shown.index("<strong>High estimated school travel.</strong>") :]
+    assert badge.startswith("<strong>High estimated school travel.</strong> An estimated ")
+    assert "walking and cycling trips to school a school day (modelled, not counted)" in badge
+    assert "trips in all pass through each day" in shown and "used by children" not in shown
+    assert "High estimated school travel.</a>" not in shown  # no map named
     # With the map that shows most of its school trips, the badge links to it there.
     held["route_studies"] = [{"study": "Town schools", "page": "routes-town-schools/map.html"}]
     routes["school_map"] = {
@@ -918,11 +920,16 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     shown = city_report.body(held, "December 2026")
     assert (
         '/routes-town-schools/map.html#37.40000,-122.10000,17,walk-child,">'
-        "Heavily used by children.</a></strong>"
+        "High estimated school travel.</a></strong>"
     ) in shown
     assert "See the routes to school" not in shown  # the words themselves link (Geoff)
     del routes["school_map"]
+    # Below the mark, or with no route data at all, there is no badge.
     routes["heavy_children"] = False
+    assert "High estimated school travel.</" not in city_report.body(held, "December 2026")
+    held["entries"][0]["routes"] = {}
+    assert "High estimated school travel.</" not in city_report.body(held, "December 2026")
+    routes = held["entries"][0]["routes"]
     # On a place to watch the badge follows the corner's name, inside its own item, so it
     # is not read as the item above's.
     watch = held["watch"][0]
@@ -930,7 +937,18 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     listed = city_report.body(held, "December 2026")
     item = listed[listed.index('<li class="heavy">') :]
     item = item[: item.index("</li>")]
-    assert item.index(watch["name"]) < item.index("Heavily used by children")
+    assert item.index(watch["name"]) < item.index("High estimated school travel")
+    # The site-visit step keeps the facts' words (a written narrative's input), and the
+    # page shows it with the new term (#304, review STW-02).
+    assert "heavily used by children" in F.STEPS["watch_visit"]
+    steps = held.get("next_steps")
+    held["next_steps"] = [
+        {"id": "step.watch_visit", "step": "watch_visit", "text": F.STEPS["watch_visit"], "for": []}
+    ]
+    shown = city_report.body(held, "December 2026")
+    assert "places to watch with high estimated school travel." in shown
+    assert "used by children" not in shown
+    held["next_steps"] = steps if steps is not None else []
     watch["routes"] = {}
     # RW-01: a place to watch's route finding starts with what was found, as a corner's.
     watch["priority_places"] = [
@@ -1896,7 +1914,7 @@ def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
     rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
     # Not judged rather than "no": one of its corners may reach the mark (AR-03, round 2).
     assert rows[0]["corners"] == "3"
-    assert rows[0]["heavily_used_by_children"] == "not judged for a group of corners"
+    assert rows[0]["high_estimated_school_travel"] == "not judged for a group of corners"
     page = A.body(found, "December 2026", WHO)
     # The group is said as one on its card (the counts table that also said so is gone).
     assert "corners like these together" in page

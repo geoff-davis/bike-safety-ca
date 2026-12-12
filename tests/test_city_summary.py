@@ -74,7 +74,8 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         "These 3 corners stand out in Testville: they had 12 police-recorded bike crashes"
         " in 2015–Nov 2026, 2 of them serious or fatal. Three typical corners like these"
         " would see about 1.5 bike crashes in total over the same years. Two of the corners (Elm Road / Oak Street 1 and Elm Road / Oak"
-        " Street 2) are heavily used by children, each with 50 or more modelled trips to school a day. Eight of the 12 crashes"
+        " Street 2) have high estimated school travel, each with an estimated 50 or more walking and"
+        " cycling trips to school a school day on modelled routes. Eight of the 12 crashes"
         " were broadside crashes. The report also names 2 places to watch, on weaker"
         " evidence."
     )
@@ -84,7 +85,12 @@ def test_the_opening_leaves_out_what_is_not_there() -> None:
     facts = made_up(kids=0, watch=0)
     facts["patterns"][1]["crashes"] = "pattern.1.crashes"  # no pattern stands out
     text = summary(facts)
-    assert "children" not in text and "watch" not in text and "crashes were" not in text
+    assert (
+        "school" not in text
+        and "children" not in text
+        and "watch" not in text
+        and "crashes were" not in text
+    )
     assert text.endswith("in total over the same years.")
 
 
@@ -92,15 +98,16 @@ def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
     one = summary(made_up(corners=1, kids=1, watch=1))
     assert one.startswith("This corner stands out in Testville: it had 12")
     assert (
-        "A typical corner like this would see about 0.5 over the same years. It is heavily used by children, with 50 or more modelled trips to school a day."
-        in one
+        "A typical corner like this would see about 0.5 over the same years. It has high estimated"
+        " school travel, with an estimated 50 or more walking and cycling trips to school a"
+        " school day on modelled routes." in one
     )
     assert "names 1 place to watch" in one
-    assert "Both corners are heavily used by children, each with" in summary(
+    assert "Both corners have high estimated school travel, each with" in summary(
         made_up(corners=2, kids=2)
     )
-    assert "One of the corners, Elm Road / Oak Street 1, is heavily used by children" in summary(
-        made_up(kids=1)
+    assert "One of the corners, Elm Road / Oak Street 1, has high estimated school travel" in (
+        summary(made_up(kids=1))
     )
 
 
