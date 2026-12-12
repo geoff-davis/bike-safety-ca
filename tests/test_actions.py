@@ -2158,6 +2158,62 @@ def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
     assert many.count("<p") == 1
 
 
+def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() -> None:
+    # Geoff, 2026-12-11: corners on the city line are pointed out everywhere in the reports.
+    from bike_safety_ca.site import city_report
+
+    line = {"on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
+    entries: list[dict[str, Any]] = [
+        {
+            "id": "c1",
+            "place": "1",
+            "kind": "corner",
+            "corners": [{"name": "A / B", **line}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        },
+        {
+            "id": "c2",
+            "place": "2",
+            "kind": "corner",
+            "corners": [{"name": "C / D"}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        },
+    ]
+    watch = [{"id": "w1", "name": "E / F", "place": "E / F", **line, "shared_with": []}]
+    steps = F.steps(entries, watch)
+    assert [s for s in steps if s["step"] == "city_line"] == [
+        {
+            "id": "step.city_line",
+            "step": "city_line",
+            "text": F.STEPS["city_line"],
+            "for": ["c1", "w1"],
+        }
+    ]
+    assert all(s["step"] != "city_line" for s in F.steps(entries[1:]))
+    steps = F.steps(entries, watch)
+    held: dict[str, Any] = {"city": {"name": "Exampleton"}, "entries": entries, "watch": watch}
+    held["next_steps"] = steps
+    facts = city_report.Facts(held)
+    assert city_report._across(facts, {"id": "c1", "corner": "A / B"}) == "Elmtown"
+    assert city_report._across(facts, {"id": "w1", "corner": "E / F"}) == ""
+    assert city_report._across(facts, {"id": "c2", "corner": "C / D"}) is None
+    said = city_report._steps(facts, {"c1": "1", "c2": "2"})
+    assert "(place 1 and place to watch E / F)" in said
+    # CL-05: who is across the line is asked, not assumed; CL-06: residents are told too.
+    assert "ask the city whether the city or county across" in F.STEPS["city_line"]
+    from bike_safety_ca.site import advocate_report as A
+
+    assert A._on_line_places(held) == ("place 1 and place to watch E / F", 2)
+    assert A._on_line_places({**held, "next_steps": []}) == ("", 0)
+    raised = A._raise(facts, {}, {}, None)
+    assert "For place 1 and place to watch E / F, ask who shares the corner." in raised
+    assert "Each is on the city line" in raised
+
+
 def test_the_facts_say_where_a_corner_lies_against_the_city_limit() -> None:
     row = pd.Series({"on_city_line": True, "in_city": False, "shared_with": "Elmtown; Oakton"})
     assert F._city_line(row) == {

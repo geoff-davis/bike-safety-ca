@@ -129,6 +129,11 @@ STEPS = {
         "Consider the crash model's riskiest corners for a safety review before crashes"
         " happen, in the city's Local Road Safety Plan or another systemic safety review."
     ),
+    # Geoff, 2026-12-11: a fix at a corner on the city line may need both cities.
+    "city_line": (
+        "For the corners on the city line, ask the city whether the city or county across"
+        " the line shares the corner: a fix there may need both to work together."
+    ),
 }
 
 # Hours of the day, as bands a reader knows.
@@ -957,6 +962,11 @@ def _city_line(row: pd.Series) -> dict[str, Any]:
     }
 
 
+def _on_line(place: Mapping[str, Any]) -> bool:
+    """Whether a listed place or place to watch has a corner on the city line."""
+    return any(c.get("on_city_line") for c in place.get("corners") or [place])
+
+
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -1276,6 +1286,7 @@ def steps(
         ]
     if risk:
         for_step["risk_review"] = ["modelled_risk"]
+    for_step["city_line"] = [x["id"] for x in [*entries, *watch] if _on_line(x)]
     return [
         {"id": f"step.{name}", "step": name, "text": STEPS[name], "for": ids}
         for name, ids in for_step.items()
