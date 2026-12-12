@@ -61,6 +61,19 @@ def view(lat: float, lon: float) -> str:
     return f"#{lat:.5f},{lon:.5f},{ZOOM}"
 
 
+def picture(place: Mapping[str, Any]) -> str:
+    """The crash map's address options for a place's picture: the margin where it needs
+    it (``area``), and ``line=`` with the cities across the line at its first corner, which
+    has the map draw the city line to be read at the picture's size and name the sides
+    where the line crosses the frame."""
+    # The picture is centred on the first corner, so the cities across are that
+    # corner's: another corner's neighbour may be out of the frame (CTM-02).
+    first = (place.get("corners") or [place])[0]
+    across = sorted(str(n) for n in first.get("shared_with") or [])
+    options = [x for x in (area(place), "line=" + quote(";".join(across))) if x]
+    return "?" + "&".join(options)
+
+
 def area(place: Mapping[str, Any]) -> str:
     """The crash map's area for a place: ``area=all`` (the city and its margin) where a
     crash counted at one of its corners is beyond the city line, which the map opens

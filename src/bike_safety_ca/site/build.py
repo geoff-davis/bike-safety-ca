@@ -3329,9 +3329,9 @@ def city_report_page(
             out / city.id / "crash-map.html",
             out / city.id / "report" / name,
             # With the margin where a crash counted there is beyond the city line, so
-            # the picture shows every crash the report counts (#1 Homestead Road).
-            view=(f"?{wide}" if (wide := city_report.area(entry)) else "")
-            + city_report.view(first["lat"], first["lon"]),
+            # the picture shows every crash the report counts (#1 Homestead Road), and
+            # the city line drawn to be read there, its sides named.
+            view=city_report.picture(entry) + city_report.view(first["lat"], first["lon"]),
             window=city_report.WINDOW,
             size=city_report.PICTURE,
         ):
