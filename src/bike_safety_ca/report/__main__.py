@@ -48,6 +48,8 @@ def framing_url(
     centre = framing.centre
     if framing.rank is not None:
         place = (places or [])[framing.rank - 1]
+        if place.get("wide"):
+            asked.append(("area", "all"))
         asked.append(("place", f"#{framing.rank} · {place['n']}"))
         url = page.resolve().as_uri() + f"?{urlencode(asked)}"
         (lat, lon), zoom = fit(place["points"], framing.zoom or settings.TOP_ZOOM)
@@ -96,7 +98,8 @@ def print_places(
     framings: tuple[settings.Print, ...], facts: Path | None, city: str
 ) -> list[dict[str, Any]] | None:
     """The city report's places, in its order, for the ``rank`` framings (``{top: N}``):
-    each its name (``n``) and its corners' ``points``. ``None`` when no framing has a
+    each its name (``n``), its corners' ``points``, and ``wide`` where a crash counted
+    at it is beyond the city line. ``None`` when no framing has a
     rank or no ``facts.json`` was given. A facts file for another city, or one whose
     places are not whole (no list of entries, places not numbered 1 to N, a place with
     no name or no corner, a corner with no position) is refused before any print is
@@ -119,7 +122,10 @@ def print_places(
         points = [(c.get("lat"), c.get("lon")) for c in corners if isinstance(c, dict)]
         if len(points) != len(corners) or not all(_number(a) and _number(b) for a, b in points):
             raise ValueError(f"{facts}: {name}: a corner with no position")
-        places.append((entry.get("place"), {"n": name, "points": points}))
+        # The map opens on the city and its margin (``area=all``) where a crash counted at
+        # the place is beyond the city line, as the report's picture of it does.
+        wide = any(isinstance(c, dict) and c.get("crashes_beyond_line") for c in corners)
+        places.append((entry.get("place"), {"n": name, "points": points, "wide": wide}))
     numbers = [at for at, _ in places]
     whole = all(isinstance(at, int) and not isinstance(at, bool) for at in numbers)
     if not whole or sorted(numbers) != list(range(1, len(places) + 1)):

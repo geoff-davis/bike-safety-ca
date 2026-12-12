@@ -4917,7 +4917,7 @@ def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> No
     assert "?view=risk&place=Elm+Street+%2F+Oak+Avenue#" in framing_url(other, page)
     assert "?" not in framing_url(settings.Print(name="city"), page)
     # A ranked framing is placed and titled from the city report's places.
-    places = [{"n": "A / B", "points": [(34.2, -118.2)]}]
+    places: list[dict[str, Any]] = [{"n": "A / B", "points": [(34.2, -118.2)]}]
     places.append({"n": "C Street & D", "points": [(34.3, -118.3)]})
     top = settings.Print(name="corner-2", zoom=18, rank=2)
     assert framing_url(top, page, places).endswith(
@@ -4927,6 +4927,10 @@ def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> No
     places.append({"n": "Long Road", "points": [(34.0, -118.0), (34.0, -118.02)]})
     wide = framing_url(settings.Print(name="corner-3", zoom=18, rank=3), page, places)
     assert wide.endswith("#34.00000,-118.01000,14.5")
+    # A place with a crash beyond the city line opens the map on the city and its margin.
+    places[0]["wide"] = True
+    first = framing_url(settings.Print(name="corner-1", zoom=18, rank=1), page, places)
+    assert "?area=all&place=%231" in first
 
 
 def test_corner_prints_follow_the_city_reports_places(tmp_path: Path) -> None:
@@ -4934,15 +4938,16 @@ def test_corner_prints_follow_the_city_reports_places(tmp_path: Path) -> None:
     from bike_safety_ca.report.__main__ import fit, print_places
 
     facts = tmp_path / "facts.json"
+    beyond = {"lat": 34.1, "lon": -118.1, "crashes_beyond_line": True}
     entries = [
-        {"place": 2, "name": "Oak Road", "corners": [{"lat": 34.1, "lon": -118.1}] * 2},
+        {"place": 2, "name": "Oak Road", "corners": [{"lat": 34.1, "lon": -118.1}, beyond]},
         {"place": 1, "name": "Elm / Ash", "corners": [{"lat": 34.0, "lon": -118.0}]},
     ]
     facts.write_text(json.dumps({"city": {"id": "town", "name": "Town"}, "entries": entries}))
     framings = (settings.Print(name="corner-1", zoom=18, rank=1),)
     assert print_places(framings, facts, "Town") == [
-        {"n": "Elm / Ash", "points": [(34.0, -118.0)]},
-        {"n": "Oak Road", "points": [(34.1, -118.1), (34.1, -118.1)]},
+        {"n": "Elm / Ash", "points": [(34.0, -118.0)], "wide": False},
+        {"n": "Oak Road", "points": [(34.1, -118.1), (34.1, -118.1)], "wide": True},
     ]
     with pytest.raises(ValueError, match="for 'Town', not 'Elsewhere'"):
         print_places(framings, facts, "Elsewhere")

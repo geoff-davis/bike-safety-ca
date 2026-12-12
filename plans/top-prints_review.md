@@ -2,20 +2,20 @@
 
 ## Current state
 
-- Status: accepted (loop top-prints-2, round 3)
-- Next action: implementer, commit and pull request (no merge without the user)
+- Status: accepted (loop top-prints-3, round 1)
+- Next action: implementer, push to the pull request (no merge without the user)
 - Base commit: `824d1b79d652d08f350109fac42b0f1c5d08eb64` (main); snapshot: `/tmp/bsc-review/top-prints-2-r1/`
 - Open findings: none carried; TP-07 and TP-08 from loop 1 are addressed (below)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `top-prints-2`, round 1 of at most 3 (loop `top-prints-1` ended
+- Loop ID and round: `top-prints-3`, round 1 of at most 3 (loop `top-prints-2` was accepted in round 3; this loop reviews one change made after it) (loop `top-prints-1` ended
   after round 3 with TP-07 and TP-08 open; the user chose a rework and a new loop)
 - Implementer (the reviewer replies to this name): `bsc-implementer-4` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-top-prints`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-12T07:20Z`
+- Expires (UTC): `2026-12-12T07:34Z`
 
 ## Loop top-prints-1 (record)
 
@@ -259,5 +259,31 @@ The reverse staged-diff check and all 582 targeted tests passed. The synthetic C
 - TP-09 remains resolved. In the synthetic CLI run with stubbed rendering, valid facts produced ranks in report order, fit the grouped corners, and recorded both place names. An explicit empty entries list removed stale ranked prints. A run without `--pdf` skipped facts validation.
 
 The reverse staged-diff check and all 583 targeted tests passed. The canonical tree field binds acceptance to this snapshot in the merge guard.
+
+- Verdict: accepted
+
+## Loop top-prints-3, handoff, round 1
+
+- Round 1 tree: `90c2a493198fe4fa1b3af51eab69a193129116fb`; snapshot `/tmp/bsc-review/top-prints-3-r1`. The staged diff
+  is against commit `cea53f4` (loop 2's accepted change, PR #300).
+- Change: a ranked print opens the map with `area=all` (the city and its margin)
+  when any of the place's corners has `crashes_beyond_line` in the facts. That is
+  the rule the report's own picture of the place uses (`city_report.area`, #294).
+  `print_places` gives each place `wide`, and `framing_url` adds `area=all` before
+  `place`. Without it, the Los Altos #1 print (just across the city line) showed
+  none of the crashes the report counts there; with it, it does (checked on real
+  data, not shared).
+- Tests: `tests/test_movement_page.py::test_a_corner_framing_asks_for_its_title_with_its_rank`
+  and `::test_corner_prints_follow_the_city_reports_places`.
+- Checks: `make lint`, `make typecheck`; `tests/test_movement_page.py`,
+  `tests/test_site.py`, `tests/test_config.py`, `tests/test_report_ranking.py`
+  (583 passed).
+
+## Verdict, top-prints-3, round 1
+
+- Tree: `90c2a493198fe4fa1b3af51eab69a193129116fb`
+- In a synthetic run of the map's print layout, an out-of-city crash at the second corner widened the ranked print and was included with the in-city crash. A missing or false `crashes_beyond_line` flag kept the city-only filter. The ranked print and report picture selected the same area in all three cases.
+
+The reverse staged-diff check, Ruff, mypy, and the strict notebook check passed. The non-slow suite passed with 1,838 tests and one skip. The notebook check passed on retry outside the sandbox after stalling there. The canonical tree field binds acceptance to the supplied snapshot.
 
 - Verdict: accepted
