@@ -3111,6 +3111,53 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
     # Still kept out of search engines.
     assert (out / "_headers").read_text() == site.NO_INDEX
+    # No briefing written, none offered: the city's page names the report alone (#303).
+    assert "briefing" not in (out / "plainville" / "index.html").read_text()
+
+
+def test_a_city_page_offers_the_two_page_briefing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #303: the briefing's page where no browser printed it, its PDF where one did; a
+    # print past two pages stops the build.
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    credit = f"<p>{site.e(site.CRASH_CREDIT)}</p>"
+
+    def report(*_a: object) -> tuple[str, dict[str, str]]:
+        return f"<html>{credit}</html>", {"briefing.html": f"<html>{credit}</html>"}
+
+    monkeypatch.setattr(site, "city_report_page", report)
+    out = tmp_path / "site"
+    site.build(loaded, out, thumbnails=False, reports=True)
+    text = (out / "plainville" / "index.html").read_text()
+    assert 'href="report/briefing.html">print the two-page briefing' in text
+    assert 'read <a href="report/index.html">the full report</a>' in text
+    printed: list[str] = []
+
+    def fake_print(url: str, target: Path, wait_ms: int = 0) -> Path:
+        printed.append(url)
+        target.write_text("pdf")
+        return target
+
+    monkeypatch.setattr(site, "can_print", lambda: True)
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    monkeypatch.setattr(site.pdf, "print_url", fake_print)
+    monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2"])
+    site.build(loaded, out, thumbnails=True, reports=True)
+    assert printed[-1].endswith("/plainville/report/briefing.html")
+    assert (
+        'href="report/briefing.pdf">print the two-page briefing'
+        in (out / "plainville" / "index.html").read_text()
+    )
+    monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2", "3"])
+    with pytest.raises(SystemExit, match="prints on 3 pages, not 2"):
+        site.build(loaded, out, thumbnails=True, reports=True)
+    # Chrome without pdftotext cannot count the pages: no print, the page is offered (TPB-01).
+    monkeypatch.undo()
+    monkeypatch.setattr(site.shutil, "which", lambda name: None if name == "pdftotext" else name)
+    assert not site.can_print()
 
 
 def test_a_city_report_switch_is_true_or_false(tmp_path: Path) -> None:
@@ -3263,6 +3310,7 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     }
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     took = iter([True, False])
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: next(took))
@@ -3326,6 +3374,7 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
     }
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     monkeypatch.setattr(site, "plan_lines", lambda *_a, **_k: lines)
