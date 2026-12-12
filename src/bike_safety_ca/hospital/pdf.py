@@ -70,6 +70,9 @@ th { font-size: 8.5pt; font-weight: 600; color: %(muted)s;
      border-bottom: 1pt solid %(ink)s; vertical-align: bottom; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; font-weight: 600;
                                  white-space: nowrap; }
+/* A short tag after a name, as the site's ("City line · Westfield"). */
+.tag { display: inline-block; font-size: 7.5pt; font-weight: 400; color: %(ink)s;
+       border: 0.5pt solid currentColor; border-radius: 6pt; padding: 0 4pt; margin-left: 2pt; }
 figure { margin: 4pt 0 6pt; break-inside: avoid; }
 .keep { break-inside: avoid; }
 /* A table too long for one page (LONG) runs on from where it starts, a row never split,
