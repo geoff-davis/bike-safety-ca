@@ -60,7 +60,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -4910,9 +4910,9 @@ def test_stand_out_corners_are_marked_over_the_crashes_and_the_choice_is_kept() 
         "out.none=[(T_.url||'').includes('marks=none'),n()];"
         "console.log(JSON.stringify(out));",
     )
-    # A ring is a white casing and a purple line; a frame the same in blue.
-    assert found["start"] == [["unusual"], 2, False, False]
-    assert found["both"] == [True, 4]
+    # A ring is a white band and two thin purple rings; a frame a white casing and a blue line.
+    assert found["start"] == [["unusual"], 3, False, False]
+    assert found["both"] == [True, 5]
     assert found["none"] == [True, 0]
 
 
@@ -4943,8 +4943,8 @@ def test_each_view_leads_with_its_own_layer_and_can_show_the_others() -> None:
         "console.log(JSON.stringify(out));",
     )
     assert found["risk"] == [[], True, False, False]
-    # Two places with crashes; the stand-out corner's ring (casing and line).
-    assert found["riskOn"] == [True, 2, 2, True]
+    # Two places with crashes; the stand-out corner's ring (band and two rings).
+    assert found["riskOn"] == [True, 2, 3, True]
     assert found["odd"] == [[], False, True]
     # The risky corner's frame, casing and line.
     assert found["oddOn"] == [True, False, 2]
@@ -4972,6 +4972,51 @@ def test_a_move_keeps_the_marks_and_a_model_views_paper_names_its_other_layers()
     assert found["zoomed"] is True
     assert found["paper"] == "also shown: recorded crashes"
     assert found["grey"] == [True, False]
+
+
+def test_the_layers_menu_by_the_tabs_and_the_crashes_panel_lead_to_the_other_layers() -> None:
+    """The Layers menu next to the view tabs offers the same choice as the key; the crashes
+    panel says how many ringed corners are in view and leads to their list; a phone rings
+    10 at the city view."""
+    many = {
+        "y": "2019–2024",
+        "c": [
+            ODD
+            | {
+                "c": i + 1,
+                "si": 100 + i,
+                "n": f"Street {i} / Avenue {i}",
+                "lat": 34.01 + i * 0.003,
+                "x": 30 - i,
+                "o": 9,
+                "t": 2.0,
+                "w": "9 bike crashes recorded.",
+            }
+            for i in range(25)
+        ],
+    }
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=many),
+        "const many_=UNUSUAL.c;const out={menu:[T_.ids.lyrbox.innerHTML.includes('data-mk=\"risk\"'),T_.ids.lyrbox.innerHTML.includes('Also show')]};"
+        "out.note=T_.ids.panel.innerHTML.includes('20 stand-out corners are ringed in view');"
+        "$('toodd').onclick();out.went=shown();showView('crashes');"
+        "T_.map._size={x:390,y:700};draw();out.phone=markedCorners().length;"
+        # CLM-01: crossing the phone width at one zoom says the new cap in the key and the menu.
+        "out.said=[T_.ids.lyrbox.innerHTML.includes('top 10 of 25'),markKey().includes('top 10 of 25')];"
+        # CLM-02: a risky corner beyond the cap keeps its frame and gets no ring, nor a count.
+        "RANKED.push({...RANKED[0],c:99,lat:many_[10].lat,lon:many_[10].lon});rankAt.set(at(many_[10].lat,many_[10].lon),RANKED[RANKED.length-1]);"
+        "marked.add('risk');draw();out.rings=mkLayer._items.filter(m=>m.o&&m.o.radius&&m.o.color==='#54278f'&&m.o.weight<3).length/2;"
+        "out.note=T_.ids.panel.innerHTML.includes('10 stand-out corners are ringed');"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["menu"] == [True, False]
+    assert found["note"] is True
+    assert found["went"] == "unusual"
+    assert found["phone"] == 10
+    assert found["said"] == [True, True]
+    assert found["rings"] == 10
+    assert found["note"] is True
 
 
 def test_the_address_chooses_a_model_views_layers() -> None:
