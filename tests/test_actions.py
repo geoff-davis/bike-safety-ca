@@ -2249,6 +2249,14 @@ def test_a_place_with_crashes_beyond_the_line_opens_the_map_with_its_margin() ->
     assert plain.endswith("/town/crash-map.html?view=unusual#37.40000,-122.10000,18")
     bare = city_report.crash_link(facts, 37.4, -122.1, page="crash-map.html", place=beyond)
     assert "/town/crash-map.html?area=all#" in bare
+    # A picture's address: the margin where needed, and the cities across for the line's
+    # names (empty when none is known, which still has the line drawn to be read).
+    # The first corner's neighbours only: the picture is centred there (CTM-02).
+    two = {"corners": [{"shared_with": ["Oak Town", "Elmtown"]}, {"shared_with": ["Ashby"]}]}
+    assert city_report.picture(two) == "?line=Elmtown%3BOak%20Town"
+    assert city_report.picture({"corners": [{}, {"shared_with": ["Ashby"]}]}) == "?line="
+    assert city_report.picture({**beyond}) == "?area=all&line="
+    assert city_report.picture({"name": "E / F"}) == "?line="
     # The modelled-risk rows carry the flag too (LT-02), and their links use it.
     row = {"lat": 37.4, "lon": -122.1, "crashes_beyond_line": True}
     risk = city_report.crash_link(facts, 37.4, -122.1, city_report.RISK_MAP, place=row)

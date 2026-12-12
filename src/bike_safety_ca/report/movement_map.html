@@ -193,6 +193,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 .markk{margin-top:6px}.markk label{display:flex;align-items:center;gap:2px;min-height:30px;cursor:pointer}.markk input{margin:0 4px 0 0}
 body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[data-on="0"]{display:none}body.printing #pkey .markk label{min-height:0}
 @media print{.markk input{display:none}.markk label[data-on="0"]{display:none}}
+.cl-name{display:inline-block;width:max-content;font:700 20px/1.1 system-ui,sans-serif;color:#2b3138;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 </style></head><body>
 /*WARN*/
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
@@ -616,6 +617,52 @@ const veilStrength=()=>veil.setStyle({fillOpacity:map.hasLayer(osm)?.6:.5});map.
 const dots=L_.svg({pane:"crashes",padding:.3}),layer=L_.layerGroup().addTo(map);
 // The model's top-ranked corners, a layer the reader switches on.
 const rkLayer=L_.layerGroup(),CITY="/*CITY*/";
+// A report's picture of a corner (line= in the address, the cities across the line, or empty when not known): the city
+// line darker, wider and dashed, so it reads at the picture's half size and on paper, and where the line crosses the frame,
+// the city's name on its side of it and the cities across on the other, each set off the line, its edge toward it.
+const PICLINE=LINE_IS_CITY&&cityRings.length?ASK.get("line"):null;
+if(PICLINE!==null){
+  cityLine.setStyle({color:"#2b3138",weight:4,opacity:.9,dashArray:"10 6"});
+  // The names over the crashes: they are set off the corner, where most are drawn, and a name half hidden is no name.
+  map.createPane("cityNames").style.zIndex=650;
+  // The label's corner toward the line at its point (CTM-04): then the whole box is on its side of a straight line at any slant.
+  // Only for a line exactly level or upright is the name centred on its point.
+  const tr=n=>Math.abs(n)<1e-6?-50:n>0?0:-100;
+  const names=L_.layerGroup().addTo(map),label=(ll,text,nx,ny,w)=>L_.marker(ll,{interactive:false,keyboard:false,pane:"cityNames",
+    icon:L_.divIcon({className:"",iconSize:null,html:`<span class="cl-name" style="max-width:${Math.round(w)}px;transform:translate(${tr(nx)}%,${tr(ny)}%)">${esc(text)}</span>`})});
+  // CTM-01, CTM-03: a long name wraps, no wider than its side of the line leaves room for, and a name that would still run past
+  // the frame's edge is moved back inside it, 4 px in (the picture is the frame alone). One that then reaches over the line
+  // (q, the line's point; n, the way to its side) is left out: a name on the wrong side is worse than none.
+  const P=4,fit=(m,q,n)=>{const el=m.getElement&&m.getElement(),sp=el&&el.querySelector&&el.querySelector(".cl-name");
+    if(!sp||!sp.getBoundingClientRect||typeof map.getContainer!=="function")return true; // nothing to measure (no browser)
+    const o=map.getContainer().getBoundingClientRect(),by=(lo,hi,a,b)=>lo<a+P?a+P-lo:hi>b-P?b-P-hi:0;let r=sp.getBoundingClientRect();
+    sp.style.marginLeft=by(r.left,r.right,o.left,o.right)+"px";sp.style.marginTop=by(r.top,r.bottom,o.top,o.bottom)+"px";r=sp.getBoundingClientRect();
+    const over=[[r.left,r.top],[r.right,r.top],[r.left,r.bottom],[r.right,r.bottom]].some(([x,y])=>(x-o.left-q.x)*n.x+(y-o.top-q.y)*n.y<0);
+    if(over)names.removeLayer(m);return !over;};
+  const name=()=>{names.clearLayers();const size=map.getSize(),cx=size.x/2,cy=size.y/2,E=30,R=.36*size.x,G=10,spots=[];
+    // The points of the line in the frame, with the line's way at each; tried in turn from the one set off from the frame's
+    // middle (the corner, where the crashes are drawn) by about R, until both names fit on their sides (CTM-04).
+    for(const g of cityRings)for(let i=0;i<g.length;i++){const a=map.latLngToContainerPoint(g[i]),b=map.latLngToContainerPoint(g[(i+1)%g.length]),
+      dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!len)continue;
+      for(let s=0;s<=len;s+=8){const x=a.x+dx*s/len,y=a.y+dy*s/len;if(x<E||y<E||x>size.x-E||y>size.y-E)continue;
+        spots.push({off:Math.abs(Math.hypot(x-cx,y-cy)-R),x,y,ux:dx/len,uy:dy/len});}}
+    if(!spots.length)return; // the line is not in the frame
+    spots.sort((p,q)=>p.off-q.off);
+    const across=PICLINE.split(";").map(x=>x.trim()).filter(Boolean).join(" · ");
+    // The names at one point of the line: how many of those wanted were placed whole on their sides.
+    const at=spot=>{names.clearLayers();const nx=-spot.uy,ny=spot.ux,one=map.containerPointToLatLng({x:spot.x+nx*G,y:spot.y+ny*G}),
+        other=map.containerPointToLatLng({x:spot.x-nx*G,y:spot.y-ny*G}),here=inCity([one.lat,one.lng]);
+      // The label's edge nearest the line sits G pixels off it, on the normal's side, no wider than the room on its side.
+      const put=(ll,text,s)=>{if(!text)return 0;const sx=s*nx,sy=s*ny,
+        room=Math.abs(sx)>.5?(sx>0?size.x-spot.x:spot.x)-G-2*P:size.x-2*P;
+        return fit(label(ll,text,sx,sy,Math.max(40,Math.min(.42*size.x,room))).addTo(names),spot,{x:sx,y:sy})?1:0;};
+      return put(here?one:other,CITY,here?1:-1)+put(here?other:one,across,here?-1:1);};
+    const want=across?2:1,tried=[];let top=null;
+    for(const spot of spots){if(tried.length>=40)break;if(tried.some(t=>Math.hypot(t.x-spot.x,t.y-spot.y)<24))continue;tried.push(spot);
+      const n=at(spot);if(n>=want)return;if(!top||n>top.n)top={n,spot};}
+    at(top.spot);}; // none had room for both: the point that placed the most
+  setTimeout(name,0);map.on("moveend zoomend resize",name); // after the script has run (inCity is below)
+}
 // Numbers are the city's own ranks, 1 to n; the area's rank is shown too where it differs.
 const GAPS=RANKED.some((k,i)=>k.r!==i+1);
 // Risk circles: area follows the bike crashes the model expects at the corner per 10 years (CIRCLES.u), from the years of the ranking.

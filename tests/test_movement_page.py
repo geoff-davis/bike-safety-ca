@@ -3371,6 +3371,30 @@ def test_the_city_line_is_drawn_and_named_in_the_key() -> None:
     assert none == ""
 
 
+def test_a_report_picture_draws_the_city_line_to_be_read_and_names_its_sides() -> None:
+    # The city is the frame's west half (the stand-in's frame is lat 34.0-34.1,
+    # lon -118.1 to -118.0); the line runs north-south through the middle.
+    ring = [33.9, -118.2, 33.9, -118.05, 34.2, -118.05, 34.2, -118.2, 33.9, -118.2]
+    script = _page_script([AWAY], city_line=[ring])
+    show = (
+        "setTimeout(()=>{const g=T_.groups.find(g=>g._items.some(m=>m.o&&m.o.pane==='cityNames'));"
+        "console.log(JSON.stringify({city:CITY,names:g?g._items.map(m=>[m.o.icon.html.replace(/<[^>]+>/g,''),"
+        "m.at.lng]):[]}));},0);"
+    )
+    found = _node("location.search='?line=Elmtown%3BOak%20Town';", script, show)
+    side = dict(found["names"])
+    assert set(side) == {found["city"], "Elmtown · Oak Town"}
+    assert side[found["city"]] < -118.05 < side["Elmtown · Oak Town"]  # each on its own side
+    # With no city across known, the city's side alone; with no line= the map is as ever.
+    alone = _node("location.search='?line=';", script, show)
+    assert [n for n, _ in alone["names"]] == [alone["city"]]
+    assert _node(script, show)["names"] == []
+    # Out of the frame, no names.
+    far = [33.0, -117.0, 33.0, -116.9, 33.1, -116.9, 33.0, -117.0]
+    away = _node("location.search='?line=Elmtown';", _page_script([AWAY], city_line=[far]), show)
+    assert away["names"] == []
+
+
 def test_the_outline_becomes_rings_of_lat_lon_holes_kept() -> None:
     from shapely.geometry import Polygon
 
