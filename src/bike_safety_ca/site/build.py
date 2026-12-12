@@ -46,7 +46,7 @@ import yaml
 
 from bike_safety_ca import links
 from bike_safety_ca.checks import reporting
-from bike_safety_ca.config import Print, prints_of
+from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
@@ -1586,8 +1586,12 @@ def pdfs(city: City) -> dict[str, Path]:
     opening view and any ``corner-N``.  Then the risk map, the top-corners list and the
     map of the corners with unusually many crashes.
     """
+    ranked: set[str] = set()
     if city.prints is not None:
+        # A ranked corner print ({top: N}) only as `report` writes it (its own name),
+        # never a copy under the city's prefix, which no later print run replaces.
         framings = [f"{p.name}.pdf" for p in city.prints]
+        ranked = {f"{p.name}.pdf" for p in city.prints if p.rank}
     else:
         corners = set()
         for path in city.folder.glob("*corner-*.pdf"):
@@ -1605,8 +1609,19 @@ def pdfs(city: City) -> dict[str, Path]:
     return {
         f"{city.files}-{name}": source
         for name in names
-        if (source := found(city, name)) is not None
+        if (source := _ranked_print(city, name) if name in ranked else found(city, name))
+        is not None
     }
+
+
+def _ranked_print(city: City, name: str) -> Path | None:
+    """A ranked corner print ({top: N}) under the name ``report`` gives it. A print run
+    removes the print of a place the report no longer lists, so the file there is the
+    rank's; one made before the config asked for ``{top: N}`` (a hand-placed
+    ``corner-k``) is served until the next print run replaces it. A copy under the
+    city's prefix is not: no print run replaces or removes it."""
+    source = city.folder / name
+    return source if source.is_file() else None
 
 
 def redirects(site: Site) -> str:
@@ -1619,6 +1634,20 @@ def redirects(site: Site) -> str:
         if f"{city.files}-{name}" in pdfs(city)
     ]
     return "".join(f"{line}\n" for line in lines)
+
+
+def _printed_place(source: Path | None) -> str | None:
+    """The place a ``{top: N}`` corner print shows, as ``report`` recorded it beside the
+    print (``PRINTED_PLACES``), by the print's own file name; ``None`` when not recorded."""
+    if source is None:
+        return None
+    record = source.parent / PRINTED_PLACES
+    try:
+        places = json.loads(record.read_text()) if record.is_file() else {}
+    except ValueError:
+        return None
+    place = places.get(source.name) if isinstance(places, dict) else None
+    return place if isinstance(place, str) and place else None
 
 
 def _pdf_label(published: str, city: City) -> str:
@@ -1636,6 +1665,13 @@ def _pdf_label(published: str, city: City) -> str:
     # A framing at a corner is named by its place, whatever its file is called.
     if framing and framing.at:
         return f"Map of {framing.at}{risk}"
+    # One of the report's top places ({top: N}): named by the place it was printed at,
+    # as the run that printed it recorded beside it; a print from before the record is
+    # named as a saved framing is, below.
+    if framing and framing.rank:
+        place = _printed_place(_ranked_print(city, f"{name}.pdf"))
+        if place:
+            return f"Map of {place}{risk}"
     if name == "city":
         return f"Map of the opening view{risk}" if risk else "Crash map"
     if CORNER.fullmatch(f"{name}.pdf"):

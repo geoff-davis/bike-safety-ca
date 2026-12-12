@@ -4916,6 +4916,103 @@ def test_a_corner_framing_asks_for_its_title_with_its_rank(tmp_path: Path) -> No
     other = settings.Print(name="downtown", at="Elm Street / Oak Avenue", zoom=18, view="risk")
     assert "?view=risk&place=Elm+Street+%2F+Oak+Avenue#" in framing_url(other, page)
     assert "?" not in framing_url(settings.Print(name="city"), page)
+    # A ranked framing is placed and titled from the city report's places.
+    places = [{"n": "A / B", "points": [(34.2, -118.2)]}]
+    places.append({"n": "C Street & D", "points": [(34.3, -118.3)]})
+    top = settings.Print(name="corner-2", zoom=18, rank=2)
+    assert framing_url(top, page, places).endswith(
+        "?place=%232+%C2%B7+C+Street+%26+D#34.30000,-118.30000,18"
+    )
+    # A place of several corners is framed on all of them: centred, and zoomed out to fit.
+    places.append({"n": "Long Road", "points": [(34.0, -118.0), (34.0, -118.02)]})
+    wide = framing_url(settings.Print(name="corner-3", zoom=18, rank=3), page, places)
+    assert wide.endswith("#34.00000,-118.01000,14.5")
+
+
+def test_corner_prints_follow_the_city_reports_places(tmp_path: Path) -> None:
+    from bike_safety_ca import config as settings
+    from bike_safety_ca.report.__main__ import fit, print_places
+
+    facts = tmp_path / "facts.json"
+    entries = [
+        {"place": 2, "name": "Oak Road", "corners": [{"lat": 34.1, "lon": -118.1}] * 2},
+        {"place": 1, "name": "Elm / Ash", "corners": [{"lat": 34.0, "lon": -118.0}]},
+    ]
+    facts.write_text(json.dumps({"city": {"id": "town", "name": "Town"}, "entries": entries}))
+    framings = (settings.Print(name="corner-1", zoom=18, rank=1),)
+    assert print_places(framings, facts, "Town") == [
+        {"n": "Elm / Ash", "points": [(34.0, -118.0)]},
+        {"n": "Oak Road", "points": [(34.1, -118.1), (34.1, -118.1)]},
+    ]
+    with pytest.raises(ValueError, match="for 'Town', not 'Elsewhere'"):
+        print_places(framings, facts, "Elsewhere")
+    assert print_places(framings, None, "Town") is None  # no facts: left as they are
+    # TP-09: facts that are not whole are refused before any print is changed; an empty
+    # list of entries is a report with no places.
+    city = {"id": "town", "name": "Town"}
+    bad = [
+        {"city": city},
+        {"city": city, "entries": [dict(entries[1], corners=[]), entries[0]]},
+        {"city": city, "entries": [dict(entries[1], place=3), entries[0]]},
+        {"city": city, "entries": [entries[1], dict(entries[0], corners=[{"lat": 34.1}])]},
+    ]
+    for held in bad:
+        facts.write_text(json.dumps(held))
+        with pytest.raises(ValueError, match="entries|corners|numbered|position"):
+            print_places(framings, facts, "Town")
+    facts.write_text(json.dumps({"city": city, "entries": []}))
+    assert print_places(framings, facts, "Town") == []
+    assert print_places((), facts, "Town") is None  # no ranked framing: not read
+    assert fit([(34.0, -118.0)], 18) == ((34.0, -118.0), 18)
+
+
+def test_a_ranked_framing_past_the_rankings_end_is_left_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bike_safety_ca import config as settings
+    from bike_safety_ca.hospital import pdf as printer
+    from bike_safety_ca.report.__main__ import print_framings
+
+    page = tmp_path / "map.html"
+    page.write_text("const SITES=[];")
+    (tmp_path / "corner-2.pdf").write_text("stale")  # from a run when the list was longer
+    printed: list[str] = []
+
+    def fake(url: str, out: Path, wait_ms: int) -> Path:
+        printed.append(url)
+        return out
+
+    monkeypatch.setattr(printer, "print_url", fake)
+    framings = (
+        settings.Print(name="corner-1", zoom=18, rank=1),
+        settings.Print(name="corner-2", zoom=18, rank=2),
+    )
+    corners = [{"n": "A / B", "points": [(34.2, -118.2)]}]
+    # A framing that cannot be placed stops the run before the folder is changed.
+    lost = settings.Print(name="lost", at="Nowhere / Road", zoom=18)
+    with pytest.raises(ValueError, match="no intersections on the map are named"):
+        print_framings((*framings, lost), page, tmp_path, corners, True)
+    assert (tmp_path / "corner-2.pdf").exists() and not printed
+    written = print_framings(framings, page, tmp_path, corners, True)
+    assert written == [tmp_path / "corner-1.pdf"] and len(printed) == 1
+    assert not (tmp_path / "corner-2.pdf").exists()
+    # The place each corner print shows is recorded beside it, for the site.
+    assert json.loads((tmp_path / "printed_places.json").read_text()) == {"corner-1.pdf": "A / B"}
+    # A record cut short is read as none and written afresh.
+    (tmp_path / "printed_places.json").write_text('{"corner-1.pdf": "A')
+    assert print_framings(framings[:1], page, tmp_path, corners, True) == [
+        tmp_path / "corner-1.pdf"
+    ]
+    assert json.loads((tmp_path / "printed_places.json").read_text()) == {"corner-1.pdf": "A / B"}
+    # A risk framing needs the map's own risk view, whatever corners the prints have.
+    risky = (settings.Print(name="corner-1", zoom=18, view="risk", rank=1),)
+    with pytest.raises(ValueError, match="needs ranked corners"):
+        print_framings(risky, page, tmp_path, corners, False)
+    # Without the report's facts the ranked prints, and the record, are left as they are.
+    assert print_framings(framings, page, tmp_path, None, False) == []
+    assert json.loads((tmp_path / "printed_places.json").read_text()) == {"corner-1.pdf": "A / B"}
+    assert print_framings(framings, page, tmp_path, [], False) == []  # no places: none
+    assert json.loads((tmp_path / "printed_places.json").read_text()) == {}
 
 
 def test_stand_out_corners_are_marked_over_the_crashes_and_the_choice_is_kept() -> None:
@@ -5147,3 +5244,44 @@ def test_a_corner_on_the_city_line_is_tagged_in_the_lists_and_pop_ups() -> None:
     alone = '<span class="tag line">City line</span>'  # no city named across the line
     oakton = '<span class="tag line">City line · Oakton</span>'
     assert out == {"rank": [west], "un": [alone], "risk": [[west], [], [oakton]], "pop": [alone]}
+
+
+def test_report_checks_the_facts_before_writing_anything(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # TP-10: facts that are not whole stop `report` before the map or any PDF is written.
+    import sys
+
+    import yaml
+
+    from bike_safety_ca.network import area as outlines
+    from bike_safety_ca.report import __main__ as report
+
+    config = tmp_path / "alder.yaml"
+    settings = {
+        "city": "Alder",
+        "county": "Made Up",
+        "crash_source": "tims+ccrs",
+        "first_year": 2014,
+        "child_max_age": 15,
+        "holdout_windows": [[2018, 2019, 2022], [2022, 2023, None]],
+        "crs": "EPSG:26910",
+        "ccrs_county_code": 99,
+        "ccrs_cities": ["Alder"],
+        "latitude": [36.9, 37.1],
+        "longitude": [-122.1, -121.9],
+        "prints": [{"top": 1}],
+    }
+    config.write_text(yaml.safe_dump(settings))
+    facts = tmp_path / "facts.json"
+    facts.write_text(json.dumps({"city": {"id": "alder", "name": "Alder"}}))
+
+    def wrote(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the run went on past the facts")
+
+    monkeypatch.setattr(outlines, "chosen", wrote)
+    argv = ["report", "--config", str(config), "--facts", str(facts), "--pdf"]
+    monkeypatch.setattr(sys, "argv", [*argv, "--out", str(tmp_path / "out")])
+    with pytest.raises(ValueError, match="no list of entries"):
+        report.main()
+    assert not (tmp_path / "out").exists()
