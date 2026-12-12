@@ -734,6 +734,42 @@ def _after_heading(section: str, sentences: Sequence[Mapping[str, Any]], plans: 
     return section.replace("</h2>", f'</h2><p class="written">{_written(sentences, plans)}</p>', 1)
 
 
+def _city_line(facts: Facts, corner: Mapping[str, Any]) -> str:
+    """Words for a corner on the city line (Geoff, 2026-12-11): the city across it, and
+    whether the corner itself is just outside the city. Its crashes are counted
+    on both sides of the line. "" for a corner not on the line."""
+    if not corner.get("on_city_line"):
+        return ""
+    names = [str(x) for x in corner.get("shared_with") or []]
+    across = _and(names) if names else ""
+    city = e(str(facts.held["city"]["name"]))
+    # A fix at a corner on the line may need both sides (Geoff, 2026-12-11); CL-04: only
+    # nearness is known, so it is said as a possibility.
+    both = f"{city} and {e(across)}" if across else f"{city} and whoever is across the line"
+    may = f"A fix may need {both} to work together."
+    if corner.get("in_city", True):
+        return f"On the city line{' with ' + e(across) if across else ''}. {may}"
+    # CL-01: the neighbour is only near (``shared_with``), so the corner is said to be
+    # outside the city, not inside the neighbour.
+    return (
+        f"On the city line{' with ' + e(across) if across else ''}: the corner itself is"
+        f" just outside {city}. {may} Crashes on both sides of the line are counted."
+    )
+
+
+def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """The city-line words for a place: its corner's, or each of a corridor's corners on the
+    line, by name."""
+    corners = entry.get("corners") or [entry]
+    said = [(c, _city_line(facts, c)) for c in corners]
+    said = [(c, x) for c, x in said if x]
+    if not said:
+        return ""
+    if len(corners) == 1:
+        return f'<p class="line">{said[0][1]}</p>'
+    return "".join(f'<p class="line">{e(c["name"])}: {x}</p>' for c, x in said)
+
+
 def _entry(
     facts: Facts,
     entry: Mapping[str, Any],
@@ -762,7 +798,8 @@ def _entry(
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}</h3>'
-        f"{corners}{written}{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
+        f"{corners}{_city_lines(facts, entry)}{written}"
+        f"{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
 
@@ -920,6 +957,8 @@ def _watch(facts: Facts) -> str:
                 f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
                 f" each day on modelled routes to {e(kinds)} (modelled, not counted)"
             )
+        if _city_line(facts, w):
+            line += f". {_city_line(facts, w).removesuffix('.')}"
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
             line += f". Mapped there: {_and(said)}"
@@ -1335,6 +1374,25 @@ def _summary(facts: Facts) -> str:
     return " ".join(x for x in lines if x)
 
 
+def on_line_count(facts: Facts) -> str:
+    """A paragraph of its own, after the opening whichever wrote it (CL-03): how many of the
+    listed places have a corner on the city line, and the neighbours named across it, not
+    tied to any one place (CL-02); "" for none (Geoff, 2026-12-11)."""
+    entries = facts.held.get("entries", [])
+    on = [x for x in entries if any(c.get("on_city_line") for c in x.get("corners") or [x])]
+    if not on:
+        return ""
+    across = sorted(
+        {str(n) for x in on for c in x.get("corners") or [x] for n in c.get("shared_with") or []}
+    )
+    near = f" Across the line: {e(_and(across))}." if across else ""
+    return (
+        f'<p class="line">{len(on)} of the {len(entries)} places listed'
+        f" {'are' if len(on) != 1 else 'is'} on the city line; a fix there may need"
+        f" work across it.{near}</p>"
+    )
+
+
 def body(
     held: Mapping[str, Any],
     built: str,
@@ -1393,7 +1451,7 @@ def body(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{summary}{plan_summary(facts)}"
+        f"{_headline(facts)}</div>{summary}{on_line_count(facts)}{plan_summary(facts)}"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"

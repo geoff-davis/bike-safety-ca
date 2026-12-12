@@ -945,6 +945,18 @@ def route_findings(
     }
 
 
+def _city_line(row: pd.Series) -> dict[str, Any]:
+    """Where a corner lies against the city limit, as the ranking marks it:
+    ``on_city_line`` within ``model.ranking.LINE_M`` of the limit, inside or out;
+    ``in_city`` inside it; ``shared_with`` the cities across the line."""
+    shared = row.get("shared_with")
+    return {
+        "on_city_line": str(row.get("on_city_line", "")).lower() == "true",
+        "in_city": str(row.get("in_city", "")).lower() == "true",
+        "shared_with": [x for x in str(shared).split("; ") if x] if isinstance(shared, str) else [],
+    }
+
+
 def _route_facts(
     numbers: Numbers, key: str, members: Sequence[Corner], osm: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -1078,6 +1090,7 @@ def _watch(
         "destination_kinds": kinds,
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
+        **_city_line(corner.row),
     }
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
@@ -1561,7 +1574,7 @@ def facts(
                     "very_likely": bool(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
-                    "on_city_line": str(m.row.get("on_city_line", "")).lower() == "true",
+                    **_city_line(m.row),
                 }
                 for m in members
             ],
