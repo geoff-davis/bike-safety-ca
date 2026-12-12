@@ -376,15 +376,18 @@ def _school(name: str) -> str:
 
 
 def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
-    """The badge for a corner heavily used by children, with its school-trip count and a
-    link to the route map that shows the most of those trips there (Geoff, 2026-12-11)."""
+    """The badge for a corner with high estimated school travel, with its school-trip
+    count and a link to the route map that shows the most of those trips there (Geoff,
+    2026-12-11). The trips are modelled, so the badge says "estimated" before the count
+    and never that children were seen there (#304)."""
     shown = routes.get("school_map")
     url = routes_link(facts, shown, "") if shown else ""
     # The words themselves link to the map, with no extra phrase (Geoff, 2026-12-11).
-    said = f'<a href="{url}">Heavily used by children.</a>' if url else "Heavily used by children."
+    badge = "High estimated school travel."
+    said = f'<a href="{url}">{badge}</a>' if url else badge
     return (
-        f"<strong>{said}</strong> {facts.text(routes['school_trips'])}"
-        " modelled walking and cycling trips to school a school day (modelled, not counted)."
+        f"<strong>{said}</strong> An estimated {facts.text(routes['school_trips'])}"
+        " walking and cycling trips to school a school day (modelled, not counted)."
     )
 
 
@@ -1223,6 +1226,15 @@ def _places(numbers: list[str]) -> str:
     return f"place{'' if len(numbers) == 1 else 's'} {_and(numbers)}"
 
 
+# A step's words as the page shows them, where they differ from the facts file's. The
+# facts keep their words, so a written narrative made from them stays valid (#304).
+SHOWN_STEPS = {
+    "watch_visit": (
+        "Ask for an early site visit at the places to watch with high estimated school travel."
+    ),
+}
+
+
 def _steps(facts: Facts, names: Mapping[str, str]) -> str:
     steps = facts.held.get("next_steps", [])
     if not steps:
@@ -1247,7 +1259,7 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
         return _and(found) if found else ""
 
     rows = "".join(
-        f"<li>{e(s['text'])}"
+        f"<li>{e(SHOWN_STEPS.get(s['step'], s['text']))}"
         + (f' <span class="sub">({e(what(s["for"]))})</span>' if what(s["for"]) else "")
         + "</li>"
         for s in steps
@@ -1267,7 +1279,7 @@ def _methods(words: str) -> str:
 def _limits(facts: Facts) -> str:
     held = facts.held
     heavy = (
-        f"<li>Heavily used by children: {facts_module.HEAVY_SCHOOL_TRIPS} or more potential"
+        f"<li>High estimated school travel: {facts_module.HEAVY_SCHOOL_TRIPS} or more potential"
         " walking and cycling trips to school a school day through the corner, on the route"
         " studies' modelled routes (modelled, not counted). Stand-out corners and places to"
         " watch are judged by this one rule, in the opening paragraph too.</li>"
@@ -1404,19 +1416,25 @@ def _summary(facts: Facts) -> str:
             f" would see {typical} bike crashes in total over the same years."
         )
     kids = [x for x in entries if x["id"] in set(nv.children_first(held))]
-    kid_mark = f"{facts_module.HEAVY_SCHOOL_TRIPS} or more modelled trips to school a day"
+    # Modelled trips, not children seen there: "estimated" comes before the number (#304).
+    kid_mark = (
+        f"an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more walking and cycling trips"
+        " to school a school day on modelled routes"
+    )
     names = e(_and([str(x["name"]) for x in kids])) if kids else ""
     if kids and one:
-        lines.append(f"It is heavily used by children, with {kid_mark}.")
+        lines.append(f"It has high estimated school travel, with {kid_mark}.")
     elif kids and len(kids) == len(entries):
         every = "Both" if len(entries) == 2 else f"All {len(entries)}"
-        lines.append(f"{every} {noun}s are heavily used by children, each with {kid_mark}.")
+        lines.append(f"{every} {noun}s have high estimated school travel, each with {kid_mark}.")
     elif len(kids) == 1:
-        lines.append(f"One of the {noun}s, {names}, is heavily used by children, with {kid_mark}.")
+        lines.append(
+            f"One of the {noun}s, {names}, has high estimated school travel, with {kid_mark}."
+        )
     elif kids:
         lines.append(
-            f"{_opening(len(kids), str(len(kids)))} of the {noun}s ({names}) are heavily used"
-            f" by children, each with {kid_mark}."
+            f"{_opening(len(kids), str(len(kids)))} of the {noun}s ({names}) have high"
+            f" estimated school travel, each with {kid_mark}."
         )
     lines.append(_shared(facts))
     watch = len(held.get("watch", []))
