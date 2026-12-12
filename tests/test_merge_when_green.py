@@ -1294,3 +1294,172 @@ def test_a_path_that_is_not_utf8_is_judged_not_a_crash(
     assert mwg.not_approved(view_, commit(b"docs/synthetic-\xff.md"), Fake([]).gh, sh) == ""
     why = mwg.not_approved(view_, commit(b"synthetic-\xff.py"), Fake([]).gh, sh)
     assert "(synthetic-�.py)" in why
+
+
+class Graph:
+    """git for the merged-main rule: each commit's parents and tree, the commits whose
+    files are the accepted tree's, main's commits, parent pairs that conflict, and
+    whether a file the pull request changes differs from the reviewed commit."""
+
+    def __init__(
+        self,
+        parents: dict[str, list[str]],
+        trees: dict[str, str],
+        reviewed: set[str],
+        on_main: set[str],
+        conflict: set[tuple[str, str]] | None = None,
+        differs: bool = False,
+    ) -> None:
+        self.parents, self.trees, self.reviewed, self.on_main = parents, trees, reviewed, on_main
+        self.conflict, self.differs = conflict or set(), differs
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> str:
+        if args[: len(mwg.GIT)] == mwg.GIT:
+            args = ["git", *args[len(mwg.GIT) :]]
+        self.calls.append(args)
+        no = subprocess.CalledProcessError(1, args, "", "")
+        if args[:2] == ["git", "ls-remote"]:
+            return "1234567\trefs/heads/main\n"
+        if args[:3] == ["git", "diff", "--quiet"] and args[3] == "2" * 40:
+            if args[4] in self.reviewed:
+                return ""
+            raise no
+        if args[:3] == ["git", "diff", "--quiet"]:
+            if self.differs:
+                raise no
+            return ""
+        if args[:3] == ["git", "rev-list", "--parents"]:
+            return " ".join([args[-1], *self.parents.get(args[-1], [])]) + "\n"
+        if args[:3] == ["git", "merge-base", "--is-ancestor"]:
+            if args[3] in self.on_main:
+                return ""
+            raise no
+        if args[:2] == ["git", "merge-base"]:
+            return "fork000\n"
+        if args[:2] == ["git", "merge-tree"]:
+            if (args[3], args[4]) in self.conflict:
+                raise no
+            return f"clean-{args[3]}-{args[4]}\n"
+        if args[:2] == ["git", "rev-parse"]:
+            return self.trees[args[2].removesuffix("^{tree}")] + "\n"
+        if args[:4] == ["git", "diff", "--name-only", "--no-renames"]:
+            return "src/x.py\0plans/task_review.md\0"
+        return ""  # fetch
+
+
+SCOPE = ["--", ":(top)", ":(top,exclude)plans/task_review.md"]
+
+
+_DEFAULTS: dict = {
+    "parents": {"m2": ["m1", "main2"], "m1": ["r", "main1"], "r": ["base"]},
+    "trees": {"m2": "clean-m1-main2", "m1": "clean-r-main1"},
+    "reviewed": {"r"},
+    "on_main": {"main1", "main2"},
+}
+
+
+def merged_main(**kw: object) -> Graph:
+    """The reviewed commit r, main merged in twice: m1 = r + main1, m2 = m1 + main2."""
+    return Graph(**{**_DEFAULTS, **kw})
+
+
+def test_the_merged_main_rule_takes_clean_merges_of_main_after_the_reviewed_commit() -> None:
+    g = merged_main()
+    assert mwg.only_main_merged("2" * 40, "m2", SCOPE, g) == ""
+    # Condition 1: the pull request's own files, reviewed commit against the head.
+    last = next(c for c in reversed(g.calls) if c[:3] == ["git", "diff", "--quiet"])
+    assert last[3:6] == ["r", "m2", "--"] and ":(top,literal)src/x.py" in last
+
+
+@pytest.mark.parametrize(
+    ("kw", "why"),
+    [
+        ({"trees": {"m2": "edited", "m1": "clean-r-main1"}}, "m2 is not the clean merge"),
+        ({"conflict": {("r", "main1")}}, "m1 resolved a conflict of r and main1 by hand"),
+        ({"on_main": {"main2"}}, "m1 merges main1, which is not on main"),
+        ({"parents": {"m2": ["m1", "main2"], "m1": ["r"]}}, "m1 is not the reviewed files"),
+        ({"reviewed": set()}, "is not the reviewed files nor a merge of main"),
+        ({"differs": True}, "a file the pull request changes differs from the reviewed commit r"),
+    ],
+)
+def test_the_merged_main_rule_refuses_anything_else(kw: dict, why: str) -> None:
+    assert why in mwg.only_main_merged("2" * 40, "m2", SCOPE, merged_main(**kw))
+
+
+def test_the_merged_main_rule_follows_up_to_its_limit_and_no_further() -> None:
+    chain = {f"m{i}": [f"m{i + 1}", "main1"] for i in range(mwg.MERGES + 1)}
+    trees = {f"m{i}": f"clean-m{i + 1}-main1" for i in range(mwg.MERGES + 1)}
+    # MC-02: exactly MERGES merges after the reviewed commit pass; one more does not.
+    at_limit = merged_main(parents=chain, trees=trees, reviewed={f"m{mwg.MERGES}"})
+    assert mwg.only_main_merged("2" * 40, "m0", SCOPE, at_limit) == ""
+    past = merged_main(parents=chain, trees=trees, reviewed={f"m{mwg.MERGES + 1}"})
+    assert mwg.only_main_merged("2" * 40, "m0", SCOPE, past) == (
+        f"no reviewed commit within {mwg.MERGES} merges of m0"
+    )
+
+
+def test_a_head_that_is_no_merge_is_refused_without_asking_github() -> None:
+    # MC-01: main is looked up only once a merge needs it.
+    g = merged_main(reviewed=set(), parents={})
+    assert "m2 is not the reviewed files nor a merge" in mwg.only_main_merged(
+        "2" * 40, "m2", SCOPE, g
+    )
+    assert not [c for c in g.calls if c[:2] in (["git", "ls-remote"], ["git", "fetch"])]
+
+
+class MergedMain(Fake):
+    """The pull request's head is the reviewed commit with main merged in (m2)."""
+
+    def __init__(self, graph: Graph) -> None:
+        super().__init__(
+            [dict(view("CLEAN", head="m2"), body=REVIEWED), dict(MERGED, headRefOid="m2")]
+        )
+        self.graph = graph
+        self.files = ["src/x.py", "plans/task_review.md"]
+        self.blobs["m2:plans/task_review.md"] = ACCEPTED
+        self.differs = ["config/y.yaml"]  # from main
+
+    def sh(self, args: list[str]) -> str:
+        plain = ["git", *args[len(mwg.GIT) :]] if args[: len(mwg.GIT)] == mwg.GIT else args
+        graph = (
+            plain[:3] in (["git", "rev-list", "--parents"], ["git", "merge-base", "--is-ancestor"])
+            or plain[:2] == ["git", "merge-tree"]
+            or plain[:3] == ["git", "diff", "--quiet"]
+            or (plain[:2] == ["git", "rev-parse"] and plain[2].endswith("^{tree}"))
+        )
+        if graph:
+            self.calls.append(plain)
+            return self.graph(plain)
+        return super().sh(args)
+
+
+def test_a_head_with_main_merged_in_cleanly_merges_and_says_why(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = MergedMain(merged_main())
+    assert go(fake, "--head", "m2") == 0
+    assert merged_calls(fake)
+    assert "m2 approved by the merged-main rule" in capsys.readouterr().out
+
+
+def test_a_head_with_an_edit_in_its_merge_of_main_stops(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = MergedMain(merged_main(trees={"m2": "edited", "m1": "clean-r-main1"}))
+    assert go(fake, "--head", "m2") == 1
+    assert not merged_calls(fake)
+    out = capsys.readouterr().out
+    assert "m2 is not the accepted snapshot" in out and "m2 is not the clean merge" in out
+
+
+def test_a_failed_lookup_of_main_is_not_taken_for_a_commit_off_main() -> None:
+    # MC-03: the fetch of main's tip fails with git's status 1, before any ancestry check.
+    class Failing(Graph):
+        def __call__(self, args: list[str]) -> str:
+            if args[: len(mwg.GIT)] == mwg.GIT and "fetch" in args:
+                raise subprocess.CalledProcessError(1, args, "", "fatal: network down")
+            return super().__call__(args)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        mwg.only_main_merged("2" * 40, "m2", SCOPE, Failing(**_DEFAULTS))
