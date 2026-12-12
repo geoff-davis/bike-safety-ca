@@ -431,13 +431,12 @@ def _road(value: Any) -> str:
     return ROAD_WORDS.get(word, word)
 
 
-def why(row: pd.Series, years: tuple[int, int] | None = None, *, line: bool = True) -> str:
+def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """What the model saw at a corner, in plain words.
 
     The recorded counts are for ``years``; the model's estimate is per ``PER`` years.
     A corner ranked by the blend has no estimate, and none is given. A corner on the
-    city line ends with a sentence saying so, unless ``line`` is false: the crash map
-    tags it instead (``_across``).
+    city line is not said to be: the lists tag it instead (``line_tag``, ``_across``).
     """
     major, minor = (_road(value) for value in (row.major, row.minor))
     if isinstance(row.minor, str) and minor != major:
@@ -464,11 +463,12 @@ def why(row: pd.Series, years: tuple[int, int] | None = None, *, line: bool = Tr
                 " Fewer bike crashes are recorded here than the model expects: its car crashes"
                 " and the bike crashes along its streets raise the estimate above its own count."
             )
-    return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row) if line else ''}"
+    return f"{roads[0].upper()}{roads[1:]}. {seen}"
 
 
 def _line(row: pd.Series) -> str:
-    """A note for a corner on the city line, naming the city across it if known."""
+    """A note for a corner on the city line, naming the city across it if known, for
+    the city reports' facts (``actions.facts``)."""
     if str(row.get("on_city_line", "")).lower() != "true":
         return ""
     shared = row.get("shared_with")
@@ -484,6 +484,16 @@ def _across(row: pd.Series) -> dict[str, list[str]]:
         return {}
     shared = row.get("shared_with")
     return {"l": [name for name in shared.split("; ") if name] if isinstance(shared, str) else []}
+
+
+def line_tag(row: pd.Series) -> str:
+    """After a corner on the city line, the short tag the city pages and the crash map
+    give it: "City line · Westfield"; nothing for a corner inside the city."""
+    across = _across(row)
+    if not across:
+        return ""
+    text = html.escape(" · ".join(["City line", *across["l"]]))
+    return f' <span class="tag">{text}</span>'
 
 
 def _estimate(value: Any) -> float | None:
@@ -524,7 +534,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
             "lon": round(float(row.longitude), 6),
             "o": int(row.observed_bike_crashes),
             "e": _per(_estimate(row.expected_bike_crashes), years),
-            "w": why(row, years, line=False),
+            "w": why(row, years),
             **_across(row),
         }
         for place, (_, row) in enumerate(table.iterrows())
@@ -554,7 +564,8 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
-        lines.append(f"| {place} |{area} {html.escape(label(row))} | {why(row, years)} |")
+        name = f"{html.escape(label(row))}{line_tag(row)}"
+        lines.append(f"| {place} |{area} {name} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
         "which reaches beyond the city. "
