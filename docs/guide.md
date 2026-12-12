@@ -759,6 +759,29 @@ printing anything, if no intersection or more than one has that name. A
 `centre` is latitude then longitude. `view: risk` prints the risky intersections
 view at that framing.
 
+An entry `{top: N}` stands for `corner-1` to `corner-N`: the city report's
+first N places, in its order, each framed on all of the place's corners (at
+zoom 18, or the entry's `zoom`, or further out if the corners need it) and
+titled with its rank and name. It cannot share a list with a framing of its
+own called `corner-1` to `corner-N`.
+
+```yaml
+prints:
+  - name: city
+  - {top: 5}
+```
+
+The places are read from the city report's `facts.json`, given to `report`
+as `--facts` (a facts file for another city is refused). The report's facts
+are written from the map's ranking, so a new city's map is drawn first, then
+its report (`python -m bike_safety_ca.actions`), then the map again with
+`--facts --pdf` for these prints; without `--facts` they are left as they
+are, with a warning. A rank past the report's last place is not printed, and
+its old print is removed. Each print's place is recorded beside it in
+`printed_places.json`, and the site names the print by that place. The site
+serves these prints only as `report` names them (`corner-k.pdf`), not as
+copies under the city's prefix.
+
 A city fitted with its neighbours (Los Altos with five others) would
 otherwise get a map of every street and crash in all of them. `map_margin_m:
 300` in its config keeps the map to the city limit and 300 m around it:

@@ -1137,6 +1137,35 @@ def test_a_framing_at_a_corner_is_named_by_its_place_whatever_its_file(
     assert ">Crash map</a> <span" not in page and "(map" not in page
 
 
+def test_a_top_corner_print_is_named_by_its_printed_place(tmp_path: Path) -> None:
+    """A ``{top: N}`` print is named by the place it was printed at; a rank with no print
+    in the folder (corner-2 here) is not listed."""
+    config = _outputs(tmp_path)
+    (tmp_path / "exampleton.yaml").write_text("prints:\n  - {top: 2}\n")
+    folder = tmp_path / "out" / "exampleton"
+    out = tmp_path / "site"
+
+    def built() -> str:
+        shutil.rmtree(out, ignore_errors=True)
+        site.build(site.load(config, tmp_path), out, thumbnails=False)
+        return (out / "exampleton" / "index.html").read_text()
+
+    # TP-07: the fixture's prefixed exampleton-corner-1.pdf is a copy no print run
+    # replaces or removes, so it is not served as a ranked print, recorded or not.
+    (folder / "printed_places.json").write_text('{"exampleton-corner-1.pdf": "Birch Street"}')
+    page = built()
+    assert "corner-1" not in page and "Birch Street" not in page
+    # TP-08: a corner-1.pdf printed before the config asked for {top: N} stays published,
+    # named as a saved framing, until the next print run replaces it.
+    (folder / "corner-1.pdf").write_bytes(b"%PDF-1.4")
+    page = built()
+    assert "exampleton-corner-1.pdf" in page and ">Map of corner view 1</a>" in page
+    # Named by the place recorded beside the print by the run that printed it.
+    (folder / "printed_places.json").write_text('{"corner-1.pdf": "Birch Street / Pine Road"}')
+    page = built()
+    assert ">Map of Birch Street / Pine Road</a>" in page and "corner-2" not in page
+
+
 def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
     # The export puts every walking place before any cycling one.
     entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]

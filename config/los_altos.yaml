@@ -44,12 +44,9 @@ map_margin_m: 150
 # `at` is an intersection as the map names it; `centre` is [latitude, longitude].
 prints:
   - {name: city, centre: [37.3725, -122.1000], zoom: 13}
-  # The model's top five corners in the city, in its order (risky intersections).
-  - {name: corner-1, at: South Rengstorff Avenue / West El Camino Real, zoom: 18}
-  - {name: corner-2, at: San Antonio Road / West El Camino Real, zoom: 18}
-  - {name: corner-3, at: Foothill Expressway / Grant Road / Homestead Road, zoom: 18}
-  - {name: corner-4, at: Cesano Court / Los Altos Avenue / West El Camino Real, zoom: 18}
-  - {name: corner-5, at: 1st Street / Foothill Expressway / Main Street, zoom: 18}
+  # The city report's top five places, in its order, as corner-1 to corner-5:
+  # taken from its facts.json (report --facts) at each run, so they follow it.
+  - {top: 5}
 # Known street changes at corners, drawn on the crash map timelines; the city
 # reports count crashes around the same entries (see the file).
 timeline_events: streets/changes.yaml

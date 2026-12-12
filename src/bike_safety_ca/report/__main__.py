@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import re
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 import geopandas as gpd
@@ -33,13 +35,25 @@ from bike_safety_ca.report import movement, ranking, summary
 STEPS = ["summary", "map"]
 
 
-def framing_url(framing: settings.Print, page: Path) -> str:
+def framing_url(
+    framing: settings.Print, page: Path, places: list[dict[str, Any]] | None = None
+) -> str:
     """The map page's address that opens on ``framing``.
 
     An ``at`` is looked up among the intersections the page draws, and must name exactly one.
+    A ``rank`` is the ``rank``-th of ``places`` (the city report's places, as
+    ``print_places`` gives them), framed on all its corners and titled with its name.
     """
     asked = [("view", "risk")] if framing.view == "risk" else []
     centre = framing.centre
+    if framing.rank is not None:
+        place = (places or [])[framing.rank - 1]
+        if place.get("wide"):
+            asked.append(("area", "all"))
+        asked.append(("place", f"#{framing.rank} · {place['n']}"))
+        url = page.resolve().as_uri() + f"?{urlencode(asked)}"
+        (lat, lon), zoom = fit(place["points"], framing.zoom or settings.TOP_ZOOM)
+        return f"{url}#{lat:.5f},{lon:.5f},{zoom:g}"
     if framing.at is not None:
         # The paper's title names the corner, with its rank for a ``corner-N`` framing.
         rank = re.fullmatch(r"corner-(\d+)", framing.name)
@@ -60,24 +74,143 @@ def framing_url(framing: settings.Print, page: Path) -> str:
     return f"{url}#{centre[0]:.5f},{centre[1]:.5f},{framing.zoom:g}"
 
 
+# The map on a printed page is at least this many pixels across, and a place's corners
+# are kept this far inside it (as a share of the width) when its print is framed.
+PRINT_PX = 600
+PRINT_MARGIN = 1.5
+
+
+def fit(points: list[tuple[float, float]], most: float) -> tuple[tuple[float, float], float]:
+    """The centre of ``points`` and the closest zoom, at most ``most``, that shows them all
+    on a printed page."""
+    lats, lons = [p[0] for p in points], [p[1] for p in points]
+    lat, lon = (min(lats) + max(lats)) / 2, (min(lons) + max(lons)) / 2
+    cos = math.cos(math.radians(lat))
+    span = max((max(lats) - min(lats)) * 111_320, (max(lons) - min(lons)) * 111_320 * cos)
+    if span <= 0:
+        return (lat, lon), most
+    # Web Mercator: 156,543 m a pixel at zoom 0 on the equator, halved at each zoom.
+    widest = math.log2(156_543.03 * cos * PRINT_PX / (span * PRINT_MARGIN))
+    return (lat, lon), min(most, max(1.0, math.floor(widest * 2) / 2))
+
+
+def print_places(
+    framings: tuple[settings.Print, ...], facts: Path | None, city: str
+) -> list[dict[str, Any]] | None:
+    """The city report's places, in its order, for the ``rank`` framings (``{top: N}``):
+    each its name (``n``), its corners' ``points``, and ``wide`` where a crash counted
+    at it is beyond the city line. ``None`` when no framing has a
+    rank or no ``facts.json`` was given. A facts file for another city, or one whose
+    places are not whole (no list of entries, places not numbered 1 to N, a place with
+    no name or no corner, a corner with no position) is refused before any print is
+    changed; an empty list of entries is a report with no places."""
+    if facts is None or not any(f.rank for f in framings):
+        return None
+    held = json.loads(facts.read_text())
+    named = (held.get("city") or {}).get("name") if isinstance(held, dict) else None
+    if named != city:
+        raise ValueError(f"{facts}: the facts are for {named!r}, not {city!r}")
+    entries = held.get("entries")
+    if not isinstance(entries, list):
+        raise ValueError(f"{facts}: no list of entries")
+    places = []
+    for entry in entries:
+        corners = entry.get("corners") if isinstance(entry, dict) else None
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if not (isinstance(name, str) and name and isinstance(corners, list) and corners):
+            raise ValueError(f"{facts}: an entry with no name or no corners: {entry!r:.80}")
+        points = [(c.get("lat"), c.get("lon")) for c in corners if isinstance(c, dict)]
+        if len(points) != len(corners) or not all(_number(a) and _number(b) for a, b in points):
+            raise ValueError(f"{facts}: {name}: a corner with no position")
+        # The map opens on the city and its margin (``area=all``) where a crash counted at
+        # the place is beyond the city line, as the report's picture of it does.
+        wide = any(isinstance(c, dict) and c.get("crashes_beyond_line") for c in corners)
+        places.append((entry.get("place"), {"n": name, "points": points, "wide": wide}))
+    numbers = [at for at, _ in places]
+    whole = all(isinstance(at, int) and not isinstance(at, bool) for at in numbers)
+    if not whole or sorted(numbers) != list(range(1, len(places) + 1)):
+        raise ValueError(f"{facts}: the places are not numbered 1 to {len(places)}")
+    return [place for _, place in sorted(places, key=lambda item: item[0])]
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def print_framings(
-    framings: tuple[settings.Print, ...], page: Path, out: Path, ranked: bool
+    framings: tuple[settings.Print, ...],
+    page: Path,
+    out: Path,
+    places: list[dict[str, Any]] | None,
+    ranked: bool,
 ) -> list[Path]:
     """Print each framing of the map page to ``<name>.pdf`` in ``out``.
 
-    ``ranked`` says whether the page has ranked corners, which a risk framing needs: without
-    them the page has no risk view.  Every framing is checked before anything is printed.
+    ``places`` are the city report's places (``print_places``), by which a ``rank``
+    framing is placed; ``None`` leaves every ``rank`` framing and its print as they are,
+    with a warning (the report's facts are written after the map, from its ranking).
+    ``ranked`` says whether the page itself lists ranked corners, which a risk framing
+    needs: without them the page has no risk view.  A ``rank`` past the report's last
+    place is left out, with a warning, and its old print removed, so a city whose list
+    grew shorter keeps no stale place.  Every framing is checked before anything in
+    ``out`` is changed.  The place of each ``rank`` print is recorded in
+    ``settings.PRINTED_PLACES``.
     """
     from bike_safety_ca.hospital import pdf as printer
 
-    for framing in framings:
+    if places is None and any(f.rank for f in framings):
+        logging.warning(
+            "prints: the top places' prints follow the city report (--facts); not printed"
+        )
+        framings = tuple(f for f in framings if f.rank is None)
+    count = len(places or [])
+    kept = [f for f in framings if f.rank is None or f.rank <= count]
+    for framing in kept:
         if framing.view == "risk" and not ranked:
             raise ValueError(
                 f"prints: {framing.name}: a risk framing needs ranked corners (--ranking with"
                 " corners in the city), and this map has no ranked corners"
             )
-    urls = [(framing.name, framing_url(framing, page)) for framing in framings]
-    return [printer.print_url(url, out / f"{name}.pdf", wait_ms=15000) for name, url in urls]
+    urls = [(framing, framing_url(framing, page, places)) for framing in kept]
+    record = out / settings.PRINTED_PLACES
+    done = _places(record)
+    for framing in framings:
+        if framing not in kept:
+            logging.warning(
+                "prints: %s: the city report lists %d places; not printed",
+                framing.name,
+                count,
+            )
+            (out / f"{framing.name}.pdf").unlink(missing_ok=True)
+            done.pop(f"{framing.name}.pdf", None)
+    written = []
+    for framing, url in urls:
+        target = out / f"{framing.name}.pdf"
+        done.pop(target.name, None)  # until it is printed again
+        _keep(record, done)
+        written.append(printer.print_url(url, target, wait_ms=15000))
+        if framing.rank is not None:
+            done[target.name] = (places or [])[framing.rank - 1]["n"]
+    if done or record.is_file():
+        _keep(record, done)
+    return written
+
+
+def _places(record: Path) -> dict[str, str]:
+    """The places recorded beside the prints; none from a record that is missing or
+    damaged (cut short, say), which the run then writes afresh."""
+    try:
+        held = json.loads(record.read_text()) if record.is_file() else {}
+    except ValueError:
+        return {}
+    return {k: v for k, v in held.items() if isinstance(v, str)} if isinstance(held, dict) else {}
+
+
+def _keep(record: Path, places: dict[str, str]) -> None:
+    """Write the record whole or not at all: to a file beside it, then put in its place."""
+    draft = record.with_suffix(".json.part")
+    draft.write_text(json.dumps(places, indent=1, ensure_ascii=False) + "\n")
+    draft.replace(record)
 
 
 def area_label(
@@ -148,6 +281,12 @@ def main() -> None:
         help="the model's intersection_ranking.csv: adds a switch to its top corners on the"
         " map and writes top_corners.md beside it, and unusual_list.md if any corner stands out",
     )
+    parser.add_argument(
+        "--facts",
+        type=Path,
+        help="the city report's facts.json (python -m bike_safety_ca.actions): the config's"
+        " {top: N} prints show its first N places; without it they are left as they are",
+    )
     parser.add_argument("--top", type=int, default=20, help="how many top corners (default 20)")
     parser.add_argument(
         "--pdf",
@@ -166,6 +305,13 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     config = settings.load(args.config)
     steps = chosen_steps(parser, args.steps, STEPS)
+    # The report's places for the {top: N} prints, read and checked before anything is
+    # written, so facts that are not whole stop the run with every output as it was.
+    places = (
+        print_places(config.prints, args.facts, config.city)
+        if "map" in steps and args.pdf
+        else None
+    )
     chosen = outlines.chosen(config, args.processed / "boundaries", args.area)
     assert chosen["area"] is not None
     outline = read_shapes(chosen["area"]).to_crs(config.crs).union_all()
@@ -290,8 +436,8 @@ def main() -> None:
             printer.print_url(written.resolve().as_uri() + "?view=unusual", odd, wait_ms=15000)
             logging.info("wrote %s", odd)
         if args.pdf and config.prints:
-            ranked = top is not None and not top.empty
-            for target in print_framings(config.prints, written, args.out, ranked):
+            ranked = top is not None and not top.empty  # the map has a risk view
+            for target in print_framings(config.prints, written, args.out, places, ranked):
                 logging.info("wrote %s", target)
     if top is not None:
         for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
