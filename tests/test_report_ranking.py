@@ -60,6 +60,12 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     assert notes[1].endswith(" On the city line with Westfield.")
     assert notes[2].endswith(" On the city line.")  # no city across the line
     assert "city line" not in notes[0]
+    # The crash map tags the corner instead of saying so (``l``: the cities across).
+    marks = ranking.markers(top)
+    assert [m.get("l") for m in marks] == [None, ["Westfield"], []]
+    assert all("city line" not in m["w"] for m in marks)
+    # So does every circle on the line, listed or not; rank 3 has no estimate, no circle.
+    assert ranking.circles(path, (2015, 2024))["l"] == [[34.06, -118.06, ["Westfield"]]]
 
 
 def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
@@ -204,6 +210,7 @@ def test_risk_circles_are_the_citys_corners_expecting_half_a_crash_or_more(tmp_p
         "y": "2015–2024",
         "u": "per 10 years",
         "c": [[34.05, -118.05, 4.25, "Elm Street / Oak Avenue"], [34.03, -118.03, 1.0, "B / C"]],
+        "l": [],  # none on the city line
     }
     assert ranking.circles(path, (2015, 2024), floor=2)["c"] == [
         [34.05, -118.05, 4.25, "Elm Street / Oak Avenue"]

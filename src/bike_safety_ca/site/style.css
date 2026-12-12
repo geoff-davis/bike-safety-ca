@@ -398,7 +398,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   border-top: 1px solid var(--line); border-left: 4px solid var(--line); }
 .report li.corner.severe { border-left-color: var(--sev); }
 .report li.corner h3 { margin: 0 0 4px; font-size: 1.05rem; display: flex; gap: 8px; align-items: baseline; }
-.report .tag { display: inline-block; font-size: 12px; font-weight: 400; color: var(--fg);
+.report .tag, .tag.line { display: inline-block; font-size: 12px; font-weight: 400; color: var(--fg);
   border: 1px solid currentColor; border-radius: 999px; padding: 0 .5em; margin-left: .3em; vertical-align: .1em;
   max-width: 100%; }
 .report .corner h3 { flex-wrap: wrap; }

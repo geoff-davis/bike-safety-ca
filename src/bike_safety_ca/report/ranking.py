@@ -312,6 +312,7 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
                 "o": int(row.observed_bike_crashes),
                 "t": float(row.background_bike_crashes),  # unrounded: "under 0.1" is judged on it
                 "w": stands_out(row, years),
+                **_across(row),
             }
             for place, (_, row) in enumerate(rows)
         ],
@@ -355,8 +356,9 @@ def unit(years: tuple[int, int] | None) -> str:
 
 def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> dict[str, Any]:
     """The city's intersections expected to have at least ``floor`` bike crashes per
-    ``PER`` years, as [lat, lon, expected, streets] for the risk circles; none when the
-    blend was used."""
+    ``PER`` years, as [lat, lon, expected, streets] for the risk circles (``c``), and
+    those on the city line with the cities across it (``l``); none when the blend was
+    used."""
     table = _in_city(read(path))
     expected = pd.to_numeric(table.expected_bike_crashes, errors="coerce") * scale(years)
     keep = expected >= floor
@@ -374,6 +376,13 @@ def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> 
         "c": [
             [round(la, 6), round(lo, 6), round(e, 2), n] + ([raw] if raw != n else [])
             for la, lo, e, (n, raw) in rows
+        ],
+        # The circles on the city line, as [lat, lon, cities across] (see ``_across``),
+        # so a corner's pop-up is tagged whether it is in the ranked list or not.
+        "l": [
+            [round(float(row.latitude), 6), round(float(row.longitude), 6), across["l"]]
+            for _, row in table[keep].iterrows()
+            if (across := _across(row))
         ],
     }
 
@@ -422,11 +431,13 @@ def _road(value: Any) -> str:
     return ROAD_WORDS.get(word, word)
 
 
-def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
+def why(row: pd.Series, years: tuple[int, int] | None = None, *, line: bool = True) -> str:
     """What the model saw at a corner, in plain words.
 
     The recorded counts are for ``years``; the model's estimate is per ``PER`` years.
-    A corner ranked by the blend has no estimate, and none is given.
+    A corner ranked by the blend has no estimate, and none is given. A corner on the
+    city line ends with a sentence saying so, unless ``line`` is false: the crash map
+    tags it instead (``_across``).
     """
     major, minor = (_road(value) for value in (row.major, row.minor))
     if isinstance(row.minor, str) and minor != major:
@@ -453,7 +464,7 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
                 " Fewer bike crashes are recorded here than the model expects: its car crashes"
                 " and the bike crashes along its streets raise the estimate above its own count."
             )
-    return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row)}"
+    return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row) if line else ''}"
 
 
 def _line(row: pd.Series) -> str:
@@ -464,6 +475,15 @@ def _line(row: pd.Series) -> str:
     if isinstance(shared, str) and shared:
         return f" On the city line with {shared.replace('; ', ' and ')}."
     return " On the city line."
+
+
+def _across(row: pd.Series) -> dict[str, list[str]]:
+    """For a corner on the city line, the cities across it (``l``, empty when not known),
+    for the crash map's "City line" tag; nothing for a corner inside the city."""
+    if str(row.get("on_city_line", "")).lower() != "true":
+        return {}
+    shared = row.get("shared_with")
+    return {"l": [name for name in shared.split("; ") if name] if isinstance(shared, str) else []}
 
 
 def _estimate(value: Any) -> float | None:
@@ -504,7 +524,8 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
             "lon": round(float(row.longitude), 6),
             "o": int(row.observed_bike_crashes),
             "e": _per(_estimate(row.expected_bike_crashes), years),
-            "w": why(row, years),
+            "w": why(row, years, line=False),
+            **_across(row),
         }
         for place, (_, row) in enumerate(table.iterrows())
     ]

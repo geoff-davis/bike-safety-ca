@@ -494,8 +494,8 @@ def _same_corner(
 
 def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     """Under a corner on the city line, the city across it, and the corner's rank in that
-    city's list of the same kind where it is in that city's top ``TOP`` too: "On the city
-    line with Mountain View (#2 there)".  A corner can top two cities' lists, since each
+    city's list of the same kind where it is in that city's top ``TOP`` too, as a tag:
+    "City line · Mountain View (#2 there)".  A corner can top two cities' lists, since each
     counts the crashes on its line whichever police filed them; without this a reader of
     one city's page sees a corner they think of as the neighbour's, unexplained.  The
     corner is the ``number``-th of the city's list, so two corners of one name keep their
@@ -516,8 +516,8 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
         rank = _same_corner(listed, lat, lon)
         there = f" (#{rank} there)" if rank is not None else ""
         named.append(f"{e(across)}{there}")
-    words = " and ".join(named)
-    return f'<span class="sub">On the city line{" with " + words if words else ""}</span>'
+    # A short tag, as in the city reports and the crash map, not a sentence.
+    return f' <span class="tag line">{" · ".join(["City line", *named])}</span>'
 
 
 # Roads the city does not run, by street key (``junctions.street_key``): state routes are
