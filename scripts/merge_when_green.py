@@ -13,7 +13,10 @@ Run it only once the user has said to merge, and in the background: it waits for
   pull request's body has a line "Review: plans/<task>_review.md", and that file in the
   --head commit ends with an accepted verdict whose round recorded "Tree: <sha>" (the
   staged tree of the snapshot sent), and the --head commit's files are that tree's,
-  the review file aside. Exempt: every file the pull request changes is on AGENTS.md's
+  the review file aside, or (the merged-main rule) the --head commit is that reviewed
+  commit with only merges of main after it, each exactly git's clean merge of its
+  parents, and every file the pull request changes against main the reviewed commit's,
+  byte for byte; the log says when a pull request passed by that rule. Exempt: every file the pull request changes is on AGENTS.md's
   exempt list (docs/**, *.md but AGENTS.md and CLAUDE.md, uv.lock alone), or Dependabot
   opened it;
 - merges (squash) when GitHub reports the pull request clean, the latest CI run for the
@@ -387,10 +390,18 @@ def not_approved(view: dict, head: str, gh: Runner, sh: Runner) -> str:
                 if e.returncode != 1:  # not a difference: a missing tree, or git failed
                     raise
             files = sh(["git", "diff", "--name-only", "-z", tree, head, *scope]).split("\0")
-            return (
+            differs = (
                 f"{head[:7]} is not the accepted snapshot (tree {tree[:7]}): it differs in "
                 + ", ".join([shown(f) for f in files if f][:5])
             )
+            why = only_main_merged(tree, head, scope, sh)
+            if why:
+                return f"{differs}; {why}"
+            print(
+                f"{head[:7]} approved by the merged-main rule:"
+                " the reviewed commit and clean merges of main, its own files unchanged"
+            )
+            return ""
         tip = sh([*GIT, "ls-remote", URL, f"refs/heads/{BASE}"]).split()
         if not tip:
             raise LookFailed(f"{BASE} not found at {URL}")
@@ -409,6 +420,79 @@ def not_approved(view: dict, head: str, gh: Runner, sh: Runner) -> str:
         "the body has no Review: line and not every changed file is exempt from review"
         f" ({', '.join(outside) or 'no files'})"
     )
+
+
+MERGES = 20  # the most merges of main the merged-main rule follows back to the reviewed commit
+
+
+def only_main_merged(tree: str, head: str, scope: list[str], sh: Runner) -> str:
+    """Why head is not the reviewed commit with only clean merges of main after it, or ""
+    when it is (the merged-main rule, Geoff 2026-12-11).
+
+    From head back along first parents to the first commit whose files are the accepted
+    tree's (``scope``: the review file aside), every commit is a merge of two parents,
+    the second already on main, whose tree is exactly the clean merge git merge-tree
+    makes of them: no conflict resolved by hand and no edit. And every file the pull
+    request changes against main is the reviewed commit's, byte for byte. CI on the head
+    is checked as for any merge. Raises CalledProcessError when git fails.
+    """
+    tip: list[str] = []
+
+    def main_tip() -> str:
+        # Asked for only once a merge needs it (MC-01): a head that is no merge is
+        # refused from local objects alone.
+        if not tip:
+            found = sh([*GIT, "ls-remote", URL, f"refs/heads/{BASE}"]).split()
+            if not found:
+                raise LookFailed(f"{BASE} not found at {URL}")
+            sh([*GIT, "fetch", "--quiet", URL, found[0]])
+            tip.append(found[0])
+        return tip[0]
+
+    commit = head
+    # Up to MERGES merges, then the commit they lead back to is compared too (MC-02).
+    for depth in range(MERGES + 1):
+        try:
+            sh(["git", "diff", "--quiet", tree, commit, *scope])
+            break
+        except subprocess.CalledProcessError as e:
+            if e.returncode != 1:
+                raise
+        if depth == MERGES:
+            return f"no reviewed commit within {MERGES} merges of {head[:7]}"
+        parents = sh(["git", "rev-list", "--parents", "-n", "1", commit]).split()[1:]
+        if len(parents) != 2:
+            return f"{commit[:7]} is not the reviewed files nor a merge of main"
+        first, second = parents
+        on = main_tip()  # MC-03: a failed lookup is not an answer about ancestry
+        try:
+            sh(["git", "merge-base", "--is-ancestor", second, on])
+        except subprocess.CalledProcessError as e:
+            if e.returncode != 1:
+                raise
+            return f"{commit[:7]} merges {second[:7]}, which is not on {BASE}"
+        try:
+            clean = sh(["git", "merge-tree", "--write-tree", first, second]).split()
+        except subprocess.CalledProcessError as e:
+            if e.returncode != 1:
+                raise
+            return f"{commit[:7]} resolved a conflict of {first[:7]} and {second[:7]} by hand"
+        own = sh(["git", "rev-parse", f"{commit}^{{tree}}"]).strip()
+        if not clean or clean[0] != own:
+            return f"{commit[:7]} is not the clean merge of its parents"
+        commit = first
+    fork = sh(["git", "merge-base", main_tip(), head]).strip()
+    out = sh(["git", "diff", "--name-only", "--no-renames", "-z", fork, head, "--", ":(top)"])
+    paths = [p for p in out.split("\0") if p]
+    if not paths:
+        return ""
+    try:
+        sh(["git", "diff", "--quiet", commit, head, "--", *[f":(top,literal){p}" for p in paths]])
+    except subprocess.CalledProcessError as e:
+        if e.returncode != 1:
+            raise
+        return f"a file the pull request changes differs from the reviewed commit {commit[:7]}"
+    return ""
 
 
 RECHECK = "state,baseRefName,headRefOid,isCrossRepository,author"
