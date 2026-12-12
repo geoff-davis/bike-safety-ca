@@ -4549,6 +4549,30 @@ def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> No
     )
 
 
+def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
+    # #305: cut to one line at 390 px the first sentence read "Police reporting appears
+    # to have cha…". Lowered, the sheet now shows a short line that fits whole and wraps,
+    # with Read more for the dates and agencies; raised, on a desktop or on paper, the
+    # warning's own sentences show and the short line is hidden.
+    assert ".callout p.wshort{display:none}" in TEMPLATE
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .callout p.wshort{display:block;"
+        "white-space:normal;overflow:visible}body:not(.printing):not(.sheet-up) #panel"
+        " .callout p:not(.wshort){display:none}" in TEMPLATE
+    )
+    found = _node(
+        _page_script(
+            [_crash()], warnings=["Police reporting appears to have changed by late 2025. More."]
+        ),
+        "const lowered=T_.ids.panel.innerHTML;open.add('warnmore');draw();"
+        "console.log(JSON.stringify({shut:lowered,opened:T_.ids.panel.innerHTML}));",
+    )
+    short = '<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'
+    assert short in found["shut"] and "changed by late 2025." in found["shut"]
+    assert 'id="warnmore"' in found["shut"]
+    assert short not in found["opened"] and "More." in found["opened"]
+
+
 def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
     # Between 481 and 800 px the three view buttons wrapped, and at 680 to 760 px the search
     # box squeezed them into a column: up to 800 px they keep their width on one row, and up
