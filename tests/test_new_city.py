@@ -160,7 +160,7 @@ def test_the_command_prints_the_figures(
     assert new_city.main([*arguments, "--routes", str(export)]) == 1
     printed = capsys.readouterr().out
     assert "cyclist crashes on the map inside the city limit" in printed
-    assert "{name: city, centre: [34." in printed
+    assert "{name: city}" in printed
     assert "no count found in city.pdf" in printed
     assert "own-count weight: 0.250" in printed
     assert "crash credits still say" in printed
@@ -196,7 +196,10 @@ def test_the_command_names_a_fallback_ranking_and_goes_on(
     ("sentence", "said"),
     [
         ("0 of the 0 crashes that match the filters are in view.", "no crash matches"),
-        ("40 of the 50 crashes that match the filters are in view.", "under 95%"),
+        (
+            "40 of the 50 crashes that match the filters are in view.",
+            "not every crash is on the map",
+        ),
         ("1 of the 1 crash that matches the filters is in view.", "1 of 1 crashes in view (100%)"),
     ],
 )

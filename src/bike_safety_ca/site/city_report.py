@@ -3,8 +3,9 @@
 The page is written from the city's facts (``bike_safety_ca.actions.facts``) and
 nothing else: every number on it is a figure the facts file holds, in that file's
 words, so the page and the file can be checked against each other. No language
-model writes any of it. It prints on two or three pages. The check against the
-city's own plan (``actions.plan_check``) is internal and never shown here.
+model writes any of it. The full report runs to several printed pages; beside it, the
+two-page briefing (``briefing``) is the one to print for a meeting (#303). The check
+against the city's own plan (``actions.plan_check``) is internal and never shown here.
 """
 
 from __future__ import annotations
@@ -38,6 +39,11 @@ SITE = "https://bikesafetyca.org"
 CRASH_MAP = "crash-map.html?view=unusual"
 RISK_MAP = "crash-map.html?view=risk"  # the map's risky intersections view
 ROUTES_ZOOM = 17  # the route map's zoom at a place: its streets and crossings
+# The two-page briefing beside the full report, as a page and as the PDF printed from it
+# (#303), and the most places it lists: the rest are in the full report.
+BRIEFING = "briefing.html"
+BRIEFING_PDF = "briefing.pdf"
+BRIEF_PLACES = 10
 MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
 
 
@@ -1513,6 +1519,15 @@ def on_line_count(facts: Facts) -> str:
     )
 
 
+def _lead_paragraph(facts: Facts, told: Mapping[str, Any]) -> str:
+    """The opening paragraph: the checked written one where there is one, else the
+    template's (``_summary``); "" when the facts give neither."""
+    if told.get("summary"):
+        return f'<p class="lead written">{_written(told["summary"], told.get("plans", {}))}</p>'
+    opening = _summary(facts)
+    return f'<p class="lead">{opening}</p>' if opening else ""
+
+
 def body(
     held: Mapping[str, Any],
     built: str,
@@ -1520,27 +1535,29 @@ def body(
     has_routes: bool = False,
     credits: Sequence[str] | None = None,
     narrative: Mapping[str, Any] | None = None,
+    briefing_link: str = "",
 ) -> str:
     """The report's page body from the city's facts. ``pictures`` maps an entry's id to
     its picture's address beside the page; ``has_routes``: the city has a routes study,
     so the page points to the route studies' sources. ``credits``: the sources to list, by
     default the facts file's. ``narrative``: checked written passages
-    (``actions.narrative.load``); each part missing from it keeps the template's words."""
+    (``actions.narrative.load``); each part missing from it keeps the template's words.
+    ``briefing_link``: the two-page briefing's address beside the page, offered at the top
+    on screen only, so the report's own print is as before."""
     facts = Facts(held)
     told = narrative or {}
     plans = told.get("plans", {})
     lines = told.get("corners", {})
-    opening = _summary(facts)
-    summary = (
-        f'<p class="lead written">{_written(told["summary"], plans)}</p>'
-        if told.get("summary")
-        else f'<p class="lead">{opening}</p>'
-        if opening
-        else ""
-    )
+    summary = _lead_paragraph(facts, told)
     city = e(held["city"]["name"])
     entries = held["entries"]
     names = {x["id"]: str(x["place"]) for x in entries}
+    short = (
+        f'<p class="sub briefing-link screen">For a meeting: <a href="{e(briefing_link)}">print the'
+        " two-page briefing</a>; this full report has each place's details.</p>"
+        if briefing_link
+        else ""
+    )
     spots = {x["id"]: f"place {x['place']}" for x in entries}
     spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     printed = _site(facts, CRASH_MAP)
@@ -1571,7 +1588,7 @@ def body(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{summary}{on_line_count(facts)}{plan_summary(facts)}"
+        f"{_headline(facts)}</div>{short}{summary}{on_line_count(facts)}{plan_summary(facts)}"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"
@@ -1596,4 +1613,79 @@ def body(
             else ""
         )
         + "</section></div>"
+    )
+
+
+def _brief_place(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """A listed place in the briefing: its number, its name linked to the crash map, its
+    city line tag, and its counts with the lead line; the rest is in the full report."""
+    first = entry["corners"][0]
+    link = crash_link(facts, first["lat"], first["lon"], place=entry)
+    severe = facts.value(entry["figures"]["severe_crashes"]) > 0
+    return (
+        f'<li class="corner{" severe" if severe else ""}"><div>'
+        f'<h3><span class="num">{e(str(entry["place"]))}</span>'
+        f' <a href="{link}">{e(entry["name"])}</a>{_city_lines(facts, entry)}</h3>'
+        f"{_figures(facts, entry)}</div></li>"
+    )
+
+
+def _brief_limits(facts: Facts) -> str:
+    """The full report's limits, cut to what a reader of two pages must not miss."""
+    held = facts.held
+    return (
+        '<section class="limits"><h2>Limits</h2><ul>'
+        f"<li>Police-recorded bike crashes, {e(held['years'])}, records"
+        f" {_through(held)} {e(held['records_through'])}. Many crashes, minor ones above"
+        " all, never reach a police report.</li>"
+        "<li>Places are compared with others in the city only, against what the site's"
+        " crash model says a place like each typically sees"
+        f" ({_methods('how it works and how it was tested')}).</li>"
+        "<li>The steps are where to start asking, not designs: what a place needs is for"
+        " the city's engineers to decide.</li></ul></section>"
+    )
+
+
+def briefing(
+    held: Mapping[str, Any],
+    built: str,
+    credits: Sequence[str] | None = None,
+    narrative: Mapping[str, Any] | None = None,
+    notes: Sequence[str] = (),
+) -> str:
+    """The two-page briefing (#303): the full report's opening, its places with their
+    counts (at most ``BRIEF_PLACES``), its next steps, the limits a reader must see and
+    the sources, with the full report and the crash map named for the rest. ``notes``:
+    the city's warnings of falls in police reporting, said here as they are on the
+    city's page. The build prints it and stops if it runs past two pages."""
+    facts = Facts(held)
+    told = narrative or {}
+    city = e(held["city"]["name"])
+    entries = held["entries"]
+    names = {x["id"]: str(x["place"]) for x in entries}
+    shown, rest = entries[:BRIEF_PLACES], len(entries) - BRIEF_PLACES
+    more = (
+        f'<p class="sub">{rest} more place{"" if rest == 1 else "s"} in the full report.</p>'
+        if rest > 0
+        else ""
+    )
+    reporting = "".join(f'<p class="reporting">{e(note)}</p>' for note in notes)
+    full, printed = _site(facts, "report/"), _site(facts, CRASH_MAP)
+    sources = " · ".join(e(c) for c in (held.get("credits", []) if credits is None else credits))
+    return (
+        '<div class="report briefing"><div class="band">'
+        '<p class="kicker">Bike safety briefing · two pages</p>'
+        f"<h1>Bike safety in {city}: places to start</h1>"
+        f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
+        f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
+        f"{_headline(facts)}</div>{_lead_paragraph(facts, told)}{on_line_count(facts)}"
+        f"{reporting}"
+        f"<h2>Places to start</h2><p>Where more bike crashes were recorded than at places"
+        f" like them in {city}, most first. Each name opens the crash map there.</p>"
+        f'<ol class="corners">{"".join(_brief_place(facts, x) for x in shown)}</ol>{more}'
+        f"{_steps(facts, names)}{_brief_limits(facts)}"
+        '<p class="map-address">Each place\'s details, routes to school, plans and places'
+        f' to watch: <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
+        f'The crash map: <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
+        f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
     )

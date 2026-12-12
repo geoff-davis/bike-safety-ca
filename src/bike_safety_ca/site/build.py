@@ -1282,10 +1282,13 @@ def city_page(
     on_map: int | None = None,
     at_edge: int | None = None,
     report: bool = False,
+    briefing: str = "",
 ) -> str:
-    """A city's page; ``report``: the build wrote its printable report. ``on_map`` is the number of the city's bike crashes its crash
-    map holds, and ``at_edge`` how many of those it marks as outside the city's outline,
-    when they are known (``map_count``, ``map_at_edge``)."""
+    """A city's page; ``report``: the build wrote its printable report, and ``briefing``
+    the address of its two-page briefing beside it (#303). ``on_map`` is the number of
+    the city's bike crashes its crash map holds, and ``at_edge`` how many of those it
+    marks as outside the city's outline, when they are known (``map_count``,
+    ``map_at_edge``)."""
     county = site.counties[city.county]
     look = glance(city)
     top = corners(city)
@@ -1355,7 +1358,10 @@ def city_page(
     # For a council member or an advocate on the way to a meeting: what to print, how to
     # credit the page and the guide's advice, near the top rather than only at the foot (#228).
     meeting = [
-        '<a href="report/index.html">print a two-page report of its priority corners</a>'
+        f'<a href="{e(briefing)}">print the two-page briefing on its priority corners</a>'
+        ' (or read <a href="report/index.html">the full report</a>)'
+        if report and briefing
+        else '<a href="report/index.html">read the report on its priority corners</a>'
         if report
         else "",
         '<a href="#prints">print its maps and lists</a>' if downloads else "",
@@ -2880,6 +2886,29 @@ def report_page(
 # --- building and checking --------------------------------------------------
 
 
+def can_print() -> bool:
+    """A briefing can be printed and its pages counted here: Chrome or Chromium to print
+    it, and ``pdftotext`` (``plan_items.pdf_pages``) to count them. Without either, the
+    city's page and the report offer the briefing's page, which prints the same."""
+    return any(shutil.which(b) for b in pdf.BROWSERS) and shutil.which("pdftotext") is not None
+
+
+BRIEF_PAGES = 2  # the briefing's promise on the city's page (#303)
+
+
+def print_briefing(page: Path) -> Path:
+    """Print a city's two-page briefing beside its page; a print that runs past two
+    pages stops the build, since the city's page and the report promise two (#303)."""
+    from bike_safety_ca.plan_items import pdf_pages
+    from bike_safety_ca.site import city_report
+
+    target = pdf.print_url(page.resolve().as_uri(), page.with_name(city_report.BRIEFING_PDF))
+    pages = len(pdf_pages(target))
+    if pages > BRIEF_PAGES:
+        raise SystemExit(f"{target}: the briefing prints on {pages} pages, not {BRIEF_PAGES}")
+    return target
+
+
 def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
     """A screenshot of a map, at ``view`` ("#lat,lon,zoom" for the crash map) or its
     opening view, in a ``size`` ("width,height") window; False when no browser is
@@ -3378,6 +3407,22 @@ def city_report_page(
     if pictures and missing:
         raise SystemExit(f"{city.name} report: no picture of {'; '.join(missing)}")
     credits = [CRASH_CREDIT, OSM_CREDIT]
+    # The two-page briefing beside the report (#303): printed to a PDF where a browser
+    # is at hand (``print_briefing``), else offered as the page that prints to it.
+    printing = thumbnails and can_print()
+    edits = (
+        report_edits.load(held, (site.narratives or site.repo / NARRATIVES) / city.id, site.repo)
+        if site.repo
+        else None
+    )
+    brief = shell(
+        site,
+        f"{city.name}: two-page briefing",
+        city_report.briefing(held, site.built, credits, edits, reporting_notes(city)),
+        depth=2,
+        trail=[(city.name, "../index.html"), ("Report", "index.html"), ("Briefing", None)],
+        kind="report",
+    )
     body = city_report.body(
         held,
         site.built,
@@ -3387,11 +3432,8 @@ def city_report_page(
         # the city's page, which the report names, so the two pages print in full.
         credits=credits,
         # The edits apply with or without the writer's passages.
-        narrative=report_edits.load(
-            held, (site.narratives or site.repo / NARRATIVES) / city.id, site.repo
-        )
-        if site.repo
-        else None,
+        narrative=edits,
+        briefing_link=city_report.BRIEFING_PDF if printing else city_report.BRIEFING,
     )
     staff = shell(
         site,
@@ -3407,7 +3449,7 @@ def city_report_page(
         else None
     )
     if not who or site.repo is None:
-        return staff, {}
+        return staff, {city_report.BRIEFING: brief}
     folder = (site.narratives or site.repo / NARRATIVES) / city.id
     # PL-05: with the plan's saved items, the residents' report names the same places
     # and pages as each entry's plan line; the older plan check only without them.
@@ -3423,6 +3465,7 @@ def city_report_page(
         held, site.built, who, pictures, plans=plans, plan_source=source, credits=credits
     )
     return staff, {
+        city_report.BRIEFING: brief,
         advocate_report.PAGE: shell(
             site,
             f"{city.name}: places to raise",
@@ -3604,6 +3647,23 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             for page_name in names.values():
                 retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
                 dress_map(folder / page_name, "../../")
+        if report is not None:
+            page(f"{city.id}/report/index.html", report)
+            for name, text in extra.items():
+                if name.endswith(".html"):
+                    page(f"{city.id}/report/{name}", text)
+                else:  # a download beside the pages, not a page to check
+                    (out / city.id / "report" / name).write_text(text, encoding="utf-8")
+        # The briefing's PDF beside it, where a browser can print it; else its page,
+        # which prints the same.
+        from bike_safety_ca.site import city_report
+
+        briefing = ""
+        if report is not None and (out / city.id / "report" / city_report.BRIEFING).is_file():
+            briefing = f"report/{city_report.BRIEFING}"
+            if thumbnails and can_print():
+                print_briefing(out / city.id / briefing)
+                briefing = f"report/{city_report.BRIEFING_PDF}"
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
         page(
@@ -3616,15 +3676,9 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 map_count(map_text),
                 map_at_edge(map_text),
                 report=report is not None,
+                briefing=briefing,
             ),
         )
-        if report is not None:
-            page(f"{city.id}/report/index.html", report)
-            for name, text in extra.items():
-                if name.endswith(".html"):
-                    page(f"{city.id}/report/{name}", text)
-                else:  # a download beside the pages, not a page to check
-                    (out / city.id / "report" / name).write_text(text, encoding="utf-8")
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(

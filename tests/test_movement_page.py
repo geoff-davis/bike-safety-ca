@@ -1352,11 +1352,12 @@ def test_a_print_leaves_the_view_and_the_address_as_it_found_them(start: str) ->
     # a print is seen to change neither.)
     shown = "?view=risk" if start == "risk" else ""
     assert all(written == f"/map.html{shown}{found['before'][1]}" for written in found["wrote"])
-    if start == "risk":
-        # The risky intersections are framed anew for the paper, as they were before.
+    if start in ("risk", "framed"):
+        # The risky intersections are framed anew for the paper, as they were before; and
+        # since #302 so is the city's own opening view, on every crash the filters keep.
         assert found["fits"] == 2 and found["during"][0] == 11
     else:
-        assert found["fits"] == (start == "framed") and found["during"][0] == zoom
+        assert found["fits"] == 0 and found["during"][0] == zoom
 
 
 # What follows is the crash map on phones and by keyboard.
@@ -4548,6 +4549,30 @@ def test_the_phone_sheet_peeks_at_the_count_then_the_warning_in_one_line() -> No
     )
 
 
+def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
+    # #305: cut to one line at 390 px the first sentence read "Police reporting appears
+    # to have cha…". Lowered, the sheet now shows a short line that fits whole and wraps,
+    # with Read more for the dates and agencies; raised, on a desktop or on paper, the
+    # warning's own sentences show and the short line is hidden.
+    assert ".callout p.wshort{display:none}" in TEMPLATE
+    assert (
+        "body:not(.printing):not(.sheet-up) #panel .callout p.wshort{display:block;"
+        "white-space:normal;overflow:visible}body:not(.printing):not(.sheet-up) #panel"
+        " .callout p:not(.wshort){display:none}" in TEMPLATE
+    )
+    found = _node(
+        _page_script(
+            [_crash()], warnings=["Police reporting appears to have changed by late 2025. More."]
+        ),
+        "const lowered=T_.ids.panel.innerHTML;open.add('warnmore');draw();"
+        "console.log(JSON.stringify({shut:lowered,opened:T_.ids.panel.innerHTML}));",
+    )
+    short = '<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'
+    assert short in found["shut"] and "changed by late 2025." in found["shut"]
+    assert 'id="warnmore"' in found["shut"]
+    assert short not in found["opened"] and "More." in found["opened"]
+
+
 def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
     # Between 481 and 800 px the three view buttons wrapped, and at 680 to 760 px the search
     # box squeezed them into a column: up to 800 px they keep their width on one row, and up
@@ -5290,3 +5315,56 @@ def test_report_checks_the_facts_before_writing_anything(
     with pytest.raises(ValueError, match="no list of entries"):
         report.main()
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("start", ["opened", "moved", "address"])
+def test_a_citywide_print_is_framed_on_every_crash_and_a_crop_says_so(start: str) -> None:
+    # #302: a long, thin city (made up), its crashes at both ends and one in the middle.
+    # Printed as it opened (the city framing), the paper is framed again on every crash
+    # the filters keep. Printed after the reader moved the map, or from an address that
+    # gave a framing, the crop is kept and the title's line says how many it shows.
+    rows = [_crash(34.0, -118.05), _crash(34.1, -118.05), _crash(34.2, -118.05)]
+    found = _node(
+        ('location.hash="#34.10000,-118.05000,15";' if start == "address" else "")
+        # A framing puts the window on the points' box, as Leaflet's fitBounds does.
+        + "T_.map.fits=[];T_.map.fitBounds=function(p,o){this.fits.push([p.length,o.maxZoom||0]);"
+        "const la=p.map(x=>x[0]),lo=p.map(x=>x[1]);this._b={s:Math.min(...la),n:Math.max(...la),"
+        "w:Math.min(...lo)-.01,e:Math.max(...lo)+.01};return this;};",
+        _page_script(rows),
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'city'}];"
+        + ("T_.view(15,{s:34.09,n:34.11,w:-118.1,e:-118.0});" if start != "opened" else "")
+        + "const opened=T_.map.fits.length;"
+        # The paper's window when the page is first laid out for print, before any framing:
+        # the middle of the city. Told its size again later, the map keeps its window.
+        "let laid=0;T_.map.invalidateSize=function(){"
+        "if(!laid++)this._b={s:34.09,n:34.11,w:-118.1,e:-118.0};return this;};"
+        "toPrint();const fits=T_.map.fits.slice(opened),said=T_.text(T_.ids.pfilters.innerHTML);"
+        "fromPrint();console.log(JSON.stringify({fits,said}));",
+    )
+    if start == "opened":
+        assert found["fits"] == [[3, 14]]
+        assert "The map shows" not in found["said"]
+    else:
+        assert found["fits"] == []
+        assert "The map shows 1 of these 3 crashes ; the rest lie outside it." in found["said"]
+
+
+def test_a_city_with_no_crash_inside_its_limit_prints_every_crash_it_shows() -> None:
+    # CPF-01: no crash inside the limit, so the map opens unframed where it starts; both
+    # crashes lie in the margin, at opposite ends. Printed untouched, the paper is
+    # framed on both, and no crop is claimed.
+    rows = [_crash(34.0, -118.05, la=False), _crash(34.2, -118.05, la=False)]
+    found = _node(
+        "T_.map.fits=[];T_.map.fitBounds=function(p,o){this.fits.push([p.length,o.maxZoom||0]);"
+        "const la=p.map(x=>x[0]),lo=p.map(x=>x[1]);this._b={s:Math.min(...la),n:Math.max(...la),"
+        "w:Math.min(...lo)-.01,e:Math.max(...lo)+.01};return this;};",
+        _page_script(rows),
+        "T_.ids.who.selectedOptions=[{text:'all ages'}];T_.ids.area.selectedOptions=[{text:'all'}];"
+        "const opened=T_.map.fits.length;"
+        "let laid=0;T_.map.invalidateSize=function(){"
+        "if(!laid++)this._b={s:34.09,n:34.11,w:-118.1,e:-118.0};return this;};"
+        "toPrint();const fits=T_.map.fits.slice(opened),said=T_.text(T_.ids.pfilters.innerHTML);"
+        "fromPrint();console.log(JSON.stringify({opened,fits,said}));",
+    )
+    assert found["opened"] == 0 and found["fits"] == [[2, 14]]
+    assert "The map shows" not in found["said"]

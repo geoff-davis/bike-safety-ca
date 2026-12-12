@@ -12,7 +12,7 @@
 a,.leaflet-container a{color:var(--link)}.leaflet-container .leaflet-bar a{color:#222}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}
-.callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p+p{margin-top:6px}
+.callout{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid currentColor;padding:6px 10px;margin:0 0 10px;font-size:13px;border-radius:3px}.callout p{margin:0}.callout p.wshort{display:none}.callout p+p{margin-top:6px}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
 label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;max-width:100%}
@@ -145,6 +145,7 @@ main{flex:1;display:flex;min-height:0}
   body:not(.printing):not(.sheet-up) #panel .ivb h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   body:not(.printing):not(.sheet-up) #panel .ivb .iv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .ivb .split{display:none}
   body:not(.printing):not(.sheet-up) #panel .callout{display:flex;align-items:baseline;gap:8px}body:not(.printing):not(.sheet-up) #panel .callout p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body:not(.printing):not(.sheet-up) #panel .callout p+p{display:none}body:not(.printing):not(.sheet-up) #panel .callout .lk{flex:none}
+  body:not(.printing):not(.sheet-up) #panel .callout p.wshort{display:block;white-space:normal;overflow:visible}body:not(.printing):not(.sheet-up) #panel .callout p:not(.wshort){display:none}
   body.filtering:not(.printing){--peek:0px}body.filtering:not(.printing) #panel,body.filtering:not(.printing) #grab{display:none}
   body:not(.printing) #filters.open{max-height:45vh;max-height:45dvh;overflow-y:auto;overscroll-behavior:contain}
   #grab::before{content:"";position:absolute;left:50%;top:9px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
@@ -528,6 +529,11 @@ const map=L_.map("map",{zoomSnap:.25}).setView(HASHED?[hv[0],hv[1]]:/*CENTRE*/,H
 // is not the screen's, and paper shows no pop-up. `saved` holds too what the layout for paper loses: how far the page and the lists
 // were scrolled, and the row of a list or the collision diagram that had the focus, which paper's shorter lists and smaller window may not hold.
 let saved=null;
+// Where the city framing (fitCity) left the map, while the reader has not moved it since: a print of that view is
+// framed again on paper on every crash the filters keep, so a citywide print leaves none of them out (#302).
+let cityAt=null;
+// The crashes in view and those the filters keep, as the last drawing counted them: a print that leaves some out says so.
+let inViewN=[0,0];
 // The corner whose pop-up is open (sel), as the address names it: its latitude and longitude to 5 decimals (see at). Or, among the
 // recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
 // The page has one such corner at most, as its address has: a corner's pop-up opening puts the corner come to out of mind, and the header's
@@ -1197,7 +1203,7 @@ function draw(){
   let more=0;
   if(MARGIN&&$("area").value==="la"){const wider=DATA.filter(r=>passes(r,true)),wide=wider.filter(r=>!r.la);
     if(wide.length){if(lv===2)layout(wider);more=wide.filter(r=>within(r,0,0)).length;if(lv===2)layout(all);}}
-  const seen=all.filter(r=>within(r,0,0)),rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
+  const seen=all.filter(r=>within(r,0,0));inViewN=[seen.length,all.length];const rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
     const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=hi&&!rs.some(r=>r.pk===hi);if(!near.has(rs[0].si))continue;
@@ -1252,7 +1258,8 @@ const sec=(id,title,x)=>{if(!x)return "";const m=x.match(/^<h2>(?:<span tabindex
   return `<details class="sec" data-sec="${id}"${inPrint?' data-print="1" open':open.has(id)?" open":""}><summary data-f="sec:${id}"><h2>${esc(title)}</h2></summary>${def?`<div class="note">${def}</div>`:""}${body}</details>`;};
 const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
-  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}`+
+  // On a phone with the sheet lowered only this line shows (#305): the first sentence, cut to the width, hid what it meant.
+  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":'<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'}`+
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
@@ -1360,7 +1367,14 @@ function toPrint(){if(saved)return;const was=mapBox();const a=document.activeEle
   saved=[map.getCenter(),map.getZoom(),[scrollX,scrollY,p.scrollTop],a&&a!==p&&p.contains(a)&&a.dataset.f||"",dg?dg.of:null];onPaper();
   $("ptitleh").textContent=titled()+(PLACE?` · ${PLACE}`:""); // a printed corner says which it is
   inPrint=true;document.body.classList.add("printing");map.invalidateSize({animate:false});
-  if(refit())fitRanked();else if(refitOdd())fitOdd();else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
+  // Where the city framing left it, to within 2 pixels: a resize after the framing can move the centre a pixel's fraction.
+  const near=(a,b)=>{const p=map.latLngToContainerPoint(a),q=map.latLngToContainerPoint(b);return Math.abs(p.x-q.x)<=2&&Math.abs(p.y-q.y)<=2;},
+    city=cityAt&&shown()==="crashes"&&!HASHED&&Math.abs(saved[1]-cityAt[1])<1e-6&&near(saved[0],cityAt[0]),
+    kept=city?DATA.filter(keep).map(where):[];
+  // The city's own view, printed: framed on paper on every crash the filters keep (the side column's "In view" agrees).
+  if(refit())fitRanked();else if(refitOdd())fitOdd();else if(kept.length)fitTo(kept,{maxZoom:14});else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
+  // A print that shows part of the crashes says so under its title, with the count the side column gives (#302).
+  if(shown()==="crashes"&&inViewN[0]<inViewN[1])$("pfilters").innerHTML+=`<br><b>The map shows ${num(inViewN[0])} of these ${num(inViewN[1])} crashes</b>; the rest lie outside it.`;
   // The key is copied once the paper has its own zoom (MPR-01): crossing a level there changes what the key explains.
   // The copy is without the key's ids, and without the caveat, which goes to the foot.
   legend();$("pkey").innerHTML=risk()?RISKKEY+mkAlso():odd()?`<div>${UNNOTE}</div>`+mkAlso():lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
@@ -1494,7 +1508,7 @@ const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitO
 ASKED=ASK.get("view");
 // The recorded crashes open framed on the city's own crashes (those the Area filter starts with), each where the city view draws it,
 // and no closer than the city view. Before, the map opened at one zoom about the city's middle, and a larger city's crashes were mostly out of view.
-const CITYSPOTS=DATA.filter(r=>r.la).map(where),fitCity=()=>fitTo(CITYSPOTS,{maxZoom:14});
+const CITYSPOTS=DATA.filter(r=>r.la).map(where),fitCity=()=>{fitTo(CITYSPOTS,{maxZoom:14});cityAt=[map.getCenter(),map.getZoom()];};
 const fitRisk=RANKED.length>0&&ASKED==="risk"; // printed: framed on the ranked corners
 // ?view=unusual opens the page on the corners with unusually many crashes, framed on them in the same way.
 const openOdd=UNUSUAL.c.length>0&&ASKED==="unusual",refitOdd=()=>openOdd&&!HASHED&&!CAME&&odd();
@@ -1539,6 +1553,9 @@ lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legen
 const PICK=shown()==="crashes"&&ASK.get("crash")&&DATA.find(r=>r.k&&r.k===ASK.get("crash")&&keep(r))||null,
   pickMark=()=>{const q=PICK&&drawnPx(PICK),z=map.getSize();return q&&q.x>=0&&q.y>=0&&q.x<=z.x&&q.y<=z.y?layer.getLayers().find(m=>m.of===PICK):null;};
 if(PICK&&!HASHED)putAt([where(PICK),18]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
+// A city with no crash inside its limit opens where the map starts, unframed: that view, untouched, is its citywide view too,
+// and a print of it is framed on every crash the filters keep (CPF-01).
+else if(!HASHED&&shown()==="crashes"&&!PICK&&!CAME)cityAt=[map.getCenter(),map.getZoom()];
 draw();
 if(PICK&&!pickMark()){putAt([where(PICK),18]);draw();}
 // At a crowded corner a diagram can be drawn far from the corner, beyond a narrow window centred there: the map is then centred on

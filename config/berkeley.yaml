@@ -29,4 +29,4 @@ longitude: [-122.4, -121.4]
 
 # Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
 prints:
-  - {name: city, centre: [37.87248, -122.27515], zoom: 13}
+  - {name: city}
