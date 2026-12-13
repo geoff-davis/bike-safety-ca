@@ -86,7 +86,7 @@ main{flex:1;display:flex;min-height:0}
 .legend .kb{overflow-y:auto}
 .legend.near .kb{max-width:330px;width:min(330px,calc(100vw - 72px))}.legend .row{display:flex;flex-wrap:wrap;gap:2px 12px}.legend .row>span{white-space:nowrap}
 .legend .mut{color:#5d646c;margin-top:4px}.legend .lk{background:none;border:0;padding:0;font:inherit;color:var(--link);text-decoration:underline;cursor:pointer}
-.legend .howto{margin-top:4px}.legend .kx{display:none}
+.legend .grp{display:none}.legend.grouped .grp{display:block}.legend .howto{margin-top:4px}.legend .kx{display:none}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .legend svg{vertical-align:middle;margin-right:4px}
 .cr{background:none;border:none}.cr svg{overflow:visible;pointer-events:none}.cr .hit{pointer-events:all;cursor:pointer}
@@ -131,7 +131,12 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
-  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}}
+  #filters[hidden]~#find{flex-basis:13em}#filters[hidden]~#count,#filters[hidden]~#here,#filters[hidden]~#fon{order:2}#print{padding:0 10px;font-size:15px}
+  #find{flex:1 1 0;min-width:0}#lk{flex:none}#filters[hidden]~#find{flex:1 1 13em}
+  body:not(.printing) #filters.open #fend{display:flex;position:sticky;bottom:0;flex-basis:100%;align-items:center;gap:8px;margin-top:4px;padding:6px 0;background:var(--panel);border-top:1px solid var(--line)}
+  #fsum{flex:1;min-width:0;font-weight:600;font-size:15px}#fend button{padding:0 14px}#morebox #reset{display:none}
+  body.filtering:not(.printing) #count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+#fend{display:none}
 @media screen and (max-width:480px){
   body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
   body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
@@ -153,7 +158,7 @@ main{flex:1;display:flex;min-height:0}
   .legend summary::-webkit-details-marker{display:none}.legend.open summary{list-style:none;font-size:16px;padding:14px 0 8px}
   .legend.open{position:fixed;left:0;right:0;bottom:0;margin:0!important;z-index:1050;border-radius:14px 14px 0 0;padding:6px 16px 16px;box-shadow:0 -2px 12px rgba(0,0,0,.25);font-size:14px}
   .legend.open summary::before{content:"";position:absolute;top:2px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c4c9cc}
-  .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:60vh!important}
+  .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:45vh!important;max-height:45dvh!important}
   .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link,#print{padding:0 7px;font-size:14px}#filters[hidden]~#find{flex-basis:100%}}
 body.printing #credits{display:none}
@@ -214,6 +219,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option><option value="unclear">cited, but not against the cyclist</option></select></span>
 <span class="f"><label><input type="checkbox" id="dk"> after dark only</label><button type="button" class="def" data-term="dark" aria-label="What after dark means">?</button></span>
 <button id="reset" type="button">Reset filters</button></span></span>
+<span id="fend"><span id="fsum" aria-hidden="true"></span><button id="freset" type="button">Reset filters</button><button id="fdone" type="button">Done</button></span>
 </span>
 <button id="print" type="button">Print<span class="w"> this view</span></button>
 <div id="find"><input id="q" type="text" role="combobox" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" aria-label="Find a street or intersection" placeholder="Find a street or intersection" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="fbox"><div id="fsay" role="status"></div><ul id="hits" role="listbox" aria-label="Streets and intersections found" hidden></ul></div></div>
@@ -724,6 +730,7 @@ const numbers=(g,ks,rad,fill,minIn,circles,share)=>{g.clearLayers();const seen=[
     if(spot){label(s.k,`<span class="nin" style="left:${(spot.l-s.p.x).toFixed(1)}px;top:${(spot.t-s.p.y).toFixed(1)}px;width:${(spot.r-spot.l).toFixed(1)}px;height:16px;color:${onFill(fill(s.k))}">${s.k.c}</span>`);
       boxes.push(spot);}
     else beside.push({...s,r});}
+  try{lg.getContainer().classList.toggle("grouped",beside.some(s=>s.ns.length>1));}catch(_){} // the key's word on grouped labels, only while one is drawn (no key yet: nothing to say)
   for(const s of beside){const txt=s.ns.join(", "),w=Math.ceil(textWidth(txt,13,700))+12,h=PILL_H;let at=null;
     let least=null,fewest=Infinity;
     for(const gap of PILL_GAP){for(let i=0;i<8&&!at;i++){const a=i*Math.PI/4,ux=Math.cos(a),uy=-Math.sin(a),sup=Math.abs(ux)*w/2+Math.abs(uy)*h/2,d=s.r+gap+sup,
@@ -1071,6 +1078,12 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("morebox").hidden
 // On a phone the panel's sheet steps aside while Filters is open (body.filtering), leaving the filters and the map the room.
 $("ftog").addEventListener("click",()=>{const open=!$("filters").classList.contains("open");$("filters").classList.toggle("open",open);$("ftog").setAttribute("aria-expanded",String(open));
   document.body.classList.toggle("filtering",open);if(open)sheet(false);});
+// On a phone the open filters end in a foot that stays in sight as they scroll (#310): how many crashes match, Reset filters
+// (the one under More filters is hidden there) and Done, which puts the filters away as set and gives the focus back to
+// Filters. Escape in them does the same, once More filters is closed (Escape closes that first).
+$("freset").addEventListener("click",()=>$("reset").click());
+$("fdone").addEventListener("click",()=>{if($("filters").classList.contains("open"))$("ftog").click();$("ftog").focus();});
+$("filters").addEventListener("keydown",e=>{if(e.key==="Escape"&&phone()&&$("morebox").hidden&&$("filters").classList.contains("open"))$("fdone").click();});
 // What is wrong with the two years: the reason in words (says, "" where nothing is) and the fields at fault (faulty).
 // A field is at fault wherever the browser's own check of it fails (it is given the records' first and last years as its
 // least and greatest: so empty or not a number, not a whole year, before the first, after the last), and both are when
@@ -1151,6 +1164,7 @@ function head(n,lv){
   {const sk=spotted(),hr=sk?crashesAt(sk):[],hs=hr.find(r=>r.si!==null&&r.si!==undefined&&SITE[r.si]);$("here").hidden=!sk;
    if(sk){const n=hr.filter(r=>passes(r)).length;$("here").innerHTML=`<b>${esc(hs?SITE[hs.si].n:"This corner")}</b>: ${num(hr.length)} bike crash${hr.length===1?"":"es"} recorded here${n<hr.length?`, ${num(n)} shown with the filters on`:""}`;}}
   const on=START.filter(([i,v])=>i!=="area"&&asIs(i)!==v).length;$("fon").hidden=!(spotted()&&on);$("fonsay").textContent=`${on} filter${on===1?" is":"s are"} on: crashes here may be hidden.`;
+  $("fsum").textContent=bad||`${num(n)} crash${n===1?"":"es"} match${n===1?"es":""}`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}`
     :bad||`${num(n)} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
@@ -1377,7 +1391,8 @@ function toPrint(){if(saved)return;const was=mapBox();const a=document.activeEle
   if(shown()==="crashes"&&inViewN[0]<inViewN[1])$("pfilters").innerHTML+=`<br><b>The map shows ${num(inViewN[0])} of these ${num(inViewN[1])} crashes</b>; the rest lie outside it.`;
   // The key is copied once the paper has its own zoom (MPR-01): crossing a level there changes what the key explains.
   // The copy is without the key's ids, and without the caveat, which goes to the foot.
-  legend();$("pkey").innerHTML=risk()?RISKKEY+mkAlso():odd()?`<div>${UNNOTE}</div>`+mkAlso():lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
+  // A print with a label of several numbers carries the key's word on them (MK-01).
+  legend();const gk=lg.getContainer().classList.contains("grouped")?GROUPKEY:"";$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${UNNOTE}</div>`+gk+mkAlso():lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
   // The print is one sheet, its foot included (MPR-02): a side column taller than the map gives up the diagrams' how-to,
   // then the pattern table.
   const tall=()=>{const s=byId("pside"),m=byId("map");if(!s||!m||!s.getBoundingClientRect||!m.getBoundingClientRect)return false;const h=s.getBoundingClientRect().height,mh=m.getBoundingClientRect().height;if(!(mh>0))return false;
@@ -1447,17 +1462,20 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};
     return;}
-  d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+Object.entries(SEV).map(([k,v])=>`<div><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</div>`).join("")+
+  d.innerHTML=MISSED+tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
-    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+`<div>${a(`<circle r="5" fill="${sevc("3")}" stroke="#fff"/><circle r="7.5" fill="none" stroke="${css("--child")}" stroke-width="2"/>`)}ring: a cyclist /*CHILD*/ in one of its crashes</div>`+child(" (a crash away from an intersection)")+
+    `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. Small dots are crashes away from an intersection.</div>`+`<div>${a(`<circle r="5" fill="${sevc("3")}" stroke="#fff"/><circle r="7.5" fill="none" stroke="${css("--child")}" stroke-width="2"/>`)}ring: at least one of its crashes involved a cyclist /*CHILD*/</div>`+child(" (a crash away from an intersection)")+
     `<div style='color:#5d646c'><span class="screen">Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</span></div>`:
   lv===1?child("")+`<div style='color:#5d646c'>Each dot is a crash. Outlined circles are intersections, with their crash count. <span class="screen">Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark.</span></div>`:"");}
+// A label of several numbers (#311): corners in the list too close together to label apart at this zoom. The key says so
+// (a title on the label would never show: the labels let the pointer through to the map, and a phone has no hover).
+const GROUPKEY="<div class='grp' style='color:#5d646c'>Several numbers on one label, such as 4, 9: corners too close to label apart at this zoom. <span class=\"screen\">Zoom in to see each, or pick it in the list.</span></div>";
 // The risky intersections view's key: what the circles' size, colour and outline mean.
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" stroke="${css("--ink")}" stroke-width="1.8"/></svg>`;
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
   return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join(""):"")+
-    (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+
+    (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+(RANKED.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's streets and its estimate. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
@@ -1467,7 +1485,7 @@ function unusualLegend(){
     (hi>lo?`<div>${udot(lo,true)} ${udot(hi,true)} bigger: more extra bike crashes</div>`:"")+
     `<div>${udot(lo,true)} very unlikely to be chance alone</div><div>${udot(lo,false)} unlikely to be chance alone</div>`+ // what a circle is: said once, at the head of the list (UNNOTE)
     (marked.has("crashes")?"":`<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`)+ // gone with the crashes themselves drawn (CLV-03)
-    `<div style='color:#5d646c'>The number on a circle is the corner's in the list.</div>`+
+    `<div style='color:#5d646c'>The number on a circle is the corner's in the list.</div>`+(UNUSUAL.c.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's record. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a></div>`;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
