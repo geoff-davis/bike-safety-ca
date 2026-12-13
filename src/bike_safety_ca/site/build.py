@@ -1186,9 +1186,9 @@ def shell(
         f"<title>{e(named)}</title>"
         + (f'<meta name="description" content="{e(described)}">' if described else "")
         + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
-        f'<link rel="stylesheet" href="{up}style.css"></head><body>'
+        f'<link rel="stylesheet" href="{up}style.css"></head><body>{SKIP}'
         + _bar(up, trail, _links(up, bool(site.guide), part, len(trail) == 1))
-        + (f'<main class="{kind}">' if kind else "<main>")
+        + (f'<main id="main" class="{kind}">' if kind else '<main id="main">')
         + f"{body}</main>"
         f"<footer>{_foot(site, up)}</footer>"
         "</body></html>"
@@ -2096,7 +2096,9 @@ def missing_page(site: Site) -> str:
         ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
     )
     text = shell(site, "Page not found", body, 0, [("Page not found", None)])
-    return text.replace("<head>", "<head>" + ROOT_BASE, 1)
+    # Under the root base "#main" would mean the home page, not this one: the error
+    # page's skip link moves the focus to its content itself and stays on the page (#316).
+    return text.replace("<head>", "<head>" + ROOT_BASE, 1).replace(SKIP, SKIP_HERE, 1)
 
 
 def _injuries(place: str) -> str:
@@ -2845,6 +2847,21 @@ def credits_page(site: Site) -> str:
 # box with more to one side has a shadow at that edge (its backgrounds: two white
 # covers that move with what is in the box, over two shadows that stay at its
 # edges).
+# The first thing a keyboard reaches on a page (#316): a link past the bar and the
+# trail to the page's own content, shown only while it has the focus.
+SKIP = '<a class="skip" href="#main">Skip to content</a>'
+# The same on a page under a root base (the 404 page), where "#main" would lead to the
+# home page: the link focuses the page's own <main> and does not follow its address.
+SKIP_HERE = (
+    '<a class="skip" href="#main" onclick="var m=document.getElementById(\'main\');'
+    'm.tabIndex=-1;m.focus();m.scrollIntoView();return false">Skip to content</a>'
+)
+# Kept off the page until it has the focus; never printed (style.css carries the same).
+SKIP_CSS = (
+    ".skip{position:absolute;left:-10000px;top:0;z-index:10;background:#fff;color:#17643a;"
+    "padding:.5rem .75rem;border:2px solid #17643a;border-radius:4px}"
+    ".skip:focus{left:1rem;top:.5rem}@media print{.skip{display:none}}"
+)
 SCREEN = (
     "<style>.panels{display:none}@media screen{"
     f"body{{font:16px/1.5 {FONT_STACK};color:#14202b;max-width:1080px;margin:0 auto;"
@@ -3127,12 +3144,13 @@ def report_page(
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(name)} | {e(site.title)}</title>"
         f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
-        f"<style>{style}</style>{SCREEN}{_font_face(up)}</head><body>"
+        f"<style>{style}</style><style>{SKIP_CSS}</style>{SCREEN}{_font_face(up)}</head>"
+        f"<body>{SKIP}"
         f'<header class="site-nav">{_wordmark(up)}'
         f'<nav class="site">{_links(up, bool(site.guide))}</nav>'
         f"{_menu(_links(up, bool(site.guide)))}</header>"
         f'<div class="site-crumbs">{_crumbs(up, trail, marked=False)}</div>'
-        f'<main class="report">{rail}<div class="text">{body}</div></main>'
+        f'<main id="main" class="report">{rail}<div class="text">{body}</div></main>'
         f'<footer class="site-foot">{_foot(site, up)}</footer>'
         "</body></html>"
     )
