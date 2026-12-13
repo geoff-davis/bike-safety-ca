@@ -3418,6 +3418,20 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert not (out / "exampleton" / "report").exists()
     assert 'href="report/index.html"' in (out / "plainville" / "index.html").read_text()
     assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
+    # Its reports in a box near the top, the residents' version with them; the meeting
+    # list points to the box, and the printable list starts with the full report.
+    city = (out / "plainville" / "index.html").read_text()
+    box = city[city.index('<section class="reports"') : city.index("</section>")]
+    assert '<a href="report/index.html">Full report</a>' in box
+    assert '<a href="report/advocate.html">For residents</a>' in box
+    assert city.index('class="reports"') < city.index('id="sections"')
+    assert '<li><a href="#reports">The reports on its priority corners</a>' in city
+    prints = city[city.index('id="prints"') :]
+    assert "Printable reports, maps and lists" in prints
+    assert prints.index("Full report on its priority corners") < prints.index(".pdf")
+    other = (out / "exampleton" / "index.html").read_text()
+    assert "advocate.html" not in other and 'class="reports"' not in other
+    assert "Printable maps and lists" in other
     # Still kept out of search engines.
     assert (out / "_headers").read_text() == site.NO_INDEX
     # No briefing written, none offered: the city's page names the report alone (#303).
@@ -3442,8 +3456,18 @@ def test_a_city_page_offers_the_two_page_briefing(
     site.build(loaded, out, thumbnails=False, reports=True)
     text = (out / "plainville" / "index.html").read_text()
     assert '<a class="button quiet" href="report/briefing.html">Print the two-page briefing' in text
-    assert 'href="report/briefing.html">Print the two-page briefing on its priority' in text
-    assert '<li><a href="report/index.html">Read the full report on its priority' in text
+    # The meeting list points to the reports box rather than repeating its links.
+    assert "Print the two-page briefing on its priority" not in text
+    assert '<li><a href="#reports">The reports on its priority corners</a>' in text
+    # No residents' version written, none offered; the briefing's page is in the box
+    # and first among the prints, as a page to print.
+    assert "advocate.html" not in text
+    box = text[text.index('<section class="reports"') : text.index("</section>")]
+    assert '<a href="report/briefing.html">Two-page briefing</a>' in box
+    prints = text[text.index('id="prints"') :]
+    assert prints.index("Two-page briefing on its priority corners") < prints.index(
+        "Full report on its priority corners"
+    )
     printed: list[str] = []
 
     def fake_print(url: str, target: Path, wait_ms: int = 0) -> Path:
@@ -3457,6 +3481,11 @@ def test_a_city_page_offers_the_two_page_briefing(
     monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2"])
     site.build(loaded, out, thumbnails=True, reports=True)
     assert printed[-1].endswith("/plainville/report/briefing.html")
+    # Printed, the PDF is offered with its size.
+    assert (
+        'href="report/briefing.pdf">Two-page briefing</a> <span class="sub">PDF, 1 KB</span>'
+        in (out / "plainville" / "index.html").read_text()
+    )
     assert (
         'href="report/briefing.pdf">Print the two-page briefing'
         in (out / "plainville" / "index.html").read_text()
