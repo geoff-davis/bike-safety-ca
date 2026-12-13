@@ -312,10 +312,12 @@ def body(
     plans: Mapping[str, Mapping[str, Any]] | None = None,
     plan_source: Mapping[str, Any] | None = None,
     credits: Sequence[str] | None = None,
+    draft: str | None = None,
 ) -> str:
     """The residents' page body from the city's facts. ``who``: the city's entry in
     ``advocate.yaml``. ``plans``: the places in the city's plan (``plan_refs``);
-    ``plan_source``: the plan's name and address (``narrative.plan_sources``)."""
+    ``plan_source``: the plan's name and address (``narrative.plan_sources``); ``draft``:
+    as for ``city_report.body``."""
     held = residents_facts(held)
     facts = cr.Facts(held)
     city = e(held["city"]["name"])
@@ -335,7 +337,7 @@ def body(
         f"<h1>Bike safety in {city}: places to raise</h1>"
         f'<p class="sub">Records {cr._through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'
-        f"{cr._headline(facts)}</div>{_lead(city)}"
+        f"{cr._headline(facts)}</div>{cr.draft_note(draft)}{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
         + cr.on_line_count(facts)
         + f'<p class="map-address">Every place listed here is on the crash map:'

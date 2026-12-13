@@ -205,6 +205,8 @@ class Site:
     cities: tuple[City, ...]
     contact: str = ""
     public: bool = False  # False: the build tells search engines to index nothing
+    # True: the reports on priority corners say they are drafts and ask for comments.
+    reports_draft: bool = False
     # The address the site is published at, such as ``https://example.org``. With one,
     # every page names its own address there, so the copies of the site at other
     # names (``www``, ``pages.dev``) are not listed as separate pages.
@@ -252,8 +254,9 @@ def load(path: Path, root: Path) -> Site:
         )
         for c in raw["cities"]
     )
-    if not isinstance(raw.get("public", False), bool):
-        raise ValueError(f"{path}: public must be true or false, not {raw['public']!r}")
+    for key in ("public", "reports_draft"):
+        if not isinstance(raw.get(key, False), bool):
+            raise ValueError(f"{path}: {key} must be true or false, not {raw[key]!r}")
     url = raw.get("url", "")
     if not isinstance(url, str) or (url and not ADDRESS.fullmatch(url)):
         raise ValueError(
@@ -285,8 +288,11 @@ def load(path: Path, root: Path) -> Site:
         state_reports=tuple(root / r for r in raw.get("state_reports", [])),
         counties=counties,
         cities=cities,
-        contact=raw.get("contact", ""),
+        # A blank ``contact:`` is YAML's null: no address, so the draft notices still
+        # show, without one to write to (RD-01).
+        contact=str(raw.get("contact") or ""),
         public=raw.get("public", False),
+        reports_draft=raw.get("reports_draft", False),
         url=url,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
@@ -1265,10 +1271,13 @@ def _kind(address: str, size: str) -> str:
     return "web page, prints from your browser"
 
 
-def _reports_box(briefing: str, briefing_size: str, residents: str) -> str:
+def _reports_box(
+    briefing: str, briefing_size: str, residents: str, draft: str | None = None
+) -> str:
     """A city page's reports on its priority corners, near the top where they are seen
     (not folded into the meeting list): the two-page briefing, the full report and, where
-    the city has one, the residents' version, each with what it is for."""
+    the city has one, the residents' version, each with what it is for. ``draft``: while
+    the reports are drafts, the address to send comments to (as ``city_report.draft_note``)."""
     items = [
         f'<li><a href="{e(briefing)}">Two-page briefing</a>'
         f' <span class="sub">{_kind(briefing, briefing_size)}</span>'
@@ -1283,10 +1292,16 @@ def _reports_box(briefing: str, briefing_size: str, residents: str) -> str:
         if residents
         else "",
     ]
+    from bike_safety_ca.site import city_report
+
+    note, label = "", ""
+    if draft is not None:
+        note = f"<p>Drafts for comment: tell us what is unclear, missing or wrong.{city_report.write_to(draft)}</p>"
+        label = ' <span class="draft">Draft</span>'
     return (
         '<section class="reports" aria-labelledby="reports">'
-        '<h2 id="reports">Reports on its priority corners</h2>'
-        f"<ul>{''.join(items)}</ul></section>"
+        f'<h2 id="reports">Reports on its priority corners{label}</h2>'
+        f"{note}<ul>{''.join(items)}</ul></section>"
     )
 
 
@@ -1432,7 +1447,14 @@ def city_page(
         + "</p>"
     )
     if report:
-        parts.append(_reports_box(briefing, briefing_size, residents))
+        parts.append(
+            _reports_box(
+                briefing,
+                briefing_size,
+                residents,
+                site.contact if site.reports_draft else None,
+            )
+        )
     parts.append(
         '<nav class="actions" id="sections" aria-label="On this page">'
         + "".join(
@@ -3770,6 +3792,8 @@ def city_report_page(
     # The two-page briefing beside the report (#303): printed to a PDF where a browser
     # is at hand (``print_briefing``), else offered as the page that prints to it.
     printing = thumbnails and can_print()
+    # While the reports are drafts, each asks for comments at the site's address.
+    draft = site.contact if site.reports_draft else None
     edits = (
         report_edits.load(held, (site.narratives or site.repo / NARRATIVES) / city.id, site.repo)
         if site.repo
@@ -3778,7 +3802,7 @@ def city_report_page(
     brief = shell(
         site,
         f"{city.name}: two-page briefing",
-        city_report.briefing(held, site.built, credits, edits, reporting_notes(city)),
+        city_report.briefing(held, site.built, credits, edits, reporting_notes(city), draft=draft),
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", "index.html"), ("Briefing", None)],
         kind="report",
@@ -3794,6 +3818,7 @@ def city_report_page(
         # The edits apply with or without the writer's passages.
         narrative=edits,
         briefing_link=city_report.BRIEFING_PDF if printing else city_report.BRIEFING,
+        draft=draft,
     )
     staff = shell(
         site,
@@ -3822,7 +3847,14 @@ def city_report_page(
         )
     )
     advocate = advocate_report.body(
-        held, site.built, who, pictures, plans=plans, plan_source=source, credits=credits
+        held,
+        site.built,
+        who,
+        pictures,
+        plans=plans,
+        plan_source=source,
+        credits=credits,
+        draft=draft,
     )
     return staff, {
         city_report.BRIEFING: brief,

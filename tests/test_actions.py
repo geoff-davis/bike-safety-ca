@@ -1932,6 +1932,34 @@ def test_residents_report_names_safe_routes_only_for_corners_children_use(
     assert "Safe Routes" not in A.body(found, "December 2026", {**WHO, "safe_routes": None})
 
 
+def test_draft_reports_say_so_and_ask_for_comments(tmp_path: Path) -> None:
+    # While the reports are drafts (Geoff, 2026-12-13), each of the three pages says so
+    # under its opening band and asks for comments at the site's address.
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    pages = {
+        "report": lambda d: city_report.body(held, "December 2026", draft=d),
+        "briefing": lambda d: city_report.briefing(held, "December 2026", draft=d),
+        "residents": lambda d: A.body(held, "December 2026", WHO, draft=d),
+    }
+    for name, page in pages.items():
+        drafted = page("info@example.org")
+        note = drafted[drafted.index('<p class="warn draft-note">') :]
+        note = note[: note.index("</p>")]
+        assert "<strong>Draft for comment.</strong>" in note, name
+        assert 'Write to <a href="mailto:info@example.org">info@example.org</a>.' in note
+        # Right under the band, before anything else is said.
+        assert drafted.index("</div>", drafted.index('class="band"')) + 6 == drafted.index(
+            '<p class="warn draft-note">'
+        ), name
+        assert "draft-note" not in page(None), name  # not a draft: no notice
+    # A contact that is not an email address is not offered as one to write to.
+    assert "mailto:" not in city_report.draft_note("Made by A & B")
+    assert "Draft for comment." in city_report.draft_note("")
+
+
 def test_residents_report_points_to_the_plan_page_of_each_place_in_it(tmp_path: Path) -> None:
     from bike_safety_ca.site import advocate_report as A
 
