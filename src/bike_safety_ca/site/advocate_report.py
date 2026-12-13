@@ -313,11 +313,12 @@ def body(
     plan_source: Mapping[str, Any] | None = None,
     credits: Sequence[str] | None = None,
     draft: str | None = None,
+    links: Mapping[str, Sequence[tuple[str, str]]] | None = None,
 ) -> str:
     """The residents' page body from the city's facts. ``who``: the city's entry in
     ``advocate.yaml``. ``plans``: the places in the city's plan (``plan_refs``);
     ``plan_source``: the plan's name and address (``narrative.plan_sources``); ``draft``:
-    as for ``city_report.body``."""
+    as for ``city_report.body``; ``links``: likewise."""
     held = residents_facts(held)
     facts = cr.Facts(held)
     city = e(held["city"]["name"])
@@ -331,7 +332,7 @@ def body(
     watch = cr._watch(facts).replace(
         "<h2>Places to watch</h2>", "<h2>Places to watch (weaker evidence)</h2>"
     )
-    sources = " · ".join(e(c) for c in (held.get("credits", []) if credits is None else credits))
+    sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
         f'<div class="report"><div class="band"><p class="kicker">For residents</p>'
         f"<h1>Bike safety in {city}: places to raise</h1>"

@@ -101,6 +101,8 @@ cities:
     # A printable report of its priority corners (<city>/report/), written only by a
     # build with --reports, for local pilots until it is reviewed.
     report: true
+    # Its briefing leaves out each place's details until #322 is checked.
+    hold_brief_details: true
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
@@ -123,6 +125,8 @@ cities:
     summary: mountain_view
     config: ../config/mountain_view.yaml
     report: true
+    # Its briefing leaves out each place's details until #321 is checked.
+    hold_brief_details: true
     routes:
       - ../walkbike-routes-reports/mountain_view_schools_2026-12-13c/site
       - ../walkbike-routes-reports/mountain_view_downtown_2026-12-13c/site

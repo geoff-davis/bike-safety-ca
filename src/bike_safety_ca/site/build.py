@@ -194,6 +194,9 @@ class City:
     # Whether the build may write its printable report of priority corners
     # (``<city>/report/``); written only when the build is asked for reports.
     report: bool = False
+    # True: its briefing leaves out each place's details (what is mapped there, the
+    # plan's line, kept notes) while a person checks them against their sources.
+    hold_brief_details: bool = False
 
 
 @dataclass(frozen=True)
@@ -251,6 +254,7 @@ def load(path: Path, root: Path) -> Site:
             # The city config is in this repository: relative to cities.yaml, not --root.
             prints=prints_of(path.parent / c["config"]) if c.get("config") else None,
             report=_switch(path, c, "report"),
+            hold_brief_details=_switch(path, c, "hold_brief_details"),
         )
         for c in raw["cities"]
     )
@@ -3243,15 +3247,45 @@ BRIEF_PAGES = 2  # the briefing's promise on the city's page (#303)
 
 
 def print_briefing(page: Path) -> Path:
-    """Print a city's two-page briefing beside its page; a print that runs past two
-    pages stops the build, since the city's page and the report promise two (#303)."""
+    """Print a city's two-page briefing beside its page, with as many of its optional
+    parts (``city_report.FILL``) as fit: all of them if they fit, else each in turn,
+    kept if the briefing with it and those kept before still prints on two pages. A
+    briefing past two pages without any stops the build, since the city's page and the
+    report promise two (#303)."""
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
 
-    target = pdf.print_url(page.resolve().as_uri(), page.with_name(city_report.BRIEFING_PDF))
-    pages = len(pdf_pages(target))
-    if pages > BRIEF_PAGES:
+    text = page.read_text()
+    parts = city_report.filled(text)
+    best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
+
+    def fits(kept: list[str]) -> tuple[bool, Path, int]:
+        nonlocal best
+        shown = text
+        for part in parts:
+            if part not in kept:
+                shown = city_report.unfill(shown, part)
+        page.write_text(shown)
+        target = pdf.print_url(page.resolve().as_uri(), page.with_name(city_report.BRIEFING_PDF))
+        pages = len(pdf_pages(target))
+        if pages <= BRIEF_PAGES:
+            best = (shown, target.read_bytes())
+        return pages <= BRIEF_PAGES, target, pages
+
+    ok, target, pages = fits(parts)
+    if ok:
+        return target
+    ok, target, pages = fits([])
+    if not ok:
         raise SystemExit(f"{target}: the briefing prints on {pages} pages, not {BRIEF_PAGES}")
+    kept: list[str] = []
+    for part in parts:
+        if fits([*kept, part])[0]:
+            kept.append(part)
+    # BF-01: the page and print last measured to fit, not a reprint, which could differ.
+    assert best is not None
+    page.write_text(best[0])
+    target.write_bytes(best[1])
     return target
 
 
@@ -3799,10 +3833,23 @@ def city_report_page(
         if site.repo
         else None
     )
+    brief_body = city_report.briefing(
+        held,
+        site.built,
+        credits,
+        edits,
+        reporting_notes(city),
+        draft=draft,
+        pictures=pictures,
+        details=not city.hold_brief_details,
+        links=SOURCE_LINKS,
+    )
+    if not printing:  # no print to fit it to: the briefing as it always fits
+        brief_body = city_report.unfill(brief_body)
     brief = shell(
         site,
         f"{city.name}: two-page briefing",
-        city_report.briefing(held, site.built, credits, edits, reporting_notes(city), draft=draft),
+        brief_body,
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", "index.html"), ("Briefing", None)],
         kind="report",
@@ -3819,6 +3866,7 @@ def city_report_page(
         narrative=edits,
         briefing_link=city_report.BRIEFING_PDF if printing else city_report.BRIEFING,
         draft=draft,
+        links=SOURCE_LINKS,
     )
     staff = shell(
         site,
@@ -3855,6 +3903,7 @@ def city_report_page(
         plan_source=source,
         credits=credits,
         draft=draft,
+        links=SOURCE_LINKS,
     )
     return staff, {
         city_report.BRIEFING: brief,
