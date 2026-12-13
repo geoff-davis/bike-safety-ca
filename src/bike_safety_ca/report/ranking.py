@@ -49,6 +49,40 @@ TESTED = (
 VERY_LIKELY = crash_history.VERY_LIKELY
 # The unusual corners' name where readers see it, and its short form where space is tight
 # (#132); "expected" belongs to the risky intersections alone.
+# One-line definitions of the two rankings, the same on the city page, the regional page,
+# the guide and the crash map (``RISKDEF`` and ``STANDDEF`` in movement_map.html) (#308).
+RISKY_DEF = (
+    "Risky intersections: the corners where the crash model estimates the most bike crashes,"
+    " from their streets and their crash records, so busy corners lead. An estimate for"
+    " comparing corners, not a per-trip risk or a forecast."
+)
+# In place of ``RISKY_DEF`` for a city whose model could not be fitted, whose list is the
+# hand-built blend's order (``estimates`` with ``estimated`` false).
+RISKY_BLEND_DEF = (
+    "Risky intersections: here the crash model could not be fitted, so the corners are put"
+    " in order by a hand-built blend of their crash records. An order for comparing corners,"
+    " not an estimate, a per-trip risk or a forecast."
+)
+STANDOUT_DEF = (
+    "Stand-out corners: more bike crashes on record than is typical for similar corners, so"
+    " a quiet corner can stand out."
+)
+
+
+def bases(years: tuple[int, int] | None) -> str:
+    """Why a corner's recorded crashes and its estimate do not compare as they stand: the
+    counts cover the ranking's years, the estimates ``PER`` years. Empty when the two are
+    the same span or the years are not known. The crash map says the same (``BASES``)."""
+    if not years or years[1] - years[0] + 1 == PER:
+        return ""
+    span = years[1] - years[0] + 1
+    return (
+        f"The crash counts cover {_period(years)}, {span} years; the estimates are per {PER}"
+        f" years, so the two do not compare as they stand: over the count's {span} years an"
+        f" estimate comes to {span / PER:.1f} times the figure shown."
+    )
+
+
 UNUSUAL = "More crashes than similar corners"
 UNUSUAL_SHORT = "Stand-out corners"
 UNUSUAL_HINT = (
