@@ -365,7 +365,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert 'class="crumbs"' not in home
     assert (
         '</header><div class="crumbs"><nav class="crumbs" aria-label="Breadcrumb">'
-        '<a href="../index.html">Home</a> › <b>Exampleton</b></nav></div><main>' in city
+        '<a href="../index.html">Home</a> › <b>Exampleton</b></nav></div><main id="main">' in city
     )
     # The hospital figures have one name, on the home page's link and in the bar.
     assert (
@@ -750,12 +750,13 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     )
     # The bar, then the report as the page's main part, then the site's footer.
     assert (
-        '</head><body><header class="site-nav"><a class="wordmark" href="../index.html">' in report
+        '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-nav">'
+        '<a class="wordmark" href="../index.html">' in report
     )
     assert '</nav></details></header><div class="site-crumbs"><nav class="crumbs"' in report
-    assert report.count('<main class="report">') == report.count("</main>") == 1
+    assert report.count('<main id="main" class="report">') == report.count("</main>") == 1
     assert (
-        report.index('</div><main class="report"><aside class="rail"')
+        report.index('</div><main id="main" class="report"><aside class="rail"')
         < report.index("<h1>")
         < report.index("A note.")
         < report.index('</main><footer class="site-foot">Built ')
@@ -770,7 +771,9 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         report
     )
     # The rail comes first, so the keyboard reaches it before the text (RTX-003).
-    assert '<main class="report"><aside class="rail" aria-label="On this page"><p' in report
+    assert (
+        '<main id="main" class="report"><aside class="rail" aria-label="On this page"><p' in report
+    )
     assert (
         '<a class="pdf-link" href="hospital_profile_california.pdf">Download this'
         ' report (PDF)</a></aside><div class="text"><h1>'
@@ -3744,3 +3747,30 @@ def test_search_finds_counties_and_corners_and_says_when_a_place_has_no_page() -
     # "st" is not a city named in full: the note stays (SEARCH-03); a whole name drops it.
     index["cities"].append(["Stanton", "stanton/index.html"])
     assert typed("main st")["cover"] and not typed("main st stanton")["cover"]
+
+
+def test_every_site_page_opens_with_a_link_past_the_bar_to_its_content(tmp_path: Path) -> None:
+    # A keyboard's first stop on each page is "Skip to content", which lands on the page's
+    # <main> (#316): site pages and the hospital report pages alike. The crash map and the
+    # route maps are their own pages, with the site's bar put in, and are left out here.
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    pages = [
+        p
+        for p in out.rglob("*.html")
+        if p.name not in ("crash-map.html", "404.html") and "routes-" not in p.parent.name
+    ]
+    assert out / "state" / "hospital_profile_california.html" in pages
+    for page in pages:
+        text = page.read_text()
+        assert re.search(r'<body><a class="skip" href="#main">Skip to content</a>', text), page
+        assert text.count('<main id="main"') == 1, page
+    # The error page is served at any missing address under a root base, where "#main"
+    # would lead to the home page: its skip link focuses <main> itself and stays put.
+    missing = (out / "404.html").read_text()
+    assert missing.count('<a class="skip" href="#main" onclick="') == 1
+    assert "m.focus();m.scrollIntoView();return false" in missing
+    assert missing.count('<main id="main"') == 1
+    css = (out / "style.css").read_text()
+    assert ".skip:focus" in css and ".skip { display: none; }" in css[css.index("@media print {") :]
