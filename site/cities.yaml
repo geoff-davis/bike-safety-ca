@@ -20,19 +20,19 @@ intro: >-
 contact: info@bikesafetyca.org
 
 state_reports:
-  - output/hospital_r3/hospital_profile_california
+  - output/hospital_r4/hospital_profile_california
   - output/hospital/hospital_ebike_california
 
 counties:
-  - {id: alameda, name: Alameda County, hospital: output/hospital_r3/hospital_profile_alameda}
-  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital_r3/hospital_profile_santa_clara}
-  - {id: san-mateo, name: San Mateo County, hospital: output/hospital_r3/hospital_profile_san_mateo}
-  - {id: san-francisco, name: San Francisco County, hospital: output/hospital_r3/hospital_profile_san_francisco}
-  - {id: contra-costa, name: Contra Costa County, hospital: output/hospital_r3/hospital_profile_contra_costa}
-  - {id: marin, name: Marin County, hospital: output/hospital_r3/hospital_profile_marin}
-  - {id: napa, name: Napa County, hospital: output/hospital_r3/hospital_profile_napa}
-  - {id: solano, name: Solano County, hospital: output/hospital_r3/hospital_profile_solano}
-  - {id: sonoma, name: Sonoma County, hospital: output/hospital_r3/hospital_profile_sonoma}
+  - {id: alameda, name: Alameda County, hospital: output/hospital_r4/hospital_profile_alameda}
+  - {id: santa-clara, name: Santa Clara County, hospital: output/hospital_r4/hospital_profile_santa_clara}
+  - {id: san-mateo, name: San Mateo County, hospital: output/hospital_r4/hospital_profile_san_mateo}
+  - {id: san-francisco, name: San Francisco County, hospital: output/hospital_r4/hospital_profile_san_francisco}
+  - {id: contra-costa, name: Contra Costa County, hospital: output/hospital_r4/hospital_profile_contra_costa}
+  - {id: marin, name: Marin County, hospital: output/hospital_r4/hospital_profile_marin}
+  - {id: napa, name: Napa County, hospital: output/hospital_r4/hospital_profile_napa}
+  - {id: solano, name: Solano County, hospital: output/hospital_r4/hospital_profile_solano}
+  - {id: sonoma, name: Sonoma County, hospital: output/hospital_r4/hospital_profile_sonoma}
 
 cities:
   - id: alameda
