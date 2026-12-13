@@ -80,6 +80,17 @@ div.figures { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 1.5rem
 div.figures b { display: block; font-size: 30px; line-height: 1.1; }
 div.figures span { font-size: 14px; color: var(--muted); }
 p.coverage { max-width: 40em; margin: .6rem 0 0; }
+/* At a desktop width the home page's figures stand beside its opening, in a column of
+   their own, instead of under it with the right half of the page empty (#315). */
+@media (min-width: 960px) {
+  div.opening { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 0 3rem;
+    align-items: start; }
+  div.at-a-glance { margin-top: 4.6rem; padding-left: 1.5rem; border-left: 3px solid var(--accent); }
+  div.at-a-glance div.figures { display: grid; grid-template-columns: auto auto; justify-content: start;
+    gap: .9rem 2.5rem; margin-top: 0; }
+  div.at-a-glance div.figure:last-child { grid-column: 1 / -1; }
+  div.at-a-glance p.coverage { margin-top: .9rem; }
+}
 /* The four common tasks (#306): side by side on a wide screen, stacked on a phone, each
    link a full row tall enough to tap. */
 div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
@@ -113,8 +124,11 @@ table.index tr.county a { font-size: 14px; font-weight: 400; }
 table.index a { display: inline-block; padding: .6rem 0; }
 .badge { display: inline-block; font-size: 13px; color: var(--accent); border: 1px solid var(--accent);
          border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; }
-.draft { font-size: 13px; font-weight: 600; background: #fbeebf; color: #5c4400; border-radius: 3px;
-         padding: 0 .4rem; }
+/* A draft study and a warning share one caution look: the warning box's yellow, edge and
+   ink, so the two read as the same kind of notice (#315). */
+.draft { font-size: 13px; font-weight: 600; background: #fdf6e0; color: #4d3a00;
+         border: 1px solid #e3c766; border-radius: 4px; padding: .05rem .45rem;
+         vertical-align: .15em; white-space: nowrap; }
 .credit, footer { color: var(--muted); font-size: 14px; }
 p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 .region-city { border-top: 1px solid var(--line); padding-top: .5rem; }
@@ -261,10 +275,10 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .warn svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00; }
 /* A change in police reporting, under the crash map's way in: muted, why the yearly
    counts are shown, then the counts, then the agency's detail (#309). */
-div.reporting { margin: 1.5rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--line); }
+div.reporting { margin: 1.5rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid #e3c766; }
 div.reporting p { font-size: 15px; color: var(--muted); max-width: 42em; margin: .4rem 0; }
 div.reporting p.why { display: flex; gap: .5rem; align-items: flex-start; color: inherit; }
-div.reporting svg.warn-ic { flex: 0 0 auto; margin-top: .1em; width: 16px; height: 16px; color: var(--muted); }
+div.reporting svg.warn-ic { flex: 0 0 auto; margin-top: .1em; width: 16px; height: 16px; color: #8a6a00; }
 figure.years { margin: .8rem 0; overflow-x: auto; max-width: 100%; }
 figure.years svg { display: block; font-size: 11px; text-anchor: middle; }
 figure.years rect { fill: #9fb0a6; }

@@ -2714,6 +2714,44 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     assert "Hospital figures count each county's residents, wherever they were hurt." in home
 
 
+def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
+    tmp_path: Path,
+) -> None:
+    # #315: the opening (title, lead, guide line, search) and the figures are two blocks of
+    # one row, so at a desktop width the figures fill the right half instead of a gap.
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    opening = home[home.index('<div class="opening">') : home.index('<h2 id="tasks">')]
+    intro = opening[: opening.index('<div class="at-a-glance">')]
+    assert '<div class="intro"><h1>' in intro and '<form class="find"' in intro
+    side = opening[opening.index('<div class="at-a-glance">') :]
+    assert side.startswith('<div class="at-a-glance"><div class="figures">')
+    assert '<p class="sub coverage">' in side
+    css = (out / "style.css").read_text()
+    wide = css[css.index("@media (min-width: 960px) {\n  div.opening") :]
+    assert "grid-template-columns: minmax(0, 1fr) 19rem" in wide[: wide.index("\n}")]
+    # The site's other "glance" box (a city's) keeps its own look.
+    assert ".glance {" in css and "div.glance" not in css
+
+
+def test_a_draft_study_and_a_reporting_warning_share_one_caution_look() -> None:
+    # #315: the draft label takes the warning box's yellow, edge and ink, and the reporting
+    # note under a city's crash map its edge and triangle color.
+    css = (Path(site.__file__).parent / "style.css").read_text()
+
+    def rule(selector: str) -> str:
+        start = css.index(selector + " {")
+        return css[start : css.index("}", start)]
+
+    draft, warn = rule(".draft"), rule(".warn")
+    for part in ("background: #fdf6e0", "color: #4d3a00", "border: 1px solid #e3c766"):
+        assert part in draft and part in warn
+    assert "border-left: 3px solid #e3c766" in rule("div.reporting")
+    assert "color: #8a6a00" in rule("div.reporting svg.warn-ic")
+
+
 def test_the_home_page_says_when_cities_records_end_in_different_years() -> None:
     def city(name: str, end: int) -> types.SimpleNamespace:
         return types.SimpleNamespace(name=name, years=(2015, end))
