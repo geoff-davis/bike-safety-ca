@@ -199,7 +199,13 @@ def _run(rows: list[dict[str, Any]], scenario: str, config: settings.Config = CO
     return json.loads(out.stdout)
 
 
-LEVELS = {"city": 14, "neighbourhood": 15, "intersection": 18}
+LEVELS = {"city": 14, "neighborhood": 15, "intersection": 18}
+
+
+def test_the_view_names_in_the_crash_count_line_are_in_us_spelling() -> None:
+    # The count line names the view ("... · neighborhood view · zoom in ..."), #315.
+    assert 'LEVEL=["city","neighborhood","intersection"]' in TEMPLATE
+    assert "neighbourhood" not in TEMPLATE
 
 
 @pytest.mark.parametrize("zoom", LEVELS.values(), ids=LEVELS.keys())
@@ -914,7 +920,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
 
 
 def test_the_address_can_open_the_map_on_the_corners_with_unusually_many_crashes() -> None:
-    # ?view=unusual opens on them, framed on them and no closer than the neighbourhood.
+    # ?view=unusual opens on them, framed on them and no closer than the neighborhood.
     seen = _unusual_page("?view=unusual")
     assert seen["opened"]["view"] == "unusual" and seen["opened"]["fits"] == [16]
     assert seen["layers"] == [0, 0, 1] and seen["printed"]
@@ -5245,7 +5251,7 @@ def test_the_address_chooses_a_model_views_layers() -> None:
 
 def test_a_big_city_marks_its_top_stand_out_corners_at_the_city_view() -> None:
     """With more stand-out corners than MKCAP, the city view rings the MKCAP with the most
-    extra crashes and the key says so; the neighbourhood view rings them all."""
+    extra crashes and the key says so; the neighborhood view rings them all."""
     many = {
         "y": "2019–2024",
         "c": [

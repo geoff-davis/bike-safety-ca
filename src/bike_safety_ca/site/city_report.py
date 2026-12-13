@@ -333,7 +333,7 @@ def _typical_given(written: str, text: str, stored: Any = None) -> bool:
         written = re.sub(
             rf"(?<![\w.]){lead}\s+(\d+(?:\.\d+)?)(?!\.?\d)", baseline, written, flags=re.I
         )
-    written = re.sub(r"[()\[\]]", " ", written)  # "expected 3 (modelled) trips"
+    written = re.sub(r"[()\[\]]", " ", written)  # "expected 3 (modeled) trips"
     comparing = r"more|fewer|less|than|times|over|under|above|below"
     other = r"injur\w*|serious|fatal|severe|child\w*|walk\w*|people|trips?"
     word = rf"(?:(?!(?:{comparing}|{other})\b)[a-z]+\s+)"
@@ -426,7 +426,7 @@ def _school(name: str) -> str:
 def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     """The badge for a corner with high estimated school travel, with its school-trip
     count and a link to the route map that shows the most of those trips there (Geoff,
-    2026-12-11). The trips are modelled, so the badge says "estimated" before the count
+    2026-12-11). The trips are modeled, so the badge says "estimated" before the count
     and never that children were seen there (#304)."""
     shown = routes.get("school_map")
     url = routes_link(facts, shown, "") if shown else ""
@@ -437,7 +437,7 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     at = f" at {e(routes['school_corner'])}" if routes.get("school_corner") else ""
     return (
         f"<strong>{said}</strong> An estimated {facts.text(routes['school_trips'])}"
-        f" walking and cycling trips to school a school day{at} (modelled, not counted)."
+        f" walking and cycling trips to school a school day{at} (modeled, not counted)."
     )
 
 
@@ -455,7 +455,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
         where = f" {e(entry['trips_corner'])}" if entry.get("trips_corner") else ""
         out.append(
             f"An estimated {facts.text(entry['trips'])} walking and cycling trips in all pass"
-            f" through{where} each day on modelled routes to {e(to)} (modelled, not counted)."
+            f" through{where} each day on modeled routes to {e(to)} (modeled, not counted)."
         )
     if routes.get("schools"):
         line = f"On routes to {e(_and([_school(x) for x in routes['schools']]))}."
@@ -468,7 +468,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             where = f" {e(routes['school_corner'])}" if routes.get("school_corner") else ""
             line += (
                 f" An estimated {' and '.join(trips)} trips to school pass through{where} each"
-                " school day (modelled, not counted)."
+                " school day (modeled, not counted)."
             )
         out.append(line)
     seen: set[tuple[object, ...]] = set()
@@ -620,18 +620,18 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
 
 
 def _people(facts: Facts, place: Mapping[str, Any]) -> str:
-    """How many people's modelled routes use a priority place, where the facts say."""
+    """How many people's modeled routes use a priority place, where the facts say."""
     modes = place.get("modes")
     if modes:
         said = [
-            f"about {facts.text(modes[m])} people's modelled {word} routes"
+            f"about {facts.text(modes[m])} people's modeled {word} routes"
             for m, word in (("walk", "walking"), ("bike", "cycling"))
             if modes.get(m) and facts.value(modes[m])
         ]
         return f" It is on {_and(said)}." if said else ""
     if not place.get("people") or not facts.value(place["people"]):
         return ""
-    return f" It is on about {facts.text(place['people'])} people's modelled routes."
+    return f" It is on about {facts.text(place['people'])} people's modeled routes."
 
 
 def _hard_street(facts: Facts, place: Mapping[str, Any], words: str, why: str) -> str:
@@ -710,7 +710,7 @@ def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     )
     return (
         f"{_study(barrier)} finds that a {e(str(barrier['treatment']))}"
-        f" {where} would make modelled {mode} routes"
+        f" {where} would make modeled {mode} routes"
         f" easier for about {facts.text(barrier['helped'])} people.{_already(facts, barrier)}"
     )
 
@@ -1075,7 +1075,7 @@ def _watch(facts: Facts) -> str:
             kinds = _and([KINDS.get(k, k) for k in w["destination_kinds"]])
             line += (
                 f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
-                f" each day on modelled routes to {e(kinds)} (modelled, not counted)"
+                f" each day on modeled routes to {e(kinds)} (modeled, not counted)"
             )
         if _city_line(facts, w):
             line += f' <span class="tag">{_city_line(facts, w)}</span>'
@@ -1141,7 +1141,7 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         '<section class="risk"><h2>Where the model expects the most bike crashes</h2>'
         "<p>The site's crash model estimates how many bike crashes a corner like each"
         " intersection would have, from its car crashes and the bike crashes along its"
-        " streets, moved part of the way towards its own record. These are mostly busy"
+        " streets, moved part of the way toward its own record. These are mostly busy"
         " corners: car crashes and nearby bike crashes stand in for traffic."
         " The figure beside each is that estimate for the corner itself, over the same years,"
         " its own record included. It is not the typical count given for the corners above,"
@@ -1277,7 +1277,7 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
         " study counts 3 or more danger points along it: for cycling, 3 for high and 5 for"
         " very high traffic stress; for walking, points for no known sidewalk by the"
         " street's traffic, and 1 more for 35 mph or faster. These are the studies' findings"
-        " from modelled routes, not"
+        " from modeled routes, not"
         " designs: what a street needs is for the city's engineers to decide.</p>"
         f"{lists}</section>"
     )
@@ -1369,7 +1369,7 @@ def _limits(facts: Facts) -> str:
     heavy = (
         f"<li>High estimated school travel: {facts_module.HEAVY_SCHOOL_TRIPS} or more potential"
         " walking and cycling trips to school a school day through the corner, on the route"
-        " studies' modelled routes (modelled, not counted). Stand-out corners and places to"
+        " studies' modeled routes (modeled, not counted). Stand-out corners and places to"
         " watch are judged by this one rule, in the opening paragraph too.</li>"
         if held.get("route_studies")
         else ""
@@ -1504,10 +1504,10 @@ def _summary(facts: Facts) -> str:
             f" would see {typical} bike crashes in total over the same years."
         )
     kids = [x for x in entries if x["id"] in set(nv.children_first(held))]
-    # Modelled trips, not children seen there: "estimated" comes before the number (#304).
+    # Modeled trips, not children seen there: "estimated" comes before the number (#304).
     kid_mark = (
         f"an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more walking and cycling trips"
-        " to school a school day on modelled routes"
+        " to school a school day on modeled routes"
     )
     names = e(_and([str(x["name"]) for x in kids])) if kids else ""
     if kids and one:

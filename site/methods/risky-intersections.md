@@ -4,7 +4,7 @@
 
 A count of past crashes is a poor guide to where the next ones will be. A corner with three bike crashes on record may be dangerous, or busy, or unlucky. A corner with none may be safe, or its crash may just not have happened yet: in the cities tested, about half of later bike crashes were at corners with none on record.
 
-So the model asks a different question of each corner: how many bike crashes would a corner like this one have? It looks first at what goes on around the corner, which is its car crashes and the bike crashes along its streets. That gives a background. Then it looks at the corner's own bike crashes and moves the background towards them, but only part of the way, because a few crashes are partly chance.
+So the model asks a different question of each corner: how many bike crashes would a corner like this one have? It looks first at what goes on around the corner, which is its car crashes and the bike crashes along its streets. That gives a background. Then it looks at the corner's own bike crashes and moves the background toward them, but only part of the way, because a few crashes are partly chance.
 
 Two lists come out of this, and they answer different questions:
 

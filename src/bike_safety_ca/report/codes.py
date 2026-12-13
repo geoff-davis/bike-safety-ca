@@ -34,7 +34,7 @@ MOVES = {
     "N": "crossed into opposing lane",
     "O": "parked",
     "P": "merging",
-    "Q": "travelling wrong way",
+    "Q": "traveling wrong way",
     "R": "other",
     "-": "not stated",
 }

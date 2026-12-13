@@ -999,7 +999,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # One lead line: the count and the typical count over the same years, no first and
     # latest years, and no second sentence of the period.
     assert "First in" not in page and "of records from" not in page
-    # High estimated school travel (modelled school trips) is the badge, on a corner's card
+    # High estimated school travel (modeled school trips) is the badge, on a corner's card
     # as on a place to watch; the all-trip count is said without one. The badge never says
     # children use the corner, and "estimated" comes before the count (#304).
     routes = held["entries"][0].setdefault("routes", {})
@@ -1008,7 +1008,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     shown = city_report.body(held, "December 2026")
     badge = shown[shown.index("<strong>High estimated school travel.</strong>") :]
     assert badge.startswith("<strong>High estimated school travel.</strong> An estimated ")
-    assert "walking and cycling trips to school a school day (modelled, not counted)" in badge
+    assert "walking and cycling trips to school a school day (modeled, not counted)" in badge
     assert "trips in all pass through each day" in shown and "used by children" not in shown
     assert "High estimated school travel.</a>" not in shown  # no map named
     # With the map that shows most of its school trips, the badge links to it there.
@@ -1652,7 +1652,7 @@ def test_crossed_roads_reads_the_study_s_words() -> None:
 
 def test_a_priority_street_reads_like_a_hard_crossing() -> None:
     """A street the study ranks first reads "finds a hard street", with its span in
-    brackets, its reasons joined, and the people whose modelled routes use it."""
+    brackets, its reasons joined, and the people whose modeled routes use it."""
     from bike_safety_ca.site import city_report
 
     numbers: dict[str, Any] = {"p.people": {"text": "20", "value": 20}}
@@ -1670,7 +1670,7 @@ def test_a_priority_street_reads_like_a_hard_crossing() -> None:
     assert line == (
         "The route study Town schools finds a hard street for walking on Main Street (First"
         " Avenue to Second Avenue): no known sidewalk, on a street with 10,000 vehicles a"
-        " day and traffic at 35 mph or faster. It is on about 20 people's modelled routes."
+        " day and traffic at 35 mph or faster. It is on about 20 people's modeled routes."
     )
     # A child's and an adult's cycling model saying the same of one spot: said once.
     bike = {**street, "mode": "bike", "why": "high traffic stress", "lat": 37.0, "lon": -122.0}
@@ -2001,7 +2001,7 @@ def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
     tmp_path: Path,
 ) -> None:
     # AR-02, AR-03, AR-04: a group of corners is counted together, is never said to be
-    # heavily used by children, and no modelled bike lane or crosswalk is shown.
+    # heavily used by children, and no modeled bike lane or crosswalk is shown.
     from bike_safety_ca.site import advocate_report as A
 
     found = F.facts(_city(tmp_path))

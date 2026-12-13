@@ -75,7 +75,7 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         " in 2015–Nov 2026, 2 of them serious or fatal. Three typical corners like these"
         " would see about 1.5 bike crashes in total over the same years. Two of the corners (Elm Road / Oak Street 1 and Elm Road / Oak"
         " Street 2) have high estimated school travel, each with an estimated 50 or more walking and"
-        " cycling trips to school a school day on modelled routes. Eight of the 12 crashes"
+        " cycling trips to school a school day on modeled routes. Eight of the 12 crashes"
         " were broadside crashes. The report also names 2 places to watch, on weaker"
         " evidence."
     )
@@ -100,7 +100,7 @@ def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
     assert (
         "A typical corner like this would see about 0.5 over the same years. It has high estimated"
         " school travel, with an estimated 50 or more walking and cycling trips to school a"
-        " school day on modelled routes." in one
+        " school day on modeled routes." in one
     )
     assert "names 1 place to watch" in one
     assert "Both corners have high estimated school travel, each with" in summary(
@@ -154,7 +154,7 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     ]
     found = {"places": [{"kind": "crossing"}]}
     made = {s["step"]: s["for"] for s in F.steps([entry], watch, found, [{"id": "risk.1"}])}
-    assert made["srts_funding"] == ["corner.1"]  # still any modelled school route
+    assert made["srts_funding"] == ["corner.1"]  # still any modeled school route
     assert made["walk_audit"] == ["route_findings"] and made["risk_review"] == ["modelled_risk"]
     assert made["watch_recheck"] == ["watch"] and made["watch_visit"] == ["watch.2"]
     held = made_up()
@@ -199,8 +199,8 @@ def test_a_crossing_found_for_walking_and_for_cycling_is_given_once() -> None:
     held["numbers"] |= {"walk.people": n(40), "bike.people": n(25)}
     said = c._people(c.Facts(held), merged[0])
     assert said == (
-        " It is on about 40 people's modelled walking routes and about 25 people's"
-        " modelled cycling routes."
+        " It is on about 40 people's modeled walking routes and about 25 people's"
+        " modeled cycling routes."
     )
     # Far apart, or another study's: kept apart.
     far = crossing("bike", -122.01)
@@ -277,7 +277,7 @@ def test_trips_in_all_name_only_the_destinations_studied() -> None:
     held["numbers"]["corner.1.trips"] = n(233)
     entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
     line = c._routes(c.Facts(held), entry)
-    assert "on modelled routes to schools (modelled" in line and "other" not in line
+    assert "on modeled routes to schools (modeled" in line and "other" not in line
     entry["destination_kinds"] = ["downtown", "other", "school"]
     line = c._routes(c.Facts(held), entry)
     assert "to downtown, other destinations and schools" in line
@@ -357,7 +357,7 @@ def test_a_corridor_names_the_corner_each_count_is_from() -> None:
     }
     line = c._routes(c.Facts(held), entry)
     assert "trips to school a school day at A St / 1st" in line
-    assert "trips in all pass through A St / 2nd each day on modelled routes to stations" in line
+    assert "trips in all pass through A St / 2nd each day on modeled routes to stations" in line
     assert "trips to school pass through A St / 1st each school day" in line
     # One corner alone names none.
     alone = F._school_facts(F.Numbers(), "corner.2", [school], (), ["A St / 1st"])

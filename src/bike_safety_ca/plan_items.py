@@ -474,7 +474,7 @@ def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]
         out.append(
             {
                 "id": r["id"],
-                "section": "modelled risk",
+                "section": "modeled risk",
                 "name": r["name"],
                 "point": (r["lat"], r["lon"]),
                 "streets": keys(r) or _streets_in(r["name"]),

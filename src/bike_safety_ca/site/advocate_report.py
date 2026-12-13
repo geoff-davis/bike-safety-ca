@@ -260,7 +260,7 @@ def _raise(
             f"<li><strong>For {places}, also contact the {name}.</strong>"
             f" {'It has' if len(kids) == 1 else 'Each has'} high estimated school travel, with"
             f" an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
-            " to school a school day through the corner (modelled, not counted). Schools and"
+            " to school a school day through the corner (modeled, not counted). Schools and"
             " parent groups there may already be asking about it.</li>"
         )
     line, many = _on_line_places(held)
@@ -348,7 +348,7 @@ def body(
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place, {cr._years(facts)}: police-recorded bike crashes,"
-        " what a corner like it typically records (from the crash model, modelled, not"
+        " what a corner like it typically records (from the crash model, modeled, not"
         " counted), serious or fatal crashes, and whether it has high estimated school travel."
         f" Download them (CSV): {_counts_link(facts)}. The file holds counts only, no"
         f" crash on its own.{cr._rounded_note()}</p></section></div>"

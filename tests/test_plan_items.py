@@ -529,7 +529,7 @@ def test_the_models_corners_and_the_route_studies_streets_are_matched_too() -> N
     ]
     found = PI.match(facts, RANKING, _items(GOOD))
     rows = {f["id"]: f for f in found["findings"]}
-    assert rows["risk.1"]["section"] == "modelled risk"
+    assert rows["risk.1"]["section"] == "modeled risk"
     assert [m["id"] for m in rows["risk.1"]["items"]] == ["B1"]
     along, across = (PI.route_id(b) for b in facts["route_findings"]["barriers"])
     assert along != across

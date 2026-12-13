@@ -157,7 +157,7 @@ def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
 
 def children_first(facts: Mapping[str, Any]) -> list[str]:
     """Listed corners heavily used by children: at least ``HEAVY_SCHOOL_TRIPS``
-    modelled school walking and cycling trips a day (the facts' ``heavy_children``)."""
+    modeled school walking and cycling trips a day (the facts' ``heavy_children``)."""
     numbers = facts.get("numbers", {})
     return [
         e["id"]
@@ -197,8 +197,7 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
     numbers["city.heavy_school_trips"] = {
         "value": HEAVY_SCHOOL_TRIPS,
         "text": str(HEAVY_SCHOOL_TRIPS),
-        "unit": "modelled school walking and cycling trips a day that mark a heavy"
-        " children's route",
+        "unit": "modeled school walking and cycling trips a day that mark a heavy children's route",
     }
     # Counts the summary leads with: the typical count over the listed corners, how
     # many have heavy children's routes, and how many places to watch.
@@ -221,7 +220,7 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         if entry["id"] in held["children_first"]:
             entry["heavy_school_route"] = f"{entry['id']}.heavy_school_route"
             numbers[entry["heavy_school_route"]] = {
-                "text": "heavily used by children, by modelled school trips a day",
+                "text": "heavily used by children, by modeled school trips a day",
             }
     return held
 
@@ -335,7 +334,8 @@ GENERAL = set(
     " injury injuries injured serious fatal severe police recorded documented records"
     " reports listed list places place watch weak weaker evidence own rest line lie lies lying"
     " heavy heavily high busiest typical typically similar expected estimated potential"
-    " modelled counted involved involving involve include including included happened"
+    # "modelled" too: sentences written before the site took US spelling (#315) still pass.
+    " modeled modelled counted involved involving involve include including included happened"
     " occurred spread separately extra plan planned adopted active transportation capital"
     " improvement program redesign redesigned view schools schools'"
     " look review team check ask how covered pass passes passing pattern patterns repeated"
@@ -828,7 +828,7 @@ def check(
         problems.append(f"street {street} not in the cited facts")
     steps = [index.items[k] for k in cited if k.startswith("step.") and k in index.items]
     step_text = " ".join(str(step.get("text", "")) for step in steps).lower()
-    # A route change's own modelled count is worded "would make routes easier".
+    # A route change's own modeled count is worded "would make routes easier".
     plain = sentence
     if any(k.endswith(".helped") for k in cited):
         plain = re.sub(r"\bwould make (?:\w+ ){0,2}?routes? easier\b", " ", plain, flags=re.I)
