@@ -1227,6 +1227,21 @@ def _sentence(items: list[str]) -> str:
     return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 2 else items)
 
 
+# Under each section the city page's list of sections links to: the way back to that list,
+# for a phone, where the page is long (#313). Hidden on a wide screen and in print.
+BACK = '<p class="to-sections"><a href="#sections">Back to the list of sections</a></p>'
+
+
+def _young(look: Glance, period: str) -> tuple[str, str]:
+    """The card for crashes involving a young cyclist: how many of how many, and the share
+    where it means something (#313). No share of no crashes, nor of a count it exceeds."""
+    label = f"involved a cyclist {e(look.child_label)}, {period}"
+    if look.cyclist <= 0 or not 0 <= look.child <= look.cyclist:
+        return f"{look.child:,}", label
+    share = round(100 * look.child / look.cyclist)
+    return f"{look.child:,} of {look.cyclist:,}", f"(about {share}%) {label}"
+
+
 def _card(number: str, label: str) -> str:
     """One of a city page's figures, in a bordered card."""
     return f'<div class="card"><b>{number}</b><span>{label}</span></div>'
@@ -1328,11 +1343,16 @@ def city_page(
             _card(f"{look.cyclist:,}", f"bike injury crashes recorded by police, {period}")
         )
         if look.child_label:
-            cards.append(_card(f"{look.child:,}", f"involved a cyclist {e(look.child_label)}"))
+            cards.append(_card(*_young(look, period)))
     if odd is not None:
+        # What a stand-out corner is, and over which years, said on the card (#313).
+        ranked = ranked_years(city)
+        over = f", {ranked[0]}–{ranked[1]}" if ranked else ""
         cards.append(
             _card(
-                f"{len(odd):,}", "stand-out corners, with more bike crashes than corners like them"
+                f"{len(odd):,}",
+                "stand-out corners: more bike crashes recorded there than is typical for"
+                f" corners like them{over}",
             )
         )
     parts = [
@@ -1347,8 +1367,20 @@ def city_page(
             + (" " if _on_map(city, look, on_map, at_edge) else "")
             + "Police reports miss most falls and many crashes with no car involved.</p>"
         )
+    # The page's two main ways in as buttons, under the figures (#313): the crash map,
+    # and the briefing where the build printed one.
     parts.append(
-        '<nav class="actions" aria-label="On this page">'
+        '<p class="buttons lead-actions"><a class="button" href="crash-map.html">Open the'
+        " crash map</a>"
+        + (
+            f'<a class="button quiet" href="{e(briefing)}">Print the two-page briefing</a>'
+            if report and briefing
+            else ""
+        )
+        + "</p>"
+    )
+    parts.append(
+        '<nav class="actions" id="sections" aria-label="On this page">'
         + "".join(
             f'<a href="#{section}" title="{_hint(section, city)}">{_icon(section)}{name}</a>'
             for section, name in (
@@ -1364,22 +1396,24 @@ def city_page(
 
     downloads = pdfs(city)
     # For a council member or an advocate on the way to a meeting: what to print, how to
-    # credit the page and the guide's advice, near the top rather than only at the foot (#228).
+    # credit the page and the guide's advice, near the top (#228), as one folded list of
+    # separate actions rather than one long sentence, so the first screen stays short
+    # (#313). Each is offered only where the page has it.
     meeting = [
-        f'<a href="{e(briefing)}">print the two-page briefing on its priority corners</a>'
-        ' (or read <a href="report/index.html">the full report</a>)'
+        f'<a href="{e(briefing)}">Print the two-page briefing on its priority corners</a>'
         if report and briefing
-        else '<a href="report/index.html">read the report on its priority corners</a>'
+        else "",
+        '<a href="report/index.html">Read the full report on its priority corners</a>'
         if report
         else "",
-        '<a href="#prints">print its maps and lists</a>' if downloads else "",
-        '<a href="#cite">credit this page</a>',
-        _guide_link(site, "taking-it-to-a-meeting", "the guide's tips", "../"),
+        '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
+        '<a href="#cite">Credit this page: a line to paste</a>',
+        _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
     ]
     parts.append(
-        '<p class="sub meeting">Taking this to a meeting? '
-        + _sentence([link for link in meeting if link])
-        + ".</p>"
+        '<details class="meeting"><summary>Preparing for a meeting?</summary><ul>'
+        + "".join(f"<li>{link}</li>" for link in meeting if link)
+        + "</ul></details>"
     )
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
@@ -1426,6 +1460,7 @@ def city_page(
         )
         + "</ul></div></div>"
         + reporting_note
+        + BACK
     )
     if top:
         places = map_places(city)["risk"]
@@ -1485,7 +1520,7 @@ def city_page(
             f'<p class="caveat">{ranking.ROADS_GLOSS}</p></details>'
             f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
             f" {ranking.TESTED} What to change at a corner is for an engineer who has looked"
-            " at it.</p>" + _unusual(site, city)
+            " at it.</p>" + _unusual(site, city) + BACK
         )
 
     if studies:
@@ -1521,6 +1556,7 @@ def city_page(
                 if route_guide(site)
                 else "",
             )
+            + BACK
         )
     # A city with no route study has no routes section at all (#89).
 
@@ -1544,7 +1580,7 @@ def city_page(
             else ""
         )
         + '<a class="button quiet" href="../state/index.html">California, statewide</a>'
-        "</p></section>"
+        "</p></section>" + BACK
     )
     if downloads:
         links = "".join(
