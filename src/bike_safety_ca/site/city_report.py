@@ -1314,10 +1314,12 @@ def _patterns(facts: Facts) -> str:
         return ""
     more = len(patterns) > PATTERNS
     total = facts.text("patterns.total_crashes")
+    # The corners first, as the list is in their order; then the crashes (Geoff,
+    # 2026-12-13: led by the crashes, the order looked random).
     rows = "".join(
         f"<li><strong>{e(p['label'][:1].upper() + p['label'][1:])}</strong>:"
-        f" {facts.text(p['crashes'])} of the {total} bike crashes at the listed corners"
-        f" ({facts.text(p['share'])}), at {facts.text(p['corners'])} of the corners.</li>"
+        f" at {facts.text(p['corners'])} of the listed corners;"
+        f" {facts.text(p['crashes'])} of the {total} bike crashes ({facts.text(p['share'])}).</li>"
         for p in patterns[:PATTERNS]
     )
     if more:
@@ -1330,7 +1332,8 @@ def _patterns(facts: Facts) -> str:
     return (
         '<section class="patterns"><h2>What the crashes at these corners share</h2>'
         "<p>Across the bike crashes at the corners listed above, each pattern is shared by"
-        " at least three of the corners, or half of them.</p>"
+        " at least three of the corners, or half of them. They are in order of how many"
+        " corners share each, then of how many crashes.</p>"
         f'<ul class="patterns">{rows}</ul></section>'
     )
 

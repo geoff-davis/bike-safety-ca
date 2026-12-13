@@ -1094,6 +1094,48 @@ def test_each_printed_report_has_a_qr_code_to_its_web_page(tmp_path: Path) -> No
     assert "\n  .report .band figure.qr { display: block; float: right;" in style
 
 
+def test_the_shared_patterns_say_their_order_and_lead_with_the_corners(tmp_path: Path) -> None:
+    # Geoff, 2026-12-13: the patterns are in order of the corners sharing each, but each
+    # line led with its crashes, so a pattern with more crashes below one with fewer
+    # looked out of place. The intro says the order, and each line leads with corners.
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    figures = {
+        "patterns.total_crashes": (16, "16"),
+        "p1.corners": (4, "4"),
+        "p1.crashes": (4, "4"),
+        "p1.share": (0.25, "25%"),
+        "p2.corners": (3, "3"),
+        "p2.crashes": (6, "6"),
+        "p2.share": (0.375, "38%"),
+        "patterns.left": (0, "0"),
+    }
+    for k, (v, t) in figures.items():
+        held["numbers"][k] = {"value": v, "text": t}
+    held["patterns"] = [
+        {
+            "label": "9 am to 3 pm",
+            "corners": "p1.corners",
+            "crashes": "p1.crashes",
+            "share": "p1.share",
+        },
+        {
+            "label": "6 to 9 am",
+            "corners": "p2.corners",
+            "crashes": "p2.crashes",
+            "share": "p2.share",
+        },
+    ]
+    shown = city_report._patterns(city_report.Facts(held))
+    assert "in order of how many corners share each, then of how many crashes" in shown
+    assert (
+        "<li><strong>9 am to 3 pm</strong>: at 4 of the listed corners; 4 of the 16 bike"
+        " crashes (25%).</li><li><strong>6 to 9 am</strong>: at 3 of the listed corners;"
+        " 6 of the 16 bike crashes (38%).</li>"
+    ) in shown
+
+
 def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
     from bike_safety_ca.site import city_report
 
@@ -1222,7 +1264,8 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     watch["barriers"] = []
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
-        assert "bike crashes at the listed corners (" in page and "listed places," not in page
+        # The corners now lead each line ("at 4 of the listed corners; ..."), Geoff 2026-12-13.
+        assert " of the listed corners; " in page and "listed places" not in page
     # CRP-04: a priority place with its optional words missing still renders.
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
