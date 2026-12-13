@@ -454,7 +454,7 @@ ROAD_WORDS = {
 ROADS_GLOSS = (
     "Road types are from OpenStreetMap. A major road is one of the city's biggest through "
     "routes; a main road carries traffic between parts of the city; a connecting street "
-    "links neighbourhoods to the main roads; a local street serves the homes and shops "
+    "links neighborhoods to the main roads; a local street serves the homes and shops "
     "along it."
 )
 

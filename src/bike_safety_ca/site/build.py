@@ -847,7 +847,7 @@ def _on_the_map(name: str, view: str, place: str | None) -> str:
     )
 
 
-NAMES_OPEN = ". A corner's name opens it on the map."
+NAMES_OPEN = ". An intersection's name opens it on the map."
 
 
 def shows_unusual(city: City) -> bool:
@@ -907,7 +907,7 @@ def _unusual(site: Site, city: City) -> str:
             + "</tr>"
         )
     head = (
-        '<tr><th class="n">Rank</th><th>Corner</th><th class="n">Recorded</th>'
+        '<tr><th class="n">Rank</th><th>Intersection</th><th class="n">Recorded</th>'
         '<th class="n">Typical for a corner like it</th><th>Could it be chance?</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
@@ -1348,9 +1348,9 @@ def city_page(
         for k in _study_kinds(studies)
     )
     if top and studies:
-        lead += f", which corners the crash model flags, and how people walk and bike {trips}"
+        lead += f", which intersections the crash model flags, and how people walk and bike {trips}"
     elif top:
-        lead += " and which corners the crash model flags"
+        lead += " and which intersections the crash model flags"
     elif studies:
         lead += f", and how people walk and bike {trips}"
     cards = []
@@ -1513,10 +1513,10 @@ def city_page(
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
             + _definition(ranking.RISKY_DEF if estimated(city) else ranking.RISKY_BLEND_DEF)
-            + f"<p>The corners the crash model ranks highest{per}. Places worth a closer look,"
+            + f"<p>The intersections the crash model ranks highest{per}. Places worth a closer look,"
             f" not verdicts.{' ' + opens if opens else ''}</p>"
             '<div class="wide"><table class="corners"><thead><tr><th class="n">Rank</th>'
-            '<th>Corner</th><th class="n">Recorded</th>'
+            '<th>Intersection</th><th class="n">Recorded</th>'
             + (f'<th class="n">Expected {unit}</th>' if expects else "")
             + f"</tr></thead><tbody>{rows}</tbody></table></div>"
             # Why the two columns do not compare as they stand (#308).
@@ -1930,8 +1930,8 @@ HOME_TASKS = (
     (
         "find-intersections-to-investigate",
         "Find intersections to investigate",
-        "The corners the crash model ranks highest, and the ones with more crashes than"
-        " corners like them.",
+        "The intersections the crash model ranks highest, and the ones with more crashes"
+        " than intersections like them.",
     ),
     (
         "look-at-routes-to-a-school",
@@ -2067,7 +2067,7 @@ def home_page(site: Site) -> str:
         '<th scope="col">Walking and cycling routes</th></tr></thead>'
         f"{''.join(groups)}</table></div>"
         + (
-            "<p>To see each city's top corners next to the others', go to"
+            "<p>To compare the cities' top intersections, see"
             f' <a href="region/index.html">{REGION_TITLE.lower()}</a>.</p>'
             if len(shown) > 1
             else ""
@@ -2742,7 +2742,7 @@ SOURCE_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     OSM_CREDIT: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
     HOSPITAL_CREDIT: (("EpiCenter", "https://skylab4.cdph.ca.gov/epicenter/"),),
-    "Map library: Leaflet (BSD licence).": (("Leaflet", "https://leafletjs.com/"),),
+    "Map library: Leaflet (BSD license).": (("Leaflet", "https://leafletjs.com/"),),
     FONT_CREDIT: (("Public Sans", "https://github.com/uswds/public-sans"),),
 }
 
@@ -2811,7 +2811,7 @@ def credits_page(site: Site) -> str:
         CRASH_CREDIT,
         OSM_CREDIT,
         HOSPITAL_CREDIT,
-        "Map library: Leaflet (BSD licence).",
+        "Map library: Leaflet (BSD license).",
         FONT_CREDIT,
     ]
     body = (
