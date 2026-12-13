@@ -30,6 +30,11 @@ from bike_safety_ca.site import city_report as cr
 CONTACTS = "config/reports/advocate.yaml"
 PAGE = "advocate.html"
 COUNTS = "corner-counts.csv"
+RESIDENTS_RULE = (
+    "From each route study: its first priority crossing and its first priority street for"
+    " walking and for cycling, in the study's own order. The changes the studies model, and"
+    " how many people each would help, are in the staff briefing."
+)
 COLUMNS = (
     "place",
     "name",
@@ -81,6 +86,14 @@ def plan_refs(held: Mapping[str, Any], folder: Path, root: Path) -> dict[str, di
     }
 
 
+def _counts_link(facts: cr.Facts) -> str:
+    """The counts file, linked beside the page and given by its full address, so a
+    printed copy says where to find it (CR-09)."""
+    city = str((facts.held.get("city") or {}).get("id") or "")
+    shown = f"{cr.SITE}/{city}/report/{COUNTS}" if city else COUNTS
+    return f'<a href="{COUNTS}">{e(shown.removeprefix("https://"))}</a>'
+
+
 def _without(value: Any, key: str) -> Any:
     """``value`` with every mapping's ``key`` emptied, however deep."""
     if isinstance(value, Mapping):
@@ -106,6 +119,11 @@ def residents_facts(held: Mapping[str, Any]) -> dict[str, Any]:
     for part in ("entries", "watch", "route_findings"):
         if part in out:
             out[part] = _without(out[part], "barriers")
+    found = out.get("route_findings")
+    if isinstance(found, dict) and "rule" in found:
+        # The changes the studies model are left out above, so the rule does not promise
+        # them (CR-10); the staff briefing has them.
+        found["rule"] = RESIDENTS_RULE
     for x in out.get("entries", []):
         for record in x.get("recent_redesigns", []):
             record["since"] = None
@@ -274,7 +292,8 @@ def _raise(
         )
     steps.append(
         "<li><strong>What to bring.</strong> The place's name and number in this report, and"
-        " its link to the crash map; its row in the counts below; what you see there"
+        f" its link to the crash map; its row in the counts file ({_counts_link(facts)});"
+        " what you see there"
         " yourself (when it is busy, where people wait to cross); and this report's sources."
         " Ask what the city already knows or plans there, rather than proposing a design.</li>"
     )
@@ -322,8 +341,7 @@ def body(
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
-        f"<h2>The places</h2><p>The place that stands out most first. Each name opens"
-        " the crash map there.</p>"
+        f"<h2>The places</h2><p>{cr.order(facts)} Each name opens the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
         f"{cr._findings(facts, spots)}{cr._limits(facts)}"
@@ -332,6 +350,6 @@ def body(
         f"<p>The figures for each place, {cr._years(facts)}: police-recorded bike crashes,"
         " what a corner like it typically records (from the crash model, modelled, not"
         " counted), serious or fatal crashes, and whether it has high estimated school travel."
-        f' <a href="{COUNTS}">Download them (CSV)</a>. The file holds counts only, no'
-        " crash on its own.</p></section></div>"
+        f" Download them (CSV): {_counts_link(facts)}. The file holds counts only, no"
+        f" crash on its own.{cr._rounded_note()}</p></section></div>"
     )
