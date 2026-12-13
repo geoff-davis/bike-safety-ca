@@ -3,7 +3,7 @@
 ## Current state
 
 - Status: complete
-- Next action: none; accepted in round 1
+- Next action: none; accepted in round 2 (merge with main)
 - Base commit: `ebdc582554c3fae0cbef514b7213c67e5a3ca7a7`; snapshot: `/tmp/bsc-review/pattern-order-r1/`
 - Open findings: none
 - Decisions needed from the user: none
@@ -54,4 +54,24 @@
 ## Verdict, pattern-order-1, round 1
 
 - No blocking findings. The wording matches the existing ranking by corner count and then crash count. Verified the shared section in the full report, residents’ report and optional briefing content with synthetic facts. All 15 targeted tests passed, including the case where the second pattern has more crashes but fewer corners.
+- Verdict: accepted
+
+## Handoff, round 2
+
+- Tree: `5b2eaa877ff2396701cf6aa9bb76586006128db3`; snapshot: `/tmp/bsc-review/pattern-order-r2/`
+- Why a round 2: the merge script stopped on a conflict with main after
+  #364 (trips-once) merged. Both PRs added a new test function at the same
+  place in `tests/test_actions.py`. I merged `origin/main` into the branch
+  and kept both functions whole, this PR's first. No other file conflicted
+  and no source line changed in the resolution.
+- `staged.diff` is now the PR's change against the new main (what would
+  merge); `merge-resolution.diff` is the merge's own staged diff.
+- Checks: `make check` on the merged tree, 1883 passed (both new tests and
+  the CRP-01 check included).
+
+## Review, round 2
+
+## Verdict, pattern-order-1, round 2
+
+- No blocking findings. Both diffs checked cleanly against the merged snapshot. The resolution preserved the pattern-order and trips-once test functions and the revised CRP-01 assertion. All 23 targeted tests passed, including both formerly conflicting tests.
 - Verdict: accepted

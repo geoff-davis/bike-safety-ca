@@ -1136,6 +1136,106 @@ def test_the_shared_patterns_say_their_order_and_lead_with_the_corners(tmp_path:
     ) in shown
 
 
+def test_a_places_trips_and_school_trips_are_said_once(tmp_path: Path) -> None:
+    # Geoff, 2026-12-13: "236 trips in all" and then "232 trips to school" read as one
+    # figure said twice with two numbers. The school trips are said as a part of all of
+    # them, in one sentence, on a place's card and on a place to watch.
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    one = next(x for x in held["entries"] if x["kind"] == "corner")
+    watch = held["watch"][0]
+    for place, n in ((one, "one"), (watch, "watch")):
+        figures = {"trips": 236, "school_trips": 232, "walk": 70, "bike": 162}
+        for k, v in figures.items():
+            held["numbers"][f"{n}.{k}"] = {"value": v, "text": f"{v:,}"}
+        place["trips"] = f"{n}.trips"
+        place["destination_kinds"] = ["downtown", "school"]
+        place["routes"] = {
+            "heavy_children": True,
+            "school_trips": f"{n}.school_trips",
+            "school_walk_trips": f"{n}.walk",
+            "school_bike_trips": f"{n}.bike",
+            "schools": ["Elm Elementary School"],
+        }
+    page = city_report.body(held, "December 2026")
+    said = (
+        "<strong>High estimated school travel.</strong> An estimated 236 walking and cycling"
+        " trips in all pass through each day on modeled routes to downtown and schools, 232 of"
+        " them to school (70 walking and 162 cycling)"
+    )
+    card = page[page.index(f">{html.escape(one['name'])}<") : page.index("Places to watch")]
+    assert said + ", on routes to Elm Elementary (modeled, not counted)." in card
+    item = page[page.index('<ol class="watch">') :]
+    item = item[: item.index("</li>")]
+    assert said + " (modeled, not counted)" in item  # the schools left out, to keep it short
+    for shown in (card, item):
+        assert shown.count("232") == 1 and shown.count("236") == 1
+        assert "trips to school a school day" not in shown
+        assert "On routes to" not in shown
+    # Where schools are all that was studied, the school figure alone: the trips in all
+    # are the same trips by another count.
+    for place in (one, watch):
+        place["destination_kinds"] = ["school"]
+    page = city_report.body(held, "December 2026")
+    assert (
+        "<strong>High estimated school travel.</strong> An estimated 232 trips to school pass"
+        " through each school day, 70 walking and 162 cycling, on routes to Elm Elementary"
+        " (modeled, not counted)."
+    ) in page
+    assert "236" not in page[page.index(f">{html.escape(one['name'])}<") :]
+    # Below the badge, a single mode's count is the facts' own; two modes are never added
+    # up here, so each is said on its own as before.
+    for place in (one, watch):
+        place["destination_kinds"] = ["downtown", "school"]
+        place["routes"] = {"school_bike_trips": place["routes"]["school_bike_trips"]}
+    page = city_report.body(held, "December 2026")
+    assert "236 walking and cycling trips in all pass through each day on modeled routes" in page
+    assert ", 162 of them cycling trips to school (modeled, not counted)" in page
+    for place in (one, watch):
+        place["routes"]["school_walk_trips"] = f"{'one' if place is one else 'watch'}.walk"
+    page = city_report.body(held, "December 2026")
+    assert " of them to school" not in page and "232" not in page
+    assert "of them walking" not in page and "of them cycling" not in page
+    # A school count above the trips in all (a corridor's corners differ) is not called a
+    # part of them.
+    for place in (one, watch):
+        place["routes"] = {"heavy_children": True, "school_trips": place["trips"]}
+        place["trips"] = f"{'one' if place is one else 'watch'}.walk"
+    page = city_report.body(held, "December 2026")
+    assert " of them to school" not in page
+    assert "An estimated 236 walking and cycling trips to school a school day" in page
+    # TO-01: a corridor whose trips in all and school trips are counted at different
+    # corners keeps both, each with its corner, even where schools are all studied.
+    corridor = next(x for x in held["entries"] if x["kind"] == "corridor")
+    held["numbers"]["c.trips"] = {"value": 64, "text": "64"}
+    held["numbers"]["c.walk"] = {"value": 62, "text": "62"}
+    corridor |= {"trips": "c.trips", "destination_kinds": ["school"], "trips_corner": "A St / B St"}
+    corridor["routes"] = {
+        "school_walk_trips": "c.walk",
+        "school_corner": "C St / D St",
+        "schools": ["Elm Elementary School"],
+    }
+    page = city_report.body(held, "December 2026")
+    assert "64 walking and cycling trips in all pass through A St / B St each day" in page
+    assert "62 walking trips to school pass through C St / D St each school day" in page
+    # TO-02: at one corner, the trips are said once, but the corridor's schools are its
+    # corners' together, so they are not said to be that corner's.
+    corridor["destination_kinds"] = ["downtown", "school"]
+    corridor["routes"] = {
+        "school_walk_trips": "c.walk",
+        "school_corner": "A St / B St",
+        "schools": ["Elm Elementary School", "Oak Elementary School"],
+    }
+    page = city_report.body(held, "December 2026")
+    assert (
+        "64 walking and cycling trips in all pass through A St / B St each day on modeled routes"
+        " to downtown and schools, 62 of them walking trips to school (modeled, not counted)."
+    ) in page
+    assert "Its corners are on routes to Elm Elementary and Oak Elementary." in page
+    assert "62 of them walking trips to school, on routes to" not in page
+
+
 def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
     from bike_safety_ca.site import city_report
 

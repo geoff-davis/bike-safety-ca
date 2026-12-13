@@ -432,30 +432,108 @@ def _school(name: str) -> str:
     return short if short.strip() else name
 
 
+def _school_badge(facts: Facts, routes: Mapping[str, Any]) -> str:
+    """The words "High estimated school travel.", in bold, linking to the route map that
+    shows the most of the corner's school trips where there is one."""
+    shown = routes.get("school_map")
+    url = routes_link(facts, shown, "") if shown else ""
+    # The words themselves link to the map, with no extra phrase (Geoff, 2026-12-11).
+    badge = "High estimated school travel."
+    return f"<strong>{f'<a href="{url}">{badge}</a>' if url else badge}</strong>"
+
+
 def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     """The badge for a corner with high estimated school travel, with its school-trip
     count and a link to the route map that shows the most of those trips there (Geoff,
     2026-12-11). The trips are modeled, so the badge says "estimated" before the count
     and never that children were seen there (#304)."""
-    shown = routes.get("school_map")
-    url = routes_link(facts, shown, "") if shown else ""
-    # The words themselves link to the map, with no extra phrase (Geoff, 2026-12-11).
-    badge = "High estimated school travel."
-    said = f'<a href="{url}">{badge}</a>' if url else badge
     # A corridor's count is one corner's, named (RRF-03).
     at = f" at {e(routes['school_corner'])}" if routes.get("school_corner") else ""
     return (
-        f"<strong>{said}</strong> An estimated {facts.text(routes['school_trips'])}"
+        f"{_school_badge(facts, routes)} An estimated {facts.text(routes['school_trips'])}"
         f" walking and cycling trips to school a school day{at} (modeled, not counted)."
+    )
+
+
+def _trips_once(
+    facts: Facts, place: Mapping[str, Any], routes: Mapping[str, Any], schools: bool = True
+) -> str | None:
+    """A place's modeled trips said once, school trips as a part of all of them, where
+    both are counted at the same corner and the school count is one the facts hold:
+    "236 trips in all ..., 232 of them to school", rather than a sentence for each that
+    reads as one figure said twice (Geoff, 2026-12-13). The school-travel badge leads it
+    when it applies; ``schools`` adds the schools those routes go to. None where the
+    two cannot be put together, so the caller says each on its own."""
+    kinds = place.get("destination_kinds") or []
+    if not place.get("trips") or "school" not in kinds:
+        return None
+    modes = [
+        (routes[k], word)
+        for k, word in (("school_walk_trips", "walking"), ("school_bike_trips", "cycling"))
+        if routes.get(k)
+    ]
+    if not modes:
+        return None
+    # A corridor counts each at a corner it names, not always the same one (RRF-03): put
+    # together only when both are one corner's, and the school count is within the total.
+    if place.get("trips_corner") != routes.get("school_corner"):
+        return None
+    if any(facts.value(k) > facts.value(place["trips"]) for k, _ in modes) or (
+        routes.get("school_trips")
+        and facts.value(routes["school_trips"]) > facts.value(place["trips"])
+    ):
+        return None
+    badge = f"{_school_badge(facts, routes)} " if routes.get("heavy_children") else ""
+    # A corridor's schools are its corners' together, not the counted corner's
+    # (``facts._school_facts``), so they are said apart, by ``_routes`` (TO-02).
+    named = routes.get("schools") if schools and place.get("kind") != "corridor" else None
+    on = f", on routes to {e(_and([_school(x) for x in named]))}" if named else ""
+    if kinds == ["school"]:
+        # Where schools are all that was studied, the trips in all are the school trips
+        # by another count ("92 in all, 90 to school"): the school figure alone.
+        at = f" {e(routes['school_corner'])}" if routes.get("school_corner") else ""
+        split = " and ".join(f"{facts.text(k)} {word}" for k, word in modes)
+        # The total and its parts where both modes are counted; else the one mode's count
+        # (which is the total), or the two without a total the facts hold.
+        if routes.get("school_trips") and len(modes) > 1:
+            said, then = facts.text(routes["school_trips"]), f", {split}"
+        else:
+            said, then = split, ""
+        return (
+            f"{badge}An estimated {said} trips to school pass through{at} each school"
+            f" day{then}{on} (modeled, not counted)."
+        )
+    if routes.get("school_trips"):
+        school = routes["school_trips"]
+        split = " and ".join(f"{facts.text(k)} {word}" for k, word in modes)
+        part = f"{facts.text(school)} of them to school" + (f" ({split})" if len(modes) > 1 else "")
+    elif len(modes) == 1:
+        school, word = modes[0]
+        part = f"{facts.text(school)} of them {word} trips to school"
+    else:
+        return None  # two modes without their sum in the facts: never printed from here
+    to = _and([KINDS.get(k, k) for k in kinds])
+    where = f" {e(place['trips_corner'])}" if place.get("trips_corner") else ""
+    return (
+        badge + f"An estimated {facts.text(place['trips'])} walking and cycling trips in all pass"
+        f" through{where} each day on modeled routes to {e(to)}, {part}{on} (modeled, not counted)."
     )
 
 
 def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
     routes = entry.get("routes") or {}
     out = []
-    if routes.get("heavy_children"):
+    once = _trips_once(facts, entry, routes)
+    if once:
+        out.append(once)
+        if entry.get("kind") == "corridor" and routes.get("schools"):
+            # The corridor's schools are its corners' together, so said of them all (TO-02).
+            out.append(
+                f"Its corners are on routes to {e(_and([_school(x) for x in routes['schools']]))}."
+            )
+    elif routes.get("heavy_children"):
         out.append(_by_children(facts, routes))
-    if entry.get("trips"):
+    if entry.get("trips") and not once:
         # The destinations studied there, as for a place to watch (CR-02); older facts
         # without them keep the general words.
         kinds = entry.get("destination_kinds")
@@ -466,7 +544,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             f"An estimated {facts.text(entry['trips'])} walking and cycling trips in all pass"
             f" through{where} each day on modeled routes to {e(to)} (modeled, not counted)."
         )
-    if routes.get("schools"):
+    if routes.get("schools") and not once:
         line = f"On routes to {e(_and([_school(x) for x in routes['schools']]))}."
         trips = [
             f"{facts.text(routes[k])} {mode}"
@@ -1087,7 +1165,12 @@ def _watch(facts: Facts) -> str:
             f'<strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">{e(w["name"])}</a></strong>:'
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), 'a corner like this', kid)}"
         )
-        if w.get("trips"):
+        kids = w.get("routes", {})
+        # The schools are left out here, to keep each place to watch short.
+        once = _trips_once(facts, w, kids, schools=False)
+        if once:
+            line += f". {once.removesuffix('.')}"
+        elif w.get("trips"):
             kinds = _and([KINDS.get(k, k) for k in w["destination_kinds"]])
             line += (
                 f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
@@ -1100,12 +1183,11 @@ def _watch(facts: Facts) -> str:
             line += f". Mapped there: {_and(said)}"
         found = [_found(_place(facts, x), x) for x in w.get("priority_places", [])]
         found += [_found(_barrier(facts, x), x) for x in w.get("barriers", [])]
-        kids = w.get("routes", {})
         rows.append(
             f'<li class="{"heavy" if kids.get("heavy_children") else ""}">'
             + f"{line}."
             # After the corner's name, so it is read as this corner's and not the last one's.
-            + (f" {_by_children(facts, kids)}" if kids.get("heavy_children") else "")
+            + (f" {_by_children(facts, kids)}" if kids.get("heavy_children") and not once else "")
             + "".join(f'<span class="routes"> {x}</span>' for x in found)
             + _in_plan(facts, w)
             + "</li>"
