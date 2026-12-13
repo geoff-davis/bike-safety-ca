@@ -36,6 +36,8 @@ PATTERNS = facts_module.SHOWN_PATTERNS  # listed, most widely shared first; the 
 # Links are full addresses on the published site, so they work in a saved PDF. The crash
 # map opens on its stand-out corners, the layer every listed place comes from.
 SITE = "https://bikesafetyca.org"
+# An email address, for the draft notice's link (as ``site.build.EMAIL``).
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 CRASH_MAP = "crash-map.html?view=unusual"
 RISK_MAP = "crash-map.html?view=risk"  # the map's risky intersections view
 ROUTES_ZOOM = 17  # the route map's zoom at a place: its streets and crossings
@@ -1567,6 +1569,27 @@ def _lead_paragraph(facts: Facts, told: Mapping[str, Any]) -> str:
     return f'<p class="lead">{opening}</p>' if opening else ""
 
 
+def write_to(contact: str) -> str:
+    """A sentence asking readers to write to ``contact``, with a link, when it is an email
+    address; else nothing."""
+    if not EMAIL.fullmatch(contact):
+        return ""
+    return f' Write to <a href="mailto:{e(contact)}">{e(contact)}</a>.'
+
+
+def draft_note(contact: str | None) -> str:
+    """While the reports are drafts (``contact`` given, even empty): a notice under the
+    opening band asking readers what is unclear, missing or wrong, with the address to
+    write to when ``contact`` is an email address (the site's ``contact``)."""
+    if contact is None:
+        return ""
+    return (
+        '<p class="warn draft-note"><span><strong>Draft for comment.</strong> This report is'
+        f" new and may change. Tell us what is unclear, missing or wrong.{write_to(contact)}"
+        "</span></p>"
+    )
+
+
 def body(
     held: Mapping[str, Any],
     built: str,
@@ -1575,6 +1598,7 @@ def body(
     credits: Sequence[str] | None = None,
     narrative: Mapping[str, Any] | None = None,
     briefing_link: str = "",
+    draft: str | None = None,
 ) -> str:
     """The report's page body from the city's facts. ``pictures`` maps an entry's id to
     its picture's address beside the page; ``has_routes``: the city has a routes study,
@@ -1582,7 +1606,8 @@ def body(
     default the facts file's. ``narrative``: checked written passages
     (``actions.narrative.load``); each part missing from it keeps the template's words.
     ``briefing_link``: the two-page briefing's address beside the page, offered at the top
-    on screen only, so the report's own print is as before."""
+    on screen only, so the report's own print is as before. ``draft``: while the reports
+    are drafts, the address to send comments to (``draft_note``)."""
     facts = Facts(held)
     told = narrative or {}
     plans = told.get("plans", {})
@@ -1627,7 +1652,7 @@ def body(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{short}{summary}{on_line_count(facts)}{plan_summary(facts)}"
+        f"{_headline(facts)}</div>{draft_note(draft)}{short}{summary}{on_line_count(facts)}{plan_summary(facts)}"
         f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"
@@ -1691,12 +1716,14 @@ def briefing(
     credits: Sequence[str] | None = None,
     narrative: Mapping[str, Any] | None = None,
     notes: Sequence[str] = (),
+    draft: str | None = None,
 ) -> str:
     """The two-page briefing (#303): the full report's opening, its places with their
     counts (at most ``BRIEF_PLACES``), its next steps, the limits a reader must see and
     the sources, with the full report and the crash map named for the rest. ``notes``:
     the city's warnings of falls in police reporting, said here as they are on the
-    city's page. The build prints it and stops if it runs past two pages."""
+    city's page. ``draft``: as for ``body``. The build prints it and stops if it runs past
+    two pages."""
     facts = Facts(held)
     told = narrative or {}
     city = e(held["city"]["name"])
@@ -1717,7 +1744,8 @@ def briefing(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{_lead_paragraph(facts, told)}{on_line_count(facts)}"
+        f"{_headline(facts)}</div>{draft_note(draft)}{_lead_paragraph(facts, told)}"
+        f"{on_line_count(facts)}"
         f"{reporting}"
         f"<h2>Places to start</h2><p>Where more bike crashes were recorded than at places"
         f" like them in {city}. {order(facts)} Each name opens the crash map there.</p>"

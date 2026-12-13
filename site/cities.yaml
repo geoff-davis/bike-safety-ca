@@ -18,6 +18,9 @@ intro: >-
   staff, Safe Routes to School teams and advocates.
 # Shown at the foot of every page, as a link to write to.
 contact: info@bikesafetyca.org
+# While true, the reports on priority corners (built with --reports) say they are
+# drafts and ask for comments at the contact address above.
+reports_draft: true
 
 state_reports:
   - output/hospital_r4/hospital_profile_california

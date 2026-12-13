@@ -3436,6 +3436,48 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert (out / "_headers").read_text() == site.NO_INDEX
     # No briefing written, none offered: the city's page names the report alone (#303).
     assert "briefing" not in (out / "plainville" / "index.html").read_text()
+    # Not drafts unless the config says so: no draft label or request for comments.
+    assert "Draft" not in box and loaded.reports_draft is False
+
+
+def test_draft_reports_are_labelled_in_the_city_pages_box(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # reports_draft (Geoff, 2026-12-13): the box says the reports are drafts and asks
+    # for comments at the site's contact address.
+    config = _outputs(tmp_path)
+    config.write_text(
+        CONFIG.replace("summary: plainville}", "summary: plainville, report: true}")
+        + "contact: info@example.org\nreports_draft: true\n"
+    )
+    loaded = site.load(config, tmp_path)
+    assert loaded.reports_draft is True
+    page = f"<html><p>{site.e(site.CRASH_CREDIT)}</p></html>"
+    monkeypatch.setattr(site, "city_report_page", lambda *_: (page, {"advocate.html": page}))
+    out = tmp_path / "site"
+    site.build(loaded, out, thumbnails=False, reports=True)
+    city = (out / "plainville" / "index.html").read_text()
+    box = city[city.index('<section class="reports"') : city.index("</section>")]
+    assert (
+        '<h2 id="reports">Reports on its priority corners <span class="draft">Draft</span>' in box
+    )
+    assert "<p>Drafts for comment: tell us what is unclear, missing or wrong." in box
+    assert 'Write to <a href="mailto:info@example.org">info@example.org</a>.' in box
+    # RD-01: a blank contact line (YAML null) leaves the label, with no address to write to.
+    config.write_text(
+        CONFIG.replace("summary: plainville}", "summary: plainville, report: true}")
+        + "contact:\nreports_draft: true\n"
+    )
+    blank = site.load(config, tmp_path)
+    assert blank.contact == ""
+    site.build(blank, out, thumbnails=False, reports=True)
+    city = (out / "plainville" / "index.html").read_text()
+    box = city[city.index('<section class="reports"') : city.index("</section>")]
+    assert '<span class="draft">Draft</span>' in box and "mailto:" not in box
+    # RD-02: a quoted "false" is not taken for true.
+    config.write_text(CONFIG + 'reports_draft: "false"\n')
+    with pytest.raises(ValueError, match="reports_draft must be true or false"):
+        site.load(config, tmp_path)
 
 
 def test_a_city_page_offers_the_two_page_briefing(
