@@ -3170,12 +3170,48 @@ def _map_head(trail: Trail, links: str) -> str:
 SLOT = '<div id="site-bar"></div>'
 
 
+def _coordinate(value: Any) -> TypeGuard[float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def host_links(crash_map: Path, address: str, city: str) -> str:
+    """The block of links a walkbike-routes map reads from the site's bar to link its
+    places to the city's crash map (walkbike-routes docs/site-export.md, "Links to a
+    crash map"): ``address`` is the crash map's address from the route map, and
+    ``covers`` the corners of the crashes the map holds, left out when its table of
+    crashes cannot be read. The crash map opens on a ``#lat,lng,zoom`` view, which the
+    route map fills in for each place."""
+    entry: dict[str, Any] = {
+        "area": address,
+        "place": address + "#{lat},{lng},{zoom}",
+        "label": f"{city} crash map",
+    }
+    rows = [
+        row
+        for row in _map_rows(crash_map.read_text()) or []
+        if _coordinate(row.get("lat")) and _coordinate(row.get("lon"))
+    ]
+    if rows:
+        lats, lons = [row["lat"] for row in rows], [row["lon"] for row in rows]
+        entry["covers"] = [[min(lats), min(lons)], [max(lats), max(lons)]]
+    # Nothing in the block, a city's name included, can close the script tag.
+    text = json.dumps({"crash_map": entry}).replace("</", "<\\/")
+    return f'<script type="application/json" id="host-links">{text}</script>'
+
+
 def add_bar(
-    page: Path, up: str, trail: Trail, insert: bool = False, guide: bool = False, section: str = ""
+    page: Path,
+    up: str,
+    trail: Trail,
+    insert: bool = False,
+    guide: bool = False,
+    section: str = "",
+    extra: str = "",
 ) -> None:
     """Put the site's bar (breadcrumbs, then the site's links) at the top of a map page;
     ``guide`` when the site has a guide to using it, its link opening at ``section``
-    when one is given.
+    when one is given. ``extra`` goes at the end of the bar (a route map's
+    ``host_links``).
 
     A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
     lays out around it; the bar goes inside. A page without one gets the bar after
@@ -3186,7 +3222,7 @@ def add_bar(
     links = _links(up, guide, section=section)
     inner = (
         f"{BAR_STYLE}{_font_face(up)}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
-        f'<nav class="site">{links}</nav>{_map_head(trail, links)}'
+        f'<nav class="site">{links}</nav>{_map_head(trail, links)}{extra}'
     )
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
@@ -3759,13 +3795,22 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 study.get("map_name")
                 or (f"Routes to all {_noun(study)}" if maps else study["study"])
             )
-            add_bar(folder / "map.html", "../../", [home, (joint, None)], guide=bool(site.guide))
+            # Every city has a crash map (checked above), so its route maps link to it.
+            crashes = host_links(out / city.id / "crash-map.html", "../crash-map.html", city.name)
+            add_bar(
+                folder / "map.html",
+                "../../",
+                [home, (joint, None)],
+                guide=bool(site.guide),
+                extra=crashes,
+            )
             for name, _, page_name in maps:
                 add_bar(
                     folder / page_name,
                     "../../",
                     [home, (joint, "map.html"), (name, None)],
                     guide=bool(site.guide),
+                    extra=crashes,
                 )
             names = {Path(study["files"]["map"]).name: "map.html"}
             names.update({source: page_name for _, source, page_name in maps})
