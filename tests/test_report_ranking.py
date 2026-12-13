@@ -113,10 +113,22 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
         "o": 1,  # the bike crashes recorded over the years
         "e": 4.2,  # per 10 years (these are ten), rounded as the pop-up's "about 4.2" is
         "w": ranking.why(top.iloc[0], (2015, 2024)),
+        # #308: the same sentences, one a line in the pop-up; ten years need no conversion.
+        "wl": ranking.why_lines(top.iloc[0], (2015, 2024)),
     }
+    assert " ".join(marks[0]["wl"]) == marks[0]["w"]
     assert marks[1]["e"] is None  # the blend makes no estimate
     # Five years of records: the panel's expected figure is per 10 years, as the pop-up's.
-    assert ranking.markers(top, (2020, 2024))[0]["e"] == 8.5
+    five = ranking.markers(top, (2020, 2024))[0]
+    assert five["e"] == 8.5
+    # A count over five years and an estimate per 10 do not compare as they stand: the
+    # pop-up's estimate also says what it comes to over the count's own years (#308). The
+    # city page's words (w) are unchanged.
+    assert five["wl"][2] == (
+        "Expected at a corner like this: about 8.5 bike crashes per 10 years."
+        " That is about 4.2 over 2020–2024, the years of the count."
+    )
+    assert "the years of the count" not in five["w"]
     # One rule for the figure on every page: a tie rounds as the words do, and a tiny
     # estimate is "under 0.1" in the words as the map's table writes it (REW-01).
     assert ranking.shown(4.25) == "about 4.2" and ranking.shown(0.04) == "under 0.1"
