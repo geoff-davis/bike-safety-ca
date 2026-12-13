@@ -498,6 +498,8 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   .report h2 + * { break-before: avoid; }
   .report li.corner { break-inside: avoid; padding: 5px 0 5px 8px; gap: 10px; }
   .report a.pic img { width: 96px; }
+  /* A kept note's source, which is a link on screen, with its address on paper. */
+  .report .context a::after { content: " (" attr(href) ")"; word-break: break-all; }
   .report li.corner h3 { font-size: 10pt; margin: 0 0 2px; }
   .report .findings h3 { font-size: 9pt; margin: 6px 0 1px; break-after: avoid; }
   .report li.corner p { margin: 0 0 2px; }

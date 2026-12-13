@@ -894,7 +894,9 @@ def test_the_briefing_keeps_the_reports_essentials(
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")
-    assert html.escape(held["entries"][1]["name"]) not in page.split("Next steps")[0]
+    # Not in the list of places (the model's riskiest corners, after it, may name it).
+    listed = page.split('<ol class="corners">')[1].split("</ol>")[0]
+    assert html.escape(held["entries"][1]["name"]) not in listed
     rest = len(held["entries"]) - 1
     assert f"{rest} more place{'' if rest == 1 else 's'} in the full report." in page
     # The full report offers the briefing at its top, and only when given its address.
@@ -949,6 +951,107 @@ def test_a_long_briefing_still_prints_on_two_pages(tmp_path: Path) -> None:
     for n in range(1, city_report.BRIEF_PLACES + 1):
         assert f"({n})" in text
     assert "Crash records: TIMS" in text
+
+
+def test_the_briefing_fills_two_pages_where_it_can(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Geoff, 2026-12-13: a city with few places left the briefing half empty. Where
+    # there is room it also has the lists the next steps name, each place's details and
+    # picture, and the crash patterns; the build cuts them, last first, to fit two pages.
+    from bike_safety_ca import plan_items
+    from bike_safety_ca.site import build, city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    first = next(x for x in held["entries"] if x["kind"] == "corner")
+    first["street_notes"] = [{"text": "A made-up note.", "source": "https://example.org/n"}]
+    pictures = {first["id"]: "corner-1.webp"}
+    # BF-02: a riskiest corner on the city line says so, as in the full report.
+    held["modelled_risk"][-1]["city_line"] = "On the city line with Elsewhere."
+    page = city_report.briefing(held, "December 2026", pictures=pictures)
+    risk = page[page.index('<ol class="risk">') :]
+    assert "On the city line with Elsewhere.</li>" in risk[: risk.index("</ol>")]
+    assert city_report.filled(page) == ["watch", "risk", "details", "pictures", "patterns"]
+    assert "<h2>Places to watch</h2>" in page and 'src="corner-1.webp"' in page
+    assert "A made-up note." in page and "the model estimates" in page
+    # The lists come before the next steps that name them.
+    assert page.index("<h2>Places to watch</h2>") < page.index("<h2>Next steps</h2>")
+    # On screen, the full report a click away.
+    assert '<a href="index.html">read the full report</a>' in page
+    # Held back (a city whose details are being checked): no details, the rest kept.
+    held_back = city_report.briefing(held, "December 2026", pictures=pictures, details=False)
+    assert "A made-up note." not in held_back and "details" not in city_report.filled(held_back)
+    # Cutting one part removes every copy of it; cutting all leaves the plain briefing.
+    assert "<!--fill:pictures-->" not in city_report.unfill(page, "pictures")
+    assert "<h2>Places to watch</h2>" in city_report.unfill(page, "pictures")
+    plain = city_report.unfill(page)
+    assert city_report.filled(plain) == [] and "<!--" not in plain
+    assert "<h2>Next steps</h2>" in plain
+    # The build keeps each part in turn that still fits with those kept before: a long
+    # part that does not fit leaves room for a later, shorter one.
+    target = tmp_path / city_report.BRIEFING
+    target.write_text(page)
+    printed = tmp_path / city_report.BRIEFING_PDF
+
+    def print_url(_url: str, out: Path) -> Path:  # the "print" is the page as it stands
+        out.write_text(target.read_text())
+        return out
+
+    monkeypatch.setattr(build.pdf, "print_url", print_url)
+    size = {"watch": 3, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
+    room = {"left": 7}
+
+    def counted(_path: Path) -> list[str]:
+        used = sum(size[p] for p in city_report.filled(target.read_text()))
+        return ["page"] * (3 if used > room["left"] else 2)
+
+    monkeypatch.setattr(plan_items, "pdf_pages", counted)
+    assert build.print_briefing(target) == printed
+    assert city_report.filled(target.read_text()) == ["watch", "details", "pictures"]
+    # BF-01: the print kept is the one measured to fit, matching the page (no reprint).
+    assert printed.read_text() == target.read_text()
+    # All of them, when they fit.
+    target.write_text(page)
+    room["left"] = 99
+    build.print_briefing(target)
+    assert city_report.filled(target.read_text()) == city_report.filled(page)
+    # Past two pages with none of them: the build stops.
+    target.write_text(page)
+    room["left"] = -1
+    with pytest.raises(SystemExit, match="prints on 3 pages"):
+        build.print_briefing(target)
+    assert city_report.filled(target.read_text()) == []
+
+
+def test_each_report_links_its_sources_with_their_addresses(tmp_path: Path) -> None:
+    # Geoff, 2026-12-13: the short and long reports (and the residents') say where to
+    # find each source, the address written out so a printed copy can be followed.
+    from importlib import resources
+
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import build, city_report
+
+    held = F.facts(_city(tmp_path))
+    credits = [build.CRASH_CREDIT, build.OSM_CREDIT, "A source with no link."]
+    links = build.SOURCE_LINKS
+    pages = [
+        city_report.body(held, "December 2026", credits=credits, links=links),
+        city_report.briefing(held, "December 2026", credits, links=links),
+        A.body(held, "December 2026", WHO, credits=credits, links=links),
+    ]
+    for page in pages:
+        said = page[page.index("<h2>Sources</h2>") :]
+        assert '<a href="https://tims.berkeley.edu/">tims.berkeley.edu</a>' in said
+        assert '<a href="https://data.ca.gov/dataset/ccrs">data.ca.gov/dataset/ccrs</a>' in said
+        assert ">openstreetmap.org/copyright</a>)" in said
+        assert "· A source with no link.</p>" in said
+    # Without links, the credits alone, as before.
+    assert city_report.sources_line(["A & B."]) == "A &amp; B."
+    # A kept note's source shows its address on paper.
+    style = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))).read_text()
+    assert '.report .context a::after { content: " (" attr(href) ")";' in style
 
 
 def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
@@ -1238,6 +1341,13 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     # City-wide, grouped under the study's name: each line starts with what it found.
     assert '<h3>Town schools</h3><ul class="findings"><li>A hard crossing at <a' in page
     assert "(at place 1 (Main Street / Oak Street))" in page
+    # The briefing lists the same findings, naming places the same way, without the
+    # scoring rules (left to the full report).
+    brief = city_report.briefing(found, "December 2026")
+    assert "findings" in city_report.filled(brief)
+    assert '<h3>Town schools</h3><ul class="findings"><li>A hard crossing at <a' in brief
+    assert "(at place 1 (Main Street / Oak Street))" in brief and "(at place to watch 1)" in brief
+    assert "danger points" not in brief
 
 
 def test_a_crossing_already_mapped_is_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
