@@ -1183,7 +1183,17 @@ def test_a_places_trips_and_school_trips_are_said_once(tmp_path: Path) -> None:
         " through each school day, 70 walking and 162 cycling, on routes to Elm Elementary"
         " (modeled, not counted)."
     ) in page
-    assert "236" not in page[page.index(f">{html.escape(one['name'])}<") :]
+    card = page[page.index(f">{html.escape(one['name'])}<") : page.index("Places to watch")]
+    assert "236" not in card
+    # A place to watch shows the trips in all alone, the figure its list is ordered by
+    # (Geoff, 2026-12-13).
+    item = page[page.index('<ol class="watch">') :]
+    item = item[: item.index("</li>")]
+    assert (
+        "<strong>High estimated school travel.</strong> An estimated 236 walking and cycling"
+        " trips in all pass through each day on modeled routes to schools (modeled, not counted)"
+    ) in item
+    assert "232" not in item and "162" not in item
     # Below the badge, a single mode's count is the facts' own; two modes are never added
     # up here, so each is said on its own as before.
     for place in (one, watch):

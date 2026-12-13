@@ -456,7 +456,11 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
 
 
 def _trips_once(
-    facts: Facts, place: Mapping[str, Any], routes: Mapping[str, Any], schools: bool = True
+    facts: Facts,
+    place: Mapping[str, Any],
+    routes: Mapping[str, Any],
+    schools: bool = True,
+    by_total: bool = False,
 ) -> str | None:
     """A place's modeled trips said once, school trips as a part of all of them, where
     both are counted at the same corner and the school count is one the facts hold:
@@ -488,6 +492,14 @@ def _trips_once(
     # (``facts._school_facts``), so they are said apart, by ``_routes`` (TO-02).
     named = routes.get("schools") if schools and place.get("kind") != "corridor" else None
     on = f", on routes to {e(_and([_school(x) for x in named]))}" if named else ""
+    if kinds == ["school"] and by_total:
+        # A list ordered by the trips in all (the places to watch) shows that figure, the
+        # one it is ordered by, alone: the school count is the same trips by another count
+        # (Geoff, 2026-12-13).
+        return (
+            f"{badge}An estimated {facts.text(place['trips'])} walking and cycling trips in all"
+            " pass through each day on modeled routes to schools (modeled, not counted)."
+        )
     if kinds == ["school"]:
         # Where schools are all that was studied, the trips in all are the school trips
         # by another count ("92 in all, 90 to school"): the school figure alone.
@@ -1166,8 +1178,9 @@ def _watch(facts: Facts) -> str:
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), 'a corner like this', kid)}"
         )
         kids = w.get("routes", {})
-        # The schools are left out here, to keep each place to watch short.
-        once = _trips_once(facts, w, kids, schools=False)
+        # The schools are left out here, to keep each place to watch short; the trips in
+        # all, which the list is ordered by, are always shown.
+        once = _trips_once(facts, w, kids, schools=False, by_total=True)
         if once:
             line += f". {once.removesuffix('.')}"
         elif w.get("trips"):
