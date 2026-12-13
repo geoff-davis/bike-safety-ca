@@ -591,6 +591,21 @@ def reports_stopped(city: City) -> bool:
     return drops is not None and reporting.stopped(drops, _records_end(city))
 
 
+def chart_to(city: City, to: str) -> str:
+    """The month the yearly chart's records run to, in words: the page's ``records_to``
+    (``to``), or the later month to which the reporting check read the records where it
+    found a department that filed nothing (#340). The page's month is the last crash
+    recorded in the area, which comes early when a department stops filing: the chart
+    then does not call that year part of one."""
+    drops = _drops(city)
+    if drops is None or not reporting.stopped(drops, _records_end(city)):
+        return to
+    months = drops.to_month.astype("string").fillna("")
+    stop = months.str.fullmatch(r"\d{4}-\d{2}") & pd.to_numeric(drops.after, errors="coerce").eq(0)
+    year, month = (int(v) for v in str(months[stop].max()).split("-"))
+    return f"{date(year, month, 1):%B %Y}"
+
+
 def by_year(city: City) -> list[tuple[int, int]]:
     """The city's police-recorded injury crashes of every kind in each year, from its
     ``summary`` table: what a change in police reporting shows in. None without it."""
@@ -1388,7 +1403,7 @@ def city_page(
     # A fall in reported crashes is not said to be a fall in crashes.
     # With no yearly table there is no chart: then the line says what the change means
     # without pointing to one, and the agency's detail follows as before (RC-01).
-    chart = years_chart(city, look.to) if notes else ""
+    chart = years_chart(city, chart_to(city, look.to)) if notes else ""
     reporting_note = (
         '<div class="reporting">'
         f'<p class="why">{WARN_ICON}<span>'
