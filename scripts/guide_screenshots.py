@@ -105,7 +105,11 @@ ROUTE_PAGE = Path("berkeley") / "routes-berkeley-schools" / "berkeley-high.html"
 # The route page: a box round the layer the guide names, and, for the second picture,
 # that layer ticked so that the map and the panel show its places.
 ROUTE_LAYER = 'const c_=document.getElementById("showexposure");'
+# The layers' panel opens from its Layers button (closed at first since walkbike-routes'
+# bsc#223), so the first picture opens it before boxing the layer.
 ROUTE_BOX = ROUTE_LAYER + (
+    'if(!document.querySelector(".lbox").classList.contains("open"))'
+    'document.getElementById("laybtn").click();'
     'c_.closest("label").style.cssText+=";outline:3px solid #c0392b;outline-offset:2px";'
 )
 # With the layer on, the map is shown clear of the layers box and the key, and the
