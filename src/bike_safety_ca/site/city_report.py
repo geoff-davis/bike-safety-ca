@@ -26,7 +26,12 @@ from bike_safety_ca.plan_items import route_id
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
 PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
 WINDOW = "480,360"  # the browser window the picture is taken in
-KINDS = {"school": "schools", "downtown": "downtown", "station": "stations"}
+KINDS = {
+    "school": "schools",
+    "downtown": "downtown",
+    "station": "stations",
+    "other": "other destinations",
+}
 PATTERNS = facts_module.SHOWN_PATTERNS  # listed, most widely shared first; the rest counted
 # Links are full addresses on the published site, so they work in a saved PDF. The crash
 # map opens on its stand-out corners, the layer every listed place comes from.
@@ -192,6 +197,10 @@ def _years(facts: Facts) -> str:
     last = facts.text("city.last_year")
     through = str(facts.held.get("records_through") or "")
     end = f"{through.split()[0][:3]} {last}" if through.endswith(last) and " " in through else last
+    # A last month the records hold only part of says so wherever the years are given,
+    # so a line copied on its own does not read as a whole month (CR-14).
+    if end != last and facts.held.get("records_partial"):
+        end = f"part of {end}"
     return f"{facts.text('city.first_year')}–{e(end)}"
 
 
@@ -245,12 +254,20 @@ def _after_all(record: Mapping[str, Any]) -> str:
         return ""
     who = "It" if len(crashes) == 1 else "Both" if len(crashes) == 2 else "All of them"
     what = "both changes" if len(changes) == 2 else "every change"
-    line = f"{who} came after {what}"
-    if last["cutoff"] == "planned":
-        line += (
-            f", and after {_month(end)}, by when the last was likely finished"
-            if last.get("likely_done_by")
-            else f" as planned ({_month(end)}); when it was finished is not confirmed"
+    if last["cutoff"] != "planned":
+        return f"<p>{who} came after {what}.</p>"
+    # A planned last change is not known to be done, so the crashes are placed against
+    # its dates only, never said to come after it (CR-04).
+    were = "was" if len(crashes) == 1 else "were"
+    if last.get("likely_done_by"):
+        line = (
+            f"{who} {were} recorded after {_month(end)}, by when the last change was likely"
+            " finished; its finish is not confirmed"
+        )
+    else:
+        line = (
+            f"{who} {were} recorded in or after {_month(end)}, the last change's planned"
+            " date; when it was finished is not confirmed"
         )
     return f"<p>{line}.</p>"
 
@@ -391,9 +408,11 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     # The words themselves link to the map, with no extra phrase (Geoff, 2026-12-11).
     badge = "High estimated school travel."
     said = f'<a href="{url}">{badge}</a>' if url else badge
+    # A corridor's count is one corner's, named (RRF-03).
+    at = f" at {e(routes['school_corner'])}" if routes.get("school_corner") else ""
     return (
         f"<strong>{said}</strong> An estimated {facts.text(routes['school_trips'])}"
-        " walking and cycling trips to school a school day (modelled, not counted)."
+        f" walking and cycling trips to school a school day{at} (modelled, not counted)."
     )
 
 
@@ -403,10 +422,15 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
     if routes.get("heavy_children"):
         out.append(_by_children(facts, routes))
     if entry.get("trips"):
+        # The destinations studied there, as for a place to watch (CR-02); older facts
+        # without them keep the general words.
+        kinds = entry.get("destination_kinds")
+        to = _and([KINDS.get(k, k) for k in kinds]) if kinds else "schools and other destinations"
+        # A corridor's count is its busiest corner's, named (RRF-03).
+        where = f" {e(entry['trips_corner'])}" if entry.get("trips_corner") else ""
         out.append(
             f"An estimated {facts.text(entry['trips'])} walking and cycling trips in all pass"
-            " through each day on modelled routes to schools and other destinations"
-            " (modelled, not counted)."
+            f" through{where} each day on modelled routes to {e(to)} (modelled, not counted)."
         )
     if routes.get("schools"):
         line = f"On routes to {e(_and([_school(x) for x in routes['schools']]))}."
@@ -416,9 +440,10 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             if routes.get(k)
         ]
         if trips:
+            where = f" {e(routes['school_corner'])}" if routes.get("school_corner") else ""
             line += (
-                f" An estimated {' and '.join(trips)} trips to school pass through each school"
-                " day (modelled, not counted)."
+                f" An estimated {' and '.join(trips)} trips to school pass through{where} each"
+                " school day (modelled, not counted)."
             )
         out.append(line)
     seen: set[tuple[object, ...]] = set()
@@ -935,12 +960,21 @@ def plan_summary(facts: Facts) -> str:
     if not lines:
         return ""
     found = facts.held.get("route_findings") or {}
+    risky = facts.held.get("modelled_risk") or []
+    # The note only when one of the model's corners is in the main list, so left out
+    # here: then there is a main list to point back to (RRF-04).
+    left_out = (
+        " (not counting the places listed here)" if any(x.get("listed") for x in risky) else ""
+    )
     sections = [
         ("places listed here", [[x["id"]] for x in facts.held["entries"]]),
         ("places to watch", [[x["id"]] for x in facts.held.get("watch", [])]),
         (
-            "corners where the model expects the most bike crashes",
-            [[x["id"]] for x in facts.held.get("modelled_risk") or [] if not x.get("listed")],
+            # The places listed here are counted there, so this leaves them out and says
+            # so (CR-08): "4 of 4" beside a list of five read as a mistake. It names the
+            # main list only, since a place to watch is still counted here (RRF-04).
+            f"corners where the model expects the most bike crashes{left_out}",
+            [[x["id"]] for x in risky if not x.get("listed")],
         ),
         (
             "route-study findings",
@@ -1039,7 +1073,12 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         # The name in bold, as in the places to watch, so the list is easy to scan.
         link = f'<a href="{crash_link(facts, r["lat"], r["lon"], RISK_MAP, place=r)}">{e(r["name"])}</a>'
         line = f"<strong>{link}</strong>: "
-        line += _lead(facts, r["bike_crashes"], r.get("typical_crashes"), "a corner like this")
+        # The model's estimate for this corner takes in its own record, unlike the
+        # typical count given for the corners above, which leaves it out: never both
+        # called "typical" (CR-01).
+        line += f"{_crashes(facts, r['bike_crashes'])} in {_years(facts)}"
+        if r.get("typical_crashes") is not None:
+            line += f"; the model estimates {facts.text(r['typical_crashes'])} for it"
         if r["listed"] and names.get(str(r.get("entry"))):
             line += f" (listed above as place {e(names[str(r['entry'])])})"
         elif r["listed"]:
@@ -1065,6 +1104,10 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         " intersection would have, from its car crashes and the bike crashes along its"
         " streets, moved part of the way towards its own record. These are mostly busy"
         " corners: car crashes and nearby bike crashes stand in for traffic."
+        " The figure beside each is that estimate for the corner itself, over the same years,"
+        " its own record included. It is not the typical count given for the corners above,"
+        " which is for a corner like each and leaves its own record out, so a corner in both"
+        " lists has two different figures."
         " The corners above are a different list: they had more bike crashes than the model"
         " expects for corners like them, which can point to how the corner is laid out."
         f" {overlap}</p>"
