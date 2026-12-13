@@ -2029,14 +2029,18 @@ def home_page(site: Site) -> str:
         '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
         f'<script src="{SEARCH_SCRIPT}" defer></script>'
     )
-    hero.append(
-        '<div class="figures">'
+    # What the site is and its search on the left; at a desktop width the figures sit
+    # beside them rather than under them, where the page would leave a wide gap (#315).
+    hero = [
+        '<div class="opening"><div class="intro">' + "".join(hero) + "</div>"
+        '<div class="at-a-glance"><div class="figures">'
         + _figure(f"{len(shown):,}", "cities" if len(shown) != 1 else "city")
         + _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
         + _figure(f"{total:,}", f"bike crashes recorded{f' since {first}' if first else ''}")
         + "</div>"
         + _coverage(shown)
-    )
+        + "</div></div>"
+    ]
     hero.append(_home_tasks(site, shown, counties))
     groups = [
         _county_group(
