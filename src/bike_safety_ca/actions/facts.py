@@ -188,6 +188,16 @@ def map_crashes(page: Path) -> list[dict[str, Any]]:
     return _held(page.read_text(), "DATA", page)
 
 
+def map_child_age(page: Path | None) -> int | None:
+    """The oldest age the crash map counts as a child cyclist, as its age filter names it
+    ("18 or under", from the config it was drawn with): the age behind its child flags,
+    whatever the city's config says now (RW-02). None when the page does not say."""
+    if page is None:
+        return None
+    found = re.search(r'<option value="child">(\d+) or under</option>', page.read_text())
+    return int(found.group(1)) if found else None
+
+
 def map_sites(page: Path) -> dict[int, tuple[float, float]]:
     """Where each intersection the crash map's crashes are placed at is (``SITES``), by
     its number. The numbers are given afresh by each build, so a crash is matched to a
@@ -1720,6 +1730,9 @@ def facts(
         "records_through": build.records_to(city),
         # The last month only partly in the records: the report says "into" it.
         "records_partial": build.records_partial(city),
+        # The oldest age counted as a child cyclist, said where the counts start (CR-11):
+        # the age the crash map that holds the counts was drawn with (RW-02).
+        "child_max_age": map_child_age(build.found(city, "crash-map.html")),
         "years": ranking._period(years),
         "rule": (
             f"Stand-out corners in {city.name} only, never compared with other cities, in"
