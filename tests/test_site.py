@@ -2775,26 +2775,39 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
+    why = (
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span><b>Why this chart is'
+        " here:</b> police reporting in Exampleton appears to have changed. Fewer crashes in"
+        " these counts can mean fewer reports, not safer streets.</span></p>"
+        '<figure class="years"><figcaption>Police-reported injury crashes involving all road'
+        " users in Exampleton, by year</figcaption><svg"
+    )
     warning = (
-        f'<div class="reporting"><p>{site.WARN_ICON}Police reporting appears to have changed around'
+        '<p class="detail">Police reporting appears to have changed around'
         " 2021. Fewer crash reports in Exampleton have come from one police agency since then:"
         " about 9 a year, against about 120 a year before."
     )
-    assert warning in city
+    # Why the chart is shown, then what it counts, before the first count; the agency's
+    # detail under the bars (#309).
+    assert why in city and warning in city
+    assert city.index(why) < city.index("</figure>") < city.index(warning)
     # A quiet note under the crash map's way in (issue #148), not a warning over it.
-    assert (
-        city.index("Open the crash map</a>") < city.index(warning) < city.index('<h2 id="model">')
-    )
+    assert city.index("Open the crash map</a>") < city.index(why)
+    assert city.index(warning) < city.index('<h2 id="model">')
     assert 'class="warn"' not in city
-    # Beside it, the city's injury crashes of every kind by year, the second year's
-    # records running to the summary's last month when that is known.
-    assert '<figure class="years"><svg' in city
-    assert (
-        "Injury crashes of every kind, not only bike crashes, recorded by police in Exampleton, by year"
-        in city
-    )
     assert "2020: 15, 2021: 18." in city
     assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
+    # With no yearly table, no chart: the line does not point to one, and the agency's
+    # detail is still there (RC-01).
+    (folder / "exampleton_crashes_by_year.csv").unlink()
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "Why this chart" not in city and '<figure class="years">' not in city
+    assert (
+        f'<p class="why">{site.WARN_ICON}<span>Police reporting in Exampleton appears to have'
+        " changed. Fewer recorded crashes can mean fewer reports, not safer streets.</span></p>"
+        '<p class="detail">Police reporting appears to have changed around 2021.'
+    ) in city
 
 
 def test_a_city_page_whose_police_stopped_filing_says_so_where_its_records_end(
@@ -2916,23 +2929,29 @@ def test_the_yearly_chart_shows_years_with_no_crash_and_marks_only_a_part_year(
         summary, index=False
     )
     chart = site.years_chart(city, "October 2025")
-    assert "2020: 3, 2021: 4, 2022: 0, 2023: 5, 2024: 0, 2025: 0." in chart
-    assert "by year (2025 to October)." in chart
+    assert "2020: 3, 2021: 4, 2022: 0, 2023: 5, 2024: 0, 2025 (January to October): 0." in chart
+    # The part year is marked on its bar and its line, and said under the bars (#309).
+    assert ">2025*</text>" in chart and '<span class="y">2025*</span>' in chart
+    assert (
+        '<p class="part">*2025 is part of a year: the records run through October 2025.</p>'
+        in chart
+    )
     # For a phone the same counts as a bar per line, the longest the full width (RP-004).
-    assert '<ol class="years-list" aria-label="Injury crashes of every kind' in chart
+    assert '<ol class="years-list" aria-label="Police-reported injury crashes' in chart
     assert (
         '<li><span class="y">2023</span><span class="bar"><span style="width:100%"></span>'
         '</span><span class="n">5</span></li>'
     ) in chart
     assert '<li><span class="y">2022</span><span class="bar"><span style="width:0%">' in chart
-    assert "to December" not in site.years_chart(city, "December 2025")
-    assert "2025: 0." in site.years_chart(city, "December 2025")
-    assert "(2023 to" not in site.years_chart(city)  # no month known: no claim
+    whole = site.years_chart(city, "December 2025")
+    assert "January to" not in whole and "*" not in whole and 'class="part"' not in whole
+    assert "2025: 0." in whole
+    assert "*" not in site.years_chart(city)  # no month known: no claim
     # Records said to end before the summary's first year add no years before it, and
     # make no claim about the last year (RN-002, round 2).
     early = site.years_chart(city, "October 2018")
-    assert "not only bike crashes, recorded by police in Exampleton, by year. 2020: 3," in early
-    assert "2018" not in early and "2019" not in early and "(2023 to" not in early
+    assert "involving all road users in Exampleton, by year. 2020: 3," in early
+    assert "2018" not in early and "2019" not in early and "*" not in early
 
 
 def test_a_text_page_has_a_rail_of_its_sections_and_the_guide_s_tasks_are_cards() -> None:
