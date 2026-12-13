@@ -807,6 +807,41 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
 
 
+def test_a_report_page_leads_with_its_scope_and_findings() -> None:
+    # #312: who and when, what the rates are of, the first finding of each section, linked,
+    # and the PDF, under the title; limits and appendices are not findings.
+    body = (
+        '<h1>Bike injuries</h1><p class="place">Example County, 2023–2024</p>'
+        '<h2 id="by-age">By age</h2><ul><li>Teens were hurt <b>most</b>.</li><li>Not this.</li></ul>'
+        '<h2 id="e-bikes">E-bikes</h2><p>No list here.</p>'
+        '<h2 id="trends">Trends</h2>\n<ul>\n<li>Visits rose.</li></ul>'
+        '<h2 id="limits">Limits</h2><ul><li>Not a finding.</li></ul>'
+    )
+    lead = site._report_lead(body, "Example County, 2023–2024", "report.pdf")
+    assert lead.startswith('<section class="findings"><h2 class="findings-head">Key findings</h2>')
+    assert (
+        '<p class="scope">Bike injuries of people who live in Example County, treated in an'
+        " emergency department or admitted to hospital, 2023–2024. Rates are per 100,000"
+        " residents a year; the share admitted is of the injuries treated.</p>"
+    ) in lead
+    assert re.findall(r"<li>(.*?)</li>", lead) == [
+        'Teens were hurt <b>most</b>. <a href="#by-age">By age</a>',
+        'Visits rose. <a href="#trends">Trends</a>',
+    ]
+    assert '<a class="pdf-link" href="report.pdf">Download this report (PDF)</a>' in lead
+    # The findings stop at the first limits or appendix, whatever follows its heading.
+    for after in ("<p>Prose.</p>", "<table><tr><td>1</td></tr></table>"):
+        for stop in ("Limits", "Appendix: tables"):
+            later = (
+                body.split('<h2 id="limits">')[0]
+                + f'<h2 id="stop">{stop}</h2>{after}'
+                + '<h2 id="sources">Sources</h2><ul><li>A citation.</li></ul>'
+            )
+            assert "citation" not in site._report_lead(later, "Example County, 2023–2024", "r.pdf")
+    # A place line with no years says nothing of scope.
+    assert "scope" not in site._report_lead(body, "Example County", "report.pdf")
+
+
 def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> None:
     """The report's own style is the PDF's, so a printout of the page matches the PDF
     only if every rule the site adds is for the screen, or hides what the site added."""
@@ -820,7 +855,8 @@ def test_what_a_report_page_gains_for_the_screen_is_kept_off_a_printout() -> Non
     assert rest == (
         "<style>.panels{display:none}"
         "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
-        ".rail,.site-foot{display:none}"
+        # The key findings under the title (#312) are the site's, not the report's.
+        ".rail,.site-foot,.findings{display:none}"
         ".wide+p{break-before:avoid}}</style>"
     )
     wide, railed, phone, small, narrow = screen
@@ -1054,7 +1090,7 @@ def test_method_pages_are_built_linked_and_kept_from_running_html(tmp_path: Path
     # HP1208-01: with the city links the rail can be taller than the window, so it
     # scrolls in itself rather than leaving links below the window.
     assert "position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow-y:auto}}" in county
-    assert ".rail,.site-foot{display:none}" in county
+    assert ".rail,.site-foot,.findings{display:none}" in county
     assert 'href="../methods/hospital.html"' in (out / "state" / "index.html").read_text()
     assert 'href="methods/index.html">How it is all made' in (out / "index.html").read_text()
 
