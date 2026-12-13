@@ -2779,6 +2779,10 @@ SCREEN = (
     ".menu{display:none}main.report{padding-top:.25rem}main.report>.text{min-width:0}.rail.in-text{display:none}"
     "main.report h1{font-size:40px;margin:1rem 0 0}"
     "p.place{font-size:20px;color:#55636e;margin:.4rem 0 0}"
+    ".findings{margin:1.25rem 0 0;border-top:3px solid #17643a;padding-top:.25rem}"
+    ".findings h2.findings-head{margin:.4rem 0 .3rem;font-size:20px}"
+    ".findings .scope{margin:.2rem 0 .5rem}.findings ul{margin:.2rem 0;padding-left:1.2rem}"
+    ".findings li{margin:.35rem 0}"
     ".share{margin:1.5rem 0 0;background:#eef3ee;border:1px solid #d0d7d4;border-radius:6px;"
     "padding:14px 16px;max-width:46em}"
     "dl.about{margin:1.5rem 0;display:grid;grid-template-columns:90px minmax(0,1fr);"
@@ -2830,7 +2834,7 @@ SCREEN = (
     ".panels{display:block}.panels svg{margin-bottom:1rem}"
     ".wide td{white-space:nowrap}}"
     "@media print{.site-nav,.site-crumbs,.site-nav-how{display:none}"
-    ".rail,.site-foot{display:none}"
+    ".rail,.site-foot,.findings{display:none}"
     ".wide+p{break-before:avoid}}</style>"
 )
 
@@ -2845,6 +2849,7 @@ def _font_face(up: str) -> str:
 
 # Said over a chart's panels where they are one under the other, if the note under
 # the chart, written for the printed page, calls them the left one and the right one.
+# A report printed since #312 names each panel by its title instead.
 STACKED = "On a screen this narrow the chart's panels are one under the other, the left one first."
 # A report page as ``pdf.page`` writes it: its style, then the report. One stored
 # before ``pdf.page`` wrote a head has neither ``<head>`` nor ``<body>`` tags.
@@ -2923,6 +2928,38 @@ def _sections(body: str, topic: str = "") -> tuple[str, list[tuple[str, str]]]:
     return H2.sub(mark, body), found
 
 
+# A section of a hospital report and the first of its findings, the list after its heading.
+FINDING = re.compile(r'<h2 id="([^"]+)">((?:(?!</?h2).)*)</h2>\s*<ul>\s*<li>(.*?)</li>', re.S)
+# Where a report's findings end: its limits and appendices.
+NOT_FINDINGS = ("Limits", "Appendix")
+
+
+def _report_lead(body: str, place: str, printed: str) -> str:
+    """What a hospital report's page says under its title (#312), before its notes on
+    sharing and its source: who and when it counts, what its rates and shares are of, the
+    first finding of each section, linked to it, and the PDF."""
+    where, _, years = place.rpartition(", ")
+    scope = (
+        f'<p class="scope">Bike injuries of people who live in {where}, treated in an'
+        f" emergency department or admitted to hospital, {years}. Rates are per 100,000"
+        " residents a year; the share admitted is of the injuries treated.</p>"
+        if where and years
+        else ""
+    )
+    # Only the sections before the first limits or appendix, whatever follows them.
+    end = re.search(r'<h2 id="[^"]+">(?:' + "|".join(NOT_FINDINGS) + ")", body)
+    before = body[: end.start()] if end else body
+    points = [
+        f'<li>{first} <a href="#{id_}">{heading}</a></li>'
+        for id_, heading, first in FINDING.findall(before)
+    ]
+    found = f'<ul class="lead-points">{"".join(points)}</ul>' if points else ""
+    return (
+        f'<section class="findings"><h2 class="findings-head">Key findings</h2>{scope}{found}'
+        f'<p><a class="pdf-link" href="{e(printed)}">Download this report (PDF)</a></p></section>'
+    )
+
+
 def report_page(
     site: Site, stem: Path, depth: int, printed: str, trail: Trail = (), cities: str = ""
 ) -> str:
@@ -2955,7 +2992,7 @@ def report_page(
     body = _for_screen(body)
     # On the screen the heading is the topic, with the place and years under it; the
     # caution before sharing is a box; the purpose and source are a list of terms.
-    topic = ""
+    topic = under = ""
     if heading:
         whole = heading.group(1).strip()
         topic, colon, place = whole.partition(": ")
@@ -2963,6 +3000,7 @@ def report_page(
             body = body.replace(
                 heading.group(0), f'<h1>{topic}</h1><p class="place">{place}</p>', 1
             )
+            under = place
         else:
             topic = ""
     body = SHARE.sub(
@@ -2974,6 +3012,9 @@ def report_page(
         count=1,
     )
     body, sections = _sections(body, topic)
+    if under:  # the findings and the PDF under the title (#312)
+        line = f'<p class="place">{under}</p>'
+        body = body.replace(line, line + _report_lead(body, under, printed), 1)
     how = (  # the site's method page, not part of the printed report
         f'<a class="how" href="{up}methods/hospital.html">How these figures are made</a>'
         if "hospital" in methods(site)

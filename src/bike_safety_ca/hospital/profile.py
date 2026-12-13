@@ -1076,9 +1076,10 @@ def _markdown(
         "",
         "<!-- chart: totals -->",
         "",
-        "Unintentional bicycle injuries only. Left: emergency department visits plus hospital "
+        "Unintentional bicycle injuries only. Injuries treated per 100,000 a year: emergency "
+        "department visits plus hospital "
         "admissions per 100,000 residents a year, each visit counted once (a visit that ends "
-        "in admission counts once, as an admission). Right: the share of those that were "
+        "in admission counts once, as an admission). Share admitted: the share of those that were "
         f"admissions. {CHART_NOTE} {CREDIT}",
         "",
         "## Bike injuries treated in hospital, by age and sex",
@@ -1105,11 +1106,13 @@ def _markdown(
         "",
         "<!-- chart: ebike -->",
         "",
-        "Left: of all bicycle injuries treated (emergency department visits plus admissions), "
+        "E-bike share of injuries treated: of all bicycle injuries treated (emergency department "
+        "visits plus admissions), "
         "the share whose cause names an electric bicycle. It is a floor: no code says a "
         "bicycle's kind is unknown, so a record that does not name an electric bicycle counts "
-        "as an ordinary one, and the range shown comes from hidden counts only. Right: the "
-        "share coded as a collision with a motor vehicle, for each kind of bicycle. By sex, "
+        "as an ordinary one, and the range shown comes from hidden counts only. Motor vehicle "
+        "involved: the share coded as a collision with a motor vehicle, for each kind of "
+        "bicycle. By sex, "
         f"e-bikes were {women} of injuries treated among women and {men} among men. "
         f"{CHART_NOTE} {CREDIT}",
         "",
