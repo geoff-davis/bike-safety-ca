@@ -2870,6 +2870,12 @@ def test_a_city_page_whose_police_stopped_filing_says_so_where_its_records_end(
         "One police agency appears to have stopped filing crash reports in Exampleton by early"
         " 2021." in city
     )
+    # The yearly chart runs to the month the check read the records to, not the area's
+    # last crash, so 2021 is not called part of a year through March (#340).
+    assert "is part of a year" not in city and "January to March" not in city
+    exampleton, plainville = site.load(config, tmp_path).cities[:2]
+    assert site.chart_to(exampleton, "March 2021") == "December 2021"
+    assert site.chart_to(plainville, "December 2021") == "December 2021"
     plain = (out / "plainville" / "index.html").read_text()
     assert "records to December 2021 · built" in plain and "stopped reporting" not in plain
     assert (
