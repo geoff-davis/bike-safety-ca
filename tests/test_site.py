@@ -1372,6 +1372,10 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     # The second corner is not on the map under its number and streets: named, not linked.
     assert "<li>Elm Street / Main Street</li>" in region
     assert "puts no corners of different cities in one order" in region
+    # The two rankings defined as on the city page, the guide and the map (#308).
+    assert '</span></p><p class="def"><b>Risky intersections:</b> the corners where' in region
+    assert '<p class="def"><b>Stand-out corners:</b> more bike crashes on record' in region
+    assert "hand-built blend" not in region  # every list here is the fitted model's
     assert "TIMS" in region
     # The home page leads there from under the table of cities.
     home = (out / "index.html").read_text()
@@ -1500,6 +1504,26 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     assert "corner=" not in (out / "exampleton" / "index.html").read_text()
 
 
+def test_the_rankings_are_defined_alike_on_the_pages_the_guide_and_the_map() -> None:
+    # #308: one definition of each ranking wherever they are named.
+    page = Path(str(resources.files("bike_safety_ca.report").joinpath("movement_map.html")))
+    text = page.read_text()
+    assert f'const RISKDEF="{ranking.RISKY_DEF}";' in text
+    assert f'const STANDDEF="{ranking.STANDOUT_DEF}";' in text
+    guide = (Path(__file__).parent.parent / "site" / "how-to.md").read_text()
+    for definition in (ranking.RISKY_DEF, ranking.STANDOUT_DEF):
+        name, _, rest = definition.partition(": ")
+        assert f"- **{name}**: {rest}" in guide
+
+
+def test_the_time_bases_are_said_only_when_they_differ() -> None:
+    assert ranking.bases(None) == ""
+    assert ranking.bases((2016, 2025)) == ""  # ten years: the same span as the estimate
+    assert ranking.bases((2015, 2026)).endswith(
+        "over the count's 12 years an estimate comes to 1.2 times the figure shown."
+    )
+
+
 def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -1527,7 +1551,20 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     )
     assert '<th class="n">Expected per 10 years</th>' in city
     assert ">More crashes than similar corners</h3>" in city
-    assert "more bike crashes on record, 2019–2020, than is typical for a corner like them" in city
+    # The page's wording changed with #308: each list opens on the one-line definition the
+    # region page, the guide and the crash map share, and the stand-out list's years follow.
+    assert "Their bike crashes on record, 2019–2020, are set against what is typical" in city
+    for text in (ranking.RISKY_DEF, ranking.STANDOUT_DEF):
+        name, _, rest = text.partition(": ")
+        assert f'<p class="def"><b>{name}:</b> {html.escape(rest, quote=False)}</p>' in city
+    assert city.index("<b>Risky intersections:</b>") < city.index('<th class="n">Rank</th>')
+    assert city.index("<b>Stand-out corners:</b>") > city.index('<h3 id="unusual"')
+    # The counts cover two years and the estimates ten, said beside the table.
+    assert (
+        '</table></div><p class="sub">The crash counts cover 2019–2020, 2 years; the estimates'
+        " are per 10 years, so the two do not compare as they stand: over the count's 2 years"
+        " an estimate comes to 0.2 times the figure shown.</p>"
+    ) in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
@@ -1896,6 +1933,57 @@ def test_every_map_of_a_route_study_is_dressed(tmp_path: Path) -> None:
     assert site.MAP_DRESS not in (out / "exampleton" / "crash-map.html").read_text()
 
 
+def _host_links(text: str) -> dict[str, Any] | None:
+    """The block of links a route map's bar holds for walkbike-routes, read as JSON."""
+    found = re.search(r'<script type="application/json" id="host-links">(.*?)</script>', text)
+    return None if found is None else json.loads(found.group(1))
+
+
+def test_a_route_map_links_its_places_to_the_city_s_crash_map(tmp_path: Path) -> None:
+    # walkbike-routes docs/site-export.md, "Links to a crash map": the route map reads a
+    # block of links from the site's bar; a crossing or street opens the crash map there.
+    config = _outputs(tmp_path)
+    crashes = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    rows = [
+        {"lat": 37.01, "lon": -122.03, "la": True},
+        {"lat": 36.99, "lon": -122.01, "la": False},
+        {"lat": True, "lon": 5},  # not a place: left out of the corners
+    ]
+    rows += [{"lat": 37.0, "lon": -122.02, "la": True}] * 12  # the summary's 13 crashes
+    crashes.write_text(f"<html><body><script>const DATA={json.dumps(rows)};</script></body></html>")
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "map.html").write_text('<html><body><div id="site-bar"></div>routes</body></html>')
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    text = (out / "exampleton" / "routes-exampleton-schools" / "map.html").read_text()
+    links = _host_links(text)
+    assert links == {
+        "crash_map": {
+            "area": "../crash-map.html",
+            "place": "../crash-map.html#{lat},{lng},{zoom}",
+            "label": "Exampleton crash map",
+            "covers": [[36.99, -122.03], [37.01, -122.01]],
+        }
+    }
+    # Inside the bar, once; the crash map's own bar has none.
+    bar = text.index('<div id="site-bar">')
+    assert bar < text.index('id="host-links"') < text.index("</div>routes")
+    assert text.count('id="host-links"') == 1
+    assert 'id="host-links"' not in (out / "exampleton" / "crash-map.html").read_text()
+
+
+def test_host_links_cannot_close_their_script_and_need_no_table(tmp_path: Path) -> None:
+    page = tmp_path / "crash-map.html"
+    page.write_text("<html><body>a map from some other source</body></html>")
+    block = site.host_links(page, "../crash-map.html", "Name</script><b>")
+    assert block.count("</") == 1 and block.endswith("</script>")
+    links = _host_links(block)
+    assert links is not None
+    # Without a table of crashes to read, no corners: every place links to its own spot.
+    assert links["crash_map"]["label"] == "Name</script><b> crash map"
+    assert "covers" not in links["crash_map"]
+
+
 def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
     made = site.Site("Bike safety in Exampleton", "", (), {}, ())
     index = site.shell(made, "Methods", "", 1, [("Methods", None)], part="methods")
@@ -2217,9 +2305,11 @@ def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> N
         "destination-map.html",
     ]
     assert (folder / "destination-map.html").is_file()
-    # Written back so that no string can end the script block; the bar is untouched.
+    # Written back so that no string can end the script block; the bar is untouched. The
+    # third script end is the bar's block of links to the crash map.
     text = (folder / "map.html").read_text()
-    assert "Ends <\\/script> here" in text and text.count("</script>") == 2
+    assert "Ends <\\/script> here" in text and text.count("</script>") == 3
+    assert text.count('id="host-links"') == 1
     assert text.count('<div id="site-bar"><style>') == 1
 
 
@@ -2570,6 +2660,15 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     city = (out / "exampleton" / "index.html").read_text()
     assert "The crash model could not be fitted here (too few bike crashes, or the fit" in city
     assert "expected per 10 years at a corner like it" not in city
+    # Nor does the list's definition call it an estimate (#308), here or across the region.
+    assert "<b>Risky intersections:</b> here the crash model could not be fitted" in city
+    assert "the crash model estimates the most bike crashes" not in city
+    assert "The crash counts cover" not in city
+    region = (out / "region" / "index.html").read_text()
+    assert (
+        '<p class="sub">In Exampleton, the crash model could not be fitted, so the risky'
+        " intersections are put in order by a hand-built blend of their crash records"
+    ) in region
 
 
 def test_a_crash_map_s_street_names_are_read_once_each_in_order() -> None:
