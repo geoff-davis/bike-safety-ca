@@ -17,6 +17,8 @@ from html import escape as e
 from typing import Any
 from urllib.parse import quote
 
+import segno
+
 from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.actions import narrative as nv
 from bike_safety_ca.model.ranking import LINE_M
@@ -1609,6 +1611,23 @@ def _bare(url: str) -> str:
     return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
 
 
+WEB_VERSION = "Web version, with links to the crash map"
+
+
+def qr(url: str, caption: str) -> str:
+    """On paper only, at the top right of a report's band: a QR code for ``url`` with
+    ``caption`` and the address written out under it, for a phone to open the page the
+    reader would otherwise type. Hidden on screen, where the page is already open or a
+    link away."""
+    code = segno.make(url, error="m").svg_inline(border=2, omitsize=True, dark="#000", light="#fff")
+    # The address breaks only after a slash, never at a hyphen in a city's name.
+    written = "/<wbr>".join(f'<span class="nowrap">{e(p)}</span>' for p in _bare(url).split("/"))
+    return (
+        f'<figure class="qr" role="img" aria-label="QR code for {e(_bare(url))}">{code}'
+        f"<figcaption>{e(caption)}<br>{written}</figcaption></figure>"
+    )
+
+
 def write_to(contact: str) -> str:
     """A sentence asking readers to write to ``contact``, with a link, when it is an email
     address; else nothing."""
@@ -1690,7 +1709,8 @@ def body(
     watched = list(told.get("watch", {}).values())
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        f'<div class="report"><div class="band"><p class="kicker">Bike safety briefing</p>'
+        f'<div class="report"><div class="band">{qr(_site(facts, "report/"), WEB_VERSION)}'
+        '<p class="kicker">Bike safety briefing</p>'
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
@@ -1885,7 +1905,7 @@ def briefing(
     full, printed = _site(facts, "report/"), _site(facts, CRASH_MAP)
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        '<div class="report briefing"><div class="band">'
+        f'<div class="report briefing"><div class="band">{qr(full, "Full report, with the crash map")}'
         '<p class="kicker">Bike safety briefing · two pages</p>'
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'

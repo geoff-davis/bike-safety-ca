@@ -1054,6 +1054,46 @@ def test_each_report_links_its_sources_with_their_addresses(tmp_path: Path) -> N
     assert '.report .context a::after { content: " (" attr(href) ")";' in style
 
 
+def test_each_printed_report_has_a_qr_code_to_its_web_page(tmp_path: Path) -> None:
+    # Geoff, 2026-12-13: a QR code on paper, top right of the first page, with a caption
+    # and the address written out; the briefing's opens the full report, the full
+    # report's and the residents' version's their own pages.
+    import re
+    from importlib import resources
+
+    import segno
+
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    site = f"{city_report.SITE}/{held['city']['id']}/report/"
+    pages = [
+        (city_report.briefing(held, "December 2026", []), site, "Full report, with the crash map"),
+        (city_report.body(held, "December 2026"), site, city_report.WEB_VERSION),
+        (A.body(held, "December 2026", WHO), site + A.PAGE, city_report.WEB_VERSION),
+    ]
+    for page, url, caption in pages:
+        assert page.count('<figure class="qr"') == 1
+        # The figure leads the band, so it floats to the right of the title.
+        assert '<div class="band"><figure class="qr"' in page
+        figure = page[page.index('<figure class="qr"') : page.index("</figure>")]
+        # The code holds this page's address: the same modules segno draws for it.
+        drawn = re.search(r'stroke="#000" d="([^"]+)"', figure)
+        assert drawn is not None
+        assert f'd="{drawn.group(1)}"' in segno.make(url, error="m").svg_inline(border=2)
+        bare = url.removeprefix("https://").rstrip("/")
+        said = page[page.index("<figcaption>") : page.index("</figcaption>")]
+        assert said.startswith(f"<figcaption>{html.escape(caption)}<br>")
+        assert re.sub(r"<[^>]+>", "", said.split("<br>")[1]) == bare
+        # The address breaks only after a slash.
+        assert '<span class="nowrap">town</span>/<wbr>' in said
+    # On paper only: hidden at the top level, shown inside the print rules (indented).
+    style = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))).read_text()
+    assert "\n.report .band figure.qr { display: none; }" in style
+    assert "\n  .report .band figure.qr { display: block; float: right;" in style
+
+
 def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None:
     from bike_safety_ca.site import city_report
 
