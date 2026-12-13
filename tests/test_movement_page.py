@@ -61,7 +61,8 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said"])T_.ids[id]=T_.el(id);
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said",
+  "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
@@ -903,7 +904,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
     template = (Path(movement.__file__).parent / "movement_map.html").read_text()
     # The other layers shown with a model view are named after its key (mkAlso).
     assert (
-        '$("pkey").innerHTML=risk()?RISKKEY+mkAlso():odd()?`<div>${UNNOTE}</div>`+mkAlso()'
+        '$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${UNNOTE}</div>`+gk+mkAlso()'
         in template
     )
     assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
@@ -3948,7 +3949,8 @@ def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crash
     ring = found["city"][0]
     assert ring["at"] == [34.05, -118.05] and ring["click"] is False
     assert found["near"] == []
-    assert "ring: a cyclist 18 or under in one of its crashes" in found["key"]
+    # #311: the ring means at least one qualifying crash, said so.
+    assert "ring: at least one of its crashes involved a cyclist 18 or under" in found["key"]
     assert "outlined dot: cyclist 18 or under (a crash away from an intersection)" in found["key"]
 
 
@@ -4443,9 +4445,7 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     # MPR-01: the key is copied after the paper's zoom is set, so it explains that level.
     i = TEMPLATE.index("function toPrint(")
     body = TEMPLATE[i : TEMPLATE.index("function fromPrint(")]
-    assert body.index("place(saved[0],saved[1]+dz);}draw();") < body.index(
-        'legend();$("pkey").innerHTML=risk()?RISKKEY'
-    )
+    assert body.index("place(saved[0],saved[1]+dz);}draw();") < body.index("legend();const gk=")
     # MPR-02: a side column taller than the map gives up the diagrams' how-to, then the
     # pattern table, so the foot stays on the first sheet.
     assert 'if(h)h.remove();}if(tall())$("ppats").innerHTML="";}' in body
@@ -4571,6 +4571,62 @@ def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
     assert short in found["shut"] and "changed by late 2025." in found["shut"]
     assert 'id="warnmore"' in found["shut"]
     assert short not in found["opened"] and "More." in found["opened"]
+
+
+def test_on_a_phone_the_open_filters_end_in_a_summary_reset_and_done() -> None:
+    # #310: at 390 px Copy link took a row of its own and open filters left a strip of
+    # map. Copy link now shares the Filters row; the open filters end in a foot pinned as
+    # they scroll, with how many crashes match, Reset filters and Done; the count line
+    # under the bar is left to screen readers while they are open. Done (or Escape once
+    # More filters is shut) puts them away as set, the focus back on Filters.
+    assert "#find{flex:1 1 0;min-width:0}#lk{flex:none}" in TEMPLATE
+    assert "body:not(.printing) #filters.open #fend{display:flex;position:sticky;bottom:0;" in (
+        TEMPLATE
+    )
+    assert "#morebox #reset{display:none}" in TEMPLATE and "\n#fend{display:none}" in TEMPLATE
+    found = _run(
+        [_crash(), _crash(y=2019)],
+        "window.matchMedia=globalThis.matchMedia=()=>({matches:true});"
+        "T_.ids.ftog.click=()=>T_.ids.ftog.fire('click');T_.ids.reset.click=()=>T_.ids.reset.fire('click');"
+        "T_.ids.fdone.click=()=>T_.ids.fdone.fire('click');"
+        "T_.ids.ftog.click();const out={open:T_.ids.filters.classList.contains('open'),"
+        "sum:T_.ids.fsum.textContent};T_.set('y0','2020');out.one=T_.ids.fsum.textContent;"
+        "T_.ids.fdone.click();out.done={open:T_.ids.filters.classList.contains('open'),"
+        "filtering:document.body.classList.contains('filtering'),"
+        "focus:document.activeElement===T_.ids.ftog,y0:T_.ids.y0.value,label:T_.ids.ftog.innerHTML};"
+        "T_.ids.ftog.click();T_.ids.freset.fire('click');out.reset=[T_.ids.y0.value,T_.ids.fsum.textContent];"
+        "T_.ids.morebox.hidden=true;T_.ids.filters.fire('keydown',{key:'Escape'});out.esc=T_.ids.filters.classList.contains('open');"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["open"] and found["sum"] == "2 crashes match"
+    assert found["one"] == "1 crash matches"
+    assert found["done"]["open"] is False and found["done"]["filtering"] is False
+    assert found["done"]["focus"] and found["done"]["y0"] == "2020"  # kept as set
+    assert found["done"]["label"].startswith("Filters (1")
+    assert found["reset"][1] == "2 crashes match" and found["reset"][0] != "2020"
+    assert found["esc"] is False
+
+
+def test_a_label_of_several_numbers_says_what_it_is() -> None:
+    # #311: "4, 9" beside one circle was hard to read. The keys of the ranked and stand-out
+    # views say that such corners are too close to label apart, the zoom advice for the
+    # screen only. A title on the label would never show (MK-02: the labels let the pointer
+    # through, and a phone has no hover), so there is none. The worst injury is one row in
+    # the city key, and the open phone key leaves half the map.
+    assert (
+        "GROUPED" not in TEMPLATE
+        and ' title="' not in TEMPLATE[TEMPLATE.index("const beside=[];") :][:2000]
+    )
+    # MK-01: a print with a grouped label carries the key's line too, in both model views.
+    assert 'const gk=lg.getContainer().classList.contains("grouped")?GROUPKEY:"";' in TEMPLATE
+    assert "risk()?RISKKEY+gk+mkAlso():odd()?`<div>${UNNOTE}</div>`+gk+mkAlso()" in TEMPLATE
+    assert '(RANKED.length>1?GROUPKEY:"")' in TEMPLATE
+    assert '(UNUSUAL.c.length>1?GROUPKEY:"")' in TEMPLATE
+    assert 'tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">' in TEMPLATE
+    assert "max-height:45vh!important;max-height:45dvh!important" in TEMPLATE
+    # The key's line shows only while a grouped label is drawn, on screen and on paper.
+    assert ".legend .grp{display:none}.legend.grouped .grp{display:block}" in TEMPLATE
+    assert 'lg.getContainer().classList.toggle("grouped",beside.some(s=>s.ns.length>1))' in TEMPLATE
 
 
 def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
