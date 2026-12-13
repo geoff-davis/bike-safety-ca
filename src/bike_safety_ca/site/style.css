@@ -236,6 +236,8 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #found li { border-bottom: 1px solid var(--line); }
 #found a { display: block; padding: .35rem .2rem; }
 #found small { display: block; color: var(--muted); font-size: 13px; }
+/* A place with no page: the way to the list of what the site covers (#307). */
+#found li.cover a { font-size: 14px; color: var(--muted); }
 /* A change in police reporting that makes recent years look safer (checks.reporting). */
 .warn { background: #fdf6e0; border: 1px solid #e3c766; color: #4d3a00; border-radius: 6px;
         padding: .6rem .8rem; max-width: 52em; display: flex; gap: .55rem; align-items: flex-start; }
