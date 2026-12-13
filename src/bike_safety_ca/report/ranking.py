@@ -438,32 +438,49 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     A corner ranked by the blend has no estimate, and none is given. A corner on the
     city line is not said to be: the lists tag it instead (``line_tag``, ``_across``).
     """
+    return " ".join(why_lines(row, years))
+
+
+def why_lines(
+    row: pd.Series, years: tuple[int, int] | None = None, same: bool = False
+) -> list[str]:
+    """``why`` as its sentences, for the crash map's pop-up, which gives each a line (#308):
+    the roads, the crashes recorded, the estimate, and why the estimate is above the count.
+
+    With ``same`` the estimate also says what it comes to over the count's own years, when
+    those differ from ``PER``: a count over 12 years and an estimate per 10 do not compare
+    as they stand.
+    """
     major, minor = (_road(value) for value in (row.major, row.minor))
     if isinstance(row.minor, str) and minor != major:
         roads = f"{_a(major)} meets {_a(minor)}"
     else:
         roads = f"{major}s meet"
-    seen = (
+    lines = [
+        f"{roads[0].upper()}{roads[1:]}.",
         f"Recorded in {_period(years)}: "
         f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} and "
-        f"{_count(row.car_crashes, 'car-only crash', 'car-only crashes')}."
-    )
+        f"{_count(row.car_crashes, 'car-only crash', 'car-only crashes')}.",
+    ]
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
-        seen += (
-            f" Expected at a corner like this: {shown(expected * scale(years))}"
+        line = (
+            f"Expected at a corner like this: {shown(expected * scale(years))}"
             f" bike crashes {unit(years)}."
         )
+        if same and years and years[1] - years[0] + 1 != PER:
+            line += f" That is {shown(expected)} over {_period(years)}, the years of the count."
+        lines.append(line)
         # Fewer bike crashes recorded here than the model expects over the same years: the
         # estimate is pulled up by the corner's car crashes and the bike crashes along its
         # streets, which the line says, so a corner with few bike crashes of its own near the
         # top is not read as a mistake. It does not say they make up most of the estimate.
         if row.observed_bike_crashes < expected:
-            seen += (
-                " Fewer bike crashes are recorded here than the model expects: its car crashes"
+            lines.append(
+                "Fewer bike crashes are recorded here than the model expects: its car crashes"
                 " and the bike crashes along its streets raise the estimate above its own count."
             )
-    return f"{roads[0].upper()}{roads[1:]}. {seen}"
+    return lines
 
 
 def _line(row: pd.Series) -> str:
@@ -523,7 +540,8 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
     """The corners as the crash map draws them: rank, name, place and why, with the bike
     crashes recorded over the ranking's years (``o``) and expected per ``PER`` years
     (``e``, ``None`` for a corner ranked by the blend), the same figure as the pop-ups,
-    the circles and the city page give, so a corner has one expected figure everywhere."""
+    the circles and the city page give, so a corner has one expected figure everywhere.
+    ``wl`` is ``w`` as lines for the pop-up, the estimate also over the count's years."""
     return [
         {
             "r": int(row["rank"]),
@@ -535,6 +553,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
             "o": int(row.observed_bike_crashes),
             "e": _per(_estimate(row.expected_bike_crashes), years),
             "w": why(row, years),
+            "wl": why_lines(row, years, same=True),
             **_across(row),
         }
         for place, (_, row) in enumerate(table.iterrows())

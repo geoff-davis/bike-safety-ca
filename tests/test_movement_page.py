@@ -741,11 +741,13 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # share if two or more share a pattern with another party, and its place among the
     # risky intersections if it has one; and it leads to the crashes themselves.
     assert popup == (
-        "1. A / B 3 bike crashes recorded, where a corner like it would usually have about 0.4."
+        "Stand-out corner 1 of 2 A / B 3 bike crashes recorded, where a corner like it would usually"
+        " have about 0.4."
         f" 3 of its 3 bike crashes on this map: {RIGHT_TURN}. See this corner's crashes"
     )
     assert other == (
-        "2. C / D 2 bike crashes recorded, where a corner like it would usually have about 0.3."
+        "Stand-out corner 2 of 2 C / D 2 bike crashes recorded, where a corner like it would usually"
+        " have about 0.3."
         " Also rank 1 among the risky intersections. See this corner's crashes"
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
@@ -904,7 +906,7 @@ def test_a_print_of_the_corners_with_unusually_many_crashes_explains_them_once()
     template = (Path(movement.__file__).parent / "movement_map.html").read_text()
     # The other layers shown with a model view are named after its key (mkAlso).
     assert (
-        '$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${UNNOTE}</div>`+gk+mkAlso()'
+        '$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso()'
         in template
     )
     assert '<div class="note screen">${UNNOTE}</div><div class="tw"><table>' in template
@@ -1736,8 +1738,8 @@ def test_the_view_buttons_say_what_each_view_shows_and_that_the_filters_are_for_
     say = "console.log(JSON.stringify(TIPS.views));"
     both = _node(_page_script([AWAY], ranked=RANKED, unusual=UNUSUAL), say)
     assert both.startswith("Recorded crashes: each bike crash police reported, narrowed by")
-    assert "Risky intersections: the corners where the crash model expects" in both
-    assert "Stand-out corners: corners with more bike crashes on record" in both
+    assert "Risky intersections: the corners where the crash model estimates the most" in both
+    assert "Stand-out corners: more bike crashes on record than is typical" in both
     assert both.endswith("The filters apply to recorded crashes only.")
     # A view the city does not have is not described. The Risky button is always in the
     # switch, even with stand-out corners and no top list (--top 0), so it is described too.
@@ -2183,14 +2185,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04",
             "",
             [34.06, -118.04, 16],
-            "Rank 1: C / D why See",
+            "Rank 1 of the model's top 3 C / D why See",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         (
             "?view=unusual&corner=34.05,-118.05",
             "",
             [34.05, -118.05, 16],
-            "1. A / B 3 bike",
+            "Stand-out corner 1 of 1 A / B 3 bike",
             f"?view=unusual&{HERE}",
         ),
         # A ranked corner with no estimate and no crash; and one a few feet from another.
@@ -2198,14 +2200,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.07,-118.03",
             "",
             [34.07, -118.03, 16],
-            "Rank 2: E / F why not No",
+            "Rank 2 of the model's top 3 E / F why not No",
             "?view=risk&corner=34.07000,-118.03000",
         ),
         (
             "?view=risk&corner=34.06001,-118.04001",
             "",
             [34.06001, -118.04001, 16],
-            "Rank 3: G / H",
+            "Rank 3 of the model's top 3 G / H",
             "?view=risk&corner=34.06001,-118.04001",
         ),
         # With a place of its own, the address keeps it, and the pop-up is opened there.
@@ -2214,7 +2216,7 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04&open=1",
             "#34.058,-118.042,15",
             [34.058, -118.042, 15],
-            "Rank 1:",
+            "Rank 1 of the model's top 3",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         # Among the recorded crashes a corner alone is a place come to for its crashes:
@@ -2396,7 +2398,7 @@ PRINTED = {
         "",
         "row('un',1,1);",
         (34.05, -118.05),
-        "1. A",
+        "Stand-out corner 1 of 1 A",
         HERE,
     ),
     "a risky corner's row, at a place": (
@@ -2412,7 +2414,7 @@ PRINTED = {
         "#34.05,-118.05,15",
         "row('un',1,1);",
         (34.05, -118.05),
-        "1. A",
+        "Stand-out corner 1 of 1 A",
         HERE,
     ),
 }
@@ -2817,7 +2819,9 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     ]
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
-    assert found["none"] == "Rank 2: E / F why not No bike crash at this corner is on this map."
+    assert found["none"] == (
+        "Rank 2 of the model's top 3 E / F why not No bike crash at this corner is on this map."
+    )
 
 
 # The clipboard takes what it is given, or refuses; the page's timers wait to be run.
@@ -3204,7 +3208,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "main / oak",
             [34.05, -118.05, 16],
-            "Rank 1: Main Street / Oak Road why See this corner's crashes",
+            "Rank 1 of the model's top 2 Main Street / Oak Road why See this corner's crashes",
         ),
         (
             "risk",
@@ -3216,7 +3220,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "unusual",
             "main and oak",
             [34.05, -118.05, 16],
-            "1. Main Street / Oak Road 3 bike crashes.",
+            "Stand-out corner 1 of 1 Main Street / Oak Road 3 bike crashes.",
         ),
         (
             "unusual",
@@ -4619,7 +4623,10 @@ def test_a_label_of_several_numbers_says_what_it_is() -> None:
     )
     # MK-01: a print with a grouped label carries the key's line too, in both model views.
     assert 'const gk=lg.getContainer().classList.contains("grouped")?GROUPKEY:"";' in TEMPLATE
-    assert "risk()?RISKKEY+gk+mkAlso():odd()?`<div>${UNNOTE}</div>`+gk+mkAlso()" in TEMPLATE
+    assert (
+        "risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso()"
+        in TEMPLATE
+    )
     assert '(RANKED.length>1?GROUPKEY:"")' in TEMPLATE
     assert '(UNUSUAL.c.length>1?GROUPKEY:"")' in TEMPLATE
     assert 'tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">' in TEMPLATE
@@ -5424,3 +5431,33 @@ def test_a_city_with_no_crash_inside_its_limit_prints_every_crash_it_shows() -> 
     )
     assert found["opened"] == 0 and found["fits"] == [[2, 14]]
     assert "The map shows" not in found["said"]
+
+
+def test_the_rankings_say_what_they_answer_and_why_their_figures_differ_in_years() -> None:
+    # #308: 3 crashes recorded over 2015-2026 beside "about 3.6 expected per 10 years" read
+    # as a contradiction, and "Risky" and "Stand-out" alone did not say how the two lists
+    # differ. The lists, keys and view help define both in one line each; where both
+    # figures stand together the map says the years differ, and by how much.
+    say = "console.log(JSON.stringify({b:BASES(),y:YRS}));"
+    twelve = {"y": "2015–2026", "u": "per 10 years", "c": [], "l": []}
+    found = _node(_page_script([AWAY], ranked=RANKED, circles=twelve), say)
+    assert found["y"] == 12
+    assert found["b"] == (
+        "The crash counts cover 2015–2026, 12 years; the estimates are per 10 years, so the"
+        " two do not compare as they stand: over the count's 12 years an estimate comes to"
+        " 1.2 times the figure shown."
+    )
+    ten = {"y": "2015–2024", "u": "per 10 years", "c": [], "l": []}
+    assert _node(_page_script([AWAY], ranked=RANKED, circles=ten), say)["b"] == ""
+    # The estimate and the count, side by side in the list's foot and the printed key.
+    assert 'Expected: ${esc(PER)}, as in the circles and the pop-ups.${BASES()?" "+BASES():""}' in (
+        TEMPLATE
+    )
+    assert '(BASES()?`<div>${BASES()}</div>`:"")+circleKey()' in TEMPLATE
+    # One definition each, the same in the list, the printed key and the view help.
+    assert "const RISKKEY=`<div>${RISKDEF}</div>" in TEMPLATE
+    assert '<div class="note screen">${STANDDEF}</div>' in TEMPLATE
+    assert "odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`" in TEMPLATE
+    assert "not a per-trip risk or a forecast" in TEMPLATE
+    # A ranked corner's pop-up: rank and wider-area rank, then a line for each sentence.
+    assert '(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`)' in TEMPLATE
