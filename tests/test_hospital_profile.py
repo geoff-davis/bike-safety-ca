@@ -146,6 +146,11 @@ def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch
     _residents(tmp_path / "pep", monkeypatch)
     text, drawn = profile.markdown(tmp_path / "state", tmp_path / "pep")
     assert "EpiCenter@cdph.ca.gov" in text
+    # Each panel is named by its title, not by where it sits, which a phone changes (#312).
+    assert "Left:" not in text and "Right:" not in text
+    assert "Unintentional bicycle injuries only. Injuries treated per 100,000 a year:" in text
+    assert "in admission counts once, as an admission). Share admitted: the share" in text
+    assert "E-bike share of injuries treated: of all bicycle injuries treated" in text
     assert set(drawn) == {
         "totals",
         "sexes",
