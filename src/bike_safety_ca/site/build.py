@@ -930,7 +930,8 @@ def _unusual(site: Site, city: City) -> str:
     )
     return (
         f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
-        f"<p>These corners have more bike crashes on record{period} than is typical for a"
+        + _definition(ranking.STANDOUT_DEF)
+        + f"<p>Their bike crashes on record{period} are set against what is typical for a"
         " corner like them, judged from their car crashes and from the bike crashes along"
         f" their streets.{apart} A place to look first, not a finding that the corner is"
         " unsafe.</p>"
@@ -1511,12 +1512,19 @@ def city_page(
         per = f", by bike crashes expected {unit}{beside}" if expects else ""
         parts.append(
             f'<h2 id="model">{_icon("model", 22)}Risky intersections</h2>'
-            f"<p>The corners the crash model ranks highest{per}. Places worth a closer look,"
+            + _definition(ranking.RISKY_DEF if estimated(city) else ranking.RISKY_BLEND_DEF)
+            + f"<p>The corners the crash model ranks highest{per}. Places worth a closer look,"
             f" not verdicts.{' ' + opens if opens else ''}</p>"
             '<div class="wide"><table class="corners"><thead><tr><th class="n">Rank</th>'
             '<th>Corner</th><th class="n">Recorded</th>'
             + (f'<th class="n">Expected {unit}</th>' if expects else "")
             + f"</tr></thead><tbody>{rows}</tbody></table></div>"
+            # Why the two columns do not compare as they stand (#308).
+            + (
+                f'<p class="sub">{e(ranking.bases(years), quote=False)}</p>'
+                if expects and ranking.bases(years)
+                else ""
+            )
             + _more(
                 '<a href="crash-map.html?view=risk">See the risky intersections on the map</a>',
                 _how_link(
@@ -2101,6 +2109,12 @@ REGION_TOP = 3
 REGION_TITLE = "Cities side by side"
 
 
+def _definition(text: str) -> str:
+    """A ranking's one-line definition (``ranking.RISKY_DEF``), its name in bold."""
+    name, _, rest = text.partition(": ")
+    return f'<p class="def"><b>{e(name, quote=False)}:</b> {e(rest, quote=False)}</p>'
+
+
 def region_page(site: Site) -> str:
     """Each city's top risky intersections and stand-out corners side by side (#228),
     for a reader comparing places across the region. The crash model is fitted city by
@@ -2124,6 +2138,7 @@ def region_page(site: Site) -> str:
         return "<ol>" + "".join(items) + "</ol>"
 
     cards = []
+    blended: list[str] = []  # cities whose risky list is the hand-built blend's order
     listed = [c for c in site.cities if any(c.county == k for k in site.counties)]
     for city in sorted(listed, key=lambda c: c.name):
         risky = [(c["c"], c["n"]) for c in corners(city, REGION_TOP)]
@@ -2138,6 +2153,8 @@ def region_page(site: Site) -> str:
         )
         if not risky and not stand:
             continue
+        if risky and not estimated(city):
+            blended.append(city.name)
         cards.append(
             f'<section class="region-city"><h2><a href="../{city.id}/index.html">{e(city.name)}</a>'
             f'</h2><div class="region-cols"><div><h3>Risky intersections</h3>'
@@ -2147,12 +2164,19 @@ def region_page(site: Site) -> str:
     body = (
         f"<h1>{REGION_TITLE}</h1>"
         f'<p class="lead">Each city\'s top {REGION_TOP} risky intersections and stand-out'
-        " corners, side by side. Risky intersections are the corners the city's crash model"
-        " ranks highest; stand-out corners have more bike crashes on record than is typical"
-        " for a corner like them. Each list is the city's own, as its page has it, so the"
+        " corners, side by side. Each list is the city's own, as its page has it, so the"
         " page puts no corners of different cities in one order. Places worth a closer"
         " look, not verdicts."
         '<span class="screen"> A linked name opens the corner on its city\'s crash map.</span></p>'
+        + _definition(ranking.RISKY_DEF)
+        + _definition(ranking.STANDOUT_DEF)
+        + (
+            f'<p class="sub">In {e(_sentence(blended), quote=False)}, the crash model could not be'
+            " fitted, so the risky intersections are put in order by a hand-built blend of"
+            " their crash records: an order, not an estimate.</p>"
+            if blended
+            else ""
+        )
         + "".join(cards)
         + f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>'
     )
