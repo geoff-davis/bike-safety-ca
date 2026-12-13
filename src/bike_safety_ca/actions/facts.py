@@ -68,7 +68,7 @@ NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
-# Modelled school walking plus cycling trips a day that mark a corner as heavily used by
+# Modeled school walking plus cycling trips a day that mark a corner as heavily used by
 # children: the one rule for the badge, the opening paragraph and the written passages.
 HEAVY_SCHOOL_TRIPS = 50
 TOP_PLACES = 1  # city-wide, each study's first priority places listed, of each kind and mode
@@ -744,7 +744,7 @@ def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | 
         "people": numbers.add(
             f"{key}.people",
             int(p["people"] or 0),
-            unit="potential trips on the routes using it (modelled, not counted)",
+            unit="potential trips on the routes using it (modeled, not counted)",
         ),
     }
     # Where the study says no crosswalk is mapped, and at every walking crossing: one it
@@ -776,7 +776,7 @@ def _barrier(
         "helped": numbers.add(
             f"{key}.helped",
             round(b["helped"]),
-            unit="people whose modelled route the change would make easier (modelled, not counted)",
+            unit="people whose modeled route the change would make easier (modeled, not counted)",
         ),
     }
     if b["key"] in ALREADY:
@@ -1001,7 +1001,7 @@ def _school_facts(
     at: Sequence[tuple[float, float]] = (),
     names: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """The schools a corner's modelled routes lead to, its modelled school trips a day by
+    """The schools a corner's modeled routes lead to, its modeled school trips a day by
     mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more).
     ``at``: each use's corner, (lat, lon); with it, a corner heavily used by children
     names the route map that shows the most of its school trips (``school_map``).
@@ -1029,14 +1029,14 @@ def _school_facts(
             out[f"school_{mode}_trips"] = numbers.add(
                 f"{key}.school_{mode}_trips",
                 parts[mode],
-                unit=f"potential {word} trips to school through it a school day (modelled, not counted)",
+                unit=f"potential {word} trips to school through it a school day (modeled, not counted)",
             )
     out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
     if out["heavy_children"]:
         out["school_trips"] = numbers.add(
             f"{key}.school_trips",
             total,
-            unit="modelled walking and cycling trips to school a school day (modelled, not counted)",
+            unit="modeled walking and cycling trips to school a school day (modeled, not counted)",
         )
         # The map from the same corner the count is from (RRF-02).
         shown = (
@@ -1164,7 +1164,7 @@ def _watch(
         out["trips"] = numbers.add(
             f"{key}.trips",
             round(use.demand),
-            unit="potential walking and cycling trips through it a day (modelled, not counted)",
+            unit="potential walking and cycling trips through it a day (modeled, not counted)",
         )
     return out
 
@@ -1691,7 +1691,7 @@ def facts(
             "city.heavy_use_trips",
             round(heavy),
             unit="potential walking and cycling trips a day that mark heavy use: the top"
-            " quarter of the city's corners on the route studies' routes (modelled, not counted)",
+            " quarter of the city's corners on the route studies' routes (modeled, not counted)",
         )
     for entry, (_, members) in zip(entries, grouped, strict=True):
         # A corridor's corners share their trips, so its busiest corner speaks for it.
@@ -1701,7 +1701,7 @@ def facts(
                 f"{entry['id']}.trips",
                 round(busiest),
                 unit="potential walking and cycling trips a day through it, or its busiest"
-                " corner (modelled, not counted)",
+                " corner (modeled, not counted)",
             )
             # The kinds of destination those trips go to, from the same corner as the
             # count, so the page names only those (not "other destinations" when only
@@ -1747,7 +1747,7 @@ def facts(
         "watch_rule": (
             f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
             f" serious or fatal: weaker evidence on its own. Up to {WATCH}, those with the most"
-            " potential walking and cycling trips through them first (modelled routes to"
+            " potential walking and cycling trips through them first (modeled routes to"
             " schools and other destinations)."
         ),
         "left_out": left,

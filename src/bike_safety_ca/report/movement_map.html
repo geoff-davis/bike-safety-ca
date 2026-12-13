@@ -241,7 +241,7 @@ const sevc=v=>css("--sev"+(SEV[v]?v:"0")),edge=v=>{const k=SEV[v]?String(v):"0";
 const TURN={D:"R",E:"L",M:"T",F:"U"},STILL={A:1,O:1},L=34;
 const KERB={L:"out",K:"in"},DRIFT={J:1,P:1},LEAD={A:1,H:1}; // KERB: entering traffic or parking, from or to the kerb; DRIFT: changing lanes or merging; LEAD: stopped or slowing, so ahead in a rear end
 // Zoom levels: 0 intersections sized by their crashes, 1 one dot per crash, 2 collision diagrams.
-const level=()=>{const z=map.getZoom();return z<=14?0:z<=16?1:2;},LEVEL=["city","neighbourhood","intersection"];
+const level=()=>{const z=map.getZoom();return z<=14?0:z<=16?1:2;},LEVEL=["city","neighborhood","intersection"];
 function glyph(p,i,n){ // a party drawn from its direction alone: the same widths and casing as arrow()
   const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?4.5:3.9;
   if(p.b===null){ // no direction recorded: ring beside the centre
@@ -263,10 +263,10 @@ function glyph(p,i,n){ // a party drawn from its direction alone: the same width
 // wide as its mapped lanes (movement.half_widths), a cyclist rides near the kerb, a parked
 // vehicle sits at it, a motor vehicle turning right comes from the right-hand lane, one
 // turning left from the lane by the centre line, and others from the middle of their half.
-// A party is put on the other side only where the record says so (movement "travelling
+// A party is put on the other side only where the record says so (movement "traveling
 // wrong way" or "crossed into opposing lane", or a cyclist whose wrong-side riding is coded
 // or suggested by the movements) or where only that makes the movements meet (see plan).
-// Coded means a cyclist's own movement is "travelling wrong way", or the cause is wrong side
+// Coded means a cyclist's own movement is "traveling wrong way", or the cause is wrong side
 // of road and that cyclist is the party at fault (p.wr); only that cyclist is moved.  A
 // wrong-side cause with no such cyclist (r.wu) moves nobody, and in a crash that is coded or
 // cited no cyclist is put against traffic to make the movements meet.  "Crossed into
@@ -459,10 +459,10 @@ const TIPS={
  years:"The latest year is partial: it may not be over, and reports keep arriving for months after a crash, so its counts will grow.",
  commute:"Weekdays outside the summer break, with the crash in the hours starting 7 or 8 am or 2, 3 or 4 pm (7:00 to 8:59 am, 2:00 to 4:59 pm). A rough flag: other school holidays are not known.",
  other:"The other vehicle or person on the crash report, and what it was doing just before the crash.",
- wrong:"Wrong-side riding is riding against the flow of traffic. The report says the cyclist: the report has the cyclist travelling the wrong way, or at fault with the cause wrong side of road. The directions suggest the cyclist: the report does not say so, but the movements point to it, either a turn between a cyclist and a car (a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right, or an oncoming one; a car turning left meeting a cyclist going the same way), or paths that meet only if the cyclist was on the wrong side. An inference that could be wrong. Cited, but not against the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault.",
+ wrong:"Wrong-side riding is riding against the flow of traffic. The report says the cyclist: the report has the cyclist traveling the wrong way, or at fault with the cause wrong side of road. The directions suggest the cyclist: the report does not say so, but the movements point to it, either a turn between a cyclist and a car (a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right, or an oncoming one; a car turning left meeting a cyclist going the same way), or paths that meet only if the cyclist was on the wrong side. An inference that could be wrong. Cited, but not against the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault.",
  dark:"Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn are not counted.",
  fault:"The party the reporting officer judged most at fault: the officer's view at the scene, not a court finding.",
- cause:"The primary collision factor: the officer's judgement of the main cause, as a category of California Vehicle Code violation.",
+ cause:"The primary collision factor: the officer's judgment of the main cause, as a category of California Vehicle Code violation.",
  pattern:"What the parties were doing just before the crash, such as a car turning left and a cyclist going straight.",
  unusual:"Corners with more bike crashes on record than is typical for a corner like them, judged from their car crashes and from the bike crashes along their streets. Listed: two or more bike crashes on record and at least a 90% chance of being above the usual. The most extra crashes first. A place to look first, not a finding that the corner is unsafe.",
  repeated:"Patterns with another party that appear in more than one crash in view.",
@@ -490,11 +490,11 @@ function popup(r){
   const sv=`<div class="meta">${r.sv?`<span class="sevdot" style="background:${sevc(r.sv)}"></span>Worst injury: ${tip(esc(SEV[r.sv]),SEVTIP[r.sv])}`:"Worst injury not stated"}${r.lt?"; "+esc(LIGHT[r.lt]):""}</div>`;
   // A crash drawn beyond the city line (shown by the area's margin) says so: its fade alone is easy to miss.
   const out=outside(r)?`<div class="meta"><b>Outside the ${CITY} city line</b>, within ${MARGIN} m of it.</div>`:"";
-  const s=side(r),why={coded:"The cyclist is coded as travelling the wrong way, or as at fault with the cause wrong side of road.",
+  const s=side(r),why={coded:"The cyclist is coded as traveling the wrong way, or as at fault with the cause wrong side of road.",
     unclear:"The cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.",
     suggested:"The report does not say so"+(r.ws?`, but the movements point to it: ${esc(r.ws)}.`:", but the reported movements meet only with the cyclist on the wrong side.")}[s];
   const ws=s?`<div class="meta"><b>Wrong side: ${SIDE[s]}.</b> ${why}</div>`:"";
-  const caveats=(r.nomeet?'<div class="meta"><b>Movements as reported do not meet:</b> each party is drawn beside the corner in its reported direction, and the dot shows the injury, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>':"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the kerb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.ap?'<div class="meta"><b>Shown at the corner:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the centre line. This is not counted as wrong-side riding.</div>':"");
+  const caveats=(r.nomeet?'<div class="meta"><b>Movements as reported do not meet:</b> each party is drawn beside the corner in its reported direction, and the dot shows the injury, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>':"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the curb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.ap?'<div class="meta"><b>Shown at the corner:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the center line. This is not counted as wrong-side riding.</div>':"");
   return `<div class="pop"><h3>${esc(r.st||"Location not named")}</h3>${out}<div class="meta">${esc(r.ym)}, ${hour(r)}${r.com?" (school commute hours)":""}</div>${sv}<table>${rows||"<tr><td>No party records matched</td></tr>"}</table>${fault}<div class="meta">Collision type: ${tip(esc(r.coll),COLLTIP[r.coll])}. ${tip("Cause recorded by police",TIPS.cause)}: ${esc(r.cause)}.</div>${ws}<div class="meta"><b>The ${tip("collision diagram",TIPS.diagram)}</b>${level()<2?" (zoom in)":""} is a sketch from the reported directions and movements: where the paths meet is an estimate.</div>${caveats}</div>`;
 }
 // Worst known injury; "0" (no injury) only if recorded, "" if no crash has a severity.
@@ -796,7 +796,7 @@ function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr
   const by={};for(const d of [...ds].sort((p,q)=>p.m-q.m)){const y=Math.floor(d.m/12);by[y]=(by[y]||0)+1;}
   const said=`Bike crashes at this corner by year: ${Object.entries(by).map(([y,c])=>`${y}: ${c}`).join("; ")}.${ev.length?` ${ev.length===1?"One change":ev.length+" changes"} here, listed below.`:""}`;
   const kinds=[...new Set(spans.map(s=>s[2]))],key=kinds.map(k=>`<span><i style="background:${C[k]}"></i>${K[k]}</span>`).join(" ");
-  return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month, coloured by its worst injury.${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
+  return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month, colored by its worst injury.${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
 // A corner on the city line, tagged as the city pages tag it: "City line · Mountain View".
 const lineTag=k=>k.l?`<span class="tag line">${esc(["City line",...k.l].join(" · "))}</span>`:"";
 const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));
@@ -842,7 +842,7 @@ const unBy=new Map(UNUSUAL.c.map(k=>[at(k.lat,k.lon),k])),MKBLUE="#1f4f96";
  const op=map.createPane("ovc");op.style.zIndex=430;} // the recorded crashes under a model's circles
 const mkLayer=L_.layerGroup().addTo(map),mkLines=L_.svg({pane:"marks",padding:.3}),ovLines=L_.svg({pane:"ovc",padding:.3});
 // A big city can have hundreds of stand-out corners: at the city view only the 20 (10 on a phone) with the most extra crashes are drawn
-// (UNUSUAL.c comes in that order), every one from the neighbourhood view in.
+// (UNUSUAL.c comes in that order), every one from the neighborhood view in.
 const mkCap=()=>map.getSize().x<500?10:20,mkCapped=()=>marked.has("unusual")&&UNUSUAL.c.length>mkCap()&&level()===0; // 10 on a phone
 // The stand-out corners ringed now, by place: the capped ones at the city view. A risky corner beyond the cap keeps its frame and gets no ring (CLM-02).
 const ringed=()=>new Set(marked.has("unusual")?(mkCapped()?UNUSUAL.c.slice(0,mkCap()):UNUSUAL.c).map(k=>at(k.lat,k.lon)):[]);
@@ -1329,7 +1329,7 @@ function panel(lv,rows,all=rows,more=0){
     h+=`<h2>Streets in view</h2><div class="note">Streets with 3 or more crashes in view. A crash at an intersection counts for both streets. Under each street: its most common pattern and cause, where one repeats.</div><table class="st"><tr><th class="n">Crashes</th><th>Street</th><th class="n">/*CHILD*/</th><th class="n">${tip("Serious or fatal",TIPS.serious)}</th></tr>${streets.map(([c,n])=>{const t=street(rowsOf(c));
       return `<tr class="top"><td class="n">${num(n)}</td><td>${esc(c)}</td><td class="n">${t.child}</td><td class="n">${t.serious}</td></tr><tr class="sub"><td></td><td colspan="3">${esc(t.common||"nothing repeats")}</td></tr>`;}).join("")}</table>${busy.length>streets.length?`<div class="note">and ${num(busy.length-streets.length)} more street${busy.length-streets.length===1?"":"s"} with 3 or more crashes.</div>`:""}`+
       `<details class="sec" data-sec="secws"${inPrint?' data-print="1"':""}${wsOpen?" open":""}><summary data-f="sec:secws"><b>Wrong side, by street</b></summary><table class="st"><tr><th>Street</th><th class="n">${tip("Report says",TIPS.wrong)}</th><th class="n">${tip("Directions suggest",TIPS.wrong)}</th><th class="n">${tip("Cited, not the cyclist",TIPS.wrong)}</th></tr>${streets.map(([c])=>{const t=street(rowsOf(c));
-      return `<tr><td>${esc(c)}</td><td class="n">${t.coded}</td><td class="n">${t.suggested}</td><td class="n">${t.unclear}</td></tr>`;}).join("")}</table><div class="note">Report says: the report says the cyclist was travelling the wrong way, or at fault with the cause wrong side of road; what the officer wrote. Directions suggest: the report does not say so, but the directions suggest the cyclist, from the movements; an inference that could be wrong. Cited, not the cyclist: wrong side cited, but not against the cyclist; the cause is wrong side of road, but the cyclist is not the party recorded at fault. A crash is in one column at most.</div></details>`;}
+      return `<tr><td>${esc(c)}</td><td class="n">${t.coded}</td><td class="n">${t.suggested}</td><td class="n">${t.unclear}</td></tr>`;}).join("")}</table><div class="note">Report says: the report says the cyclist was traveling the wrong way, or at fault with the cause wrong side of road; what the officer wrote. Directions suggest: the report does not say so, but the directions suggest the cyclist, from the movements; an inference that could be wrong. Cited, not the cyclist: wrong side cited, but not against the cyclist; the cause is wrong side of road, but the cyclist is not the party recorded at fault. A crash is in one column at most.</div></details>`;}
   const sts=piece(at);
   if(lv<2)h+=chk+pat+sts;
   if(lv===0){const top=Object.entries(sites).sort((a,b)=>b[1].length-a[1].length).slice(0,inPrint?PRINTN:40);listed=Object.fromEntries(top);
@@ -1466,7 +1466,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
   `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
   `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
-  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the kerb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says travelling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
+  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the curb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says traveling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
   `<div><a href="/*CRASH_DOC*/#a-worked-example" target="_blank" rel="noopener">A worked example: one crash, from its report to its diagram</a></div>`+"</div>";
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};
@@ -1531,7 +1531,7 @@ const clear=()=>{const tl=[24,24],br=[24,24],m=byId("map").getBoundingClientRect
 const fitTo=(pts,o)=>{const snap=map.options.zoomSnap,was=sizing;map.options.zoomSnap=.25;sizing=true; // quarter steps: whole ones leave the corners crowded
   const c=clear();map.fitBounds(pts,{paddingTopLeft:c.tl,paddingBottomRight:c.br,animate:false,...o});map.options.zoomSnap=snap;sizing=was;};
 // ?view=risk opens the page on risky intersections, as for printing that view.
-const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitOdd=()=>fitTo(spots(UNUSUAL.c),{maxZoom:16}), // a city may have one such corner: no closer than the neighbourhood
+const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitOdd=()=>fitTo(spots(UNUSUAL.c),{maxZoom:16}), // a city may have one such corner: no closer than the neighborhood
 ASKED=ASK.get("view");
 // The recorded crashes open framed on the city's own crashes (those the Area filter starts with), each where the city view draws it,
 // and no closer than the city view. Before, the map opened at one zoom about the city's middle, and a larger city's crashes were mostly out of view.

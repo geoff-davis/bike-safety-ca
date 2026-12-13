@@ -74,7 +74,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 
 **Wrong-side riding** is riding against the flow of traffic. A crash falls into one of three categories at most, named as in the **Wrong side** filter, the pop-ups and the streets table:
 
-- **The report says the cyclist** (coded): the report has the cyclist "travelling wrong way", or the cause is wrong side of road and the cyclist is the party at fault.
+- **The report says the cyclist** (coded): the report has the cyclist "traveling wrong way", or the cause is wrong side of road and the cyclist is the party at fault.
 - **Cited, but not against the cyclist**: the cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.
 - **The directions suggest the cyclist** (suggested): the report does not say so, but the movements point to it. For a crash between one cyclist and one motor vehicle, with both directions recorded, four patterns count: a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right; a car turning right meeting an oncoming cyclist; a car turning left meeting a cyclist going the same way. Also, where the reported movements meet only if the cyclist was on the other side, the cyclist is drawn there with a dotted line: probably riding against traffic, on the sidewalk or in the crosswalk; the report does not say which.
 
@@ -102,7 +102,7 @@ The city page's counts come from the same crash tables as the map. The summary t
 
 **Placement.** The point is within 35 m of the intersection, so the crash counts there.
 
-**Movement and wrong side.** The headings are opposite, so the pattern is the cyclist going straight and a car turning right from the opposite direction. Wrong side is neither coded nor cited: the cyclist is not "travelling wrong way" and the cause is not wrong side of road. But one cyclist and one motor vehicle, both directions recorded, with a car turning right meeting an oncoming cyclist, puts it under **suggested by movements**.
+**Movement and wrong side.** The headings are opposite, so the pattern is the cyclist going straight and a car turning right from the opposite direction. Wrong side is neither coded nor cited: the cyclist is not "traveling wrong way" and the cause is not wrong side of road. But one cyclist and one motor vehicle, both directions recorded, with a car turning right meeting an oncoming cyclist, puts it under **suggested by movements**.
 
 **Filters it passes.** Cyclists: all ages and 18 or under, not adult. Area: the city. School commute hours: yes, a weekday outside the summer break between 2:00 and 4:59 pm. Other party: turning. Wrong side: "the directions suggest the cyclist" and "either of those", not "the report says the cyclist" or "cited, but not against the cyclist". After dark: no.
 

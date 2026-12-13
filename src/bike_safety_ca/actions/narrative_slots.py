@@ -99,47 +99,47 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (
         r"school_walk_trips$",
         (
-            "modelled walking trip to school a school day",
-            "modelled walking trips to school a school day",
+            "modeled walking trip to school a school day",
+            "modeled walking trips to school a school day",
         ),
     ),
     (
         r"school_bike_trips$",
         (
-            "modelled cycling trip to school a school day",
-            "modelled cycling trips to school a school day",
+            "modeled cycling trip to school a school day",
+            "modeled cycling trips to school a school day",
         ),
     ),
     (
         r"heavy_school_trips$",
         (
-            "modelled school trip a day for a heavy children's route",
-            "modelled school trips a day for a heavy children's route",
+            "modeled school trip a day for a heavy children's route",
+            "modeled school trips a day for a heavy children's route",
         ),
     ),
     (
         r"heavy_use_trips$",
         (
-            "modelled walking and cycling trip a day for heavy use",
-            "modelled walking and cycling trips a day for heavy use",
+            "modeled walking and cycling trip a day for heavy use",
+            "modeled walking and cycling trips a day for heavy use",
         ),
     ),
     (
         r"\.trips$",
-        ("modelled walking and cycling trip a day", "modelled walking and cycling trips a day"),
+        ("modeled walking and cycling trip a day", "modeled walking and cycling trips a day"),
     ),
     (
         r"\.people$",
         (
-            "potential trip on the modelled routes using it",
-            "potential trips on the modelled routes using it",
+            "potential trip on the modeled routes using it",
+            "potential trips on the modeled routes using it",
         ),
     ),
     (
         r"\.helped$",
         (
-            "person whose modelled route it would make easier",
-            "people whose modelled routes it would make easier",
+            "person whose modeled route it would make easier",
+            "people whose modeled routes it would make easier",
         ),
     ),
     (

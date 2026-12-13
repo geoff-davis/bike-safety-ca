@@ -467,7 +467,7 @@ def rich_problems(text: str, facts: list[str], field: str = "corners") -> list[s
     [
         (
             "Birch Way / Fir Drive had 2 bike crashes, with 1,372 potential walking and cycling"
-            " trips a day (modelled, not counted); this is weaker evidence on its own.",
+            " trips a day (modeled, not counted); this is weaker evidence on its own.",
             ["watch.1", "watch.1.bike_crashes", "watch.1.trips"],
             "watch",
         ),
@@ -1433,7 +1433,7 @@ def test_the_study_expected_a_count_of_trips_is_not_the_typical_count() -> None:
 
 def test_a_bracket_does_not_hide_the_measure() -> None:
     assert not city_report._typical_given(  # NAR-09, narrative-7 round 2
-        "Elm Road / Oak Street had 6 bike crashes and the study expected 3 (modelled) school"
+        "Elm Road / Oak Street had 6 bike crashes and the study expected 3 (modeled) school"
         " walking trips a day.",
         "about 3.0",
         3.0,
@@ -1448,7 +1448,7 @@ def test_a_heavy_childrens_route_is_a_fact_the_writer_can_cite() -> None:
     assert given["children_first"][0] == first
     key = f"{first}.heavy_school_route"
     assert given["numbers"][key]["text"] == (
-        "heavily used by children, by modelled school trips a day"
+        "heavily used by children, by modeled school trips a day"
     )
     assert given["numbers"]["city.heavy_school_trips"]["value"] == nv.HEAVY_SCHOOL_TRIPS
     index = nv.Index(given)
@@ -1551,7 +1551,7 @@ def test_narrative_9_round_1() -> None:
     # NAR-13: the heavy-route mark reads as a mark, not as a count.
     assert slotted("The city had {city.heavy_school_trips}.")[1]
     shown, found = slotted("{corner.2} is above {city.heavy_school_trips}.")
-    assert found == [] and "above the mark of 50 modelled school trips a day for a heavy" in shown
+    assert found == [] and "above the mark of 50 modeled school trips a day for a heavy" in shown
     # NAR-14: a route place has a name slot.
     shown, found = slotted("{routes.place.1} had {routes.place.1.people}.")
     assert found == [] and shown.startswith("Maple Road from Cedar Avenue to Larch Street had")
@@ -1605,7 +1605,7 @@ def test_narrative_9_round_3() -> None:
     assert slotted("There were {corner.1.bike_crashes} at {corner.1} and also at {corner.2}.")[1]
     # NAR-16: a route place's count is potential trips, as the facts give it.
     assert (
-        "190 potential trips on the modelled routes using it"
+        "190 potential trips on the modeled routes using it"
         in slotted("{routes.place.1} had {routes.place.1.people}.")[0]
     )
 

@@ -37,7 +37,7 @@ The crash map is the record: what police wrote down, crash by crash. It shows th
 
 1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark for the crashes recorded there: how many, in which years, how badly people were hurt and the most common kinds of collision. Zoom in further for a diagram of each collision.
 
-    ![The crash map zoomed to a neighbourhood, with one corner's pop-up open](../images/how-to/corner.png)
+    ![The crash map zoomed to a neighborhood, with one corner's pop-up open](../images/how-to/corner.png)
 
     In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 bike crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way.
 

@@ -633,7 +633,7 @@ def _fault(cyclist: str, driver: str, move: str = "B") -> pd.DataFrame:
         ("Y", "N", "B", True, False),  # the cyclist is the party at fault for the wrong side
         ("N", "Y", "B", False, True),  # the driver is: not the cyclist's wrong-side riding
         ("N", "N", "B", False, True),  # nobody is marked at fault
-        ("N", "Y", "Q", True, False),  # the cyclist's own movement is "travelling wrong way"
+        ("N", "Y", "Q", True, False),  # the cyclist's own movement is "traveling wrong way"
     ],
 )
 def test_a_wrong_side_cause_counts_against_the_cyclist_only_when_at_fault(
