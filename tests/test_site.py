@@ -190,7 +190,28 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         '<div class="card"><b>13</b><span>bike injury crashes recorded by police,'
         " 2020–2021</span></div>"
     ) in city
-    assert '<div class="card"><b>3</b><span>involved a cyclist 18 or under</span></div>' in city
+    # How many of how many, and the share, over the records' years (#313).
+    assert (
+        '<div class="card"><b>3 of 13</b><span>(about 23%) involved a cyclist 18 or under,'
+        " 2020–2021</span></div>"
+    ) in city
+    # The two main ways in as buttons under the figures; the briefing only where built.
+    lead = city[city.index('<p class="buttons lead-actions">') :]
+    assert lead.startswith(
+        '<p class="buttons lead-actions"><a class="button" href="crash-map.html">Open the'
+        " crash map</a></p>"
+    )
+    assert city.index("lead-actions") < city.index('<nav class="actions" id="sections"')
+    # Under each section the list links to, the way back to the list (#313), styled by
+    # a class of its own: a reading page's "back" link keeps its own rules (CA-01).
+    assert city.count(site.BACK) == 4 and 'class="to-sections"' in site.BACK
+    style = (Path(site.__file__).parent / "style.css").read_text()
+    assert "\np.to-sections { display: none; }" in style
+    # The reading pages' own rule is the only one for p.back, as before.
+    assert style.count("p.back") == style.count("main.page:has(> .rail) p.back") == 1
+    for section, after in (("crashes", "model"), ("model", "routes"), ("routes", "hospital")):
+        body = city[city.index(f'<h2 id="{section}">') : city.index(f'<h2 id="{after}">')]
+        assert body.count(site.BACK) == 1
     # Corners in the ranking's order, numbered as the city's own ranks.
     assert city.index("Oak Avenue / Main Street") < city.index("Elm Street / Main Street")
     # The top corner leads the model section's table, not the summary; full reasons
@@ -222,11 +243,16 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and '<span class="draft">Draft</span>' in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
-    # Near the top, the way to a meeting: what to print, how to credit, the guide (#228).
-    meeting = city[city.index('<p class="sub meeting">') :]
-    meeting = meeting[: meeting.index("</p>")]
-    assert '<a href="#cite">credit this page</a>' in meeting
-    assert city.index('<p class="sub meeting">') < city.index('<h2 id="crashes"')
+    # Near the top, the way to a meeting: what to print, how to credit, the guide (#228),
+    # folded, one action a line (#313).
+    meeting = city[city.index('<details class="meeting">') :]
+    meeting = meeting[: meeting.index("</details>")]
+    assert meeting.startswith(
+        '<details class="meeting"><summary>Preparing for a meeting?</summary><ul><li>'
+    )
+    assert '<li><a href="#cite">Credit this page: a line to paste</a></li>' in meeting
+    assert "briefing" not in meeting and "report/index.html" not in meeting  # none built
+    assert city.index('<details class="meeting">') < city.index('<h2 id="crashes"')
     assert '<h2 id="cite">Credit this page</h2>' in city
     credits = (out / "credits" / "index.html").read_text()
     assert (
@@ -1559,8 +1585,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert "No corner in the city stands out this way." in city
     # A list with no corner in it is a figure all the same: zero (RC-002).
     assert (
-        "<b>0</b><span>stand-out corners, with more bike crashes than corners like them</span>"
-        in city
+        "<b>0</b><span>stand-out corners: more bike crashes recorded there than is typical"
+        " for corners like them" in city
     )
     # So is a column of young cyclists that counts none; with no such column, no card.
     summary = tmp_path / "out" / "exampleton" / "summary" / "exampleton_crashes_by_year.csv"
@@ -1568,7 +1594,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     counts.assign(**{"Cyclist 18 or under": 0}).to_csv(summary, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert "<b>0</b><span>involved a cyclist 18 or under</span>" in city
+    assert "<b>0 of 10</b><span>(about 0%) involved a cyclist 18 or under, 2020–2021" in city
     counts.drop(columns="Cyclist 18 or under").to_csv(summary, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     assert "involved a cyclist" not in (out / "exampleton" / "index.html").read_text()
@@ -3157,8 +3183,9 @@ def test_a_city_page_offers_the_two_page_briefing(
     out = tmp_path / "site"
     site.build(loaded, out, thumbnails=False, reports=True)
     text = (out / "plainville" / "index.html").read_text()
-    assert 'href="report/briefing.html">print the two-page briefing' in text
-    assert 'read <a href="report/index.html">the full report</a>' in text
+    assert '<a class="button quiet" href="report/briefing.html">Print the two-page briefing' in text
+    assert 'href="report/briefing.html">Print the two-page briefing on its priority' in text
+    assert '<li><a href="report/index.html">Read the full report on its priority' in text
     printed: list[str] = []
 
     def fake_print(url: str, target: Path, wait_ms: int = 0) -> Path:
@@ -3173,7 +3200,7 @@ def test_a_city_page_offers_the_two_page_briefing(
     site.build(loaded, out, thumbnails=True, reports=True)
     assert printed[-1].endswith("/plainville/report/briefing.html")
     assert (
-        'href="report/briefing.pdf">print the two-page briefing'
+        'href="report/briefing.pdf">Print the two-page briefing'
         in (out / "plainville" / "index.html").read_text()
     )
     monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2", "3"])
@@ -3426,3 +3453,17 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
         "name": "Town Active Plan",
         "url": "https://example.org/plan.pdf",
     }
+
+
+def test_the_young_cyclists_card_gives_a_share_only_where_it_means_one() -> None:
+    """#313: how many of how many, and the share; no share of no crashes, nor of a count
+    the young cyclists' exceeds."""
+    look = site.Glance(years=(2020, 2021), cyclist=166, child=70, child_label="17 or under")
+    assert site._young(look, "2020–2021") == (
+        "70 of 166",
+        "(about 42%) involved a cyclist 17 or under, 2020–2021",
+    )
+    none = site.Glance(years=(2020, 2021), cyclist=0, child=0, child_label="17 or under")
+    assert site._young(none, "2020–2021") == ("0", "involved a cyclist 17 or under, 2020–2021")
+    odd = site.Glance(years=(2020, 2021), cyclist=2, child=3, child_label="17 or under")
+    assert site._young(odd, "2020–2021")[0] == "3"
