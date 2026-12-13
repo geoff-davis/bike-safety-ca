@@ -79,6 +79,18 @@ div.figures { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 1.5rem
   font-variant-numeric: tabular-nums; }
 div.figures b { display: block; font-size: 30px; line-height: 1.1; }
 div.figures span { font-size: 14px; color: var(--muted); }
+p.coverage { max-width: 40em; margin: .6rem 0 0; }
+/* The four common tasks (#306): side by side on a wide screen, stacked on a phone, each
+   link a full row tall enough to tap. */
+div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 1.5rem; margin: 1rem 0 0; }
+section.task { border-top: 3px solid var(--accent); padding-top: .4rem; }
+section.task h3 { margin: .2rem 0 .3rem; font-size: 18px; }
+section.task p { margin: 0 0 .3rem; }
+ul.starts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap;
+  gap: 0 1rem; }
+ul.starts a, section.task p.sub a { display: inline-block; padding: .6rem 0; }
+section.task p.sub { margin: 0; }
 /* Every city in one table, a heading row for each county. Too wide for the screen, it
    scrolls sideways in its own box (.wide). */
 table.index { min-width: 780px; font-size: 15px; }

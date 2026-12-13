@@ -1919,6 +1919,93 @@ def _county_group(name: str, link: str, rows: Sequence[str] = (), anchor: str = 
     return f"<tbody>{head}{''.join(rows)}</tbody>"
 
 
+# The home page's four common tasks (#306), in the guide's words: its section, the
+# task, and what it is for.
+HOME_TASKS = (
+    (
+        "check-a-street-or-intersection",
+        "Check a street or intersection",
+        "See every bike crash police recorded there, and how each happened.",
+    ),
+    (
+        "find-intersections-to-investigate",
+        "Find intersections to investigate",
+        "The corners the crash model ranks highest, and the ones with more crashes than"
+        " corners like them.",
+    ),
+    (
+        "look-at-routes-to-a-school",
+        "Look at walking and cycling routes",
+        "Where people would walk or cycle to a school or a station, and where those routes"
+        " meet traffic.",
+    ),
+    (
+        "find-bicycle-injury-figures",
+        "Find bicycle injury figures",
+        "Emergency visits and hospital stays for bike injuries, by county and statewide.",
+    ),
+)
+
+
+def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
+    """The home page's four common tasks, each with links straight to where it starts,
+    so a visitor need not scan the table of cities (#306)."""
+
+    def links(items: Sequence[tuple[str, str]]) -> str:
+        return "".join(f'<li><a href="{href}">{e(label)}</a></li>' for label, href in items)
+
+    routed = [c for c in shown if c.routes]
+    hospital = [k for k in counties if k.hospital]
+    starts: dict[str, list[tuple[str, str]]] = {
+        HOME_TASKS[0][0]: [("Pick a city's crash map", "#cities")],
+        HOME_TASKS[1][0]: ([(REGION_TITLE, "region/index.html")] if len(shown) > 1 else [])
+        + [("Pick a city's risky intersections", "#cities")],
+        HOME_TASKS[2][0]: [(c.name, f"{c.id}/index.html#routes") for c in routed],
+        HOME_TASKS[3][0]: [("California", "state/index.html")]
+        + [(k.name, f"county/{k.id}/index.html") for k in hospital],
+    }
+    cards = []
+    for section, title, what in HOME_TASKS:
+        items = starts[section]
+        if not items:
+            continue
+        how = (
+            f'<p class="sub"><a href="{GUIDE_PAGE}#{section}">How, step by step</a></p>'
+            if _in_guide(site, section)
+            else ""
+        )
+        cards.append(
+            f'<section class="task"><h3>{e(title)}</h3><p>{e(what)}</p>'
+            f'<ul class="starts">{links(items)}</ul>{how}</section>'
+        )
+    return (
+        f'<h2 id="tasks">Start with a task</h2><div class="tasks">{"".join(cards)}</div>'
+        if cards
+        else ""
+    )
+
+
+def _coverage(shown: Sequence[City]) -> str:
+    """What the home page's headline total covers (#306): police records of crashes in
+    the cities listed, whose latest year differs from city to city; hospital figures
+    count a county's residents instead."""
+    spans = [glance(c).years for c in shown]
+    ends = sorted({span[1] for span in spans if span})
+    if not ends:
+        return ""
+    last = (
+        f" The latest records are from {ends[0]}."
+        if len(ends) == 1
+        else f" The latest records differ by city, from {ends[0]} to {ends[-1]}:"
+        " the table gives each city's years."
+    )
+    return (
+        '<p class="sub coverage">The crash total counts bike injury crashes police recorded'
+        f" at places in the cities listed.{last} Hospital figures count each county's"
+        " residents, wherever they were hurt.</p>"
+    )
+
+
 def home_page(site: Site) -> str:
     """The home page: what the site is, a search, three figures, then every city in one
     table, grouped by county, each county with its hospital figures."""
@@ -1948,7 +2035,9 @@ def home_page(site: Site) -> str:
         + _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
         + _figure(f"{total:,}", f"bike crashes recorded{f' since {first}' if first else ''}")
         + "</div>"
+        + _coverage(shown)
     )
+    hero.append(_home_tasks(site, shown, counties))
     groups = [
         _county_group(
             county.name,
