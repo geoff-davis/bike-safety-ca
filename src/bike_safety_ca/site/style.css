@@ -122,6 +122,13 @@ div.card span { font-size: 14px; color: var(--muted); }
 nav.actions { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 1.75rem 0 2rem;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 nav.actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+/* The city page's main ways in, under its figures (#313). */
+p.lead-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.25rem 0 0; }
+/* What to take to a meeting, folded: separate actions, not one sentence (#313). */
+details.meeting { margin: 1rem 0 1.5rem; font-size: 15px; }
+details.meeting summary { cursor: pointer; font-weight: 600; min-height: 44px; }
+details.meeting ul { margin: .2rem 0 0; padding-left: 1.2rem; }
+details.meeting li { margin: .35rem 0; }
 /* One main link per section, as a button; a quiet one for a link away. */
 a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.25rem;
   border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600;
@@ -191,7 +198,7 @@ a.badge { text-decoration: none; }
 a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   header, div.crumbs, nav.actions { display: none; }
-  p.meeting { display: none; }
+  details.meeting, p.lead-actions, p.to-sections { display: none; }
   .screen { display: none; }
   .region-city { break-inside: avoid; }
   /* On paper the index fits the page and wraps, rather than being cut at its edge. */
@@ -289,6 +296,8 @@ main.page tbody tr > :first-child { font-weight: 600; }
 @media print { .rail { display: none; } main.page { display: block; } }
 /* Phones (spec v2, section 14). */
 .menu { display: none; }
+/* Back to the list of sections: for a phone only (#313). */
+p.to-sections { display: none; }
 @media (max-width: 480px) {
   header, div.crumbs, main, footer { padding: 0 20px; }
   header { min-height: 56px; flex-wrap: nowrap; position: relative; }
@@ -341,6 +350,9 @@ main.page tbody tr > :first-child { font-weight: 600; }
   .cards .card b { font-size: 22px; flex: none; min-width: 5ch; }
   /* The chips wrap onto a second line rather than scroll sideways with the last one cut
      off, which hid that there was more (#229). */
+  p.to-sections { display: block; font-size: 14px; margin: 1rem 0 0; text-align: right; }
+  p.to-sections a { display: inline-flex; align-items: center; min-height: 44px; }
+  p.lead-actions a.button { flex: 1 1 100%; justify-content: center; }
   nav.actions { gap: .5rem; }
   nav.actions a { flex: 0 1 auto; max-width: 100%; border: 1px solid var(--line);
     border-radius: 999px; padding: .35rem .8rem; min-height: 0; }
