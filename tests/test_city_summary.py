@@ -362,3 +362,79 @@ def test_a_corridor_names_the_corner_each_count_is_from() -> None:
     # One corner alone names none.
     alone = F._school_facts(F.Numbers(), "corner.2", [school], (), ["A St / 1st"])
     assert "school_corner" not in alone
+
+
+def test_the_list_says_how_it_is_ordered_and_who_is_a_child() -> None:
+    """CR-11: the order and the severity point are said where the list starts, and the
+    child age only where the facts carry it; CR-15: the rounding note."""
+    held = made_up()
+    said = c.order(c.Facts(held))
+    assert "extra bike crashes (recorded minus typical), plus one for each serious" in said
+    assert "fewer crashes can come before one with more" in said and "child" not in said
+    held["child_max_age"] = 18
+    assert c.order(c.Facts(held)).endswith(" A child cyclist is one aged 18 or under.")
+    assert "added before rounding" in c._rounded_note()
+
+
+def test_the_child_age_is_the_one_the_crash_map_was_drawn_with(tmp_path) -> None:
+    """RW-02: the age comes from the map holding the counts, not the config as it is now."""
+    from bike_safety_ca.actions import facts as F
+
+    page = tmp_path / "crash-map.html"
+    page.write_text('<select id="who"><option value="child">16 or under</option></select>')
+    assert F.map_child_age(page) == 16
+    page.write_text("<p>no age filter</p>")
+    assert F.map_child_age(page) is None
+    assert F.map_child_age(None) is None
+
+
+def test_a_corridor_is_placed_by_its_highest_ranked_corner() -> None:
+    """RW-01: said only where a group of corners is listed."""
+    held = made_up()
+    assert "highest-ranked corner" not in c.order(c.Facts(held))
+    held["entries"][1]["kind"] = "corridor"
+    assert "placed by its highest-ranked corner." in c.order(c.Facts(held))
+
+
+def test_residents_route_rule_promises_no_modelled_changes() -> None:
+    """CR-10: the residents' version leaves the studies' changes out, so its rule does not
+    promise them."""
+    from bike_safety_ca.site import advocate_report as A
+
+    held = made_up() | {
+        "route_findings": {"rule": "... and the change of each kind ...", "places": []}
+    }
+    out = A.residents_facts(held)
+    assert out["route_findings"]["rule"] == A.RESIDENTS_RULE
+    assert "change of each kind" not in A.RESIDENTS_RULE
+    assert held["route_findings"]["rule"].startswith("...")  # the staff facts are left as they are
+
+
+def test_a_crossing_of_a_street_is_not_said_twice() -> None:
+    """CR-10: "Crossing of Bush Street" reads "a hard crossing of Bush Street"."""
+    facts = c.Facts(made_up())
+    place = {"kind": "crossing", "mode": "walk", "where": "Crossing of Bush Street", "why": ""}
+    line = c._place(facts, place)
+    assert "a hard crossing of Bush Street" in line and "Crossing of" not in line
+    other = c._place(facts, {**place, "where": "Main St / Oak Ave"})
+    assert "a hard crossing at Main St / Oak Ave" in other
+
+
+def test_a_modelled_change_at_a_crossing_is_at_the_crossing() -> None:
+    """CR-10: a change at "Crossing of Arastradero Road" is "at the crossing of" it."""
+    held = made_up()
+    held["numbers"]["b.helped"] = n(40)
+    barrier = {
+        "key": "k",
+        "rank": 1,
+        "mode": "bike",
+        "treatment": "signal or crossing beacon",
+        "label": "Crossing of Arastradero Road near Clemo Avenue",
+        "along": True,
+        "helped": "b.helped",
+    }
+    line = c._barrier(c.Facts(held), barrier)
+    assert "beacon at the crossing of Arastradero Road near Clemo Avenue" in line
+    assert "on Crossing" not in line
+    along = c._barrier(c.Facts(held), {**barrier, "label": "Oak Street"})
+    assert "beacon on Oak Street" in along
