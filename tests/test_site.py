@@ -218,7 +218,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # are folded.
     assert "Highest predicted risk" not in city
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
         in city
     )
     # The table holds every top corner, more than the list above it, and says so.
@@ -1380,7 +1380,7 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     assert "TIMS" in region
     # The home page leads there from under the table of cities.
     home = (out / "index.html").read_text()
-    assert "</table></div><p>To see each city's top corners next to the others', go to" in home
+    assert "</table></div><p>To compare the cities' top intersections, see" in home
     assert '<a href="region/index.html">cities side by side</a>.</p>' in home
 
 
@@ -1424,17 +1424,18 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     )
     # In the table and in the table of what the model saw, and the page says so.
     assert (
-        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">{to_oak}</td>' in city
+        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak}</td>'
+        in city
     )
     assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
     assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
-    assert "not verdicts. A corner's name opens it on the map.</p>" in city
+    assert "not verdicts. An intersection's name opens it on the map.</p>" in city
     # The corners with unusually many crashes open the map's view of those.
     assert (
-        f'<td data-label="Corner"><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
+        f'<td data-label="Intersection"><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
         "Elm Street / Main Street</a>"
     ) in city
-    assert "See these corners on the map</a>. A corner's name opens it on the map. " in city
+    assert "See these corners on the map</a>. An intersection's name opens it on the map. " in city
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {
         "risk": {
             (1, "Oak Avenue / Main Street"): "37.00100,-122.00100",
@@ -1458,7 +1459,7 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
         assert "corner=" not in old and "name opens it" not in old
         assert (
-            '<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
             in old
         )
         assert "See these corners on the map</a>. Listed:" in old
@@ -1491,7 +1492,7 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     )
     assert "corner=" not in moved and "name opens it" not in moved
     assert (
-        '<tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Oak Avenue / Main Street</td>'
+        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
         in moved
     )
     assert "See the risky intersections on the map</a>" in moved
@@ -1569,7 +1570,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Corner">Elm Street / Main Street<span class="sub">Also a'
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
         '<td class="n" data-label="Typical for a corner like it">about&nbsp;0.2</td>'
         '<td data-label="Could it be chance?">Very unlikely</td></tr></tbody>'
@@ -1645,12 +1646,13 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
     page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
     assert (
-        '<td data-label="Corner">unnamed<span class="sub">Also a risky intersection</span>' in page
+        '<td data-label="Intersection">unnamed<span class="sub">Also a risky intersection</span>'
+        in page
     )
     # In the risky intersections' table (its cells labelled for a phone) and in the
     # table of reasons.
     assert said in page and page.count("<td>unnamed</td>") == 1
-    assert page.count('<td data-label="Corner">unnamed</td>') == 1
+    assert page.count('<td data-label="Intersection">unnamed</td>') == 1
     assert page.count("unnamed") == 3 and not re.search(r"\bnan\b", page)
 
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
@@ -3251,14 +3253,14 @@ def test_a_phone_gets_a_menu_and_labelled_corners() -> None:
     ) in page
     assert page.index('<nav class="site">') < page.index("<details class=")
     table = (
-        '<table class="corners"><thead><tr><th class="n">Rank</th><th>Corner</th>'
+        '<table class="corners"><thead><tr><th class="n">Rank</th><th>Intersection</th>'
         '<th class="n">Typical &amp; more</th></tr></thead><tbody>'
         '<tr><td class="n">1</td><td><a href="x">A</a></td><td class="n">3</td></tr>'
         "</tbody></table>"
     )
     assert site._labelled(table) == table.replace(
         '<td class="n">1</td><td><a',
-        '<td class="n" data-label="Rank">1</td><td data-label="Corner"><a',
+        '<td class="n" data-label="Rank">1</td><td data-label="Intersection"><a',
     ).replace('<td class="n">3</td>', '<td class="n" data-label="Typical &amp; more">3</td>')
     # Any other table is left alone.
     other = "<table><tr><td>1</td></tr></table>"
@@ -3293,7 +3295,7 @@ def test_a_city_s_lead_names_the_trips_its_studies_cover(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     lead = (
-        "Where cyclists are hurt in Exampleton, which corners the crash model flags,"
+        "Where cyclists are hurt in Exampleton, which intersections the crash model flags,"
         f" and how people walk and bike {trips}."
     )
     assert f">{lead}</p>" in city

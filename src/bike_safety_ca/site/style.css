@@ -57,7 +57,7 @@ main :is(p, ul, ol):has(img) { max-width: none; }
 code { overflow-wrap: anywhere; }
 /* A picture in a page written in Markdown (the guide, the method pages). */
 main p > img { max-width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; }
-.sub, .aside { color: var(--muted); font-size: 14px; font-weight: 400; }
+.sub, .aside { color: var(--muted); font-size: 15px; font-weight: 400; }
 .aside { margin-left: .6rem; }
 .glance { background: var(--soft); border-left: 4px solid var(--accent); padding: .8rem 1rem;
           margin: 1rem 0; }
@@ -120,7 +120,7 @@ p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 .region-city { border-top: 1px solid var(--line); padding-top: .5rem; }
 .region-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
 .region-cols h3 { font-size: 15px; margin: .5rem 0 .25rem; }
-.region-cols li .sub { display: block; font-size: 13px; }
+.region-cols li .sub { display: block; font-size: 14px; }
 @media (max-width: 480px) { .region-cols { grid-template-columns: 1fr; } }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
@@ -152,7 +152,7 @@ a.button.quiet:hover { background: var(--soft); color: var(--accent-hover); }
 p.more { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: 14px; }
 ul.more { list-style: none; padding: 0; font-size: 14px; }
 ul.more li { margin: .35rem 0; }
-p.caveat { font-size: 14px; color: var(--muted); max-width: 52em; }
+p.caveat { font-size: 15px; color: var(--muted); max-width: 52em; }
 /* A map's preview, itself the link, beside what the map is and the way in. */
 div.pair, section.study div.top { display: flex; flex-wrap: wrap; gap: 1.5rem 2rem;
   align-items: flex-start; }
@@ -165,7 +165,7 @@ table.corners thead th, table.index thead th { text-transform: none; letter-spac
   vertical-align: bottom; }
 table.corners td.n { white-space: nowrap; }
 p.more { max-width: none; }
-table.corners td .sub { display: block; font-size: 13px; }
+table.corners td .sub { display: block; font-size: 14px; }
 /* Each route study a card: the map and the way in, its priorities, its sources. */
 section.study { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1.25rem;
   overflow: hidden; }
@@ -247,7 +247,7 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #found { list-style: none; margin: 0; padding: 0; }
 #found li { border-bottom: 1px solid var(--line); }
 #found a { display: block; padding: .35rem .2rem; }
-#found small { display: block; color: var(--muted); font-size: 13px; }
+#found small { display: block; color: var(--muted); font-size: 14px; }
 /* A place with no page: the way to the list of what the site covers (#307). */
 #found li.cover a { font-size: 14px; color: var(--muted); }
 /* A change in police reporting that makes recent years look safer (checks.reporting). */
@@ -257,7 +257,7 @@ form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A change in police reporting, under the crash map's way in: muted, why the yearly
    counts are shown, then the counts, then the agency's detail (#309). */
 div.reporting { margin: 1.5rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--line); }
-div.reporting p { font-size: 14px; color: var(--muted); max-width: 42em; margin: .4rem 0; }
+div.reporting p { font-size: 15px; color: var(--muted); max-width: 42em; margin: .4rem 0; }
 div.reporting p.why { display: flex; gap: .5rem; align-items: flex-start; color: inherit; }
 div.reporting svg.warn-ic { flex: 0 0 auto; margin-top: .1em; width: 16px; height: 16px; color: var(--muted); }
 figure.years { margin: .8rem 0; overflow-x: auto; max-width: 100%; }
@@ -271,7 +271,7 @@ ol.years-list li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 2
 ol.years-list .bar span { display: block; height: 12px; background: #9fb0a6; min-width: 1px; }
 ol.years-list .n { text-align: right; width: auto; } /* not the 3rem of a table's .n */
 figure.years figcaption { font-size: 14px; font-weight: 600; margin-bottom: .3rem; }
-figure.years p.part { font-size: 13px; margin: .2rem 0 0; }
+figure.years p.part { font-size: 14px; margin: .2rem 0 0; }
 /* Text pages (how to use, methods, credits): the text beside a rail of links to its
    sections, the same shell as a hospital report's page (spec v2, section 16). */
 main.page > .text { min-width: 0; }
@@ -301,7 +301,7 @@ a.task .name { font-weight: 700; color: var(--accent); text-decoration: underlin
   text-underline-offset: 3px; }
 a.task .for { font-size: 15px; }
 a.task:hover { border-color: var(--accent); }
-ul.tasks + p { font-size: 14px; color: var(--muted); margin-top: 1rem; }
+ul.tasks + p { font-size: 15px; color: var(--muted); margin-top: 1rem; }
 main.page thead th { text-transform: none; letter-spacing: 0; color: var(--muted);
   border-bottom: 2px solid var(--fg); padding: 8px 12px; }
 main.page tbody td, main.page tbody th { font-size: 15px; padding: 12px; vertical-align: top;
