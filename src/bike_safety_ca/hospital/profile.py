@@ -129,6 +129,32 @@ CHART_NOTE = (
     "interval for chance, treating 2023–2024 as one draw of the underlying risk."
 )
 TABLE_NOTE = "The ranges in the table cover hidden counts only, not chance."
+# Each chart's table in the appendix: the id of its heading, and its title (#312).
+TABLES_AT = {
+    "totals": ("table-totals", "Bike injuries treated in hospital, all riders"),
+    "sexes": ("table-sexes", "Bike injuries treated in hospital, by sex"),
+    "vehicle": ("table-vehicle", "Motor vehicle involved, share of bicycle injuries treated"),
+    "ebike": ("table-ebike", "Electric bicycles, by age"),
+    "ebike_sex": ("table-ebike-sex", "Electric bicycles, by sex"),
+    "admitted": ("table-admitted", "Share admitted, by age"),
+    "trend_ed": ("table-trend-ed", "ED visits per 100,000 residents, by year"),
+    "trend_hosp": ("table-trend-hosp", "Admissions per 100,000 residents, by year"),
+}
+
+
+def _table_head(key: str) -> str:
+    """An appendix table's heading, with the id its chart's note links to."""
+    anchor, title = TABLES_AT[key]
+    return f'<h3 id="{anchor}">{title}</h3>'
+
+
+def _see(*keys: str) -> str:
+    """A chart's note: where its figures are as a table, linked, so that a reader who
+    cannot see the chart, or cannot read it on a phone, goes straight to them."""
+    found = " and ".join(f"[{TABLES_AT[k][1]}](#{TABLES_AT[k][0]})" for k in keys)
+    return f"The figures as a table, in the appendix: {found}."
+
+
 # Said once near the top of each report, before the first range.
 RANGES = (
     "Why some figures are ranges: CDPH hides small counts to protect patients' privacy, so a "
@@ -511,28 +537,36 @@ def _pick(
     """The groups that could have the highest (or lowest) figure, given every group's range,
     named with their figures as text; None when more than three could, as where most counts
     are hidden.  A group could be highest when its top reaches the highest bottom of any
-    group, and lowest when its bottom reaches the lowest top."""
+    group, and lowest when its bottom reaches the lowest top.
+
+    Groups that could each be the end are named in the frame's own order (youngest first,
+    by age), each figure with its group, and said to overlap: none is put first as if it
+    had won (#312), as where hidden counts leave the youngest ages a wide range."""
     known = frame.dropna(subset=["low", "high"])
     if known.empty:
         return None
-    order = _middle(known).sort_values(ascending=not highest).index
     if highest:
         level = known["high"] >= known["low"].max()
     else:
         level = known["low"] <= known["high"].min()
-    tied = [g for g in order if level[g]]
+    tied = [g for g in known.index if level[g]]
     if len(tied) > 3:
         return None
-    each = [text(_at(frame, g)) for g in tied]
     if len(tied) == 1:
-        return str(tied[0]), each[0]
-    names = ", ".join(tied[:-1]) + f" or {tied[-1]} (too close to tell apart)"
+        return str(tied[0]), text(_at(frame, tied[0]))
+    wide = _AS_RANGE.get(text, text)  # the overlap shown, not hidden in "about"
+    each = [f"{wide(_at(frame, g))} at {g}" for g in tied]
+    names = ", ".join(tied[:-1]) + f" or {tied[-1]} ({TIED})"
     return names, ", ".join(each[:-1]) + f" and {each[-1]}"
+
+
+# Said of groups whose figures overlap, so that any of them could be the highest or lowest.
+TIED = "their figures overlap: too close to tell apart"
 
 
 def _names(picked: tuple[str, str]) -> list[str]:
     """The groups a ``_pick`` names."""
-    return picked[0].removesuffix(" (too close to tell apart)").replace(" or ", ", ").split(", ")
+    return picked[0].removesuffix(f" ({TIED})").replace(" or ", ", ").split(", ")
 
 
 def _ends(
@@ -591,7 +625,7 @@ def _vehicle_line(vehicle: pd.DataFrame) -> str:
 
 
 def _middle(frame: pd.DataFrame) -> pd.Series:
-    """The middle of each row's range, for picking the highest and lowest group."""
+    """The middle of each row's range."""
     return (frame["low"] + frame["high"]) / 2
 
 
@@ -763,6 +797,14 @@ def _share_text(figure: pd.Series) -> str:
 
 def _share_point(figure: pd.Series) -> str:
     return _point(figure["low"], figure["high"], 100, unit="%")
+
+
+# Groups too close to tell apart are each given as a range, not a point, so the reader
+# sees the overlap: a wide range from hidden counts ("0 to 6%") can cover a narrow one.
+_AS_RANGE: dict[Callable[[pd.Series], str], Callable[[pd.Series], str]] = {
+    _rate_point: _rate_text,
+    _share_point: _share_text,
+}
 
 
 def charts(
@@ -962,7 +1004,7 @@ def trend_section(
         "<!-- chart: trend_rates -->",
         "",
         "Visits and admissions per 100,000 residents in each year, each visit counted once. "
-        f"Bands: a 95% interval for chance. {CREDIT}",
+        f"{_see('trend_ed', 'trend_hosp')} Bands: a 95% interval for chance. {CREDIT}",
         "",
         "### Motor vehicles and e-bikes",
         "",
@@ -988,9 +1030,9 @@ def trend_section(
         "",
     ]
     tables = []
-    for outcome, what in (("ed", "ED visits"), ("hosp", "Admissions")):
+    for outcome in OUTCOMES:
         tables += [
-            f"### {what} per 100,000 residents, by year",
+            _table_head(f"trend_{outcome}"),
             "",
             "| Year | " + " | ".join(keys) + " |",
             "|---|" + "---:|" * len(keys),
@@ -1080,7 +1122,7 @@ def _markdown(
         "department visits plus hospital "
         "admissions per 100,000 residents a year, each visit counted once (a visit that ends "
         "in admission counts once, as an admission). Share admitted: the share of those that were "
-        f"admissions. {CHART_NOTE} {CREDIT}",
+        f"admissions. {_see('totals')} {CHART_NOTE} {CREDIT}",
         "",
         "## Bike injuries treated in hospital, by age and sex",
         "",
@@ -1089,7 +1131,7 @@ def _markdown(
         "<!-- chart: sexes -->",
         "",
         "As above, for women and men. Records with sex other than male or female, or not "
-        f"recorded, are left out: {unknown_sex(folder)}. {CHART_NOTE} {CREDIT}",
+        f"recorded, are left out: {unknown_sex(folder)}. {_see('sexes')} {CHART_NOTE} {CREDIT}",
         "",
         "## How often a motor vehicle was involved, by age",
         "",
@@ -1098,7 +1140,8 @@ def _markdown(
         "<!-- chart: vehicle -->",
         "",
         "Share of bicycle injuries treated (emergency department visits plus admissions) coded "
-        f"as a collision with a motor vehicle in traffic. {CHART_NOTE} {CREDIT}",
+        f"as a collision with a motor vehicle in traffic. {_see('vehicle')} {CHART_NOTE} "
+        f"{CREDIT}",
         "",
         "## Electric bicycles, by age",
         "",
@@ -1114,7 +1157,7 @@ def _markdown(
         "involved: the share coded as a collision with a motor vehicle, for each kind of "
         "bicycle. By sex, "
         f"e-bikes were {women} of injuries treated among women and {men} among men. "
-        f"{CHART_NOTE} {CREDIT}",
+        f"{_see('ebike', 'ebike_sex')} {CHART_NOTE} {CREDIT}",
         "",
         "## How serious: share of injuries treated that were admissions",
         "",
@@ -1122,7 +1165,11 @@ def _markdown(
         "",
         # A county's ages split by bicycle and vehicle leave too few counts for a chart; its
         # figures are in the appendix and the table below.
-        *(["<!-- chart: admitted -->", "", f"{CHART_NOTE} {CREDIT}", ""] if not county else []),
+        *(
+            ["<!-- chart: admitted -->", "", f"{_see('admitted')} {CHART_NOTE} {CREDIT}", ""]
+            if not county
+            else []
+        ),
         "| All ages | Motor vehicle involved | No motor vehicle |",
         "|---|---:|---:|",
         *(
@@ -1132,7 +1179,7 @@ def _markdown(
             for ebike, label in ((True, "Electric bicycle"), (False, "Other bicycle"))
         ),
         "",
-        f"*{TABLE_NOTE}* {CREDIT}",
+        f"*{TABLE_NOTE}* {CREDIT}" + (f" {_see('admitted')}" if county else ""),
         "",
         *trend_body,
         "## Limits",
@@ -1155,7 +1202,7 @@ def _markdown(
         "",
         "## Appendix: the figures as tables",
         "",
-        "### Bike injuries treated in hospital, all riders",
+        _table_head("totals"),
         "",
         "| Age | ED visits per 100,000 | Admissions per 100,000 | Both per 100,000 | "
         "Share admitted |",
@@ -1172,7 +1219,7 @@ def _markdown(
         '*Rates are per resident a year; each visit is counted once. "Suppressed" marks a '
         f"count the source hides (under 11), entered as 1 to 10. {TABLE_NOTE}* " + CREDIT,
         "",
-        "### Bike injuries treated in hospital, by sex",
+        _table_head("sexes"),
         "",
         "| Age | Both per 100,000, female | Both per 100,000, male | Share admitted, female | "
         "Share admitted, male |",
@@ -1185,7 +1232,7 @@ def _markdown(
         f"*Records with sex other than male or female, or not recorded, are left out. "
         f"{TABLE_NOTE}* {CREDIT}",
         "",
-        "### Motor vehicle involved, share of bicycle injuries treated",
+        _table_head("vehicle"),
         "",
         "| Age | All riders |",
         "|---|---:|",
@@ -1193,7 +1240,7 @@ def _markdown(
         "",
         f"*{TABLE_NOTE}* {CREDIT}",
         "",
-        "### Electric bicycles, by age",
+        _table_head("ebike"),
         "",
         f"| Age | {ebike_head}",
         "|---|---:|---:|---:|",
@@ -1201,7 +1248,7 @@ def _markdown(
         "",
         f"*{TABLE_NOTE}* {CREDIT}",
         "",
-        "### Electric bicycles, by sex",
+        _table_head("ebike_sex"),
         "",
         f"| Sex | {ebike_head}",
         "|---|---:|---:|---:|",
@@ -1209,7 +1256,7 @@ def _markdown(
         "",
         f"*{TABLE_NOTE}* {CREDIT}",
         "",
-        "### Share admitted, by age",
+        _table_head("admitted"),
         "",
         "| Age | E-bike, motor vehicle | Other, motor vehicle | E-bike, no motor vehicle | "
         "Other, no motor vehicle |",

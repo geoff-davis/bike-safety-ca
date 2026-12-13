@@ -112,8 +112,10 @@ LONG = 15
 
 
 def _block(tag: str) -> str:
-    """One element, never running on past its own closing tag to a later one."""
-    return rf"<{tag}>(?:(?!</{tag}>).)*</{tag}>"
+    """One element, never running on past its own closing tag to a later one; its opening
+    tag may carry attributes, as an appendix table's heading carries the id a chart's note
+    links to."""
+    return rf"<{tag}(?:\s[^>]*)?>(?:(?!</{tag}>).)*</{tag}>"
 
 
 _HEADS = rf"(?:{_block('h2')}\s*|{_block('h3')}\s*)"
