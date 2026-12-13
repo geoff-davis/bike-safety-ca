@@ -334,7 +334,8 @@ def body(
     )
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        f'<div class="report"><div class="band"><p class="kicker">For residents</p>'
+        f'<div class="report"><div class="band">{cr.qr(cr._site(facts, "report/" + PAGE), cr.WEB_VERSION)}'
+        '<p class="kicker">For residents</p>'
         f"<h1>Bike safety in {city}: places to raise</h1>"
         f'<p class="sub">Records {cr._through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(cr.SITE)}">bikesafetyca.org</a></p>'

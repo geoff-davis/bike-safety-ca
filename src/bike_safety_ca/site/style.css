@@ -436,6 +436,8 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report .band .kicker { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--accent); }
 .report .band h1 { margin: 2px 0 4px; }
+/* The QR code is for paper; on screen the page is open already or a link away. */
+.report .band figure.qr { display: none; }
 .report .band .sub { margin: 0; }
 .report ul.headline { display: flex; flex-wrap: wrap; gap: 8px 28px; list-style: none; padding: 0; margin: 10px 0 0; }
 .report ul.headline li { display: flex; flex-direction: column; }
@@ -490,6 +492,12 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   main.report + footer { display: none; }
   .report .band { margin: 0 0 6px; padding: 8px 12px; border-top-width: 4px; }
   .report .band .kicker { font-size: 7pt; }
+  /* The QR code to the web version, top right of the band, about 3/4 inch. */
+  .report .band figure.qr { display: block; float: right; width: 1.45in; margin: 0 0 4px 10px;
+                            text-align: center; }
+  .report .band figure.qr svg { display: block; width: .75in; height: .75in; margin: 0 auto; }
+  .report .band figure.qr figcaption { font-size: 6.5pt; line-height: 1.2; margin-top: 2px; text-wrap: balance; }
+  .report .band figure.qr .nowrap { white-space: nowrap; }
   .report h1 { font-size: 16pt; margin: 0 0 2px; }
   .report ul.headline { margin-top: 4px; gap: 4px 22px; }
   .report ul.headline b { font-size: 15pt; }
