@@ -621,41 +621,49 @@ def years_chart(city: City, to: str = "") -> str:
     top = max(n for _, n in counts) or 1
     width, height, gap = 36, 90, 8
     last = counts[-1][0]
-    # A year the records end inside is said to be part of one; December ends it.
-    part = f" ({last} to {to.split()[0]})" if end == last and not to.startswith("December") else ""
+    # A year the records end inside is part of one; December ends it. Its bar is marked
+    # where it stands, and the month the records reach is said under the bars, so a short
+    # last bar is not read as a fall in crashes (#309).
+    part = end == last and not to.startswith("December")
+    star = {last: "*"} if part else {}
     bars = []
     for i, (year, n) in enumerate(counts):
         x, h = i * (width + gap), round(height * n / top)
         bars.append(
             f'<rect x="{x}" y="{18 + height - h}" width="{width}" height="{h}"/>'
             f'<text x="{x + width / 2}" y="{14 + height - h}">{n}</text>'
-            f'<text x="{x + width / 2}" y="{height + 34}">{year}</text>'
+            f'<text x="{x + width / 2}" y="{height + 34}">{year}{star.get(year, "")}</text>'
         )
     span = len(counts) * (width + gap) - gap
     # Every injury crash, not only bike crashes: a gap in an agency's reporting shows in
     # all of its reports, and a reader beside the page's bike count is told which (#220).
-    said = (
-        f"Injury crashes of every kind, not only bike crashes, recorded by police in"
-        f" {city.name}, by year{part}"
-    )
-    words = ", ".join(f"{year}: {n}" for year, n in counts)
+    # Said above the bars, so what is counted is known before the first count (#309).
+    said = f"Police-reported injury crashes involving all road users in {city.name}, by year"
+    within = f"{last} (January to {to.split()[0]})" if part else ""
+    words = ", ".join(f"{within or year if year == last else year}: {n}" for year, n in counts)
     # A phone's column is too narrow for the bars side by side at a size their figures
     # read at: there the same counts are a bar per line, the year and the count beside
     # it, which fits any width. Only one of the two is shown, so it is read once.
     rows = (
         f'<ol class="years-list" aria-label="{e(said)}">'
         + "".join(
-            f'<li><span class="y">{year}</span><span class="bar">'
+            f'<li><span class="y">{year}{star.get(year, "")}</span><span class="bar">'
             f'<span style="width:{100 * n / top:.0f}%"></span></span>'
             f'<span class="n">{n}</span></li>'
             for year, n in counts
         )
         + "</ol>"
     )
+    note = (
+        f'<p class="part">*{last} is part of a year: the records run through {e(to)}.</p>'
+        if part
+        else ""
+    )
     return (
-        f'<figure class="years"><svg viewBox="0 0 {span} {height + 40}" width="{span}"'
-        f' height="{height + 40}" role="img" aria-label="{e(said)}. {words}.">'
-        f"{''.join(bars)}</svg>{rows}<figcaption>{e(said)}.</figcaption></figure>"
+        f'<figure class="years"><figcaption>{e(said)}</figcaption>'
+        f'<svg viewBox="0 0 {span} {height + 40}" width="{span}"'
+        f' height="{height + 40}" role="img" aria-label="{e(said)}. {e(words)}.">'
+        f"{''.join(bars)}</svg>{rows}{note}</figure>"
     )
 
 
@@ -1376,10 +1384,20 @@ def city_page(
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
     notes = reporting_notes(city)
+    # Why the chart is there comes first, then the counts, then the agency's detail (#309).
+    # A fall in reported crashes is not said to be a fall in crashes.
+    # With no yearly table there is no chart: then the line says what the change means
+    # without pointing to one, and the agency's detail follows as before (RC-01).
+    chart = years_chart(city, look.to) if notes else ""
     reporting_note = (
         '<div class="reporting">'
-        + "".join(f"<p>{WARN_ICON}{e(note)}</p>" for note in notes)
-        + years_chart(city, look.to)
+        f'<p class="why">{WARN_ICON}<span>'
+        + ("<b>Why this chart is here:</b> police" if chart else "Police")
+        + f" reporting in {e(city.name)} appears to have changed."
+        + (" Fewer crashes in these counts" if chart else " Fewer recorded crashes")
+        + " can mean fewer reports, not safer streets.</span></p>"
+        + chart
+        + "".join(f'<p class="detail">{e(note)}</p>' for note in notes)
         + "</div>"
         if notes
         else ""
