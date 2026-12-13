@@ -1258,6 +1258,38 @@ def _young(look: Glance, period: str) -> tuple[str, str]:
     return f"{look.child:,} of {look.cyclist:,}", f"(about {share}%) {label}"
 
 
+def _kind(address: str, size: str) -> str:
+    """What a report's link opens: a PDF and its size, or a page to print."""
+    if address.endswith(".pdf"):
+        return f"PDF, {size}" if size else "PDF"
+    return "web page, prints from your browser"
+
+
+def _reports_box(briefing: str, briefing_size: str, residents: str) -> str:
+    """A city page's reports on its priority corners, near the top where they are seen
+    (not folded into the meeting list): the two-page briefing, the full report and, where
+    the city has one, the residents' version, each with what it is for."""
+    items = [
+        f'<li><a href="{e(briefing)}">Two-page briefing</a>'
+        f' <span class="sub">{_kind(briefing, briefing_size)}</span>'
+        "<br>The priority corners on two pages, to print and hand out.</li>"
+        if briefing
+        else "",
+        '<li><a href="report/index.html">Full report</a>'
+        "<br>Each priority corner in detail: its crashes, the city's plans for it and the"
+        " steps to take.</li>",
+        f'<li><a href="{e(residents)}">For residents</a>'
+        "<br>The places to raise with the city: who to bring them to, and what to bring.</li>"
+        if residents
+        else "",
+    ]
+    return (
+        '<section class="reports" aria-labelledby="reports">'
+        '<h2 id="reports">Reports on its priority corners</h2>'
+        f"<ul>{''.join(items)}</ul></section>"
+    )
+
+
 def _card(number: str, label: str) -> str:
     """One of a city page's figures, in a bordered card."""
     return f'<div class="card"><b>{number}</b><span>{label}</span></div>'
@@ -1322,9 +1354,13 @@ def city_page(
     at_edge: int | None = None,
     report: bool = False,
     briefing: str = "",
+    residents: str = "",
+    briefing_size: str = "",
 ) -> str:
-    """A city's page; ``report``: the build wrote its printable report, and ``briefing``
-    the address of its two-page briefing beside it (#303). ``on_map`` is the number of
+    """A city's page; ``report``: the build wrote its printable report, ``briefing``
+    the address of its two-page briefing beside it (#303) and ``briefing_size`` the size of
+    its PDF, and ``residents`` the address of its residents' version, where the build
+    wrote one. ``on_map`` is the number of
     the city's bike crashes its crash map holds, and ``at_edge`` how many of those it
     marks as outside the city's outline, when they are known (``map_count``,
     ``map_at_edge``)."""
@@ -1395,6 +1431,8 @@ def city_page(
         )
         + "</p>"
     )
+    if report:
+        parts.append(_reports_box(briefing, briefing_size, residents))
     parts.append(
         '<nav class="actions" id="sections" aria-label="On this page">'
         + "".join(
@@ -1416,12 +1454,8 @@ def city_page(
     # separate actions rather than one long sentence, so the first screen stays short
     # (#313). Each is offered only where the page has it.
     meeting = [
-        f'<a href="{e(briefing)}">Print the two-page briefing on its priority corners</a>'
-        if report and briefing
-        else "",
-        '<a href="report/index.html">Read the full report on its priority corners</a>'
-        if report
-        else "",
+        # The reports are listed in their own box above; this points to it.
+        '<a href="#reports">The reports on its priority corners</a>' if report else "",
         '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
         '<a href="#cite">Credit this page: a line to paste</a>',
         _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
@@ -1605,15 +1639,28 @@ def city_page(
         + '<a class="button quiet" href="../state/index.html">California, statewide</a>'
         "</p></section>" + BACK
     )
-    if downloads:
-        links = "".join(
+    # The reports first where the city has them, then the maps and lists.
+    reports = (
+        [
+            f'<li><a href="{e(briefing)}">Two-page briefing on its priority corners</a>'
+            f' <span class="sub">{_kind(briefing, briefing_size)}</span></li>'
+            if briefing
+            else "",
+            '<li><a href="report/index.html">Full report on its priority corners</a>'
+            ' <span class="sub">web page, prints from your browser</span></li>',
+        ]
+        if report
+        else []
+    )
+    if downloads or reports:
+        links = "".join(reports) + "".join(
             f'<li><a href="{name}">{e(_pdf_label(name, city))}</a>'
             f' <span class="sub">PDF, {_size(source)}</span></li>'
             for name, source in downloads.items()
         )
         parts.append(
-            '<h2 id="prints">Printable maps and lists</h2>'
-            "<p>PDFs to print or hand out at a meeting.</p>"
+            f'<h2 id="prints">Printable {"reports, maps" if report else "maps"} and lists</h2>'
+            f"<p>{'To' if report else 'PDFs to'} print or hand out at a meeting.</p>"
             f'<ul class="prints">{links}</ul>'
         )
     # The line to paste is a section of its own, where the meeting line above points,
@@ -3986,6 +4033,14 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             if thumbnails and can_print():
                 print_briefing(out / city.id / briefing)
                 briefing = f"report/{city_report.BRIEFING_PDF}"
+        # The residents' version, where the city has one (config/reports/advocate.yaml).
+        from bike_safety_ca.site import advocate_report
+
+        residents = ""
+        if report is not None and (out / city.id / "report" / advocate_report.PAGE).is_file():
+            residents = f"report/{advocate_report.PAGE}"
+        printed = out / city.id / briefing
+        briefing_size = _size(printed) if briefing.endswith(".pdf") and printed.is_file() else ""
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
         page(
@@ -3999,6 +4054,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 map_at_edge(map_text),
                 report=report is not None,
                 briefing=briefing,
+                residents=residents,
+                briefing_size=briefing_size,
             ),
         )
     for county in site.counties.values():

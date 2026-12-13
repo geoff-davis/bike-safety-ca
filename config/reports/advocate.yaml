@@ -30,3 +30,14 @@
   safe_routes:
     name: Mountain View Safe Routes to School program
     url: "https://www.mountainview.gov/our-city/departments/public-works/roads-and-transportation/walking-and-bicycling-in-mountain-view/suggested-routes-to-schools"
+
+- city: palo-alto
+  committee:
+    name: Pedestrian and Bicycle Advisory Committee (PABAC)
+    url: "https://www.cityofpaloalto.org/Departments/Transportation/Bicycling-Walking/Pedestrian-and-Bicycle-Advisory-Committee-PABAC"
+  council: Palo Alto City Council
+  safe_routes:
+    name: Palo Alto Safe Routes to School program
+    # A partnership of the city, the school district and the PTA; the city's maps give
+    # this short address for it.
+    url: "https://www.cityofpaloalto.org/saferoutes"
