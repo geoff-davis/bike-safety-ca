@@ -123,6 +123,7 @@ cities:
     routes:
       - ../walkbike-routes-reports/mountain_view_schools_2026-12-13/site
       - ../walkbike-routes-reports/mountain_view_downtown_2026-12-13/site
+      - ../walkbike-routes-reports/mountain_view_caltrain_2026-12-13/site
   - id: napa
     name: Napa
     county: napa
