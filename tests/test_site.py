@@ -2548,7 +2548,7 @@ def test_a_crash_map_s_street_names_are_read_once_each_in_order() -> None:
 
 
 def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     routes = {
         **ROUTES,
@@ -2567,9 +2567,46 @@ def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
         '<html><body><script>const LABELS=[["Main Street",34.1,-118.1,0],'
         '["Ash Lane",34.1,-118.2,0]];</script></body></html>'
     )
+    # The corners the map holds, risky first, a corner in both lists once (#307).
+    real = site.map_places
+    # Only those the page lists, by number and streets together (SEARCH-02): a corner on
+    # the map alone, or another name at a listed number, is left out.
+    held = {
+        "risk": {
+            (1, "Oak Avenue / Main Street"): "34.1,-118.1",
+            (2, "Elm Street / Main Street"): "34.2,-118.2",
+            (2, "Birch Road / Main Street"): "34.4,-118.4",
+            (6, "Sixth Street / Main Street"): "34.3,-118.3",
+        },
+        "unusual": {(1, "Oak Avenue / Main Street"): "34.1,-118.1"},
+    }
+    monkeypatch.setattr(
+        site, "map_places", lambda city: held if city.id == "exampleton" else real(city)
+    )
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     index = json.loads((out / "search.json").read_text())
+    assert index["corners"] == [
+        [
+            "Oak Avenue / Main Street",
+            "Exampleton",
+            "exampleton/crash-map.html?view=risk&corner=34.1,-118.1",
+        ],
+        [
+            "Elm Street / Main Street",
+            "Exampleton",
+            "exampleton/crash-map.html?view=risk&corner=34.2,-118.2",
+        ],
+    ]
+    # Counties with a hospital page, which the site writes for a county with a city.
+    loaded = site.load(config, tmp_path)
+    assert index["counties"] == [
+        [k.name, f"county/{k.id}/index.html"]
+        for k in loaded.counties.values()
+        if k.hospital and any(c.county == k.id for c in loaded.cities)
+    ]
+    for name, page in index["counties"]:
+        assert (out / page).is_file(), name
     assert index["cities"] == [
         ["Exampleton", "exampleton/index.html"],
         ["Plainville", "plainville/index.html"],
@@ -2586,7 +2623,7 @@ def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
         ["Exampleton", "exampleton/crash-map.html", ["Ash Lane", "Main Street"], [0, 5]]
     ]
     home = (out / "index.html").read_text()
-    assert '<label for="find">Find a city, a school or a street</label>' in home
+    assert '<label for="find">Find a city, county, school, street or intersection</label>' in home
     assert '<script src="search.js" defer></script>' in home
     assert (out / "search.js").read_text().startswith("// The home page's search")
 
@@ -2619,7 +2656,7 @@ def test_search_matches_destinations_to_their_maps_by_id_not_name(tmp_path: Path
 # The home page's search script in node, with a stand-in page: the field, its form, the
 # status line and the list; fetch answers when released.
 SEARCH_PAGE = """
-function el(){return {textContent:"",kids:[],on:{},
+function el(){return {textContent:"",kids:[],on:{},focus(){globalThis.focused=this;if(this.on.focus)this.on.focus();},
   addEventListener(n,f){this.on[n]=f;},appendChild(c){this.kids.push(c);},
   querySelector(){const li=this.kids[0];return li?li.kids[0]:null;}};}
 const box=el(),list=el(),say=el(),form=el();box.form=form;box.value="";
@@ -2646,7 +2683,7 @@ def test_enter_while_the_search_loads_opens_the_first_match_when_it_comes() -> N
         "form.on.submit({preventDefault(){}});"
         "const waiting=[say.textContent,location.href];release();"
         "setTimeout(()=>console.log(JSON.stringify({waiting,href:location.href,"
-        "say:say.textContent,found:list.kids.length})),0);"
+        "say:say.textContent,found:list.kids.filter(li=>li.className!=='cover').length})),0);"
     )
     out = subprocess.run(
         [shutil.which("node") or "node", "-"], input=run, capture_output=True, text=True
@@ -2673,7 +2710,8 @@ def _search_run(index: dict[str, Any], steps: str) -> Any:
 SUBMIT = "form.on.submit({preventDefault(){}});"
 REPORT = (
     "setTimeout(()=>console.log(JSON.stringify({href:location.href,say:say.textContent,"
-    "found:list.kids.map(li=>li.kids[0].href)})),0);"
+    "found:list.kids.filter(li=>li.className!=='cover').map(li=>li.kids[0].href),"
+    "cover:list.kids.some(li=>li.className==='cover')})),0);"
 )
 
 
@@ -3461,3 +3499,63 @@ def test_the_young_cyclists_card_gives_a_share_only_where_it_means_one() -> None
     assert site._young(none, "2020–2021") == ("0", "involved a cyclist 17 or under, 2020–2021")
     odd = site.Glance(years=(2020, 2021), cyclist=2, child=3, child_label="17 or under")
     assert site._young(odd, "2020–2021")[0] == "3"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_search_finds_counties_and_corners_and_says_when_a_place_has_no_page() -> None:
+    """#307: a county leads to its hospital report; a corner is found however its streets
+    are joined; a place with no page is told so after any streets of its name; a long
+    list says how many of each kind; the arrow keys and Escape work the list."""
+    index: dict[str, list[Any]] = {
+        "cities": [["Exampleton", "exampleton/index.html"]],
+        "counties": [["Example County", "county/example/index.html"]],
+        "places": [],
+        "corners": [
+            ["Foothill Expressway / Main Street", "Exampleton", "e/crash-map.html?corner=1"]
+        ],
+        "streets": [
+            ["Exampleton", "e/crash-map.html", ["Main Street", "Foothill Expressway"]],
+            ["Plainville", "p/crash-map.html", [f"Elm Lane {i}" for i in range(14)]],
+        ],
+    }
+
+    def typed(text: str, then: str = REPORT) -> Any:
+        return _search_run(
+            index,
+            f"box.on.focus();box.value={json.dumps(text)};box.on.input();release();"
+            "setTimeout(()=>{" + then + "},0);",
+        )
+
+    county = typed("example county")
+    assert county["found"][0] == "county/example/index.html" and not county["cover"]
+    for text in ("Foothill & Main", "foothill at main", "Foothill/Main", "foothill and main"):
+        assert typed(text)["found"][0] == "e/crash-map.html?corner=1", text
+    main = typed("main st")  # a street, and no page by that name: both said
+    assert main["found"] == ["e/crash-map.html?corner=1", "e/crash-map.html?find=Main%20Street"]
+    assert main["cover"]
+    # Words naming a city with a page: no note (#307).
+    assert not typed("main exampleton")["cover"]
+    many = typed("elm")
+    assert many["say"].startswith("14 matches (14 streets); the first 12 are shown.")
+    # Down from the field to the first match, on to the next, up again, up to the field;
+    # Escape empties the list.
+    keys = typed(
+        "elm",
+        "const a=list.kids.map(li=>li.kids[0]);const k=(t,key)=>t.on.keydown({key,"
+        "currentTarget:t,preventDefault(){}});const at=[];"
+        "k(box,'ArrowDown');at.push(a.indexOf(focused));k(a[0],'ArrowDown');"
+        "at.push(a.indexOf(focused));k(a[1],'ArrowUp');at.push(a.indexOf(focused));"
+        "k(a[0],'ArrowUp');at.push(focused===box);k(a[2],'Escape');"
+        "at.push(focused===box,list.kids.length);console.log(JSON.stringify(at));",
+    )
+    assert keys == [0, 1, 0, True, True, 0]
+    # The field's focus after Escape does not bring the list back (SEARCH-01).
+    after = typed(
+        "elm",
+        "k=(t,key)=>t.on.keydown({key,currentTarget:t,preventDefault(){}});k(box,'ArrowDown');"
+        "k(focused,'Escape');setTimeout(()=>{" + REPORT + "},0);",
+    )
+    assert after["found"] == [] and after["say"] == "" and not after["cover"]
+    # "st" is not a city named in full: the note stays (SEARCH-03); a whole name drops it.
+    index["cities"].append(["Stanton", "stanton/index.html"])
+    assert typed("main st")["cover"] and not typed("main st stanton")["cover"]

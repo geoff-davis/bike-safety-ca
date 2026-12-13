@@ -1780,10 +1780,36 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
     written on that map and, for each name, the bike crashes recorded at the city's
     ranked corners on that street (``street_crashes``), which order names that match
     alike; the search opens the map with the name to find (``?find=``).
+    ``counties``: each county with a hospital report page, its name and that page.
+    ``corners``: each corner a city page lists (risky, then stand-out) that its crash map
+    holds, its streets, its city and the map opened at it (#307).
     """
-    cities, places, streets = [], [], []
+    cities, places, streets, ranked = [], [], [], []
+    counties = [
+        [county.name, f"county/{county.id}/index.html"]
+        for county in site.counties.values()
+        if county.hospital and any(c.county == county.id for c in site.cities)
+    ]
     for city in site.cities:
         cities.append([city.name, f"{city.id}/index.html"])
+        # Only the corners the city page lists, by their number and streets together,
+        # as the page links them (SEARCH-02): risky first, each name once.
+        odd = unusual(city)
+        shown = {
+            "risk": {(c["c"], c["n"]) for c in corners(city)},
+            "unusual": set()
+            if odd is None
+            else {
+                (i, ranking.label(row)) for i, (_, row) in enumerate(odd.head(TOP).iterrows(), 1)
+            },
+        }
+        held: set[str] = set()
+        for view, listed in map_places(city).items():
+            for (number, name), place in listed.items():
+                if (number, name) in shown.get(view, set()) and name not in held:
+                    held.add(name)
+                    where = f"{city.id}/crash-map.html?view={view}&corner={place}"
+                    ranked.append([name, city.name, where])
         for study in route_studies(city):
             slug = _slug(str(study["study"]))
             # destination_maps keeps the export's order of the destinations it has
@@ -1802,7 +1828,13 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
             counts = street_crashes(city)
             crashes = [counts.get(n.casefold(), 0) for n in names]
             streets.append([city.name, f"{city.id}/crash-map.html", names, crashes])
-    return {"cities": cities, "places": places, "streets": streets}
+    return {
+        "cities": cities,
+        "counties": counties,
+        "places": places,
+        "corners": ranked,
+        "streets": streets,
+    }
 
 
 def street_crashes(city: City) -> dict[str, int]:
@@ -1881,7 +1913,7 @@ def home_page(site: Site) -> str:
         )
     hero.append(
         '<form class="find" role="search" action="#">'
-        '<label for="find">Find a city, a school or a street</label>'
+        '<label for="find">Find a city, county, school, street or intersection</label>'
         '<input id="find" type="search" autocomplete="off" spellcheck="false"'
         ' aria-controls="found" aria-describedby="findsay">'
         '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
