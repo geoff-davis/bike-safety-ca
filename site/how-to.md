@@ -97,8 +97,8 @@ The lines on a route map are potential trips: where trips would go if people too
 
 A city's page has two lists of corners, and they answer different questions.
 
-- **Risky intersections** asks where the most bike crashes are expected: the model's estimate, given as bike crashes per 10 years at a corner like this. Busy corners lead it, because more people ride and drive through them.
-- **More crashes than similar corners** asks where there are more crashes than is typical for a corner like it. A busy corner with five crashes may be ordinary. A quiet one with three is not.
+- **Risky intersections**: the corners where the crash model estimates the most bike crashes, from their streets and their crash records, so busy corners lead. An estimate for comparing corners, not a per-trip risk or a forecast. The estimate is given per 10 years, beside the crashes recorded over the years of the ranking. The two cover different spans, so they do not compare as they stand: over 12 years of records, say, an estimate comes to 1.2 times the figure shown.
+- **Stand-out corners**: more bike crashes on record than is typical for similar corners, so a quiet corner can stand out. On the city's page this list is **More crashes than similar corners**. A busy corner with five crashes may be ordinary. A quiet one with three is not.
 
 A corner on the second list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
