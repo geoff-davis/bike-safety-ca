@@ -332,7 +332,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
             '<a href="county/example/index.html">Bike injuries treated in hospital,'
             " Example County</a>"
         )
-        < home.index("exampleton/index.html")
+        # The city's row in the table (the tasks above link its page too, #306).
+        < home.index('<th scope="row"><a href="exampleton/index.html">')
         < home.index("<h3>Other County</h3>")
         < home.index('<h3 id="hospital">California</h3>')
         < home.index('<a href="state/index.html">Bike injuries treated in hospital, California</a>')
@@ -2545,6 +2546,47 @@ def test_a_crash_map_s_street_names_are_read_once_each_in_order() -> None:
     assert site.map_streets(page) == ["Elm Street", "oak Avenue"]
     assert site.map_streets("<html>no table</html>") == []
     assert site.map_streets("const LABELS=[[broken") == []
+
+
+def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
+    # #306: each task reaches where it starts without scanning the table of cities.
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    tasks = home[home.index('<h2 id="tasks">') : home.index('<h2 id="cities">')]
+    titles = re.findall(r"<h3>([^<]+)</h3>", tasks)
+    assert titles == [title for _, title, _ in site.HOME_TASKS]
+    assert '<a href="region/index.html">Cities side by side</a>' in tasks
+    assert '<a href="state/index.html">California</a>' in tasks
+    # Only Exampleton has a route study; Plainville is not listed for routes.
+    assert '<a href="exampleton/index.html#routes">Exampleton</a>' in tasks
+    assert "plainville/index.html#routes" not in tasks
+    # Each task leads to its part of the guide when the guide has one.
+    for section, _, _ in site.HOME_TASKS:
+        assert (f'href="how-to/index.html#{section}"' in tasks) == site._in_guide(
+            site.load(config, tmp_path), section
+        )
+    # Between the figures and the table: the search stays first.
+    assert home.index('<form class="find"') < home.index('<div class="tasks">')
+    # What the headline total covers, and that hospital figures count residents.
+    assert '<p class="sub coverage">The crash total counts bike injury crashes police' in home
+    assert "Hospital figures count each county's residents, wherever they were hurt." in home
+
+
+def test_the_home_page_says_when_cities_records_end_in_different_years() -> None:
+    def city(name: str, end: int) -> types.SimpleNamespace:
+        return types.SimpleNamespace(name=name, years=(2015, end))
+
+    looks = {"a": city("A", 2025), "b": city("B", 2026)}
+    original = site.glance
+    try:
+        site.glance = lambda c: looks[c.id]  # type: ignore[assignment,return-value]
+        made = [types.SimpleNamespace(id="a"), types.SimpleNamespace(id="b")]
+        assert "differ by city, from 2025 to 2026" in site._coverage(made)  # type: ignore[arg-type]
+        assert "The latest records are from 2025." in site._coverage(made[:1])  # type: ignore[arg-type]
+    finally:
+        site.glance = original
 
 
 def test_the_home_page_searches_cities_schools_and_the_streets_on_each_map(
