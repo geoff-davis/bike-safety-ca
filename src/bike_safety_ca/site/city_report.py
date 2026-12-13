@@ -209,6 +209,31 @@ def _through(held: Mapping[str, Any]) -> str:
     return "into" if held.get("records_partial") else "through"
 
 
+def order(facts: Facts) -> str:
+    """How the list is ordered, said where it starts, and who counts as a child cyclist
+    (CR-11): "most first" alone read as most crashes, and a place with fewer crashes can
+    come first."""
+    weight = f"{facts_module.SEVERE_WEIGHT:g}"
+    line = (
+        "They are in order of their extra bike crashes (recorded minus typical), plus"
+        f" {'one' if weight == '1' else weight} for each serious or fatal crash, so a place"
+        " with fewer crashes can come before one with more."
+    )
+    # A place listed for a group of corners takes the place of its highest-ranked
+    # corner, not of its own totals (RW-01).
+    if any(x.get("kind") == "corridor" for x in facts.held.get("entries", [])):
+        line += " A group of corners along one street is placed by its highest-ranked corner."
+    age = facts.held.get("child_max_age")
+    if isinstance(age, int) and not isinstance(age, bool):
+        line += f" A child cyclist is one aged {age} or under."
+    return line
+
+
+def _rounded_note() -> str:
+    """Rounded figures need not add up to a total, which is taken before rounding (CR-15)."""
+    return " Totals are added before rounding, so the rounded figures may not add up exactly."
+
+
 def _lead(facts: Facts, crashes: str, typical: str | None, like: str, more: str = "") -> str:
     """ "6 bike crashes in 2015–Nov 2026; a corner like this would typically see about
     1.2": the count recorded and the model's typical count over the same years. ``more``
@@ -530,10 +555,16 @@ def _place(facts: Facts, place: Mapping[str, Any]) -> str:
     if kind == "crossing":
         # "at" the place, its words linked to the study's map where it has one.
         link = routes_link(facts, place, str(place["tag"])) if place.get("tag") else None
-        at = e(words) if words else ""
+        # A study's "Crossing of Bush Street" reads "a hard crossing of Bush Street", not
+        # "a hard crossing at Crossing of Bush Street" (CR-10).
+        named = re.match(r"crossing of\s+", words, flags=re.I)
+        said, word = (
+            (words[named.end() :], "of") if named and words[named.end() :] else (words, "at")
+        )
+        at = e(said) if said else ""
         if link:
             at = _linked(link, at or "on the route map")
-        return _hard_crossing(facts, place, f" at {at}" if words else f" {at}".rstrip(), why)
+        return _hard_crossing(facts, place, f" {word} {at}" if said else f" {at}".rstrip(), why)
     if kind == "street":
         return _hard_street(facts, place, words, why)
     return (
@@ -668,10 +699,18 @@ def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     """A barrier change from a route study's screen: what it would do for routes."""
     url = routes_link(facts, barrier, f"b:{barrier['key']}:{barrier['rank']}")
     mode = MODE_WORDS.get(str(barrier.get("mode")), "")
+    label = _unnamed(str(barrier["label"]))
+    # A study's "Crossing of Arastradero Road" is the crossing, never a place to be "on"
+    # (CR-10).
+    crossed = re.match(r"crossing of\s+(\S.*)", label, flags=re.I)
+    where = (
+        f"at the crossing of {_linked(url, e(crossed.group(1)))}"
+        if crossed
+        else f"{'on' if barrier.get('along') else 'at'} {_linked(url, e(label))}"
+    )
     return (
         f"{_study(barrier)} finds that a {e(str(barrier['treatment']))}"
-        f" {'on' if barrier.get('along') else 'at'}"
-        f" {_linked(url, e(_unnamed(str(barrier['label']))))} would make modelled {mode} routes"
+        f" {where} would make modelled {mode} routes"
         f" easier for about {facts.text(barrier['helped'])} people.{_already(facts, barrier)}"
     )
 
@@ -1594,9 +1633,9 @@ def body(
         "How the crash model works and how it was tested:"
         f" {_methods(e(METHODS.removeprefix('https://')))}</p>"
         f"<p>The places in {city} where more bike crashes were recorded than"
-        " at corners like them, most first. Each name opens the crash map there. What"
+        f" at corners like them. {order(facts)} Each name opens the crash map there. What"
         " a corner like each would typically see comes from the site's crash model"
-        f" ({_methods('how it works and how it was tested')}).</p>"
+        f" ({_methods('how it works and how it was tested')}).{_rounded_note()}</p>"
         f'<ol class="corners">{listed}</ol>'
         f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{_after_heading(_watch(facts), watched, plans)}{left_line}"
@@ -1681,7 +1720,7 @@ def briefing(
         f"{_headline(facts)}</div>{_lead_paragraph(facts, told)}{on_line_count(facts)}"
         f"{reporting}"
         f"<h2>Places to start</h2><p>Where more bike crashes were recorded than at places"
-        f" like them in {city}, most first. Each name opens the crash map there.</p>"
+        f" like them in {city}. {order(facts)} Each name opens the crash map there.</p>"
         f'<ol class="corners">{"".join(_brief_place(facts, x) for x in shown)}</ol>{more}'
         f"{_steps(facts, names)}{_brief_limits(facts)}"
         '<p class="map-address">Each place\'s details, routes to school, plans and places'

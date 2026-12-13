@@ -1921,7 +1921,12 @@ def test_residents_report_names_safe_routes_only_for_corners_children_use(
     assert f"For place {place}, also contact the" in page
     # The counts are said at each place; the table is gone, its file a download in Sources.
     assert "<h2>The counts</h2>" not in page
-    assert page.index('href="corner-counts.csv"') > page.index("<h2>Sources</h2>")
+    assert page.rindex('href="corner-counts.csv"') > page.index("<h2>Sources</h2>")
+    # CR-09: "What to bring" links the file too, with its full address for a printed copy.
+    bring = page[page.index("What to bring") :]
+    bring = bring[: bring.index("</li>")]
+    assert 'href="corner-counts.csv">bikesafetyca.org/' in bring
+    assert "/report/corner-counts.csv</a>" in bring and "counts below" not in page
     assert "Town Safe Routes to School" in page
     # A city with no program listed gets no such step.
     assert "Safe Routes" not in A.body(found, "December 2026", {**WHO, "safe_routes": None})
