@@ -24,7 +24,7 @@ The picture is of a demo city: its streets are real, but every crash, count and 
 
 ### Corners on the city line
 
-Police in the next city often file a crash at a corner on the line under their own city. So for each city we count crashes within 150 m of the city line too, whichever police filed them. Los Altos is fitted together with its five neighbours, so their crashes count already. That gives corners on the line their full count, and such a corner can be on both cities' lists. The city pages say when a corner is on the city line, and its rank in the other city where it is on that list too.
+Police in the next city often file a crash at a corner on the line under their own city. So for each city we count crashes within 150 m of the city line too, whichever police filed them. Los Altos is fitted together with its five neighbors, so their crashes count already. That gives corners on the line their full count, and such a corner can be on both cities' lists. The city pages say when a corner is on the city line, and its rank in the other city where it is on that list too.
 
 ## What the ranking is for, and what it is not
 
@@ -41,7 +41,7 @@ The model uses only a few things, all drawn from crash records and the street ma
 - **The bike crash record of the streets that meet there.** Riders travel along streets, so bike crashes at a street's other corners stand in for how many people ride on it. This corner's own crashes are left out of its streets' figures, so they are not counted twice. A corner where two streets meet takes riders from both, so both streets count.
 - **How long each named street is**, counted as the number of intersections along it. Long named streets are the through routes. This is the only road feature used.
 
-The streets and intersections are today's OpenStreetMap. Road class, measured car volumes and modelled school bike trips were tried as extra inputs; none clearly improved the ranking of later crashes.
+The streets and intersections are today's OpenStreetMap. Road class, measured car volumes and modeled school bike trips were tried as extra inputs; none clearly improved the ranking of later crashes.
 
 The model is not a statement that a street's traffic or design causes the crashes. It is a way of predicting where recorded crashes fall, justified by how well it does in tests.
 
@@ -93,7 +93,7 @@ The corner here is **made up for illustration**. Its numbers are realistic but d
 - **The closest standard method** is only 0.6 points behind, so a standard method does nearly as well.
 - On **severe and fatal crashes** alone, which police record more steadily than minor ones, the gain over past bike crashes is the same, 8.0 points.
 
-**Earlier tests on 28 development cities**, the cities the model was built on, including San Francisco, Mountain View, Palo Alto and Los Altos's neighbours, used three windows:
+**Earlier tests on 28 development cities**, the cities the model was built on, including San Francisco, Mountain View, Palo Alto and Los Altos's neighbors, used three windows:
 
 | Fitted on | Scored on |
 |---|---|
@@ -101,7 +101,7 @@ The corner here is **made up for illustration**. Its numbers are realistic but d
 | 2015 to 2020 | 2021–2022 |
 | 2015 to 2022 | 2023 to the latest record |
 
-These used the **rank score**: the chance that an intersection with a later bike crash is ranked above one without. 0.5 is a coin toss and 1.0 perfect. Over the 27 cities with enough later crashes to score, the model scored 0.743 to 0.903 (median 0.863), against 0.529 to 0.766 for past bike crashes alone, and beat them in every city. San Francisco scored 0.854 against 0.744, Mountain View 0.830 against 0.658, and Palo Alto 0.871 against 0.742. Los Altos, fitted with five neighbouring cities, scored 0.849 inside its own limit against 0.680. Scores are not comparable between cities, because they depend on how a city's streets and crashes are spread.
+These used the **rank score**: the chance that an intersection with a later bike crash is ranked above one without. 0.5 is a coin toss and 1.0 perfect. Over the 27 cities with enough later crashes to score, the model scored 0.743 to 0.903 (median 0.863), against 0.529 to 0.766 for past bike crashes alone, and beat them in every city. San Francisco scored 0.854 against 0.744, Mountain View 0.830 against 0.658, and Palo Alto 0.871 against 0.742. Los Altos, fitted with five neighboring cities, scored 0.849 inside its own limit against 0.680. Scores are not comparable between cities, because they depend on how a city's streets and crashes are spread.
 
 The gain is mostly below the very top of the list. In five cities past bike crashes alone match or beat the model's top 25, though over all 27 cities the model's top 25 corners held 1,923 later crashes against 1,685.
 
@@ -137,14 +137,14 @@ Two parts of the test were not passed. To judge the listed corners city by city,
 
 **What the list cannot say.** A corner can have more crashes than its background because something about it leads to crashes, or because more people ride through it than its streets' records suggest. The records cannot tell the two apart. Two further checks bear on it:
 
-- In Los Altos, Mountain View and Palo Alto, adding modelled school bike trips to the background left 35 of 38 listed corners on the list. Corners on the busiest school routes do record more crashes than their backgrounds, mostly among cyclists 18 or under, but that explains little of the list.
+- In Los Altos, Mountain View and Palo Alto, adding modeled school bike trips to the background left 35 of 38 listed corners on the list. Corners on the busiest school routes do record more crashes than their backgrounds, mostly among cyclists 18 or under, but that explains little of the list.
 - In San Francisco, 10.4% of the pairs of crashes at a listed corner had the same movements by the cyclist and the other party. At other corners with two or more crashes it was 6.3%, and 3.8% would be expected if the patterns fell at random. The same conflict repeating is what a fault at the corner would look like, though many riders going one way would also produce it.
 
 ## Cities with too few crashes
 
 With fewer than 100 bike crashes at intersections in the years used, or when the fit fails, there is too little to fit the model. The code then uses a hand-built blend of the same inputs that needs no fitting. It puts corners in order but gives no expected count, so no "per 10 years" figure can be shown. It has no background either, so such a city has no list of corners with unusually many crashes. On the five held-back cities under that threshold it was 5.7 points ahead of past bike crashes alone.
 
-The better answer is to fit a small city together with similar neighbours and read the ranking inside the city. Los Altos is fitted with Cupertino, Los Altos Hills, Mountain View, Palo Alto and Sunnyvale. Alone it falls back to the blend and scores 0.818; fitted with them it scores 0.849.
+The better answer is to fit a small city together with similar neighbors and read the ranking inside the city. Los Altos is fitted with Cupertino, Los Altos Hills, Mountain View, Palo Alto and Sunnyvale. Alone it falls back to the blend and scores 0.818; fitted with them it scores 0.849.
 
 ## Children
 
@@ -161,14 +161,14 @@ A separate child ranking is built only from 100 or more child crashes at interse
 - **Crashes between intersections are left out**: about a quarter of located bike crashes in the median city.
 - **One held-back test, on years already past.** It covers one pair of periods, larger California cities and police-recorded injury crashes. A ranking frozen now and scored on crashes not yet recorded has not been tried.
 - **The busiest corners.** In San Francisco, Long Beach and San Diego the model's counts fit clearly worse at the busiest corners, so their expected counts should be read with more caution than their ranks.
-- **Small cities** fall back to the blend, which gives no expected count, unless fitted with neighbours. A pool cannot cross a county line yet.
+- **Small cities** fall back to the blend, which gives no expected count, unless fitted with neighbors. A pool cannot cross a county line yet.
 - **Crashes that cannot be placed.** Some crashes have no usable location. If they cluster on particular streets, those streets are ranked too low; this has not been examined.
 
 ## More detail
 
 - [The intersection crash model](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md), the full write-up. Sections used here: [how well it performs](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#1-how-well-it-performs), [how it was evaluated](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#2-how-it-was-evaluated), [what is forecast](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#3-what-is-forecast), [forecast level and spread](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#45-forecast-level-and-spread), [performance on the development cities](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#5-performance-on-the-development-cities), [the fallback](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#6-cities-with-less-data-the-fallback), [child rankings](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#64-child-rankings), [limits](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#8-limits) and [the model](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#11-the-model).
 - [Where the ranking helps most and least](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/where_the_ranking_helps.md), city by city.
-- [Case study: Los Altos](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/case_study_los_altos.md), fitted with its five neighbours.
+- [Case study: Los Altos](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/case_study_los_altos.md), fitted with its five neighbors.
 - [The guide](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md): [the intersection ranking](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#the-intersection-ranking), [the risk view on the crash map](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#crash-summaries-and-the-crash-movement-map) and [crash records](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/guide.md#crash-records).
 - [How the site shows the estimate](https://github.com/geoff-davis/bike-safety-ca/blob/main/src/bike_safety_ca/report/ranking.py) (`src/bike_safety_ca/report/ranking.py`).
 
