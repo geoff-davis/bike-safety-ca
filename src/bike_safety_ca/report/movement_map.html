@@ -1240,9 +1240,11 @@ const crashes=n=>num(n)+" crash"+(n===1?"":"es");
 // the "moved" it may send on being told must not start a second drawing inside the one in hand (see draw).
 let sizing=false;
 const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"More crashes than similar corners, ",streets:"Streets to study, "},titled=()=>VIEWS[shown()]+CITY;
+// Published on the site, the map names the site after its own title in the browser's tab (site/build.py adds the tag).
+const SITE_NAME=(document.querySelector('meta[name="crash-map-site"]')||{}).content||"";
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
-  $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
+  $("title").textContent=titled();document.title=titled()+(SITE_NAME?" | "+SITE_NAME:""); // the heading and the browser's tab name the city and what is shown
   $("filters").hidden=$("ftog").hidden=shown()!=="crashes";document.body.classList.toggle("filtering",shown()==="crashes"&&$("filters").classList.contains("open"));$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");$("nofilt").hidden=shown()==="crashes";seg();
   {const more=START.filter(([i,v])=>MORE.includes(i)&&asIs(i)!==v).length;const label="More filters"+(more?` (${more})`:"");
   // A longer label can move the button to another row of the bar, and the open menu with it: place the menu again.

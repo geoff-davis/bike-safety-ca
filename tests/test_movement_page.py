@@ -66,6 +66,7 @@ for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","all
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
   querySelectorAll(){return [];}, // the tooltip script; hover is not run here
+  querySelector(s){return (T_.meta||{})[s]||null;}, // the head's tags a test sets in T_.meta, by selector
   addEventListener(t,f){(T_.doc[t]=T_.doc[t]||[]).push(f);}, // what the page listens for on the whole document: a click on a pop-up's link is one
   getElementById(id){if(T_.ids[id])return T_.ids[id]; // anything else is inside the panel
     const p=T_.ids.panel;return p._h.includes('id="'+id+'"')?p.querySelector("#"+id):null;}};
@@ -1909,6 +1910,29 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
     assert "<title>Bike crashes, Los Altos</title>" in page
     assert '<h1 id="title">Bike crashes, Los Altos</h1>' in page
     assert "Crash Movement Map" not in page and "Crash movement map" not in page
+
+
+def test_a_map_published_on_the_site_keeps_the_site_s_name_in_its_tab() -> None:
+    """PM-01 (Codex, page-meta round 1): every redraw names the site after the title in
+    the tab, while the heading on the page says only what is shown."""
+    script = _page_script([AWAY], ranked=RANKED, unusual=UNUSUAL)
+    found = _node(
+        LAYERS,
+        "T_.meta={'meta[name=\"crash-map-site\"]':{content:'Example site'}};",
+        script,
+        "const out=[[document.title,T_.ids.title.textContent]];"
+        "for(const v of ['risk','crashes']){T_.set('view',v);"
+        "out.push([document.title,T_.ids.title.textContent]);}"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found == [
+        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
+        [
+            "Risky intersections: the model's top corners, Los Altos | Example site",
+            "Risky intersections: the model's top corners, Los Altos",
+        ],
+        ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
+    ]
 
 
 def test_the_page_has_one_link_colour_and_headings_of_readable_size() -> None:
