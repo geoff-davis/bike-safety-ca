@@ -160,30 +160,39 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "state/hospital_profile_california.html",
         "state/hospital_profile_california.pdf",
         "county/example/index.html",
-        "county/example/report.pdf",
+        "county/example/example-county-bike-injuries.pdf",
         "exampleton/index.html",
         "exampleton/crash-map.html",
-        "exampleton/exampleton-city.pdf",
+        "exampleton/exampleton-crash-map.pdf",
         "exampleton/exampleton-corner-1.pdf",
         "exampleton/exampleton-old_town.pdf",
         "exampleton/exampleton-night.pdf",
         "exampleton/routes-exampleton-schools/map.html",
         "plainville/index.html",
         "plainville/crash-map.html",
-        "plainville/plainville-city.pdf",
-        "plainville/plainville-risky-intersections.pdf",
-        "plainville/plainville-unusual-corners.pdf",
-        "plainville/plainville-unusual-corners-list.pdf",
+        "plainville/plainville-crash-map.pdf",
+        "plainville/plainville-risky-intersections-map.pdf",
+        "plainville/plainville-stand-out-corners-map.pdf",
+        "plainville/plainville-stand-out-corners-list.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
     assert len(built) == 10  # the seven city, county and state pages, the cities side by side,
     # methods and 404.html
-    # The risk map was published as "predicted risk" until December 2026: the old address
-    # goes on to the new one.
+    # Each print's former address goes on to the name that says what it is (December
+    # 2026); the risk map was also published as "predicted risk" before that.
     assert (out / "_redirects").read_text() == (
+        "/exampleton/exampleton-city.pdf /exampleton/exampleton-crash-map.pdf 301\n"
+        "/plainville/plainville-city.pdf /plainville/plainville-crash-map.pdf 301\n"
+        "/plainville/plainville-risky-intersections.pdf"
+        " /plainville/plainville-risky-intersections-map.pdf 301\n"
         "/plainville/plainville-predicted-risk.pdf"
-        " /plainville/plainville-risky-intersections.pdf 301\n"
+        " /plainville/plainville-risky-intersections-map.pdf 301\n"
+        "/plainville/plainville-unusual-corners.pdf"
+        " /plainville/plainville-stand-out-corners-map.pdf 301\n"
+        "/plainville/plainville-unusual-corners-list.pdf"
+        " /plainville/plainville-stand-out-corners-list.pdf 301\n"
+        "/county/example/report.pdf /county/example/example-county-bike-injuries.pdf 301\n"
     )
     city = (out / "exampleton" / "index.html").read_text()
     # The city's figures in cards, under the title.
@@ -269,7 +278,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # What "draft" means is said once, where the studies start.
     assert city.count("A study marked draft is not final") == 1
     # The config's framings, in its order, labelled from it.
-    assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
+    assert city.index("exampleton-crash-map.pdf") < city.index("exampleton-old_town.pdf")
     # Named by place, not rank, and with its size, under a heading of its own.
     assert re.search(
         r'>Map of Elm Street / Oak Avenue</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
@@ -294,10 +303,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
     assert (
-        '<a href="plainville-unusual-corners.pdf">Stand-out corners map</a> <span class="sub">PDF, '
+        '<a href="plainville-stand-out-corners-map.pdf">Stand-out corners map</a> <span class="sub">PDF, '
     ) in plain
     # Site review 3: the stand-out corners have a printed list, as the risky ones do.
-    assert '<a href="plainville-unusual-corners-list.pdf">Stand-out corners list</a>' in plain
+    assert '<a href="plainville-stand-out-corners-list.pdf">Stand-out corners list</a>' in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
@@ -413,7 +422,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
     assert "header, div.crumbs, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
-    assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
+    assert (
+        '<em>This chart is in the <a href="example-county-bike-injuries.pdf">PDF</a>.</em>'
+        in county
+    )
     assert pdf.CREDIT in county
 
 
@@ -995,7 +1007,10 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     # A report with only its Markdown gets the same, with its PDF under its own name.
     county = (out / "county" / "example" / "index.html").read_text()
     assert "<title>Example County | Bike safety in Exampleton</title>" in county
-    assert '<a class="pdf-link" href="report.pdf">Download this report (PDF)</a>' in county
+    assert (
+        '<a class="pdf-link" href="example-county-bike-injuries.pdf">Download this report (PDF)</a>'
+        in county
+    )
     assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
 
 
@@ -1340,6 +1355,9 @@ def test_a_framing_named_like_the_risk_map_is_refused(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     (tmp_path / "exampleton.yaml").write_text("prints:\n  - name: top-corners\n")
     with pytest.raises(ValueError, match="framing 'top-corners'"):
+        site.load(config, tmp_path)
+    (tmp_path / "exampleton.yaml").write_text("prints:\n  - name: stand-out-corners-map\n")
+    with pytest.raises(ValueError, match="framing 'stand-out-corners-map'"):
         site.load(config, tmp_path)
 
 
@@ -3713,12 +3731,17 @@ def test_a_city_page_offers_the_two_page_briefing(
     assert printed[-1].endswith("/plainville/report/briefing.html")
     # Printed, the PDF is offered with its size.
     assert (
-        'href="report/briefing.pdf">Two-page briefing</a> <span class="sub">PDF, 1 KB</span>'
+        'href="report/plainville-briefing.pdf">Two-page briefing</a> <span class="sub">PDF, 1 KB</span>'
         in (out / "plainville" / "index.html").read_text()
     )
     assert (
-        'href="report/briefing.pdf">Print the two-page briefing'
+        'href="report/plainville-briefing.pdf">Print the two-page briefing'
         in (out / "plainville" / "index.html").read_text()
+    )
+    # The briefing was printed as report/briefing.pdf: that address goes on to the new name.
+    assert (
+        "/plainville/report/briefing.pdf /plainville/report/plainville-briefing.pdf 301\n"
+        in (out / "_redirects").read_text()
     )
     monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2", "3"])
     with pytest.raises(SystemExit, match="prints on 3 pages, not 2"):
