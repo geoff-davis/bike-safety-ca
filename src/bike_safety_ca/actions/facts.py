@@ -714,6 +714,39 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
     return found, years
 
 
+def _one_corner(numbers: Numbers, key: str, corner: Corner) -> dict[str, str]:
+    """One corner of a corridor: its bike crashes, serious or fatal ones, typical count
+    and, where its routes reach schools, its modeled school trips a day."""
+    ids = {
+        "bike_crashes": numbers.add(
+            f"{key}.bike_crashes", corner.bike, unit="police-recorded bike crashes at this corner"
+        ),
+        "severe_crashes": numbers.add(
+            f"{key}.severe_crashes", corner.severe, unit="serious-injury or fatal crashes"
+        ),
+        "typical_crashes": numbers.add(
+            f"{key}.typical_crashes",
+            round(corner.typical, 2),
+            about(corner.typical).removeprefix("about "),
+            unit="bike crashes typical for a corner like this over the same years",
+        ),
+    }
+    # Counted as a single corner's are (_school_facts): the modes with KID_PEOPLE or more.
+    kept = {
+        mode: people
+        for mode in ("walk", "bike")
+        if (people := corner.routes.people(mode, True)) >= KID_PEOPLE
+    }
+    trips = sum(_rounded_parts(kept).values())
+    if trips:
+        ids["school_trips"] = numbers.add(
+            f"{key}.school_trips",
+            trips,
+            unit="modeled walking and cycling trips to school a school day (modeled, not counted)",
+        )
+    return ids
+
+
 def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> dict[str, str]:
     crashes = [c for m in members for c in m.crashes]
     child = sum(bool(c.get("child")) for c in crashes)
@@ -1752,6 +1785,11 @@ def facts(
             "shared_conflict": None,
             "_severe": sum(m.severe for m in members) > 0,
         }
+        if corridor:
+            # Each corner's own counts, so a corridor's table tells its corners apart
+            # (Geoff, 2026-12-14).
+            for i, (spot, m) in enumerate(zip(entry["corners"], members, strict=True), 1):
+                spot["figures"] = _one_corner(numbers, f"{key}.corner.{i}", m)
         for spot in entry["corners"]:
             existing = _existing(osm, spot["lat"], spot["lon"])
             if existing is not None:

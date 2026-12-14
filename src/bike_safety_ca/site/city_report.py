@@ -10,6 +10,7 @@ against the city's own plan (``actions.plan_check``) is internal and never shown
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -26,6 +27,9 @@ from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
+# How wide a corridor's corners may spread on the crash map, in CSS pixels: a phone's
+# map (about 390 px) less a margin, so its link shows them all.
+STRETCH_PX = 330
 PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
 WINDOW = "480,360"  # the browser window the picture is taken in
 KINDS = {
@@ -76,9 +80,49 @@ class Facts:
         return float(self.numbers[key]["value"])
 
 
-def view(lat: float, lon: float) -> str:
+def view(lat: float, lon: float, zoom: int = ZOOM) -> str:
     """The crash map's address for a corner: centred on it, close in."""
-    return f"#{lat:.5f},{lon:.5f},{ZOOM}"
+    return f"#{lat:.5f},{lon:.5f},{zoom}"
+
+
+def _spread(corners: Sequence[Mapping[str, Any]]) -> tuple[float, float]:
+    """How far apart a corridor's corners are, in metres north–south and east–west."""
+    lats = [float(c["lat"]) for c in corners]
+    lons = [float(c["lon"]) for c in corners]
+    across = math.cos(math.radians(sum(lats) / len(lats)))
+    return (max(lats) - min(lats)) * 111_320, (max(lons) - min(lons)) * 111_320 * across
+
+
+def along(corners: Sequence[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], str]:
+    """A corridor's corners in order along the street, and that order in words: west
+    to east where they spread more east–west, else north to south."""
+    north, east = _spread(corners)
+    if east >= north:
+        return sorted(corners, key=lambda c: float(c["lon"])), "west to east"
+    return sorted(corners, key=lambda c: -float(c["lat"])), "north to south"
+
+
+def stretch(corners: Sequence[Mapping[str, Any]]) -> tuple[float, float, int]:
+    """The crash map's centre and zoom that frame all of a corridor's corners, even on
+    a phone (Geoff, 2026-12-14)."""
+    lats = [float(c["lat"]) for c in corners]
+    lons = [float(c["lon"]) for c in corners]
+    span = max(_spread(corners))
+    # Web map tiles: 156,543 m a pixel at zoom 0 on the equator, halving with each zoom
+    # and shrinking with the cosine of the latitude.
+    lat = (min(lats) + max(lats)) / 2
+    fit = 156_543.03 * math.cos(math.radians(lat)) * STRETCH_PX / span if span else math.inf
+    zoom = max(1, min(ZOOM, math.floor(math.log2(fit)) if fit < math.inf else ZOOM))
+    return lat, (min(lons) + max(lons)) / 2, zoom
+
+
+def cross(name: str, street: str) -> str:
+    """A corridor corner by its cross streets, the corridor's street left out:
+    "Perkins Street" for "Grand Avenue / Perkins Street" on Grand Avenue; the whole
+    name where the street is not one of its parts."""
+    parts = [p.strip() for p in name.split(" / ")]
+    rest = [p for p in parts if p.casefold() != street.casefold()]
+    return " / ".join(rest) if rest and len(rest) < len(parts) else name
 
 
 def picture(place: Mapping[str, Any]) -> str:
@@ -112,6 +156,7 @@ def crash_link(
     lon: float,
     page: str = CRASH_MAP,
     place: Mapping[str, Any] | None = None,
+    zoom: int = ZOOM,
 ) -> str:
     """The crash map on the published site, at a place, with stand-out corners shown
     (or with ``page``'s view, such as the risky intersections), and with the margin
@@ -119,7 +164,7 @@ def crash_link(
     wide = area(place) if place is not None else ""
     if wide:
         page += ("&" if "?" in page else "?") + wide
-    return e(_site(facts, page) + view(lat, lon))
+    return e(_site(facts, page) + view(lat, lon, zoom))
 
 
 def routes_link(facts: Facts, item: Mapping[str, Any], place: str) -> str:
@@ -1001,24 +1046,71 @@ def _entry(
     written: str = "",
     slots: Sequence[str] | None = None,
 ) -> str:
-    first = entry["corners"][0]
     figure = _figure(facts, entry, pictures)
-    title = f'<a href="{crash_link(facts, first["lat"], first["lon"], place=entry)}">{e(entry["name"])}</a>'
+    title = f'<a href="{place_link(facts, entry)}">{e(entry["name"])}</a>'
     severe = facts.value(entry["figures"]["severe_crashes"]) > 0
-    corners = (
-        f'<p class="sub">Corners: {e(_and([c["name"] for c in entry["corners"]]))}.</p>'
-        if entry["kind"] == "corridor"
-        else ""
-    )
+    corners = _corner_table(facts, entry)
     redesigns = "".join(_redesign(facts, r) for r in entry.get("recent_redesigns", []))
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}'
         f"{_city_lines(facts, entry)}</h3>"
-        f"{corners}{written}"
-        f"{_figures(facts, entry, written, slots)}{_routes(facts, entry)}"
+        f"{written}{_figures(facts, entry, written, slots)}{corners}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
     )
+
+
+def place_link(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """The crash map at a listed place: at its corner, or framing a corridor's corners."""
+    if entry["kind"] == "corridor":
+        lat, lon, zoom = stretch(entry["corners"])
+        return crash_link(facts, lat, lon, place=entry, zoom=zoom)
+    first = entry["corners"][0]
+    return crash_link(facts, first["lat"], first["lon"], place=entry)
+
+
+def _corner_table(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """A corridor's corners, one row each in order along the street, each linked to the
+    crash map at it, with its own counts (Geoff, 2026-12-14); nothing for one corner."""
+    if entry["kind"] != "corridor":
+        return ""
+    corners, words = along(entry["corners"])
+    if not all("figures" in c for c in corners):
+        # Facts from before the corners had their own counts: their names only.
+        return f'<p class="sub">Corners: {e(_and([c["name"] for c in corners]))}.</p>'
+    school = any("school_trips" in c["figures"] for c in corners)
+    rows = []
+    for c in corners:
+        f = c["figures"]
+        link = crash_link(facts, c["lat"], c["lon"], place=entry)
+        sev = ' class="sev"' if facts.value(f["severe_crashes"]) > 0 else ""
+        trips = facts.text(f["school_trips"]) if "school_trips" in f else "–"
+        rows.append(
+            f'<tr><th scope="row"><a href="{link}">{e(cross(c["name"], entry["name"]))}</a></th>'
+            f"<td>{facts.text(f['bike_crashes'])}</td><td>{facts.text(f['typical_crashes'])}</td>"
+            f"<td{sev}>{facts.text(f['severe_crashes'])}</td>"
+            + (f"<td>{trips}</td>" if school else "")
+            + "</tr>"
+        )
+    head = (
+        '<tr><th scope="col">At</th><th scope="col">Bike crashes</th>'
+        '<th scope="col">Typical</th><th scope="col">Serious or fatal</th>'
+        + ('<th scope="col">School trips a day</th>' if school else "")
+        + "</tr>"
+    )
+    return (
+        f'<p class="sub">{len(corners)} corners, {words}.</p>'
+        f'<table class="along"><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table>'
+    )
+
+
+def _brief_corners(entry: Mapping[str, Any]) -> str:
+    """A corridor's corners in the briefing, one line: by cross street, along it."""
+    if entry["kind"] != "corridor":
+        return ""
+    corners, words = along(entry["corners"])
+    names = _and([cross(c["name"], entry["name"]) for c in corners])
+    return f'<p class="sub">Corners at {e(names)} ({words}).</p>'
 
 
 TYPE_WORDS = {"bike": "cycling", "walk": "walking", "both": "walking and cycling"}
@@ -1899,8 +1991,7 @@ def _brief_place(
     city line tag, and its counts with the lead line. Where there is room, its picture
     and, with ``details``, what is mapped there, what the city's plan says and the kept
     notes on it, as in the full report."""
-    first = entry["corners"][0]
-    link = crash_link(facts, first["lat"], first["lon"], place=entry)
+    link = place_link(facts, entry)
     severe = facts.value(entry["figures"]["severe_crashes"]) > 0
     more = _existing(facts, entry) + _in_plan(facts, entry) + _notes(entry) if details else ""
     return (
@@ -1908,7 +1999,7 @@ def _brief_place(
         f"{fill('pictures', _figure(facts, entry, pictures or {}))}<div>"
         f'<h3><span class="num">{e(str(entry["place"]))}</span>'
         f' <a href="{link}">{e(entry["name"])}</a>{_city_lines(facts, entry)}</h3>'
-        f"{_figures(facts, entry)}{fill('details', more)}</div></li>"
+        f"{_brief_corners(entry)}{_figures(facts, entry)}{fill('details', more)}</div></li>"
     )
 
 
