@@ -736,6 +736,19 @@ crashes" in a pop-up or the table opens the corner's crashes with the ones of
 that kind picked out and the rest drawn faint, until the filters or the view
 change.
 
+The Layers menu of the risky and stand-out views can also draw the recorded
+crashes (every one on the map, whatever the filters), as a dot per place
+under the model's circles. Zoomed in to collision-diagram zoom, each of those
+crashes is its collision diagram instead, laid out as on the recorded crashes
+view, so a corner's crashes can be read one by one inside its ring or square;
+a click on one opens its record. The view's own corners get the ring or square
+there too, since the diagrams cover their circles.
+
+A ring, square or diamond drawn without a number takes a click anywhere on
+its white band, not only on its thin coloured line, and opens what its own
+view says of the corner. A pop-up too tall for its room scrolls; while more
+lies below, its foot fades and says "More below".
+
 ### Changes at a corner
 
 A ranked or stand-out corner's pop-up has a timeline of its bike crashes: a

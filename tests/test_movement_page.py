@@ -113,8 +113,9 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
   containerPointToLatLng(p){const b=this._b,z=this._size;return {lat:b.n-p.y/z.y*(b.n-b.s),lng:b.w+p.x/z.x*(b.e-b.w)};},
   attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
-globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:()=>T_.mark("line"),polygon:()=>T_.mark("line"),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
+globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:(ll,o)=>T_.mark("line",ll,o),polygon:(ll,o)=>T_.mark("line",ll,o),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
   layerGroup(){const g={_items:[],addTo(){this.on=true;return this;},remove(){this.on=false;return this;},getLayers(){return this._items;},
+    removeLayer(x){this._items=this._items.filter(y=>y!==x);return this;},
     clearLayers(){for(const x of this._items)if(x._pop&&x._pop.open){x._pop.open=false;T_.map.fire("popupclose",{popup:x._pop});}this._items=[];}};T_.groups.push(g);return g;},
   popup:o=>T_.pop("",o),Marker:function(){},
   Popup:{include(o){Object.assign(T_.over,o);}},DivOverlay:{prototype:{update(){this.lay();}}},
@@ -5170,6 +5171,70 @@ def test_each_view_leads_with_its_own_layer_and_can_show_the_others() -> None:
     assert found["oddOn"] == [True, False, 2]
     assert found["back"] == [["unusual"], False]
     assert found["kept"] == ["crashes", "unusual"]
+
+
+def test_close_in_a_model_view_draws_the_crashes_as_collision_diagrams() -> None:
+    """Issue 380: at collision-diagram zoom the recorded crashes shown in a model's view
+    are their collision diagrams, not dots on top of each other, and the key says so.
+    A move keeps a diagram's open pop-up; zoomed out they are dots again."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash(), _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const out={};showView('risk');marked.add('crashes');"
+        "T_.map._b={s:34.045,w:-118.055,n:34.055,e:-118.045};T_.map.setView([34.05,-118.05],17);draw();legend();"
+        "out.near=[ovCrash.on||false,ovDia.on,ovDia._items.length,ovDia._items.every(m=>m.o.pane==='ovd'),"
+        "markKey().includes('collision diagram')];"
+        "const m=ovDia._items[0];m.openPopup();out.says=m._pop.said.includes('<h3>');"
+        "T_.map._b={s:34.046,w:-118.054,n:34.056,e:-118.044};draw();out.kept=[ovDia._items.includes(m),m.isPopupOpen()];"
+        "T_.map.setView([34.05,-118.05],18);draw();out.rezoom=[ovDia._items.includes(m),ovDia._items.some(x=>x.isPopupOpen())];"
+        "T_.map.setView([34.05,-118.05],15);draw();legend();out.far=[ovCrash.on,ovDia.on,ovDia._items.length,"
+        "markKey().includes('collision diagram')];"
+        "showView('crashes');T_.map.setView([34.05,-118.05],17);draw();out.own=[ovDia.on,layer._items.length>0];"
+        "console.log(JSON.stringify(out));",
+    )
+    # The two crashes at the corner in the window; the one away from it is not drawn.
+    assert found["near"] == [False, True, 2, True, True]
+    assert found["says"] is True
+    assert found["kept"] == [True, True]
+    assert found["rezoom"] == [False, True]
+    assert found["far"] == [True, False, 0, False]
+    assert found["own"] == [False, True]
+
+
+def test_only_a_diagrams_own_shapes_take_its_click() -> None:
+    """CD-01: a diagram's marker box is a square round its crash point, so boxes overlap at
+    a busy corner. Leaflet lets an interactive marker's whole box take the pointer; here
+    only the drawn shapes (.hit) do, so a click opens the crash drawn under it."""
+    css = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert ".cr.leaflet-interactive{pointer-events:none}" in css
+    assert ".cr .hit{pointer-events:all" in css
+
+
+def test_a_marks_white_band_takes_the_click() -> None:
+    """Over the recorded crashes a stand-out ring's and a risky frame's pop-up is bound to
+    its white band or casing, the widest part, and the thin coloured lines take no click."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "marked.add('risk');draw();"
+        "console.log(JSON.stringify(mkLayer._items.map(m=>[m.o.color,m.o.weight,m.o.interactive!==false,!!m._pop])));",
+    )
+    live = [m for m in found if m[2]]
+    assert live and all(m[0] == "#fff" and m[1] >= 6 and m[3] for m in live)
+    assert all(not m[3] for m in found if not m[2])
+
+
+def test_a_popup_with_more_below_says_so_until_scrolled_to_its_end() -> None:
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const cls=new Set(),w={scrollHeight:300,clientHeight:100,scrollTop:0,"
+        "parentNode:{classList:{toggle(c,on){if(on)cls.add(c);else cls.delete(c);}}},addEventListener(t,f){this.f=f;}};"
+        "const p={getElement:()=>({querySelector:()=>w})},out=[];cue(p);out.push(cls.has('more'));"
+        "w.scrollTop=200;w.f();out.push(cls.has('more'));w.scrollTop=0;w.scrollHeight=100;cue(p);out.push(cls.has('more'));"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found == [True, False, False]
 
 
 def test_a_move_keeps_the_marks_and_a_model_views_paper_names_its_other_layers() -> None:
