@@ -851,6 +851,8 @@ def page(
     line_is_city: bool = True,
     marks: dict[str, Any] | None = None,
     events: list[list[Any]] | None = None,
+    study: list[dict[str, Any]] | None = None,
+    study_how: dict[str, bool] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -867,6 +869,8 @@ def page(
     the edge of the area the map covers where ``line_is_city`` is false.
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
     ``events`` the changes at listed corners drawn on it (``events.attach``).
+    ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
+    ``study_how`` says which of their figures are the model's (``study_streets.method``).
     """
 
     def compact(value: Any) -> str:
@@ -892,6 +896,8 @@ def page(
         "/*CRASH_DOC*/": links.CRASH_DOC,
         "/*SITES*/": compact(sites or []),
         "/*RANKED*/": compact(ranked or []),
+        "/*STUDY*/": compact(study or []),
+        "/*STUDYHOW*/": compact(study_how),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
         "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
@@ -946,6 +952,8 @@ def build(
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
+    study: list[dict[str, Any]] | None = None,
+    study_how: dict[str, bool] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
     margin_m: float | None = None,
@@ -1026,6 +1034,8 @@ def build(
         line_is_city=line_is_city,
         marks=marks,
         events=events,
+        study=study,
+        study_how=study_how,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

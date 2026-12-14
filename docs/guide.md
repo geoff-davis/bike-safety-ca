@@ -716,6 +716,16 @@ and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
 from there for the city page's list, so the page and the map say the same;
 a corner is matched by its number in the list and its streets.
 
+When the city's output folder (the one above `ranking/`) has the street model's table
+(`corridors/corridor_forecast_cyclists_city.csv`, from `checks.corridors`),
+the menu has a fourth choice, streets to study: the city's top five streets
+from that table, drawn as numbered lines inside the city, with a table of
+each street's length, crashes on record, the crashes the model expects and
+those between corners. They are the report's "Streets to study", read the same
+way and in the same order (`report.study_streets`), so the map and the report
+agree. The Layers menu can draw the same lines, without numbers, over any other
+view. `?view=streets` starts the map on them.
+
 ### Changes at a corner
 
 A ranked or stand-out corner's pop-up has a timeline of its bike crashes: a
