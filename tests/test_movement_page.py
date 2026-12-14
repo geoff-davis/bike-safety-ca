@@ -5467,3 +5467,102 @@ def test_the_rankings_say_what_they_answer_and_why_their_figures_differ_in_years
     assert "not a per-trip risk or a forecast" in TEMPLATE
     # A ranked corner's pop-up: rank and wider-area rank, then a line for each sentence.
     assert '(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`)' in TEMPLATE
+
+
+# A street to study, in two parts, as study_streets.lines gives it.
+STREET = {
+    "n": 1,
+    "name": "Main Street",
+    "km": 1.2,
+    "past": 4,
+    "exp": 3.1,
+    "btw": 1.5,
+    "l": [[[34.05, -118.06], [34.05, -118.05]], [[34.05, -118.05], [34.05, -118.03]]],
+}
+
+
+def _streets_page(
+    asked: str, study: list[dict[str, Any]], how: dict[str, bool] | None = None
+) -> Any:
+    """The page with ``study`` streets, opened at ``asked``, read back: when it opened,
+    then with the streets drawn over the recorded crashes and taken off again."""
+    return _node(
+        f'location.search="{asked}";T_.map.fits=[];'
+        "T_.map.fitBounds=function(b,o){this.fits.push([b.length,o.maxZoom||0]);return this;};"
+        "const g_=window.L.layerGroup;"
+        "window.L.layerGroup=()=>Object.assign(g_(),{on:0,remove(){this.on=0;return this;},"
+        "addTo(){this.on=1;return this;}});",
+        _page_script([AWAY], ranked=RANKED, study=study, study_how=how),
+        "const opened={view:shown(),fits:T_.map.fits.slice(),menu:T_.ids.view.innerHTML,"
+        "layers:[layer.on,rkLayer.on,unLayer.on,stLayer.on,stMark.on],panel:T_.panel(),"
+        "key:T_.key(),title:document.title,ok:MKOK('streets'),"
+        "tip:stLayer._items.length?T_.text(stLayer._items[0].popup):''};"
+        "T_.set('view','risk');marked.add('streets');drawMarks();const over=stMark.on;"
+        "const menu=markKey(true),also=alsoShown();marked.delete('streets');drawMarks();"
+        # Chosen again from another view, the streets are framed, not the city's crashes.
+        "T_.map.fits=[];T_.set('view','streets');const back=T_.map.fits.slice();"
+        "console.log(JSON.stringify({opened,over,off:stMark.on,menu,also,back,"
+        "lines:stLayer._items.length,marks:stMark._items.length}))",
+    )
+
+
+def test_the_streets_to_study_have_a_view_of_their_own() -> None:
+    # ?view=streets opens on them, framed on every point of their lines, with their table.
+    seen = _streets_page("?view=streets", [STREET])
+    opened = seen["opened"]
+    assert opened["view"] == "streets" and opened["ok"]
+    assert opened["menu"].endswith('<option value="streets">streets to study</option>')
+    assert opened["layers"] == [0, 0, 0, 1, 0] and opened["fits"] == [[4, 15]]
+    assert "Streets to study: 1" in opened["panel"] and "Main Street" in opened["panel"]
+    assert opened["title"].startswith("Streets to study, ")
+    # Each part is a line, and the street has one number; drawn over another view they
+    # are lines alone, and the Layers menu offers them.
+    assert seen["lines"] == 3 and seen["marks"] == 2
+    assert seen["over"] == 1 and seen["off"] == 0
+    assert (
+        'data-mk="streets"' in seen["menu"]
+        and "Streets to study: the model's top 1" in seen["menu"]
+    )
+    # Drawn over another view, a print names them (SM-04); chosen again, the view is
+    # framed on them, not on the city's crashes (SM-01).
+    assert seen["also"] == "also shown: streets to study (1)"
+    assert seen["back"] == [[4, 15]]
+    # The view's key is the lines' own, not the crash key (SM-02).
+    assert "Streets to study" in opened["key"] and "Worst injury" not in opened["key"]
+
+
+@pytest.mark.parametrize(
+    ("how", "said", "column"),
+    [
+        ({"corners": True, "between": True}, "where the street model expects", "Expected"),
+        (
+            {"corners": False, "between": True},
+            "figures at corners are the bike crashes",
+            "Street model",
+        ),
+        (
+            {"corners": False, "between": False},
+            "with the most recorded bike crashes",
+            "Street model",
+        ),
+        (None, "fitted or recorded counts was not given", "Street model"),
+    ],
+    ids=["fitted", "partly recorded", "recorded", "not said"],
+)
+def test_the_streets_figures_are_called_estimates_only_where_the_model_fitted_them(
+    how: dict[str, bool] | None, said: str, column: str
+) -> None:
+    # Where the city has too few crashes to fit a part, its figure is the recorded count,
+    # and the map says so as the city's report does (SM-03, SCR-03).
+    opened = _streets_page("?view=streets", [STREET], how)["opened"]
+    assert said in opened["panel"] and f"On record {column} Between corners" in opened["panel"]
+    fitted = how == {"corners": True, "between": True}
+    assert ("estimates" in opened["panel"]) is fitted
+    assert ("gives it about 3.1, about 1.5" in opened["tip"]) is fitted
+
+
+def test_a_map_without_streets_to_study_neither_offers_nor_draws_them() -> None:
+    seen = _streets_page("?view=streets", [])
+    assert seen["opened"]["view"] == "crashes" and not seen["opened"]["ok"]
+    assert "streets" not in seen["opened"]["menu"] and 'data-mk="streets"' not in seen["menu"]
+    assert seen["lines"] == 0

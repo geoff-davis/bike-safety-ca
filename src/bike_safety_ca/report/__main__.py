@@ -30,7 +30,7 @@ from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import crashes as crash_table
-from bike_safety_ca.report import movement, ranking, summary
+from bike_safety_ca.report import movement, ranking, study_streets, summary
 
 STEPS = ["summary", "map"]
 
@@ -397,6 +397,16 @@ def main() -> None:
             from_margin=_from_margin(config, args.area, city, outline),
         )
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
+        # The streets to study, from the city's corridor table beside its ranking folder,
+        # drawn inside the city (the piece the table counts) as the report lists them.
+        study, study_how = None, None
+        if args.ranking is not None:
+            folder = args.ranking.parent.parent
+            area = city.intersection(outline) if city is not None else outline
+            study = study_streets.lines(
+                study_streets.table(folder), ways, area, study_streets.full_names(args.ranking)
+            )
+            study_how = study_streets.method(folder)
         written = movement.build(
             shown,
             parties[movement.PARTY_COLUMNS],
@@ -409,6 +419,8 @@ def main() -> None:
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
             unusual=standouts,
+            study=study,
+            study_how=study_how,
             view=view,
             view_label=view_label,
             margin_m=config.map_margin_m if view is not None else None,

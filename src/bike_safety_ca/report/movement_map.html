@@ -128,6 +128,7 @@ main{flex:1;display:flex;min-height:0}
 #seg .sh{display:none}
 @media screen and (max-width:800px){#rkw{flex:none}#rkw .seg{flex-wrap:nowrap}#rkw .seg button{white-space:nowrap}}
 @media screen and (max-width:640px){#seg .lg{display:none}#seg .sh{display:inline}}
+@media screen and (max-width:640px){#rkw{display:inline-flex;flex:1 1 100%;max-width:100%;flex-wrap:wrap;align-items:center;gap:6px 8px}#seg button{padding:3px 8px}}
 @media screen and (max-width:480px){
   h1{font-size:17px}#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#seg .lg{display:none}#seg .sh{display:inline}header{gap:6px 8px}
   #rkw{flex:none}.seg{flex-wrap:nowrap}#rkw .seg button{padding:0 10px;white-space:nowrap;font-size:15px}#ftog,#link{padding:0 10px;font-size:15px}#ftog .fx{display:none}#print{order:1}#filters:not(.open):not([hidden])~#print{display:none}
@@ -201,6 +202,7 @@ body.printing #panel button.go{color:inherit;text-decoration:none}@media print{#
 body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[data-on="0"]{display:none}body.printing #pkey .markk label{min-height:0}
 @media print{.markk input{display:none}.markk label[data-on="0"]{display:none}}
 .cl-name{display:inline-block;width:max-content;font:700 20px/1.1 system-ui,sans-serif;color:#2b3138;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.stn span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#b3541e;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff}
 </style></head><body>
 /*WARN*/
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
@@ -232,7 +234,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <div id="tip" role="tooltip" hidden></div>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
-const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const RANKED=/*RANKED*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
+const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
 const SITE={};for(const s of SITES)SITE[s.i]=s;
 const COL={"bicycle":"--bicycle","car or truck":"--car","motorcycle":"--moto","pedestrian":"--ped","bus or other":"--other"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -825,15 +827,35 @@ const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[+k.v],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
 if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">stand-out corners</option>');
   byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false"><span class="lg">Stand-out corners</span><span class="sh">Stand-out</span></button>');}
-if(RANKED.length||UNUSUAL.c.length)byId("rkw").hidden=false;
+// Streets to study: the streets the corridor model expects the most bike crashes on, at corners and between them, as the
+// city's report lists them (study_streets). Their own view leads with them, numbered as the report numbers them.
+// Which of the street model's figures are fitted, at corners and between them (null: not said). A part the city has too few
+// crashes to fit is its recorded count, and the map then says so, as the city's report does (SCR-03).
+const STUDYHOW=/*STUDYHOW*/,STFIT=!!(STUDYHOW&&STUDYHOW.corners&&STUDYHOW.between),
+  STPARTS=STUDYHOW?[["at corners",STUDYHOW.corners],["between corners",STUDYHOW.between]].filter(p=>!p[1]).map(p=>p[0]):[];
+const STUDYDEF=(STFIT?"Streets to study: the streets where the street model expects the most bike crashes, at corners and between them, from each street's length and car crashes, moved part of the way toward its own record."
+  :STPARTS.length===2?"Streets to study: the streets with the most recorded bike crashes, at corners and between them."
+  :"Streets to study: the streets with the highest figures from the street model, which counts bike crashes at corners and between them.")+
+  " A street with many crashes between its corners asks for a look along its length, not only at its corners.",
+  STUDYHOWTEXT=STFIT?"The expected counts are estimates for comparing streets, not forecasts.":STUDYHOW?`The model's figures ${STPARTS.join(" and ")} are the bike crashes recorded there, not a fitted estimate.`
+  :"Whether the model's figures are fitted or recorded counts was not given.",STEXP=STFIT?"Expected":"Street model";
+const stLayer=L_.layerGroup(),stMark=L_.layerGroup(),STCOL="#b3541e";
+for(const s of STUDY){const tip=`<b>${s.n}. ${esc(s.name)}</b><br>${s.past} bike crash${s.past===1?"":"es"} on record over ${s.km} km; the street model ${STFIT?"gives it about":"gives"} ${s.exp}, ${STFIT?"about ":""}${s.btw} of them between corners.`;
+  for(const l of s.l){L_.polyline(l,{color:STCOL,weight:6,opacity:.85}).bindPopup(tip).addTo(stLayer);
+    L_.polyline(l,{color:STCOL,weight:4,opacity:.7}).bindPopup(tip).addTo(stMark);} // the same street, drawn without its number over another view
+  const mid=s.l.reduce((a,b)=>b.length>a.length?b:a)[Math.floor(s.l.reduce((a,b)=>b.length>a.length?b:a).length/2)];
+  L_.marker(mid,{icon:L_.divIcon({className:"stn",html:`<span>${s.n}</span>`,iconSize:[22,22]}),keyboard:false,title:`${s.n}. ${s.name}`}).bindPopup(tip).addTo(stLayer);}
+if(STUDY.length){byId("view").insertAdjacentHTML("beforeend",'<option value="streets">streets to study</option>');
+  byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-streets" data-v="streets" aria-pressed="false"><span class="lg">Streets to study</span><span class="sh">Streets</span></button>');}
+if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;
 // Each view leads with one layer: only its marks carry numbers, and the panel is about it. The other two can be shown with it,
 // plainly, with no numbers, chosen in the key: a click on one says what it is. Over the recorded crashes the stand-out corners
 // are purple rings (on as the page opens) and the risky intersections blue square frames (off); in the risky and stand-out
 // views the recorded crashes (every one on this map) and the other model layer are off as the page opens. Rings and frames are
 // outlines, so nothing under them is hidden. The filters choose the crashes, never the marks. The address keeps a choice that
 // differs from the opening one (marks=risk,unusual, or marks=none).
-const MKALL=["crashes","risk","unusual"],MKDEF={crashes:["unusual"],risk:[],unusual:[]};
-const MKOK=v=>v==="unusual"?UNUSUAL.c.length>0:v==="risk"?RANKED.length>0:v==="crashes"?DATA.length>0:false,mkOf={};
+const MKALL=["crashes","risk","unusual","streets"],MKDEF={crashes:["unusual"],risk:[],unusual:[],streets:["crashes"]};
+const MKOK=v=>v==="unusual"?UNUSUAL.c.length>0:v==="risk"?RANKED.length>0:v==="crashes"?DATA.length>0:v==="streets"?STUDY.length>0:false,mkOf={};
 for(const v of MKALL)mkOf[v]=new Set(MKDEF[v].filter(MKOK));
 let marked=mkOf.crashes; // the view's own choice: see swap
 const MARKS0=()=>MKDEF[byId("view").value||"crashes"].filter(MKOK);
@@ -864,6 +886,7 @@ const abt=x=>{const f=figure(x);return /^[0-9]/.test(f)?"about "+f:f;}; // "abou
 let allAt=null,mkDrawn="",mkSmall=null;const rkR=new Map(CIRCLES.c.map(([la,lo,e])=>[at(la,lo),rr(e)]));
 function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has("crashes");
   if(crash){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
+  if(v!=="streets"&&marked.has("streets"))stMark.addTo(map);else stMark.remove();
   if(v==="unusual"){if(crash)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
   // The marks change only with the view, the zoom and the choice: a move alone (a pop-up's own pan into view, say) keeps them,
   // and with them a mark's open pop-up (CLV-01).
@@ -882,7 +905,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
       L_.polygon(q,{renderer:mkLines,fill:false,color:"#fff",weight:6,interactive:false}).addTo(mkLayer);
       L_.polygon(q,{renderer:mkLines,fill:false,color:MKBLUE,weight:3}).bindPopup(()=>riskPop(k.n,0,k,k.lat,k.lon)).addTo(mkLayer);}}}
 // Recorded crashes, risky intersections or stand-out corners (more crashes than similar corners): one layer on the map at a time.
-const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual";
+const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>shown()==="unusual",stv=()=>shown()==="streets";
 // A row of a list shows its corner on the map. On a narrow screen the map is above the list, out of sight: bring it back.
 // On a phone (redesign 14) the panel is a sheet over the map's foot: a peek of its head, or, pulled up or its handle
 // pressed, the whole height under the controls. A row that finds something on the map lowers it again.
@@ -912,7 +935,7 @@ const sheet=up=>{document.body.classList.toggle("sheet-up",up);const g=byId("gra
 // Lowering the sheet, the focus leaves the list for the map (a pop-up opened after may take it).
 const toMap=()=>{const was=document.body.classList.contains("sheet-up");sheet(false);
   if(was&&phone()&&byId("panel").contains(document.activeElement))byId("map").focus({preventScroll:true});const m=byId("map");if(m.scrollIntoView&&m.getBoundingClientRect().top<0)m.scrollIntoView({block:"start"});};
-const swap=()=>{marked=mkOf[shown()];for(const [k,l] of [["crashes",layer],["risk",rkLayer],["unusual",unLayer]])if(k===shown())l.addTo(map);else l.remove();drawMarks();};
+const swap=()=>{marked=mkOf[shown()];for(const [k,l] of [["crashes",layer],["risk",rkLayer],["unusual",unLayer],["streets",stLayer]])if(k===shown())l.addTo(map);else l.remove();drawMarks();};
 // A row of the ranked list finds its corner on the map.
 // A listed intersection opens its own popup at the site. The list holds the intersections in view, so the
 // map neither zooms nor pans: either would change the list under the reader's pointer. The pop-up is put where
@@ -989,7 +1012,7 @@ byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.cl
 // leaves room for both (see clear); the framing does not draw (putAt, fitTo), so the map is drawn once, at the end.
 const leftAt={};let curView="crashes";
 const putAt=p=>{const was=sizing;sizing=true;place(p[0],p[1]);sizing=was;};
-const frameView=v=>{const p=leftAt[v];if(p&&v==="crashes")putAt(p);else if(v==="risk"){if(RANKED.length)fitRanked();}else if(v==="unusual")fitOdd();else if(CITYSPOTS.length)fitCity();};
+const frameView=v=>{const p=leftAt[v];if(p&&v==="crashes")putAt(p);else if(v==="risk"){if(RANKED.length)fitRanked();}else if(v==="unusual")fitOdd();else if(v==="streets")fitSt();else if(CITYSPOTS.length)fitCity();};
 const showView=(v,to)=>{leftAt[curView]=[map.getCenter(),map.getZoom()];byId("view").value=curView=v;swap();map.closePopup();
   head(DATA.filter(keep).length,level());legend();if(to)putAt(to);else frameView(v);legend();draw();};
 byId("view").addEventListener("change",()=>{spot="";showView(shown());});
@@ -1029,6 +1052,7 @@ const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk
 // Capped (the unusual corners past UCAP have no number on the map, so none in the list), the button offers the top n, not all.
 const showAll=(id,n,capped)=>inPrint?(n>PRINTN?onMap(n-PRINTN):""):n>TOP?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
 const unusualTable=()=>`<h2>${tip(`More crashes than similar corners: ${UNUSUAL.c.length}`,TIPS.unusual)}</h2><div class="note screen">Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. <a href="/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" target="_blank" rel="noopener">How these corners are found</a>.</div><div class="note screen">${STANDDEF}</div><div class="note screen">${UNNOTE}</div><div class="tw"><table><tr><th class="n">No.</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip("Typical",TIPS.typical)}</th></tr>${shortList(UNUSUAL.c.slice(0,UCAP),"allun").map(k=>`<tr data-un="${k.c}" style="cursor:pointer"><td class="n"><span class="badge" style="background:${UCOL[+k.v]};color:${onFill(UCOL[+k.v])}">${k.c}</span><span class="vh">, ${k.v?"very unlikely":"unlikely"} to be chance alone</span></td><td><button type="button" class="rb go" data-f="un:${k.c}">${esc(k.n)}</button>${lineTag(k)}</td><td class="n">${k.o}</td><td class="n">${figure(k.t)}</td></tr>`).join("")}</table></div>${showAll("allun",Math.min(UCAP,UNUSUAL.c.length),UNUSUAL.c.length>UCAP)}<div class="note">Recorded and typical are both for ${esc(UNUSUAL.y)}. Dark purple: very unlikely to be chance alone. Light purple: unlikely.</div>${UNUSUAL.c.length>UCAP?`<div class="note">The ${UCAP} with the most extra crashes are listed; the other ${UNUSUAL.c.length-UCAP} have a circle on the map.</div>`:""}`;
+const studyTable=()=>`<h2>Streets to study: ${STUDY.length}</h2><div class="note">${STUDYDEF} ${STUDYHOWTEXT}</div><table class="tbl"><thead><tr><th scope="col">#</th><th scope="col">Street</th><th scope="col">km</th><th scope="col">On record</th><th scope="col">${STEXP}</th><th scope="col">Between corners</th></tr></thead><tbody>${STUDY.map(s=>`<tr><td>${s.n}</td><th scope="row">${esc(s.name)}</th><td>${s.km}</td><td>${s.past}</td><td>${s.exp}</td><td>${s.btw}</td></tr>`).join("")}</tbody></table>`;
 const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">${RISKDEF} Click a row to find the corner on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the corners that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Corner</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip(`Expected ${PER}`,TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button>${lineTag(k)}</td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Recorded: ${esc(CIRCLES.y||"the years used")}. Expected: ${esc(PER)}, as in the circles and the pop-ups.${BASES()?" "+BASES():""}<span class="screen"> Click a corner for what the model saw there.</span></div>`;
 // Counts are written with thousands separators, as the city pages write them (#229).
 const num=n=>Number(n).toLocaleString("en-US");
@@ -1042,6 +1066,7 @@ const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.g
 TIPS.views=[TIPS.views,
   RISKDEF,
   UNUSUAL.c.length?STANDDEF:"",
+  STUDY.length?STUDYDEF:"",
   "The filters apply to recorded crashes only."].filter(Boolean).join(" ");
 $("y0").value=Y0;$("y1").value=Y1;["y0","y1"].forEach(i=>{$(i).min=Y0;$(i).max=Y1;});
 // The filters as the page opens with them: "Reset filters" puts each back, and the filters' button says how many differ.
@@ -1159,7 +1184,7 @@ const crashes=n=>num(n)+" crash"+(n===1?"":"es");
 // The header's height changes with what it holds, and the map's with it. Leaflet learns its new size only when told;
 // the "moved" it may send on being told must not start a second drawing inside the one in hand (see draw).
 let sizing=false;
-const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"More crashes than similar corners, "},titled=()=>VIEWS[shown()]+CITY;
+const VIEWS={crashes:"Bike crashes, ",risk:"Risky intersections: the model's top corners, ",unusual:"More crashes than similar corners, ",streets:"Streets to study, "},titled=()=>VIEWS[shown()]+CITY;
 function head(n,lv){
   const {says:bad,faulty}=yearFault(),set=START.filter(([i,v])=>asIs(i)!==v).length;
   $("title").textContent=document.title=titled(); // the heading and the browser's tab name the city and what is shown
@@ -1176,6 +1201,7 @@ function head(n,lv){
   $("fsum").textContent=bad||`${num(n)} crash${n===1?"":"es"} match${n===1?"es":""}`;
   $("count").textContent=risk()?`the model's top ${RANKED.length} corner${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} stand-out corner${UNUSUAL.c.length===1?"":"s"}`
+    :stv()?`${STUDY.length} street${STUDY.length===1?"":"s"} to study`
     :bad||`${num(n)} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?" · zoom in for collision diagrams":""}`;
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
 // The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view
@@ -1348,7 +1374,7 @@ function panel(lv,rows,all=rows,more=0){
   // The list is rebuilt at every drawing. If the focus was in it, it goes to the same row of the new list (by its key),
   // or to the list itself where that row has gone: not to the top of the page, where a rebuilt list used to leave it.
   const p=$("panel"),a=document.activeElement,was=!!a&&a!==p&&!!p.contains&&p.contains(a),key=want||(was&&a.dataset&&a.dataset.f)||"";want="";
-  p.innerHTML=warnBox()+(risk()?rankTable():odd()?unusualTable():h);
+  p.innerHTML=warnBox()+(risk()?rankTable():odd()?unusualTable():stv()?studyTable():h);
   if(was||key)refocus(key,true);
   // Picking a pattern, or dropping it, is said aloud: its row's pressed state does not say what the map now shows. Only
   // in the recorded crashes, the one view a pattern changes; one kept from the address is said on coming back to it.
@@ -1375,7 +1401,7 @@ function filters(){if(shown()!=="crashes")return ""; // the model's corners: no 
   if(hi)t.push("pattern: "+hi);
   if(marked.size)t.push(alsoShown());
   return t.join(" · ");}
-const alsoShown=()=>"also shown: "+[marked.has("crashes")?"recorded crashes":"",marked.has("unusual")?"stand-out corners":"",marked.has("risk")?`risky top ${RANKED.length}`:""].filter(Boolean).join(", ");
+const alsoShown=()=>"also shown: "+[marked.has("crashes")?"recorded crashes":"",marked.has("unusual")?"stand-out corners":"",marked.has("risk")?`risky top ${RANKED.length}`:"",marked.has("streets")?`streets to study (${STUDY.length})`:""].filter(Boolean).join(", ");
 // The paper's foot: the reporting warning and what the records miss, the sources (in the markup), the address of this
 // view and the date. On the site the page's name is the site's, beside the title.
 const onPaper=()=>{const f=filters(),i=f.indexOf(" recorded");$("pfilters").innerHTML=i>0?`<b>${esc(f.slice(0,i))}</b>${esc(f.slice(i))}`:marked.size?esc(alsoShown()):""; // a model view: its other layers shown (CLV-02)
@@ -1395,13 +1421,13 @@ function toPrint(){if(saved)return;const was=mapBox();const a=document.activeEle
     city=cityAt&&shown()==="crashes"&&!HASHED&&Math.abs(saved[1]-cityAt[1])<1e-6&&near(saved[0],cityAt[0]),
     kept=city?DATA.filter(keep).map(where):[];
   // The city's own view, printed: framed on paper on every crash the filters keep (the side column's "In view" agrees).
-  if(refit())fitRanked();else if(refitOdd())fitOdd();else if(kept.length)fitTo(kept,{maxZoom:14});else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
+  if(refit())fitRanked();else if(refitOdd())fitOdd();else if(refitSt())fitSt();else if(kept.length)fitTo(kept,{maxZoom:14});else{const now=mapBox(),dz=was&&now?Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height))):0;place(saved[0],saved[1]+dz);}draw();
   // A print that shows part of the crashes says so under its title, with the count the side column gives (#302).
   if(shown()==="crashes"&&inViewN[0]<inViewN[1])$("pfilters").innerHTML+=`<br><b>The map shows ${num(inViewN[0])} of these ${num(inViewN[1])} crashes</b>; the rest lie outside it.`;
   // The key is copied once the paper has its own zoom (MPR-01): crossing a level there changes what the key explains.
   // The copy is without the key's ids, and without the caveat, which goes to the foot.
   // A print with a label of several numbers carries the key's word on them (MK-01).
-  legend();const gk=lg.getContainer().classList.contains("grouped")?GROUPKEY:"";$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso():lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
+  legend();const gk=lg.getContainer().classList.contains("grouped")?GROUPKEY:"";$("pkey").innerHTML=risk()?RISKKEY+gk+mkAlso():odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`+gk+mkAlso():stv()?`<div>${STUDYDEF}</div>`+gk+mkAlso():lg.getContainer().querySelector(".kb").innerHTML.replace(/ id="howto(box)?"/g,"").replace(/<div[^>]*>Police reports miss[^<]*<\/div>/,"");
   // The print is one sheet, its foot included (MPR-02): a side column taller than the map gives up the diagrams' how-to,
   // then the pattern table.
   const tall=()=>{const s=byId("pside"),m=byId("map");if(!s||!m||!s.getBoundingClientRect||!m.getBoundingClientRect)return false;const h=s.getBoundingClientRect().height,mh=m.getBoundingClientRect().height;if(!(mh>0))return false;
@@ -1437,13 +1463,15 @@ const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os
   return (menu?"":"<b>Also show</b>")+row("crashes",sw(`<circle cx="-4" cy="2" r="3.5" fill="${sevc("3")}"/><circle cx="4" cy="-2" r="4.5" fill="${sevc("2")}"/>`),"Recorded crashes (every one on this map)")+
     row("unusual",sw(`<circle r="5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/><circle r="8.5" fill="none" stroke="${UCOL[1]}" stroke-width="1.8"/>`),`Stand-out corners (${UNUSUAL.c.length>mkCap()&&level()===0?`top ${mkCap()} of ${num(UNUSUAL.c.length)} at this zoom`:num(UNUSUAL.c.length)})`)+
     row("risk",sw(`<rect x="-8" y="-8" width="16" height="16" rx="2" fill="none" stroke="${MKBLUE}" stroke-width="3"/>`),`Risky intersections: the model's top ${RANKED.length}`)+
+    row("streets",sw(`<path d="M-11 6L11 -6" stroke="${STCOL}" stroke-width="4" opacity=".7"/>`),`Streets to study: the model's top ${STUDY.length}`)+
     (menu?"":`<div class="mut">Drawn without numbers<span class="screen">: click one to see what it is</span>.${v==="crashes"?" The filters change the crashes, not the marks.":""} A corner with no mark is not shown to be safe.</div>`);};
 // On paper a model view's key names the other layers shown with it (the checkboxes are not printed).
 const mkAlso=()=>marked.size?`<div class="markk">${markKey()}</div>`:"";
 function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
   box.classList.toggle("near",lv===2); // the compact, wider key is the diagrams' only: a model key keeps its own width
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
-  if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
+  if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}
+  if(lv==="streets"){box.querySelector(".k1").innerHTML="";d.innerHTML=streetsLegend();return;}const a=(inner)=>`<svg width="26" height="22" viewBox="-13 -11 26 22">${inner}</svg>`,c=css("--other");
   // The key lists only what is drawn at this zoom: after dark is marked on collision diagrams, a child's outline on dots.
   const party=Object.entries(COL).map(([k,v])=>`<span><span class="sw" style="background:${css(v)}"></span>${k}</span>`);
   box.querySelector(".k1").innerHTML=lv===2?"Arrows: "+party.join(" "):""; // shown while the key is closed
@@ -1488,6 +1516,11 @@ function riskLegend(){
     `<div style='color:#5d646c'><span class="screen">Click a circle for the corner's streets and its estimate. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
+// The streets view's own key: the lines and their numbers. The crashes drawn with them have their row under "Also show".
+function streetsLegend(){
+  return `<b>Streets to study</b><div><svg width="26" height="22" viewBox="-13 -11 26 22" aria-hidden="true"><path d="M-11 6L11 -6" stroke="${STCOL}" stroke-width="5" opacity=".85"/></svg> the street inside the city</div>`+
+    `<div><span class="stn" style="display:inline-block;vertical-align:middle;margin:0 4px"><span>1</span></span> its place in the list</div>`+
+    `<div style='color:#5d646c'><span class="screen">Click a street for its record. Switch back to Recorded crashes for the crash key.</span></div>`;}
 function unusualLegend(){
   const xs=UNUSUAL.c.map(k=>k.x),lo=Math.min(...xs),hi=Math.max(...xs);
   return `<b>More crashes than similar corners</b>`+
@@ -1544,6 +1577,8 @@ const refit=()=>fitRisk&&!HASHED&&!CAME&&risk();
 // Opened on a view of the model's corners: the header takes that view's form first, so the map is framed at its final size.
 if(fitRisk){$("view").value="risk";layer.remove();rkLayer.addTo(map);}
 if(openOdd){$("view").value="unusual";layer.remove();unLayer.addTo(map);}
+const openSt=STUDY.length>0&&ASKED==="streets",refitSt=()=>openSt&&!HASHED&&!CAME&&stv(),fitSt=()=>fitTo(STUDY.flatMap(t=>t.l.flat()),{maxZoom:15});
+if(openSt){$("view").value="streets";layer.remove();stLayer.addTo(map);}
 marked=mkOf[shown()];if(ASK.has("marks")){marked.clear();for(const v of ASK.get("marks").split(","))if(MKOK(v)&&v!==shown())marked.add(v);}
 curView=shown();
 // The address's filters and pattern, where the page knows the value given. A year outside the records, a choice that a menu does
@@ -1579,7 +1614,7 @@ lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legen
 // where it is drawn (drawnPx): a collision diagram is set off from its corner, so the corner can be in the window and the crash not.)
 const PICK=shown()==="crashes"&&ASK.get("crash")&&DATA.find(r=>r.k&&r.k===ASK.get("crash")&&keep(r))||null,
   pickMark=()=>{const q=PICK&&drawnPx(PICK),z=map.getSize();return q&&q.x>=0&&q.y>=0&&q.x<=z.x&&q.y<=z.y?layer.getLayers().find(m=>m.of===PICK):null;};
-if(PICK&&!HASHED)putAt([where(PICK),18]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
+if(PICK&&!HASHED)putAt([where(PICK),18]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(refitSt())fitSt();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
 // A city with no crash inside its limit opens where the map starts, unframed: that view, untouched, is its citywide view too,
 // and a print of it is framed on every crash the filters keep (CPF-01).
 else if(!HASHED&&shown()==="crashes"&&!PICK&&!CAME)cityAt=[map.getCenter(),map.getZoom()];

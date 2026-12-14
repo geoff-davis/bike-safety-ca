@@ -57,8 +57,7 @@ from shapely.geometry import Point
 
 from bike_safety_ca.actions import facilities
 from bike_safety_ca.network.junctions import street_key
-from bike_safety_ca.network.names import corridor
-from bike_safety_ca.report import codes, movement, ranking
+from bike_safety_ca.report import codes, movement, ranking, study_streets
 from bike_safety_ca.site import build
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
@@ -80,7 +79,7 @@ KIND_LEAST = 4
 KIND_MATCH = 3
 KIND_FDR = 0.10
 KIND_TOP = 10  # the most such corners a report lists, strongest evidence first
-STREET_TOP = 5  # the streets the corridor model expects the most bike crashes on
+STREET_TOP = study_streets.TOP  # the streets the corridor model expects the most crashes on
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 CORRIDOR_M = 800  # ...each within this of another of them: about half a mile (Geoff, 2026-12-14)
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
@@ -1664,46 +1663,29 @@ def crash_kinds(
 
 def streets_method(city: build.City) -> dict[str, bool] | None:
     """Whether the street table's figures for all cyclists are the model's, at corners
-    and between them: either part falls back to recorded crashes where the city has too
-    few to fit it (``corridor_forecast_methods.csv``; SCR-03). None without the file."""
-    path = city.folder / "corridors" / "corridor_forecast_methods.csv"
-    if not path.exists():
-        return None
-    table = pd.read_csv(path).fillna("")
-    row = table[~table.outcome.astype(str).str.contains("or under")].iloc[0]
-    return {
-        "corners": str(row["at corners"]) != "past crashes",
-        "between": str(row["between corners"]) != "past crashes",
-    }
+    and between them (``study_streets.method``; SCR-03). None without the file."""
+    return study_streets.method(city.folder)
 
 
 def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) -> list[dict]:
     """The streets the corridor model (``checks.corridors``, run with ``--out`` into the
     city's folder as ``corridors/``) expects the most bike crashes on in the city,
     at corners and between them, most first. Empty when the city has no such table."""
-    path = city.folder / "corridors" / "corridor_forecast_cyclists_city.csv"
-    if not path.exists():
+    table = study_streets.table(city.folder, n)
+    if table.empty:
         return []
-    table = pd.read_csv(path, index_col=0)
     # The table names a street by its tidied name where its spellings differ ("Mary"):
-    # the ranking's commonest full name for it, where the ranking has one.
-    ranked = city.folder / "ranking" / "intersection_ranking.csv"
-    full: Counter[tuple[str, str]] = Counter()
-    if ranked.exists():
-        for streets in pd.read_csv(ranked).streets.dropna().astype(str):
-            for one in ranking.named(streets).split(" / "):
-                # "South Mary Avenue" is one end of Mary Avenue: the street by its name.
-                one = re.sub(movement.COMPASS_PREFIX, "", one)
-                full[(corridor(one), one)] += 1
+    # the ranking's commonest full name for it, as the crash map names it.
+    full = study_streets.full_names(city.folder / "ranking" / "intersection_ranking.csv")
     out = []
-    for place, (name, row) in enumerate(table.head(n).iterrows(), start=1):
+    for place, (name, row) in enumerate(table.iterrows(), start=1):
         key = f"street.{place}"
         expected, between = float(row["expected"]), float(row["between corners"])
         out.append(
             {
                 "id": key,
                 # The table names the city's piece of a street: "Mary (Sunnyvale)".
-                "name": _full_name(re.sub(r"\s*\([^)]*\)$", "", str(name)), full),
+                "name": study_streets.full_name(study_streets.label(name), full),
                 "km": numbers.add(
                     f"{key}.km", float(row["km"]), f"{float(row['km']):.1f} km", unit="long"
                 ),
@@ -1728,13 +1710,6 @@ def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) ->
             }
         )
     return out
-
-
-def _full_name(name: str, full: Counter[tuple[str, str]]) -> str:
-    """``name`` written out ("Mary Avenue") when it is a tidied name the ranking has a
-    full one for, else as it is."""
-    found = [(n, one) for (short, one), n in full.items() if short == name and one != name]
-    return max(found)[1] if found else name
 
 
 def _order(key: str) -> tuple[int, str]:
