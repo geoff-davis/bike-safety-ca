@@ -8,6 +8,9 @@
 #
 # pdf: the plan's PDF in the main checkout (not committed), which
 # `python -m bike_safety_ca.plan_items extract <city>` reads.
+#
+# draft: true for a plan not yet adopted; the reports then call it a draft and
+# never say the city has adopted or agreed what it proposes.
 
 - city: mountain-view
   name: Mountain View Active Transportation Plan (September 2026)
@@ -79,3 +82,35 @@
   url: "https://www.sfmta.com/media/41946/download?inline"
   page_links: true
   pdf: data/plans/san_francisco_brp_2025_appendix.pdf
+
+- city: berkeley
+  name: Berkeley Bicycle Plan (2026)
+  # The city's copy of the 2026 plan (128 pages); its updated bikeway network is in
+  # Appendix D, a separate file.
+  url: "https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026.pdf"
+  page_links: true
+  pdf: data/plans/berkeley_bike_2026.pdf
+
+- city: cupertino
+  name: Cupertino Active Transportation Plan (draft, 2026)
+  # The draft plan in the city's Legistar meeting files (380 pages).
+  url: "https://cupertino.legistar.com/View.ashx?M=F&ID=16161335&GUID=8B568945-A794-4BB0-A1E7-868DDD60CC18"
+  page_links: true
+  pdf: data/plans/cupertino_atp_draft_2026.pdf
+  # Not yet adopted: the reports call it a draft and ask whether it has been adopted.
+  draft: true
+
+- city: menlo-park
+  name: Menlo Park Vision Zero Action Plan (2024)
+  # The final plan on the city's site (60 pages).
+  url: "https://www.menlopark.gov/files/sharedassets/public/v/5/public-works/documents/transportation/transportation-projects/menlo-park-vision-zero-action-plan-final.pdf"
+  page_links: true
+  pdf: data/plans/menlo_park_vzap_2024.pdf
+
+- city: san-mateo
+  name: San Mateo Bicycle Master Plan (2020)
+  # The city's document center copy of the 2020 plan (80 pages); its appendices are
+  # a separate file.
+  url: "https://www.cityofsanmateo.org/DocumentCenter/View/85445"
+  page_links: true
+  pdf: data/plans/san_mateo_bmp_2020.pdf

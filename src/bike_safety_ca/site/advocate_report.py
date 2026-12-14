@@ -279,17 +279,31 @@ def _raise(
             for k, v in sorted(plans.items(), key=lambda kv: int(listed.get(kv[0], "0")))
             if k in listed
         ]
-        steps.append(
-            f"<li><strong>Point to the city's own plan.</strong> The {named} sets the city's"
-            " priorities for walking and cycling."
-            + (
-                f" It has projects at {cr._and(found)}, by the page of the plan's PDF."
-                if found
-                else ""
+        if plan_source.get("draft"):
+            # A draft has not been adopted: its projects are proposals, not agreements.
+            steps.append(
+                f"<li><strong>Point to the city's own plan.</strong> The {named} is a draft"
+                " plan for walking and cycling, not yet adopted when this report was made."
+                + (
+                    f" It proposes projects at {cr._and(found)}, by the page of the plan's PDF."
+                    if found
+                    else ""
+                )
+                + " Ask whether the plan has been adopted since, and where a place stands in"
+                " it: that keeps the talk on what the city has proposed.</li>"
             )
-            + " Asking where a place stands in the plan keeps the talk on what the city has"
-            " already agreed.</li>"
-        )
+        else:
+            steps.append(
+                f"<li><strong>Point to the city's own plan.</strong> The {named} sets the"
+                " city's priorities for walking and cycling."
+                + (
+                    f" It has projects at {cr._and(found)}, by the page of the plan's PDF."
+                    if found
+                    else ""
+                )
+                + " Asking where a place stands in the plan keeps the talk on what the city"
+                " has already agreed.</li>"
+            )
     steps.append(
         "<li><strong>What to bring.</strong> The place's name and number in this report, and"
         f" its link to the crash map; its row in the counts file ({_counts_link(facts)});"

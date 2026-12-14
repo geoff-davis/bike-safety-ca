@@ -9,9 +9,23 @@
 #   heavily used by children.
 #
 # Names and addresses were checked against the cities' own pages on 2026-12-11
-# (Oakland, San Francisco and Sunnyvale on 2026-12-13, by web search)
+# (Oakland, San Francisco and Sunnyvale on 2026-12-13, and Berkeley, Cupertino, Menlo
+# Park and San Mateo on 2026-12-14, by web search)
 # where a URL is given; the cities' sites refuse automated requests, so check
 # them again by hand before a report goes out.
+
+- city: berkeley
+  committee:
+    # It is also the city's Bicycle and Pedestrian Advisory Committee.
+    name: Transportation and Infrastructure Commission
+    url: "https://berkeleyca.gov/your-government/boards-commissions/transportation-and-infrastructure-commission"
+  council: Berkeley City Council
+
+- city: cupertino
+  committee:
+    name: Bicycle Pedestrian Commission
+    url: "https://www.cupertino.gov/Your-City/Commissions-and-Committees/Commissions/Bicycle-Pedestrian-Commission"
+  council: Cupertino City Council
 
 - city: los-altos
   committee:
@@ -22,6 +36,12 @@
   safe_routes:
     name: Los Altos Safe Routes to School program
     url: "https://losaltosca.gov/completestreets/page/safe-routes-school"
+
+- city: menlo-park
+  committee:
+    name: Complete Streets Commission
+    url: "https://www.menlopark.gov/Government/Commissions/Complete-Streets-Commission"
+  council: Menlo Park City Council
 
 - city: mountain-view
   committee:
@@ -61,6 +81,12 @@
   safe_routes:
     name: SFMTA Safe Routes to School program
     url: "https://www.sfmta.com/saferoutes"
+
+- city: san-mateo
+  committee:
+    name: Sustainability and Infrastructure Commission
+    url: "https://cityofsanmateo.org/3910"
+  council: San Mateo City Council
 
 - city: sunnyvale
   committee:

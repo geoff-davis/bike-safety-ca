@@ -3801,6 +3801,11 @@ def city_report_page(
         local=action_facts.local_facilities(site.local, city.id),
     )
     held["plan_lines"] = plan_lines(site, city, held)
+    # A plan not yet adopted (``draft: true`` in plan_sources.yaml) is called a draft in
+    # all three reports, whether or not saved items of its edition were matched: an
+    # unverified edition is never taken as adopted.
+    listed = nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id) if site.repo else None
+    held["plan_draft"] = bool((listed or {}).get("draft"))
     pictures = {}
     (out / city.id / "report").mkdir(parents=True, exist_ok=True)
     for entry in held["entries"]:
@@ -3894,6 +3899,8 @@ def city_report_page(
             nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id),
         )
     )
+    if source and held.get("plan_draft"):
+        source = {**source, "draft": True}
     advocate = advocate_report.body(
         held,
         site.built,

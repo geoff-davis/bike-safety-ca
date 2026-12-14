@@ -1566,10 +1566,28 @@ SHOWN_STEPS = {
 }
 
 
+# The steps that name the city's adopted plans, as shown where its plan is a draft
+# (``draft: true`` in plan_sources.yaml, as the facts' ``plan_draft``), so a proposal
+# is not called adopted.
+DRAFT_STEPS = {
+    "plan_check": (
+        "Check the list against the city's draft active transportation plan and capital"
+        " improvement program, ask how each corner is covered, and ask whether the plan has"
+        " been adopted."
+    ),
+    "walk_audit": (
+        "Ask city staff to include the hard crossings the route studies found in the next"
+        " Safe Routes to School walk audit, and to say whether each is already in the"
+        " city's plans, adopted or draft."
+    ),
+}
+
+
 def _steps(facts: Facts, names: Mapping[str, str]) -> str:
     steps = facts.held.get("next_steps", [])
     if not steps:
         return ""
+    shown = {**SHOWN_STEPS, **DRAFT_STEPS} if facts.held.get("plan_draft") else SHOWN_STEPS
     watched = {w["id"]: str(w["place"]) for w in facts.held.get("watch", [])}
     sections = {
         "route_findings": "the route studies' findings",
@@ -1590,7 +1608,7 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
         return _and(found) if found else ""
 
     rows = "".join(
-        f"<li>{e(SHOWN_STEPS.get(s['step'], s['text']))}"
+        f"<li>{e(shown.get(s['step'], s['text']))}"
         + (f' <span class="sub">({e(what(s["for"]))})</span>' if what(s["for"]) else "")
         + "</li>"
         for s in steps

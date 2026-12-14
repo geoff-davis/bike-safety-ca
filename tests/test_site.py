@@ -3784,6 +3784,59 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
     }
 
 
+@pytest.mark.parametrize("matched", [True, False])
+def test_a_draft_plan_is_called_a_draft_with_or_without_its_matched_items(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, matched: bool
+) -> None:
+    # RF-01: plan_sources.yaml's draft flag reaches all three reports whether the saved
+    # items' edition was matched (plan lines) or not (none saved, or another PDF).
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
+    from bike_safety_ca.site import advocate_report, city_report
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    assert loaded.repo is not None
+    sources = loaded.repo / "config" / "plans" / "plan_sources.yaml"
+    sources.parent.mkdir(parents=True, exist_ok=True)
+    sources.write_text(
+        f"- {{city: {city.id}, name: Town Plan (draft), url: 'https://example.org/p.pdf',"
+        " draft: true}\n"
+    )
+    held: dict[str, Any] = {"entries": []}
+    lines = {"plan": {"plan": "Town Plan (draft)", "url": "https://example.org/p.pdf"}}
+    monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    monkeypatch.setattr(
+        site, "plan_lines", lambda *_a, **_k: {**lines, "entries": {}} if matched else None
+    )
+    monkeypatch.setattr(advocate_report, "contacts", lambda *_a, **_k: {"name": "Town"})
+    monkeypatch.setattr(advocate_report, "plan_refs", lambda *_a, **_k: {})
+    given: dict[str, Any] = {}
+
+    class Given(Exception):
+        pass
+
+    def body(*_a: object, **k: Any) -> str:
+        given.update(k)
+        raise Given
+
+    monkeypatch.setattr(advocate_report, "body", body)
+    with pytest.raises(Given):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert given["plan_source"]["draft"] is True
+    assert held["plan_draft"] is True  # what the report's and briefing's steps read
+    sources.write_text(sources.read_text().replace(", draft: true", ""))
+    with pytest.raises(Given):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert "draft" not in given["plan_source"] and held["plan_draft"] is False
+
+
 def test_the_young_cyclists_card_gives_a_share_only_where_it_means_one() -> None:
     """#313: how many of how many, and the share; no share of no crashes, nor of a count
     the young cyclists' exceeds."""
