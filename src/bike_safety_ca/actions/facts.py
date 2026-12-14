@@ -22,7 +22,8 @@ by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
 serious-injury or fatal crash; every record is an injury crash, so the weight
 goes to the most severe. A corner whose standing rests on ``FEW`` crashes or
 fewer is not listed unless one was serious or fatal: up to ``WATCH`` of those are
-places to watch, those with the most potential walking and cycling first. One is
+places to watch, those with the most potential walking and cycling first, but only
+where fewer than ``ROOM`` corners have stronger evidence. One is
 heavily used when its potential trips are at least the median over all the city's
 stand-out corners (within the city only). Use by school routes only
 breaks ties. At most ``MOST`` corners are kept, and ``CORRIDOR`` or more of them
@@ -61,7 +62,8 @@ SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
 SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
-MOST = 10  # the most corners a report lists
+MOST = 25  # the most corners a full report lists; the briefing lists its first ten
+ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
@@ -535,30 +537,41 @@ class Corner:
 
 def choose(
     corners: Iterable[Corner], most: int = MOST
-) -> tuple[list[Corner], list[Corner], list[dict[str, str]]]:
+) -> tuple[list[Corner], list[Corner], list[dict[str, Any]]]:
     """The corners a report lists, best first; the places to watch (corners resting on
     ``FEW`` crashes or fewer, none severe), most walking and cycling first; and those
-    left out of both with why."""
+    left out of both with why. A weak corner left out is marked ``weak``: the report
+    names only the stronger ones it leaves out."""
     if not 1 <= most <= MOST:
         raise ValueError(f"a report lists 1 to {MOST} corners, not {most}")
     kept: list[Corner] = []
     weak: list[Corner] = []
-    left: list[dict[str, str]] = []
+    left: list[dict[str, Any]] = []
     for corner in corners:
         (weak if corner.bike <= FEW and corner.severe == 0 else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
     weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
     for corner in kept[most:]:
         left.append({"name": corner.name, "why": f"below the first {most}"})
-    for corner in weak[WATCH:]:
+    # Places to watch only where few corners have stronger evidence: with more, weak
+    # ones would be named in place of strong ones (Geoff, 2026-12-14).
+    enough = min(ROOM, most)
+    room = len(kept) < enough
+    watch = weak[:WATCH] if room else []
+    for corner in weak[len(watch) :]:
+        why = (
+            f"is not among the {WATCH} places to watch"
+            if room
+            else f"and {enough} or more corners have stronger evidence"
+        )
         left.append(
             {
                 "name": corner.name,
-                "why": f"rests on {count(corner.bike, 'crash', 'crashes')}, none severe,"
-                f" and is not among the {WATCH} places to watch",
+                "why": f"rests on {count(corner.bike, 'crash', 'crashes')}, none severe, {why}",
+                "weak": True,
             }
         )
-    return kept[:most], weak[:WATCH], left
+    return kept[:most], watch, left
 
 
 def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner]]:
@@ -1739,8 +1752,8 @@ def facts(
             " order of their extra bike crashes (recorded minus typical for a corner like"
             f" them) plus {SEVERE_WEIGHT:g} for each serious-injury or fatal crash. Corners"
             f" with {FEW} bike crashes or fewer are not listed unless one was serious or fatal"
-            " (see the places to watch)."
-            " Use by school routes only breaks ties."
+            + (" (see the places to watch)." if watch else ".")
+            + " Use by school routes only breaks ties."
         ),
         "entries": entries,
         "watch": watch,
@@ -1748,7 +1761,8 @@ def facts(
             f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
             f" serious or fatal: weaker evidence on its own. Up to {WATCH}, those with the most"
             " potential walking and cycling trips through them first (modeled routes to"
-            " schools and other destinations)."
+            f" schools and other destinations). Shown only where fewer than {ROOM} corners"
+            " have stronger evidence."
         ),
         "left_out": left,
         "osm_facilities": (
