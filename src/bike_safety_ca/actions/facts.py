@@ -72,6 +72,10 @@ NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
+# The fewest modeled trips a day a report gives as a number, by mode, and that a route
+# study's city-wide finding must serve: fewer is a family or two's routes, within the
+# model's noise (Geoff, 2026-12-14).
+SHOWN_TRIPS = 10
 # Modeled school walking plus cycling trips a day that mark a corner as heavily used by
 # children: the one rule for the badge, the opening paragraph and the written passages.
 HEAVY_SCHOOL_TRIPS = 50
@@ -731,11 +735,11 @@ def _one_corner(numbers: Numbers, key: str, corner: Corner) -> dict[str, str]:
             unit="bike crashes typical for a corner like this over the same years",
         ),
     }
-    # Counted as a single corner's are (_school_facts): the modes with KID_PEOPLE or more.
+    # Counted as a single corner's are (_school_facts): the modes with SHOWN_TRIPS or more.
     kept = {
         mode: people
         for mode in ("walk", "bike")
-        if (people := corner.routes.people(mode, True)) >= KID_PEOPLE
+        if (people := corner.routes.people(mode, True)) >= SHOWN_TRIPS
     }
     trips = sum(_rounded_parts(kept).values())
     if trips:
@@ -972,6 +976,9 @@ def _route_items(
     for u in uses:
         for b in u.barriers:
             said = (b["study"], b["run"], b["key"], b["rank"])
+            # A change easing fewer than SHOWN_TRIPS people's routes is not offered.
+            if b["helped"] < SHOWN_TRIPS:
+                continue
             if said not in seen and not already_there(b, osm):
                 seen.add(said)
                 found.append(b)
@@ -1018,6 +1025,9 @@ def route_findings(
             # and the next of the study's places takes its turn.
             if not still_priority(found, osm):
                 continue
+            # One serving fewer than SHOWN_TRIPS people's routes is not a finding to list.
+            if int(place.get("people") or 0) < SHOWN_TRIPS:
+                continue
             # By mode too: a study can list all its walking places before its cycling ones.
             if taken[kind, place.get("mode")] >= TOP_PLACES:
                 continue
@@ -1033,6 +1043,9 @@ def route_findings(
         for b in sorted(barriers(study, first_runs(study)), key=lambda b: b["rank"]):
             # An unranked change (rank 0) never takes a ranked one's turn.
             if b["rank"] < 1 or (b["run"], b["key"]) in first:
+                continue
+            # Nor a change making routes easier for fewer than SHOWN_TRIPS people.
+            if b["helped"] < SHOWN_TRIPS:
                 continue
             if not already_there(b, osm):
                 first[b["run"], b["key"]] = b
@@ -1071,8 +1084,9 @@ def route_findings(
         "rule": (
             "From each route study: its first priority crossing and its first priority street"
             " for walking and for cycling, in the study's own order, and the change of each"
-            " kind that would make routes easier for the most people, most first. The studies"
-            " do not rank one kind of change against another."
+            " kind that would make routes easier for the most people, most first; each on"
+            f" the routes of at least {SHOWN_TRIPS} people. The studies do not rank one kind of"
+            " change against another."
         ),
     }
 
@@ -1136,7 +1150,7 @@ def _school_facts(
     kept = {
         mode: people
         for mode in ("walk", "bike")
-        if busiest is not None and (people := busiest.people(mode, True)) >= KID_PEOPLE
+        if busiest is not None and (people := busiest.people(mode, True)) >= SHOWN_TRIPS
     }
     parts = _rounded_parts(kept)
     total = sum(parts.values())

@@ -659,3 +659,31 @@ def test_an_unplaced_item_on_another_street_type_is_not_a_route_streets_look() -
     rows = {f["id"]: f for f in PI.match(facts, RANKING, _items(court, avenue))["findings"]}
     look = [m["id"] for m in rows[PI.route_id(barrier)]["needs_a_human_look"]]
     assert look == ["W8"]
+
+
+def test_a_walking_crossing_near_a_cycling_project_is_not_said_to_be_on_its_street() -> None:
+    # STF-01: a crossing's item can be within the match distance on another street, so a
+    # cycling item at a walking crossing is "near", never "on this street".
+    from bike_safety_ca.site import city_report
+
+    facts = _facts()
+    facts["route_findings"] = {
+        "places": [
+            {
+                "study": "S",
+                "mode": "walk",
+                "tag": "C1",
+                "kind": "crossing",
+                "where": "Pine Street and Elm Lane",
+                "why": "",
+                "lat": 37.4003,
+                "lon": -122.105,
+            }
+        ],
+        "barriers": [],
+    }
+    facts["plan_lines"] = PI.report_lines(PI.match(facts, RANKING, _items(GOOD)), [])
+    entries = [{"kind": "corner", **x} for x in facts["entries"]]
+    shown = city_report._finding_lists(city_report.Facts({**facts, "entries": entries}), {})
+    assert "Near a cycling project in the city" in shown
+    assert "on this street" not in shown and "In the city" not in shown

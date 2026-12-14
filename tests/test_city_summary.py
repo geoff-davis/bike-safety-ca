@@ -254,19 +254,25 @@ def test_school_trips_add_up_and_never_exceed_the_trips_in_all() -> None:
         return F.RouteUse(destinations=destinations, names={key: "Elm School"}, schools={key})
 
     numbers = F.Numbers()
-    # 7.6 + 225.6 = 233.2: once rounded 233, with modes that add to it (not 8 + 226).
-    one = use(7.6, 225.6)
+    # 17.6 + 215.6 = 233.2: once rounded 233, with modes that add to it (not 18 + 216).
+    # (Each mode is at least SHOWN_TRIPS, so both are counted.)
+    one = use(17.6, 215.6)
     F._school_facts(numbers, "corner.1", [one])
     walk = numbers.held["corner.1.school_walk_trips"]["value"]
     bike = numbers.held["corner.1.school_bike_trips"]["value"]
     assert numbers.held["corner.1.school_trips"]["value"] == walk + bike == round(one.demand)
     # A corridor: one corner walks most, the other cycles most. Its school trips are the
     # corner with the most of them, not the largest of each mode added together.
-    walker, cyclist = use(40, 10), use(5, 60)
+    walker, cyclist = use(40, 10), use(15, 60)
     F._school_facts(numbers, "corner.2", [walker, cyclist])
-    assert numbers.held["corner.2.school_trips"]["value"] == 65
-    assert numbers.held["corner.2.school_walk_trips"]["value"] == 5
-    assert max(u.demand for u in (walker, cyclist)) >= 65
+    assert numbers.held["corner.2.school_trips"]["value"] == 75
+    assert numbers.held["corner.2.school_walk_trips"]["value"] == 15
+    assert max(u.demand for u in (walker, cyclist)) >= 75
+    # A mode under SHOWN_TRIPS a day is not counted (a family or two's routes): the
+    # school figure is the other mode's alone.
+    F._school_facts(numbers, "corner.3", [use(F.SHOWN_TRIPS - 1, 60)])
+    assert "corner.3.school_walk_trips" not in numbers.held
+    assert numbers.held["corner.3.school_trips"]["value"] == 60
     assert F._rounded_parts({"a": 0.5, "b": 0.5}) in ({"a": 1, "b": 0}, {"a": 0, "b": 1})
     assert F._rounded_parts({}) == {}
 
@@ -438,3 +444,84 @@ def test_a_modelled_change_at_a_crossing_is_at_the_crossing() -> None:
     assert "on Crossing" not in line
     along = c._barrier(c.Facts(held), {**barrier, "label": "Oak Street"})
     assert "beacon on Oak Street" in along
+
+
+def test_a_trip_count_under_the_floor_is_not_given() -> None:
+    """Fewer than SHOWN_TRIPS modeled trips a day is a family or two's routes: no count
+    is given for it, in all or at a route study's place (Geoff, 2026-12-14)."""
+    from bike_safety_ca.actions import facts as F
+
+    held = made_up(corners=1, kids=0)
+    held["numbers"]["corner.1.trips"] = n(F.SHOWN_TRIPS - 1)
+    entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
+    assert "trips in all" not in c._routes(c.Facts(held), entry)
+    held["numbers"]["corner.1.trips"] = n(F.SHOWN_TRIPS)
+    assert "trips in all" in c._routes(c.Facts(held), entry)
+    held["numbers"]["p.people"] = n(F.SHOWN_TRIPS - 1)
+    held["numbers"]["p.walk"] = n(F.SHOWN_TRIPS - 1)
+    held["numbers"]["p.bike"] = n(F.SHOWN_TRIPS + 5)
+    facts = c.Facts(held)
+    assert c._people(facts, {"people": "p.people"}) == ""
+    said = c._people(facts, {"modes": {"walk": "p.walk", "bike": "p.bike"}})
+    assert "cycling" in said and "walking" not in said
+
+
+def test_one_listed_corner_has_no_shared_patterns_and_its_crashes_are_at_it() -> None:
+    """With a single corner, "shared" patterns restate its own crashes, and the headline
+    says its crashes are "at it" (Geoff, 2026-12-14: San Mateo)."""
+    held = made_up(corners=1, kids=0)
+    held["patterns"] = [{"label": "broadside", "corners": "p.c", "crashes": "p.n", "share": "p.s"}]
+    held["numbers"] |= {
+        "p.c": n(1),
+        "p.n": n(2),
+        "p.s": n(50),
+        "patterns.total_crashes": n(4),
+        "city.listed": n(1),
+        "city.listed_places": n(1),
+        "city.listed_bike_crashes": n(4),
+    }
+    facts = c.Facts(held)
+    assert c._patterns(facts) == ""
+    assert "bike crashes at it<" in c._headline(facts)
+    held["numbers"] |= {"city.listed": n(2), "city.listed_places": n(2)}
+    facts = c.Facts(held)
+    assert "What the crashes at" in c._patterns(facts)
+    assert "bike crashes at them<" in c._headline(facts)
+
+
+def test_the_plan_check_names_the_citys_plan() -> None:
+    """The plan-check step names the city's own plan, a draft said as one (Geoff,
+    2026-12-14: not every plan is an active transportation plan)."""
+    from bike_safety_ca.actions import facts as F
+
+    held = made_up(corners=1, kids=0)
+    held["next_steps"] = [
+        {"id": "step.plan_check", "step": "plan_check", "text": F.STEPS["plan_check"], "for": []}
+    ]
+    assert "adopted active transportation plan" in c._steps(c.Facts(held), {})
+    held["plan_name"] = "Town Bicycle Master Plan (2020)"
+    said = c._steps(c.Facts(held), {})
+    assert "plan, the Town Bicycle Master Plan (2020), and its capital" in said
+    held["plan_draft"] = True
+    said = c._steps(c.Facts(held), {})
+    assert "Plan (2020), a draft, and its capital" in said and "been adopted" in said
+    held["plan_name"] = "Town Plan (draft, 2026)"
+    assert "(draft, 2026) and its capital" in c._steps(c.Facts(held), {})
+
+
+def test_a_walking_finding_on_a_cycling_projects_street_says_so() -> None:
+    """A plan item for the other mode only is the plan's project on the street, not a
+    match for the finding (Geoff, 2026-12-14)."""
+    held = made_up(corners=1, kids=0)
+    held["plan_lines"] = {
+        "plan": {"plan": "Town Plan", "url": "https://example.org/p.pdf", "page_links": True},
+        "entries": {"r1": [{"street": "Elm St", "type": "bike", "page": 3, "id": "B1"}]},
+    }
+    facts = c.Facts(held)
+    assert "(Near a cycling project in the city's plan:" in c._plan_note(facts, ["r1"], "walk")
+    assert "on this street" not in c._plan_note(facts, ["r1"], "walk")
+    assert "(In the city's plan" in c._plan_note(facts, ["r1"], "bike")
+    held["plan_lines"]["entries"]["r1"].append(
+        {"street": "Elm St", "type": "walk", "page": 4, "id": "W1"}
+    )
+    assert "(In the city's plan" in c._plan_note(c.Facts(held), ["r1"], "walk")
