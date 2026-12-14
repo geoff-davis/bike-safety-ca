@@ -99,34 +99,37 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (
         r"school_walk_trips$",
         (
-            "modeled walking trip to school a school day",
-            "modeled walking trips to school a school day",
+            "student on modeled walking routes to school a school day",
+            "students on modeled walking routes to school a school day",
         ),
     ),
     (
         r"school_bike_trips$",
         (
-            "modeled cycling trip to school a school day",
-            "modeled cycling trips to school a school day",
+            "student on modeled cycling routes to school a school day",
+            "students on modeled cycling routes to school a school day",
         ),
     ),
     (
         r"heavy_school_trips$",
         (
-            "modeled school trip a day for a heavy children's route",
-            "modeled school trips a day for a heavy children's route",
+            "student on modeled routes to school in one mode for a heavy children's route",
+            "students on modeled routes to school in one mode for a heavy children's route",
         ),
     ),
     (
         r"heavy_use_trips$",
         (
-            "modeled walking and cycling trip a day for heavy use",
-            "modeled walking and cycling trips a day for heavy use",
+            "person a day on modeled routes to one destination or nearest-of group, for heavy use",
+            "people a day on modeled routes to one destination or nearest-of group, for heavy use",
         ),
     ),
     (
         r"\.trips$",
-        ("modeled walking and cycling trip a day", "modeled walking and cycling trips a day"),
+        (
+            "person a day on modeled routes to one destination or nearest-of group",
+            "people a day on modeled routes to one destination or nearest-of group",
+        ),
     ),
     (
         r"\.people$",

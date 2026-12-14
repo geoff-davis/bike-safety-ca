@@ -259,8 +259,9 @@ def _raise(
         steps.append(
             f"<li><strong>For {places}, also contact the {name}.</strong>"
             f" {'It has' if len(kids) == 1 else 'Each has'} high estimated school travel, with"
-            f" an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more potential walking and cycling trips"
-            " to school a school day through the corner (modeled, not counted). Schools and"
+            f" an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more students a school day on"
+            " modeled walking or cycling routes to school through the corner (modeled, not"
+            " counted). Schools and"
             " parent groups there may already be asking about it.</li>"
         )
     line, many = _on_line_places(held)

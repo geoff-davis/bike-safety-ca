@@ -45,7 +45,7 @@ def made_up() -> dict[str, Any]:
             "corner.1.bike_crashes": {"value": 5, "text": "5"},
             "corner.1.typical_crashes": {"value": 0.48, "text": "about 0.5"},
             "corner.2.bike_crashes": {"value": 3, "text": "3"},
-            "corner.2.school_walk_trips": {"value": 40, "text": "40"},
+            "corner.2.school_walk_trips": {"value": 55, "text": "55"},
             "corner.2.school_bike_trips": {"value": 25, "text": "25"},
             "pattern.1.crashes": {"value": 3, "text": "3"},
             "pattern.1.share": {"value": 0.6, "text": "60%"},
@@ -136,7 +136,7 @@ def test_plan_references_need_an_address_a_page_and_a_corner_in_the_plan() -> No
 
 
 def test_children_first_takes_kid_routes_and_busy_school_routes() -> None:
-    assert nv.children_first(made_up()) == ["corner.2"]  # 40 + 25 school trips
+    assert nv.children_first(made_up()) == ["corner.2"]  # 55 walking (or 25 cycling), never added
 
 
 def test_accept_keeps_what_passes_and_says_why_the_rest_was_left_out() -> None:
@@ -1551,7 +1551,11 @@ def test_narrative_9_round_1() -> None:
     # NAR-13: the heavy-route mark reads as a mark, not as a count.
     assert slotted("The city had {city.heavy_school_trips}.")[1]
     shown, found = slotted("{corner.2} is above {city.heavy_school_trips}.")
-    assert found == [] and "above the mark of 50 modeled school trips a day for a heavy" in shown
+    assert (
+        found == []
+        and "above the mark of 50 students on modeled routes to school in one mode for a heavy"
+        in shown
+    )
     # NAR-14: a route place has a name slot.
     shown, found = slotted("{routes.place.1} had {routes.place.1.people}.")
     assert found == [] and shown.startswith("Maple Road from Cedar Avenue to Larch Street had")
