@@ -1823,8 +1823,21 @@ NATIVE = {
 # sent on to the new (``redirects``), and a folder may still hold a copy under it.
 # "Predicted risk" went in December 2026: the model gives a rate, not a forecast.
 FORMER = {"risky-intersections.pdf": "predicted-risk.pdf"}
+# The names a city's prints are published under, after the city's prefix, where they are
+# not the names ``report`` gives them: each says what the file is (December 2026). The
+# old address of each is sent on to the new one (``redirects``).
+PUBLISHED = {
+    "city.pdf": "crash-map.pdf",
+    "risky-intersections.pdf": "risky-intersections-map.pdf",
+    "top-corners.pdf": "risky-intersections-list.pdf",
+    "unusual-corners.pdf": "stand-out-corners-map.pdf",
+    "unusual-corners-list.pdf": "stand-out-corners-list.pdf",
+}
+_INTERNAL = {published: name for name, published in PUBLISHED.items()}
 # The names the site gives the risk map, the corner list and the unusual corners' map.
-RESERVED = {"risky-intersections", "top-corners", "unusual-corners", "unusual-corners-list"}
+RESERVED = {"risky-intersections", "top-corners", "unusual-corners", "unusual-corners-list"} | {
+    name.removesuffix(".pdf") for name in PUBLISHED.values()
+}
 CORNER = re.compile(r"corner-(\d+)\.pdf")
 
 
@@ -1867,7 +1880,7 @@ def pdfs(city: City) -> dict[str, Path]:
         "unusual-corners-list.pdf",
     ]
     return {
-        f"{city.files}-{name}": source
+        f"{city.files}-{PUBLISHED.get(name, name)}": source
         for name in names
         if (source := _ranked_print(city, name) if name in ranked else found(city, name))
         is not None
@@ -1884,16 +1897,43 @@ def _ranked_print(city: City, name: str) -> Path | None:
     return source if source.is_file() else None
 
 
-def redirects(site: Site) -> str:
+def redirects(site: Site, out: Path | None = None) -> str:
     """Cloudflare's ``_redirects``: each file's former address sent on to its own, for
-    the files this build publishes."""
-    lines = [
-        f"/{city.id}/{city.files}-{FORMER[name]} /{city.id}/{city.files}-{name} 301"
-        for city in site.cities
-        for name in FORMER
-        if f"{city.files}-{name}" in pdfs(city)
-    ]
+    the files this build publishes. With ``out``, the built site, only to a file that
+    is there: a briefing is printed only where a browser can print it."""
+    from bike_safety_ca.site import city_report
+
+    lines = []
+    for city in site.cities:
+        published = pdfs(city)
+        for name, now in PUBLISHED.items():
+            if f"{city.files}-{now}" in published:
+                for old in (name, *([FORMER[name]] if name in FORMER else [])):
+                    lines.append(f"/{city.id}/{city.files}-{old} /{city.id}/{city.files}-{now} 301")
+        if city.report:
+            lines.append(
+                f"/{city.id}/report/{city_report.BRIEFING_PDF}"
+                f" /{city.id}/report/{briefing_pdf(city)} 301"
+            )
+    for county in site.counties.values():
+        if county.hospital and any(c.county == county.id for c in site.cities):
+            lines.append(
+                f"/county/{county.id}/report.pdf /county/{county.id}/{county_pdf(county)} 301"
+            )
+    if out is not None:
+        lines = [line for line in lines if (out / line.split()[1].lstrip("/")).is_file()]
     return "".join(f"{line}\n" for line in lines)
+
+
+def briefing_pdf(city: City) -> str:
+    """The name of a city's printed briefing (in its ``report`` folder): the city's
+    prefix, so a saved copy says which city it is for."""
+    return f"{city.files}-briefing.pdf"
+
+
+def county_pdf(county: County) -> str:
+    """The name of a county's printed hospital report, which says whose and what it is."""
+    return f"{county.id}-county-bike-injuries.pdf"
 
 
 def _printed_place(source: Path | None) -> str | None:
@@ -1911,7 +1951,8 @@ def _printed_place(source: Path | None) -> str | None:
 
 
 def _pdf_label(published: str, city: City) -> str:
-    name = published.removesuffix(".pdf").removeprefix(f"{city.files}-")
+    name = published.removeprefix(f"{city.files}-")
+    name = _INTERNAL.get(name, name).removesuffix(".pdf")
     fixed = {
         "risky-intersections": "Risky intersections map",
         "top-corners": "Risky intersections list",
@@ -3350,12 +3391,12 @@ def can_print() -> bool:
 BRIEF_PAGES = 2  # the briefing's promise on the city's page (#303)
 
 
-def print_briefing(page: Path) -> Path:
+def print_briefing(page: Path, name: str = "") -> Path:
     """Print a city's two-page briefing beside its page, with as many of its optional
     parts (``city_report.FILL``) as fit: all of them if they fit, else each in turn,
     kept if the briefing with it and those kept before still prints on two pages. A
     briefing past two pages without any stops the build, since the city's page and the
-    report promise two (#303)."""
+    report promise two (#303). ``name`` is the print's file name (``briefing_pdf``)."""
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
 
@@ -3370,7 +3411,9 @@ def print_briefing(page: Path) -> Path:
             if part not in kept:
                 shown = city_report.unfill(shown, part)
         page.write_text(shown)
-        target = pdf.print_url(page.resolve().as_uri(), page.with_name(city_report.BRIEFING_PDF))
+        target = pdf.print_url(
+            page.resolve().as_uri(), page.with_name(name or city_report.BRIEFING_PDF)
+        )
         pages = len(pdf_pages(target))
         if pages <= BRIEF_PAGES:
             best = (shown, target.read_bytes())
@@ -4048,7 +4091,7 @@ def city_report_page(
         credits=credits,
         # The edits apply with or without the writer's passages.
         narrative=edits,
-        briefing_link=city_report.BRIEFING_PDF if printing else city_report.BRIEFING,
+        briefing_link=briefing_pdf(city) if printing else city_report.BRIEFING,
         draft=draft,
         links=SOURCE_LINKS,
     )
@@ -4298,8 +4341,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         if report is not None and (out / city.id / "report" / city_report.BRIEFING).is_file():
             briefing = f"report/{city_report.BRIEFING}"
             if thumbnails and can_print():
-                print_briefing(out / city.id / briefing)
-                briefing = f"report/{city_report.BRIEFING_PDF}"
+                print_briefing(out / city.id / briefing, briefing_pdf(city))
+                briefing = f"report/{briefing_pdf(city)}"
         # The residents' version, where the city has one (config/reports/advocate.yaml).
         from bike_safety_ca.site import advocate_report
 
@@ -4333,12 +4376,14 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                     site,
                     county.hospital,
                     depth=2,
-                    printed="report.pdf",
+                    printed=county_pdf(county),
                     trail=[(_injuries(county.name), None)],
                     cities=_county_cities(site, county.id),
                 ),
             )
-            _copy(county.hospital.with_suffix(".pdf"), out / "county" / county.id / "report.pdf")
+            _copy(
+                county.hospital.with_suffix(".pdf"), out / "county" / county.id / county_pdf(county)
+            )
     for stem in site.state_reports:
         page(
             f"state/{stem.name}.html",
@@ -4371,7 +4416,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)
-    moved = redirects(site)
+    moved = redirects(site, out)
     if moved:
         (out / REDIRECTS).write_text(moved)
     if site.url:  # last, so that the copied maps and reports are in place
