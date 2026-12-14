@@ -560,9 +560,26 @@ def test_the_home_page_carries_its_share_card(tmp_path: Path) -> None:
     assert '<meta property="og:url" content="https://example.org/">' in home
     assert '<meta name="twitter:card" content="summary_large_image">' in home
     assert (out / "images" / "share.png").read_bytes() == b"png"
-    # Only the home page: another page keeps its own description and has no card.
+    assert '"@type": "WebSite", "name": "' in home and '"url": "https://example.org/"' in home
+    # Another page's card has its own title, description and address, and the picture.
     city = (out / "exampleton" / "index.html").read_text()
-    assert "og:title" not in city and "twitter:card" not in city
+    assert '<meta property="og:title" content="Exampleton">' in city
+    assert '<meta property="og:url" content="https://example.org/exampleton/">' in city
+    assert '<meta property="og:image" content="https://example.org/images/share.png">' in city
+    assert "Example share title" not in city and "application/ld+json" not in city
+    described = re.search(r'<meta name="description" content="([^"]*)">', city)
+    assert described and f'<meta property="og:description" content="{described[1]}">' in city
+    for page in (home, city):
+        assert '<link rel="apple-touch-icon" href="' in page
+        assert '<meta name="theme-color" content="#17643a">' in page
+    # Search engines get the list of pages and leave to fetch them; not the 404 page.
+    pages = (out / "sitemap.xml").read_text()
+    assert "<loc>https://example.org/</loc>" in pages
+    assert "<loc>https://example.org/exampleton/crash-map</loc>" in pages
+    assert "404" not in pages
+    assert (out / "robots.txt").read_text() == (
+        "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n"
+    )
 
 
 def test_a_share_picture_s_address_is_the_one_its_copy_is_served_at(tmp_path: Path) -> None:
@@ -589,6 +606,104 @@ def test_a_share_card_without_the_site_address_has_no_picture(tmp_path: Path) ->
     tags = site.share_tags(site.load(config, tmp_path))
     assert "og:image" not in tags and "og:url" not in tags
     assert '<meta name="twitter:card" content="summary">' in tags
+
+
+def test_a_site_without_its_address_has_no_sitemap(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    site.build(site.load(_outputs(tmp_path), tmp_path), out, thumbnails=False)
+    assert not (out / "sitemap.xml").exists() and not (out / "robots.txt").exists()
+
+
+def test_a_route_map_is_named_described_and_shared_as_a_page_of_the_site(
+    tmp_path: Path,
+) -> None:
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page = tmp_path / "map.html"
+    page.write_text("<html><head><title>Oak School · route map</title></head><body></body></html>")
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert "<title>Oak School · route map | Example site</title>" in text
+    assert '<meta property="og:title" content="Oak School · route map">' in text
+    assert f'<meta name="description" content="{site.ROUTE_MAP_DESCRIPTION}">' in text
+    assert '<link rel="icon" href="../../logo.svg"' in text
+    # A map that describes itself keeps its own description, and its card says nothing.
+    page.write_text(
+        '<html><head><title>M</title><meta name="description" content="Own words."></head></html>'
+    )
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert text.count('name="description"') == 1 and "og:description" not in text
+
+
+def test_a_map_s_title_and_description_are_read_as_a_browser_reads_them(
+    tmp_path: Path,
+) -> None:
+    """PM-02 (Codex, page-meta round 1): not from a script or a comment, and a title
+    with attributes is still the title."""
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page = tmp_path / "map.html"
+    page.write_text(
+        '<html><head><script>const s="<title>Sample</title>";</script>'
+        '<!-- <meta name="description" content="Old"> -->'
+        '<title lang="en">Oak &amp; Elm</title></head><body></body></html>'
+    )
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert 'const s="<title>Sample</title>";' in text
+    assert '<title lang="en">Oak &amp; Elm | Example site</title>' in text
+    assert '<meta property="og:title" content="Oak &amp; Elm">' in text
+    assert f'<meta name="description" content="{site.ROUTE_MAP_DESCRIPTION}">' in text
+    # The crash map names the site for its own script, which retitles the tab.
+    crashes = tmp_path / "crash-map.html"
+    crashes.write_text("<html><head><title>Bike crashes, C</title></head><body></body></html>")
+    site.dress_crash_map(crashes, shared, "C")
+    assert '<meta name="crash-map-site" content="Example site">' in crashes.read_text()
+
+
+def test_website_data_cannot_close_its_script() -> None:
+    data = site.website_data(site.Site("A </script> site", "", (), {}, ()))
+    assert "</script>" not in data.removesuffix("</script>")
+
+
+def test_a_crash_map_title_is_escaped_with_the_site_name(tmp_path: Path) -> None:
+    page = tmp_path / "crash-map.html"
+    page.write_text("<html><head><title>Bike crashes, A &amp; B</title></head><body></body></html>")
+    site.dress_crash_map(page, site.Site("Example site", "", (), {}, ()), "A & B")
+    text = page.read_text()
+    assert "<title>Bike crashes, A &amp; B | Example site</title>" in text
+    assert '<meta property="og:title"' not in text  # no share card configured
+    assert 'content="A map of the bike crashes police recorded in A &amp; B' in text
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page.write_text("<html><head><title>Bike crashes, C</title></head><body></body></html>")
+    site.dress_crash_map(page, shared, "C")
+    text = page.read_text()
+    assert '<meta property="og:title" content="Bike crashes, C">' in text
+    assert '<meta property="og:image" content="https://x.org/images/s.png">' in text
+    assert text.count('<meta name="description"') == 1 and text.count('rel="icon"') == 1
 
 
 @pytest.mark.parametrize(
@@ -3236,14 +3351,14 @@ def test_a_published_crash_map_takes_the_site_s_link_colour(tmp_path: Path) -> N
     """RT-002 (Codex, restyle-tokens round 1): the map's own links, not only its bar."""
     page = tmp_path / "crash-map.html"
     page.write_text("<html><head><style>:root{--link:#1a5fb4}</style></head><body></body></html>")
-    site.dress_crash_map(page)
+    site.dress_crash_map(page, site.Site("Example site", "", (), {}, ()), "Exampleton")
     text = page.read_text()
     assert (
         text.index("--link:#1a5fb4") < text.index(":root{--link:#17643a}") < text.index("</head>")
     )
     headless = tmp_path / "bare.html"
     headless.write_text("<p>no head</p>")
-    site.dress_crash_map(headless)
+    site.dress_crash_map(headless, site.Site("Example site", "", (), {}, ()), "Exampleton")
     assert headless.read_text() == "<p>no head</p>"
 
 
