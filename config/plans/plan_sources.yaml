@@ -63,11 +63,14 @@
   pdf: data/plans/sunnyvale_atp_2020.pdf
 
 - city: oakland
-  name: Let's Bike Oakland, Oakland Bike Plan (2019)
-  # The city's copy of the final draft of the 2019 bike plan (152 pages).
-  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/walking-and-biking-in-oakland/bicycle-planning-amp-evaluation/oakland-bicycle-plan/lboakland_finaldraft_20190807_web.pdf"
+  name: Oakland Local Roadway Safety Plan (2022)
+  # The city's copy of the LRSP Caltrans certified on July 5, 2022 (69 pages). Its
+  # places are in its 2021 project pipeline table, most of them whole streets. It
+  # names the street at more of the reports' places than the 2019 bike plan
+  # (data/plans/oakland_bike_2019.pdf), which it replaces here (Geoff, 2026-12-14).
+  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/traffic-safety/safe-oakland-streets/city-of-oakland-local-roadway-safety-plan_certified.pdf"
   page_links: true
-  pdf: data/plans/oakland_bike_2019.pdf
+  pdf: data/plans/oakland_lrsp_2022.pdf
 
 - city: san-francisco
   name: San Francisco Biking and Rolling Plan, Appendix (March 2025)
