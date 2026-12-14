@@ -853,6 +853,7 @@ def page(
     events: list[list[Any]] | None = None,
     study: list[dict[str, Any]] | None = None,
     study_how: dict[str, bool] | None = None,
+    kinds: list[dict[str, Any]] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -870,7 +871,8 @@ def page(
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
     ``events`` the changes at listed corners drawn on it (``events.attach``).
     ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
-    ``study_how`` says which of their figures are the model's (``study_streets.method``).
+    ``study_how`` says which of their figures are the model's (``study_streets.method``);
+    ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
     """
 
     def compact(value: Any) -> str:
@@ -898,6 +900,7 @@ def page(
         "/*RANKED*/": compact(ranked or []),
         "/*STUDY*/": compact(study or []),
         "/*STUDYHOW*/": compact(study_how),
+        "/*KINDS*/": compact(kinds or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
         "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
@@ -940,6 +943,21 @@ def inline_leaflet(html_text: str) -> str:
     return html_text.replace(LEAFLET_JS, f"<script>{js}</script>", 1)
 
 
+def _kinds(
+    rows: list[dict[str, Any]],
+    sites: list[dict[str, Any]],
+    corners: pd.DataFrame | None,
+    years: tuple[int, int] | None,
+) -> list[dict[str, Any]] | None:
+    """The corners where one kind of crash stands out (``kinds.for_map``), or None
+    without the ranking's corners."""
+    if corners is None:
+        return None
+    from bike_safety_ca.report import kinds  # it reads this module's conflicts
+
+    return kinds.for_map(rows, sites, corners, years)
+
+
 def build(
     crashes: gpd.GeoDataFrame,
     parties: pd.DataFrame,
@@ -954,6 +972,8 @@ def build(
     unusual: dict[str, Any] | None = None,
     study: list[dict[str, Any]] | None = None,
     study_how: dict[str, bool] | None = None,
+    kind_corners: pd.DataFrame | None = None,
+    kind_years: tuple[int, int] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
     margin_m: float | None = None,
@@ -1036,6 +1056,7 @@ def build(
         events=events,
         study=study,
         study_how=study_how,
+        kinds=_kinds(rows, sites, kind_corners, kind_years),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

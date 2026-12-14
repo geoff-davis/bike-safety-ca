@@ -5566,3 +5566,72 @@ def test_a_map_without_streets_to_study_neither_offers_nor_draws_them() -> None:
     assert seen["opened"]["view"] == "crashes" and not seen["opened"]["ok"]
     assert "streets" not in seen["opened"]["menu"] and 'data-mk="streets"' not in seen["menu"]
     assert seen["lines"] == 0
+
+
+# One kind of crash standing out at the stand-out corner A / B: its first two crashes.
+KIND = {
+    "c": 1,
+    "si": 7,
+    "n": "A / B",
+    "lat": 34.05,
+    "lon": -118.05,
+    "k": "car or truck right turn",
+    "x": 2,
+    "of": 2,
+    "sh": 0.104,
+    "pc": 10,
+    "y": "2019–2024",
+    "ix": [0, 1],
+}
+
+
+def _kinds_page(asked: str, found: list[dict[str, Any]]) -> Any:
+    return _node(
+        f'location.search="{asked}";T_.map.closePopup=function(){{}};',
+        _page_script([*AT_CORNER, AWAY], sites=[CORNER], unusual=UNUSUAL, kinds=found),
+        "const opened={view:shown(),marks:[...marked],panel:T_.panel(),ok:MKOK('kinds'),"
+        "pop:T_.text(unPop(UNUSUAL.c[0])),menu:markKey(true),also:alsoShown()};"
+        "let picked=null;if(KINDS.length){seeKind(1);picked={view:shown(),n:hk.size,"
+        "faded:DATA.map(faded),panel:T_.panel()};}"
+        # A pattern picked after the kind takes its place, and the kind a pattern's (KM-01).
+        "let sw_=null;if(KINDS.length){hi='other';hk=null;seeKind(1);sw_={kind:[hi,hk.size]};}"
+        # A filter that would hide the kind's crashes is put back to the start (KM-02).
+        "let widened=null;if(KINDS.length){T_.set('view','unusual');T_.set('y0',2030);"
+        "seeKind(1);widened=[DATA.filter(r=>hk.has(r)&&keep(r)).length,T_.ids.y0.value];}"
+        "T_.set('view','risk');"
+        "console.log(JSON.stringify({opened,picked,swap:sw_,widened,after:hk}))",
+    )
+
+
+def test_a_kind_of_crash_that_stands_out_is_marked_and_picks_out_its_crashes() -> None:
+    seen = _kinds_page("?view=unusual", [KIND])
+    opened = seen["opened"]
+    # In the stand-out view the diamonds are on, the list is under the corners', and the
+    # corner's pop-up says what stands out there.
+    assert opened["view"] == "unusual" and opened["ok"] and "kinds" in opened["marks"]
+    assert "One kind of crash stands out: 1" in opened["panel"]
+    assert (
+        "car or truck right turn, 2 of its 2 bike crashes in 2019–2024 whose movements are recorded"
+        in opened["pop"]
+    )
+    assert "10% are of this kind" in opened["pop"]
+    assert 'data-mk="kinds"' in opened["menu"]
+    assert opened["also"] == "also shown: one kind standing out (1)"
+    # Its crashes are picked out at the corner, the others drawn faint, until the view changes.
+    picked = seen["picked"]
+    assert picked["view"] == "crashes" and picked["n"] == 2
+    assert picked["faded"] == [False, False, True]
+    assert "Picked: car or truck right turn at A / B" in picked["panel"]
+    assert seen["after"] is None
+    # One pick at a time: choosing the kind drops a picked pattern.
+    assert seen["swap"]["kind"] == ["", 2]
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    assert 'hi=hi===tr.dataset.k?"":tr.dataset.k;hk=null;' in template  # and a pattern the kind
+    # A filter that hid the kind's crashes is put back, so the pick is never empty.
+    assert seen["widened"][0] == 2
+
+
+def test_a_map_with_no_kind_standing_out_neither_lists_nor_offers_one() -> None:
+    opened = _kinds_page("?view=unusual", [])["opened"]
+    assert not opened["ok"] and "kinds" not in opened["marks"]
+    assert "One kind of crash" not in opened["panel"] and 'data-mk="kinds"' not in opened["menu"]

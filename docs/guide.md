@@ -726,6 +726,16 @@ way and in the same order (`report.study_streets`), so the map and the report
 agree. The Layers menu can draw the same lines, without numbers, over any other
 view. `?view=streets` starts the map on them.
 
+With a ranking, the map also marks the corners where one kind of crash stands
+out: the report's list of them, from the same test (`report.kinds`: the
+ranking's corners in the city, the ranking's years, Benjamini-Hochberg at a 10%
+false discovery rate). Each has a green diamond, on by default in the stand-out
+view and offered in the Layers menu on the others. The stand-out list ends with
+a table of them, and a stand-out corner's pop-up names its kind. "See these
+crashes" in a pop-up or the table opens the corner's crashes with the ones of
+that kind picked out and the rest drawn faint, until the filters or the view
+change.
+
 ### Changes at a corner
 
 A ranked or stand-out corner's pop-up has a timeline of its bike crashes: a
