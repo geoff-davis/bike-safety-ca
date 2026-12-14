@@ -16,6 +16,10 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 - the city's walkbike-routes studies: each destination's routes under its
   mode's first route model, the study's priority places, and its barrier screen
   (where a change would open new routes), which its route map page carries.
+- corners where one kind of crash stands out against the city's other corners
+  (``crash_kinds``), from the same crash map;
+- the streets the corridor model expects the most bike crashes on, from the table
+  ``checks.corridors --out <city folder>/corridors`` writes, where it has been run.
 
 Corners are compared within the city only, never across cities. Each is scored
 by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
@@ -52,6 +56,7 @@ from shapely.geometry import Point
 
 from bike_safety_ca.actions import facilities
 from bike_safety_ca.network.junctions import street_key
+from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import codes, movement, ranking
 from bike_safety_ca.site import build
 
@@ -66,6 +71,15 @@ WATCH = 5  # the most places to watch: corners left out for resting on FEW crash
 MOST = 25  # the most corners a full report lists; the briefing lists its first ten
 ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
+# One kind of crash standing out at a corner (Highway Safety Manual's "excess proportion"
+# screen, Geoff 2026-12-14): a corner with at least KIND_LEAST bike crashes, KIND_MATCH or
+# more of one conflict, whose share of that conflict the rest of the city's corners make
+# unlikely, with the false discovery rate over every pair tested held to KIND_FDR.
+KIND_LEAST = 4
+KIND_MATCH = 3
+KIND_FDR = 0.10
+KIND_TOP = 10  # the most such corners a report lists, strongest evidence first
+STREET_TOP = 5  # the streets the corridor model expects the most bike crashes on
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 CORRIDOR_M = 800  # ...each within this of another of them: about half a mile (Geoff, 2026-12-14)
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
@@ -1455,6 +1469,205 @@ def modelled_risk(
     return out
 
 
+def excess_kinds(
+    tallies: Mapping[int, Sequence[str]],
+    least: int = KIND_LEAST,
+    match: int = KIND_MATCH,
+    fdr: float = KIND_FDR,
+) -> list[tuple[float, int, str, int, int, float]]:
+    """Corners where one kind of crash stands out: ``tallies`` gives each corner's crash
+    kinds (empty kinds left out). Each (corner, kind) with at least ``match`` of the kind
+    at a corner of ``least`` crashes or more is tested: the chance of that many or more
+    if the corner shared the mix of the city's other corners (binomial upper tail, the
+    corner itself left out of the baseline). The pairs kept hold the false discovery
+    rate to ``fdr`` (Benjamini-Hochberg) over every pair at a tested corner. Each is
+    (chance, corner, kind, crashes of the kind, crashes there, the others' share),
+    strongest evidence first, at most one per corner."""
+    from scipy.stats import binom
+
+    city: Counter[str] = Counter(k for kinds in tallies.values() for k in kinds)
+    total = sum(city.values())
+    tests, pairs = [], 0
+    for site, kinds in tallies.items():
+        n = len(kinds)
+        if n < least:
+            continue
+        here = Counter(kinds)
+        # Every kind the city has could have stood out here, seen at the corner or not
+        # (SCR-01): the rate is held over all of them, not only those found there.
+        pairs += len(city)
+        for kind, x in here.items():
+            if x < match or total <= n:
+                continue
+            share = (city[kind] - x) / (total - n)
+            # A kind seen nowhere else is still possible there: a floor, not a certainty.
+            chance = float(binom.sf(x - 1, n, max(share, 0.5 / (total - n))))
+            tests.append((chance, site, kind, x, n, share))
+    tests.sort()
+    cut = max((i for i, t in enumerate(tests, 1) if t[0] <= fdr * i / max(pairs, 1)), default=0)
+    out, seen = [], set()
+    for t in tests[:cut]:
+        if t[1] not in seen:
+            seen.add(t[1])
+            out.append(t)
+    return out
+
+
+def crash_kinds(
+    numbers: Numbers,
+    city: build.City,
+    years: tuple[int, int] | None,
+    grouped: Sequence[tuple[str, Sequence[Corner]]],
+    n: int = KIND_TOP,
+    beyond: Collection[int] = (),
+) -> list[dict[str, Any]]:
+    """Corners in the city where one kind of crash stands out (``excess_kinds``), from
+    the crash map's crashes in the ranking's years at the ranking's corners inside the
+    city. The kind is the conflict the report's patterns use (``movement.conflict``),
+    which points to a fix. Each says whether the report's entries list it, and whether
+    a crash counted there is beyond the city line (``beyond``, see ``beyond_line``), so
+    its link opens the map with the margin."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    page = build.found(city, "crash-map.html")
+    if page is None or not path.exists():
+        return []
+    # In the city or on its line, as the ranking's own lists count a corner.
+    table = ranking._in_city(ranking.read(path))
+    rows = {int(r.intersection): r for _, r in table.iterrows()}
+    sites = map_sites(page)
+    tallies: dict[int, list[str]] = {}
+    checked: set[int] = set()
+    for crash in map_crashes(page):
+        site = crash.get("si")
+        if site is None or int(site) not in rows:
+            continue
+        # The map numbers its intersections afresh each build: a crash counts for a ranked
+        # corner only when the map's intersection is at it, as ``candidates`` checks (SCR-02).
+        if int(site) not in checked:
+            row = rows[int(site)]
+            at = sites.get(int(site))
+            if at is None or metres(at, (float(row.latitude), float(row.longitude))) > SITE_M:
+                raise ValueError(
+                    f"{city.name}: {ranking.label(row)}: the crash map's intersection"
+                    f" {int(site)} is not at the ranked corner; the map and the ranking"
+                    " were made from different builds: remake one"
+                )
+            checked.add(int(site))
+        if years is not None and not years[0] <= int(crash.get("y", 0)) <= years[1]:
+            continue
+        kind = movement.conflict(str(crash.get("pk") or ""))
+        tallies.setdefault(int(site), [])
+        if kind:
+            tallies[int(site)].append(kind)
+    listed = {int(c.row.intersection): key for key, members in grouped for c in members}
+    out = []
+    for place, (_, site, kind, x, total, share) in enumerate(excess_kinds(tallies)[:n], 1):
+        row = rows[site]
+        key = f"kind.{place}"
+        out.append(
+            {
+                "id": key,
+                "name": ranking.label(row),
+                "lat": round(float(row.latitude), 6),
+                "lon": round(float(row.longitude), 6),
+                "kind": kind,
+                "crashes": numbers.add(
+                    f"{key}.crashes", x, unit="bike crashes of this kind at the corner"
+                ),
+                "of": numbers.add(
+                    f"{key}.of",
+                    total,
+                    unit="bike crashes at the corner with the movements recorded",
+                ),
+                "city_share": numbers.add(
+                    f"{key}.city_share",
+                    round(share, 3),
+                    f"{round(100 * share)}%",
+                    unit="share of this kind among bike crashes at the city's other corners",
+                ),
+                "listed": site in listed,
+                "entry": listed.get(site),
+                "crashes_beyond_line": site in beyond,
+            }
+        )
+    return out
+
+
+def streets_method(city: build.City) -> dict[str, bool] | None:
+    """Whether the street table's figures for all cyclists are the model's, at corners
+    and between them: either part falls back to recorded crashes where the city has too
+    few to fit it (``corridor_forecast_methods.csv``; SCR-03). None without the file."""
+    path = city.folder / "corridors" / "corridor_forecast_methods.csv"
+    if not path.exists():
+        return None
+    table = pd.read_csv(path).fillna("")
+    row = table[~table.outcome.astype(str).str.contains("or under")].iloc[0]
+    return {
+        "corners": str(row["at corners"]) != "past crashes",
+        "between": str(row["between corners"]) != "past crashes",
+    }
+
+
+def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) -> list[dict]:
+    """The streets the corridor model (``checks.corridors``, run with ``--out`` into the
+    city's folder as ``corridors/``) expects the most bike crashes on in the city,
+    at corners and between them, most first. Empty when the city has no such table."""
+    path = city.folder / "corridors" / "corridor_forecast_cyclists_city.csv"
+    if not path.exists():
+        return []
+    table = pd.read_csv(path, index_col=0)
+    # The table names a street by its tidied name where its spellings differ ("Mary"):
+    # the ranking's commonest full name for it, where the ranking has one.
+    ranked = city.folder / "ranking" / "intersection_ranking.csv"
+    full: Counter[tuple[str, str]] = Counter()
+    if ranked.exists():
+        for streets in pd.read_csv(ranked).streets.dropna().astype(str):
+            for one in ranking.named(streets).split(" / "):
+                # "South Mary Avenue" is one end of Mary Avenue: the street by its name.
+                one = re.sub(movement.COMPASS_PREFIX, "", one)
+                full[(corridor(one), one)] += 1
+    out = []
+    for place, (name, row) in enumerate(table.head(n).iterrows(), start=1):
+        key = f"street.{place}"
+        expected, between = float(row["expected"]), float(row["between corners"])
+        out.append(
+            {
+                "id": key,
+                # The table names the city's piece of a street: "Mary (Sunnyvale)".
+                "name": _full_name(re.sub(r"\s*\([^)]*\)$", "", str(name)), full),
+                "km": numbers.add(
+                    f"{key}.km", float(row["km"]), f"{float(row['km']):.1f} km", unit="long"
+                ),
+                "past": numbers.add(
+                    f"{key}.past",
+                    int(row["past crashes"]),
+                    unit="police-recorded bike crashes on the street, at corners and between",
+                ),
+                "expected": numbers.add(
+                    f"{key}.expected",
+                    round(expected, 1),
+                    about(expected),
+                    unit="bike crashes the street model gives the street, its own record included"
+                    " (its recorded count for a part the model fell back on, ``streets_method``)",
+                ),
+                "between": numbers.add(
+                    f"{key}.between",
+                    round(between, 1),
+                    about(between),
+                    unit="of those expected between corners rather than at them",
+                ),
+            }
+        )
+    return out
+
+
+def _full_name(name: str, full: Counter[tuple[str, str]]) -> str:
+    """``name`` written out ("Mary Avenue") when it is a tidied name the ranking has a
+    full one for, else as it is."""
+    found = [(n, one) for (short, one), n in full.items() if short == name and one != name]
+    return max(found)[1] if found else name
+
+
 def _order(key: str) -> tuple[int, str]:
     tail = key.rsplit(".", 1)[-1]
     return (int(tail), key) if tail.isdigit() else (0, key)
@@ -1854,7 +2067,10 @@ def facts(
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
-    risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond_line(city, years))
+    beyond = beyond_line(city, years)
+    risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond)
+    stand_out_kinds = crash_kinds(numbers, city, years, grouped, beyond=beyond)
+    to_study = streets_to_study(numbers, city)
     next_steps = steps(entries, watch, findings, risk)
     for entry in entries:
         del entry["_severe"]
@@ -1903,6 +2119,9 @@ def facts(
         ],
         "route_findings": findings,
         "modelled_risk": risk,
+        "crash_kinds": stand_out_kinds,
+        "streets_to_study": to_study,
+        "streets_method": streets_method(city),
         "patterns": found_patterns,
         "next_steps": next_steps,
         "numbers": numbers.held,

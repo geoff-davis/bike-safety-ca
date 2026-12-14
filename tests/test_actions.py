@@ -2743,7 +2743,7 @@ def test_a_corner_on_the_city_line_says_so_and_where_it_lies() -> None:
     # neighbour; one inside, on the line, names the city across.
     from bike_safety_ca.site import city_report
 
-    facts = city_report.Facts({"city": {"name": "Exampleton"}})
+    facts = city_report.Facts({"city": {"id": "town", "name": "Exampleton"}})
     inside = {"name": "A / B", "on_city_line": True, "in_city": True, "shared_with": ["Elmtown"]}
     outside = {**inside, "name": "C / D", "in_city": False}
     # Geoff, 2026-12-11: a short tag, not sentences.
@@ -3066,3 +3066,177 @@ def test_a_draft_plan_is_never_called_adopted() -> None:
     assert "proposes projects at place 1 (page 12)" in raised
     assert "already agreed" not in raised and "sets the city" not in raised
     assert "already agreed" in A._raise(drafted, {}, plans, source)
+
+
+RIGHT_TURN = "cyclist going straight; car or truck right turn, same direction"
+STRAIGHT = "cyclist going straight; car or truck going straight, same direction"
+
+
+def test_excess_kinds_finds_a_kind_that_stands_out() -> None:
+    """A corner where most crashes are one kind rare elsewhere stands out; one with the
+    city's usual mix, or too few crashes, does not (Geoff, 2026-12-14)."""
+    tallies = {
+        1: ["right turn"] * 5 + ["straight"],
+        2: ["straight"] * 4,
+        3: ["right turn"] * 3,  # too few crashes to test
+        **{n: ["straight"] * 3 + ["fall"] for n in range(4, 12)},
+    }
+    found = F.excess_kinds(tallies)
+    assert [(site, kind, x, n) for _, site, kind, x, n, _ in found] == [(1, "right turn", 5, 6)]
+    # Its baseline leaves the corner out, and keeps corner 3 though too small to test:
+    # the others' right turns, 3 of 39 (4 + 3 + 8 x 4).
+    assert found[0][5] == pytest.approx(3 / 39)
+    # The city's usual mix everywhere: nothing stands out.
+    assert F.excess_kinds({n: ["straight"] * 3 + ["fall"] for n in range(1, 12)}) == []
+
+
+def test_crash_kinds_and_streets_to_study_in_the_report(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    crashes = _crashes()
+    first = [c for c in crashes if c["si"] == 1 and c["y"] >= 2015]
+    for c in crashes:
+        c["pk"] = STRAIGHT
+    for c in first[:5]:
+        c["pk"] = RIGHT_TURN
+    _page(city.folder / "crash_movement_map.html", crashes)
+    held = F.facts(city)
+    kinds = held["crash_kinds"]
+    assert [(k["name"], k["kind"]) for k in kinds] == [
+        ("Elm Street / Main Street", "car or truck right turn")
+    ]
+    numbers = held["numbers"]
+    assert numbers[kinds[0]["crashes"]]["value"] == 5 and numbers[kinds[0]["of"]]["value"] == 6
+    assert numbers[kinds[0]["city_share"]]["text"] == "0%"
+    assert kinds[0]["listed"] and kinds[0]["entry"]
+    # No street table for the city: no streets to study.
+    assert held["streets_to_study"] == []
+    page = city_report.body(held, "December 2026")
+    assert "Corners where one kind of crash stands out" in page
+    assert "5 of the 6 bike crashes with the movements recorded" in page
+    assert "Streets to study" not in page
+
+    table = city.folder / "corridors" / "corridor_forecast_cyclists_city.csv"
+    table.parent.mkdir()
+    pd.DataFrame(
+        {
+            # The table's tidied name, written out from the ranking's streets.
+            "": ["Main (Exampleton)"] + [f"Street {n} (Exampleton)" for n in range(2, 7)],
+            "km": [3.21] * 6,
+            "past crashes": [20 - n for n in range(6)],
+            "expected": [19.04 - n for n in range(6)],
+            "expected per km": [5.0] * 6,
+            "of which at corners": [12.0] * 6,
+            "between corners": [7.04 - n for n in range(6)],
+        }
+    ).to_csv(table, index=False)
+    held = F.facts(city)
+    streets = held["streets_to_study"]
+    assert [s["name"] for s in streets] == ["Main Street"] + [
+        f"Street {n}" for n in range(2, F.STREET_TOP + 1)
+    ]
+    numbers = held["numbers"]
+    assert numbers[streets[0]["km"]]["text"] == "3.2 km"
+    assert numbers[streets[0]["expected"]]["text"] == "about 19.0"
+    page = city_report.body(held, "December 2026")
+    assert "<h2>Streets to study</h2>" in page
+    assert "<strong>Main Street</strong> (3.2 km): 20 bike crashes recorded on it" in page
+
+
+def test_crash_kind_at_every_crash_reads_as_all() -> None:
+    from bike_safety_ca.site import city_report
+
+    numbers = F.Numbers()
+    kind = {
+        "id": "kind.1",
+        "name": "Elm Street / Main Street",
+        "lat": 37.0,
+        "lon": -122.0,
+        "kind": "car or truck right turn",
+        "crashes": numbers.add("kind.1.crashes", 4),
+        "of": numbers.add("kind.1.of", 4),
+        "city_share": numbers.add("kind.1.city_share", 0.1, "10%"),
+        "listed": False,
+        "entry": None,
+    }
+    held = {
+        "crash_kinds": [kind],
+        "numbers": numbers.held,
+        "city": {"id": "town", "name": "Exampleton"},
+    }
+    text = city_report._kinds(city_report.Facts(held), {})
+    assert "all 4 bike crashes with the movements recorded were one kind" in text
+
+
+def test_excess_kinds_counts_every_city_kind_at_a_tested_corner() -> None:
+    """SCR-01: the false discovery rate is over every kind the city has at each tested
+    corner, not only the kinds seen there, so a weak case is not kept."""
+    tallies = {1: list("AAAA"), 2: list("AAB"), 3: list("BBA"), 4: list("AB")}
+    assert F.excess_kinds(tallies) == []
+
+
+def test_crash_kinds_refuse_a_map_from_another_build(tmp_path: Path) -> None:
+    """SCR-02: a crash counts for a ranked corner only when the map's intersection is at
+    it, for every corner, not only the stand-out ones."""
+    city = _city(tmp_path)
+    sites = _sites()
+    sites[6]["lat"] = 37.05  # corner 7, not a stand-out corner, a kilometre off
+    _page(city.folder / "crash_movement_map.html", _crashes(), sites)
+    with pytest.raises(ValueError, match="Pine Street / Oak Street"):
+        F.facts(city)
+
+
+@pytest.mark.parametrize(
+    ("methods", "said", "lead"),
+    [
+        (
+            ("street-length model", "length and car crash model"),
+            "the street model estimates",
+            "These streets are where it expects the most bike crashes",
+        ),
+        (
+            ("street-length model", "past crashes"),
+            "Its figures between corners are the bike crashes recorded there",
+            "The list puts first the streets with the highest of these figures",
+        ),
+        (
+            ("past crashes", "past crashes"),
+            "Its figures at corners and between corners are the bike crashes",
+            "These streets had the most recorded bike crashes in the city",
+        ),
+        (
+            None,
+            "Whether its figures are fitted or recorded counts was not given.",
+            "The list puts first the streets with the highest of these figures",
+        ),
+    ],
+)
+def test_streets_to_study_say_when_the_model_fell_back(
+    tmp_path: Path, methods: tuple[str, str] | None, said: str, lead: str
+) -> None:
+    """SCR-03: a part the street model fell back on is its recorded count, and the page
+    neither calls it an estimate nor says the model expects the streets' crashes."""
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    folder = city.folder / "corridors"
+    folder.mkdir()
+    pd.DataFrame(
+        {"": ["Main (Exampleton)"], "km": [1.0], "past crashes": [5], "expected": [5.0]}
+        | {"expected per km": [5.0], "of which at corners": [3.0], "between corners": [2.0]}
+    ).to_csv(folder / "corridor_forecast_cyclists_city.csv", index=False)
+    if methods is not None:
+        pd.DataFrame(
+            {
+                "outcome": ["All cyclists", "Cyclists 18 or under"],
+                "at corners": [methods[0], "past crashes"],
+                "between corners": [methods[1], "past crashes"],
+                "fallback reasons": ["", "too few"],
+            }
+        ).to_csv(folder / "corridor_forecast_methods.csv", index=False)
+    page = city_report.body(F.facts(city), "December 2026")
+    assert said in page and lead in page
+    fitted = said == "the street model estimates"
+    assert ("the street model estimates" in page) == fitted
+    assert ("expects" in page.split("Streets to study")[1]) == fitted

@@ -1396,6 +1396,95 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
     )
 
 
+def _kinds(facts: Facts, names: Mapping[str, str]) -> str:
+    """Corners where one kind of crash stands out against the rest of the city."""
+    found = facts.held.get("crash_kinds") or []
+    if not found:
+        return ""
+    rows = []
+    for k in found:
+        link = f'<a href="{crash_link(facts, k["lat"], k["lon"], place=k)}">{e(k["name"])}</a>'
+        line = (
+            f"<strong>{link}</strong>: "
+            + (
+                f"all {_crashes(facts, k['of'])}"
+                if facts.value(k["crashes"]) == facts.value(k["of"])
+                else f"{facts.text(k['crashes'])} of the {_crashes(facts, k['of'])}"
+            )
+            + " with the movements recorded were one kind"
+            f" ({e(k['kind'])}), against {facts.text(k['city_share'])} at the city's"
+            " other corners"
+        )
+        if k["listed"] and names.get(str(k.get("entry"))):
+            line += f" (listed above as place {e(names[str(k['entry'])])})"
+        elif k["listed"]:
+            line += " (also listed above)"
+        rows.append(f"<li>{line}.</li>")
+    return (
+        '<section class="kinds"><h2>Corners where one kind of crash stands out</h2>'
+        f"<p>At these corners one kind of bike crash, in {_years(facts)}, makes up far more"
+        " of the crashes than at the city's other corners: more than chance would give,"
+        " allowing for how many corners were looked at. Such a pattern often points to"
+        " the fix, as right turns across the cyclist point to turn treatments and falls"
+        " to the street's surface or rails. A corner can be here without having more"
+        " crashes than corners like it, so this list is not ranked against the one above."
+        "</p>"
+        f'<ol class="kinds">{"".join(rows)}</ol></section>'
+    )
+
+
+def _street_list(facts: Facts) -> str:
+    """The streets the corridor model expects the most bike crashes on, corners and
+    the stretches between them together. Where the model fell back on either part (too
+    few crashes, or a fit that failed), that part's figure is its recorded count, and
+    the page says so without giving a reason (``streets_method``; SCR-03)."""
+    found = facts.held.get("streets_to_study") or []
+    if not found:
+        return ""
+    method = facts.held.get("streets_method") or {}
+    fitted = bool(method.get("corners")) and bool(method.get("between"))
+    rows = [
+        f"<li><strong>{e(s['name'])}</strong> ({facts.text(s['km'])}):"
+        f" {_crashes(facts, s['past'])} recorded on it; the street model"
+        f" {'estimates' if fitted else 'gives'} {facts.text(s['expected'])} for it,"
+        f" {facts.text(s['between'])} of them between corners.</li>"
+        for s in found
+    ]
+    if fitted:
+        how = (
+            "The site's street model counts both, from each street's length and car"
+            " crashes, moved part of the way toward its own record, so its estimate for a"
+            " street takes in that street's own crashes."
+        )
+    else:
+        parts = [
+            name
+            for name, ok in (
+                ("at corners", method.get("corners")),
+                ("between corners", method.get("between")),
+            )
+            if not ok
+        ]
+        how = "The site's street model counts both. " + (
+            f"Its figures {' and '.join(parts)} are the bike crashes recorded there,"
+            " not a fitted estimate."
+            if method
+            else "Whether its figures are fitted or recorded counts was not given."
+        )
+    if fitted:
+        lead = "These streets are where it expects the most bike crashes in the city"
+    elif method and not method.get("corners") and not method.get("between"):
+        lead = "These streets had the most recorded bike crashes in the city"
+    else:
+        lead = "The list puts first the streets with the highest of these figures"
+    return (
+        '<section class="streets"><h2>Streets to study</h2>'
+        "<p>The corner lists above leave out crashes between corners, such as at"
+        f" driveways or from opening car doors. {how} {lead}; each is a candidate for a corridor safety study rather than a fix at one corner.</p>"
+        f'<ol class="streets">{"".join(rows)}</ol></section>'
+    )
+
+
 def _streets(where: str) -> set[str]:
     return {x.strip() for x in re.split(r",| and ", where) if x.strip()}
 
@@ -2007,6 +2096,8 @@ def body(
         f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{_after_heading(_watch(facts), watched, plans)}{left_line}"
         f"{_risk(facts, names)}"
+        f"{_kinds(facts, names)}"
+        f"{_street_list(facts)}"
         f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
         f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}"
