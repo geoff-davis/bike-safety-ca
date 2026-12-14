@@ -26,8 +26,9 @@ places to watch, those with the most potential walking and cycling first, but on
 where fewer than ``ROOM`` corners have stronger evidence. One is
 heavily used when its potential trips are at least the median over all the city's
 stand-out corners (within the city only). Use by school routes only
-breaks ties. At most ``MOST`` corners are kept, and ``CORRIDOR`` or more of them
-on one street become one corridor entry.
+breaks ties. ``CORRIDOR`` or more kept corners on one street, each within
+``CORRIDOR_M`` of another, become one corridor entry, and at most ``MOST`` places
+(a corridor counting as one) are kept.
 """
 
 from __future__ import annotations
@@ -66,6 +67,7 @@ MOST = 25  # the most corners a full report lists; the briefing lists its first 
 ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
+CORRIDOR_M = 800  # ...each within this of another of them: about half a mile (Geoff, 2026-12-14)
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
@@ -551,8 +553,9 @@ def choose(
         (weak if corner.bike <= FEW and corner.severe == 0 else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
     weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
-    for corner in kept[most:]:
-        left.append({"name": corner.name, "why": f"below the first {most}"})
+    cut = _places_cut(kept, most)
+    for corner in kept[cut:]:
+        left.append({"name": corner.name, "why": f"below the first {most} places"})
     # Places to watch only where few corners have stronger evidence: with more, weak
     # ones would be named in place of strong ones (Geoff, 2026-12-14).
     enough = min(ROOM, most)
@@ -571,7 +574,7 @@ def choose(
                 "weak": True,
             }
         )
-    return kept[:most], watch, left
+    return kept[:cut], watch, left
 
 
 def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner]]:
@@ -581,13 +584,25 @@ def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner
     for corner in kept:
         for street in corner.streets:
             on.setdefault(street, []).append(corner)
+    order = {id(c): n for n, c in enumerate(kept)}
     taken: set[int] = set()
     groups: dict[int, list[Corner]] = {}
-    for _street, members in sorted(on.items(), key=lambda kv: -len(kv[1])):
-        free = [c for c in members if id(c) not in taken]
-        if len(free) >= least:
-            taken.update(id(c) for c in free)
-            groups[id(free[0])] = free
+    while True:
+        # Only corners near one another: two miles of one street are two places, not
+        # one (Geoff, 2026-12-14). Each is within CORRIDOR_M of another in its group.
+        # The largest such group on any street goes first, then its corners are taken
+        # and every street's groups are drawn again from the corners still free.
+        found = [
+            (near, street)
+            for street, members in on.items()
+            for near in _near_groups([c for c in members if id(c) not in taken])
+            if len(near) >= least
+        ]
+        if not found:
+            break
+        near, _street = min(found, key=lambda f: (-len(f[0]), order[id(f[0][0])], f[1]))
+        taken.update(id(c) for c in near)
+        groups[id(near[0])] = near
     entries = []
     for corner in kept:
         if id(corner) in groups:
@@ -595,6 +610,63 @@ def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner
         elif id(corner) not in taken:
             entries.append([corner])
     return entries
+
+
+def _near_groups(corners: Sequence[Corner]) -> list[list[Corner]]:
+    """Corners in groups joined by gaps of at most ``CORRIDOR_M``, each group in the
+    corners' order (best first)."""
+    point = {id(c): (float(c.row.latitude), float(c.row.longitude)) for c in corners}
+    groups: list[list[Corner]] = []
+    for corner in corners:
+        # By identity: a corner's equality compares its row, which is not a yes or no.
+        near = [
+            n
+            for n, g in enumerate(groups)
+            if any(metres(point[id(corner)], point[id(o)]) <= CORRIDOR_M for o in g)
+        ]
+        merged = [c for n in near for c in groups[n]] + [corner]
+        groups = [g for n, g in enumerate(groups) if n not in near] + [merged]
+    order = {id(c): n for n, c in enumerate(corners)}
+    return [sorted(g, key=lambda c: order[id(c)]) for g in groups]
+
+
+def _places_cut(kept: Sequence[Corner], most: int) -> int:
+    """How many of the best corners make at most ``most`` places, a corridor being one
+    place: the list holds ``most`` places, not ``most`` corners (Geoff, 2026-12-14)."""
+    # The longest prefix that fits: a corner that completes a corridor can bring the
+    # count back down, so the first prefix over ``most`` does not end the search.
+    # Corners joined by a shared street within CORRIDOR_M can only share a place, so
+    # a prefix with more than ``most`` such clusters cannot fit and is not drawn.
+    least = min(most, len(kept))
+    clusters = _clusters(kept)
+    for n in range(len(kept), least, -1):
+        if clusters[n] <= most and len(corridors(kept[:n])) <= most:
+            return n
+    return least
+
+
+def _clusters(kept: Sequence[Corner]) -> list[int]:
+    """For each n, how many clusters the first n corners make, two corners being in
+    one cluster when a chain of shared streets within ``CORRIDOR_M`` joins them."""
+    point = [(float(c.row.latitude), float(c.row.longitude)) for c in kept]
+    parent = list(range(len(kept)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    counts, count = [0], 0
+    for i, corner in enumerate(kept):
+        count += 1
+        for j in range(i):
+            near = metres(point[i], point[j]) <= CORRIDOR_M
+            if near and set(corner.streets) & set(kept[j].streets) and root(i) != root(j):
+                parent[root(j)] = root(i)
+                count -= 1
+        counts.append(count)
+    return counts
 
 
 def shared_street(members: Sequence[Corner]) -> str:
@@ -1629,7 +1701,7 @@ def facts(
     numbers.add(
         "city.listed_places",
         len(corridors(kept)),
-        unit="places in the report: its corners, three or more on one street as one corridor",
+        unit="places in the report: its corners, three or more close together on one street as one corridor",
     )
     numbers.add(
         "city.listed_bike_crashes",
