@@ -21,6 +21,7 @@ import pytest
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
+from bike_safety_ca.site import city_report
 
 CONFIG = """
 title: Bike safety in Exampleton
@@ -4124,3 +4125,30 @@ def test_every_site_page_opens_with_a_link_past_the_bar_to_its_content(tmp_path:
     assert missing.count('<main id="main"') == 1
     css = (out / "style.css").read_text()
     assert ".skip:focus" in css and ".skip { display: none; }" in css[css.index("@media print {") :]
+
+
+def test_the_approach_page_leads_the_methods(tmp_path: Path) -> None:
+    folder = tmp_path / "methods"
+    folder.mkdir()
+    (folder / "approach.md").write_text("# How we pick places, and why\n")
+    (folder / "crashes.md").write_text("# How the crash map is made\n")
+    loaded = site.Site("Example site", "", (), {}, (), methods=folder)
+    index = site.methods_index(loaded)
+    assert index.index("approach.html") < index.index("crashes.html")
+    assert site._how_link(loaded, "approach", "How we pick places, and why", "") == (
+        '<a href="methods/approach.html">How we pick places, and why</a>'
+    )
+
+
+def test_the_approach_page_s_links_and_figures_match_the_methods() -> None:
+    """Its links within the methods open pages that are there, and the figures it and
+    the reports' short version quote are the ones the model's methods page gives."""
+    methods = Path(site.__file__).parents[3] / "site" / "methods"
+    text = (methods / "approach.md").read_text()
+    for target in re.findall(r"\]\(([a-z-]+\.html)\)", text):
+        assert (methods / target.replace(".html", ".md")).is_file(), target
+    model = (methods / "risky-intersections.md").read_text()
+    for figure in ("29.3%", "21.3%", "28.3%", "41%", "20%", "37 "):
+        assert figure in model and figure in text, figure
+    assert "37 California cities" in city_report.CHOSEN
+    assert city_report.APPROACH.endswith("/methods/approach.html")

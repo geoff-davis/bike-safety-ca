@@ -2254,10 +2254,14 @@ def home_page(site: Site) -> str:
             else ""
         )
     )
+    # Why the site picks the places it does, and why to trust it (``methods/approach.md``).
+    why = _how_link(site, "approach", "How we pick places, and why", "")
+    why = f" {why}." if why else ""
     about = (
         '<h2 id="about">About</h2><p>Made from public records. The code is open:'
         f' <a href="{CODE}">crash maps, the crash model and the hospital reports</a>, and'
         f' <a href="{ROUTES_CODE}">walking and cycling routes</a>.'
+        f"{why}"
         ' <a href="methods/index.html">How it is all made</a>.'
         ' <a href="credits/index.html">Credits</a>.</p>'
     )
@@ -2794,7 +2798,9 @@ def _tasks(body: str) -> str:
 
 def methods_index(site: Site) -> str:
     pages = methods(site)
-    ours: list[str] = [n for n in ("crashes", "risky-intersections", "hospital") if n in pages]
+    ours: list[str] = [
+        n for n in ("approach", "crashes", "risky-intersections", "hospital") if n in pages
+    ]
     ours += [n for n in pages if n not in ours and not n.startswith("routes")]
     routes = [n for n in pages if n.startswith("routes")]
     items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in ours)

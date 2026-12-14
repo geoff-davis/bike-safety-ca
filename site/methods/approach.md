@@ -1,0 +1,47 @@
+# How we pick places, and why
+
+Cities have limited money for safer streets. This site helps cities, and the people who push them, decide where to look first. It points to places. It does not say what to build there.
+
+## The principle: screen the whole network, not just the crash list
+
+For decades, road agencies have chosen places for safety work by a method called network screening. Instead of simply listing the corners with the most past crashes, they estimate how many crashes a place like each one would usually have, and combine that with the place's own record. The method is described in the Federal Highway Administration's [guidance on screening a road network](https://highways.dot.gov/safety/data-analysis-tools/systemic/screening-your-network-improve-roadway-safety-performance), and in the network screening chapter of the Highway Safety Manual, the reference that state and federal road agencies use. Two of that chapter's measures match our two lists: the expected number of crashes, and the excess of a place's crashes over what is expected for places like it, each worked out with the empirical Bayes method. It is usually applied to car crashes. We apply the same principle to crashes involving people on bikes, with our own way of working out what is typical for a corner: from its car crashes and the bike crashes along its streets.
+
+Why not just count past crashes? At any one corner bike crashes are rare, so a small count is partly chance. In the cities we tested, about half of the bike crashes that happened later were at corners with none on record before.
+
+## Two lists that answer two questions
+
+- **Risky intersections** are where the model expects the most bike crashes. They are mostly busy corners: where there is a lot of traffic, there are a lot of crashes. This list shows where crashes concentrate.
+- **Stand-out corners** have more bike crashes on record than is typical for a corner like them, so a quiet corner can be on this list. The traffic on their streets, as the model estimates it, does not explain the extra crashes, so something about the corner may. That can make them better places to look for a fix than the busiest corners. The other explanation is that more people ride there than the streets suggest, and the records cannot tell the two apart.
+
+## Reasons to take it seriously
+
+- **It was tested on years it had not seen.** The model was built from crashes through 2020 and scored on crashes from 2021 to 2024, in 37 California cities that played no part in building it. In every one of the 37, its top corners held more of the later bike crashes than a list of past bike crashes did. On average, the top of its list (from 1 corner up to 5% of a city's intersections) held 29.3% of a city's later bike crashes at intersections, against 21.3% for a list of past bike crashes.
+- **It is not a secret recipe.** The textbook form of the standard method, compared after the main results were in, scores nearly as well (28.3%). The gain comes mainly from the principle, not from tuning.
+- **Stand-out corners held up.** Taken together, the corners picked from records through 2020 in the same held-back cities went on to record about three times the crashes typical for corners like them. Where the kind of collision could be read for earlier and later crashes, 41% of the later ones (28 of 68) repeated an earlier kind, against 20% when kinds were shuffled among the city's corners. A city-by-city check could not be judged: it needed five cities with enough crashes, and only four had them.
+- **The main tests were written down before they were run**, and the parts that did not pass are reported too. The details are in [how the risky intersections are found](risky-intersections.html).
+
+## You don't have to take our word for it
+
+This site is an independent volunteer project. It was not made by a city, an agency or a traffic engineer. So it is built to be checked rather than trusted:
+
+- **The principle is the standard one,** described above, and the textbook version of it scores almost the same as ours.
+- **The data are public.** Every crash comes from the state's own police records, through TIMS (UC Berkeley SafeTREC) and CCRS (California Highway Patrol). Anyone can download the same records. The streets and intersections come from OpenStreetMap.
+- **Every corner can be checked by hand.** The crash map shows each recorded crash at a corner, one by one, with its month and year, how it happened and how badly people were hurt. If a corner is ranked high, you can see why.
+- **The tests and their rules are published** in the [technical write-up](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md), with every figure, the test plan written before the test was run, and the parts that failed.
+- **The [code](https://github.com/geoff-davis/bike-safety-ca) is open.** Anyone can rerun the rankings or look for mistakes.
+- **Engineers are invited to critique it.** If you work in traffic safety and see something wrong, please tell us.
+
+## What it cannot do
+
+- **It is done by a computer program.** The corners it lists have not been visited systematically, though a few have been looked at in person.
+- **It sees only crashes that police recorded.** Many falls and minor crashes never reach a report, and reporting habits differ between police departments and change over time.
+- **The records lag, and the model does not know about recent fixes.** The newest records can be incomplete. A corner rebuilt after a run of crashes can still be flagged, because the model uses today's street map for every year and cannot tell when a change was made.
+- **Traffic is estimated, not counted.** We have no bike counts. Car crashes and nearby bike crashes stand in for how busy a corner is.
+- **The corner lists leave out crashes between intersections**, which are about a quarter of the bike crashes that can be placed, in the median city.
+- **A rank compares places within a city.** It is not a forecast of how many crashes will happen.
+
+## Where judgment comes in
+
+A rank says where to look first. Whether something is wrong at a place, what it is and what would fix it is for the city's engineers to decide, working with the people who use the corner. If you know a place has been fixed, or that the records miss something there, tell us at the address at the foot of this page.
+
+More: [how the crash map is made](crashes.html) and [how the risky intersections are found](risky-intersections.html).
