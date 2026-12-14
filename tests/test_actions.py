@@ -3016,3 +3016,43 @@ def test_a_long_corridor_s_link_still_frames_it_on_a_phone() -> None:
     across = 0.0765 * 256 * 2**zoom / 360  # the span in CSS pixels at that zoom
     assert across <= STRETCH_PX < across * 2  # it fits, and one zoom closer would not
     assert stretch([{"lat": 37.0, "lon": -122.0}] * 3)[2] == 18  # one spot: close in
+
+
+def test_a_draft_plan_is_never_called_adopted() -> None:
+    """A city whose plan is a draft (``draft: true``): the report, the briefing and the
+    residents' report call it a draft and ask whether it has been adopted."""
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report
+
+    entries = [
+        {
+            "id": "c1",
+            "place": "1",
+            "kind": "corner",
+            "corners": [{"name": "A / B"}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        }
+    ]
+    findings = {"places": [{"kind": "crossing"}]}
+    held: dict[str, Any] = {
+        "city": {"name": "Exampleton"},
+        "entries": entries,
+        "watch": [],
+        "next_steps": F.steps(entries, [], findings),
+    }
+    source = {"name": "Exampleton Active Plan (draft)", "url": "https://example.org/p.pdf"}
+    adopted = city_report._steps(city_report.Facts(held), {"c1": "1"})
+    assert "adopted active transportation plan" in adopted
+    drafted = city_report.Facts({**held, "plan_draft": True})
+    shown = city_report._steps(drafted, {"c1": "1"})
+    assert "draft active transportation plan" in shown
+    assert "whether the plan has been adopted" in shown
+    assert "adopted plans" not in shown and "adopted active" not in shown
+    plans = {"c1": {"page": 12}}
+    raised = A._raise(drafted, {}, plans, {**source, "draft": True})
+    assert "is a draft plan for walking and cycling" in raised
+    assert "proposes projects at place 1 (page 12)" in raised
+    assert "already agreed" not in raised and "sets the city" not in raised
+    assert "already agreed" in A._raise(drafted, {}, plans, source)

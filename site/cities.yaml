@@ -52,6 +52,7 @@ cities:
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/berkeley_schools_2026-12-13c/site
   - id: concord
@@ -68,6 +69,7 @@ cities:
     files: cupertino
     summary: cupertino
     config: ../config/cupertino.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/cupertino_schools_2026-12-13c/site
   - id: fairfield
@@ -115,6 +117,7 @@ cities:
     files: menlo-park
     summary: menlo_park
     config: ../config/menlo_park.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/menlo_park_schools_2026-12-13c/site
   - id: mountain-view
@@ -194,10 +197,11 @@ cities:
   - id: san-mateo
     name: San Mateo
     county: san-mateo
-    folder: output/san_mateo_border_r3_2026-12-13
+    folder: output/san_mateo_border_r3_2026-12-14
     files: san-mateo
     summary: san_mateo
     config: ../config/san_mateo.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/san_mateo_schools_2026-12-13c/site
   - id: san-rafael
