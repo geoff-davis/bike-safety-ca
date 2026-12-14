@@ -2955,3 +2955,64 @@ def test_the_largest_close_group_on_any_street_goes_first() -> None:
     entries = F.corridors([shared, *oak, *pine])
     groups = sorted(sorted(c.row["intersection"] for c in e) for e in entries if len(e) > 1)
     assert groups == [[1, 6, 7, 8]]
+
+
+def test_a_corridor_lists_each_corner_with_its_own_counts(tmp_path: Path) -> None:
+    # Geoff, 2026-12-14: a corridor's corners each get a row, linked to the map there,
+    # with their own counts, in order along the street; the briefing names them.
+    from bike_safety_ca.site import city_report
+
+    found = F.facts(_city(tmp_path))
+    entry = found["entries"][0]
+    assert entry["kind"] == "corridor"
+    each = [c["figures"] for c in entry["corners"]]
+    value = lambda k: found["numbers"][k]["value"]  # noqa: E731
+    total = value(entry["figures"]["bike_crashes"])
+    assert sum(value(f["bike_crashes"]) for f in each) == total
+    severe = value(entry["figures"]["severe_crashes"])
+    assert sum(value(f["severe_crashes"]) for f in each) == severe
+    page = city_report.body(found, "December 2026")
+    table = page[page.index('<table class="along">') : page.index("</table>")]
+    corners, words = city_report.along(entry["corners"])
+    names = [city_report.cross(c["name"], "Main Street") for c in corners]
+    assert sorted(names) == ["Elm Street", "Oak Street", "Pine Street"]
+    assert [table.index(f">{n}</a>") for n in names] == sorted(
+        table.index(f">{n}</a>") for n in names
+    )
+    assert f"3 corners, {words}." in page and "Corners: " not in page
+    for c in corners:
+        assert city_report.view(c["lat"], c["lon"]) in table
+    brief = city_report.briefing(found, "December 2026")
+    assert f"Corners at {names[0]}, {names[1]} and {names[2]} ({words})." in brief
+
+
+def test_a_corridor_s_corners_in_order_along_its_street() -> None:
+    from bike_safety_ca.site.city_report import along, cross, stretch
+
+    east = [
+        {"lat": 37.0, "lon": -122.0},
+        {"lat": 37.0, "lon": -122.01},
+        {"lat": 37.001, "lon": -122.005},
+    ]
+    ordered, words = along(east)
+    assert words == "west to east" and [c["lon"] for c in ordered] == [-122.01, -122.005, -122.0]
+    north = [{"lat": 37.0, "lon": -122.0}, {"lat": 37.01, "lon": -122.0}]
+    ordered, words = along(north)
+    assert words == "north to south" and [c["lat"] for c in ordered] == [37.01, 37.0]
+    # About 1.1 km apart: centred between them, zoomed out to frame both.
+    lat, lon, zoom = stretch(north)
+    assert (round(lat, 3), lon, zoom) == (37.005, -122.0, 15)
+    assert cross("Grand Avenue / Perkins Street", "Grand Avenue") == "Perkins Street"
+    assert cross("A Street / B Street / Grand Avenue", "grand avenue") == "A Street / B Street"
+    assert cross("Grand Ave / Perkins Street", "Grand Avenue") == "Grand Ave / Perkins Street"
+
+
+def test_a_long_corridor_s_link_still_frames_it_on_a_phone() -> None:
+    # CRW-01: ten corners about 756 m apart, one group about 6.8 km long.
+    from bike_safety_ca.site.city_report import STRETCH_PX, stretch
+
+    oak = [{"lat": 37.0, "lon": -122 + i * 0.0085} for i in range(10)]
+    lat, _, zoom = stretch(oak)
+    across = 0.0765 * 256 * 2**zoom / 360  # the span in CSS pixels at that zoom
+    assert across <= STRETCH_PX < across * 2  # it fits, and one zoom closer would not
+    assert stretch([{"lat": 37.0, "lon": -122.0}] * 3)[2] == 18  # one spot: close in

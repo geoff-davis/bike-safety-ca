@@ -463,6 +463,16 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report ul.stats li { border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: .9em;
   font-variant-numeric: tabular-nums; }
 .report ul.stats li.sev { border-color: var(--sev); color: var(--sev); font-weight: 600; }
+/* A corridor's corners, one row each along the street (Geoff, 2026-12-14). */
+.report table.along { width: auto; border-collapse: collapse; font-size: .9em; margin: 2px 0 6px;
+  font-variant-numeric: tabular-nums; }
+.report table.along th, .report table.along td { padding: 1px 8px 1px 0; text-align: right;
+  border-bottom: 1px solid var(--line); vertical-align: top; }
+.report table.along thead th { font-size: .85em; font-weight: 600; color: var(--muted); }
+.report table.along :is(thead th:first-child, tbody th) { text-align: left; }
+.report table.along tbody th { font-weight: 400; text-transform: none; letter-spacing: normal;
+  font-size: 1em; color: inherit; }
+.report table.along td.sev { color: var(--sev); font-weight: 600; }
 .report a.pic img { display: block; width: 160px; height: auto; border: 1px solid var(--line); }
 .report .routes { color: var(--muted); }
 /* A place to watch's route findings, one to a line under its counts. */
@@ -513,6 +523,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   .report li.corner p { margin: 0 0 2px; }
   .report ul.stats { margin: 1px 0 3px; gap: 2px 4px; }
   .report ul.stats li { font-size: 7.5pt; padding: 0 4px; }
+  .report table.along { font-size: 7.5pt; margin: 1px 0 3px; }
   .report .watch li, .report .findings li, .report .risk li { break-inside: avoid; }
   .report .sub { font-size: 8pt; }
   .report a { color: inherit; text-decoration: none; }
