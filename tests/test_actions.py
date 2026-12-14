@@ -2906,3 +2906,52 @@ def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file
     held["entries"][1]["corners"][1]["shared_with"] = []
     assert city_report.on_line_count(city_report.Facts({"entries": []})) == ""
     assert [A._on_line(x) for x in held["entries"]] == ["with Elmtown", "yes", "no"]
+
+
+def _on(si: int, street: str, lat: float) -> F.Corner:
+    """A made-up corner on ``street`` at ``lat`` (0.001 degrees is about 111 m)."""
+    corner = _corner(si, 4, 0.1, 0)
+    corner.row["street_keys"] = f"{street}; CROSS {si}"
+    corner.row["latitude"] = lat
+    return corner
+
+
+def test_a_corridor_joins_only_corners_close_together() -> None:
+    # Geoff, 2026-12-14: three corners on one street two miles apart are not one place;
+    # each corner of a corridor is within CORRIDOR_M of another of them.
+    near = [_on(1, "OAK", 37.000), _on(2, "OAK", 37.005), _on(3, "OAK", 37.010)]
+    far = [_on(4, "OAK", 37.030), _on(5, "OAK", 37.060), _on(6, "OAK", 37.090)]
+    entries = F.corridors([*near, *far])
+    assert [len(e) for e in entries] == [3, 1, 1, 1]
+    assert {c.row["intersection"] for c in entries[0]} == {1, 2, 3}
+    assert len(F.corridors(far)) == 3  # one street, but no two within reach
+
+
+def test_the_list_holds_most_places_not_most_corners() -> None:
+    # Geoff, 2026-12-14: a corridor counts as one place, so grouping never shortens it.
+    near = [_on(1, "OAK", 37.000), _on(2, "OAK", 37.005), _on(3, "OAK", 37.010)]
+    rest = [_on(si, f"ST {si}", 37.2 + si / 100) for si in range(10, 14)]
+    kept, _, left = F.choose([*near, *rest], most=3)
+    assert len(F.corridors(kept)) == 3 and len(kept) == 5  # the corridor and two more
+    assert all(x["why"] == "below the first 3 places" for x in left) and len(left) == 2
+
+
+def test_a_corner_that_completes_a_corridor_can_still_fit() -> None:
+    # CN-01: 25, 26 and 27 corners make 25, 26 and 25 places; all 27 fit in 25.
+    alone = [_on(si, f"ST {si}", 37.2 + si / 100) for si in range(10, 34)]
+    oak = [_on(si, "OAK", 37.5 + (si - 101) / 500) for si in (101, 102, 103)]
+    assert [len(F.corridors([*alone, *oak][:n])) for n in (25, 26, 27)] == [25, 26, 25]
+    kept, _, left = F.choose([*alone, *oak])
+    assert len(kept) == 27 and not left
+
+
+def test_the_largest_close_group_on_any_street_goes_first() -> None:
+    # CN-02: Oak's far corners do not win it the corner it shares with Pine, whose
+    # close group is the larger.
+    shared = _on(1, "OAK", 37.000)
+    shared.row["street_keys"] = "OAK; PINE"
+    oak = [_on(si, "OAK", lat) for si, lat in ((2, 37.001), (3, 37.002), (4, 37.04), (5, 37.08))]
+    pine = [_on(si, "PINE", lat) for si, lat in ((6, 36.994), (7, 37.005), (8, 37.006))]
+    entries = F.corridors([shared, *oak, *pine])
+    groups = sorted(sorted(c.row["intersection"] for c in e) for e in entries if len(e) > 1)
+    assert groups == [[1, 6, 7, 8]]
