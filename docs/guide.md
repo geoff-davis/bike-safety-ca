@@ -560,6 +560,30 @@ the table is in the city's output folder: run the check with the city's own
 tables (`--processed data/processed/<name> --crashes data/processed/<name>/crashes`,
 else it reads the default tables) and `--out <city's output folder>/corridors`.
 
+## Did crashes fall after a street change?
+
+```bash
+uv run python -m bike_safety_ca.checks.before_after --config config/los_altos.yaml \
+  --processed data/processed/los_altos
+```
+
+compares the bike injury crashes at each dated change in
+`config/streets/changes.yaml` (items with `at`) before and after it with the
+crashes elsewhere in the city over the same months, and pools the changes into
+one index (below 1: fewer crashes than expected without the changes).
+`--corridors <file.csv>` adds changed street stretches, one row each with
+`street, from_lat, from_lon, to_lat, to_lon, month`; a crash counts on a
+stretch when it lies within `--radius` metres (30) of the line between the ends
+and its report names the street.
+
+Reporting changes are allowed for: only injury crashes count, the comparison
+is with the same police department, years flagged as a reporting fall or rise
+(see "Check for changes in police reporting first") are left out of both
+periods, and the latest month is left out. The month of a change and the month
+after it count in neither period, a later change at the same place ends the
+period after an earlier one, and a change needs 12 months after it. One place
+rarely has enough crashes to tell; read the pooled index and its interval.
+
 ## The same checks over many cities
 
 ```bash
