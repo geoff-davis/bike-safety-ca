@@ -51,7 +51,7 @@ from bike_safety_ca.actions.plan_check import (
     intersections,
     project_of,
 )
-from bike_safety_ca.network.junctions import road_key
+from bike_safety_ca.network.junctions import _STREET_TYPES, road_key
 
 MODEL = "claude-opus-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -387,6 +387,9 @@ NAME_WORDS = {
     "pkwy": "parkway",
     "cir": "circle",
     "ter": "terrace",
+    # PS-01: every type ``road_key`` strips, by the same spellings, so a type it leaves
+    # out of the key is never read here as no type at all ("Birch Expwy", "Birch Bl").
+    **{k.lower(): v.lower() for k, v in _STREET_TYPES.items() if k != v},
 }
 STREET_TYPES = set(NAME_WORDS.values())
 DIRECTION_WORDS = {"n", "s", "e", "w", "north", "south", "east", "west"}
@@ -414,6 +417,37 @@ def _same_street(names: Iterable[str], street: str) -> bool:
     kind = street_type(street)
     return any(
         road_key(n) == road_key(street) and (kind is None or street_type(n) in (None, kind))
+        for n in names
+    )
+
+
+def _direction(name: str) -> str | None:
+    """The direction a street's name gives ("north" for "N Birch Ln" or "Birch Lane
+    North"), or None without one; a name that is only a direction word gives none."""
+    words = name_key(name).split()
+    if len(words) < 2:
+        return None
+    full = {"n": "north", "s": "south", "e": "east", "w": "west"}
+    for word in (words[0], words[-1]):
+        if word in DIRECTION_WORDS:
+            return full.get(word, word)
+    return None
+
+
+def _named_alike(names: Iterable[str], street: str) -> bool:
+    """PS-01: whether a plan item's street is one of a place's streets by its full name:
+    the same name, and neither another street type nor another direction where both give
+    one ("Birch Lane" is "Birch Ln", not "Birch Court" or "North Birch Lane" for
+    "South Birch Lane")."""
+    kind, way = street_type(street), _direction(street)
+
+    def agree(a: str | None, b: str | None) -> bool:
+        return a is None or b is None or a == b
+
+    return any(
+        road_key(n) == road_key(street)
+        and agree(kind, street_type(n))
+        and agree(way, _direction(n))
         for n in names
     )
 
@@ -458,6 +492,7 @@ def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]
                     "name": corner["name"],
                     "point": (corner["lat"], corner["lon"]),
                     "streets": keys(corner) or _streets_in(corner["name"]),
+                    "names": _street_names(corner["name"]),
                 }
             )
     for place in facts.get("watch", []):
@@ -468,6 +503,7 @@ def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]
                 "name": place["name"],
                 "point": (place["lat"], place["lon"]),
                 "streets": keys(place) or _streets_in(place["name"]),
+                "names": _street_names(place["name"]),
             }
         )
     for r in facts.get("modelled_risk") or []:
@@ -478,6 +514,7 @@ def findings(facts: dict[str, Any], table: pd.DataFrame) -> list[dict[str, Any]]
                 "name": r["name"],
                 "point": (r["lat"], r["lon"]),
                 "streets": keys(r) or _streets_in(r["name"]),
+                "names": _street_names(r["name"]),
             }
         )
     rf = facts.get("route_findings") or {}
@@ -575,7 +612,13 @@ def match(facts: dict[str, Any], table: pd.DataFrame, plan: dict[str, Any]) -> d
                 )
         found.sort(key=lambda m: (m["metres"], str(m["id"])))
         look = [
-            {**_ref(item), "why": item["why"]}
+            {
+                **_ref(item),
+                "why": item["why"],
+                # PS-01: by its full name too, for a report to say the plan names the
+                # street; a key alone joins Birch Lane and Birch Court.
+                "same_street": _named_alike(f.get("names", []), item["street"]),
+            }
             for item in unplaced
             if item.get("street")
             and road_key(item["street"]) in f["streets"]
@@ -701,7 +744,9 @@ def _confirmed(found: Mapping[str, Any], confirm: Sequence[Mapping]) -> set[tupl
 def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """What a report says of each place from a match: items within 50 m by themselves,
     and a nearer look ("near plan", "needs a human look") only once a person lists it
-    under its city in ``config/plans/plan_confirm.yaml``."""
+    under its city in ``config/plans/plan_confirm.yaml``. Unconfirmed, an item on one of
+    a place's streets that gives no limits at all is given under ``street``, for a place
+    the plan does not otherwise name: the plan names its street, not where along it."""
     entries: dict[str, list[dict]] = {}
     seen: dict[str, set] = {}
     # PL-01: a corridor has one finding for each of its corners, all under its id, so
@@ -725,10 +770,28 @@ def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) ->
         for m in f["items"]:
             if "metres" in m and m["metres"] < nearest.get(f["id"], {}).get("metres", NEAR_M + 1):
                 nearest[f["id"]] = m
+    # A place the plan does not name, on a street the plan names with no limits: the
+    # plan names its street, though not where along it (Geoff, 2026-12-14:
+    # Oakland's plans name whole streets, and "Not named in" read as if they did not).
+    street: dict[str, list[dict]] = {}
+    for f in found["findings"]:
+        if entries[f["id"]]:
+            continue
+        held = street.setdefault(f["id"], [])
+        known = {_identity(m) for m in held}
+        for m in f["needs_a_human_look"]:
+            # Only an item with no limits at all: one whose limits could not be placed
+            # still needs a person to look (they may put it elsewhere on the street).
+            if m.get("cross_a") or m.get("cross_b") or not m.get("same_street"):
+                continue
+            if _identity(m) not in known:
+                known.add(_identity(m))
+                held.append(m)
     return {
         "plan": found["plan"],
         "entries": entries,
         "nearest": {k: v for k, v in nearest.items() if not entries[k]},
+        "street": {k: v for k, v in street.items() if v},
     }
 
 

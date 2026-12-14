@@ -365,6 +365,55 @@ def test_a_report_shows_items_in_plan_and_only_confirmed_nearer_looks() -> None:
     assert PI.report_lines(found, [other])["entries"]["corner.2"] == []
 
 
+def test_a_report_says_the_plan_names_a_street_with_no_limits() -> None:
+    # Geoff, 2026-12-14: an item naming a place's street with no limits at all is given
+    # under "street" (the plan names the street, not where along it). One whose limits
+    # could not be placed still waits for a person, and a place with items has no need.
+    whole = dict(GOOD, id="P9", street="Birch Lane", cross_a="", cross_b="", page=4)
+    found = PI.match(_facts(), RANKING, _items(GOOD, SIDEWALK, whole))
+    lines = PI.report_lines(found, [])
+    assert lines["entries"]["corner.2"] == []
+    assert [m["id"] for m in lines["street"]["corner.2"]] == ["P9"]
+    assert "corner.1" not in lines["street"]
+    sure = PI.report_lines(found, [_sure("Birch Lane / Pine Street", (37.41, -122.105), SIDEWALK)])
+    assert "corner.2" not in sure["street"]
+    assert (
+        "corner.2" not in PI.report_lines(PI.match(_facts(), RANKING, _items(GOOD)), [])["street"]
+    )
+    # PS-01: by the full name: an abbreviation is the same street, another street type
+    # or another direction is not (it still waits for a person to look).
+    for street, said in [
+        ("Birch Ln", True),
+        ("Birch Court", False),
+        ("Birch Lane", True),
+    ]:
+        other = dict(whole, street=street)
+        lines = PI.report_lines(PI.match(_facts(), RANKING, _items(GOOD, other)), [])
+        assert ("corner.2" in lines["street"]) is said, street
+    assert PI._named_alike(["South Birch Lane"], "S Birch Ln")
+    assert not PI._named_alike(["South Birch Lane"], "North Birch Lane")
+    south = json.loads(json.dumps(_facts()).replace("Birch Lane", "South Birch Lane"))
+    north = dict(whole, street="North Birch Lane")
+    assert PI.report_lines(PI.match(south, RANKING, _items(north)), [])["street"] == {}
+    same = dict(whole, street="S Birch Ln")
+    assert "corner.2" in PI.report_lines(PI.match(south, RANKING, _items(same)), [])["street"]
+    # Every type the road key strips is a type here too (round 2).
+    for short in ("Birch Expwy", "Birch Bl", "Birch Expr", "Birch Exp", "Birch Ex"):
+        assert not PI._named_alike(["Birch Lane"], short), short
+    assert PI._named_alike(["Birch Expressway"], "Birch Expwy")
+    assert PI._named_alike(["Birch Boulevard"], "Birch Bl")
+    lines = PI.report_lines(
+        PI.match(_facts(), RANKING, _items(dict(whole, street="Birch Expwy"))), []
+    )
+    assert "corner.2" not in lines["street"]
+    # A direction on one side only is no conflict: "Birch Lane" may be its north part.
+    assert PI._named_alike(["Birch Lane"], "North Birch Lane")
+    assert PI._named_alike(["Birch"], "Birch Court")  # no type given: not a conflict
+    court = dict(whole, street="Maple Court")
+    lines = PI.report_lines(PI.match(_facts(), RANKING, _items(court)), [])
+    assert "watch.1" not in lines["street"]
+
+
 def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
     tmp_path: Path,
 ) -> None:
