@@ -528,6 +528,78 @@ def test_a_site_address_with_a_path_or_without_https_is_refused(tmp_path: Path, 
         site.load(config, tmp_path)
 
 
+SHARE = (
+    "share:\n  title: Example share title\n  description: Where to fix streets & corners first.\n"
+    "  image: images/share.png\n  alt: A made-up card\n"
+)
+
+
+def test_the_home_page_carries_its_share_card(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share.png").write_bytes(b"png")
+    config.write_text(CONFIG + "url: https://example.org\n" + SHARE)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    assert '<meta name="description" content="Where to fix streets &amp; corners first.">' in home
+    assert '<meta property="og:title" content="Example share title">' in home
+    assert '<meta property="og:image" content="https://example.org/images/share.png">' in home
+    assert '<meta property="og:url" content="https://example.org/">' in home
+    assert '<meta name="twitter:card" content="summary_large_image">' in home
+    assert (out / "images" / "share.png").read_bytes() == b"png"
+    # Only the home page: another page keeps its own description and has no card.
+    city = (out / "exampleton" / "index.html").read_text()
+    assert "og:title" not in city and "twitter:card" not in city
+
+
+def test_a_share_picture_s_address_is_the_one_its_copy_is_served_at(tmp_path: Path) -> None:
+    """SC-01: a name with a # or a space is written as its address escapes it."""
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share #1.png").write_bytes(b"png")
+    config.write_text(
+        CONFIG + "url: https://example.org\n"
+        'share:\n  title: T\n  description: D\n  image: "images/share #1.png"\n  alt: A\n'
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    assert 'content="https://example.org/images/share%20%231.png"' in home
+    assert (out / "images" / "share #1.png").read_bytes() == b"png"
+
+
+def test_a_share_card_without_the_site_address_has_no_picture(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share.png").write_bytes(b"png")
+    config.write_text(CONFIG + SHARE)
+    tags = site.share_tags(site.load(config, tmp_path))
+    assert "og:image" not in tags and "og:url" not in tags
+    assert '<meta name="twitter:card" content="summary">' in tags
+
+
+@pytest.mark.parametrize(
+    ("block", "said"),
+    [
+        ("share:\n  title: T\n", "needs a title and a description"),
+        ("share:\n  title: T\n  description: D\n  image: ../x.png\n  alt: A\n", "must be under"),
+        (
+            "share:\n  title: T\n  description: D\n  image: images/none.png\n  alt: A\n",
+            "no picture",
+        ),
+        ("share:\n  title: T\n  description: D\n  colour: red\n", "takes title"),
+        ("share:\n  title: T\n  description: D\n  image: images/s.gif\n  alt: A\n", "PNG, JPEG"),
+        ("share:\n  title: T\n  description: D\n  image: images/s.svg\n  alt: A\n", "PNG, JPEG"),
+    ],
+)
+def test_a_share_card_that_cannot_work_is_refused(tmp_path: Path, block: str, said: str) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + block)
+    with pytest.raises(ValueError, match=said):
+        site.load(config, tmp_path)
+
+
 def test_a_page_s_address_is_the_one_cloudflare_serves_it_at() -> None:
     assert site.address("https://example.org", "index.html") == "https://example.org/"
     assert site.address("https://example.org", "a/index.html") == "https://example.org/a/"

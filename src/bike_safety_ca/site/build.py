@@ -200,6 +200,14 @@ class City:
 
 
 @dataclass(frozen=True)
+class Share:
+    title: str
+    description: str
+    image: str = ""  # under site/images, such as images/share.png
+    alt: str = ""
+
+
+@dataclass(frozen=True)
 class Site:
     title: str
     intro: str
@@ -232,7 +240,64 @@ class Site:
     # The saved plan items (``data/plans/<city>_plan_items.json``), under --root like the
     # other data, where ``plan_items extract --root`` writes them.
     plans: Path | None = None
+    # What a link to the home page shows when shared (``share:`` in cities.yaml): its
+    # title, description and picture (under ``site/images``), as Open Graph and Twitter
+    # card tags. The picture needs ``url``: a card names it by its whole address.
+    share: Share | None = None
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
+
+
+def _share(path: Path, raw: object) -> Share | None:
+    """The home page's share card from ``share:`` in ``cities.yaml``, if it has one."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) - {"title", "description", "image", "alt"}:
+        raise ValueError(f"{path}: share takes title, description, image and alt")
+    for key in ("title", "description", "image", "alt"):
+        if not isinstance(raw.get(key, ""), str):
+            raise ValueError(f"{path}: share: {key} must be text")
+    if not raw.get("title") or not raw.get("description"):
+        raise ValueError(f"{path}: share needs a title and a description")
+    image = raw.get("image", "")
+    if image:
+        if not image.startswith(IMAGES + "/") or ".." in image.split("/"):
+            raise ValueError(f"{path}: share: image must be under {IMAGES}/, not {image!r}")
+        # Only a picture the build copies (PICTURES), and one a card can show (not SVG).
+        if Path(image).suffix.lower() not in PICTURES - {".svg"}:
+            raise ValueError(
+                f"{path}: share: image must be a PNG, JPEG or WebP picture, not {image!r}"
+            )
+        if not (path.parent / image).is_file():
+            raise ValueError(f"{path}: share: no picture at {path.parent / image}")
+        if not raw.get("alt"):
+            raise ValueError(f"{path}: share: a picture needs alt text")
+    return Share(raw["title"], raw["description"], image, raw.get("alt", ""))
+
+
+def share_tags(site: Site) -> str:
+    """The home page's Open Graph and Twitter card tags, and its description: what a
+    shared link to it shows. The picture is named by its whole address under ``url``,
+    as the cards require, so without ``url`` the card has no picture."""
+    s = site.share
+    if s is None:
+        return ""
+    meta = [("property", "og:type", "website"), ("property", "og:site_name", site.title)]
+    meta += [("property", "og:title", s.title), ("property", "og:description", s.description)]
+    if site.url:
+        meta.append(("property", "og:url", site.url + "/"))
+    pic = bool(s.image and site.url)
+    if pic:
+        meta += [
+            ("property", "og:image", f"{site.url}/{quote(s.image)}"),  # a # or space in its name
+            ("property", "og:image:alt", s.alt),
+            ("name", "twitter:image:alt", s.alt),
+        ]
+    meta += [
+        ("name", "twitter:card", "summary_large_image" if pic else "summary"),
+        ("name", "twitter:title", s.title),
+        ("name", "twitter:description", s.description),
+    ]
+    return "".join(f'<meta {k}="{n}" content="{e(v)}">' for k, n, v in meta)
 
 
 def load(path: Path, root: Path) -> Site:
@@ -267,6 +332,7 @@ def load(path: Path, root: Path) -> Site:
             f"{path}: url must be the site's address, like https://example.org with no"
             f" path or closing /, not {url!r}"
         )
+    share = _share(path, raw.get("share"))
     for item_id in [*counties, *(c.id for c in cities)]:
         if not SLUG.fullmatch(item_id):
             raise ValueError(
@@ -298,6 +364,7 @@ def load(path: Path, root: Path) -> Site:
         public=raw.get("public", False),
         reports_draft=raw.get("reports_draft", False),
         url=url,
+        share=share,
         methods=path.parent / "methods" if (path.parent / "methods").is_dir() else None,
         guide=path.parent / GUIDE if (path.parent / GUIDE).is_file() else None,
         images=path.parent / IMAGES if (path.parent / IMAGES).is_dir() else None,
@@ -1179,8 +1246,10 @@ def shell(
     trail: Trail = (),
     part: str = "",
     kind: str = "",
+    home: bool = False,
 ) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits.
+    ``home``: the home page, which carries the share card's tags (see ``share_tags``).
     ``kind`` is a class for its ``<main>`` ("page": a text page with a rail).
 
     Its title in the browser names the site after the page, and its description is the
@@ -1189,12 +1258,13 @@ def shell(
     """
     up = "../" * depth
     named = title if title == site.title else f"{title} | {site.title}"
-    described = _described(body)
+    described = site.share.description if home and site.share else _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(named)}</title>"
         + (f'<meta name="description" content="{e(described)}">' if described else "")
+        + (share_tags(site) if home else "")
         + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{up}style.css"></head><body>{SKIP}'
         + _bar(up, trail, _links(up, bool(site.guide), part, len(trail) == 1))
@@ -2158,7 +2228,7 @@ def home_page(site: Site) -> str:
         ' <a href="credits/index.html">Credits</a>.</p>'
     )
     body = f'<section class="hero">{"".join(hero)}</section>{index}{about}'
-    return shell(site, site.title, body, depth=0)
+    return shell(site, site.title, body, depth=0, home=True)
 
 
 def missing_page(site: Site) -> str:
