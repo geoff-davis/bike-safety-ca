@@ -135,7 +135,7 @@ The city page's count of crashes and the crash map's can differ by a few: the ma
 - **Not counts of people.** The route maps are drafts and show potential trips. Their risk points are set by hand and are not crash rates.
 - **Not one total.** Hospital figures and police counts measure different things. Do not add them together.
 
-Each part has a methods page that explains how it is made and how far it has been checked: [the crash map](../methods/crashes.html), [the risky intersections](../methods/risky-intersections.html), [the route maps](../methods/routes.html) and [the hospital figures](../methods/hospital.html).
+Why the site ranks places the way it does, why its lists can be trusted and where they fall short is on [how we pick places, and why](../methods/approach.html). Each part has a methods page that explains how it is made and how far it has been checked: [the crash map](../methods/crashes.html), [the risky intersections](../methods/risky-intersections.html), [the route maps](../methods/routes.html) and [the hospital figures](../methods/hospital.html).
 
 ## Taking it to a meeting
 

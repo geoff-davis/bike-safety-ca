@@ -1361,6 +1361,7 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         " expects for corners like them, which can point to how the corner is laid out."
         f" {overlap}</p>"
         f'<ol class="risk">{"".join(rows)}</ol>'
+        f"{CHOSEN}"
         f'<p class="how">How the model works: <a href="{e(method)}">'
         f"{e(method.removeprefix('https://'))}</a></p></section>"
     )
@@ -1711,6 +1712,21 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
 # The crash model's methods page, the site's and not the city's: what the model is, and
 # how it was tested.
 METHODS = f"{SITE}/methods/risky-intersections.html"
+# Why the site picks places as it does, and why to trust it: the page, and the report's
+# short version of it, beside the model's list.
+APPROACH = f"{SITE}/methods/approach.html"
+CHOSEN = (
+    '<p class="how"><strong>How these places were chosen.</strong> This report uses the'
+    " principle road agencies use to screen their streets for car crashes, described in"
+    " Federal Highway Administration guidance, and applies it to bike crashes. Each corner"
+    " is compared with what is typical for corners like it, rather than only counted."
+    " Tested on years it had not seen in 37 California cities, it found later bike crashes"
+    " better than past counts alone. It works from public police records and OpenStreetMap"
+    " streets. The records miss many crashes, and neither may know about recent fixes. The data, the code and the tests are"
+    " public, and each corner's crashes can be checked on the crash map. It shows where to"
+    " look first. What to change is for the city's engineers and the people who ride there."
+    f' More: <a href="{APPROACH}">{APPROACH.removeprefix("https://")}</a></p>'
+)
 
 
 def _methods(words: str) -> str:
