@@ -555,6 +555,11 @@ so they are smaller than the sum of the corridor counts.
 cyclists and for children. These are totals per street, with rates left empty
 for pieces shorter than 0.5 km.
 
+A city's action report lists its first five streets as "Streets to study" when
+the table is in the city's output folder: run the check with the city's own
+tables (`--processed data/processed/<name> --crashes data/processed/<name>/crashes`,
+else it reads the default tables) and `--out <city's output folder>/corridors`.
+
 ## The same checks over many cities
 
 ```bash
