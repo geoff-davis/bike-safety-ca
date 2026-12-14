@@ -421,6 +421,9 @@ def main() -> None:
             unusual=standouts,
             study=study,
             study_how=study_how,
+            # The ranking's corners in the city, for the kinds of crash that stand out.
+            kind_corners=ranking._in_city(ranking.read(args.ranking)) if args.ranking else None,
+            kind_years=ranked_years,
             view=view,
             view_label=view_label,
             margin_m=config.map_margin_m if view is not None else None,

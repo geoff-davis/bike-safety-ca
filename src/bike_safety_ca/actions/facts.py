@@ -57,7 +57,8 @@ from shapely.geometry import Point
 
 from bike_safety_ca.actions import facilities
 from bike_safety_ca.network.junctions import street_key
-from bike_safety_ca.report import codes, movement, ranking, study_streets
+from bike_safety_ca.report import codes, kinds, movement, ranking, study_streets
+from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
@@ -75,10 +76,10 @@ RISK_TOP = 5  # the model's riskiest intersections a report names, beside its st
 # screen, Geoff 2026-12-14): a corner with at least KIND_LEAST bike crashes, KIND_MATCH or
 # more of one conflict, whose share of that conflict the rest of the city's corners make
 # unlikely, with the false discovery rate over every pair tested held to KIND_FDR.
-KIND_LEAST = 4
-KIND_MATCH = 3
-KIND_FDR = 0.10
-KIND_TOP = 10  # the most such corners a report lists, strongest evidence first
+KIND_LEAST = kinds.LEAST
+KIND_MATCH = kinds.MATCH
+KIND_FDR = kinds.FDR
+KIND_TOP = kinds.TOP  # the most such corners a report lists, strongest evidence first
 STREET_TOP = study_streets.TOP  # the streets the corridor model expects the most crashes on
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
 CORRIDOR_M = 800  # ...each within this of another of them: about half a mile (Geoff, 2026-12-14)
@@ -339,14 +340,6 @@ class RouteUse:
         more: the schools' attendance areas hold different homes, so schools add up, but
         modes model the same students (``busiest``)."""
         return max(self.people("walk", True), self.people("bike", True))
-
-
-def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
-    """Distance between two (lat, lon) points, near enough at a city's scale."""
-    lat = math.radians((a[0] + b[0]) / 2)
-    dy = (a[0] - b[0]) * 111_320
-    dx = (a[1] - b[1]) * 111_320 * math.cos(lat)
-    return math.hypot(dx, dy)
 
 
 def _segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -1537,48 +1530,7 @@ def modelled_risk(
     return out
 
 
-def excess_kinds(
-    tallies: Mapping[int, Sequence[str]],
-    least: int = KIND_LEAST,
-    match: int = KIND_MATCH,
-    fdr: float = KIND_FDR,
-) -> list[tuple[float, int, str, int, int, float]]:
-    """Corners where one kind of crash stands out: ``tallies`` gives each corner's crash
-    kinds (empty kinds left out). Each (corner, kind) with at least ``match`` of the kind
-    at a corner of ``least`` crashes or more is tested: the chance of that many or more
-    if the corner shared the mix of the city's other corners (binomial upper tail, the
-    corner itself left out of the baseline). The pairs kept hold the false discovery
-    rate to ``fdr`` (Benjamini-Hochberg) over every pair at a tested corner. Each is
-    (chance, corner, kind, crashes of the kind, crashes there, the others' share),
-    strongest evidence first, at most one per corner."""
-    from scipy.stats import binom
-
-    city: Counter[str] = Counter(k for kinds in tallies.values() for k in kinds)
-    total = sum(city.values())
-    tests, pairs = [], 0
-    for site, kinds in tallies.items():
-        n = len(kinds)
-        if n < least:
-            continue
-        here = Counter(kinds)
-        # Every kind the city has could have stood out here, seen at the corner or not
-        # (SCR-01): the rate is held over all of them, not only those found there.
-        pairs += len(city)
-        for kind, x in here.items():
-            if x < match or total <= n:
-                continue
-            share = (city[kind] - x) / (total - n)
-            # A kind seen nowhere else is still possible there: a floor, not a certainty.
-            chance = float(binom.sf(x - 1, n, max(share, 0.5 / (total - n))))
-            tests.append((chance, site, kind, x, n, share))
-    tests.sort()
-    cut = max((i for i, t in enumerate(tests, 1) if t[0] <= fdr * i / max(pairs, 1)), default=0)
-    out, seen = [], set()
-    for t in tests[:cut]:
-        if t[1] not in seen:
-            seen.add(t[1])
-            out.append(t)
-    return out
+excess_kinds = kinds.excess  # one test for the report and the crash map (``report.kinds``)
 
 
 def crash_kinds(
@@ -1603,9 +1555,9 @@ def crash_kinds(
     table = ranking._in_city(ranking.read(path))
     rows = {int(r.intersection): r for _, r in table.iterrows()}
     sites = map_sites(page)
-    tallies: dict[int, list[str]] = {}
     checked: set[int] = set()
-    for crash in map_crashes(page):
+    crashes = map_crashes(page)
+    for crash in crashes:
         site = crash.get("si")
         if site is None or int(site) not in rows:
             continue
@@ -1621,15 +1573,10 @@ def crash_kinds(
                     " were made from different builds: remake one"
                 )
             checked.add(int(site))
-        if years is not None and not years[0] <= int(crash.get("y", 0)) <= years[1]:
-            continue
-        kind = movement.conflict(str(crash.get("pk") or ""))
-        tallies.setdefault(int(site), [])
-        if kind:
-            tallies[int(site)].append(kind)
     listed = {int(c.row.intersection): key for key, members in grouped for c in members}
     out = []
-    for place, (_, site, kind, x, total, share) in enumerate(excess_kinds(tallies)[:n], 1):
+    found = kinds.tallies(crashes, rows, years)
+    for place, (_, site, kind, x, total, share) in enumerate(excess_kinds(found)[:n], 1):
         row = rows[site]
         key = f"kind.{place}"
         out.append(
