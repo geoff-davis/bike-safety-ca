@@ -149,7 +149,8 @@ def plan_refs(
 
 def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
     key = entry["id"]
-    return sum(
+    # The modes model the same students, so the larger, never the two added.
+    return max(
         float(numbers.get(f"{key}.{n}", {}).get("value", 0))
         for n in ("school_walk_trips", "school_bike_trips")
     )
@@ -157,7 +158,7 @@ def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
 
 def children_first(facts: Mapping[str, Any]) -> list[str]:
     """Listed corners heavily used by children: at least ``HEAVY_SCHOOL_TRIPS``
-    modeled school walking and cycling trips a day (the facts' ``heavy_children``)."""
+    students on modeled routes to school in one mode (the facts' ``heavy_children``)."""
     numbers = facts.get("numbers", {})
     return [
         e["id"]
@@ -197,7 +198,8 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
     numbers["city.heavy_school_trips"] = {
         "value": HEAVY_SCHOOL_TRIPS,
         "text": str(HEAVY_SCHOOL_TRIPS),
-        "unit": "modeled school walking and cycling trips a day that mark a heavy children's route",
+        "unit": "students on modeled routes to school a school day, in one mode, that mark a"
+        " heavy children's route",
     }
     # Counts the summary leads with: the typical count over the listed corners, how
     # many have heavy children's routes, and how many places to watch.
@@ -284,7 +286,7 @@ MEASURES = [
     (r"injur", ("injury_crashes",)),
     (r"walk", ("walk_trips", "school_walk_trips")),
     (r"cycling trip|bike trip|riding", ("bike_trips", "school_bike_trips")),
-    (r"combined trips", (".trips",)),
+    (r"combined trips|routes to one destination", (".trips",)),
 ]
 # Words after a number that say what it counts.
 COUNTED = (

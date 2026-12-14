@@ -40,7 +40,7 @@ Write only from the fact file. Follow these rules:
     `.plan`); cite that id. Name the plan, but do not write its address or page:
     the page adds them.
 13. `children_first` lists the corners heavily used by children: at least
-    50 modelled school walking and cycling trips a day (`city.heavy_school_trips`, a mark: write its slot only after
+    50 students on modelled routes to school in one mode a school day (`city.heavy_school_trips`, a mark: write its slot only after
     "at least" or "above"). Each has a fact
     `<corner id>.heavy_school_route` saying which; cite it when you call a
     corner a heavy children's route. When `children_first` is not empty, the

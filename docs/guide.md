@@ -1207,9 +1207,20 @@ read it before passing it on.
 
 Corners that also stand out but rest on two crashes or fewer, none fatal or
 serious, are listed apart as places to watch (`watch` in the file): up to five,
-those with the most potential walking and cycling trips through them first,
-from the city's route studies. One with at least as many trips as half of the
-city's stand-out corners is marked as heavily used.
+those with the most modeled trips through them first, from the city's route
+studies. One with at least as many trips as half of the city's stand-out
+corners is marked as heavily used.
+
+A corner's modeled trips are the most people whose routes to one destination,
+in one mode, pass through it. A route study models the same people once
+walking and once cycling, and a home near several destinations once for each,
+so the modes are never added, nor destinations whose homes overlap. The
+exception is a study's `nearest` group, such as its BART stations, where each
+home goes to its nearest member: those destinations add up (once the study's
+site export names the group). The count is a floor that counts nobody twice.
+School counts work the same way: the schools add up, since their attendance
+areas hold different homes, and the larger mode is the count, so 50 or more
+students in one mode marks a heavy children's route.
 
 So that a report never implies a corner lacks a crosswalk or bike lane that is
 there, the facts say what OpenStreetMap already shows at each listed corner and
