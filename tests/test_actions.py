@@ -2588,6 +2588,45 @@ def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None
     assert "Made-up Active Plan" not in plain and "city's plan" not in plain
 
 
+def test_a_place_on_a_street_the_plan_names_without_limits() -> None:
+    # Geoff, 2026-12-14: where the plan names a place's street with no limits, the report
+    # says so rather than "Not named in", with the nearest placed item still given.
+    from bike_safety_ca.site import city_report as cr
+
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p.pdf", "page_links": True}
+    whole = {
+        "id": "P9",
+        "type": "bike",
+        "street": "Oak St",
+        "cross_a": "",
+        "cross_b": "",
+        "page": 4,
+    }
+    near = {**whole, "id": "B2", "street": "Pine", "cross_a": "A", "cross_b": "B", "metres": 64}
+    held = {
+        "entries": [{"id": "corner.1"}, {"id": "corner.2"}],
+        "plan_lines": {
+            "plan": plan,
+            "entries": {"corner.1": [], "corner.2": []},
+            "nearest": {"corner.2": near},
+            "street": {"corner.1": [whole, dict(whole)], "corner.2": [whole]},
+        },
+    }
+    facts = cr.Facts(held)
+    link = '<a href="https://example.org/p.pdf#page=4">Made-up Plan, p.4</a>'
+    said = f"Oak St (cycling, no priority given): {link}"
+    assert cr._in_plan(facts, {"id": "corner.1"}) == (
+        f'<p class="plan">Made-up Plan names this street but does not say where along it: {said}.</p>'
+    )
+    two = cr._in_plan(facts, {"id": "corner.2"})
+    assert "Not named in" not in two and "Nearest plan item, about 60 m away: Pine, A to B" in two
+    assert cr._plan_note(facts, ["corner.1"]) == (
+        f' <span class="plan">(Made-up Plan names this street but not where along it: {said})</span>'
+    )
+    # The count of places the plan names is not raised by a street named without limits.
+    assert "0 of 2 places listed here" in cr.plan_summary(facts)
+
+
 def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     from bike_safety_ca.plan_items import route_id
     from bike_safety_ca.site import city_report as cr

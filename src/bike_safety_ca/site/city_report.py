@@ -1087,16 +1087,25 @@ def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
     items = lines["entries"].get(entry["id"], [])
     if not items:
         near = (lines.get("nearest") or {}).get(entry["id"])
+        street = _distinct((lines.get("street") or {}).get(entry["id"], []))
+        # Where the plan names the place's street with no limits, it is not "not named"
+        # (Geoff, 2026-12-14), though weaker than an item placed at the place.
+        said = (
+            f"{e(str(plan['plan']))} names this street but does not say where along it:"
+            f" {'; '.join(_plan_said(plan, m) for m in street)}."
+            if street
+            else f"Not named in {e(str(plan['plan']))}."
+        )
         if not near:
-            return f'<p class="plan">Not named in {e(str(plan["plan"]))}.</p>'
+            return f'<p class="plan">{said}</p>'
         # Rounded to 10 m: the places are points on a map, not surveyed.
         metres = max(10, round(near["metres"] / 10) * 10)
         return (
-            f'<p class="plan">Not named in {e(str(plan["plan"]))}. Nearest plan item, about'
+            f'<p class="plan">{said} Nearest plan item, about'
             f" {metres} m away: {_plan_said(plan, near)}.</p>"
         )
-    said = [_plan_said(plan, item) for item in _distinct(items)]
-    return f'<p class="plan">In the city\'s plan: {"; ".join(said)}.</p>'
+    listed = [_plan_said(plan, item) for item in _distinct(items)]
+    return f'<p class="plan">In the city\'s plan: {"; ".join(listed)}.</p>'
 
 
 def plan_summary(facts: Facts) -> str:
@@ -1150,6 +1159,15 @@ def _plan_note(facts: Facts, ids: Sequence[str]) -> str:
             f"; and {len(items) - 2} more" if len(items) > 2 else ""
         )
         return f' <span class="plan">(In the city\'s plan: {said})</span>'
+    street = _distinct([m for i in ids for m in (lines.get("street") or {}).get(i, [])])
+    if street:
+        said = "; ".join(_plan_said(plan, m) for m in street[:2]) + (
+            f"; and {len(street) - 2} more" if len(street) > 2 else ""
+        )
+        return (
+            f' <span class="plan">({e(str(plan["plan"]))} names this street but not where'
+            f" along it: {said})</span>"
+        )
     near = [n for i in ids if (n := (lines.get("nearest") or {}).get(i))]
     if near:
         m = min(near, key=lambda n: n["metres"])
