@@ -891,6 +891,12 @@ def test_the_briefing_keeps_the_reports_essentials(
     assert "<h2>Sources</h2><p>Crash records: TIMS</p>" in page
     assert 'href="https://bikesafetyca.org/town/report/"' in page
     assert 'href="https://bikesafetyca.org/town/crash-map.html?view=unusual"' in page
+    # A city whose route studies are of stations, not schools (San Francisco), is not
+    # promised routes to school: both pointers to the full report say "modeled routes"
+    # (the places-to-watch line names the studied destinations itself).
+    assert "and the routes to school" not in page and "details, routes to school" not in page
+    assert "the modeled walking and biking routes: <a" in page
+    assert "Each place's details, modeled routes, plans" in page
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")

@@ -247,8 +247,8 @@ def _raise(
     if who.get("council"):
         steps.append(
             f"<li><strong>Speak at a {e(who['council'])} meeting.</strong> During public"
-            " comment anyone may speak briefly on a matter not on the agenda. The council"
-            " does not act on it that night, but it goes on the record, and staff may be"
+            " comment anyone may speak briefly on a matter not on the agenda. Nothing is"
+            " decided on it that night, but it goes on the record, and staff may be"
             " asked to look into it.</li>"
         )
     kids = _kids(held)

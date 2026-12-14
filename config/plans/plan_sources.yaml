@@ -54,3 +54,25 @@
     SB_21b: 88            # project list: East Charleston Road, Middlefield to Alma
     INTERSECTION_4: 87    # project list: Greer Road and Oregon Expressway intersection
     INTERSECTION_11: 87   # project list: Quarry Road and Arboretum Road
+
+- city: sunnyvale
+  name: Sunnyvale Active Transportation Plan (2020)
+  # The city's document center copy of the plan adopted in 2020 (330 pages).
+  url: "https://www.sunnyvale.ca.gov/home/showdocument/2844"
+  page_links: true
+  pdf: data/plans/sunnyvale_atp_2020.pdf
+
+- city: oakland
+  name: Let's Bike Oakland, Oakland Bike Plan (2019)
+  # The city's copy of the final draft of the 2019 bike plan (152 pages).
+  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/walking-and-biking-in-oakland/bicycle-planning-amp-evaluation/oakland-bicycle-plan/lboakland_finaldraft_20190807_web.pdf"
+  page_links: true
+  pdf: data/plans/oakland_bike_2019.pdf
+
+- city: san-francisco
+  name: San Francisco Biking and Rolling Plan, Appendix (March 2025)
+  # SFMTA's copy of the plan's 445-page appendix, which names the places; the
+  # 48-page main plan (www.sfmta.com/media/41810/download) names almost none.
+  url: "https://www.sfmta.com/media/41946/download?inline"
+  page_links: true
+  pdf: data/plans/san_francisco_brp_2025_appendix.pdf

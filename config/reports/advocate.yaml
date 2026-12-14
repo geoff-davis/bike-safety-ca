@@ -9,6 +9,7 @@
 #   heavily used by children.
 #
 # Names and addresses were checked against the cities' own pages on 2026-12-11
+# (Oakland, San Francisco and Sunnyvale on 2026-12-13, by web search)
 # where a URL is given; the cities' sites refuse automated requests, so check
 # them again by hand before a report goes out.
 
@@ -31,6 +32,17 @@
     name: Mountain View Safe Routes to School program
     url: "https://www.mountainview.gov/our-city/departments/public-works/roads-and-transportation/walking-and-bicycling-in-mountain-view/suggested-routes-to-schools"
 
+- city: oakland
+  committee:
+    name: Bicyclist and Pedestrian Advisory Commission (BPAC)
+    url: "https://www.oaklandca.gov/boards-commissions/bicyclist-and-pedestrian-advisory-commission"
+  council: Oakland City Council
+  safe_routes:
+    # OakDOT builds the school safety projects with the Alameda County Safe Routes
+    # to Schools program; this is the city's page for them.
+    name: Oakland Safe Routes to School program
+    url: "https://www.oaklandca.gov/projects/2023-2025-safe-routes-to-school-capital-projects"
+
 - city: palo-alto
   committee:
     name: Pedestrian and Bicycle Advisory Committee (PABAC)
@@ -41,3 +53,20 @@
     # A partnership of the city, the school district and the PTA; the city's maps give
     # this short address for it.
     url: "https://www.cityofpaloalto.org/saferoutes"
+
+- city: san-francisco
+  # No committee: the Board of Supervisors' Bicycle Advisory Committee has been
+  # inactive since June 29, 2026 (sf.gov/public-body/bicycle-advisory-committee).
+  council: San Francisco Board of Supervisors
+  safe_routes:
+    name: SFMTA Safe Routes to School program
+    url: "https://www.sfmta.com/saferoutes"
+
+- city: sunnyvale
+  committee:
+    name: Bicycle and Pedestrian Advisory Commission (BPAC)
+    url: "https://www.sunnyvale.ca.gov/your-government/governance/boards-and-commissions"
+  council: Sunnyvale City Council
+  safe_routes:
+    name: Sunnyvale Safe Routes to School program
+    url: "https://www.sunnyvale.ca.gov/your-government/departments/public-safety/public-safety-services/community-programs/safe-routes-to-school"
