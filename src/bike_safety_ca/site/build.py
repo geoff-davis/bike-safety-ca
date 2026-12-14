@@ -56,9 +56,12 @@ MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
 # Cloudflare Pages reads this file and sends the header with every file, so a site
 # shown to a few people before launch stays out of search results.  Crawling is
-# not blocked (no robots.txt): a crawler has to fetch a page to see the header.
+# not blocked (robots.txt allows it): a crawler has to fetch a page to see the header.
 ROOT_BASE = '<base href="/">'  # on a page: its links start from the site's root
 HEADERS = "_headers"
+# With the site's address: the list of its pages for search engines, and the file
+# that tells crawlers they may fetch everything and where that list is.
+SITEMAP, ROBOTS = "sitemap.xml", "robots.txt"
 CHANGES = "config/streets/changes.yaml"  # beside site/, in the repository
 NARRATIVES = "output/reports"
 LOCAL_FACILITIES = "config/streets/local_facilities.yaml"  # local reports, beside it
@@ -74,6 +77,7 @@ NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.IGNORECASE)
 HTML = re.compile(r"<html(\s[^>]*)?>", re.IGNORECASE)
+OG_TITLE = '<meta property="og:title"'  # as share_tags writes it
 CANONICAL = re.compile(r"""rel\s*=\s*["']?canonical""", re.IGNORECASE)
 # The site's mark and its renderings, copied to the site's root. Browsers ask for
 # /favicon.ico and phones for /apple-touch-icon.png by themselves, so the copied
@@ -274,17 +278,22 @@ def _share(path: Path, raw: object) -> Share | None:
     return Share(raw["title"], raw["description"], image, raw.get("alt", ""))
 
 
-def share_tags(site: Site) -> str:
-    """The home page's Open Graph and Twitter card tags, and its description: what a
-    shared link to it shows. The picture is named by its whole address under ``url``,
-    as the cards require, so without ``url`` the card has no picture."""
+def share_tags(site: Site, title: str | None = None, description: str = "") -> str:
+    """A page's Open Graph and Twitter card tags: what a shared link to it shows. With
+    no ``title`` they are the home page's, from ``share:``; another page gives its own
+    title and description, and shows the home page's picture. The picture is named by
+    its whole address under ``url``, as the cards require, so without ``url`` the card
+    has no picture. The page's own address (``og:url``) is added with its canonical
+    link (``add_addresses``), where the page's address is known."""
     s = site.share
     if s is None:
         return ""
+    if title is None:
+        title, description = s.title, s.description
     meta = [("property", "og:type", "website"), ("property", "og:site_name", site.title)]
-    meta += [("property", "og:title", s.title), ("property", "og:description", s.description)]
-    if site.url:
-        meta.append(("property", "og:url", site.url + "/"))
+    meta.append(("property", "og:title", title))
+    if description:
+        meta.append(("property", "og:description", description))
     pic = bool(s.image and site.url)
     if pic:
         meta += [
@@ -294,10 +303,33 @@ def share_tags(site: Site) -> str:
         ]
     meta += [
         ("name", "twitter:card", "summary_large_image" if pic else "summary"),
-        ("name", "twitter:title", s.title),
-        ("name", "twitter:description", s.description),
+        ("name", "twitter:title", title),
     ]
+    if description:
+        meta.append(("name", "twitter:description", description))
     return "".join(f'<meta {k}="{n}" content="{e(v)}">' for k, n, v in meta)
+
+
+def website_data(site: Site) -> str:
+    """What the site is, for search engines: a schema.org ``WebSite`` in JSON-LD, with
+    its name, address and description. ``<`` is escaped, so no text closes the script."""
+    data = {"@context": "https://schema.org", "@type": "WebSite", "name": site.title}
+    if site.url:
+        data["url"] = site.url + "/"
+    if site.share:
+        data["description"] = site.share.description
+    text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    return f'<script type="application/ld+json">{text}</script>'
+
+
+def _icons(up: str, icon: bool = True) -> str:
+    """The site's icon (unless ``icon`` is false: a page that names its own), the one a
+    phone keeps on its home screen, and the colour a browser may give its bar."""
+    return (
+        (f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">' if icon else "")
+        + f'<link rel="apple-touch-icon" href="{up}apple-touch-icon.png">'
+        f'<meta name="theme-color" content="{ACCENT}">'
+    )
 
 
 def load(path: Path, root: Path) -> Site:
@@ -1249,7 +1281,8 @@ def shell(
     home: bool = False,
 ) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits.
-    ``home``: the home page, which carries the share card's tags (see ``share_tags``).
+    ``home``: the home page, which carries the share card's own tags (see
+    ``share_tags``) and says what the site is to search engines (``website_data``).
     ``kind`` is a class for its ``<main>`` ("page": a text page with a rail).
 
     Its title in the browser names the site after the page, and its description is the
@@ -1264,9 +1297,10 @@ def shell(
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(named)}</title>"
         + (f'<meta name="description" content="{e(described)}">' if described else "")
-        + (share_tags(site) if home else "")
-        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
-        f'<link rel="stylesheet" href="{up}style.css"></head><body>{SKIP}'
+        + (share_tags(site) if home else share_tags(site, title, described))
+        + (website_data(site) if home else "")
+        + _icons(up)
+        + f'<link rel="stylesheet" href="{up}style.css"></head><body>{SKIP}'
         + _bar(up, trail, _links(up, bool(site.guide), part, len(trail) == 1))
         + (f'<main id="main" class="{kind}">' if kind else '<main id="main">')
         + f"{body}</main>"
@@ -3623,19 +3657,25 @@ def _local_links(
 
 class _Head(HTMLParser):
     """A page's head, read as a browser reads it: where it ends (``end``, the place of
-    its ``</head>`` in the text, or ``None`` for a page with none) and whether it names
+    its ``</head>`` in the text, or ``None`` for a page with none), whether it names
     an icon (``icon``: a ``<link>`` whose ``rel`` has the word ``icon``, as in "icon" or
-    "shortcut icon").
+    "shortcut icon"), where its ``<title>``'s text is (``title``: its start and end in the
+    text, or ``None``) and whether it has a ``<meta name="description">``
+    (``described``).
 
     A pattern over the text would take a ``</head>`` written in one of the head's
     scripts for its end, and a link in a comment or a script, or the word in another
-    attribute or in a name such as ``stylesheet`` or ``apple-touch-icon``, for an icon.
+    attribute or in a name such as ``stylesheet`` or ``apple-touch-icon``, for an icon;
+    so too a title or a description written in a script or a comment.
     """
 
     def __init__(self, text: str) -> None:
         super().__init__()
         self.end: int | None = None
         self.icon = False
+        self.title: tuple[int, int] | None = None
+        self.described = False
+        self._title_from: int | None = None
         self._lines = [0]
         for line in text.split("\n")[:-1]:
             self._lines.append(self._lines[-1] + len(line) + 1)
@@ -3643,17 +3683,25 @@ class _Head(HTMLParser):
         self.close()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if (
-            self.end is None
-            and tag == "link"
-            and "icon" in (dict(attrs).get("rel") or "").lower().split()
-        ):
+        if self.end is not None:
+            return
+        named = dict(attrs)
+        if tag == "link" and "icon" in (named.get("rel") or "").lower().split():
             self.icon = True
+        elif tag == "meta" and (named.get("name") or "").strip().lower() == "description":
+            self.described = True
+        elif tag == "title" and self.title is None and self._title_from is None:
+            self._title_from = self._at() + len(self.get_starttag_text() or "")
+
+    def _at(self) -> int:
+        line, column = self.getpos()
+        return self._lines[line - 1] + column
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "title" and self._title_from is not None and self.title is None:
+            self.title = (self._title_from, self._at())
         if tag == "head" and self.end is None:
-            line, column = self.getpos()
-            self.end = self._lines[line - 1] + column
+            self.end = self._at()
 
 
 # What makes a copied route map look and behave as part of the site. Its links take
@@ -3672,31 +3720,72 @@ MAP_DRESS = (
 )
 
 
-def dress_map(page: Path, up: str) -> None:
+# What a shared link to a route map says about it.
+ROUTE_MAP_DESCRIPTION = (
+    "A map of walking and biking routes and how stressful their streets are, from the"
+    " walkbike-routes model."
+)
+
+
+def _site_head(text: str, head: _Head, site: Site, up: str, described: str) -> str:
+    """A copied map's page with the site's name after its title, and where its head
+    ends a description unless it has one, share tags (``share_tags``) and the site's
+    icons (``_icons``; the icon itself only if it names none)."""
+    if head.end is None:
+        return text
+    span = head.title
+    title = html.unescape(text[span[0] : span[1]]).strip() if span else ""
+    tags = "" if head.described else f'<meta name="description" content="{e(described)}">'
+    if title:
+        tags += share_tags(site, title, "" if head.described else described)
+    text = text[: head.end] + tags + _icons(up, not head.icon) + text[head.end :]
+    if span and title and not title.endswith(f" | {site.title}"):
+        text = text[: span[0]] + e(f"{title} | {site.title}") + text[span[1] :]
+    return text
+
+
+def dress_map(page: Path, up: str, site: Site | None = None) -> None:
     """Make a copied route map look and behave as part of the site (``MAP_DRESS``), and
     give it the site's icon if it names none. They go at the end of the page's head,
-    after its own styles; a page with no head is left as it is."""
+    after its own styles; a page with no head is left as it is. With ``site``, it is
+    named, described and given share tags as a page of the site (``_site_head``)."""
     text = page.read_text()
     head = _Head(text)
     if head.end is None:
         return
-    icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
-    page.write_text(text[: head.end] + icon + MAP_DRESS + text[head.end :])
+    text = text[: head.end] + MAP_DRESS + text[head.end :]
+    if site is None:
+        icon = "" if head.icon else f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        text = text[: head.end] + icon + text[head.end :]
+    else:
+        text = _site_head(text, head, site, up, ROUTE_MAP_DESCRIPTION)
+    page.write_text(text)
 
 
 # The crash map's links take the site's colour once it is published; on its own (a
 # report's map) it keeps its blue.
+# The meta tag that gives the crash map the site's name for its tab (movement_map.html).
+CRASH_MAP_SITE = "crash-map-site"
 CRASH_MAP_DRESS = f"<style>:root{{--link:{ACCENT}}}</style>"
 
 
-def dress_crash_map(page: Path) -> None:
-    """Give a published crash map the site's link colour (``CRASH_MAP_DRESS``), at the end
-    of its head after its own styles; a page with no head is left as it is."""
+def dress_crash_map(page: Path, site: Site, city: str) -> None:
+    """Make a published crash map of ``city`` a page of the site: the site's name after
+    its title, a description and share tags (``share_tags``), the site's icons and the
+    site's link colour (``CRASH_MAP_DRESS``), at the end of its head after its own
+    styles. A page with no head is left as it is."""
     text = page.read_text()
     head = _Head(text)
     if head.end is None:
         return
-    page.write_text(text[: head.end] + CRASH_MAP_DRESS + text[head.end :])
+    described = (
+        f"A map of the bike crashes police recorded in {city}, from the TIMS and CCRS"
+        " crash records."
+    )
+    # The map names the site after its own title in the browser's tab, as it redraws.
+    named = f'<meta name="{CRASH_MAP_SITE}" content="{e(site.title)}">'
+    text = text[: head.end] + named + CRASH_MAP_DRESS + text[head.end :]
+    page.write_text(_site_head(text, head, site, "../", described))
 
 
 MAP_DATA_BLOCK = re.compile(r'<script id="map-data">\s*const D=')
@@ -3821,8 +3910,25 @@ def address(url: str, rel: str) -> str:
     return f"{url}/{quote(path)}"
 
 
+def sitemap(out: Path, url: str) -> str:
+    """The site's pages for search engines (sitemaps.org): each page's address, as
+    ``add_addresses`` names it, but not the page for a missing address."""
+    pages = sorted(
+        address(url, rel)
+        for rel in (page.relative_to(out).as_posix() for page in out.rglob("*.html"))
+        if rel != "404.html"
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"<url><loc>{e(page)}</loc></url>\n" for page in pages)
+        + "</urlset>\n"
+    )
+
+
 def add_addresses(out: Path, url: str) -> None:
-    """Give every page a ``<link rel="canonical">`` naming its address under ``url``.
+    """Give every page a ``<link rel="canonical">`` naming its address under ``url``,
+    and a page with share tags (``share_tags``) its ``og:url``.
 
     The link goes first in the page's head, or straight after ``<html>`` on a page
     that leaves the head's tags out, where a browser still reads it as part of the
@@ -3839,6 +3945,8 @@ def add_addresses(out: Path, url: str) -> None:
         if tag is None:
             raise ValueError(f"{rel} has no <head> or <html> tag to put its address after")
         link = f'<link rel="canonical" href="{e(address(url, rel))}">'
+        if OG_TITLE in text:  # a page with share tags names its own address in them too
+            link += f'<meta property="og:url" content="{e(address(url, rel))}">'
         page.write_text(text[: tag.end()] + link + text[tag.end() :])
 
 
@@ -4138,7 +4246,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             # The guide's walkthrough of the crash map, when it has one.
             section=CRASH_GUIDE if _in_guide(site, CRASH_GUIDE) else "",
         )
-        dress_crash_map(out / city.id / "crash-map.html")
+        dress_crash_map(out / city.id / "crash-map.html", site, city.name)
         if MODEL_PAGE in methods(site):
             local_model_links(out / city.id / "crash-map.html", "../", methods(site)[MODEL_PAGE][1])
         if CRASH_PAGE in methods(site):
@@ -4174,7 +4282,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             names.update({source: page_name for _, source, page_name in maps})
             for page_name in names.values():
                 retarget_map(site, folder / page_name, folder.relative_to(out).as_posix(), names)
-                dress_map(folder / page_name, "../../")
+                dress_map(folder / page_name, "../../", site)
         if report is not None:
             page(f"{city.id}/report/index.html", report)
             for name, text in extra.items():
@@ -4268,6 +4376,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         (out / REDIRECTS).write_text(moved)
     if site.url:  # last, so that the copied maps and reports are in place
         add_addresses(out, site.url)
+        (out / SITEMAP).write_text(sitemap(out, site.url))
+        (out / ROBOTS).write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site.url}/{SITEMAP}\n")
     problems = check(out, written, site)
     if problems:
         raise ValueError("the site failed its checks:\n" + "\n".join(problems))
