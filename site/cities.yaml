@@ -145,6 +145,7 @@ cities:
     files: oakland
     summary: oakland
     config: ../config/oakland.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/oakland_schools_2026-12-13c/site
   - id: palo-alto
@@ -187,6 +188,7 @@ cities:
     files: san-francisco
     summary: san_francisco
     config: ../config/san_francisco.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/sf_stations_2026-12-13c/site
   - id: san-mateo
@@ -226,5 +228,6 @@ cities:
     files: sunnyvale
     summary: sunnyvale
     config: ../config/sunnyvale.yaml
+    report: true
     routes:
       - ../walkbike-routes-reports/sunnyvale_schools_2026-12-13c/site

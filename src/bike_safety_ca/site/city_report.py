@@ -2012,7 +2012,7 @@ def briefing(
         # On screen, the full report a click away, as it offers this briefing; on paper
         # its address is at the end.
         '<p class="sub briefing-link screen">Each place in detail, with its picture, plans'
-        ' and the routes to school: <a href="index.html">read the full report</a>.</p>'
+        ' and the modeled walking and biking routes: <a href="index.html">read the full report</a>.</p>'
         f"{_lead_paragraph(facts, told)}"
         f"{on_line_count(facts)}"
         f"{reporting}"
@@ -2024,7 +2024,7 @@ def briefing(
         f"{fill('findings', _brief_findings(facts, spots))}"
         f"{fill('risk', _brief_risk(facts, names))}"
         f"{_steps(facts, names)}{_brief_limits(facts)}"
-        '<p class="map-address">Each place\'s details, routes to school, plans and places'
+        '<p class="map-address">Each place\'s details, modeled routes, plans and places'
         f' to watch: <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
         f'The crash map: <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
