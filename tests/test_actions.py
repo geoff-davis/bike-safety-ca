@@ -353,7 +353,7 @@ def test_most_is_checked(tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="1 to"):
             F.facts(_city(tmp_path / str(most)), most)
     with pytest.raises(SystemExit):
-        F.main(["town", "--most", "11"])
+        F.main(["town", "--most", str(F.MOST + 1)])
 
 
 def test_hour_bands() -> None:
@@ -866,6 +866,83 @@ def test_places_to_watch_by_walking_and_cycling() -> None:
     assert F.heavy_use([0.0, 7.0]) == 7.0
     assert marked[0]["destination_kinds"] == ["school"]
     assert numbers.held[marked[0]["trips"]]["value"] == 300
+
+
+def test_a_report_without_places_to_watch_does_not_point_to_them(tmp_path: Path) -> None:
+    # Where the watch list is empty, neither report sends the reader looking for it.
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    assert held["watch"]  # the fixture has some, and the pages name them
+    assert "places to watch" in city_report.briefing(held, "December 2026")
+    held = {**held, "watch": [], "rule": held["rule"].replace(" (see the places to watch)", "")}
+    # (Its next steps are built with the list, so only these pointers are checked here.)
+    brief, full = city_report.briefing(held, "December 2026"), city_report.body(held, "x")
+    assert "plans and places to watch" not in brief and "modeled routes, plans:" in brief
+    assert "Stand-out corners and places to watch are judged" not in full
+
+
+def test_no_places_to_watch_when_enough_corners_have_stronger_evidence() -> None:
+    # Geoff, 2026-12-14: where ROOM or more corners have stronger evidence (Oakland has
+    # 42), weak ones are not named in their stead; they are left out, marked weak, why.
+    strong = [_corner(si, 4, 0.1, 0) for si in range(1, F.ROOM + 1)]
+    weak = [_corner(si, 2, 0.1, 0) for si in range(50, 53)]
+    kept, watch, left = F.choose([*weak, *strong])
+    assert len(kept) == F.ROOM and watch == []
+    weak_left = [x for x in left if x["name"] in {c.name for c in weak}]
+    assert len(weak_left) == 3 and all(x["weak"] for x in weak_left)
+    assert all(f"{F.ROOM} or more corners have stronger evidence" in x["why"] for x in weak_left)
+    # The full report lists up to MOST, past the briefing's ten.
+    many = [_corner(si, 4, 0.1, 0) for si in range(1, F.MOST + 2)]
+    kept, watch, left = F.choose(many)
+    assert len(kept) == F.MOST > F.ROOM and watch == [] and not left[0].get("weak")
+    # With fewer, they are shown again; a shorter list asked for sets the bar lower.
+    kept, watch, _ = F.choose([*weak, *strong[: F.ROOM - 1]])
+    assert len(kept) == F.ROOM - 1 and len(watch) == 3
+    kept, watch, _ = F.choose([*weak, *strong[:4]], most=4)
+    assert len(kept) == 4 and watch == []
+
+
+def test_the_report_names_only_the_stronger_corners_left_out(tmp_path: Path) -> None:
+    # WF-01: a weak corner left out is not named beside the stronger ones left out, and
+    # the sentence goes when none of those remain. The names here are made up.
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    weak = {"name": "Quince Lane / Yew Court", "why": "rests on 1 crash", "weak": True}
+    strong = {"name": "Larch Way / Rowan Place", "why": "below the first 4"}
+    full = city_report.body({**held, "left_out": [weak, strong]}, "x")
+    assert "Also stood out, not listed: Larch Way / Rowan Place." in full
+    assert "Quince Lane / Yew Court" not in full
+    full = city_report.body({**held, "left_out": [weak]}, "x")
+    assert "Also stood out, not listed" not in full and "Quince Lane / Yew Court" not in full
+
+
+def test_a_partial_briefing_says_its_patterns_are_the_full_reports(tmp_path: Path) -> None:
+    # WF-02: past BRIEF_PLACES the briefing shows only some places, and the patterns,
+    # taken over all the listed corners, are said of the full report's corners.
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    assert held["patterns"]
+    brief = city_report.briefing(held, "December 2026")
+    assert "of the listed corners" in brief and "the corners listed above," in brief
+    last = held["entries"][-1]
+    extra = [
+        {**last, "id": f"corner.9{n}", "place": len(held["entries"]) + n + 1}
+        for n in range(city_report.BRIEF_PLACES + 1 - len(held["entries"]))
+    ]
+    brief = city_report.briefing({**held, "entries": [*held["entries"], *extra]}, "December 2026")
+    assert "more place" in brief and "of the listed corners" not in brief
+    assert "of the full report's corners" in brief
+    assert "the corners in the full report, these and the rest," in brief
+    assert "places in the full report</span>" in brief and "places listed<" not in brief
 
 
 def test_the_briefing_keeps_the_reports_essentials(

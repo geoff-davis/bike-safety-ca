@@ -1403,17 +1403,21 @@ def _finding_lists(facts: Facts, names: Mapping[str, str], plans: bool = True) -
     )
 
 
-def _patterns(facts: Facts) -> str:
+def _patterns(facts: Facts, partial: bool = False) -> str:
+    """The patterns the listed corners' crashes share. ``partial``: the page shows only
+    some of the listed places (the briefing past ``BRIEF_PLACES``), so the counts are
+    said of the full report's corners, which they are taken over (WF-02)."""
     patterns = facts.held.get("patterns", [])
     if not patterns:
         return ""
     more = len(patterns) > PATTERNS
     total = facts.text("patterns.total_crashes")
+    of = "the full report's corners" if partial else "the listed corners"
     # The corners first, as the list is in their order; then the crashes (Geoff,
     # 2026-12-13: led by the crashes, the order looked random).
     rows = "".join(
         f"<li><strong>{e(p['label'][:1].upper() + p['label'][1:])}</strong>:"
-        f" at {facts.text(p['corners'])} of the listed corners;"
+        f" at {facts.text(p['corners'])} of {of};"
         f" {facts.text(p['crashes'])} of the {total} bike crashes ({facts.text(p['share'])}).</li>"
         for p in patterns[:PATTERNS]
     )
@@ -1424,9 +1428,15 @@ def _patterns(facts: Facts) -> str:
             f" {'pattern was' if left == 1 else 'patterns were'} found but not"
             " listed here.</li>"
         )
+    where = (
+        "the corners in the full report, these and the rest,"
+        if partial
+        else "the corners listed above,"
+    )
     return (
-        '<section class="patterns"><h2>What the crashes at these corners share</h2>'
-        "<p>Across the bike crashes at the corners listed above, each pattern is shared by"
+        '<section class="patterns"><h2>What the crashes at'
+        f" {'the full report' + chr(39) + 's' if partial else 'these'} corners share</h2>"
+        f"<p>Across the bike crashes at {where} each pattern is shared by"
         " at least three of the corners, or half of them. They are in order of how many"
         " corners share each, then of how many crashes.</p>"
         f'<ul class="patterns">{rows}</ul></section>'
@@ -1492,8 +1502,9 @@ def _limits(facts: Facts) -> str:
     heavy = (
         f"<li>High estimated school travel: {facts_module.HEAVY_SCHOOL_TRIPS} or more potential"
         " walking and cycling trips to school a school day through the corner, on the route"
-        " studies' modeled routes (modeled, not counted). Stand-out corners and places to"
-        " watch are judged by this one rule, in the opening paragraph too.</li>"
+        " studies' modeled routes (modeled, not counted). Stand-out corners"
+        f"{' and places to watch are' if held.get('watch') else ' are'} judged by this one"
+        " rule, in the opening paragraph too.</li>"
         if held.get("route_studies")
         else ""
     )
@@ -1532,11 +1543,13 @@ def _limits(facts: Facts) -> str:
     )
 
 
-def _headline(facts: Facts) -> str:
-    """Two or three figures for the top of the first page, from the facts."""
+def _headline(facts: Facts, partial: bool = False) -> str:
+    """Two or three figures for the top of the first page, from the facts. ``partial``:
+    the page shows only some of the listed places, so the count names the full report."""
     # (figure, words for several, words for one, marked as severity)
+    where = " in the full report" if partial else " listed"
     figures = [
-        ("city.listed_places", "places listed", "place listed", False),
+        ("city.listed_places", f"places{where}", f"place{where}", False),
         ("city.listed_bike_crashes", "bike crashes at them", "bike crash at them", False),
         ("city.listed_severe_crashes", "serious or fatal", "serious or fatal", True),
     ]
@@ -1784,7 +1797,9 @@ def body(
     spots = {x["id"]: f"place {x['place']}" for x in entries}
     spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     printed = _site(facts, CRASH_MAP)
-    left = held.get("left_out", [])
+    # Only the stronger corners left out are named: a weak one is a place to watch or
+    # not named at all, so it is never set beside them as their equal (WF-01).
+    left = [x for x in held.get("left_out", []) if not x.get("weak")]
     left_line = (
         '<p class="sub">Also stood out, not listed: '
         + e(_and([str(x["name"]) for x in left]))
@@ -2008,7 +2023,7 @@ def briefing(
         f"<h1>Bike safety in {city}: places to start</h1>"
         f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
         f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{draft_note(draft)}"
+        f"{_headline(facts, rest > 0)}</div>{draft_note(draft)}"
         # On screen, the full report a click away, as it offers this briefing; on paper
         # its address is at the end.
         '<p class="sub briefing-link screen">Each place in detail, with its picture, plans'
@@ -2020,12 +2035,13 @@ def briefing(
         f" like them in {city}. {order(facts)} Each name opens the crash map there.</p>"
         f'<ol class="corners">'
         f"{''.join(_brief_place(facts, x, pictures, details) for x in shown)}</ol>{more}"
-        f"{fill('patterns', _patterns(facts))}{fill('watch', _brief_watch(facts))}"
+        f"{fill('patterns', _patterns(facts, rest > 0))}{fill('watch', _brief_watch(facts))}"
         f"{fill('findings', _brief_findings(facts, spots))}"
         f"{fill('risk', _brief_risk(facts, names))}"
         f"{_steps(facts, names)}{_brief_limits(facts)}"
-        '<p class="map-address">Each place\'s details, modeled routes, plans and places'
-        f' to watch: <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
+        '<p class="map-address">Each place\'s details, modeled routes, plans'
+        f"{' and places to watch' if facts.held.get('watch') else ''}"
+        f': <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
         f'The crash map: <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p></section></div>'
     )
