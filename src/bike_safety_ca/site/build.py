@@ -3806,6 +3806,7 @@ def city_report_page(
     # unverified edition is never taken as adopted.
     listed = nv.plan_sources(site.repo / nv.PLAN_SOURCES, city.id) if site.repo else None
     held["plan_draft"] = bool((listed or {}).get("draft"))
+    held["plan_name"] = (listed or {}).get("name")
     pictures = {}
     (out / city.id / "report").mkdir(parents=True, exist_ok=True)
     for entry in held["entries"]:

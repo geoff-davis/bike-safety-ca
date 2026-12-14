@@ -3831,6 +3831,7 @@ def test_a_draft_plan_is_called_a_draft_with_or_without_its_matched_items(
         site.city_report_page(loaded, city, tmp_path / "out", True)
     assert given["plan_source"]["draft"] is True
     assert held["plan_draft"] is True  # what the report's and briefing's steps read
+    assert held["plan_name"] == "Town Plan (draft)"  # named in the plan-check step
     sources.write_text(sources.read_text().replace(", draft: true", ""))
     with pytest.raises(Given):
         site.city_report_page(loaded, city, tmp_path / "out", True)

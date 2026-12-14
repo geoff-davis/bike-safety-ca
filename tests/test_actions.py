@@ -145,7 +145,7 @@ SCREENS = {
     ],
     "bike-adult": [_screen("Never Street", "signal", 1, 999.0, points=[[37.0, -122.003]])],
     "walk-child": [
-        _screen("Far Street and Elm Street", "crosswalk", 1, 8.0, points=[[37.01, -122.01]])
+        _screen("Far Street and Elm Street", "crosswalk", 1, 12.0, points=[[37.01, -122.01]])
     ],
 }
 
@@ -1381,8 +1381,11 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # as on a place to watch; the all-trip count is said without one. The badge never says
     # children use the corner, and "estimated" comes before the count (#304).
     routes = held["entries"][0].setdefault("routes", {})
-    routes |= {"heavy_children": True, "school_trips": held["watch"][0]["bike_crashes"]}
-    held["entries"][0]["trips"] = held["watch"][0]["bike_crashes"]
+    # A count at or over SHOWN_TRIPS, so given (a crash count stood in before the floor).
+    trips = held["numbers"][held["watch"][0]["bike_crashes"]]
+    held["numbers"]["test.trips"] = {**trips, "value": 60, "text": "60"}
+    routes |= {"heavy_children": True, "school_trips": "test.trips"}
+    held["entries"][0]["trips"] = "test.trips"
     shown = city_report.body(held, "December 2026")
     badge = shown[shown.index("<strong>High estimated school travel.</strong>") :]
     assert badge.startswith("<strong>High estimated school travel.</strong> An estimated ")
@@ -1765,18 +1768,25 @@ def test_reaches_measures_to_the_line_not_its_ends() -> None:
 
 
 def test_city_wide_places_are_each_studys_first_by_kind_and_mode(tmp_path: Path) -> None:
-    def place(mode: str, tag: str) -> dict[str, Any]:
+    def place(mode: str, tag: str, people: int = 20) -> dict[str, Any]:
         return {
             "mode": mode,
             "tag": tag,
             "where": tag,
             "why": "",
-            "people": 1,
+            "people": people,
             "at": [37.0, -122.0],
         }
 
-    # A study can list all its walking places before its cycling ones.
-    priority = [place("walk", "C1"), place("walk", "C2"), place("walk", "S1"), place("bike", "C1")]
+    # A study can list all its walking places before its cycling ones. One on fewer than
+    # SHOWN_TRIPS people's routes is not listed, and the next takes its turn.
+    priority = [
+        place("walk", "C0", F.SHOWN_TRIPS - 1),
+        place("walk", "C1"),
+        place("walk", "C2"),
+        place("walk", "S1"),
+        place("bike", "C1"),
+    ]
     study = {"study": "s", "priority": priority, "_folder": tmp_path / "site"}
     found = F.route_findings(F.Numbers(), [study], None, [])
     assert [(p["mode"], p["tag"]) for p in found["places"]] == [

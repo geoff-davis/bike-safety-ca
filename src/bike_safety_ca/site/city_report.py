@@ -500,6 +500,12 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
     )
 
 
+def _shown_trips(facts: Facts, key: str | None) -> bool:
+    """Whether a modeled trip count is one a report gives: ``SHOWN_TRIPS`` a day or more.
+    Fewer is a family or two's routes, within the model's noise (Geoff, 2026-12-14)."""
+    return bool(key) and facts.value(key) >= facts_module.SHOWN_TRIPS
+
+
 def _trips_once(
     facts: Facts,
     place: Mapping[str, Any],
@@ -514,7 +520,7 @@ def _trips_once(
     when it applies; ``schools`` adds the schools those routes go to. None where the
     two cannot be put together, so the caller says each on its own."""
     kinds = place.get("destination_kinds") or []
-    if not place.get("trips") or "school" not in kinds:
+    if not _shown_trips(facts, place.get("trips")) or "school" not in kinds:
         return None
     modes = [
         (routes[k], word)
@@ -590,7 +596,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             )
     elif routes.get("heavy_children"):
         out.append(_by_children(facts, routes))
-    if entry.get("trips") and not once:
+    if _shown_trips(facts, entry.get("trips")) and not once:
         # The destinations studied there, as for a place to watch (CR-02); older facts
         # without them keep the general words.
         kinds = entry.get("destination_kinds")
@@ -765,15 +771,17 @@ def _hard_crossing(facts: Facts, place: Mapping[str, Any], where: str, why: str)
 
 def _people(facts: Facts, place: Mapping[str, Any]) -> str:
     """How many people's modeled routes use a priority place, where the facts say."""
+    # A count under SHOWN_TRIPS is a family or two's routes: the finding is given, the
+    # number is not (Geoff, 2026-12-14).
     modes = place.get("modes")
     if modes:
         said = [
             f"about {facts.text(modes[m])} people's modeled {word} routes"
             for m, word in (("walk", "walking"), ("bike", "cycling"))
-            if modes.get(m) and facts.value(modes[m])
+            if modes.get(m) and facts.value(modes[m]) >= facts_module.SHOWN_TRIPS
         ]
         return f" It is on {_and(said)}." if said else ""
-    if not place.get("people") or not facts.value(place["people"]):
+    if not place.get("people") or facts.value(place["people"]) < facts_module.SHOWN_TRIPS:
         return ""
     return f" It is on about {facts.text(place['people'])} people's modeled routes."
 
@@ -1237,9 +1245,12 @@ def plan_summary(facts: Facts) -> str:
     return f'<p class="plan">Named in {e(str(lines["plan"]["plan"]))}: {_and(said)}.</p>'
 
 
-def _plan_note(facts: Facts, ids: Sequence[str]) -> str:
+def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     """A short plan reference after a route-study finding: the plan items there, each
-    with its page, or that the plan names none (and the nearest item, if one is near)."""
+    with its page, or that the plan names none (and the nearest item, if one is near).
+    ``mode``: the finding's (walk or bike); where every item there is for the other
+    mode only, the finding is near the plan's project of that kind, not one for it
+    (Geoff, 2026-12-14)."""
     lines = facts.held.get("plan_lines")
     if not lines:
         return ""
@@ -1250,6 +1261,14 @@ def _plan_note(facts: Facts, ids: Sequence[str]) -> str:
         said = "; ".join(_plan_said(plan, m) for m in items[:2]) + (
             f"; and {len(items) - 2} more" if len(items) > 2 else ""
         )
+        other = {"walk": "bike", "bike": "walk"}.get(str(mode))
+        if other and all(m.get("type") == other for m in items):
+            # Said of where it is, not of a street: a crossing's item can be on the cross
+            # street, or within the match distance on another (STF-01).
+            kind = "a cycling project" if other == "bike" else "a walking project"
+            if len(items) > 1:
+                kind = kind.removeprefix("a ") + "s"
+            return f' <span class="plan">(Near {kind} in the city\'s plan: {said})</span>'
         return f' <span class="plan">(In the city\'s plan: {said})</span>'
     street = _distinct([m for i in ids for m in (lines.get("street") or {}).get(i, [])])
     if street:
@@ -1293,7 +1312,7 @@ def _watch(facts: Facts) -> str:
         once = _trips_once(facts, w, kids, schools=False, by_total=True)
         if once:
             line += f". {once.removesuffix('.')}"
-        elif w.get("trips"):
+        elif _shown_trips(facts, w.get("trips")):
             kinds = _and([KINDS.get(k, k) for k in w["destination_kinds"]])
             line += (
                 f". An estimated {facts.text(w['trips'])} walking and cycling trips in all pass through"
@@ -1504,7 +1523,7 @@ def _finding_lists(facts: Facts, names: Mapping[str, str], plans: bool = True) -
         groups.setdefault(str(item.get("study") or ""), []).append(
             f"<li>{text}"
             + (f' <span class="at">(at {_and(near)})</span>' if near else "")
-            + (_plan_note(facts, item["plan_ids"]) if plans else "")
+            + (_plan_note(facts, item["plan_ids"], item.get("mode")) if plans else "")
             + "</li>"
         )
     return "".join(
@@ -1519,6 +1538,9 @@ def _patterns(facts: Facts, partial: bool = False) -> str:
     said of the full report's corners, which they are taken over (WF-02)."""
     patterns = facts.held.get("patterns", [])
     if not patterns:
+        return ""
+    # With one corner listed, a pattern "shared" is only that corner's crashes again.
+    if "city.listed" in facts.numbers and facts.value("city.listed") <= 1:
         return ""
     more = len(patterns) > PATTERNS
     total = facts.text("patterns.total_crashes")
@@ -1587,7 +1609,18 @@ def _steps(facts: Facts, names: Mapping[str, str]) -> str:
     steps = facts.held.get("next_steps", [])
     if not steps:
         return ""
-    shown = {**SHOWN_STEPS, **DRAFT_STEPS} if facts.held.get("plan_draft") else SHOWN_STEPS
+    shown = {**SHOWN_STEPS, **DRAFT_STEPS} if facts.held.get("plan_draft") else dict(SHOWN_STEPS)
+    named = facts.held.get("plan_name")
+    if named:
+        # The city's own plan by its name, not always "active transportation plan": a
+        # bicycle plan or a Vision Zero plan is not one (Geoff, 2026-12-14).
+        shown["plan_check"] = f"Check the list against the city's plan, the {named}" + (
+            ("" if "draft" in str(named).lower() else ", a draft,")
+            + " and its capital improvement program, ask how each corner is"
+            " covered, and ask whether the plan has been adopted."
+            if facts.held.get("plan_draft")
+            else ", and its capital improvement program, and ask how each corner is covered."
+        )
     watched = {w["id"]: str(w["place"]) for w in facts.held.get("watch", [])}
     sections = {
         "route_findings": "the route studies' findings",
@@ -1681,6 +1714,12 @@ def _headline(facts: Facts, partial: bool = False) -> str:
         ("city.listed_bike_crashes", "bike crashes at them", "bike crash at them", False),
         ("city.listed_severe_crashes", "serious or fatal", "serious or fatal", True),
     ]
+    # One place: its crashes are "at it", not "at them".
+    one_place = (
+        facts.value("city.listed_places") == 1 if "city.listed_places" in facts.numbers else False
+    )
+    if one_place:
+        figures[1] = ("city.listed_bike_crashes", "bike crashes at it", "bike crash at it", False)
     tiles = [
         f"<li{' class="sev"' if severe else ''}><b>{facts.text(key)}</b>"
         f"<span>{one if facts.value(key) == 1 else many}</span></li>"
