@@ -604,7 +604,7 @@ def _same_corner(
 def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     """Under a corner on the city line, the city across it, and the corner's rank in that
     city's list of the same kind where it is in that city's top ``TOP`` too, as a tag:
-    "City line · Mountain View (#2 there)".  A corner can top two cities' lists, since each
+    "On the boundary with Mountain View (#2 there)".  A corner can top two cities' lists, since each
     counts the crashes on its line whichever police filed them; without this a reader of
     one city's page sees a corner they think of as the neighbour's, unexplained.  The
     corner is the ``number``-th of the city's list, so two corners of one name keep their
@@ -625,8 +625,8 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
         rank = _same_corner(listed, lat, lon)
         there = f" (#{rank} there)" if rank is not None else ""
         named.append(f"{e(across)}{there}")
-    # A short tag, as in the city reports and the crash map, not a sentence.
-    return f' <span class="tag line">{" · ".join(["City line", *named])}</span>'
+    # A short tag, in the city reports' words, not a sentence.
+    return f' <span class="tag line">{ranking.boundary_words(named)}</span>'
 
 
 # Roads the city does not run, by street key (``junctions.street_key``): state routes are
@@ -952,7 +952,7 @@ def _on_the_map(name: str, view: str, place: str | None) -> str:
         return e(name)
     return (
         f'<a href="crash-map.html?view={view}&amp;corner={place}"'
-        f' title="Open this corner on the crash map">{e(name)}</a>'
+        f' title="Open this intersection on the crash map">{e(name)}</a>'
     )
 
 
@@ -1017,7 +1017,7 @@ def _unusual(site: Site, city: City) -> str:
         )
     head = (
         '<tr><th class="n">Rank</th><th>Intersection</th><th class="n">Recorded</th>'
-        '<th class="n">Typical for a corner like it</th><th>Could it be chance?</th>'
+        '<th class="n">A similar intersection would have</th><th>Chance alone</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
     )
@@ -1025,11 +1025,11 @@ def _unusual(site: Site, city: City) -> str:
         f'<div class="wide"><table class="corners"><thead>{head}</thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div>"
         if rows
-        else "<p>No corner in the city stands out this way.</p>"
+        else "<p>No intersection in the city has more crashes than similar intersections by this test.</p>"
     )
     see = ""
     if rows and shows_unusual(city):
-        every = "all " + str(len(corners)) if len(corners) > TOP else "these corners"
+        every = "all " + str(len(corners)) if len(corners) > TOP else "these intersections"
         opens = NAMES_OPEN if "<td><a " in listed else "."
         see = f'<a href="crash-map.html?view=unusual">See {every} on the map</a>{opens} '
     more = (
@@ -1040,17 +1040,18 @@ def _unusual(site: Site, city: City) -> str:
     return (
         f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
         + _definition(ranking.STANDOUT_DEF)
-        + f"<p>Their bike crashes on record{period} are set against what is typical for a"
-        " corner like them, judged from their car crashes and from the bike crashes along"
-        f" their streets.{apart} A place to look first, not a finding that the corner is"
-        " unsafe.</p>"
+        + f"<p>Their bike crashes on record{period} are set against what a similar"
+        " intersection would usually have, judged from their car crashes and from the bike"
+        f" crashes along their streets.{apart} Each is a place to look first, not a finding"
+        " that the intersection is unsafe.</p>"
         + listed
-        + f'<p class="sub">{see}Listed: corners with {crash_history.UNUSUAL_CRASHES} or more'
-        f" bike crashes on record and at least a {crash_history.UNUSUAL_CHANCE:.0%} chance of"
-        f" being above what is typical for a corner like them.{more}</p>"
-        f'<p class="caveat">{ranking.UNUSUAL_TESTED} A corner can be here because something'
-        " about it leads to crashes, or because more people ride through it than its streets"
-        " suggest.</p>"
+        + f'<p class="sub">{see}An intersection is listed when it has'
+        f" {crash_history.UNUSUAL_CRASHES} or more bike crashes on record and at least a"
+        f" {crash_history.UNUSUAL_CHANCE:.0%} chance of being above what a similar"
+        f" intersection would usually have.{more}</p>"
+        f'<p class="caveat">{ranking.UNUSUAL_TESTED} An intersection can be here because'
+        " something about it leads to crashes, or because more people ride through it than"
+        " its streets suggest.</p>"
     )
 
 
@@ -1229,7 +1230,7 @@ def _hint(section: str, city: City) -> str:
         " patient lives",
         "crashes": f"Every police-recorded bike crash in {city.name}{years}, on a map"
         " you can filter",
-        "model": "The corners where the crash model expects the most bike crashes",
+        "model": "The intersections where the crash model expects the most bike crashes",
         "routes": "Likely walking and cycling routes to schools and other places, and where"
         " they meet traffic",
     }
@@ -1333,7 +1334,7 @@ def _on_map(city: City, look: Glance, on_map: int | None, at_edge: int | None) -
         return f" The map shows {on_map:,}."
     where = (
         f"recorded in {e(city.name)} at"
-        f" {'an intersection' if at_edge == 1 else 'intersections'} on the city line, placed"
+        f" {'an intersection' if at_edge == 1 else 'intersections'} on the city boundary, placed"
         " just outside it."
     )
     if look.cyclist + at_edge == on_map:
@@ -1389,14 +1390,14 @@ def _reports_box(
     items = [
         f'<li><a href="{e(briefing)}">Two-page briefing</a>'
         f' <span class="sub">{_kind(briefing, briefing_size)}</span>'
-        "<br>The priority corners on two pages, to print and hand out.</li>"
+        "<br>The places to start, on two pages to print and hand out.</li>"
         if briefing
         else "",
         '<li><a href="report/index.html">Full report</a>'
-        "<br>Each priority corner in detail: its crashes, the city's plans for it and the"
-        " steps to take.</li>",
+        "<br>Each place to start in detail, with its crashes, the city's plans for it and"
+        " suggested next steps.</li>",
         f'<li><a href="{e(residents)}">For residents</a>'
-        "<br>The places to raise with the city: who to bring them to, and what to bring.</li>"
+        "<br>The places to raise with the city, who to bring them to and what to bring.</li>"
         if residents
         else "",
     ]
@@ -1404,11 +1405,11 @@ def _reports_box(
 
     note, label = "", ""
     if draft is not None:
-        note = f"<p>Drafts for comment: tell us what is unclear, missing or wrong.{city_report.write_to(draft)}</p>"
+        note = f"<p>These are drafts for comment. Tell us what is unclear, missing or wrong.{city_report.write_to(draft)}</p>"
         label = ' <span class="draft">Draft</span>'
     return (
         '<section class="reports" aria-labelledby="reports">'
-        f'<h2 id="reports">Reports on its priority corners{label}</h2>'
+        f'<h2 id="reports">Reports on where to start{label}</h2>'
         f"{note}<ul>{''.join(items)}</ul></section>"
     )
 
@@ -1526,8 +1527,8 @@ def city_page(
         cards.append(
             _card(
                 f"{len(odd):,}",
-                "stand-out corners: more bike crashes recorded there than is typical for"
-                f" corners like them{over}",
+                "intersections with more bike crashes recorded than similar intersections"
+                f" would usually have{over}",
             )
         )
     parts = [
@@ -1585,13 +1586,13 @@ def city_page(
     # (#313). Each is offered only where the page has it.
     meeting = [
         # The reports are listed in their own box above; this points to it.
-        '<a href="#reports">The reports on its priority corners</a>' if report else "",
+        '<a href="#reports">The reports on where to start</a>' if report else "",
         '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
         '<a href="#cite">Credit this page: a line to paste</a>',
         _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
     ]
     parts.append(
-        '<details class="meeting"><summary>Preparing for a meeting?</summary><ul>'
+        '<details class="meeting"><summary>Preparing for a meeting</summary><ul>'
         + "".join(f"<li>{link}</li>" for link in meeting if link)
         + "</ul></details>"
     )
@@ -1606,7 +1607,7 @@ def city_page(
     reporting_note = (
         '<div class="reporting">'
         f'<p class="why">{WARN_ICON}<span>'
-        + ("<b>Why this chart is here:</b> police" if chart else "Police")
+        + ("This chart is here because police" if chart else "Police")
         + f" reporting in {e(city.name)} appears to have changed."
         + (" Fewer crashes in these counts" if chart else " Fewer recorded crashes")
         + " can mean fewer reports, not safer streets.</span></p>"
@@ -1626,7 +1627,7 @@ def city_page(
         f'<h2 id="crashes">{_icon("crashes", 22)}Crash map</h2>'
         + f'<div class="pair">{preview}<div class="about">'
         "<p>Every injury crash involving a cyclist that police recorded. Filter by age, year,"
-        " time of day and how the crash happened; zoom in for collision diagrams.</p>"
+        " time of day and how the crash happened, and zoom in for collision diagrams.</p>"
         '<p><a class="button" href="crash-map.html">Open the crash map</a></p>'
         + '<ul class="more">'
         + "".join(
@@ -1706,7 +1707,7 @@ def city_page(
             f"<th>What the model saw</th></tr>{why}</table></div>"
             f'<p class="caveat">{ranking.ROADS_GLOSS}</p></details>'
             f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
-            f" {ranking.TESTED} What to change at a corner is for an engineer who has looked"
+            f" {ranking.TESTED} What to change at an intersection is for an engineer who has looked"
             " at it.</p>" + _unusual(site, city) + BACK
         )
 
@@ -1752,8 +1753,8 @@ def city_page(
         '<section class="callout"><div>'
         f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
         "<p>Emergency visits and admissions for bicycle injuries. Hospitals report by where"
-        " patients live, so these are by county and statewide: not a city total, and not to be"
-        " added to the police counts above.</p>"
+        " patients live, so these are by county and statewide. They are not a city total and"
+        " should not be added to the police counts above.</p>"
         + _more(
             _how_link(site, "hospital", "How these figures are made", "../"),
             _guide_link(
@@ -1772,11 +1773,11 @@ def city_page(
     # The reports first where the city has them, then the maps and lists.
     reports = (
         [
-            f'<li><a href="{e(briefing)}">Two-page briefing on its priority corners</a>'
+            f'<li><a href="{e(briefing)}">Two-page briefing on where to start</a>'
             f' <span class="sub">{_kind(briefing, briefing_size)}</span></li>'
             if briefing
             else "",
-            '<li><a href="report/index.html">Full report on its priority corners</a>'
+            '<li><a href="report/index.html">Full report on where to start</a>'
             ' <span class="sub">web page, prints from your browser</span></li>',
         ]
         if report
@@ -1977,7 +1978,7 @@ def _pdf_label(published: str, city: City) -> str:
         return f"Map of the opening view{risk}" if risk else "Crash map"
     if CORNER.fullmatch(f"{name}.pdf"):
         # A saved framing, not the current rank.
-        return f"Map of corner view {name.removeprefix('corner-')}{risk}"
+        return f"Map of intersection view {name.removeprefix('corner-')}{risk}"
     return f"Map: {re.sub(r'[-_]+', ' ', name).lower()}{risk}"
 
 
@@ -2149,7 +2150,7 @@ HOME_TASKS = (
         "find-intersections-to-investigate",
         "Find intersections to investigate",
         "The intersections the crash model ranks highest, and the ones with more crashes"
-        " than intersections like them.",
+        " than similar intersections.",
     ),
     (
         "look-at-routes-to-a-school",
@@ -2214,7 +2215,7 @@ def _coverage(shown: Sequence[City]) -> str:
     last = (
         f" The latest records are from {ends[0]}."
         if len(ends) == 1
-        else f" The latest records differ by city, from {ends[0]} to {ends[-1]}:"
+        else f" The latest records differ by city, from {ends[0]} to {ends[-1]}, and"
         " the table gives each city's years."
     )
     return (
@@ -2235,9 +2236,9 @@ def home_page(site: Site) -> str:
     hero = [f"<h1>{e(site.title)}</h1>", f'<p class="lead">{e(site.intro)}</p>']
     if site.guide:
         hero.append(
-            f'<p class="how sub">New here? <a href="{GUIDE_PAGE}">How to use this site</a>:'
-            " what each page shows, and how to get from a school or a street you care about"
-            " to the places worth a closer look.</p>"
+            f'<p class="how sub">Start with <a href="{GUIDE_PAGE}">How to use this site</a>,'
+            " which goes through what each page shows and how to get from a school or a"
+            " street you care about to the places worth a closer look.</p>"
         )
     hero.append(
         '<form class="find" role="search" action="#">'
@@ -2319,7 +2320,7 @@ def missing_page(site: Site) -> str:
     body = (
         "<h1>Page not found</h1>"
         "<p>Nothing is at this address. A map or report may have moved when the site was"
-        ' rebuilt: start again from the <a href="index.html">list of cities</a>.</p>'
+        ' rebuilt. Start again from the <a href="index.html">list of cities</a>.</p>'
     )
     text = shell(site, "Page not found", body, 0, [("Page not found", None)])
     # Under the root base "#main" would mean the home page, not this one: the error
@@ -2386,22 +2387,23 @@ def region_page(site: Site) -> str:
         cards.append(
             f'<section class="region-city"><h2><a href="../{city.id}/index.html">{e(city.name)}</a>'
             f'</h2><div class="region-cols"><div><h3>Risky intersections</h3>'
-            f"{column(city, 'risk', risky)}</div><div><h3>Stand-out corners</h3>"
+            f"{column(city, 'risk', risky)}</div><div><h3>{e(ranking.UNUSUAL)}</h3>"
             f"{column(city, 'unusual', stand)}</div></div></section>"
         )
     body = (
         f"<h1>{REGION_TITLE}</h1>"
-        f'<p class="lead">Each city\'s top {REGION_TOP} risky intersections and stand-out'
-        " corners, side by side. Each list is the city's own, as its page has it, so the"
-        " page puts no corners of different cities in one order. Places worth a closer"
-        " look, not verdicts."
-        '<span class="screen"> A linked name opens the corner on its city\'s crash map.</span></p>'
+        f'<p class="lead">Each city\'s top {REGION_TOP} risky intersections, and its top'
+        f" {REGION_TOP} with more crashes than similar intersections, side by side. Each list"
+        " is the city's own, as its page has it, so the page does not rank one city's"
+        " intersections against another's. Places worth a closer look, not verdicts."
+        '<span class="screen"> A linked name opens the intersection on its city\'s crash'
+        " map.</span></p>"
         + _definition(ranking.RISKY_DEF)
         + _definition(ranking.STANDOUT_DEF)
         + (
             f'<p class="sub">In {e(_sentence(blended), quote=False)}, the crash model could not be'
             " fitted, so the risky intersections are put in order by a hand-built blend of"
-            " their crash records: an order, not an estimate.</p>"
+            " their crash records. That gives an order, not an estimate.</p>"
             if blended
             else ""
         )
@@ -2518,7 +2520,13 @@ def _render(text: str) -> str:
 
 # A heading's former ids, by its id now: a link made before it was renamed still lands
 # on it. Each is an empty element of its own just before the heading.
-LEGACY_IDS = {"more-crashes-than-similar-corners": ("corners-with-unusually-many-crashes",)}
+LEGACY_IDS = {
+    "more-crashes-than-similar-intersections": (
+        "more-crashes-than-similar-corners",
+        "corners-with-unusually-many-crashes",
+    ),
+    "intersections-on-the-city-boundary": ("corners-on-the-city-line",),
+}
 
 
 def _legacy_ids(body: str) -> str:
@@ -2846,8 +2854,8 @@ def methods_index(site: Site) -> str:
     routes = [n for n in pages if n.startswith("routes")]
     items = "".join(f'<li><a href="{n}.html">{e(pages[n][0])}</a></li>' for n in ours)
     body = (
-        "<h1>Methods</h1><p>How each part of the site is made, step by step, with a worked"
-        " example. Each page ends with links to the full technical write-up.</p>"
+        "<h1>Methods</h1><p>How each part of the site is made, step by step. Each page ends"
+        " with links to the full technical write-up.</p>"
         + (f"<ul>{items}</ul>" if items else "<p>None written yet.</p>")
     )
     if routes:
@@ -3276,7 +3284,7 @@ def _report_lead(body: str, place: str, printed: str) -> str:
     scope = (
         f'<p class="scope">Bike injuries of people who live in {where}, treated in an'
         f" emergency department or admitted to hospital, {years}. Rates are per 100,000"
-        " residents a year; the share admitted is of the injuries treated.</p>"
+        " residents a year, and the share admitted is of the injuries treated.</p>"
         if where and years
         else ""
     )
@@ -3654,11 +3662,11 @@ MODEL_PAGE = "risky-intersections"
 MODEL_LINKS = [
     (
         f'href="{links.MODEL_DOC}#56-more-crashes-than-similar-corners"',
-        "more-crashes-than-similar-corners",
+        "more-crashes-than-similar-intersections",
     ),
     (
         f'href="{links.MODEL_DOC}#56-corners-with-unusually-many-crashes"',
-        "more-crashes-than-similar-corners",
+        "more-crashes-than-similar-intersections",
     ),
     (f'href="{links.MODEL_DOC}"', None),
 ]
