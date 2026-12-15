@@ -319,13 +319,16 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # One table: a heading row for each county, with its hospital figures' link, then a
+    # One table: a heading row for each county, with how many cities it has, then a
     # row for each of its cities. The crash map's link opens the map itself; the others
     # open the matching part of the city's page. Each says what it is on hover.
     assert home.count('<table class="index">') == 1
-    # Each county is its own row group, so its heading's scope covers its cities alone;
-    # the state's figures are a group of their own.
-    assert home.count('<tbody><tr class="county">') == 3
+    # Each county is its own row group, so its heading's scope covers its cities alone.
+    # Its hospital figures are not in it (they count residents, not a city's crashes).
+    assert home.count('<tbody><tr class="county">') == 2
+    assert '<h3>Example County <span class="sub count">· 1 city</span></h3>' in home
+    table = home[home.index('<table class="index">') : home.index("</table>")]
+    assert "hospital" not in table.lower()
     assert (
         '<td><a href="exampleton/index.html#routes" title="Likely walking and cycling routes'
         ' to schools and other places, and where they meet traffic">Routes</a></td>'
@@ -343,22 +346,33 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     plain_row = plain_row[: plain_row.index("</tr>")]
     # A dash that says what it stands for on hover and to a screen reader; said in full
     # on a phone, where the column headings are not shown (#225).
-    for words in ("Intersections not yet ranked", "Routes not yet studied"):
+    for words in ("Intersections not yet ranked", "No routes yet"):
         assert (
             f'<span class="sub none" title="{words}"><span aria-hidden="true">–</span>'
             f'<span class="vh">{words}</span></span>'
         ) in plain_row
+    # The index's heading and what it holds, counted, with the way to the hospital
+    # figures (one link for a wide screen, one for a phone).
+    assert '<h2 id="cities">Cities</h2>' in home and "Cities and counties" not in home
     assert (
-        home.index("<h3>Example County</h3>")
-        < home.index(
-            '<a href="county/example/index.html">Bike injuries treated in hospital,'
-            " Example County</a>"
-        )
+        "2 cities, grouped by county. Bike injury crashes police recorded in each city, with"
+        " its crash map, for 1 city, risky intersections and, for 1 city, walking and"
+        " cycling routes."
+    ) in home
+    assert home.count('href="#hospital"') == 2
+    hospital = home[home.index('<section class="hospital"') : home.index('<h2 id="about">')]
+    assert '<h2 id="hospital">' in hospital and "not by city." in hospital
+    # California first, then each county with a report; Other County has none.
+    assert hospital.index('<a class="pill" href="state/index.html">California</a>') < (
+        hospital.index('<a class="pill" href="county/example/index.html">Example County</a>')
+    )
+    assert "county/other" not in hospital
+    assert (
+        home.index('<h3>Example County <span class="sub count">')
         # The city's row in the table (the tasks above link its page too, #306).
         < home.index('<th scope="row"><a href="exampleton/index.html">')
-        < home.index("<h3>Other County</h3>")
-        < home.index('<h3 id="hospital">California</h3>')
-        < home.index('<a href="state/index.html">Bike injuries treated in hospital, California</a>')
+        < home.index('<h3>Other County <span class="sub count">')
+        < home.index('<section class="hospital"')
     )
     # The headline figures, counted at build time.
     assert '<div class="figure"><b>2</b><span>cities</span></div>' in home
@@ -1604,9 +1618,13 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     )
     assert "hand-built blend" not in region  # every list here is the fitted model's
     assert "TIMS" in region
-    # The home page leads there from under the table of cities.
+    # The home page leads there from under the table of cities and its note on what the
+    # crash counts cover.
     home = (out / "index.html").read_text()
-    assert "</table></div><p>To compare the cities' top intersections, see" in home
+    under = home[home.index("</table></div>") :]
+    assert under.index('<p class="sub coverage-note">') < under.index(
+        "</p><p>To compare the cities' top intersections, see"
+    )
     assert '<a href="region/index.html">cities side by side</a>.</p>' in home
 
 
@@ -1957,14 +1975,21 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
 
 def test_phones_show_each_city_s_years_on_a_line_of_their_own() -> None:
     """Phones hid the years, so a city whose records end early looked current (#225).
-    They get their own line under the name, sharing no column with a link."""
+    They lead the line under the name, before the links."""
     style = (Path(site.__file__).parent / "style.css").read_text()
     row = "table.index tbody tr:not(.county) > "
-    years = style[style.index(row + ":nth-child(3)") :]
-    years = years[: years.index("}")]
-    assert "display: none" not in years
-    assert "grid-row: 2; grid-column: 1 / 5;" in years
-    assert row + ":nth-child(n+4) { grid-row: 3;" in style
+    # No rule of its own, so nothing hides it.
+    assert row + ":nth-child(3)" not in style
+    # The name and crashes come first, the line break (the row's ::after) third, and
+    # the years then the links, in their own order, after it.
+    assert (
+        'table.index tbody tr:not(.county)::after { content: ""; order: 3; flex-basis: 100%; }'
+        in style
+    )
+    assert row + ":nth-child(1) { order: 1;" in style
+    assert row + ":nth-child(2) { order: 2;" in style
+    cells = style[style.index(row + "* {") :]
+    assert "order: 4;" in cells[: cells.index("}")]
 
 
 def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box() -> None:
@@ -1974,13 +1999,11 @@ def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box(
     assert ".wide { overflow-x: auto; }" in style
     narrow = style[style.index("@media (max-width: 640px)") :]
     narrow = narrow[: narrow.index("@media print")]
-    # A phone hides only a task's description and a closed county's cities, never a
-    # table's cells or its headings.
+    # A phone hides only a task's description, never a table's cells or its headings
+    # (the home page's counties no longer fold). The words for a phone alone are hidden
+    # at every width but a phone's, by a rule that falls in this stretch of the sheet.
     hidden = [line.split("{")[0].strip() for line in narrow.splitlines() if "display: none" in line]
-    assert hidden == [
-        "section.task > p:not(.sub):not(.also)",
-        "table.index tbody.shut tr:not(.county)",
-    ]
+    assert hidden == ["section.task > p:not(.sub):not(.also)", ".phone-only"]
     assert "td, th { display: block; }" not in style
     assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
         '<div class="wide"><table>'

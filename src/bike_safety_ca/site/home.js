@@ -1,5 +1,4 @@
-// The home page's map of the cities, its task menus and, on a phone, its counties that
-// open and close (site/build.py: home_page). The search has its own script (search.js).
+// The home page's map of the cities and its task menus (site/build.py: home_page). The search has its own script (search.js).
 (function () {
   // A task's menu: Go opens the place chosen. With nothing chosen the menu takes the
   // focus. Without this script Go leads to the table of cities.
@@ -11,47 +10,6 @@
       else to.focus();
     });
   });
-
-  // On a phone each county's cities fold under its name, which opens and closes them;
-  // wider, every county stays open and its name is a plain heading.
-  var phone = window.matchMedia("(max-width: 640px)");
-  var groups = Array.prototype.filter.call(
-    document.querySelectorAll("table.index tbody"),
-    function (group) {
-      return group.querySelectorAll("tr:not(.county)").length > 0;
-    },
-  );
-  function fold() {
-    groups.forEach(function (group) {
-      var head = group.querySelector("tr.county h3");
-      if (!head) return;
-      var button = head.querySelector("button.fold");
-      if (phone.matches && !button) {
-        var count = group.querySelectorAll("tr:not(.county)").length;
-        button = document.createElement("button");
-        button.type = "button";
-        button.className = "fold";
-        button.setAttribute("aria-expanded", "false");
-        button.textContent = head.textContent;
-        var many = document.createElement("span");
-        many.className = "sub";
-        many.textContent = count + (count === 1 ? " city" : " cities");
-        button.appendChild(many);
-        head.textContent = "";
-        head.appendChild(button);
-        group.classList.add("shut");
-        button.addEventListener("click", function () {
-          var open = group.classList.toggle("shut") === false;
-          button.setAttribute("aria-expanded", String(open));
-        });
-      } else if (!phone.matches && button) {
-        head.textContent = button.firstChild.textContent;
-        group.classList.remove("shut");
-      }
-    });
-  }
-  fold();
-  if (phone.addEventListener) phone.addEventListener("change", fold);
 
   // The map: a dot for each city, its area in step with its bike crashes, that opens the
   // city's page. It is a picture to look at and pick from, so it does not pan or zoom;
