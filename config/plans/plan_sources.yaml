@@ -9,6 +9,9 @@
 # pdf: the plan's PDF in the main checkout (not committed), which
 # `python -m bike_safety_ca.plan_items extract <city>` reads.
 #
+# first_page: for a PDF cut from a longer plan, the page of the plan (as its url
+# opens it) on which the cut PDF begins, so items cite the plan's own pages.
+#
 # draft: true for a plan not yet adopted; the reports then call it a draft and
 # never say the city has adopted or agreed what it proposes.
 
@@ -130,11 +133,14 @@
   draft: true
 
 - city: menlo-park
-  name: Menlo Park Vision Zero Action Plan (2024)
-  # The final plan on the city's site (60 pages).
-  url: "https://www.menlopark.gov/files/sharedassets/public/v/5/public-works/documents/transportation/transportation-projects/menlo-park-vision-zero-action-plan-final.pdf"
+  name: Menlo Park Transportation Master Plan (2020), Appendix V
+  # Appendix V, "Prioritized Project List" (30 pages): every Tier 1 and Tier 2
+  # project, cut from the city's copy of the November 2020 plan, where it starts
+  # on PDF page 290. It replaces the 2024 Vision Zero Action Plan here.
+  url: "https://menlopark.gov/files/sharedassets/public/public-works/documents/transportation/transportation-projects/2020-transportation-master-plan.pdf"
   page_links: true
-  pdf: data/plans/menlo_park_vzap_2024.pdf
+  pdf: data/plans/menlo_park_tmp_2020_appendix_v.pdf
+  first_page: 290
 
 - city: san-mateo
   name: San Mateo Bicycle Master Plan (2020)

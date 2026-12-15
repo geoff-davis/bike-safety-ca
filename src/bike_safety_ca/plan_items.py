@@ -140,6 +140,16 @@ def chunks(pages: Sequence[str], size: int = CHUNK_CHARS) -> list[tuple[int, int
     return out
 
 
+def first_page(plan: Mapping[str, Any], city: str) -> int:
+    """The page of the plan, as its url opens it, on which the PDF read begins
+    (``first_page`` in plan_sources.yaml; 1 unless the PDF is cut from a longer plan),
+    so that each item's page is the plan's own page and a "#page=N" link finds it."""
+    raw = plan.get("first_page", 1)
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        raise SystemExit(f"{city}: first_page {raw!r} is not a page number")
+    return raw
+
+
 def plan_text(name: str, pages: Sequence[str]) -> str:
     body = "".join(f"=== PDF page {n} ===\n{t}\n\n" for n, t in enumerate(pages, start=1))
     return f"PLAN TEXT ({name})\n\n{body}"
@@ -259,9 +269,12 @@ def on_page(quote: str, text: str) -> bool:
     return bool(quote) and re.search(rf"(?<!\w){re.escape(quote)}(?!\w)", text) is not None
 
 
-def verify(found: Iterable[dict[str, Any]], pages: Sequence[str]) -> tuple[list[dict], list[dict]]:
+def verify(
+    found: Iterable[dict[str, Any]], pages: Sequence[str], shift: int = 0
+) -> tuple[list[dict], list[dict]]:
     """The items whose quote is on the page they cite, and the rest with the reason.
-    Items without the plan's own id get one from their page (``p12.3``)."""
+    Items without the plan's own id get one from their page (``p12.3``). ``shift``
+    (``first_page`` - 1) turns the PDF's pages into the plan's in a reason."""
     normed = [norm(p) for p in pages]
     kept: list[dict] = []
     dropped: list[dict] = []
@@ -284,8 +297,10 @@ def verify(found: Iterable[dict[str, Any]], pages: Sequence[str]) -> tuple[list[
             reason = f"quote has fewer than {MIN_QUOTE_WORDS} words"
         elif not on_page(quote, normed[page - 1]):
             elsewhere = [n for n, t in enumerate(normed, start=1) if on_page(quote, t)]
-            reason = f"quote not on page {page}" + (
-                f" (it is on page {', '.join(map(str, elsewhere))})" if elsewhere else ""
+            reason = f"quote not on page {page + shift}" + (
+                f" (it is on page {', '.join(str(n + shift) for n in elsewhere)})"
+                if elsewhere
+                else ""
             )
         if reason:
             dropped.append({**item, "reason": reason})
@@ -311,6 +326,8 @@ def extract(
 ) -> Path | None:
     """Read a city's plan into its items file; ``None`` when nothing was sent."""
     plan = source(sources, city)
+    # Checked before anything is read or sent, so a bad value costs nothing.
+    shift = first_page(plan, city) - 1
     if not plan.get("pdf"):
         raise SystemExit(f"{city}: no pdf in {sources}")
     pdf = root / str(plan["pdf"])
@@ -350,13 +367,17 @@ def extract(
         for k, v in used.items():
             usage[k] += v
         say(f"{city}: pages {first}-{last}: {len(got)} items, {used['output_tokens']:,} out")
-    kept, dropped = verify(found, pages)
+    kept, dropped = verify(found, pages, shift)
+    for item in (*kept, *dropped):
+        if isinstance(item.get("page"), int) and item["page"] > 0:
+            item["page"] += shift
     record = {
         "city": city,
         "plan": plan.get("name", ""),
         "url": plan.get("url", ""),
         "pdf": str(plan["pdf"]),
         "pdf_sha256": digest,
+        "first_page": shift + 1,
         "model": MODEL,
         "extracted": (today or dt.date.today()).isoformat(),
         "calls": len(ranges),
