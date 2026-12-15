@@ -2133,21 +2133,63 @@ def _city_row(city: City, most: int = 0) -> str:
         f'<td class="sub">{years}</td>',
         f"<td>{door('Map', 'crashes')}</td>",
         f"<td>{door('Intersections', 'model') if ranked else none('Intersections not yet ranked')}</td>",
-        f"<td>{door('Routes', 'routes') if city.routes else none('Routes not yet studied')}</td>",
+        f"<td>{door('Routes', 'routes') if city.routes else none('No routes yet')}</td>",
     ]
     return f"<tr>{''.join(cells)}</tr>"
 
 
-def _county_group(name: str, link: str, rows: Sequence[str] = (), anchor: str = "") -> str:
+def _county_group(name: str, rows: Sequence[str]) -> str:
     """A county's rows in the home page's index: its own row group, headed by its name and
-    its hospital figures' link, then a row for each of its cities. ``anchor`` is the id on
-    the heading, for a link to that place on the page."""
-    mark = f' id="{anchor}"' if anchor else ""
+    how many of its cities are listed (the count left off on a phone, where the heading is
+    a small label), then a row for each of its cities. Its hospital figures are in the
+    section after the index, as they count the county's residents and not its cities."""
+    many = f"{len(rows)} {'city' if len(rows) == 1 else 'cities'}"
     head = (
-        f'<tr class="county"><th colspan="6" scope="rowgroup"><div><h3{mark}>{e(name)}</h3>'
-        f"{link}</div></th></tr>"
+        f'<tr class="county"><th colspan="6" scope="rowgroup"><h3>{e(name)}'
+        f' <span class="sub count">· {many}</span></h3></th></tr>'
     )
     return f"<tbody>{head}{''.join(rows)}</tbody>"
+
+
+def _cities_intro(shown: Sequence[City]) -> str:
+    """What the home page's index of cities holds, counted at build time: how many cities,
+    and which of them have ranked intersections and walking and cycling routes."""
+    n = len(shown)
+    ranked = sum((c.folder / "ranking" / "intersection_ranking.csv").exists() for c in shown)
+    routed = sum(bool(c.routes) for c in shown)
+
+    def some(k: int, what: str) -> str:
+        if k == n:
+            return what
+        return f"for {k} {'city' if k == 1 else 'cities'}, {what}"
+
+    parts = ["its crash map"]
+    if ranked:
+        parts.append(some(ranked, "risky intersections"))
+    if routed:
+        parts.append(some(routed, "walking and cycling routes"))
+    # "and, for 11 cities, walking and cycling routes": the comma closes the aside.
+    last = ("and, " if parts[-1].startswith("for ") else "and ") + parts[-1]
+    joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " " + last
+    lead = f"{n} {'city' if n == 1 else 'cities'}, grouped by county." if n else ""
+    return f"{lead} Bike injury crashes police recorded in each city, with {joined}."
+
+
+def _hospital_section(counties: Sequence[County]) -> str:
+    """The home page's way to the hospital figures, after the index of cities: what they
+    are, why they are by county and not by city, and a link for the state, then for each
+    county listed that has a report. ``id="hospital"``, where links to #hospital lead."""
+    pills = [("California", "state/index.html")] + [
+        (k.name, f"county/{k.id}/index.html") for k in counties if k.hospital
+    ]
+    links = "".join(f'<li><a class="pill" href="{href}">{e(name)}</a></li>' for name, href in pills)
+    return (
+        '<section class="hospital" aria-labelledby="hospital">'
+        f'<h2 id="hospital">{_icon("hospital", 22)}Bike injuries treated in hospital</h2>'
+        "<p>Emergency visits and hospital stays for bike injuries. Hospitals report by where"
+        " patients live, so these figures are by county and statewide, not by city.</p>"
+        f'<ul class="pills">{links}</ul></section>'
+    )
 
 
 # The home page's four common tasks (#306), in the guide's words: its section, the
@@ -2285,7 +2327,7 @@ def _coverage(shown: Sequence[City]) -> str:
         f" The latest records are from {ends[0]}."
         if len(ends) == 1
         else f" The latest records differ by city, from {ends[0]} to {ends[-1]}, and"
-        " the table gives each city's years."
+        " each city's years are given with it."
     )
     return (
         " The crash total counts bike injury crashes police recorded"
@@ -2379,7 +2421,7 @@ def _example(shown: Sequence[City]) -> str:
 
 def home_page(site: Site) -> str:
     """The home page: what the site is, a search, three figures, then every city in one
-    table, grouped by county, each county with its hospital figures."""
+    table, grouped by county, then the hospital figures, by county and statewide."""
     shown = [c for c in site.cities if any(c.county == k for k in site.counties)]
     looks = [glance(c) for c in site.cities]
     total = sum(look.cyclist for look in looks if look.years)
@@ -2427,39 +2469,31 @@ def home_page(site: Site) -> str:
     hero.append(_home_tasks(site, shown, counties))
     most = max((glance(c).cyclist for c in shown), default=0)
     groups = [
-        _county_group(
-            county.name,
-            f'<a href="county/{county.id}/index.html">Bike injuries treated in hospital,'
-            f" {e(county.name)}</a>"
-            if county.hospital
-            else "",
-            [_city_row(c, most) for c in shown if c.county == county.id],
-        )
+        _county_group(county.name, [_city_row(c, most) for c in shown if c.county == county.id])
         for county in counties
     ]
-    # The state's figures after the counties, where links to #hospital have always led.
-    groups.append(
-        _county_group(
-            "California",
-            '<a href="state/index.html">Bike injuries treated in hospital, California</a>',
-            anchor="hospital",
-        )
-    )
+    # What the crash counts cover, in full (the line under the figures links here).
+    note = _coverage(shown).strip()
     index = (
-        '<h2 id="cities">Cities and counties</h2>'
-        '<p class="sub">Police-recorded bike injury crashes by city. Hospitals report by where'
-        f" patients live, so hospital figures are by county and statewide.{_coverage(shown)}</p>"
+        '<div class="cities-head"><h2 id="cities">Cities</h2>'
+        '<a class="to-hospital wide-only" href="#hospital">Hospital figures by county'
+        ' <span aria-hidden="true">↓</span></a></div>'
+        f'<p class="sub">{_cities_intro(shown)}</p>'
+        '<p class="to-hospital phone-only"><a href="#hospital">Looking for hospital figures?'
+        " They’re by county, below.</a></p>"
         '<div class="wide"><table class="index"><thead><tr><th scope="col">City</th>'
         '<th scope="col" class="n">Bike crashes</th><th scope="col">Years</th>'
         '<th scope="col">Crash map</th><th scope="col">Risky intersections</th>'
         '<th scope="col">Walking and cycling routes</th></tr></thead>'
         f"{''.join(groups)}</table></div>"
+        + (f'<p class="sub coverage-note">{note}</p>' if note else "")
         + (
             "<p>To compare the cities' top intersections, see"
             f' <a href="region/index.html">{REGION_TITLE.lower()}</a>.</p>'
             if len(shown) > 1
             else ""
         )
+        + _hospital_section(counties)
     )
     # Why the site picks the places it does, and why to trust it (``methods/approach.md``).
     why = _how_link(site, "approach", "How we pick places, and why", "")
