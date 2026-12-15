@@ -34,6 +34,7 @@ ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its app
 STRETCH_PX = 330
 PICTURE = (240, 180)  # a corner's picture on the page, in CSS pixels
 WINDOW = "480,360"  # the browser window the picture is taken in
+BAND_SIZE = (900, 600)  # the title band's map, as taken
 KINDS = {
     "school": "schools",
     "downtown": "downtown",
@@ -61,7 +62,8 @@ FEET_PER_M = 3.28084
 # The briefing's optional parts, in the order they are added while it still prints on
 # two pages: each is wrapped in a marked comment pair, and the build cuts the last one
 # left until the print fits (``site.build.print_briefing``).
-FILL = ("watch", "findings", "risk", "details", "pictures", "patterns")
+# The band map and the cards' facts first: the restyle's own parts (Geoff, 2026-12-15).
+FILL = ("bandmap", "facts", "watch", "findings", "risk", "details", "pictures", "patterns")
 MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
 
 
@@ -474,13 +476,111 @@ def _typical_given(written: str, text: str, stored: Any = None) -> bool:
     return False
 
 
+# The key in ``pictures`` of the title band's map: the city's stand-out corners, as the
+# crash map shows them (Geoff, 2026-12-15). Entry ids have a dot, so it never meets one.
+BAND_MAP = "band"
+BAND_ALT = "Map of {city}: intersections with more bike crashes than similar intersections"
+
+
+def _band(
+    facts: Facts, text: str, code: str, pictures: Mapping[str, str] | None, cut: bool = False
+) -> str:
+    """The title band: its words and headline figures, the city's stand-out corners map
+    beside them where there is one, and the QR code for paper."""
+    picture = (pictures or {}).get(BAND_MAP)
+    city = e(facts.held["city"]["name"])
+    shown = (
+        f'<figure class="bmap"><img src="{e(picture)}" width="{BAND_SIZE[0]}"'
+        f' height="{BAND_SIZE[1]}" alt="{BAND_ALT.format(city=city)}">'
+        "<figcaption>Each circle is an intersection with more bike crashes than a similar"
+        " one would usually have. A bigger circle has more extra crashes.</figcaption></figure>"
+        if picture
+        else ""
+    )
+    # In the briefing the map is a part the build may cut to keep it to two pages.
+    return f'<div class="band">{code}<div class="bt">{text}</div>{fill("bandmap", shown) if cut else shown}</div>'
+
+
+def _bars(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """The count police recorded beside a similar intersection's, as two bars on one
+    scale: the comparison the place is listed for, seen at a glance."""
+    f = entry["figures"]
+    typical = f.get("typical_crashes")
+    recorded = facts.value(f["bike_crashes"])
+    if typical is None or not recorded:
+        return ""
+    many = len(entry["corners"]) if entry["kind"] == "corridor" else 1
+    who = "Similar intersections" if many > 1 else "Similar intersection"
+    width = max(2, min(100, round(100 * facts.value(typical) / recorded)))
+    said = f"{facts.text(f['bike_crashes'])} recorded; {who.lower()}: {_estimate(facts, typical)}"
+    return (
+        f'<div class="cmp" role="img" aria-label="{said}">'
+        f'<div class="row"><span>Police recorded</span><i style="width:100%"></i>'
+        f"<b>{facts.text(f['bike_crashes'])}</b></div>"
+        f'<div class="row e"><span>{who}</span><i style="width:{width}%"></i>'
+        f"<b>{facts.text(typical).removeprefix('about ')}</b></div></div>"
+    )
+
+
+def _brief_facts(facts: Facts, entry: Mapping[str, Any]) -> str:
+    """A briefing place's short lines, where the bars already make the comparison: what
+    its crashes share, its estimated school routes and what the city's plan says."""
+    out = []
+    shared = entry.get("shared_conflict")
+    if shared:
+        kind = e(conflict_clause(str(shared["conflict"])))
+        out.append(
+            ("What stands out", f"In {facts.text(shared['crashes'])} of the bike crashes, {kind}.")
+        )
+    routes = entry.get("routes") or {}
+    modes = [
+        (facts.value(routes[k]), k, word)
+        for k, word in (("school_walk_trips", "walking"), ("school_bike_trips", "cycling"))
+        if routes.get(k)
+    ]
+    if modes:
+        _, key, word = max(modes, key=lambda m: (m[0], m[2] == "walking"))
+        out.append(
+            (
+                "School routes",
+                f"At least {facts.text(routes[key])} students a day on estimated {word}"
+                " routes to school (modeled).",
+            )
+        )
+    elif routes.get("schools"):
+        out.append(
+            (
+                "School routes",
+                f"On estimated routes to {e(_and([_school(x) for x in routes['schools']]))}.",
+            )
+        )
+    lines = facts.held.get("plan_lines")
+    if lines:
+        plan = _the(lines["plan"]["plan"], True)
+        if lines["entries"].get(entry["id"]):
+            said = f"Named in {_the(lines['plan']['plan'])}."
+        elif (lines.get("street") or {}).get(entry["id"]):
+            # As the full report says it: the street, with no limits (``_in_plan``).
+            said = f"{plan} names this street but does not say where along it."
+        else:
+            said = f"Not named in {_the(lines['plan']['plan'])}."
+        out.append(("City plan", said))
+    return (
+        '<ul class="facts">' + "".join(f"<li><b>{k}:</b> {v}</li>" for k, v in out) + "</ul>"
+        if out
+        else ""
+    )
+
+
 def _figures(
     facts: Facts,
     entry: Mapping[str, Any],
     written: str = "",
     slots: Sequence[str] | None = None,
+    brief: bool = False,
 ) -> str:
-    """The counts as figures and the lead line; under a written passage, only what the
+    """The counts as figures, the bars and the lead line (in the briefing, ``brief``,
+    its short facts in place of the line); under a written passage, only what the
     passage leaves out of the lead: the typical count and the shared conflict. A
     passage written with slots gives a figure only through its slot (``slots``), whose
     label says what it counts; an older passage is read for it."""
@@ -527,7 +627,10 @@ def _figures(
         ):
             parts.append(f"In {facts.text(shared['crashes'])} of the bike crashes, {kind}.")
         line = " ".join(parts)
-    return f'<ul class="stats">{"".join(stats)}</ul>' + (f"<p>{line}</p>" if line else "")
+    head = f'<ul class="stats">{"".join(stats)}</ul>{_bars(facts, entry)}'
+    if brief:
+        return head + fill("facts", _brief_facts(facts, entry))
+    return head + (f"<p>{line}</p>" if line else "")
 
 
 def _school(name: str) -> str:
@@ -2356,19 +2459,27 @@ def body(
     watched = list(told.get("watch", {}).values())
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        f'<div class="report"><div class="band">{qr(_site(facts, "report/"), WEB_VERSION)}'
-        '<p class="kicker">Bike safety report</p>'
-        f"<h1>Bike safety in {city}: places to start</h1>"
-        f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
-        f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts)}</div>{draft_note(draft)}{short}{summary}{on_line_count(facts)}{plan_summary(facts)}"
-        f'<p class="map-address">Every place listed here is on the crash map:'
+        '<div class="report">'
+        + _band(
+            facts,
+            '<p class="kicker">Bike safety report</p>'
+            f"<h1>Bike safety in {city}: places to start</h1>"
+            f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
+            f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
+            f"{_headline(facts)}",
+            qr(_site(facts, "report/"), WEB_VERSION),
+            pictures,
+        )
+        + f"{draft_note(draft)}{short}"
+        + _key(summary + on_line_count(facts) + plan_summary(facts))
+        + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a><br>'
         "How the crash model works and how it was tested:"
         f" {_methods(e(METHODS.removeprefix('https://')))}</p>"
+        f'<details class="how"><summary>How this list was made</summary>'
         f"<p>{_listed_rule(facts)} The figure for a similar intersection comes from the"
         f" site's crash model ({_methods('how it works and how it was tested')})."
-        f"{_rounded_note()}</p>"
+        f"{_rounded_note()}</p></details>"
         f'<ol class="corners">{listed}</ol>'
         f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{_after_heading(_watch(facts), watched, plans)}{left_line}"
@@ -2388,6 +2499,11 @@ def body(
         )
         + "</section></div>"
     )
+
+
+def _key(text: str) -> str:
+    """The report's opening findings, set apart before the detail; "" without any."""
+    return f'<section class="key"><h2>What this report finds</h2>{text}</section>' if text else ""
 
 
 def _listed_rule(facts: Facts) -> str:
@@ -2429,13 +2545,13 @@ def _brief_place(
     notes on it, as in the full report."""
     link = place_link(facts, entry)
     severe = facts.value(entry["figures"]["severe_crashes"]) > 0
-    more = _existing(facts, entry) + _in_plan(facts, entry) + _notes(entry) if details else ""
+    more = _existing(facts, entry) + _notes(entry) if details else ""
     return (
         f'<li class="corner{" severe" if severe else ""}">'
         f"{fill('pictures', _figure(facts, entry, pictures or {}))}<div>"
         f'<h3><span class="num">{e(str(entry["place"]))}</span>'
         f' <a href="{link}">{e(entry["name"])}</a>{_city_lines(facts, entry)}</h3>'
-        f"{_brief_corners(entry)}{_figures(facts, entry)}{fill('details', more)}</div></li>"
+        f"{_brief_corners(entry)}{_figures(facts, entry, brief=True)}{fill('details', more)}</div></li>"
     )
 
 
@@ -2565,21 +2681,29 @@ def briefing(
     full, printed = _site(facts, "report/"), _site(facts, CRASH_MAP)
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
-        f'<div class="report briefing"><div class="band">{qr(full, "Full report, with the crash map")}'
-        '<p class="kicker">Bike safety briefing · two pages</p>'
-        f"<h1>Bike safety in {city}: places to start</h1>"
-        f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made {e(built)}'
-        f' · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
-        f"{_headline(facts, rest > 0)}</div>{draft_note(draft)}"
+        '<div class="report briefing">'
+        + _band(
+            facts,
+            '<p class="kicker">Bike safety briefing · two pages</p>'
+            f"<h1>Bike safety in {city}: places to start</h1>"
+            f'<p class="sub">Records {_through(held)} {e(held["records_through"])} · made'
+            f' {e(built)} · Source: <a href="{e(SITE)}">bikesafetyca.org</a></p>'
+            f"{_headline(facts, rest > 0)}",
+            qr(full, "Full report, with the crash map"),
+            pictures,
+            cut=True,
+        )
+        + f"{draft_note(draft)}"
         # On screen, the full report a click away, as it offers this briefing; on paper
         # its address is at the end.
         '<p class="sub briefing-link screen">For each place in detail, with its picture, the'
         " city's plans and the estimated walking and cycling routes,"
         ' <a href="index.html">read the full report</a>.</p>'
-        f"{_lead_paragraph(facts, told, rest > 0)}"
-        f"{on_line_count(facts)}"
-        f"{reporting}"
-        f"<h2>Places to start</h2><p>{_listed_rule(facts)}</p>"
+        + _key(_lead_paragraph(facts, told, rest > 0) + on_line_count(facts))
+        + f"{reporting}"
+        f"<h2>Places to start</h2>"
+        f'<details class="how"><summary>How this list was made</summary>'
+        f"<p>{_listed_rule(facts)}</p></details>"
         f'<ol class="corners">'
         f"{''.join(_brief_place(facts, x, pictures, details) for x in shown)}</ol>{more}"
         f"{fill('patterns', _patterns(facts, rest > 0))}{fill('watch', _brief_watch(facts))}"
