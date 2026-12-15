@@ -9,7 +9,7 @@ So the model asks a different question of each intersection: how many bike crash
 Two lists come out of this, and they answer different questions:
 
 - **Risky intersections:** the intersections where the most bike crashes are expected. These are mostly busy intersections.
-- **More crashes than similar intersections** (on the crash map, **Stand-out corners**): the intersections with more on record than a similar intersection would usually have, busy or not.
+- **More crashes than similar intersections:** the intersections with more on record than a similar intersection would usually have, busy or not.
 
 ![The Risky intersections part of a city's page, with both lists of intersections](../images/how-to/two-lists.png)
 
@@ -113,9 +113,9 @@ Take two made-up intersections with 5 bike crashes each. The first is on busy st
 
 **How an intersection gets on the list.** The background (step 2 of the method) is worked out before the intersection's own bike crashes are used. From the background and the intersection's count, the model gives the chance that the intersection's own rate is above its background. An intersection is listed when that chance is at least 90% and it has two or more bike crashes on record. The listed intersections are in order of the extra crashes the model expects there, which is its estimate less the background. So the chance decides whether an intersection is listed, and the extra crashes decide its place.
 
-**Where to see them.** The city's page lists the first five, each with the kind of collision that two or more of its crashes on the crash map share, if any. The crash map shows all of them: choose **Stand-out corners**. A bigger circle is an intersection with more extra crashes, and a darker one is an intersection where the excess is more certain.
+**Where to see them.** The city's page lists the first five, each with the kind of collision that two or more of its crashes on the crash map share, if any. The crash map shows all of them: choose **More than similar**. A bigger circle is an intersection with more extra crashes, and a darker one is an intersection where the excess is more certain.
 
-**What the page shows.** For each intersection, the bike crashes on record beside the background, both for the years of the ranking, and whether the difference could be chance alone. At a chance of 95% or more that is "very unlikely", and for the others "unlikely". The crash map's pop-up says the same in a sentence: "5 bike crashes recorded in 2014–2025, where about 0.2 is typical for a corner like it over those years. Very unlikely to be chance alone."
+**What the page shows.** For each intersection, the bike crashes on record beside the background, both for the years of the ranking, and whether the difference could be chance alone. At a chance of 95% or more that is "very unlikely", and for the others "unlikely". The crash map's pop-up says the same in a sentence: "5 bike crashes recorded in 2014–2025, where a similar intersection would usually have about 0.2 over those years. Very unlikely to be chance alone."
 
 **How it was tested.** The test was written down before it was run, on the 42 cities held back for the model's final test. None of them was used to build the model or this rule, though their later years had already been used to score the ranking (see section 2.6 of the technical write-up). In each, the model was fitted on the crashes up to 2020 and intersections were picked by the same rule. The bike crashes recorded at them from 2021 to 2024 were then compared with what their backgrounds alone would give, and with the model's estimates, each scaled to the city's later total. 37 of the cities had enough crashes to fit; the other five are left out.
 

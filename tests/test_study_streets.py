@@ -39,10 +39,11 @@ def test_each_street_is_drawn_inside_the_city_under_its_full_name() -> None:
     [main] = study_streets.lines(ROWS, WAYS, area, full)
     # Its number is its place in the table, kept when a street before or after it is
     # left out (Elm has no line, Oak none inside the city), so the map and report agree.
-    assert {k: main[k] for k in ("n", "name", "km", "past", "exp", "btw")} == {
+    assert {k: main[k] for k in ("n", "name", "km", "mi", "past", "exp", "btw")} == {
         "n": 1,
         "name": "Main Street",
         "km": 2.0,
+        "mi": 1.3,  # 2.04 km; the 2.0 km shown would make 1.2
         "past": 7,
         "exp": 5.3,
         "btw": 2.0,
@@ -56,6 +57,18 @@ def test_each_street_is_drawn_inside_the_city_under_its_full_name() -> None:
     assert len(main["l"]) == 2
     assert [round(lat, 5), round(lon, 5)] in first + second
     assert all(-90 < p[0] < 90 and -180 < p[1] < 180 for part in main["l"] for p in part)
+
+
+def test_a_street_s_miles_come_from_its_length_before_the_km_are_rounded() -> None:
+    # MWP-01: 1.36 km is 0.8 miles, as the city's report says (facts.miles); the map
+    # worked its miles from the 1.4 km it shows, which made 0.9.
+    from bike_safety_ca.actions import facts
+
+    rows = ROWS.head(1).assign(km=1.36)
+    [main] = study_streets.lines(rows, WAYS, box(-10, -10, 900, 2100), Counter())
+    assert (main["km"], main["mi"]) == (1.4, 0.8)
+    assert facts.miles(1.36) == "0.8 miles" and facts.miles(main["km"]) == "0.9 miles"
+    assert facts.KM_PER_MILE == study_streets.KM_PER_MILE
 
 
 def test_a_street_keeps_its_name_when_the_ranking_has_no_fuller_one() -> None:

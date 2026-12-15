@@ -213,7 +213,7 @@ def about(value: float) -> str:
     return f"about {value:.0f}" if round(value, 1) >= 10 else ranking.shown(value)
 
 
-KM_PER_MILE = 1.609344
+KM_PER_MILE = study_streets.KM_PER_MILE
 
 
 def miles(km: float) -> str:

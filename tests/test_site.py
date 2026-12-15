@@ -303,10 +303,14 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
     assert (
-        '<a href="plainville-stand-out-corners-map.pdf">Stand-out corners map</a> <span class="sub">PDF, '
+        '<a href="plainville-stand-out-corners-map.pdf">More crashes than similar intersections: map</a>'
+        ' <span class="sub">PDF, '
     ) in plain
-    # Site review 3: the stand-out corners have a printed list, as the risky ones do.
-    assert '<a href="plainville-stand-out-corners-list.pdf">Stand-out corners list</a>' in plain
+    # Site review 3: these intersections have a printed list, as the risky ones do. The
+    # files keep the names they were published under.
+    assert (
+        '<a href="plainville-stand-out-corners-list.pdf">More crashes than similar intersections: list</a>'
+    ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
@@ -1585,8 +1589,11 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     assert "<li>Elm Street / Main Street</li>" in region
     assert "does not rank one city's intersections against another's" in region
     # The two rankings defined as on the city page, the guide and the map (#308).
-    assert '</span></p><p class="def"><b>Risky intersections:</b> the corners where' in region
-    assert '<p class="def"><b>Stand-out corners:</b> more bike crashes on record' in region
+    assert '</span></p><p class="def"><b>Risky intersections:</b> where the crash' in region
+    assert (
+        '<p class="def"><b>More crashes than similar intersections:</b> more bike crashes on record'
+        in region
+    )
     assert "hand-built blend" not in region  # every list here is the fitted model's
     assert "TIMS" in region
     # The home page leads there from under the table of cities.
@@ -1747,7 +1754,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # A ranking with no background has no such list, and no card for it. Its years are
     # not recorded, so its estimates are over the years used, not per 10 years (RC-001).
     first = (out / "exampleton" / "index.html").read_text()
-    assert "similar corners" not in first and "stand-out" not in first.lower()
+    assert "similar intersections" not in first and "stand-out" not in first.lower()
     assert "by bike crashes expected over the years used." in first
 
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -1774,12 +1781,15 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         name, _, rest = text.partition(": ")
         assert f'<p class="def"><b>{name}:</b> {html.escape(rest, quote=False)}</p>' in city
     assert city.index("<b>Risky intersections:</b>") < city.index('<th class="n">Rank</th>')
-    assert city.index("<b>Stand-out corners:</b>") > city.index('<h3 id="unusual"')
+    assert city.index("<b>More crashes than similar intersections:</b>") > city.index(
+        '<h3 id="unusual"'
+    )
     # The counts cover two years and the estimates ten, said beside the table.
     assert (
-        '</table></div><p class="sub">The crash counts cover 2019–2020, 2 years; the estimates'
-        " are per 10 years, so the two do not compare as they stand: over the count's 2 years"
-        " an estimate comes to 0.2 times the figure shown.</p>"
+        '</table></div><p class="sub">The crash counts cover 2019–2020, which is 2 years, and'
+        " the estimates are per 10 years. The two cover different spans, so they do not compare"
+        " as they stand: over the count's 2 years an estimate comes to 0.2 times the figure"
+        " shown.</p>"
     ) in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
@@ -2780,11 +2790,14 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     from bike_safety_ca import links
 
     page = tmp_path / "crash-map.html"
-    new, old = "#56-more-crashes-than-similar-corners", "#56-corners-with-unusually-many-crashes"
+    new = "#56-more-crashes-than-similar-intersections"
+    older, old = "#56-more-crashes-than-similar-corners", "#56-corners-with-unusually-many-crashes"
     page.write_text(
         f'<a href="{links.MODEL_DOC}">How the model works</a>'
-        f'<a href="{links.MODEL_DOC}{new}">How these corners</a>'
-        # A map made before the section was renamed (#132) links to its old heading.
+        f'<a href="{links.MODEL_DOC}{new}">How these intersections</a>'
+        # A map made before either renaming of the section (#132, then "intersections" for
+        # "corners") links to the heading it had then.
+        f'<a href="{links.MODEL_DOC}{older}">How these corners</a>'
         f'<a href="{links.MODEL_DOC}{old}">How these corners</a>'
     )
     before = page.read_text()
@@ -2794,7 +2807,7 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     assert links.MODEL_DOC not in text
     assert 'href="../methods/risky-intersections.html"' in text
     there = 'href="../methods/risky-intersections.html#more-crashes-than-similar-intersections"'
-    assert text.count(there) == 2
+    assert text.count(there) == 3
     # Links to the section's old id, on the site and in the write-up, still find it.
     from html.parser import HTMLParser
 
@@ -2818,6 +2831,8 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     )
     write_up = (Path(__file__).parents[1] / "docs/forecasting_model.md").read_text()
     assert '<a id="56-corners-with-unusually-many-crashes"></a>' in write_up
+    assert '<a id="56-more-crashes-than-similar-corners"></a>' in write_up
+    assert "### 5.6 More crashes than similar intersections\n" in write_up
     # A methods page without the section: that link keeps going to the write-up's,
     # rather than to a place on the page that is not there.
     for source in (
@@ -3573,13 +3588,15 @@ def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
 def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> None:
     # The why says "under 0.1" for a tiny estimate, as the map's table does (REW-01).
     why = "Main roads meet. Recorded in 2015–2024: 0 bike crashes and 3 car-only crashes."
-    assert site._counted(why + " Expected at a corner like this: under 0.1 bike crashes") == (
+    assert site._counted(
+        why + " Expected at an intersection like this: under 0.1 bike crashes"
+    ) == (
         "0",
         "under 0.1",
     )
-    assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
-        "about 2.6"
-    )
+    assert site._counted(why + " Expected at an intersection like this: about 2.6 bike crashes")[
+        1
+    ] == ("about 2.6")
 
 
 def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:

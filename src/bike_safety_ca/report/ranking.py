@@ -47,14 +47,16 @@ TESTED = (
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
 # "very likely" more crashes than chance would give; the others "likely".
 VERY_LIKELY = crash_history.VERY_LIKELY
-# The unusual corners' name where readers see it, and its short form where space is tight
-# (#132); "expected" belongs to the risky intersections alone.
+# The unusual corners' name wherever readers see it: the city page, the crash map's view,
+# its lists and its prints (#132; one name since December 2026, in place of a second, short
+# one for the map). "Expected" belongs to the risky intersections alone.
+UNUSUAL = "More crashes than similar intersections"
 # One-line definitions of the two rankings, the same on the city page, the regional page,
 # the guide and the crash map (``RISKDEF`` and ``STANDDEF`` in movement_map.html) (#308).
 RISKY_DEF = (
-    "Risky intersections: the corners where the crash model estimates the most bike crashes,"
-    " from their streets and their crash records, so busy corners lead. An estimate for"
-    " comparing corners, not a per-trip risk or a forecast."
+    "Risky intersections: where the crash model estimates the most bike crashes, from each"
+    " intersection's streets and crash records, so busy intersections come first. An"
+    " estimate for comparing intersections, not a per-trip risk or a forecast."
 )
 # In place of ``RISKY_DEF`` for a city whose model could not be fitted, whose list is the
 # hand-built blend's order (``estimates`` with ``estimated`` false).
@@ -64,8 +66,8 @@ RISKY_BLEND_DEF = (
     " intersections, not an estimate, a per-trip risk or a forecast."
 )
 STANDOUT_DEF = (
-    "Stand-out corners: more bike crashes on record than is typical for similar corners, so"
-    " a quiet corner can stand out."
+    f"{UNUSUAL}: more bike crashes on record than a similar intersection would usually have,"
+    " so a quiet intersection can be on this list."
 )
 
 
@@ -77,14 +79,13 @@ def bases(years: tuple[int, int] | None) -> str:
         return ""
     span = years[1] - years[0] + 1
     return (
-        f"The crash counts cover {_period(years)}, {span} years; the estimates are per {PER}"
-        f" years, so the two do not compare as they stand: over the count's {span} years an"
-        f" estimate comes to {span / PER:.1f} times the figure shown."
+        f"The crash counts cover {_period(years)}, which is {span} years, and the estimates"
+        f" are per {PER} years. The two cover different spans, so they do not compare as they"
+        f" stand: over the count's {span} years an estimate comes to {span / PER:.1f} times the"
+        " figure shown."
     )
 
 
-UNUSUAL = "More crashes than similar intersections"
-UNUSUAL_SHORT = "Stand-out corners"
 UNUSUAL_HINT = (
     "Intersections with more bike crashes on record than a similar intersection would "
     "usually have, judged from their car crashes and from the bike crashes along their "
@@ -292,7 +293,8 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
 
 
 def typical(row: pd.Series) -> str:
-    """An unusual corner's background, the bike crashes typical for a corner like it."""
+    """An unusual corner's background, the bike crashes a similar intersection would
+    usually have."""
     background = float(row.background_bike_crashes)
     return "under 0.1" if background < 0.05 else f"about {background:.1f}"
 
@@ -314,7 +316,8 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
     return (
         f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded{when}, "
-        f"where {usual} is typical for a corner like it{over}. {UNLIKELY_CHANCE[sure]}."
+        f"where a similar intersection would usually have {usual}{over}."
+        f" {UNLIKELY_CHANCE[sure]}."
     )
 
 
@@ -500,7 +503,7 @@ def why_lines(
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
         line = (
-            f"Expected at a corner like this: {shown(expected * scale(years))}"
+            f"Expected at an intersection like this: {shown(expected * scale(years))}"
             f" bike crashes {unit(years)}."
         )
         if same and years and years[1] - years[0] + 1 != PER:
@@ -531,7 +534,8 @@ def _line(row: pd.Series) -> str:
 
 def _across(row: pd.Series) -> dict[str, list[str]]:
     """For a corner on the city line, the cities across it (``l``, empty when not known),
-    for the crash map's "City line" tag; nothing for a corner inside the city."""
+    for the crash map's "On the boundary with" tag (``boundary_words`` on the other
+    pages); nothing for a corner inside the city."""
     if str(row.get("on_city_line", "")).lower() != "true":
         return {}
     shared = row.get("shared_with")
@@ -719,7 +723,7 @@ def unusual_markdown(
     over = _period(years)
     patterns = patterns or {}
     lines = [
-        f"# {UNUSUAL_SHORT}: {city}",
+        f"# {UNUSUAL}: {city}",
         "",
         f"{UNUSUAL_HINT} The {len(table)} with the most extra bike crashes in {city}, from "
         f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} An intersection here is "
