@@ -3222,7 +3222,7 @@ def test_crash_kinds_and_streets_to_study_in_the_report(tmp_path: Path) -> None:
     page = city_report.body(held, "December 2026")
     assert "<h2>Streets to study</h2>" in page
     assert (
-        "<strong>Main Street</strong> (2.0 miles of mapped roadway): police recorded 20 bike"
+        "<strong>Main Street</strong> (2.0 miles in the city): police recorded 20 bike"
         " crashes on it."
     ) in page
 

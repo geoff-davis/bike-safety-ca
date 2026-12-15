@@ -158,19 +158,17 @@ WIDE = "4+"
 NOT_WIDE = "≤3 or untagged"
 
 
-def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
-    """Lanes of the whole road each way belongs to, both directions together.
+def partners(ways: gpd.GeoDataFrame) -> pd.Series:
+    """The other half of each divided road's way, by index, or missing.
 
-    OSM maps a road with a median as two one-way ways, each tagged with its own
-    lanes, so the tag alone gives half the road.  A one-way way gets the lanes of
-    the nearest same-named one-way way running the other direction within
-    ``PAIR_GAP_M`` added to its own.  Ways without such a partner (two-way roads,
-    true one-way streets) keep their tag; untagged ways stay missing.
+    OSM maps a road with a median as two one-way ways.  A named one-way way
+    (not a ``_link``) is paired with the nearest same-named one-way way running
+    the other direction within ``PAIR_GAP_M`` of its middle.  Two-way roads, true
+    one-way streets and ways without ``oneway`` have none.
     """
-    lanes = pd.to_numeric(ways.lanes.astype("string").str.extract(r"(\d+)")[0], errors="coerce")
-    lanes = lanes.astype(float)
+    found = pd.Series(pd.NA, index=ways.index, dtype="object")
     if "oneway" not in ways:
-        return lanes
+        return found
     half = ways[
         ways.oneway.astype("string").eq("yes")
         & ways.name.notna()
@@ -178,9 +176,8 @@ def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
         & ways.length.gt(0)
     ]
     if half.empty:
-        return lanes
+        return found
     road = half.name.map(street_key)  # Park Avenue is not the other half of Park Place
-    total = lanes.copy()
 
     def heading(line: BaseGeometry, at: float) -> np.ndarray:
         a, b = line.interpolate(max(at - 10, 0)), line.interpolate(min(at + 10, line.length))
@@ -205,8 +202,26 @@ def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
             if norm and mine @ theirs / norm < -0.5 and (best is None or gap < best[0]):
                 best = (gap, j)
         if best is not None:
-            partner = lanes.loc[best[1]]
-            total.loc[i] = lanes.loc[i] + (lanes.loc[i] if np.isnan(partner) else partner)
+            found.loc[i] = best[1]
+    return found
+
+
+def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
+    """Lanes of the whole road each way belongs to, both directions together.
+
+    OSM maps a road with a median as two one-way ways, each tagged with its own
+    lanes, so the tag alone gives half the road.  A one-way way with a partner
+    (``partners``) gets the partner's lanes added to its own.  Ways without one
+    (two-way roads, true one-way streets) keep their tag; untagged ways stay
+    missing.
+    """
+    lanes = pd.to_numeric(ways.lanes.astype("string").str.extract(r"(\d+)")[0], errors="coerce")
+    lanes = lanes.astype(float)
+    total = lanes.copy()
+    paired = partners(ways).dropna()
+    for i, j in zip(paired.index, paired, strict=True):
+        own, partner = float(lanes.loc[i]), float(lanes.loc[j])
+        total.loc[i] = own + (own if np.isnan(partner) else partner)
     return total
 
 

@@ -1541,8 +1541,8 @@ def _street_list(facts: Facts) -> str:
     the stretches between them together. Where the model fell back on either part (too
     few crashes, or a fit that failed), that part's figure is its recorded count, and
     the page says so without giving a reason (``streets_method``; SCR-03). A street's
-    length is every mapped line with its name in the city (``checks.corridors``), so both
-    sides of a divided street are in it, and the page says so."""
+    length is its length in the city (``checks.corridors``), a divided street's two sides
+    counted once, and the page says so."""
     found = facts.held.get("streets_to_study") or []
     if not found:
         return ""
@@ -1550,8 +1550,8 @@ def _street_list(facts: Facts) -> str:
     fitted = bool(method.get("corners")) and bool(method.get("between"))
     rows = [
         # Miles, and kilometres only from a facts file made before it gave miles.
-        f"<li><strong>{e(s['name'])}</strong> ({facts.text(s.get('miles') or s['km'])} of mapped"
-        f" roadway): police recorded {_crashes(facts, s['past'])} on it. The street model"
+        f"<li><strong>{e(s['name'])}</strong> ({facts.text(s.get('miles') or s['km'])} in the"
+        f" city): police recorded {_crashes(facts, s['past'])} on it. The street model"
         f"{chr(39) + 's estimate is' if fitted else ' gives'} {facts.text(s['expected'])}, with"
         f" {facts.text(s['between'])} of them between intersections.</li>"
         for s in found
@@ -1588,8 +1588,8 @@ def _street_list(facts: Facts) -> str:
         "<p>The intersection lists above leave out crashes between intersections, such as"
         f" at driveways or from opening car doors. {how} {lead} Each may suit a safety study"
         " of the whole street rather than a change at one intersection. A street's length"
-        " is all of its mapped roadway in the city, so each side of a divided street is"
-        f" counted. {_covers(facts)}</p>"
+        " is its length in the city, with the two sides of a divided street counted once."
+        f" {_covers(facts)}</p>"
         f'<ol class="streets">{"".join(rows)}</ol></section>'
     )
 
