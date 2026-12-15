@@ -827,3 +827,43 @@ def test_a_column_the_table_lacks_stops_the_run(tmp_path: Path) -> None:
     (tmp_path / "segments.csv").write_text(SEGMENTS.replace("Recommendation", "Recommendation "))
     with pytest.raises(SystemExit, match="no column 'Recommendation'"):
         PI.from_table("made-up-town", root=tmp_path, sources=sources)
+
+
+def test_first_page_gives_each_item_its_page_in_the_whole_plan(town: Path) -> None:
+    sources = town / "sources.yaml"
+    sources.write_text(sources.read_text() + "  first_page: 71\n")
+    out = _extract(town, FakeClient([{"items": [GOOD, BAD]}]), yes=True)
+    assert out is not None
+    got = json.loads(out.read_text())
+    # GOOD is on page 2 of the PDF read, so page 72 of the plan its url opens.
+    assert [(i["id"], i["page"]) for i in got["items"]] == [("B1", 72)]
+    assert got["dropped"][0]["page"] == 72 and got["first_page"] == 71
+    # The reason gives the plan's pages too.
+    assert got["dropped"][0]["reason"] == "quote not on page 72"
+
+
+@pytest.mark.parametrize("yes", [False, True])
+def test_a_bad_first_page_stops_before_anything_is_sent(town: Path, yes: bool) -> None:
+    sources = town / "sources.yaml"
+    sources.write_text(sources.read_text() + "  first_page: 0\n")
+    client = FakeClient([{"items": [GOOD]}])
+    with pytest.raises(SystemExit):
+        _extract(town, client, yes=yes)
+    assert client.calls == []
+    assert not (town / "data" / "plans" / "made_up_town_plan_items.json").exists()
+
+
+def test_a_quote_elsewhere_is_said_in_the_plans_pages() -> None:
+    moved = dict(GOOD, page=3)
+    kept, dropped = PI.verify([moved], PAGES, shift=70)
+    assert not kept and dropped[0]["reason"] == "quote not on page 73 (it is on page 72)"
+
+
+@pytest.mark.parametrize("raw", [0, -3, "73", True, 1.5])
+def test_first_page_not_a_page_number_stops(raw: object) -> None:
+    with pytest.raises(SystemExit):
+        PI.first_page({"first_page": raw}, "made-up-town")
+
+
+def test_first_page_defaults_to_the_first() -> None:
+    assert PI.first_page({}, "made-up-town") == 1
