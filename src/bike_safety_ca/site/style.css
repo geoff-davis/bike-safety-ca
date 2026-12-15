@@ -71,7 +71,8 @@ th, td { border-bottom: 1px solid var(--hair); padding: .35rem .5rem; text-align
 th { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
      color: var(--muted); border-bottom-color: var(--line); }
 .n { text-align: right; width: 3rem; }
-/* The home page: what the site is, a search and three figures, then the index. */
+/* The home page: what the site is and a search, a map of the cities with three figures,
+   then four tasks and the index. */
 section.hero { padding: 2.5rem 0 1rem; }
 section.hero h1 { margin-top: 0; }
 p.how { margin: .8rem 0 0; }
@@ -79,29 +80,63 @@ div.figures { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 1.5rem
   font-variant-numeric: tabular-nums; }
 div.figures b { display: block; font-size: 30px; line-height: 1.1; }
 div.figures span { font-size: 14px; color: var(--muted); }
-p.coverage { max-width: 40em; margin: .6rem 0 0; }
-/* At a desktop width the home page's figures stand beside its opening, in a column of
-   their own, instead of under it with the right half of the page empty (#315). */
-@media (min-width: 960px) {
-  div.opening { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 0 3rem;
-    align-items: start; }
-  div.at-a-glance { margin-top: 4.6rem; padding-left: 1.5rem; border-left: 3px solid var(--accent); }
-  div.at-a-glance div.figures { display: grid; grid-template-columns: auto auto; justify-content: start;
-    gap: .9rem 2.5rem; margin-top: 0; }
-  div.at-a-glance div.figure:last-child { grid-column: 1 / -1; }
-  div.at-a-glance p.coverage { margin-top: .9rem; }
+/* The figures' fine print, one line, with a link to the table's note in full. */
+p.coverage { margin: .5rem 0 0; font-size: 14px; }
+p.dotnote { margin: .5rem 0 0; font-size: 14px; }
+div.at-a-glance div.figures { margin-top: .9rem; gap: .5rem 2rem; }
+/* The map of the cities (home.js): drawn only once its script runs, so a page without
+   it has no empty box. Its streets are greyed so the dots stand out. */
+div.bay-map.on { height: 380px; border: 1px solid var(--line); border-radius: 8px;
+  background: #eef3f6; }
+div.bay-map .leaflet-tile-pane { filter: grayscale(1) contrast(.7) brightness(1.12) opacity(.6); }
+div.bay-map .leaflet-interactive { cursor: pointer; }
+.leaflet-tooltip.city-tip { font: 600 13px/1.2 "Public Sans", system-ui, sans-serif; }
+.leaflet-marker-icon.city-name { pointer-events: none; }
+.leaflet-marker-icon.city-name span { display: inline-block; white-space: nowrap;
+  font: 600 12px/1 "Public Sans", system-ui, sans-serif; color: var(--fg);
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+@media (max-width: 640px) { div.bay-map.on { height: 260px; } }
+/* At a desktop width the map and figures stand beside the opening, in a column of their
+   own, instead of under it with the right half of the page empty (#315). */
+@media (min-width: 860px) {
+  div.opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 0 2.5rem; align-items: start; }
 }
-/* The four common tasks (#306): side by side on a wide screen, stacked on a phone, each
-   link a full row tall enough to tap. */
+@media (max-width: 859px) { div.at-a-glance { margin-top: 1.2rem; } }
+/* The search: a magnifying glass inside the field, which is drawn in the site's green. */
+form.find div.box { position: relative; }
+form.find div.box svg { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%);
+  color: var(--accent); pointer-events: none; }
+/* The four common tasks (#306): cards side by side on a wide screen, stacked on a phone,
+   each with its picture and a menu of the places it starts from. */
 div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem 1.5rem; margin: 1rem 0 0; }
-section.task { border-top: 3px solid var(--accent); padding-top: .4rem; }
-section.task h3 { margin: .2rem 0 .3rem; font-size: 18px; }
+  gap: 1rem; margin: 1rem 0 0; }
+section.task { border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 8px;
+  padding: 1rem 1rem .4rem; background: #fff; }
+div.task-ic { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); display: grid;
+  place-items: center; margin-bottom: .5rem; color: var(--accent); }
+section.task h3 { margin: 0 0 .3rem; font-size: 18px; }
 section.task p { margin: 0 0 .3rem; }
-ul.starts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap;
-  gap: 0 1rem; }
-ul.starts a, section.task p.sub a { display: inline-block; padding: .6rem 0; }
+form.pick { display: flex; gap: .4rem; margin: .6rem 0 .2rem; }
+form.pick select { flex: 1; min-width: 0; min-height: 44px; padding: 0 .5rem; font: inherit;
+  font-size: 15px; color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; }
+form.pick button { min-height: 44px; padding: 0 1rem; font: inherit; font-size: 15px; font-weight: 600;
+  color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+form.pick button:hover { background: var(--accent-hover); }
+form.pick :focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
+section.task p.also { font-size: 15px; margin: .2rem 0 0; }
+section.task p a { display: inline-block; padding: .5rem 0; }
 section.task p.sub { margin: 0; }
+@media (max-width: 640px) {
+  /* A phone shows each task's words in brief: its title, menu and steps. */
+  section.task > p:not(.sub):not(.also) { display: none; }
+  section.task { padding-top: .8rem; }
+  div.task-ic { float: left; width: 32px; height: 32px; margin: -.1rem .6rem 0 0; }
+}
+/* Words that only a screen reader says, such as what a dash in the table stands for. */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; }
 /* Every city in one table, a heading row for each county. Too wide for the screen, it
    scrolls sideways in its own box (.wide). */
 table.index { min-width: 780px; font-size: 15px; }
@@ -111,6 +146,20 @@ table.index tbody th, table.index td { vertical-align: middle; padding: 0 .75rem
 table.index tbody th { font-size: 16px; font-weight: 600; text-transform: none; letter-spacing: 0;
   color: var(--fg); }
 table.index td.n { font-weight: 600; width: auto; }
+/* Beside each city's crashes, a bar as long as its share of the most in any city. */
+table.index span.bar { display: block; height: 6px; margin: 3px 0 0 auto; border-radius: 3px;
+  background: var(--accent); opacity: .75; }
+table.index span.none { cursor: help; }
+/* On a phone (home.js) each county's cities fold under its name, a button. */
+table.index button.fold { display: flex; width: 100%; align-items: baseline; gap: .6rem;
+  padding: .4rem 0; min-height: 44px; font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; cursor: pointer; }
+table.index button.fold::before { content: "\25B8"; color: var(--accent); }
+table.index button.fold[aria-expanded="true"]::before { content: "\25BE"; }
+table.index button.fold span.sub { font-size: 14px; }
+@media screen and (max-width: 640px) {
+  table.index tbody.shut tr:not(.county) { display: none; }
+}
 table.index td .sub, table.index td.sub { font-size: 14px; }
 table.index tr.county th { height: auto; padding: 1.4rem .75rem .5rem;
   border-bottom: 1px solid var(--line); }
@@ -243,6 +292,7 @@ a.badge:hover { background: var(--accent); color: #fff; }
   .wide { overflow: visible; }
   table.index { min-width: 0; }
   table.index td.sub, table.index td.n { white-space: normal; }
+  div.bay-map, p.dotnote, form.pick { display: none; }
 }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
@@ -266,8 +316,10 @@ a.badge:hover svg.ic { color: #fff; }
 /* The home page's search (search.js): the field, then its matches as a short list of links. */
 form.find { margin: 1rem 0 1.4rem; max-width: 36rem; }
 form.find label { display: block; font-weight: 600; margin-bottom: .3rem; }
-form.find input { width: 100%; box-sizing: border-box; font: inherit; padding: .45rem .6rem;
-  border: 1px solid var(--line); border-radius: 4px; }
+form.find input { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px;
+  padding: .7rem .9rem .7rem 2.6rem; border: 2px solid var(--accent); border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(23, 100, 58, .12); }
+form.find input::placeholder { color: var(--muted); }
 form.find input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #findsay { margin: .3rem 0; min-height: 1.2em; }
 #found { list-style: none; margin: 0; padding: 0; }
@@ -378,6 +430,10 @@ p.to-sections { display: none; }
   table.index a { padding: .35rem 0; }
   table.index tr.county, table.index tr.county th { display: block; }
   .wide:has(> table.index) { overflow: visible; }
+  /* With no headings over the columns, a missing map is said in words, not a dash. */
+  table.index span.none > [aria-hidden] { display: none; }
+  table.index span.none .vh { position: static; width: auto; height: auto; overflow: visible;
+    clip-path: none; white-space: normal; }
 
   /* City page: the counts as one bordered list; the page's sections as chips that
      scroll sideways; each corner a short stack; buttons the width of the column. */

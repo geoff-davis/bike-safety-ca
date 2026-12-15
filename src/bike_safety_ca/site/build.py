@@ -28,6 +28,7 @@ import math
 import posixpath
 import re
 import shutil
+import statistics
 import subprocess
 import tempfile
 from collections.abc import Collection, Mapping, Sequence
@@ -2102,9 +2103,11 @@ def _figure(number: str, label: str) -> str:
     return f'<div class="figure"><b>{number}</b><span>{label}</span></div>'
 
 
-def _city_row(city: City) -> str:
-    """A city's row in the home page's index: its name, its recorded bike crashes and
-    their years, then a link to each of its maps, or why there is none."""
+def _city_row(city: City, most: int = 0) -> str:
+    """A city's row in the home page's index: its name, its recorded bike crashes (with
+    a bar beside them, its length the count's share of ``most``, the most of any city)
+    and their years, then a link to each of its maps, or a dash where there is none,
+    which says why on hover and to a screen reader."""
     look = glance(city)
     years = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     ranked = (city.folder / "ranking" / "intersection_ranking.csv").exists()
@@ -2113,11 +2116,20 @@ def _city_row(city: City) -> str:
         return f'<a href="{_door(city, section)}" title="{_hint(section, city)}">{label}</a>'
 
     def none(words: str) -> str:
-        return f'<span class="sub">{words}</span>'
+        return (
+            f'<span class="sub none" title="{words}"><span aria-hidden="true">–</span>'
+            f'<span class="vh">{words}</span></span>'
+        )
 
+    bar = (
+        f'<span class="bar" style="width:{max(BAR_EM * look.cyclist / most, 0.15):.2f}em"'
+        ' aria-hidden="true"></span>'
+        if most and look.years
+        else ""
+    )
     cells = [
         f'<th scope="row"><a href="{city.id}/index.html">{e(city.name)}</a></th>',
-        f'<td class="n">{look.cyclist:,}</td>' if look.years else '<td class="n"></td>',
+        f'<td class="n">{look.cyclist:,}{bar}</td>' if look.years else '<td class="n"></td>',
         f'<td class="sub">{years}</td>',
         f"<td>{door('Map', 'crashes')}</td>",
         f"<td>{door('Intersections', 'model') if ranked else none('Intersections not yet ranked')}</td>",
@@ -2166,22 +2178,51 @@ HOME_TASKS = (
 )
 
 
+# Each task's picture on the home page (24 by 24, drawn in lines): a road, a crossing, a
+# route between two places, and a first-aid cross.
+TASK_ICONS = {
+    "check-a-street-or-intersection": '<path d="M9 3 5 21M15 3l4 18M12 5v2M12 11v2M12 17v2"/>',
+    "find-intersections-to-investigate": '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="4"/>',
+    "look-at-routes-to-a-school": '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/>'
+    '<path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+    "find-bicycle-injury-figures": '<rect x="4" y="4" width="16" height="16" rx="3"/>'
+    '<path d="M12 8v8M8 12h8"/>',
+}
+
+
+def _pick(items: Sequence[tuple[str, str]], choose: str) -> str:
+    """A task's menu of places and its Go button (home.js opens the place chosen). With
+    no script the button leads to the table of cities, which links them all."""
+    options = "".join(f'<option value="{href}">{e(label)}</option>' for label, href in items)
+    return (
+        f'<form class="pick" action="#cities"><select aria-label="{choose}">'
+        f'<option value="">{choose}</option>{options}</select>'
+        '<button type="submit">Go</button></form>'
+    )
+
+
 def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
-    """The home page's four common tasks, each with links straight to where it starts,
-    so a visitor need not scan the table of cities (#306)."""
-
-    def links(items: Sequence[tuple[str, str]]) -> str:
-        return "".join(f'<li><a href="{href}">{e(label)}</a></li>' for label, href in items)
-
+    """The home page's four common tasks, each with its picture and a menu of the places
+    where it starts, so a visitor need not scan the table of cities (#306)."""
     routed = [c for c in shown if c.routes]
+    ranked = [c for c in shown if (c.folder / "ranking" / "intersection_ranking.csv").exists()]
     hospital = [k for k in counties if k.hospital]
+
+    def by_name(cities: Sequence[City]) -> list[City]:
+        return sorted(cities, key=lambda c: c.name)
+
     starts: dict[str, list[tuple[str, str]]] = {
-        HOME_TASKS[0][0]: [("Pick a city's crash map", "#cities")],
-        HOME_TASKS[1][0]: ([(REGION_TITLE, "region/index.html")] if len(shown) > 1 else [])
-        + [("Pick a city's risky intersections", "#cities")],
-        HOME_TASKS[2][0]: [(c.name, f"{c.id}/index.html#routes") for c in routed],
+        HOME_TASKS[0][0]: [(c.name, _door(c, "crashes")) for c in by_name(shown)],
+        HOME_TASKS[1][0]: [(c.name, _door(c, "model")) for c in by_name(ranked)],
+        HOME_TASKS[2][0]: [(c.name, _door(c, "routes")) for c in by_name(routed)],
         HOME_TASKS[3][0]: [("California", "state/index.html")]
         + [(k.name, f"county/{k.id}/index.html") for k in hospital],
+    }
+    also = {
+        HOME_TASKS[1][0]: '<p class="also">Or compare <a href="region/index.html">cities side'
+        " by side</a></p>"
+        if len(shown) > 1
+        else ""
     }
     cards = []
     for section, title, what in HOME_TASKS:
@@ -2193,9 +2234,15 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
             if _in_guide(site, section)
             else ""
         )
+        choose = "Choose a county" if section == HOME_TASKS[3][0] else "Choose a city"
+        picture = (
+            '<div class="task-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"'
+            ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+            f' stroke-linejoin="round" aria-hidden="true">{TASK_ICONS[section]}</svg></div>'
+        )
         cards.append(
-            f'<section class="task"><h3>{e(title)}</h3><p>{e(what)}</p>'
-            f'<ul class="starts">{links(items)}</ul>{how}</section>'
+            f'<section class="task">{picture}<h3>{e(title)}</h3><p>{e(what)}</p>'
+            f"{_pick(items, choose)}{also.get(section, '')}{how}</section>"
         )
     return (
         f'<h2 id="tasks">Start with a task</h2><div class="tasks">{"".join(cards)}</div>'
@@ -2204,12 +2251,34 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
     )
 
 
+def _ends(shown: Sequence[City]) -> list[int]:
+    """The years the cities' crash records end in, earliest first, each once."""
+    return sorted({span[1] for span in (glance(c).years for c in shown) if span})
+
+
+def _in_brief(shown: Sequence[City]) -> str:
+    """The home page's fine print under its figures, one line: how far the records run,
+    and that hospital figures count residents. The table's note says it in full."""
+    ends = _ends(shown)
+    if not ends:
+        return ""
+    if len(ends) == 1:
+        run = f"Records run to {ends[0]}"
+    elif len(ends) == 2:
+        run = f"Records run to {ends[0]} or {ends[1]} by city"
+    else:
+        run = f"Records run to between {ends[0]} and {ends[-1]} by city"
+    return (
+        f'<p class="sub coverage">{run}; hospital figures count each county\'s residents.'
+        ' <a href="#cities">More</a></p>'
+    )
+
+
 def _coverage(shown: Sequence[City]) -> str:
     """What the home page's headline total covers (#306): police records of crashes in
     the cities listed, whose latest year differs from city to city; hospital figures
-    count a county's residents instead."""
-    spans = [glance(c).years for c in shown]
-    ends = sorted({span[1] for span in spans if span})
+    count a county's residents instead. Said in full above the table of cities."""
+    ends = _ends(shown)
     if not ends:
         return ""
     last = (
@@ -2219,10 +2288,93 @@ def _coverage(shown: Sequence[City]) -> str:
         " the table gives each city's years."
     )
     return (
-        '<p class="sub coverage">The crash total counts bike injury crashes police recorded'
+        " The crash total counts bike injury crashes police recorded"
         f" at places in the cities listed.{last} Hospital figures count each county's"
-        " residents, wherever they were hurt.</p>"
+        " residents, wherever they were hurt."
     )
+
+
+# The longest bar beside a city's crashes in the home page's table, in em: the city with
+# the most crashes.
+BAR_EM = 5.0
+# The home page's map and the rest of its script, and the map library the site copies
+# beside it (from report/vendor, the crash map's own copy).
+HOME_SCRIPT = "home.js"
+LEAFLET = ("leaflet.js", "leaflet.css", "LEAFLET_LICENSE")
+SEARCH_ICON = (
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    ' stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5"'
+    ' r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'
+)
+
+
+def city_point(city: City) -> tuple[float, float] | None:
+    """Where the city's dot goes on the home page's map: the middle (median latitude
+    and longitude) of the crashes its crash map marks as in the city. None when the map
+    holds no crash it can place."""
+    page = found(city, "crash-map.html")
+    rows = _map_rows(page.read_text()) if page else None
+    placed = [
+        (float(row["lat"]), float(row["lon"]))
+        for row in rows or []
+        if row.get("la") and on_earth(row.get("lat")) and on_earth(row.get("lon"))
+    ]
+    if not placed:
+        return None
+    return (
+        round(statistics.median(p[0] for p in placed), 4),
+        round(statistics.median(p[1] for p in placed), 4),
+    )
+
+
+def _bay_map(shown: Sequence[City]) -> str:
+    """The home page's map: a dot for each city with crash records, sized by its crashes,
+    that opens the city's page (home.js draws it). "" when no city can be placed."""
+    dots = []
+    for city in shown:
+        look, point = glance(city), city_point(city)
+        if point and look.years:
+            dots.append(
+                {"name": city.name, "n": look.cyclist, "ll": point, "href": f"{city.id}/index.html"}
+            )
+    if not dots:
+        return ""
+    data = json.dumps(dots).replace("</", "<\\/")
+    return (
+        '<link rel="stylesheet" href="leaflet/leaflet.css">'
+        '<div id="bay" class="bay-map" role="region" aria-label="Map of the cities"></div>'
+        f'<script type="application/json" id="bay-dots">{data}</script>'
+        '<script src="leaflet/leaflet.js" defer></script>'
+    )
+
+
+# The kinds of street a search example leaves off a name: "Shattuck and Ashby" finds the
+# corner of Shattuck Avenue and Ashby Avenue.
+STREET_KINDS = frozenset(
+    "street avenue boulevard road way drive lane place court parkway expressway".split()
+)
+
+
+def _example(shown: Sequence[City]) -> str:
+    """What the search box suggests: the city with the most crashes, and a ranked corner
+    where just two streets meet, as a person would type it: the shortest such of the
+    first city, most crashes first, that has one, so that it fits the box."""
+    if not shown:
+        return ""
+    cities = sorted(shown, key=lambda c: -glance(c).cyclist)
+    for city in cities:
+        pairs = []
+        for corner in corners(city):
+            streets = str(corner["n"]).split(" / ")
+            if len(streets) == 2:
+                short = [
+                    " ".join(w for w in s.split() if w.casefold() not in STREET_KINDS) or s
+                    for s in streets
+                ]
+                pairs.append(f"{short[0]} and {short[1]}")
+        if pairs:
+            return f"Try {cities[0].name}, or {min(pairs, key=len)}"
+    return f"Try {cities[0].name}"
 
 
 def home_page(site: Site) -> str:
@@ -2240,27 +2392,40 @@ def home_page(site: Site) -> str:
             " which goes through what each page shows and how to get from a school or a"
             " street you care about to the places worth a closer look.</p>"
         )
+    example = _example(shown)
     hero.append(
         '<form class="find" role="search" action="#">'
         '<label for="find">Find a city, county, school, street or intersection</label>'
+        f'<div class="box">{SEARCH_ICON}'
         '<input id="find" type="search" autocomplete="off" spellcheck="false"'
-        ' aria-controls="found" aria-describedby="findsay">'
+        + (f' placeholder="{e(example)}"' if example else "")
+        + ' aria-controls="found" aria-describedby="findsay"></div>'
         '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
         f'<script src="{SEARCH_SCRIPT}" defer></script>'
     )
-    # What the site is and its search on the left; at a desktop width the figures sit
-    # beside them rather than under them, where the page would leave a wide gap (#315).
+    # What the site is and its search on the left; at a desktop width the map of the
+    # cities and the figures sit beside them rather than under them (#315).
+    bay = _bay_map(shown)
     hero = [
         '<div class="opening"><div class="intro">' + "".join(hero) + "</div>"
-        '<div class="at-a-glance"><div class="figures">'
+        '<div class="at-a-glance">'
+        + bay
+        + '<div class="figures">'
         + _figure(f"{len(shown):,}", "cities" if len(shown) != 1 else "city")
         + _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
         + _figure(f"{total:,}", f"bike crashes recorded{f' since {first}' if first else ''}")
         + "</div>"
-        + _coverage(shown)
+        + (
+            '<p class="sub dotnote">Each dot is a city, sized by its bike crashes. Pick one'
+            " to open it.</p>"
+            if bay
+            else ""
+        )
+        + _in_brief(shown)
         + "</div></div>"
     ]
     hero.append(_home_tasks(site, shown, counties))
+    most = max((glance(c).cyclist for c in shown), default=0)
     groups = [
         _county_group(
             county.name,
@@ -2268,7 +2433,7 @@ def home_page(site: Site) -> str:
             f" {e(county.name)}</a>"
             if county.hospital
             else "",
-            [_city_row(c) for c in shown if c.county == county.id],
+            [_city_row(c, most) for c in shown if c.county == county.id],
         )
         for county in counties
     ]
@@ -2283,7 +2448,7 @@ def home_page(site: Site) -> str:
     index = (
         '<h2 id="cities">Cities and counties</h2>'
         '<p class="sub">Police-recorded bike injury crashes by city. Hospitals report by where'
-        " patients live, so hospital figures are by county and statewide.</p>"
+        f" patients live, so hospital figures are by county and statewide.{_coverage(shown)}</p>"
         '<div class="wide"><table class="index"><thead><tr><th scope="col">City</th>'
         '<th scope="col" class="n">Bike crashes</th><th scope="col">Years</th>'
         '<th scope="col">Crash map</th><th scope="col">Risky intersections</th>'
@@ -2307,7 +2472,10 @@ def home_page(site: Site) -> str:
         ' <a href="methods/index.html">How it is all made</a>.'
         ' <a href="credits/index.html">Credits</a>.</p>'
     )
-    body = f'<section class="hero">{"".join(hero)}</section>{index}{about}'
+    body = (
+        f'<section class="hero">{"".join(hero)}</section>{index}{about}'
+        f'<script src="{HOME_SCRIPT}" defer></script>'
+    )
     return shell(site, site.title, body, depth=0, home=True)
 
 
@@ -4252,8 +4420,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         target.write_text(text)
         written.append(target)
 
-    for name in ("style.css", SEARCH_SCRIPT, *ICONS, *FONTS):
+    for name in ("style.css", SEARCH_SCRIPT, HOME_SCRIPT, *ICONS, *FONTS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
+    vendor = resources.files("bike_safety_ca.report").joinpath("vendor")
+    for name in LEAFLET:
+        _copy(Path(str(vendor.joinpath(name))), out / "leaflet" / name)
     for address, source in _site_pictures(site).items():
         _copy(source, out / address)
     for city in site.cities:
