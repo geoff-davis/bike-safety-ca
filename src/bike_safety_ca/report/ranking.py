@@ -40,8 +40,8 @@ FLOOR = 0.5
 
 # How the model's order was tested, said wherever its estimates are explained.
 TESTED = (
-    "Tested on later years, the corners at the top of this order went on to have more of "
-    "the bike crashes than the corners with the most crashes in the past."
+    "Tested on later years, the intersections at the top of this order went on to have "
+    "more of the bike crashes than the intersections with the most crashes in the past."
 )
 
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
@@ -59,9 +59,9 @@ RISKY_DEF = (
 # In place of ``RISKY_DEF`` for a city whose model could not be fitted, whose list is the
 # hand-built blend's order (``estimates`` with ``estimated`` false).
 RISKY_BLEND_DEF = (
-    "Risky intersections: here the crash model could not be fitted, so the corners are put"
-    " in order by a hand-built blend of their crash records. An order for comparing corners,"
-    " not an estimate, a per-trip risk or a forecast."
+    "Risky intersections: here the crash model could not be fitted, so the intersections"
+    " are put in order by a hand-built blend of their crash records. An order for comparing"
+    " intersections, not an estimate, a per-trip risk or a forecast."
 )
 STANDOUT_DEF = (
     "Stand-out corners: more bike crashes on record than is typical for similar corners, so"
@@ -83,16 +83,17 @@ def bases(years: tuple[int, int] | None) -> str:
     )
 
 
-UNUSUAL = "More crashes than similar corners"
+UNUSUAL = "More crashes than similar intersections"
 UNUSUAL_SHORT = "Stand-out corners"
 UNUSUAL_HINT = (
-    "Corners with more bike crashes on record than is typical for a corner like them, "
-    "judged from their car crashes and from the bike crashes along their streets."
+    "Intersections with more bike crashes on record than a similar intersection would "
+    "usually have, judged from their car crashes and from the bike crashes along their "
+    "streets."
 )
 UNUSUAL_TESTED = (
     "In a final test on later years in 37 cities held back while the model was built, "
-    "corners picked this way went on to record 3.1 times the bike crashes the model judged "
-    "typical for them (between 2.5 and 3.8 times, allowing for chance)."
+    "intersections picked this way went on to record 3.1 times the bike crashes the model "
+    "judged usual for them (between 2.5 and 3.8 times, allowing for chance)."
 )
 
 CREDIT = (
@@ -277,16 +278,16 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
     if not estimated:
         return (
             "The crash model could not be fitted here (too few bike crashes, or the fit "
-            "failed), so corners are put in order by a hand-built blend of the same inputs: "
+            "failed), so intersections are put in order by a hand-built blend of the same inputs: "
             "their car crashes, the bike "
             f"crashes along their streets and their own bike crashes{over}. The blend gives an "
             "order, not an expected count."
         )
     return (
-        f"The crash model gives each corner the bike crashes expected {unit(years)} at a "
-        "corner like it, from its car crashes, the bike crashes along its streets and its own "
-        f"bike crashes{over}. It is a rate for comparing corners, not a forecast of how many "
-        "crashes will happen."
+        f"The crash model gives each intersection the bike crashes expected {unit(years)} at "
+        "an intersection like it, from its car crashes, the bike crashes along its streets and "
+        f"its own bike crashes{over}. It is a rate for comparing intersections, not a forecast "
+        "of how many crashes will happen."
     )
 
 
@@ -453,8 +454,8 @@ ROAD_WORDS = {
 # from OpenStreetMap's road types (``network.junctions.HIGHWAY_RANK``).
 ROADS_GLOSS = (
     "Road types are from OpenStreetMap. A major road is one of the city's biggest through "
-    "routes; a main road carries traffic between parts of the city; a connecting street "
-    "links neighborhoods to the main roads; a local street serves the homes and shops "
+    "routes. A main road carries traffic between parts of the city. A connecting street "
+    "links neighborhoods to the main roads. A local street serves the homes and shops "
     "along it."
 )
 
@@ -537,13 +538,20 @@ def _across(row: pd.Series) -> dict[str, list[str]]:
     return {"l": [name for name in shared.split("; ") if name] if isinstance(shared, str) else []}
 
 
+def boundary_words(named: list[str]) -> str:
+    """A place on the city boundary, as a short tag in the city reports' words: "On the
+    boundary with Westfield and Eastfield", or "On the city boundary" where no neighbour
+    is named. The names are used as given, so a page escapes them first."""
+    return f"On the boundary with {' and '.join(named)}" if named else "On the city boundary"
+
+
 def line_tag(row: pd.Series) -> str:
-    """After a corner on the city line, the short tag the city pages and the crash map
-    give it: "City line · Westfield"; nothing for a corner inside the city."""
+    """After a corner on the city line, the short tag the city pages give it: "On the
+    boundary with Westfield"; nothing for a corner inside the city."""
     across = _across(row)
     if not across:
         return ""
-    text = html.escape(" · ".join(["City line", *across["l"]]))
+    text = html.escape(boundary_words(across["l"]))
     return f' <span class="tag">{text}</span>'
 
 
@@ -602,9 +610,8 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
         f"The {len(table)} intersections in {city} that the crash model ranks highest, from "
         f"police-recorded injury crashes in {_period(years)}. "
         f"{estimates(years, has_estimates(table))} {TESTED} "
-        "A rank "
-        "is a place worth a closer look, not a finding: deciding what is wrong at a corner, "
-        "and what to change, is for an engineer who has looked at it.",
+        "A rank marks a place worth a closer look, not a finding. Deciding what is wrong at "
+        "an intersection, and what to change, is for an engineer who has looked at it.",
         "",
     ]
     # Ranks are the city's own, 1 to n; the area's rank is shown too when it differs.
@@ -628,12 +635,12 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     lines += [
         "",
         f"{note}A small crash count can reflect chance as well as the road. The model "
-        "weighs each corner's bike crashes against "
-        "its car crashes and the roads that meet, so a corner with few bike crashes can "
-        "rank high when its streets are busy. Its estimate is a number of recorded crashes "
-        f"at the corner, not one cyclist's risk on a trip through it.* {CREDIT}",
+        "weighs each intersection's bike crashes against its car crashes and the roads "
+        "that meet, so an intersection with few bike crashes can rank high when its streets "
+        "are busy. Its estimate is a number of recorded crashes at the intersection, not one "
+        f"cyclist's risk on a trip through it.* {CREDIT}",
         "",
-        "*How the model works, and how well it ranked corners in 28 California cities: "
+        "*How the model works, and how well it ranked intersections in 28 California cities: "
         f"[{links.MODEL_DOC.removeprefix('https://')}]({links.MODEL_DOC}).*",
         "",
         links.MADE_WITH,
@@ -715,11 +722,11 @@ def unusual_markdown(
         f"# {UNUSUAL_SHORT}: {city}",
         "",
         f"{UNUSUAL_HINT} The {len(table)} with the most extra bike crashes in {city}, from "
-        f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} A corner here is a place "
-        "worth a closer look, not a finding: deciding what is wrong at a corner, and what to "
-        "change, is for an engineer who has looked at it.",
+        f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} An intersection here is "
+        "a place worth a closer look, not a finding. Deciding what is wrong there, and what "
+        "to change, is for an engineer who has looked at it.",
         "",
-        "| # | Intersection | Recorded | Typical | Chance alone? |"
+        "| # | Intersection | Recorded | Similar intersection | Chance alone |"
         + (" Pattern on the crash map |" if patterns else ""),
         "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
     ]
@@ -740,11 +747,12 @@ def unusual_markdown(
         lines.append(line)
     lines += [
         "",
-        f"*Recorded and typical are both bike crashes in {over}. Chance alone: whether so "
-        "many crashes would be unlikely or very unlikely at a corner like it by chance alone. "
+        f"*Recorded, and the figure for a similar intersection, are both bike crashes in {over}."
+        " Chance alone says whether so many crashes would be unlikely or very unlikely at a"
+        " similar intersection by chance alone. "
         f"A small crash count can reflect chance as well as the road.* {CREDIT}",
         "",
-        "*How the model works, and how well it ranked corners in 28 California cities: "
+        "*How the model works, and how well it ranked intersections in 28 California cities: "
         f"[{links.MODEL_DOC.removeprefix('https://')}]({links.MODEL_DOC}).*",
         "",
         links.MADE_WITH,

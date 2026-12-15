@@ -478,13 +478,13 @@ def test_one_clear_end_is_named_when_the_other_is_not(flip):
     if flip:
         assert admitted.startswith("- **The share admitted was highest at ages e:** about 98%")
         assert admitted.endswith("no age group clearly had the lowest.")
-        assert vehicle.startswith("- **A motor vehicle was involved most often at ages e**")
-        assert vehicle.endswith("no age group clearly had one involved least often.")
+        assert vehicle.startswith("- **A motor vehicle was involved most often at ages e:**")
+        assert vehicle.endswith("No age group clearly had one involved least often.")
     else:
         assert admitted.startswith("- **The share admitted was lowest at ages e:** about 2%")
         assert admitted.endswith("no age group clearly had the highest.")
-        assert vehicle.startswith("- **A motor vehicle was involved least often at ages e**")
-        assert vehicle.endswith("no age group clearly had one involved most often.")
+        assert vehicle.startswith("- **A motor vehicle was involved least often at ages e:**")
+        assert vehicle.endswith("No age group clearly had one involved most often.")
     # Both ends clear, and neither.
     clear = pd.DataFrame({"x": (0.1, 0.2), "y": (0.5, 0.6)}, index=["low", "high"]).T
     assert "lowest at ages x and highest at y" in profile._admitted_line(clear, "ALL")

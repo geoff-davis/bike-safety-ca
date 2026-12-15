@@ -60,13 +60,14 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     tags = [ranking.line_tag(row) for _, row in top.iterrows()]
     assert tags == [
         "",
-        ' <span class="tag">City line · Westfield</span>',
-        ' <span class="tag">City line</span>',
+        ' <span class="tag">On the boundary with Westfield</span>',
+        ' <span class="tag">On the city boundary</span>',
     ]
     assert all("city line" not in ranking.why(row).lower() for _, row in top.iterrows())
     listed = ranking.markdown(top, "Alder", None)
     assert (
-        f'{ranking.label(top.iloc[1])} <span class="tag">City line · Westfield</span> |' in listed
+        f'{ranking.label(top.iloc[1])} <span class="tag">On the boundary with Westfield</span> |'
+        in listed
     )
     # The crash map tags the corner instead of saying so (``l``: the cities across).
     marks = ranking.markers(top)
@@ -152,7 +153,7 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
     # The estimate's period and meaning, and how the order was tested, are stated.
-    assert "expected per 10 years at a corner like it, from its car crashes" in text
+    assert "expected per 10 years at an intersection like it, from its car crashes" in text
     assert (
         "own bike crashes, all recorded in 2015–2024." in text and "street-length model" not in text
     )
