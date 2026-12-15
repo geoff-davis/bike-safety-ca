@@ -23,6 +23,7 @@ from bike_safety_ca.report import movement, ranking
 TOP = 5  # the streets a report lists and its map draws
 TABLE = Path("corridors") / "corridor_forecast_cyclists_city.csv"
 SIMPLIFY_M = 5.0  # drawn lines are simplified to within this of the street
+KM_PER_MILE = 1.609344
 
 
 def table(folder: Path, n: int = TOP) -> pd.DataFrame:
@@ -113,6 +114,9 @@ def lines(
                 "n": place,
                 "name": full_name(short, full),
                 "km": round(float(row["km"]), 1),
+                # Miles from the length itself, as the city's report gives them, not from
+                # the rounded km: 1.36 km is 0.8 miles, and the 1.4 km shown would be 0.9.
+                "mi": round(float(row["km"]) / KM_PER_MILE, 1),
                 "past": int(row["past crashes"]),
                 "exp": round(float(row["expected"]), 1),
                 "btw": round(float(row["between corners"]), 1),

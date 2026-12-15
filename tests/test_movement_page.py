@@ -133,7 +133,7 @@ T_.crashes=()=>T_.groups.flatMap(g=>g._items).filter(x=>x.popup&&x.o.radius!==un
 T_.key=()=>T_.text(lg.getContainer().querySelector(".kb").innerHTML);
 T_.line=()=>T_.text(lg.getContainer().querySelector(".k1").innerHTML);
 T_.pick=k=>T_.ids.panel.querySelectorAll(".pat").find(e=>e.dataset.k===k).fire("click");
-// A click on the "See this corner's crashes" of a pop-up for the corner at (la, lo).
+// A click on the "See this intersection's crashes" of a pop-up for the corner at (la, lo).
 T_.see=(la,lo)=>T_.doc.click.forEach(f=>f({preventDefault(){},target:{closest:q=>q==="a[data-see]"?{dataset:{see:la+","+lo}}:null}}));
 """
 # Each menu of the page offers the choices that the template gives it.
@@ -653,13 +653,13 @@ def _unusual_page(asked: str = "") -> Any:
             | {
                 "o": 3,
                 "t": 0.4,
-                "w": "3 bike crashes recorded, where a corner like it would usually have about 0.4.",
+                "w": "3 bike crashes recorded, where a similar intersection would usually have about 0.4.",
             },
             {"c": 2, "si": 8, "n": "C / D", "lat": 34.06, "lon": -118.04, "x": 0.3, "v": False}
             | {
                 "o": 2,
                 "t": 0.03,
-                "w": "2 bike crashes recorded, where a corner like it would usually have about 0.3.",
+                "w": "2 bike crashes recorded, where a similar intersection would usually have about 0.3.",
             },
         ],
     }
@@ -735,7 +735,9 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # framed on the city's own crashes now, no closer than the city view (zoom 14): it is
     # the one framing made, where a framing on these corners would stop at 16 (see below).
     assert seen["opened"]["view"] == "" and seen["opened"]["fits"] == [14]
-    assert seen["opened"]["menu"] == ('<option value="unusual">stand-out corners</option>')
+    assert seen["opened"]["menu"] == (
+        '<option value="unusual">more crashes than similar intersections</option>'
+    )
     assert seen["opened"]["shown"]
     # Chosen, it is the one layer on the map, with a circle for each corner: the bigger
     # for the more extra crashes, the darker for the surer.
@@ -749,19 +751,19 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # share if two or more share a pattern with another party, and its place among the
     # risky intersections if it has one; and it leads to the crashes themselves.
     assert popup == (
-        "Stand-out corner 1 of 2 A / B 3 bike crashes recorded, where a corner like it would usually"
-        " have about 0.4."
-        f" 3 of its 3 bike crashes on this map: {RIGHT_TURN}. See this corner's crashes"
+        "More crashes than similar intersections, 1 of 2 A / B 3 bike crashes recorded, where a similar"
+        " intersection would usually have about 0.4."
+        f" 3 of its 3 bike crashes on this map: {RIGHT_TURN}. See this intersection's crashes"
     )
     assert other == (
-        "Stand-out corner 2 of 2 C / D 2 bike crashes recorded, where a corner like it would usually"
-        " have about 0.3."
-        " Also rank 1 among the risky intersections. See this corner's crashes"
+        "More crashes than similar intersections, 2 of 2 C / D 2 bike crashes recorded, where a similar"
+        " intersection would usually have about 0.3."
+        " Also rank 1 among the risky intersections. See this intersection's crashes"
     )
     # The panel lists them in the list's order, and the key says what the circles mean.
-    assert "More crashes than similar corners: 2" in seen["panel"]
+    assert "More crashes than similar intersections: 2" in seen["panel"]
     assert (
-        "more bike crashes on record in 2019–2024 than is typical for a corner like it"
+        "more bike crashes on record in 2019–2024 than a similar intersection would usually have"
         in seen["panel"]
     )
     # Redesign: No. · Corner · Recorded · Typical; what the crashes share is in the pop-up.
@@ -804,8 +806,8 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     note = ""
     assert TEMPLATE.count("filters do not apply to this view") == 1
     for view, line in (
-        ("risk", "the model's top 1 corner listed"),
-        ("unusual", "2 stand-out corners"),
+        ("risk", "the model's top 1 intersection listed"),
+        ("unusual", "2 intersections with more crashes than similar ones"),
     ):
         [(shown, count, printed, sized)] = bar[view]
         assert not shown and count == line + note and sized == [shown, count]
@@ -1746,15 +1748,18 @@ def test_the_view_buttons_say_what_each_view_shows_and_that_the_filters_are_for_
     say = "console.log(JSON.stringify(TIPS.views));"
     both = _node(_page_script([AWAY], ranked=RANKED, unusual=UNUSUAL), say)
     assert both.startswith("Recorded crashes: each bike crash police reported, narrowed by")
-    assert "Risky intersections: the corners where the crash model estimates the most" in both
-    assert "Stand-out corners: more bike crashes on record than is typical" in both
+    assert "Risky intersections: where the crash model estimates the most bike crashes" in both
+    assert (
+        "More crashes than similar intersections: more bike crashes on record than a similar"
+        in both
+    )
     assert both.endswith("The filters apply to recorded crashes only.")
     # A view the city does not have is not described. The Risky button is always in the
     # switch, even with stand-out corners and no top list (--top 0), so it is described too.
     ranked = _node(_page_script([AWAY], ranked=RANKED), say)
-    assert "Risky intersections" in ranked and "Stand-out" not in ranked
+    assert "Risky intersections" in ranked and "More crashes than similar" not in ranked
     odd = _node(_page_script([AWAY], unusual=UNUSUAL), say)
-    assert "Stand-out corners" in odd and "Risky intersections" in odd
+    assert "More crashes than similar intersections" in odd and "Risky intersections" in odd
     assert 'id="v-risk" data-v="risk"' in TEMPLATE  # the button that is not optional
     # The button is inside the view switch, so it is hidden with it where there is none.
     rkw = TEMPLATE[TEMPLATE.index('<span id="rkw"') : TEMPLATE.index('<span id="nofilt"')]
@@ -1901,8 +1906,8 @@ def test_the_title_and_the_heading_name_the_city_and_what_is_shown() -> None:
     )
     titles = [
         "Bike crashes, Los Altos",
-        "Risky intersections: the model's top corners, Los Altos",
-        "More crashes than similar corners, Los Altos",
+        "Risky intersections from the crash model, Los Altos",
+        "More crashes than similar intersections, Los Altos",
     ]
     assert found[:4] == [[title, title] for title in [*titles, titles[0]]]
     assert found[4] == titles[1]  # the printed heading says the same
@@ -1928,8 +1933,8 @@ def test_a_map_published_on_the_site_keeps_the_site_s_name_in_its_tab() -> None:
     assert found == [
         ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
         [
-            "Risky intersections: the model's top corners, Los Altos | Example site",
-            "Risky intersections: the model's top corners, Los Altos",
+            "Risky intersections from the crash model, Los Altos | Example site",
+            "Risky intersections from the crash model, Los Altos",
         ],
         ["Bike crashes, Los Altos | Example site", "Bike crashes, Los Altos"],
     ]
@@ -1962,8 +1967,8 @@ def test_the_risk_view_says_what_its_circles_are_once() -> None:
     )
     key, panel = found
     assert "Expected bike crashes per 10 years" in key and "Outlined and numbered: the top" in key
-    assert "comparing corners" not in key and "Each circle" not in key
-    assert panel.count("A rate for comparing corners, not a forecast.") == 1
+    assert "comparing intersections" not in key and "Each circle" not in key
+    assert panel.count("A rate for comparing intersections, not a forecast.") == 1
     assert panel.count("Tested on later years, the model's order picked out") == 1
 
 
@@ -2223,7 +2228,7 @@ HERE = "corner=34.05000,-118.05000"
             "?view=unusual&corner=34.05,-118.05",
             "",
             [34.05, -118.05, 16],
-            "Stand-out corner 1 of 1 A / B 3 bike",
+            "More crashes than similar intersections, 1 of 1 A / B 3 bike",
             f"?view=unusual&{HERE}",
         ),
         # A ranked corner with no estimate and no crash; and one a few feet from another.
@@ -2429,7 +2434,7 @@ PRINTED = {
         "",
         "row('un',1,1);",
         (34.05, -118.05),
-        "Stand-out corner 1 of 1 A",
+        "More crashes than similar intersections, 1 of 1 A",
         HERE,
     ),
     "a risky corner's row, at a place": (
@@ -2445,7 +2450,7 @@ PRINTED = {
         "#34.05,-118.05,15",
         "row('un',1,1);",
         (34.05, -118.05),
-        "Stand-out corner 1 of 1 A",
+        "More crashes than similar intersections, 1 of 1 A",
         HERE,
     ),
 }
@@ -2710,7 +2715,7 @@ def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_
     assert found["none"] == [
         True,
         True,
-        "A / B No bike crash here matches the filters. Stand-out corner 1: 3 bike crashes recorded.",
+        "A / B No bike crash here matches the filters. More crashes than similar intersections, number 1: 3 bike crashes recorded.",
     ]
     assert found["back"] == [False, True]
     assert found["crash"] == [True, True, True] and found["gone"] == [False, True, True]
@@ -2804,7 +2809,7 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
         "const n=T_.went.length;T_.ids.allhere.fire('click');out.moved=T_.went.length-n;"
         "out.focus=document.activeElement===T_.ids.map;",
     )
-    assert f'<a href="#" data-see="{corner}">See this corner\'s crashes</a>' in found["pop"]
+    assert f'<a href="#" data-see="{corner}">See this intersection\'s crashes</a>' in found["pop"]
     # The panel is headed by the corner's name and its crashes (site review 3, M2): the
     # view around it lists other corners' crashes too. The child filter hides some here.
     hidden, said = found["here"]
@@ -2851,7 +2856,7 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
     assert found["none"] == (
-        "Rank 2 of the model's top 3 E / F why not No bike crash at this corner is on this map."
+        "Rank 2 of the model's top 3 E / F why not No bike crash at this intersection is on this map."
     )
 
 
@@ -3001,8 +3006,8 @@ def test_a_street_or_an_intersection_is_found_by_its_name() -> None:
     # (The map opens about (34.0433, -118.0567), the middle of the city's crashes: the near
     # street's middle is 0.74 km north and 0.61 km east of that, and the far one's 28 and 22.)
     streets = [
-        "Main Street street, 1.0 km north-east of the map's middle",
-        "Main Street street, 36 km north-west of the map's middle",
+        "Main Street street, 0.6 miles (1.0 km) north-east of the map's middle",
+        "Main Street street, 23 miles (36 km) north-west of the map's middle",
     ]
     assert found["main"] == ["3 found.", [*streets, cross], False, "true", True]
     assert found["MAIN ST."] == found["main"] and found["main and"] == found["main"]
@@ -3044,8 +3049,8 @@ def test_intersections_of_one_name_are_told_apart_by_where_they_are() -> None:
         FOUND + "T_.type('main');console.log(JSON.stringify(T_.hits()));",
     )
     assert found == [
-        "Main Street intersection, 1.4 km north-east of the map's middle",
-        "Main Street intersection, 2.9 km north-east of the map's middle",
+        "Main Street intersection, 0.9 miles (1.4 km) north-east of the map's middle",
+        "Main Street intersection, 1.8 miles (2.9 km) north-east of the map's middle",
     ]
 
 
@@ -3239,25 +3244,25 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "main / oak",
             [34.05, -118.05, 16],
-            "Rank 1 of the model's top 2 Main Street / Oak Road why See this corner's crashes",
+            "Rank 1 of the model's top 2 Main Street / Oak Road why See this intersection's crashes",
         ),
         (
             "risk",
             "oak & pine",
             [34.08, -118.02, 16],
-            "Oak Road / Pine Lane Expected at a corner like this: about 0.4 bike crashes per 10 years. No bike crash at this corner is on this map.",
+            "Oak Road / Pine Lane Expected at an intersection like this: about 0.4 bike crashes per 10 years. No bike crash at this intersection is on this map.",
         ),
         (
             "unusual",
             "main and oak",
             [34.05, -118.05, 16],
-            "Stand-out corner 1 of 1 Main Street / Oak Road 3 bike crashes.",
+            "More crashes than similar intersections, 1 of 1 Main Street / Oak Road 3 bike crashes.",
         ),
         (
             "unusual",
             "elm and pine",
             [34.07, -118.03, 16],
-            "Elm Avenue / Pine Lane Not one of the stand-out corners.",
+            "Elm Avenue / Pine Lane Not among the intersections with more crashes than similar ones.",
         ),
     ],
 )
@@ -3397,9 +3402,9 @@ def test_the_city_line_is_drawn_and_named_in_the_key() -> None:
         "console.log(JSON.stringify({la,all:k(),rings:cityRings.length}));",
     )
     assert found["rings"] == 1
-    # Only "City line": a crash counted for the city may be drawn just beyond it (MR-002).
-    assert "City line" in found["la"] and "inside" not in found["la"]
-    assert "City line" in found["all"]
+    # Only "City boundary": a crash counted for the city may be drawn just beyond it (MR-002).
+    assert "City boundary" in found["la"] and "inside" not in found["la"]
+    assert "City boundary" in found["all"]
     # With no outline there is no line, and the key says nothing of one.
     none = _node(
         _page_script([AWAY]),
@@ -3472,7 +3477,7 @@ def test_an_outline_that_is_not_the_city_limit_is_named_for_what_it_is() -> None
         "legend();console.log(JSON.stringify("
         "lg.getContainer().querySelector('.kb').querySelector('.cityk').innerHTML));",
     )
-    assert "Edge of the area this map covers" in found and "City line" not in found
+    assert "Edge of the area this map covers" in found and "City boundary" not in found
 
 
 def test_the_shortened_names_on_the_map_are_found_by_search() -> None:
@@ -3841,11 +3846,11 @@ def test_the_corner_tables_show_five_rows_then_all_of_them() -> None:
         "inPrint=true;T_.set('view','risk');out.push(T_.panel());console.log(JSON.stringify(out));",
     )
     few, every, opened, again, closed, unusual, markup, unopened, paper = found
-    assert "Rank Corner Recorded Expected" in few
+    assert "Rank Intersection Recorded Expected" in few
     assert "K5 / L 3 1.8" in few and "K6 / L" not in few and "Show all 7" in few
     assert "K7 / L 1 –" in every and "Show the first 5" in every  # no estimate: a dash
     assert opened == "rk:6" and closed == "allrk" and again == few
-    assert "No. Corner Recorded Typical" in unusual and "U6 / V" not in unusual
+    assert "No. Intersection Recorded Similar intersection" in unusual and "U6 / V" not in unusual
     assert "Show all 6" in unusual and unopened == "un:6"
     # The badge is the circle's colour: dark purple with a white number, light with ink.
     assert '<span class="badge" style="background:#54278f;color:#fff">1</span>' in markup
@@ -4091,7 +4096,7 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     for full, short in (
         ("Recorded crashes", "Crashes"),
         ("Risky intersections", "Risky"),
-        ("Stand-out corners", "Stand-out"),
+        ("More than similar", "Unusual"),
     ):
         assert f'<span class="lg">{full}</span><span class="sh">{short}</span></button>' in TEMPLATE
     assert "#seg .sh{display:none}" in TEMPLATE
@@ -4157,7 +4162,7 @@ def test_a_map_with_a_margin_fades_crashes_beyond_the_line() -> None:
     )
     assert found["area"] == "all"
     assert sorted(found["dots"]) == [[34.05, 0.95, None], [34.07, 0.5, "3 2"]]
-    assert "1 beyond the city line, faded" in found["panel"]
+    assert "1 beyond the city boundary, faded" in found["panel"]
 
 
 def test_at_the_city_view_a_crash_at_a_corner_goes_by_its_circle() -> None:
@@ -4170,10 +4175,10 @@ def test_at_the_city_view_a_crash_at_a_corner_goes_by_its_circle() -> None:
         "p:T_.panel()}));"
     )
     inside = _node(_margin_page([_crash(34.07, -118.05, si=7)], sites=[CORNER]), show)
-    assert inside["c"] == [[0.85, None]] and "beyond the city line" not in inside["p"]
+    assert inside["c"] == [[0.85, None]] and "beyond the city boundary" not in inside["p"]
     far = {**CORNER, "lat": 34.07}
     outside = _node(_margin_page([_crash(34.05, -118.05, si=7)], sites=[far]), show)
-    assert outside["c"] == [[0.45, "3 2"]] and "1 beyond the city line, faded" in outside["p"]
+    assert outside["c"] == [[0.45, "3 2"]] and "1 beyond the city boundary, faded" in outside["p"]
 
 
 def test_a_diagram_is_faded_by_where_it_is_drawn() -> None:
@@ -4229,7 +4234,7 @@ def test_a_circle_and_the_panel_agree_on_a_corner_just_beyond_the_line() -> None
         "p:T_.panel()}));",
     )
     assert found["c"] == [[0.45, "3 2"]]
-    assert "2 beyond the city line, faded" in found["p"]
+    assert "2 beyond the city boundary, faded" in found["p"]
 
 
 def test_with_the_city_alone_the_panel_offers_the_margins_crashes() -> None:
@@ -4241,7 +4246,10 @@ def test_with_the_city_alone_the_panel_offers_the_margins_crashes() -> None:
         "out.area=T_.ids.area.value;out.n2=T_.crashes().length;console.log(JSON.stringify(out));",
     )
     # The button, and the space before it, are screen-only (#228): paper keeps the count.
-    assert '<br>1 more within 300 m of the city line.<span class="screen"> <button' in found["city"]
+    assert (
+        '<br>1 more within about 980 feet (300 m) of the city boundary.<span class="screen"> <button'
+        in found["city"]
+    )
     assert 'id="widen" data-f="widen">Show them</button>' in found["city"]
     assert found["n"] == 1 and found["area"] == "all" and found["n2"] == 2
 
@@ -4251,7 +4259,7 @@ def test_the_offer_counts_margin_crashes_where_the_wider_choice_draws_them() -> 
     # offer counts it when the corner is in view though its own point is not, and not
     # the other way round.
     view = "T_.view(13,{s:34.04,w:-118.06,n:34.06,e:-118.04});T_.set('area','la');"
-    say = "console.log(JSON.stringify(T_.ids.panel.innerHTML.includes('more within 300 m')));"
+    say = "console.log(JSON.stringify(T_.ids.panel.innerHTML.includes('more within about 980 feet (300 m)')));"
     corner_in = _crash(34.09, -118.09, si=7, la=False)
     assert _node(_margin_page([corner_in], sites=[CORNER]), view + say) is True
     far = {**CORNER, "lat": 34.09, "lon": -118.09}
@@ -4294,16 +4302,16 @@ def test_a_map_without_a_margin_opens_on_the_city() -> None:
         _page_script(rows, city_line=[SQUARE]),
         "T_.view(15,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
         "console.log(JSON.stringify([T_.crashes().map(x=>x.o.fillOpacity),"
-        "T_.ids.panel.innerHTML.includes('city line')]));",
+        "T_.ids.panel.innerHTML.includes('city boundary')]));",
     )
     assert found == [[0.95, 0.95], False]
 
 
 def test_the_key_says_the_margins_crashes_are_faded_in_the_crash_view_only() -> None:
-    # MA-03: the two model views draw no faded crashes, so their keys say "City line".
+    # MA-03: the two model views draw no faded crashes, so their keys say "City boundary".
     assert (
-        'if(MARGIN&&$("area").value==="all"&&typeof lv==="number")return `<div>${sw}City line: '
-        "crashes beyond it, within ${MARGIN} m, are faded</div>`;" in TEMPLATE
+        'if(MARGIN&&$("area").value==="all"&&typeof lv==="number")return `<div>${sw}City boundary: '
+        "crashes beyond it, within ${FEET(MARGIN)}, are faded</div>`;" in TEMPLATE
     )
     assert 'k.innerHTML=cityKey(shown()==="crashes"?level():shown());' in TEMPLATE
 
@@ -4512,8 +4520,8 @@ def test_a_crash_beyond_the_city_line_says_so_in_its_pop_up() -> None:
     # not called uncounted: the area's margin includes it in the map's counts. CITY is
     # HTML-escaped when the page is filled (MB-01), so it is not escaped again here.
     assert (
-        'const out=outside(r)?`<div class="meta"><b>Outside the ${CITY} city line</b>, '
-        'within ${MARGIN} m of it.</div>`:"";' in TEMPLATE
+        'const out=outside(r)?`<div class="meta"><b>Outside the ${CITY} city boundary</b>, '
+        'within ${FEET(MARGIN)} of it.</div>`:"";' in TEMPLATE
     )
     assert '<h3>${esc(r.st||"Location not named")}</h3>${out}' in TEMPLATE
 
@@ -4526,7 +4534,7 @@ def test_the_outside_note_escapes_the_city_name_once() -> None:
     assert script.count(filled) == 1
     script = script.replace(filled, 'CITY="Example &amp; Junction"')
     found = _node(script, "console.log(JSON.stringify(popup(DATA[0])));")
-    assert "Outside the Example &amp; Junction city line" in found
+    assert "Outside the Example &amp; Junction city boundary" in found
     assert "&amp;amp;" not in found
 
 
@@ -4682,12 +4690,15 @@ def test_the_view_buttons_stay_on_one_row_between_phone_and_desktop() -> None:
 
 
 def test_the_stand_out_corners_are_named_as_geoff_chose() -> None:
-    # #132: the full name in headings, the key and the printed title; "Stand-out corners"
-    # where space is tight; the model's anchor stays (the docs keep the old id alive).
-    assert "return `<b>More crashes than similar corners</b>`+" in TEMPLATE
-    assert '<span class="lg">Stand-out corners</span><span class="sh">Stand-out</span>' in TEMPLATE
-    assert 'unusual:"More crashes than similar corners, "' in TEMPLATE
-    assert "/*MODEL_DOC*/#56-corners-with-unusually-many-crashes" in TEMPLATE
+    # #132, and "intersections" for "corners" since: the full name in headings, the key and
+    # the printed title; "More than similar" on the view's button, and "Unusual" on a phone,
+    # where the full name does not fit; the link goes to the write-up's heading of that name
+    # (the write-up keeps the two older ids alive).
+    assert "return `<b>More crashes than similar intersections</b>`+" in TEMPLATE
+    assert '<span class="lg">More than similar</span><span class="sh">Unusual</span>' in TEMPLATE
+    assert 'unusual:"More crashes than similar intersections, "' in TEMPLATE
+    assert TEMPLATE.count("/*MODEL_DOC*/#56-more-crashes-than-similar-intersections") == 2
+    assert ">Stand-out" not in TEMPLATE  # the name the button had
 
 
 @pytest.mark.parametrize(
@@ -4791,7 +4802,7 @@ def test_counts_carry_thousands_separators_as_the_city_pages_do() -> None:
         '<span class="pn">${num(n)}</span>',
         "${num(rows.length-mid)} at ${num(ns)} intersection",
         "${num(mid)} mid-block",
-        "${num(out)} beyond the city line",
+        "${num(out)} beyond the city boundary",
         "${num(more)} more within",
         "const t=[`${num(n)} bike crash",
         '<h2>Most repeated patterns</h2><table>${pats.slice(0,5).map(([k,n])=>`<tr><td class="n">${num(n)}',
@@ -4823,10 +4834,10 @@ def test_screen_only_instructions_stay_off_paper() -> None:
     assert '<div class="note screen">Click a pattern to pick out its crashes.</div>' in TEMPLATE
     assert TEMPLATE.count('<span class="screen">Zoom in for ${tip("collision diagrams"') == 2
     assert (
-        '<span class="screen">Click a circle for the corner\'s streets and its estimate.'
+        '<span class="screen">Click a circle for the intersection\'s streets and its estimate.'
         in TEMPLATE
     )
-    assert '<span class="screen">Click a circle for the corner\'s record.' in TEMPLATE
+    assert '<span class="screen">Click a circle for the intersection\'s record.' in TEMPLATE
     assert "@media print{.screen,.hl{display:none}}" in TEMPLATE
     # The panel's actions and directions too; what they act on stays on paper.
     for marked in (
@@ -5308,7 +5319,7 @@ def test_the_layers_menu_by_the_tabs_and_the_crashes_panel_lead_to_the_other_lay
         LAYERS,
         _page_script([AWAY, _crash()], ranked=RANKED, unusual=many),
         "const many_=UNUSUAL.c;const out={menu:[T_.ids.lyrbox.innerHTML.includes('data-mk=\"risk\"'),T_.ids.lyrbox.innerHTML.includes('Also show')]};"
-        "out.note=T_.ids.panel.innerHTML.includes('20 stand-out corners are ringed in view');"
+        "out.note=T_.ids.panel.innerHTML.includes('20 intersections with more crashes than similar ones are ringed in view');"
         "$('toodd').onclick();out.went=shown();showView('crashes');"
         "T_.map._size={x:390,y:700};draw();out.phone=markedCorners().length;"
         # CLM-01: crossing the phone width at one zoom says the new cap in the key and the menu.
@@ -5316,7 +5327,7 @@ def test_the_layers_menu_by_the_tabs_and_the_crashes_panel_lead_to_the_other_lay
         # CLM-02: a risky corner beyond the cap keeps its frame and gets no ring, nor a count.
         "RANKED.push({...RANKED[0],c:99,lat:many_[10].lat,lon:many_[10].lon});rankAt.set(at(many_[10].lat,many_[10].lon),RANKED[RANKED.length-1]);"
         "marked.add('risk');draw();out.rings=mkLayer._items.filter(m=>m.o&&m.o.radius&&m.o.color==='#54278f'&&m.o.weight<3).length/2;"
-        "out.note=T_.ids.panel.innerHTML.includes('10 stand-out corners are ringed');"
+        "out.note=T_.ids.panel.innerHTML.includes('10 intersections with more crashes than similar ones are ringed');"
         "console.log(JSON.stringify(out));",
     )
     assert found["menu"] == [True, False]
@@ -5384,7 +5395,7 @@ def test_a_corner_with_crashes_on_both_sides_of_the_line_is_not_said_beyond_it()
             LAYERS,
             _margin_page(rows, sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
             "T_.set('area','la');T_.set('who','child');"
-            "console.log(JSON.stringify(cornerSays(at(34.05,-118.05)).includes('beyond the city line')));",
+            "console.log(JSON.stringify(cornerSays(at(34.05,-118.05)).includes('beyond the city boundary')));",
         )
         for rows in (both, away)
     ]
@@ -5428,9 +5439,9 @@ def test_a_corner_on_the_city_line_is_tagged_in_the_lists_and_pop_ups() -> None:
         "t(riskPop('C / D',0,RANKED[1],34.06,-118.04)),t(riskPop('G / H',0.6,undefined,34.08,-118.02))],"
         "pop:t(unPop(UNUSUAL.c[0]))}));",
     )
-    west = '<span class="tag line">City line · West &amp; Co</span>'
-    alone = '<span class="tag line">City line</span>'  # no city named across the line
-    oakton = '<span class="tag line">City line · Oakton</span>'
+    west = '<span class="tag line">On the boundary with West &amp; Co</span>'
+    alone = '<span class="tag line">On the city boundary</span>'  # no city named across it
+    oakton = '<span class="tag line">On the boundary with Oakton</span>'
     assert out == {"rank": [west], "un": [alone], "risk": [[west], [], [oakton]], "pop": [alone]}
 
 
@@ -5538,9 +5549,9 @@ def test_the_rankings_say_what_they_answer_and_why_their_figures_differ_in_years
     found = _node(_page_script([AWAY], ranked=RANKED, circles=twelve), say)
     assert found["y"] == 12
     assert found["b"] == (
-        "The crash counts cover 2015–2026, 12 years; the estimates are per 10 years, so the"
-        " two do not compare as they stand: over the count's 12 years an estimate comes to"
-        " 1.2 times the figure shown."
+        "The crash counts cover 2015–2026, which is 12 years, and the estimates are per 10"
+        " years. The two cover different spans, so they do not compare as they stand: over"
+        " the count's 12 years an estimate comes to 1.2 times the figure shown."
     )
     ten = {"y": "2015–2024", "u": "per 10 years", "c": [], "l": []}
     assert _node(_page_script([AWAY], ranked=RANKED, circles=ten), say)["b"] == ""
@@ -5563,6 +5574,7 @@ STREET = {
     "n": 1,
     "name": "Main Street",
     "km": 1.2,
+    "mi": 0.7,
     "past": 4,
     "exp": 3.1,
     "btw": 1.5,
@@ -5620,13 +5632,59 @@ def test_the_streets_to_study_have_a_view_of_their_own() -> None:
     assert "Streets to study" in opened["key"] and "Worst injury" not in opened["key"]
 
 
+def test_a_street_s_miles_are_the_report_s_not_worked_from_the_rounded_km() -> None:
+    # MWP-01: Elm Road is 1.36 km, 0.8 miles in the city's report. The map holds the km
+    # rounded to a tenth (1.4) and worked the miles from that, which made 0.9; it now
+    # shows the miles it is given (study_streets.lines), and the km to a tenth beside.
+    elm = {**STREET, "name": "Elm Road", "km": 1.4, "mi": 0.8}
+    whole = {**STREET, "n": 2, "name": "Oak Road", "km": 2.0, "mi": 1.3}  # 2.04 km
+    opened = _streets_page("?view=streets", [elm, whole])["opened"]
+    assert "on record over 0.8 miles (1.4 km); the street model" in opened["tip"]
+    assert "1 Elm Road 0.8 (1.4) 4 " in opened["panel"]
+    assert "2 Oak Road 1.3 (2.0) 4 " in opened["panel"]
+    assert "0.9" not in opened["panel"] + opened["tip"]
+
+
+def test_a_distance_in_feet_is_rounded_alike_on_the_map_and_in_its_area_label() -> None:
+    # MWP-02: both helpers had a floor of 10 feet, so no margin read "about 10 feet (0 m)"
+    # and 1 m read "about 10 feet (1 m)". No distance is now "0 feet (0 m)", one under half
+    # a foot "less than 1 foot", and a short one is rounded to the foot (under 10 feet)
+    # or to 5 feet (under 100).
+    from bike_safety_ca.report.__main__ import _feet
+
+    metres = [0, 0.01, 0.1, 0.2, 1, 3, 20, 30, 150, 300, 400]
+    say = f"console.log(JSON.stringify({json.dumps(metres)}.map(FEET)));"
+    found = _node(_page_script([AWAY]), say)
+    assert found == [
+        "0 feet (0 m)",
+        "less than 1 foot (0.01 m)",
+        "less than 1 foot (0.1 m)",
+        "about 1 foot (0.2 m)",
+        "about 3 feet (1 m)",
+        "about 10 feet (3 m)",
+        "about 65 feet (20 m)",
+        "about 100 feet (30 m)",
+        "about 490 feet (150 m)",
+        "about 980 feet (300 m)",
+        "about 1,300 feet (400 m)",
+    ]
+    assert found == [_feet(m) for m in metres]
+    # A margin of 0 draws no crash beyond the city, so nothing on the page says "within".
+    none = _node(
+        _page_script([_crash(34.09, -118.09, la=False)], city_line=[SQUARE], margin_m=0),
+        "T_.set('area','all');"
+        "console.log(JSON.stringify([T_.ids.panel.innerHTML,T_.key()].join(' ')));",
+    )
+    assert "within" not in none and "feet" not in none
+
+
 @pytest.mark.parametrize(
     ("how", "said", "column"),
     [
         ({"corners": True, "between": True}, "where the street model expects", "Expected"),
         (
             {"corners": False, "between": True},
-            "figures at corners are the bike crashes",
+            "figures at intersections are the bike crashes",
             "Street model",
         ),
         (
@@ -5644,7 +5702,9 @@ def test_the_streets_figures_are_called_estimates_only_where_the_model_fitted_th
     # Where the city has too few crashes to fit a part, its figure is the recorded count,
     # and the map says so as the city's report does (SM-03, SCR-03).
     opened = _streets_page("?view=streets", [STREET], how)["opened"]
-    assert said in opened["panel"] and f"On record {column} Between corners" in opened["panel"]
+    assert (
+        said in opened["panel"] and f"On record {column} Between intersections" in opened["panel"]
+    )
     fitted = how == {"corners": True, "between": True}
     assert ("estimates" in opened["panel"]) is fitted
     assert ("gives it about 3.1, about 1.5" in opened["tip"]) is fitted
@@ -5698,14 +5758,14 @@ def test_a_kind_of_crash_that_stands_out_is_marked_and_picks_out_its_crashes() -
     # In the stand-out view the diamonds are on, the list is under the corners', and the
     # corner's pop-up says what stands out there.
     assert opened["view"] == "unusual" and opened["ok"] and "kinds" in opened["marks"]
-    assert "One kind of crash stands out: 1" in opened["panel"]
+    assert "One kind of crash is unusually common: 1" in opened["panel"]
     assert (
         "car or truck right turn, 2 of its 2 bike crashes in 2019–2024 whose movements are recorded"
         in opened["pop"]
     )
     assert "10% are of this kind" in opened["pop"]
     assert 'data-mk="kinds"' in opened["menu"]
-    assert opened["also"] == "also shown: one kind standing out (1)"
+    assert opened["also"] == "also shown: one kind of crash unusually common (1)"
     # Its crashes are picked out at the corner, the others drawn faint, until the view changes.
     picked = seen["picked"]
     assert picked["view"] == "crashes" and picked["n"] == 2
