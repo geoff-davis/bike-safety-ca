@@ -885,6 +885,9 @@ def test_a_report_without_places_to_watch_does_not_point_to_them(tmp_path: Path)
     brief, full = city_report.briefing(held, "December 2026"), city_report.body(held, "x")
     assert "plans and places to watch" not in brief and "estimated routes and plans:" in brief
     assert "and place to watch" not in full
+    # Geoff, 2026-12-15: the limits say plainly what the next steps are, in both pages.
+    plain = "The suggested next steps are questions to ask, not designs. What each place needs"
+    assert plain in brief and plain in full
 
 
 def test_no_places_to_watch_when_enough_corners_have_stronger_evidence() -> None:
@@ -2340,6 +2343,7 @@ def test_residents_report_lists_the_staff_reports_places_with_their_counts(tmp_p
     assert "For residents" in page and "<h2>How to raise this</h2>" in page
     assert "Street Safety Committee" in page and "Town Council" in page
     assert "uggested next steps" not in page and html.escape(build.CRASH_CREDIT) in page
+    assert "next steps" not in page  # nor its limits, which point at the staff report's
     assert f'href="{A.COUNTS}"' in page
     if found.get("watch"):
         assert "<h2>Places to watch (weaker evidence)</h2>" in page
