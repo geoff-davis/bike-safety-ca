@@ -1991,7 +1991,8 @@ def _recorded(facts: Facts) -> str:
     )
 
 
-def _limits(facts: Facts) -> str:
+def _limits(facts: Facts, steps: bool = True) -> str:
+    """The full report's limits; ``steps`` False for a page with no next steps (residents')."""
     held = facts.held
     heavy = (
         f"<li>{BUSY_SCHOOL_ROUTE}: the route studies estimate that"
@@ -2030,8 +2031,12 @@ def _limits(facts: Facts) -> str:
         " than that by chance. The list keeps only intersections where chance is an unlikely"
         f" explanation. {_methods('How the model works and how it was tested')}.</li>"
         + heavy
-        + "<li>The next steps say where to start asking questions. They are not designs. What"
-        " an intersection needs is for the city's engineers to decide.</li>"
+        + (
+            "<li>The suggested next steps are questions to ask, not designs. What each place"
+            " needs is for the city's engineers to decide.</li>"
+            if steps
+            else ""
+        )
         + (
             "<li>What is already at an intersection comes from OpenStreetMap as of"
             f" {_as_of(facts)}. It is a volunteer map and can be incomplete or out of date."
@@ -2516,8 +2521,8 @@ def _brief_limits(facts: Facts) -> str:
         "<li>Places are compared with others in the city only. The figure for a similar"
         " intersection comes from the site's crash model"
         f" ({_methods('how it works and how it was tested')}).</li>"
-        "<li>The next steps say where to start asking questions. They are not designs. What"
-        " a place needs is for the city's engineers to decide.</li></ul></section>"
+        "<li>The suggested next steps are questions to ask, not designs. What each place"
+        " needs is for the city's engineers to decide.</li></ul></section>"
     )
 
 

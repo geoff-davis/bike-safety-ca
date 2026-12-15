@@ -366,7 +366,7 @@ def body(
         " to the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
-        f"{cr._findings(facts, spots)}{cr._limits(facts)}"
+        f"{cr._findings(facts, spots)}{cr._limits(facts, steps=False)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"
