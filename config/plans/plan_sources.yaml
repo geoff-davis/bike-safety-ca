@@ -66,14 +66,51 @@
   pdf: data/plans/sunnyvale_atp_2020.pdf
 
 - city: oakland
-  name: Oakland Local Roadway Safety Plan (2022)
-  # The city's copy of the LRSP Caltrans certified on July 5, 2022 (69 pages). Its
-  # places are in its 2021 project pipeline table, most of them whole streets. It
-  # names the street at more of the reports' places than the 2019 bike plan
-  # (data/plans/oakland_bike_2019.pdf), which it replaces here (Geoff, 2026-12-14).
-  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/traffic-safety/safe-oakland-streets/city-of-oakland-local-roadway-safety-plan_certified.pdf"
-  page_links: true
-  pdf: data/plans/oakland_lrsp_2022.pdf
+  name: Let's Bike Oakland, Oakland Bike Plan (2019)
+  # The plan's proposed bikeway projects spreadsheet (May 2019): every proposed
+  # segment with its start and end streets, short-term or vision, and the plan's
+  # priority flag, and the 88 intersections it ranks. Its PDF names corridors only.
+  # Read with `plan_items table oakland` (no model, no cost); it replaces the 2022
+  # Local Roadway Safety Plan here, whose pipeline names whole streets (Geoff,
+  # 2026-12-15). The two CSV files are the spreadsheet's two sheets, as saved.
+  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/walking-and-biking-in-oakland/bicycle-planning-amp-evaluation/oakland-bicycle-plan/proposed-project-list-public-version.xls"
+  table:
+    type: bike
+    # The map's spelling of streets the spreadsheet spells otherwise, so their rows
+    # can be placed: Martin Luther King Jr Way in six spellings, and typos.
+    names:
+      "MLK Jr Way": Martin Luther King Junior Way
+      "MLK Jr Wy": Martin Luther King Junior Way
+      "Martin Luther King Jr Way": Martin Luther King Junior Way
+      "Martin Luther King Jr Wy": Martin Luther King Junior Way
+      "Martin Luther King Jr. Way": Martin Luther King Junior Way
+      "MARTIN LUTHER KING JR WY": Martin Luther King Junior Way
+      "E 12 ST": E 12th St
+      "73th Ave": 73rd Ave
+      "Alacatraz Ave": Alcatraz Ave
+      "Lakside Dr": Lakeside Dr
+      "Hudon St": Hudson St
+      "Belleview Ave": Bellevue Ave
+      "Yuerba Buena": Yerba Buena Ave
+    segments:
+      title: proposed bikeway projects
+      file: data/plans/oakland_bike_2019_segments.csv
+      id: ID
+      street: ROADWAY
+      cross_a: BEGINNING
+      cross_b: ENDING
+      use: Recommendation
+      status: Vision Status
+      priority: Priority Status
+      # A segment the plan leaves as it is proposes nothing.
+      skip: ["None"]
+    spots:
+      title: priority intersections
+      file: data/plans/oakland_bike_2019_intersections.csv
+      id: ID
+      street: Cross Street A
+      cross_a: Cross Street B
+      priority: Priority Rating
 
 - city: san-francisco
   name: San Francisco Biking and Rolling Plan, Appendix (March 2025)

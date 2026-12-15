@@ -4354,7 +4354,14 @@ def lined_plans(
     pages = {
         k: [int(m["page"]) for m in items if m.get("page")] for k, items in lines["entries"].items()
     }
-    plans = {key: {"page": min(found)} for key, found in pages.items() if found}
+    plans: dict[str, dict[str, Any]] = {
+        key: {"page": min(found)} for key, found in pages.items() if found
+    }
+    # An item from a plan's project table has no page: its row (table and ID) is given.
+    for key, items in lines["entries"].items():
+        rows = [str(m["row"]) for m in items if m.get("row")]
+        if key not in plans and rows:
+            plans[key] = {"row": rows[0]}
     return plans, source
 
 
