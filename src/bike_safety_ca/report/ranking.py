@@ -524,8 +524,8 @@ def _line(row: pd.Series) -> str:
         return ""
     shared = row.get("shared_with")
     if isinstance(shared, str) and shared:
-        return f" On the city line with {shared.replace('; ', ' and ')}."
-    return " On the city line."
+        return f" On the boundary with {shared.replace('; ', ' and ')}."
+    return " On the city boundary."
 
 
 def _across(row: pd.Series) -> dict[str, list[str]]:

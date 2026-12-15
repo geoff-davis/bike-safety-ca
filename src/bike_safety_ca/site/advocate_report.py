@@ -31,9 +31,9 @@ CONTACTS = "config/reports/advocate.yaml"
 PAGE = "advocate.html"
 COUNTS = "corner-counts.csv"
 RESIDENTS_RULE = (
-    "From each route study: its first priority crossing and its first priority street for"
-    " walking and for cycling, in the study's own order. The changes the studies model, and"
-    " how many people each would help, are in the staff briefing."
+    "This section lists, from each route study, its top-ranked crossing and its top-ranked"
+    " street for walking and for cycling, in the study's own order. The changes the studies"
+    " model, and how many people each would help, are in the full report."
 )
 COLUMNS = (
     "place",
@@ -176,7 +176,7 @@ def counts_rows(held: Mapping[str, Any]) -> list[dict[str, Any]]:
                 # A group of corners is not judged: its walking and cycling counts can
                 # come from different corners, so "no" would say more than is known.
                 "high_estimated_school_travel": (
-                    "not judged for a group of corners"
+                    "not judged for a group of intersections"
                     if x.get("kind") == "corridor"
                     else "yes"
                     if x["id"] in heavy
@@ -202,10 +202,11 @@ def counts_csv(held: Mapping[str, Any], credit: str) -> str:
 def _lead(city: str) -> str:
     """The opening for residents: what the report is for, in two sentences."""
     return (
-        f'<p class="lead">For residents of {city} who want safer streets for people on'
-        " bikes: the corners where police recorded more bike crashes than at corners like"
-        " them, and how to bring one to the city. What to build there is for the city's"
-        " engineers to work out with the people who use the corner.</p>"
+        f'<p class="lead">This report is for residents of {city} who want safer streets for'
+        " people on bikes. It lists the intersections where police recorded more bike crashes"
+        f" than at similar intersections, and says how to bring one to the city. {cr.SIMILAR}"
+        " What to build there is for the city's engineers to work out with the people who"
+        " use the intersection.</p>"
     )
 
 
@@ -258,19 +259,20 @@ def _raise(
         places = cr._places([str(x["place"]) for x in kids])
         steps.append(
             f"<li><strong>For {places}, also contact the {name}.</strong>"
-            f" {'It has' if len(kids) == 1 else 'Each has'} high estimated school travel, with"
-            f" an estimated {facts_module.HEAVY_SCHOOL_TRIPS} or more students a school day on"
-            " modeled walking or cycling routes to school through the corner (modeled, not"
-            " counted). Schools and"
-            " parent groups there may already be asking about it.</li>"
+            f" {'It is' if len(kids) == 1 else 'Each is'} on an estimated busy school route."
+            " The walking or cycling routes to school of an estimated"
+            f" {facts_module.HEAVY_SCHOOL_TRIPS} or more students pass through it every school"
+            " day (modeled, not counted). Schools and parent groups there may already be"
+            " asking about it.</li>"
         )
     line, many = _on_line_places(held)
     if line:
         # Geoff, 2026-12-11: corners on the city line are pointed out everywhere; CL-05:
         # who is across the line is asked, not assumed.
         steps.append(
-            f"<li><strong>For {line}, ask who shares the corner.</strong>"
-            f" {'It is' if many == 1 else 'Each is'} on the city line.</li>"
+            f"<li><strong>For {line}, ask who is responsible for the other side of the"
+            f" boundary.</strong> {'It is' if many == 1 else 'Each is'} on the city boundary."
+            " A change there may need work from both sides.</li>"
         )
     if plan_source and plan_source.get("url"):
         named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
@@ -360,15 +362,17 @@ def body(
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
-        f"<h2>The places</h2><p>{cr.order(facts)} Each name opens the crash map there.</p>"
+        f"<h2>The places</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
+        " to the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
         f"{cr._findings(facts, spots)}{cr._limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
-        f"<p>The figures for each place, {cr._years(facts)}: police-recorded bike crashes,"
-        " what a corner like it typically records (from the crash model, modeled, not"
-        " counted), serious or fatal crashes, and whether it has high estimated school travel."
-        f" Download them (CSV): {_counts_link(facts)}. The file holds counts only, no"
-        f" crash on its own.{cr._rounded_note()}</p></section></div>"
+        f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"
+        " police recorded, the number a similar intersection would usually have (from the"
+        " crash model: modeled, not counted), the serious or fatal crashes, and whether the"
+        " place is on an estimated busy school route."
+        f" Download them (CSV): {_counts_link(facts)}. The file holds counts only. It lists"
+        f" no crash on its own.{cr._rounded_note()}</p></section></div>"
     )

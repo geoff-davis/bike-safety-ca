@@ -686,6 +686,72 @@ def conflict(pattern: str) -> str:
     return f"cyclist {move}; {other}"
 
 
+# A conflict as a clause of its own, for a report's sentences ("In 5 of them, a car or
+# truck was turning left."): the other party with its article, and each movement as a verb.
+ALONE_CLAUSE = "no other person or vehicle was involved, such as a fall or hitting an object"
+PARTY_WORDS = {
+    codes.BICYCLE: "another cyclist",
+    codes.PEDESTRIAN: "a pedestrian",
+    codes.CAR: "a car or truck",
+    codes.MOTORCYCLE: "a motorcycle",
+    codes.OTHER: "a bus or other vehicle",
+}
+MOVE_WORDS = {
+    "A": "was stopped",
+    "B": "was going straight",
+    "C": "ran off the road",
+    "D": "was turning right",
+    "E": "was turning left",
+    "F": "was making a U-turn",
+    "G": "was backing up",
+    "H": "was slowing or stopping",
+    "I": "was passing",
+    "J": "was changing lanes",
+    "K": "was parking",
+    "L": "was entering traffic",
+    "M": "was making an unsafe turn",
+    "N": "crossed into the opposing lane",
+    "O": "was parked",
+    "P": "was merging",
+    "Q": "was traveling the wrong way",
+    "R": "was making another kind of movement",
+}
+WAY_WORDS = {
+    "same direction": " in the same direction",
+    "opposite direction": " in the opposite direction",
+    "crossing": " across the cyclist's path",
+}
+
+
+def _moving(words: str) -> str:
+    """A movement in ``conflict``'s words ("left turn") as a verb ("was turning left");
+    "" when it is not one of the movements."""
+    return next((MOVE_WORDS[k] for k, v in codes.MOVES.items() if v == words and k != "-"), "")
+
+
+def conflict_clause(conflict: str) -> str:
+    """A conflict (``conflict``) as a clause a sentence can end with: "a car or truck was
+    turning left", "the cyclist was turning left and a car or truck was going straight",
+    "no other person or vehicle was involved, such as a fall or hitting an object". The
+    conflict's own words stay the key everywhere else. Words that are not a conflict's
+    are given as they are, after "the crash was of this kind:"."""
+    if conflict == ALONE_SHARED:
+        return ALONE_CLAUSE
+    head, _, other = conflict.rpartition("; ")
+    rider = _moving(head.removeprefix("cyclist ")) if head.startswith("cyclist ") else ""
+    other, _, way = other.partition(", ")
+    for party, words in PARTY_WORDS.items():
+        moving = _moving(other.removeprefix(party + " ")) if other.startswith(party + " ") else ""
+        if moving and (rider or not head) and (not way or way in WAY_WORDS):
+            said = f"{words} {moving}{WAY_WORDS.get(way, '')}"
+            if rider:
+                return f"the cyclist {rider} and {said}"
+            # With only the other party named, a direction says whose it is set against.
+            against = {"same direction": " as the cyclist", "opposite direction": " to the cyclist"}
+            return said + against.get(way, "")
+    return f"the crash was of this kind: {conflict}"
+
+
 def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     """What the bike crashes at one intersection on the map have most in common.
 
