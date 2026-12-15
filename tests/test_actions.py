@@ -3503,3 +3503,64 @@ def test_the_two_bars_of_a_place_share_one_scale() -> None:
     for tracks in rows:
         assert "max-content" not in tracks and "auto" not in tracks, tracks
         assert re.search(r"(\d|em|in|px)\s*$", tracks.strip()), tracks
+
+
+def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None:
+    from bike_safety_ca.site import advocate_report as A
+    from bike_safety_ca.site import city_report as cr
+
+    plan = {"plan": "Town Bike Plan (2019)", "url": "https://example.org/projects.xls"}
+    item = {
+        "id": "3007",
+        "type": "bike",
+        "kind": "segment",
+        "street": "Maple Avenue",
+        "cross_a": "Oak Street",
+        "cross_b": "Elm Road",
+        "priority": "Yes",
+        "page": None,
+        "row": "proposed projects, ID 3007",
+        "project": "Class IV Separated Bikeway",
+        "status": "Short Term",
+    }
+    said = cr._plan_said(plan, item)
+    assert "Maple Avenue, Oak Street to Elm Road" in said
+    assert "(Class IV Separated Bikeway, Short Term, priority Yes)" in said
+    assert '<a href="https://example.org/projects.xls">Town Bike Plan (2019), proposed' in said
+    assert "page" not in said
+    # The residents' report lists the place by the row, said to be a table row.
+    plans, source = build.lined_plans({"plan": plan, "entries": {"corner.1": [item]}})
+    assert plans == {"corner.1": {"row": "proposed projects, ID 3007"}}
+    found = F.facts(_city(tmp_path))
+    first = found["entries"][0]
+    page = A.body(
+        found,
+        "December 2026",
+        WHO,
+        plans={first["id"]: plans["corner.1"]},
+        plan_source={"name": plan["plan"], "url": plan["url"]},
+    )
+    assert f"place {first['place']} (proposed projects, ID 3007)" in page
+    assert "by the row of the plan's project tables" in page and "PDF" not in page
+
+
+def test_two_rows_of_a_project_table_at_one_place_are_both_said() -> None:
+    from bike_safety_ca.site import city_report as cr
+
+    one = {
+        "type": "bike",
+        "kind": "segment",
+        "street": "Oak St",
+        "cross_a": "A St",
+        "cross_b": "B St",
+        "page": None,
+        "row": "projects, ID 1",
+    }
+    two = dict(one, row="projects, ID 2")
+    assert [m["row"] for m in cr._distinct([one, two, dict(one)])] == [
+        "projects, ID 1",
+        "projects, ID 2",
+    ]
+    # Items read from a PDF are still said once for one place and use.
+    pdf = dict(one, row="", page=4)
+    assert len(cr._distinct([pdf, dict(pdf, page=9)])) == 1

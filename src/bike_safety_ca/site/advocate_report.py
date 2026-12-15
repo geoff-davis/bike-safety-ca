@@ -278,20 +278,22 @@ def _raise(
         named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
         listed = {x["id"]: str(x["place"]) for x in held["entries"]}
         found = [
-            f"place {e(listed[k])} (page {e(str(v['page']))})"
+            f"place {e(listed[k])} ({e(str(v['row'])) if v.get('row') else 'page ' + e(str(v['page']))})"
             for k, v in sorted(plans.items(), key=lambda kv: int(listed.get(kv[0], "0")))
             if k in listed
         ]
+        # A plan read from its project tables is cited by table row, not PDF page.
+        by = (
+            "by the row of the plan's project tables"
+            if any(v.get("row") for v in plans.values())
+            else "by the page of the plan's PDF"
+        )
         if plan_source.get("draft"):
             # A draft has not been adopted: its projects are proposals, not agreements.
             steps.append(
                 f"<li><strong>Point to the city's own plan.</strong> The {named} is a draft"
                 " plan for walking and cycling, not yet adopted when this report was made."
-                + (
-                    f" It proposes projects at {cr._and(found)}, by the page of the plan's PDF."
-                    if found
-                    else ""
-                )
+                + (f" It proposes projects at {cr._and(found)}, {by}." if found else "")
                 + " Ask whether the plan has been adopted since, and where a place stands in"
                 " it: that keeps the talk on what the city has proposed.</li>"
             )
@@ -299,11 +301,7 @@ def _raise(
             steps.append(
                 f"<li><strong>Point to the city's own plan.</strong> The {named} sets the"
                 " city's priorities for walking and cycling."
-                + (
-                    f" It has projects at {cr._and(found)}, by the page of the plan's PDF."
-                    if found
-                    else ""
-                )
+                + (f" It has projects at {cr._and(found)}, {by}." if found else "")
                 + " Asking where a place stands in the plan keeps the talk on what the city"
                 " has already agreed.</li>"
             )

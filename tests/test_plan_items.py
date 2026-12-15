@@ -687,3 +687,119 @@ def test_a_walking_crossing_near_a_cycling_project_is_not_said_to_be_on_its_stre
     shown = city_report._finding_lists(city_report.Facts({**facts, "entries": entries}), {})
     assert "Near a cycling project in the city" in shown
     assert "on this street" not in shown and "In the city" not in shown
+
+
+# --- a plan's own project tables (made-up rows in the shape of Oakland's spreadsheet) ---
+
+SEGMENTS = (
+    "ID,ROADWAY,BEGINNING,ENDING,Recommendation,Vision Status,Priority Status\n"
+    "3007.0,Maple Avenue,Oak Street,Elm Road,Class IV Separated Bikeway,Short Term,Yes\n"
+    "3008.0,Birch Lane,Pine St,Maple Av,None,Short Term,No\n"
+    "3009.0,Birch Lane,Pine Street,Mpl Ave,Class III Bicycle Boulevard,Vision,No\n"
+)
+SPOTS = "ID,Cross Street A,Cross Street B,Priority Rating\n12.0,OAK ST,MAPLE AV,Highest\n"
+TABLE = {
+    "type": "bike",
+    "names": {"Mpl Ave": "Maple Avenue"},
+    "segments": {
+        "title": "proposed projects",
+        "file": "segments.csv",
+        "id": "ID",
+        "street": "ROADWAY",
+        "cross_a": "BEGINNING",
+        "cross_b": "ENDING",
+        "use": "Recommendation",
+        "status": "Vision Status",
+        "priority": "Priority Status",
+        "skip": ["None"],
+    },
+    "spots": {
+        "title": "priority intersections",
+        "file": "spots.csv",
+        "id": "ID",
+        "street": "Cross Street A",
+        "cross_a": "Cross Street B",
+        "priority": "Priority Rating",
+    },
+}
+
+
+def _table(tmp_path: Path) -> Path:
+    (tmp_path / "segments.csv").write_text(SEGMENTS)
+    (tmp_path / "spots.csv").write_text(SPOTS)
+    sources = tmp_path / "plan_sources.yaml"
+    sources.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "city": "made-up-town",
+                    "name": "Made-up Town Bike Plan (2019)",
+                    "url": "https://example.org/projects.xls",
+                    "table": TABLE,
+                }
+            ]
+        )
+    )
+    return sources
+
+
+def test_a_plans_project_tables_are_its_items_without_a_model(tmp_path: Path) -> None:
+    out = PI.from_table(
+        "made-up-town", root=tmp_path, sources=_table(tmp_path), today=dt.date(2026, 12, 15)
+    )
+    record = json.loads(out.read_text())
+    assert record["cost_usd"] == 0 and record["plan"] == "Made-up Town Bike Plan (2019)"
+    assert set(record["tables"]) == {"segments", "spots"}
+    by_id = {m["id"]: m for m in record["items"]}
+    # A row that proposes nothing ("None") is not an item.
+    assert set(by_id) == {"3007", "3009", "12"}
+    seg, spot = by_id["3007"], by_id["12"]
+    assert seg["kind"] == "segment" and seg["page"] is None and seg["type"] == "bike"
+    assert seg["row"] == "proposed projects, ID 3007" and seg["priority"] == "Yes"
+    assert seg["project"] == "Class IV Separated Bikeway" and seg["status"] == "Short Term"
+    # A street in capitals is written as a report writes it.
+    assert (spot["kind"], spot["street"], spot["cross_a"]) == ("spot", "Oak St", "Maple Av")
+    assert spot["row"] == "priority intersections, ID 12"
+    # ``names`` gives the map's spelling to place the row; the quote keeps the table's.
+    assert by_id["3009"]["cross_b"] == "Maple Avenue" and "Mpl Ave" in by_id["3009"]["quote"]
+    found = PI.match(_facts(), RANKING, record)
+    rows = {f["id"]: f for f in found["findings"]}
+    assert found["placed"] == 3
+    assert {m["id"] for m in rows["watch.1"]["items"]} == {"3007", "12"}
+    assert rows["watch.1"]["items"][0]["row"]
+    assert "[proposed projects, ID 3007](https://example.org/projects.xls)" in PI.summary(found)
+
+
+def test_a_table_without_a_table_source_stops(tmp_path: Path) -> None:
+    sources = tmp_path / "plan_sources.yaml"
+    sources.write_text(yaml.safe_dump([{"city": "made-up-town", "name": "P", "url": "u"}]))
+    with pytest.raises(SystemExit, match="gives no table"):
+        PI.from_table("made-up-town", root=tmp_path, sources=sources)
+
+
+def test_a_street_type_a_plan_gives_must_be_the_junctions() -> None:
+    from bike_safety_ca.actions.plan_check import locate
+
+    places = [
+        ({"26TH STREET", "27TH STREET"}, (1.0, 1.0)),
+        ({"26TH AVENUE", "E 27TH STREET"}, (2.0, 2.0)),
+        ({"BROADWAY", "23RD STREET"}, (3.0, 3.0)),
+        ({"BROADWAY", "BROADWAY TERRACE"}, (4.0, 4.0)),
+    ]
+    # A numbered avenue is not the numbered street of the same number.
+    assert locate("E 27th St", "26th Ave", places) == (2.0, 2.0)
+    assert locate("27th St", "26th St", places) == (1.0, 1.0)
+    # Two names of one key are two streets of the junction, not one street twice.
+    assert locate("Broadway Ter", "Broadway", places) == (4.0, 4.0)
+    # A name or a key with no type still meets either (a map's "BROADWAY" has none,
+    # so a plan's "Broadway Ter" at a corner of Broadway alone is still taken there).
+    assert locate("Broadway Ter", "23rd St", places) == (3.0, 3.0)
+    assert locate("Broadway", "23rd", places) == (3.0, 3.0)
+    assert locate("Maple", "Oak", [({"MAPLE", "OAK"}, (5.0, 5.0))]) == (5.0, 5.0)
+
+
+def test_a_column_the_table_lacks_stops_the_run(tmp_path: Path) -> None:
+    sources = _table(tmp_path)
+    (tmp_path / "segments.csv").write_text(SEGMENTS.replace("Recommendation", "Recommendation "))
+    with pytest.raises(SystemExit, match="no column 'Recommendation'"):
+        PI.from_table("made-up-town", root=tmp_path, sources=sources)

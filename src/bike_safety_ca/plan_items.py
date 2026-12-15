@@ -14,6 +14,13 @@ Two stages:
     ``--force``). It costs money: the estimate is printed first, and nothing is
     sent without ``--yes``. Nothing in ``make site`` or a report build runs it.
 
+``python -m bike_safety_ca.plan_items table CITY_ID``
+    No model, no cost: for a plan that publishes its projects as data (Oakland's
+    2019 bike plan lists every proposed segment and ranked intersection in a
+    spreadsheet), the rows of the tables ``table`` names in the city's plan source
+    are its items. An item has no page; its ``row`` (the table and the row's ID)
+    is what a report cites instead.
+
 ``python -m bike_safety_ca.plan_items match FACTS --ranking CSV --items JSON``
     No model: each item is placed as the plan check places a hand-made row
     (:mod:`bike_safety_ca.actions.plan_check`): a spot where ``street`` meets
@@ -366,6 +373,129 @@ def extract(
     return out
 
 
+# --- stage 1, from a table: a plan's own project list ----------------------------------
+
+
+def _cell(row: Mapping[Any, Any], column: object) -> str:
+    """A table cell as text: "" for a column not given or a blank cell; a whole number
+    read as a decimal ("3007.0") written whole."""
+    if not column:
+        return ""
+    text = str(row.get(str(column)) or "").strip()
+    return text.removesuffix(".0") if re.fullmatch(r"\d+\.0", text) else text
+
+
+def _spelled(name: str) -> str:
+    """A street name a table gives in capitals ("10TH AV"), in the case a report uses
+    ("10th Av"); a name already in mixed case is left as the plan wrote it."""
+    if name != name.upper():
+        return name
+    return " ".join(w[:1] + w[1:].lower() for w in name.split())
+
+
+COLUMNS = ("id", "street", "cross_a", "cross_b", "use", "status", "priority")
+
+
+def table_items(table: Mapping[str, Any], root: Path) -> list[dict[str, Any]]:
+    """The items of a plan's project tables (``table`` in its plan source), one for
+    each row that proposes something: a ``segments`` row is a stretch of ``street``
+    from ``cross_a`` to ``cross_b``, a ``spots`` row a spot where ``street`` meets
+    ``cross_a``. An item has no page; ``row`` names the table and the row's ID, which
+    a report cites in its place. Rows whose ``use`` is listed in ``skip`` (a table
+    row that keeps what is there) propose nothing and are left out. ``names`` gives
+    the map's spelling of a street the table spells otherwise ("MLK Jr Wy", a typo),
+    so its rows can be placed; the quote keeps the table's own words."""
+    names = {str(k): str(v) for k, v in (table.get("names") or {}).items()}
+
+    def street(row: Mapping[Any, Any], column: object) -> str:
+        said = _cell(row, column)
+        return _spelled(names.get(said, said))
+
+    out: list[dict[str, Any]] = []
+    for kind, part in (("segment", "segments"), ("spot", "spots")):
+        spec = table.get(part)
+        if not spec:
+            continue
+        frame = pd.read_csv(root / spec["file"], dtype=str, keep_default_na=False)
+        # OPT-02: a column the source names that the table lacks (a renamed or padded
+        # header) stops the run, so no rule (``skip``) is passed over unseen.
+        wanted = {str(spec[k]) for k in COLUMNS if spec.get(k)}
+        if missing := sorted(wanted - set(frame.columns)):
+            raise SystemExit(f"{spec['file']}: no column {', '.join(map(repr, missing))}")
+        skip = {str(s) for s in spec.get("skip", [])}
+        title = str(spec["title"])
+        for row in frame.to_dict("records"):
+            use = _cell(row, spec.get("use"))
+            if use in skip:
+                continue
+            ident = _cell(row, spec["id"])
+            on, a = street(row, spec["street"]), street(row, spec["cross_a"])
+            b = street(row, spec.get("cross_b")) if kind == "segment" else ""
+            priority = _cell(row, spec.get("priority"))
+            status = _cell(row, spec.get("status"))
+            given = [_cell(row, spec[k]) for k in ("street", "cross_a")]
+            where = (
+                f"{given[0]}, {given[1]} to {_cell(row, spec.get('cross_b'))}"
+                if kind == "segment"
+                else f"{given[0]} at {given[1]}"
+            )
+            said = [x for x in (use, status, priority and f"priority {priority}") if x]
+            out.append(
+                {
+                    "id": ident,
+                    "type": str(spec.get("type") or table.get("type") or "both"),
+                    "kind": kind,
+                    "street": on,
+                    "cross_a": a,
+                    "cross_b": b,
+                    "priority": priority,
+                    "cost": "",
+                    "status": status,
+                    "page": None,
+                    "row": f"{title}, ID {ident}",
+                    "project": use,
+                    "table": title,
+                    "quote": f"{where}: {', '.join(said)}" if said else where,
+                }
+            )
+    return out
+
+
+def from_table(
+    city: str,
+    root: Path,
+    sources: Path,
+    today: dt.date | None = None,
+    say: Callable[[str], None] = print,
+) -> Path:
+    """Write a city's items file from the project tables its plan publishes as data
+    (``table`` in its plan source) rather than from the plan's PDF: no model, no cost.
+    The record keeps each table's SHA-256, as ``extract`` keeps the PDF's."""
+    src = source(sources, city)
+    table = src.get("table")
+    if not table:
+        raise SystemExit(f"{city}: its plan source in {sources} gives no table")
+    items = table_items(table, root)
+    record = {
+        "city": city,
+        "plan": src["name"],
+        "url": src["url"],
+        "tables": {
+            part: {"file": table[part]["file"], "sha256": sha256(root / table[part]["file"])}
+            for part in ("segments", "spots")
+            if table.get(part)
+        },
+        "extracted": (today or dt.date.today()).isoformat(),
+        "cost_usd": 0.0,
+        "items": items,
+    }
+    out = items_path(root, city)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n")
+    say(f"{city}: wrote {out}: {len(items)} items from the plan's tables")
+    return out
+
+
 # --- stage 2: match ------------------------------------------------------------------
 
 
@@ -586,6 +716,10 @@ def _ref(item: dict[str, Any]) -> dict[str, Any]:
         "cross_b": item.get("cross_b", ""),
         "priority": item.get("priority", ""),
         "page": item.get("page"),
+        # An item from a plan's project table has a row where a page would be.
+        "row": item.get("row", ""),
+        "status": item.get("status", "") if item.get("row") else "",
+        "project": item.get("project", ""),
         "table": item.get("table", ""),
         "quote": item.get("quote", ""),
     }
@@ -661,6 +795,10 @@ def _say(m: dict[str, Any], url: str) -> str:
     if m["kind"] == "segment":
         where += f", {m['cross_a'] or '?'} to {m['cross_b'] or '?'}"
     walk = " **walking only**" if m["walking_only"] else ""
+    if m.get("row"):
+        # A project table's row is cited by its ID; its table is in the row.
+        cited = f"[{m['row']}]({url})" if url else m["row"]
+        return f'{m["id"]} ({m["type"]}{walk}) {where}, {cited}: "{m["quote"]}"'
     page = f"p.{m['page']}"
     if url:
         page = f"[{page}]({url}#page={m['page']})"
@@ -822,6 +960,10 @@ def main(argv: list[str] | None = None) -> None:
     ex.add_argument("--sources", type=Path, default=SOURCES, help="plan_sources.yaml")
     ex.add_argument("--yes", action="store_true", help="send it, after the printed estimate")
     ex.add_argument("--force", action="store_true", help="read the plan even if it is unchanged")
+    tb = sub.add_parser("table", help="read a city's plan project tables into its items (free)")
+    tb.add_argument("city", help="the city's id, as in plan_sources.yaml")
+    tb.add_argument("--root", type=Path, default=Path(), help="where data/ is (default: here)")
+    tb.add_argument("--sources", type=Path, default=SOURCES, help="plan_sources.yaml")
     mt = sub.add_parser("match", help="match a report's places to the plan's items (free)")
     mt.add_argument("facts", type=Path, help="the city's facts.json")
     mt.add_argument("--ranking", type=Path, required=True, help="intersection_ranking.csv")
@@ -834,6 +976,8 @@ def main(argv: list[str] | None = None) -> None:
             extract(args.city, root=args.root, sources=args.sources, yes=args.yes, force=args.force)
         except RuntimeError as err:
             sys.exit(f"{args.city}: {err}")
+    elif args.command == "table":
+        from_table(args.city, root=args.root, sources=args.sources)
     else:
         print(f"wrote {run_match(args.facts, args.ranking, args.items)}")
 

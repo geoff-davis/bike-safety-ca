@@ -1297,9 +1297,13 @@ def _brief_corners(entry: Mapping[str, Any]) -> str:
 TYPE_WORDS = {"bike": "cycling", "walk": "walking", "both": "walking and cycling"}
 
 
-def _plan_ref(plan: Mapping[str, Any], page: object) -> str:
-    """The plan's name and page, linked to that page: no plan claim goes without both."""
+def _plan_ref(plan: Mapping[str, Any], page: object, row: object = "") -> str:
+    """The plan's name and page, linked to that page: no plan claim goes without both.
+    An item from a plan's project table is cited by its ``row`` (the table and the
+    row's ID) in place of a page, linked to the table."""
     url = str(plan.get("url") or "")
+    if row:
+        return _linked(e(url), f"{e(str(plan['plan']))}, {e(str(row))}")
     # PL-04: "#page=N" only where plan_sources.yaml says the url opens the PDF itself;
     # a plan's landing page is linked as it is.
     if plan.get("page_links"):
@@ -1331,7 +1335,10 @@ def _distinct(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
         # Road"; "Maple Court" is not "Maple Avenue".
         ends = tuple(sorted(_name_key(str(m.get(k) or "")) for k in ("cross_a", "cross_b")))
         # PRF-08: a spot at Elm Road and a stretch from Elm Road are two places.
-        seen.setdefault((_name_key(str(m["street"])), ends, m["type"], m.get("kind")), m)
+        # OPT-01: two rows of a project table are two projects, however alike their
+        # places; one row met twice is still said once.
+        row = str(m.get("row") or "")
+        seen.setdefault((_name_key(str(m["street"])), ends, m["type"], m.get("kind"), row), m)
     return list(seen.values())
 
 
@@ -1340,6 +1347,12 @@ def _plan_said(plan: Mapping[str, Any], item: Mapping[str, Any]) -> str:
     its priority; and the plan's name and page, linked (Geoff, 2026-12-11)."""
     use = TYPE_WORDS.get(str(item.get("type")), str(item.get("type") or "use not given"))
     priority = f"priority {item['priority']}" if item.get("priority") else "no priority given"
+    if item.get("row"):
+        # A project table's row, in the table's words: what it proposes, when, and its
+        # priority (Oakland's 2019 bike plan: "Short Term", priority "Yes" or "No").
+        said = [str(item.get(k) or "") for k in ("project", "status")]
+        about = ", ".join([x for x in said if x] or [use]) + f", {priority}"
+        return f"{e(_plan_item(item))} ({e(about)}), {_plan_ref(plan, None, item['row'])}"
     return f"{e(_plan_item(item))} ({e(use)}, {e(priority)}), {_plan_ref(plan, item['page'])}"
 
 

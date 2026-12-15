@@ -20,6 +20,7 @@ writes ``plan_check.json`` and ``plan_check.md`` beside the facts.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca.actions.facts import metres
-from bike_safety_ca.network.junctions import road_key
+from bike_safety_ca.network.junctions import road_key, street_key
 from bike_safety_ca.report import ranking
 
 IN_M = 50.0
@@ -81,9 +82,25 @@ def project_of(item: dict[str, Any], places: list[tuple[set[str], Point]]) -> Pr
 
 
 def _keys(streets: Any) -> set[str]:
-    return (
-        {road_key(s) for s in str(streets).split(";") if s.strip()} if pd.notna(streets) else set()
-    )
+    """A junction's streets as the ranking names them ("27TH STREET"), with their types:
+    ``locate`` matches a name to them by ``road_key`` and, where both give one, type."""
+    return {s.strip() for s in str(streets).split(";") if s.strip()} if pd.notna(streets) else set()
+
+
+@functools.cache
+def _parts(name: str) -> tuple[str, str]:
+    """A street name's ``road_key`` and its type in full ("AVENUE"), or "" for none."""
+    key = road_key(name)
+    return key, street_key(name).removeprefix(key).strip()
+
+
+def _fits(name: str, key: str, strict: bool) -> bool:
+    """Whether a plan's street name may be the junction street ``key``: the same
+    ``road_key`` and, ``strict``, the same type where both give one."""
+    (n, a), (k, b) = _parts(name), _parts(key)
+    if n != k:
+        return False
+    return not strict or not a or not b or a == b
 
 
 def intersections(table: pd.DataFrame) -> list[tuple[set[str], Point]]:
@@ -100,10 +117,21 @@ def locate(a: str, b: str, places: list[tuple[set[str], Point]]) -> Point | None
     Two streets can meet more than once (a loop, a split road); then the first is
     taken, and the table should name a third street to tell them apart.
     """
-    want = {road_key(a), road_key(b)}
+    want = {_parts(a)[0], _parts(b)[0]}
     if "" in want:
         return None
-    return next((at for keys, at in places if want <= keys), None)
+    # A junction whose streets have the types the plan gives is taken first, so a
+    # plan's "26th Ave" at "E 27th St" is Oakland's 26th Avenue, not its 26th Street;
+    # then one by name alone, since plans often give a street the wrong type ("Kains
+    # Street" for Kains Avenue). Each name is its own street of the junction either
+    # way: "Broadway Ter" at "Broadway" is not met by a corner of Broadway alone.
+    for strict in (True, False):
+        for keys, at in places:
+            if want <= {_parts(k)[0] for k in keys} and any(
+                _fits(a, x, strict) and _fits(b, y, strict) for x in keys for y in keys if x != y
+            ):
+                return at
+    return None
 
 
 def read_plan(
