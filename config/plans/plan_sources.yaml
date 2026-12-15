@@ -129,13 +129,13 @@
   pdf: data/plans/berkeley_bike_2026.pdf
 
 - city: cupertino
-  name: Cupertino Active Transportation Plan (draft, 2026)
-  # The draft plan in the city's Legistar meeting files (380 pages).
+  name: Cupertino Active Transportation Plan (2026)
+  # The final draft in the city's Legistar meeting files (380 pages), which the City
+  # Council adopted on 2026-12-01 (https://www.cupertino.gov/atp). The city's page
+  # links this file and names no changes at adoption; no separate adopted copy is posted.
   url: "https://cupertino.legistar.com/View.ashx?M=F&ID=16161335&GUID=8B568945-A794-4BB0-A1E7-868DDD60CC18"
   page_links: true
   pdf: data/plans/cupertino_atp_draft_2026.pdf
-  # Not yet adopted: the reports call it a draft and ask whether it has been adopted.
-  draft: true
 
 - city: menlo-park
   name: Menlo Park Vision Zero Action Plan (2024)

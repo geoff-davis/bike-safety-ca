@@ -458,6 +458,30 @@ def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
     lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
     assert lines is not None and lines["plan"]["url"] == "https://example.org/plan.pdf"
     assert lines["plan"]["page_links"] is True
+    # The same PDF under a new title (a draft adopted as it stood) is cited by the new
+    # title, with its page links, in the report and in the residents' plan step.
+    saved.write_text(
+        json.dumps(
+            dict(
+                _items(GOOD, SIDEWALK),
+                plan="Made-up Town Active Plan (draft)",
+                url="https://example.org/landing",
+                **edition,
+            )
+        )
+    )
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["plan"] == "Made-up Town Active Plan"
+    assert lines["plan"]["page_links"] is True
+    assert build.lined_plans(lines)[1] == {
+        "name": "Made-up Town Active Plan",
+        "url": "https://example.org/plan.pdf",
+    }
+    from bike_safety_ca.site import city_report
+
+    cited = city_report._plan_ref(lines["plan"], 2)
+    assert "Made-up Town Active Plan, page 2" in cited and "plan.pdf#page=2" in cited
+    assert "draft" not in cited
     # A revision under the same title, at another path or replacing the same file, is
     # not the edition the items' pages come from: the saved url, with no page links.
     revised = sources.read_text()
