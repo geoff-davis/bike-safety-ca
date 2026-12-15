@@ -39,24 +39,16 @@
     B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph
 
 - city: palo-alto
-  name: Palo Alto Bicycle and Pedestrian Transportation Plan (August 2026)
-  # The adopted plan's PDF on the city's site (the file name says August 2026; the plan
-  # was adopted by the City Council on June 15, 2026), the file data/plans/palo_alto_2026.pdf
-  # was downloaded from. Its plan page is https://www.paloalto.gov/bikepedplan.
-  # Pages count from the PDF's first page (130 pages). Projects whose ends the plan
-  # gives only on its network map (SB_10, BLVD_10, SB_13a/SB_13b) have no page here,
-  # so a corner placed by them gets no plan reference.
-  url: "https://www.paloalto.gov/files/assets/public/v/1/transportation/bicycling-walking/bptp-update-2024/adopted-final-plan/palo-alto_2026-bptp_august-2026.pdf"
+  name: Palo Alto Bicycle and Pedestrian Transportation Plan (2026), Appendix A
+  # Appendix A, the adopted plan's complete project list (39 pages, September 2026),
+  # a PDF of its own on the city's site: each project with its number, limits,
+  # cost and the plan's near-term priority. It replaces the main plan PDF
+  # (data/plans/palo_alto_2026.pdf, 130 pages), whose project pages give fewer
+  # limits (Geoff, 2026-12-15). Its plan page is https://www.paloalto.gov/bikepedplan.
+  url: "https://www.paloalto.gov/files/assets/public/v/1/transportation/bicycling-walking/bptp-update-2024/adopted-final-plan/appendix-a_2026-bptp-project-list_20260901.pdf"
   # The url opens the PDF itself, so a report links "#page=N" to a page of it.
   page_links: true
-  pdf: data/plans/palo_alto_2026.pdf
-  pages:
-    BLVD_16: 117          # Table 10: Colorado Avenue bike boulevard, Bryant to Middlefield
-    BLVD_CROSSING_3: 86   # project list: Wilkie Way crossing of West Charleston Road
-    SB_11c: 115           # Table 10: Middlefield Road separated bikeway
-    SB_21b: 88            # project list: East Charleston Road, Middlefield to Alma
-    INTERSECTION_4: 87    # project list: Greer Road and Oregon Expressway intersection
-    INTERSECTION_11: 87   # project list: Quarry Road and Arboretum Road
+  pdf: data/plans/palo_alto_bptp_2026_appendix_a.pdf
 
 - city: sunnyvale
   name: Sunnyvale Active Transportation Plan (2020)
