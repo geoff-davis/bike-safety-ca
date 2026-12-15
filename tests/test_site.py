@@ -146,6 +146,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "404.html",
         "style.css",
         "search.js",  # the home page's search, and its index
+        "home.js",  # the home page's map, task menus and folding counties
+        "leaflet/leaflet.js",  # the map library the home page's map draws with
+        "leaflet/leaflet.css",
+        "leaflet/LEAFLET_LICENSE",
         "search.json",
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
         "favicon.ico",
@@ -337,9 +341,13 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert 'href="plainville/index.html#model"' not in home  # no ranking
     plain_row = home[home.index('<a href="plainville/index.html">') :]
     plain_row = plain_row[: plain_row.index("</tr>")]
-    # Said in full, as on a phone the column headings are not shown (#225).
-    assert '<span class="sub">Intersections not yet ranked</span>' in plain_row
-    assert '<span class="sub">Routes not yet studied</span>' in plain_row
+    # A dash that says what it stands for on hover and to a screen reader; said in full
+    # on a phone, where the column headings are not shown (#225).
+    for words in ("Intersections not yet ranked", "Routes not yet studied"):
+        assert (
+            f'<span class="sub none" title="{words}"><span aria-hidden="true">–</span>'
+            f'<span class="vh">{words}</span></span>'
+        ) in plain_row
     assert (
         home.index("<h3>Example County</h3>")
         < home.index(
@@ -1965,7 +1973,14 @@ def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box(
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert ".wide { overflow-x: auto; }" in style
     narrow = style[style.index("@media (max-width: 640px)") :]
-    assert "display: none" not in narrow[: narrow.index("@media print")]
+    narrow = narrow[: narrow.index("@media print")]
+    # A phone hides only a task's description and a closed county's cities, never a
+    # table's cells or its headings.
+    hidden = [line.split("{")[0].strip() for line in narrow.splitlines() if "display: none" in line]
+    assert hidden == [
+        "section.task > p:not(.sub):not(.also)",
+        "table.index tbody.shut tr:not(.county)",
+    ]
     assert "td, th { display: block; }" not in style
     assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
         '<div class="wide"><table>'
@@ -2930,11 +2945,20 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     tasks = home[home.index('<h2 id="tasks">') : home.index('<h2 id="cities">')]
     titles = re.findall(r"<h3>([^<]+)</h3>", tasks)
     assert titles == [title for _, title, _ in site.HOME_TASKS]
-    assert '<a href="region/index.html">Cities side by side</a>' in tasks
-    assert '<a href="state/index.html">California</a>' in tasks
-    # Only Exampleton has a route study; Plainville is not listed for routes.
-    assert '<a href="exampleton/index.html#routes">Exampleton</a>' in tasks
+    assert 'Or compare <a href="region/index.html">cities side by side</a>' in tasks
+    # Each task has its picture and a menu of where it starts, which with no script
+    # leads to the table of cities.
+    assert tasks.count('<div class="task-ic"><svg ') == 4
+    assert tasks.count('<form class="pick" action="#cities">') == 4
+    assert '<select aria-label="Choose a county"><option value="">Choose a county</option>' in tasks
+    assert '<option value="state/index.html">California</option>' in tasks
+    # Every city has a crash map; only Exampleton is ranked and has a route study.
+    assert '<option value="exampleton/crash-map.html">Exampleton</option>' in tasks
+    assert '<option value="plainville/crash-map.html">Plainville</option>' in tasks
+    assert tasks.count('<option value="exampleton/index.html#model">Exampleton</option>') == 1
+    assert '<option value="exampleton/index.html#routes">Exampleton</option>' in tasks
     assert "plainville/index.html#routes" not in tasks
+    assert "plainville/index.html#model" not in tasks
     # Each task leads to its part of the guide when the guide has one.
     for section, _, _ in site.HOME_TASKS:
         assert (f'href="how-to/index.html#{section}"' in tasks) == site._in_guide(
@@ -2942,9 +2966,15 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
         )
     # Between the figures and the table: the search stays first.
     assert home.index('<form class="find"') < home.index('<div class="tasks">')
-    # What the headline total covers, and that hospital figures count residents.
-    assert '<p class="sub coverage">The crash total counts bike injury crashes police' in home
-    assert "Hospital figures count each county's residents, wherever they were hurt." in home
+    # What the headline total covers, in one line under the figures, and in full over the
+    # table of cities.
+    assert (
+        '<p class="sub coverage">Records run to 2021; hospital figures count each county\'s'
+        ' residents. <a href="#cities">More</a></p>'
+    ) in home
+    table = home[home.index('<h2 id="cities">') :]
+    assert "The crash total counts bike injury crashes police" in table
+    assert "Hospital figures count each county's residents, wherever they were hurt." in table
 
 
 def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
@@ -2960,11 +2990,11 @@ def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
     intro = opening[: opening.index('<div class="at-a-glance">')]
     assert '<div class="intro"><h1>' in intro and '<form class="find"' in intro
     side = opening[opening.index('<div class="at-a-glance">') :]
-    assert side.startswith('<div class="at-a-glance"><div class="figures">')
+    assert '<div class="figures">' in side
     assert '<p class="sub coverage">' in side
     css = (out / "style.css").read_text()
-    wide = css[css.index("@media (min-width: 960px) {\n  div.opening") :]
-    assert "grid-template-columns: minmax(0, 1fr) 19rem" in wide[: wide.index("\n}")]
+    wide = css[css.index("@media (min-width: 860px) {\n  div.opening") :]
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr)" in wide[: wide.index("\n}")]
     # The site's other "glance" box (a city's) keeps its own look.
     assert ".glance {" in css and "div.glance" not in css
 
@@ -4202,3 +4232,76 @@ def test_the_approach_page_s_links_and_figures_match_the_methods() -> None:
         assert figure in model and figure in text, figure
     assert "37 California cities" in city_report.CHOSEN
     assert city_report.APPROACH.endswith("/methods/approach.html")
+
+
+def test_the_home_page_maps_each_city_as_a_dot_sized_by_its_crashes(tmp_path: Path) -> None:
+    # Home page idea 1: a dot for each city at the middle of the crashes its crash map
+    # places in it, with its count and its page, drawn by home.js with the site's copy
+    # of Leaflet. A city whose map places no crash has no dot.
+    config = _outputs(tmp_path)
+    built = site.load(config, tmp_path)
+    rows = [{"lat": 37.1, "lon": -122.1, "la": 1}, {"lat": 37.3, "lon": -122.3, "la": 1}]
+    page = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    page.write_text(f"<html><body><script>const DATA={json.dumps(rows)};</script></body></html>")
+    home = site.home_page(built)
+    data = home[home.index('<script type="application/json" id="bay-dots">') :]
+    data = data[data.index(">") + 1 : data.index("</script>")]
+    exampleton = next(c for c in built.cities if c.id == "exampleton")
+    assert json.loads(data) == [
+        {
+            "name": "Exampleton",
+            "n": site.glance(exampleton).cyclist,
+            "ll": [37.2, -122.2],
+            "href": "exampleton/index.html",
+        }
+    ]
+    assert '<script src="leaflet/leaflet.js" defer></script>' in home
+    assert home.index("leaflet/leaflet.js") < home.index('<script src="home.js" defer></script>')
+    assert '<p class="sub dotnote">Each dot is a city' in home
+    # With no city placed, no map and no note about its dots.
+    page.write_text("<html><body>map</body></html>")
+    bare = site.home_page(built)
+    assert 'id="bay"' not in bare and "dotnote" not in bare
+    assert '<script src="home.js" defer></script>' in bare
+
+
+def test_a_city_s_dot_sits_at_the_middle_of_its_own_crashes(tmp_path: Path) -> None:
+    rows = [
+        {"lat": 37.0, "lon": -122.0, "la": 1},
+        {"lat": 37.2, "lon": -122.4, "la": 1},
+        {"lat": 37.1, "lon": -122.1, "la": 1},
+        {"lat": 40.0, "lon": -120.0, "la": 0},  # shown on the map, but not in the city
+        {"lat": "x", "lon": -122.1, "la": 1},  # cannot be placed
+    ]
+    (tmp_path / "crash_movement_map.html").write_text(f"const DATA={json.dumps(rows)};")
+    city = site.City("t", "T", "x", tmp_path, "t", "t")
+    assert site.city_point(city) == (37.1, -122.1)
+    (tmp_path / "crash_movement_map.html").write_text("<html>no table</html>")
+    assert site.city_point(city) is None
+
+
+def test_the_search_suggests_a_corner_of_two_streets_without_their_kinds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def city(name: str, crashes: int, corners: list[str]) -> types.SimpleNamespace:
+        return types.SimpleNamespace(name=name, n=crashes, corners=corners)
+
+    made = [
+        city("Smallton", 10, ["Elm Street / Oak Avenue"]),
+        city(
+            "Bigton",
+            99,
+            [
+                "A Street / B Street / C Street",
+                "Long Name Road / Main Street",
+                "First Avenue / Pine Way",
+            ],
+        ),
+    ]
+    monkeypatch.setattr(site, "glance", lambda c: site.Glance(years=(2020, 2021), cyclist=c.n))
+    monkeypatch.setattr(site, "corners", lambda c, n=site.TOP: [{"n": x} for x in c.corners])
+    assert site._example(made) == "Try Bigton, or First and Pine"  # type: ignore[arg-type]
+    made[1].corners = ["A Street / B Street / C Street"]
+    assert site._example(made) == "Try Bigton, or Elm and Oak"  # type: ignore[arg-type]
+    assert site._example(made[1:]) == "Try Bigton"  # type: ignore[arg-type]
+    assert site._example([]) == ""
