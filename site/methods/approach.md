@@ -1,6 +1,6 @@
 # How we pick places, and why
 
-Cities have limited money for safer streets. This site helps cities, and the people who push them, decide where to look first. It points to places. It does not say what to build there.
+Cities have limited money for safer streets. This site helps cities, and the people who live in them, decide where to look first. It points to places. It does not say what to build there.
 
 ## The principle: screen the whole network, not just the crash list
 
@@ -17,7 +17,7 @@ Why not just count past crashes? At any one corner bike crashes are rare, so a s
 
 - **It was tested on years it had not seen.** The model was built from crashes through 2020 and scored on crashes from 2021 to 2024, in 37 California cities that played no part in building it. In every one of the 37, its top corners held more of the later bike crashes than a list of past bike crashes did. On average, the top of its list (from 1 corner up to 5% of a city's intersections) held 29.3% of a city's later bike crashes at intersections, against 21.3% for a list of past bike crashes.
 - **It is not a secret recipe.** The textbook form of the standard method, compared after the main results were in, scores nearly as well (28.3%). The gain comes mainly from the principle, not from tuning.
-- **Stand-out corners held up.** Taken together, the corners picked from records through 2020 in the same held-back cities went on to record about three times the crashes typical for corners like them. Where the kind of collision could be read for earlier and later crashes, 41% of the later ones (28 of 68) repeated an earlier kind, against 20% when kinds were shuffled among the city's corners. A city-by-city check could not be judged: it needed five cities with enough crashes, and only four had them.
+- **Stand-out corners held up.** Taken together, the corners picked from records through 2020 in the same held-back cities went on to record about three times the crashes typical for corners like them in 2021 to 2024. Where the kind of collision could be read for earlier and later crashes, 41% of the later ones (28 of 68) repeated an earlier kind, against 20% when kinds were shuffled among the city's corners. A city-by-city check could not be judged: it needed five cities with enough crashes, and only four had them.
 - **The main tests were written down before they were run**, and the parts that did not pass are reported too. The details are in [how the risky intersections are found](risky-intersections.html).
 
 ## You don't have to take our word for it
