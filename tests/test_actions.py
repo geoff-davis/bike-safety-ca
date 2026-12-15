@@ -7,6 +7,7 @@ import html
 import io
 import json
 import math
+import re
 import shutil
 import types
 from pathlib import Path
@@ -1026,10 +1027,21 @@ def test_a_long_briefing_still_prints_on_two_pages(tmp_path: Path) -> None:
             "id": f"corner.{n}",
             "place": n,
             "name": f"{long} ({n})",
-            "routes": {**model.get("routes", {}), "heavy_children": True},
+            "routes": {
+                **model.get("routes", {}),
+                "heavy_children": True,
+                "school_walk_trips": "walk210",
+            },
         }
         for n in range(1, city_report.BRIEF_PLACES + 1)
     ]
+    # RRS-03: with the band's map and every card's facts (a school count and a plan
+    # line), the build cuts what it must and the briefing still prints on two pages.
+    held["numbers"] = {**held["numbers"], "walk210": {"text": "210", "value": 210}}
+    held["plan_lines"] = {
+        "plan": {"plan": "Town Bicycle and Pedestrian Plan", "url": "https://example.org/p.pdf"},
+        "entries": {},
+    }
     note = "Police reporting appears to have fallen in 2023-2025. " * 3
     out = tmp_path / "site" / "town" / "report"
     out.mkdir(parents=True)
@@ -1039,9 +1051,18 @@ def test_a_long_briefing_still_prints_on_two_pages(tmp_path: Path) -> None:
     page.write_text(
         '<!DOCTYPE html><html><head><link rel="stylesheet" href="../../style.css"></head>'
         '<body><main class="report">'
-        + city_report.briefing(held, "December 2026", ["Crash records: TIMS"], notes=[note])
+        + city_report.briefing(
+            held,
+            "December 2026",
+            ["Crash records: TIMS"],
+            notes=[note],
+            pictures={city_report.BAND_MAP: "stand-out-map.webp"},
+        )
         + "</main></body></html>"
     )
+    from PIL import Image
+
+    Image.new("RGB", city_report.BAND_SIZE, "#ccc").save(out / "stand-out-map.webp")
     printed = build.print_briefing(page)  # stops past two pages
     text = " ".join(pdf_pages(printed))
     assert len(pdf_pages(printed)) <= build.BRIEF_PAGES
@@ -2383,9 +2404,12 @@ def test_draft_reports_say_so_and_ask_for_comments(tmp_path: Path) -> None:
         note = note[: note.index("</p>")]
         assert "<strong>Draft for comment.</strong>" in note, name
         assert 'Write to <a href="mailto:info@example.org">info@example.org</a>.' in note
-        # Right under the band, before anything else is said.
-        assert drafted.index("</div>", drafted.index('class="band"')) + 6 == drafted.index(
-            '<p class="warn draft-note">'
+        # Right under the band, before anything else is said: its headline figures end
+        # it, in the box of its words where it has one.
+        assert re.search(
+            r'<div class="band[^"]*">.*?</ul>(?:</div>)+<p class="warn draft-note">',
+            drafted,
+            re.S,
         ), name
         assert "draft-note" not in page(None), name  # not a draft: no notice
     # A contact that is not an email address is not offered as one to write to.
@@ -3388,3 +3412,90 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     assert page.count("It also met the main list's test.") == 1
     section = page[page.index('<section class="risk">') :]
     assert "also had more bike crashes" not in section[: section.index("</section>")]
+
+
+def test_the_restyled_report_and_briefing(tmp_path: Path) -> None:
+    # Geoff, 2026-12-15: a title band with the stand-out corners map, the findings set
+    # apart, the method folded away, each place's comparison as bars, and in the
+    # briefing short facts on each card in place of the comparison's sentence.
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
+    band = {city_report.BAND_MAP: "stand-out-map.webp"}
+    full, plain = city_report.body(held, "x", band), city_report.body(held, "x")
+    brief = city_report.briefing(held, "December 2026", pictures=band)
+    for page in (full, brief):
+        assert '<figure class="bmap"><img src="stand-out-map.webp"' in page
+        assert "<h2>What this report finds</h2>" in page
+        assert '<details class="how"><summary>How this list was made</summary>' in page
+    assert "bmap" not in plain and '<div class="band">' in plain
+    # In the briefing the map and the cards' facts are parts the build may cut.
+    assert '<!--fill:bandmap--><figure class="bmap">' in brief
+    assert "<!--fill:" not in full
+    timed = [x for x in held["entries"] if x["figures"].get("typical_crashes") is not None]
+    assert timed and full.count('<div class="cmp"') == len(timed)
+    places = brief[brief.index('<ol class="corners">') : brief.index("</ol>")]
+    assert places.count('<div class="cmp"') == min(len(timed), city_report.BRIEF_PLACES)
+    assert "<p>Police recorded" not in places and "<p>Police recorded" in full
+    # The bars' second figure is the similar intersection's, said without "about".
+    assert '<div class="row e"><span>Similar' in full and "<b>about" not in full
+
+
+def test_a_briefing_card_says_what_the_plan_says_of_its_place() -> None:
+    # RRS-02: the card's plan line keeps the full report's three cases: the place named,
+    # its street named with no limits, or neither.
+    from bike_safety_ca.site import city_report as cr
+
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p.pdf", "page_links": True}
+    item = {"id": "P9", "type": "bike", "street": "Oak St", "cross_a": "", "cross_b": "", "page": 4}
+    held = {
+        "entries": [],
+        "numbers": {"n": {"text": "3", "value": 3}, "z": {"text": "0", "value": 0}},
+        "plan_lines": {
+            "plan": plan,
+            "entries": {"corner.1": [item], "corner.2": [], "corner.3": []},
+            "street": {"corner.2": [item]},
+        },
+    }
+    facts = cr.Facts(held)
+    said = {n: cr._brief_facts(facts, {"id": f"corner.{n}"}) for n in (1, 2, 3)}
+    assert "<b>City plan:</b> Named in the Made-up Plan." in said[1]
+    assert "The Made-up Plan names this street but does not say where along it." in said[2]
+    assert "<b>City plan:</b> Not named in the Made-up Plan." in said[3]
+    # The facts are a part the build may cut from the briefing to keep it to two pages.
+    card = cr._figures(
+        facts,
+        {
+            "id": "corner.3",
+            "kind": "corner",
+            "corners": [{}],
+            "figures": {
+                "bike_crashes": "n",
+                "injury_crashes": "n",
+                "severe_crashes": "z",
+                "child_crashes": "z",
+            },
+        },
+        brief=True,
+    )
+    assert '<!--fill:facts--><ul class="facts">' in card
+
+
+def test_the_two_bars_of_a_place_share_one_scale() -> None:
+    # RRS-04: each row of the comparison sizes its own grid, so every track but the bar
+    # is a fixed length: a wider figure in one row must not shorten that row's bar.
+    from importlib import resources
+
+    css = resources.files("bike_safety_ca.site").joinpath("style.css").read_text()
+    rows = re.findall(
+        r"\.report(?: \.report\.briefing)? \.cmp \.row \{[^}]*grid-template-columns:([^;]*);", css
+    )
+    rows += re.findall(
+        r"\.report(?:\.briefing)? \.cmp \.row \{ grid-template-columns:([^;]*);", css
+    )
+    assert rows
+    for tracks in rows:
+        assert "max-content" not in tracks and "auto" not in tracks, tracks
+        assert re.search(r"(\d|em|in|px)\s*$", tracks.strip()), tracks

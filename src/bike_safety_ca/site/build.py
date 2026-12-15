@@ -4068,6 +4068,15 @@ def city_report_page(
     missing = [x["name"] for x in held["entries"] if x["id"] not in pictures]
     if pictures and missing:
         raise SystemExit(f"{city.name} report: no picture of {'; '.join(missing)}")
+    # The title band's map: the city's stand-out corners, as the crash map shows them.
+    if pictures and small_map(
+        out / city.id / "crash-map.html",
+        out / city.id / "report" / "stand-out-map.webp",
+        view="?view=unusual",
+        window=",".join(map(str, city_report.BAND_SIZE)),
+        size=city_report.BAND_SIZE,
+    ):
+        pictures[city_report.BAND_MAP] = "stand-out-map.webp"
     credits = [CRASH_CREDIT, OSM_CREDIT]
     # The two-page briefing beside the report (#303): printed to a PDF where a browser
     # is at hand (``print_briefing``), else offered as the page that prints to it.
