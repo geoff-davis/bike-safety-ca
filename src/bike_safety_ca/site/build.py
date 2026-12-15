@@ -381,8 +381,8 @@ def load(path: Path, root: Path) -> Site:
             if framing.name in {*RESERVED, "predicted-risk"}:
                 raise ValueError(
                     f"{path}: {city.name}: its config's framing {framing.name!r} has the name"
-                    " the site gives the risk map, the corner list or the map of the"
-                    f" {ranking.UNUSUAL_SHORT.lower()}"
+                    " the site gives the risk map, the intersection list or the map of"
+                    f" {ranking.UNUSUAL.lower()}"
                 )
     return Site(
         title=raw["title"],
@@ -1957,8 +1957,8 @@ def _pdf_label(published: str, city: City) -> str:
     fixed = {
         "risky-intersections": "Risky intersections map",
         "top-corners": "Risky intersections list",
-        "unusual-corners": f"{ranking.UNUSUAL_SHORT} map",
-        "unusual-corners-list": f"{ranking.UNUSUAL_SHORT} list",
+        "unusual-corners": f"{ranking.UNUSUAL}: map",
+        "unusual-corners-list": f"{ranking.UNUSUAL}: list",
     }
     if name in fixed:
         return fixed[name]
@@ -3657,9 +3657,14 @@ def add_bar(
 # crash map's links to the model's write-up (``links.MODEL_DOC``, on GitHub) go there.
 # Each is (the link on the map, the section's id on the site's page, or None for the page).
 MODEL_PAGE = "risky-intersections"
-# The section was renamed (#132); both documents keep an anchor with its old id, so the
-# map's link to the old heading (the one it makes) and any to the new one both go there.
+# The section was renamed twice (#132, then "intersections" for "corners" in December
+# 2026); the write-up keeps an anchor with each old id, so the link of a map made before
+# either renaming and the one a map makes now all go there.
 MODEL_LINKS = [
+    (
+        f'href="{links.MODEL_DOC}#56-more-crashes-than-similar-intersections"',
+        "more-crashes-than-similar-intersections",
+    ),
     (
         f'href="{links.MODEL_DOC}#56-more-crashes-than-similar-corners"',
         "more-crashes-than-similar-intersections",

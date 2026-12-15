@@ -1428,7 +1428,7 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     # Its list is printed alone too (site review 3), with the corner's figures.
     assert (out / "unusual_list.pdf").exists()
     listed = (out / "unusual_list.md").read_text()
-    assert listed.startswith("# Stand-out corners: ") and "| 1 | " in listed
+    assert listed.startswith("# More crashes than similar intersections: ") and "| 1 | " in listed
     assert "| 3 | about 0.4 | Very unlikely |" in listed
     odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
     assert "--virtual-time-budget=15000" in odd

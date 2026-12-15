@@ -23,7 +23,8 @@ share:
   image: images/share.png
   alt: >-
     Bike Safety CA: where should Bay Area cities fix streets for bikes first? Beside it,
-    Berkeley's crash map with its stand-out corners numbered.
+    Berkeley's crash map with the intersections that have more crashes than similar ones
+    numbered.
 intro: >-
   Where people on bikes are being hurt, which intersections are likely to see more bike
   crashes, and how many bike injuries are treated in hospitals. Made from public records, for city
