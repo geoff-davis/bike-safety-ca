@@ -11,7 +11,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pytest
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Polygon, box
 
 from bike_safety_ca import CAR, CHILD
 from bike_safety_ca.checks import corridors as check
@@ -276,6 +276,164 @@ def test_the_floor_and_the_reported_totals_count_a_corner_crash_once() -> None:
         min_later=20,
     )
     assert scored.loc[scored.outcome == "All cyclists", "rank score"].notna().all()
+
+
+def test_a_divided_street_s_two_halves_are_counted_once() -> None:
+    # OSM maps a divided street as two one-way halves running opposite ways; the street
+    # is as long as one of them. A true one-way street, and halves too far apart to be
+    # one road, keep their full length.
+    lines = gpd.GeoDataFrame(
+        {
+            "name": ["Grand Road", "Grand Road", "Elm Street", "Far Road", "Far Road"],
+            "highway": ["primary"] * 2 + ["residential"] + ["primary"] * 2,
+            "oneway": ["yes", "yes", "yes", "yes", "yes"],
+        },
+        geometry=[
+            LineString([(0, 0), (1000, 0)]),
+            LineString([(1000, 15), (0, 15)]),
+            LineString([(0, 300), (500, 300)]),
+            LineString([(0, 600), (800, 600)]),
+            LineString([(800, 700), (0, 700)]),
+        ],
+        crs="EPSG:26910",
+    )
+    labels = check.street_labels(lines["name"])
+    km = check.piece_lengths(lines, box(-1, -1, 2000, 2000), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Elm": 0.5, "Far": 1.6, "Grand": 1.0}
+    # DKM-01: a half whose partner lies outside the area, or in another piece, keeps
+    # its own length; one whose partner is partly inside shares only what both cover.
+    grand = lines.iloc[:2]
+    km = check.piece_lengths(grand, box(-50, -50, 2000, 10), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Grand": 1.0}
+    key = check.piece("Town")
+    km = check.piece_lengths(grand, box(-50, -50, 2000, 50), box(-50, -50, 2000, 10), labels, key)
+    assert km.round(3).to_dict() == {"Grand (Town)": 1.0, "Grand (elsewhere)": 1.0}
+    km = check.piece_lengths(grand, box(-50, -50, 400, 50), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Grand": 0.4}
+    # DKM-03: the longest street under a name is judged by the same lengths, so a
+    # divided 1 km Park Avenue is shorter than a 1.5 km Park Place.
+    park = gpd.GeoDataFrame(
+        {
+            "name": ["Park Avenue", "Park Avenue", "Park Place"],
+            "highway": ["primary", "primary", "residential"],
+            "oneway": ["yes", "yes", None],
+        },
+        geometry=[
+            LineString([(0, 0), (1000, 0)]),
+            LineString([(1000, 15), (0, 15)]),
+            LineString([(0, 500), (1500, 500)]),
+        ],
+        crs="EPSG:26910",
+    )
+    by_name = check.streets_by_name(park)
+    assert by_name == {"PARK": ["PARK PLACE", "PARK AVENUE"]}
+    assert check.reported_street("Park", by_name) == "PARK PLACE"
+    # DKM-04: one side split into several ways is still one 1 km road, and still
+    # shorter than a 1.1 km Park Place.
+    avenue = [(0, 0), (1000, 0)]
+    back = [(1000 - 100 * k, 15) for k in range(11)]
+    split = gpd.GeoDataFrame(
+        {
+            "name": ["Park Avenue"] * 11 + ["Park Place"],
+            "highway": ["primary"] * 11 + ["residential"],
+            "oneway": ["yes"] * 11 + [None],
+        },
+        geometry=[
+            LineString(avenue),
+            *[LineString(back[k : k + 2]) for k in range(10)],
+            LineString([(0, 500), (1100, 500)]),
+        ],
+        crs="EPSG:26910",
+    )
+    labels = check.street_labels(split["name"])
+    km = check.piece_lengths(split, box(-50, -50, 2000, 600), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Park": 1.0, "Park Place": 1.1}
+    assert check.streets_by_name(split) == {"PARK": ["PARK PLACE", "PARK AVENUE"]}
+    # Splits that fall at different places on the two sides pair each way with another
+    # part of the road; the ways along one side still make one stretch.
+    for cut in (600, 400):
+        staggered = gpd.GeoDataFrame(
+            {
+                "name": ["Park Avenue"] * 4 + ["Park Place"],
+                "highway": ["primary"] * 4 + ["residential"],
+                "oneway": ["yes"] * 4 + [None],
+            },
+            geometry=[
+                LineString([(0, 0), (400, 0)]),
+                LineString([(400, 0), (1000, 0)]),
+                LineString([(cut, 15), (0, 15)]),
+                LineString([(1000, 15), (cut, 15)]),
+                LineString([(0, 500), (1100, 500)]),
+            ],
+            crs="EPSG:26910",
+        )
+        labels = check.street_labels(staggered["name"])
+        box_ = box(-50, -50, 2000, 600)
+        km = check.piece_lengths(staggered, box_, None, labels, check.piece(None))
+        assert km.round(3).to_dict() == {"Park": 1.0, "Park Place": 1.1}, cut
+        assert check.streets_by_name(staggered) == {"PARK": ["PARK PLACE", "PARK AVENUE"]}
+        # A city limit across the stretch: each side is half in and half out, so each
+        # piece is 0.5 km, even where clipping leaves a stub of a way without its partner.
+        town = check.piece("Town")
+        km = check.piece_lengths(staggered, box_, box(500, -50, 2000, 200), labels, town)
+        assert km.round(3).to_dict() == {
+            "Park (Town)": 0.5,
+            "Park (elsewhere)": 0.5,
+            "Park Place (elsewhere)": 1.1,
+        }, cut
+    # An outline that clips a way into a line and a lone point (DKM-05) does not stop it.
+    staggered = staggered.iloc[:4].set_geometry(
+        [
+            LineString([(0, 0), (400, 0)]),
+            LineString([(400, 0), (1000, 0)]),
+            LineString([(400, 15), (0, 15)]),
+            LineString([(1000, 15), (400, 15)]),
+        ]
+    )
+    pinched = Polygon([(-50, -5), (300, 0), (350, 5), (400, 0), (1100, -5), (1100, 50), (-50, 50)])
+    km = check.piece_lengths(staggered, pinched, None, labels, check.piece(None))
+    assert km.round(2).to_dict() == {"Park": 1.0}  # the longer side, all inside
+    # Where the divided stretch ends, the two sides meet at one point, one ending where
+    # the other starts back the other way; that is not one side carried on.
+    joined = gpd.GeoDataFrame(
+        {"name": ["Grand Road"] * 2, "highway": ["primary"] * 2, "oneway": ["yes"] * 2},
+        geometry=[
+            LineString([(0, 0), (1000, 0), (1050, 7)]),
+            LineString([(1050, 7), (1000, 15), (0, 15)]),
+        ],
+        crs="EPSG:26910",
+    )
+    labels = check.street_labels(joined["name"])
+    km = check.piece_lengths(joined, box(-50, -50, 2000, 600), None, labels, check.piece(None))
+    assert km.round(2).to_dict() == {"Grand": 1.05}
+
+
+def test_a_street_s_sidewalks_and_ramps_do_not_add_to_its_length() -> None:
+    # OSM names sidewalks, driveways and ramps after their street.
+    lines = gpd.GeoDataFrame(
+        {
+            "name": ["Elm Street"] * 5,
+            "highway": ["residential", "footway", "footway", "service", "primary_link"],
+        },
+        geometry=[LineString([(0, y), (1000, y)]) for y in (0, 8, -8, 30, 60)],
+        crs="EPSG:26910",
+    )
+    labels = check.street_labels(lines["name"])
+    km = check.piece_lengths(lines, box(-1, -100, 2000, 200), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Elm": 1.0}
+
+
+def test_halves_that_pair_but_name_two_streets_keep_their_own_lengths() -> None:
+    # DKM-02: "Main St" and "Main" pair as one road's halves, but street_labels keeps them
+    # apart; each keeps its full length rather than half of it under two names.
+    lines = gpd.GeoDataFrame(
+        {"name": ["Main St", "Main"], "highway": ["primary"] * 2, "oneway": ["yes", "yes"]},
+        geometry=[LineString([(0, 0), (1000, 0)]), LineString([(1000, 15), (0, 15)])],
+        crs="EPSG:26910",
+    )
+    labels = check.street_labels(lines["name"])
+    km = check.piece_lengths(lines, box(-1, -1, 2000, 2000), None, labels, check.piece(None))
+    assert km.round(3).to_dict() == {"Main": 1.0, "Main Street": 1.0}
 
 
 def test_a_boundary_street_is_counted_once_and_a_boundary_corner_moves_to_its_street() -> None:

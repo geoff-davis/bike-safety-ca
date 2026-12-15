@@ -1695,15 +1695,15 @@ def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) ->
                 "km": numbers.add(
                     f"{key}.km", float(row["km"]), f"{float(row['km']):.1f} km", unit="long"
                 ),
-                # The same length as a report gives it. It adds up every mapped line
-                # that carries the street's name (``corridors.piece_lengths``), so each
-                # side of a divided street is counted.
+                # The same length as a report gives it: the street's length in the
+                # city, a divided street's two one-way halves counted once
+                # (``corridors.piece_lengths``).
                 "miles": numbers.add(
                     f"{key}.miles",
                     round(float(row["km"]) / KM_PER_MILE, 1),
                     miles(float(row["km"])),
-                    unit="of mapped roadway with the street's name in the city, each side of"
-                    " a divided street counted",
+                    unit="along the street in the city, the two sides of a divided street"
+                    " counted once",
                 ),
                 "past": numbers.add(
                     f"{key}.past",
