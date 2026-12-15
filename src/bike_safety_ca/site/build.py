@@ -4402,12 +4402,13 @@ def plan_lines(site: Site, city: City, held: dict[str, Any]) -> dict[str, Any] |
     for source in (yaml.safe_load(listed.read_text()) or []) if listed and listed.exists() else []:
         # PL-04: only for the edition the items were read from, whose pages they give: the
         # same title is not enough (a revision can keep it), so the source must name the
-        # PDF they were read from, still holding the bytes they were read from.
-        if (
-            source.get("city") == city.id
-            and source.get("name") == saved.get("plan")
-            and _same_pdf(site.plans.parent.parent, source.get("pdf"), saved)
+        # PDF they were read from, still holding the bytes they were read from. That
+        # edition is then cited by its title as plan_sources.yaml gives it now (a plan
+        # adopted as drafted drops "draft" from its title without being read again).
+        if source.get("city") == city.id and _same_pdf(
+            site.plans.parent.parent, source.get("pdf"), saved
         ):
+            saved["plan"] = source.get("name") or saved.get("plan")
             saved["url"] = source.get("url") or saved.get("url")
             saved["page_links"] = bool(source.get("page_links"))
     return lines
