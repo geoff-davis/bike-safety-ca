@@ -241,7 +241,7 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
     text = deck.page(s, city, full, taken)
     assert text.count('<section class="slide') == 9
     for said in (
-        "Where to start on bike safety in Exampleton",
+        "What the maps show for Exampleton",
         '<p class="big">300</p>',
         "1 in 3",
         "(100 of 300)",
@@ -352,7 +352,7 @@ def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) ->
     text = deck.site_page(s, decks)
     assert text.count('<section class="slide') == 2 + len(picked) + 1
     for said in (
-        "Where to start on bike safety in your city",
+        "What the maps show for your city",
         '<b class="big">2</b><span class="what">cities</span>',
         '<b class="big">1</b><span class="what">counties</span>',
         "Example: Exampleton",
