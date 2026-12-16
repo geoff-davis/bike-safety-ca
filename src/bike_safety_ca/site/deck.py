@@ -316,6 +316,13 @@ def _open(to: tuple[str, str], said: str = "Open this map") -> str:
     return f'<p class="open"><a href="{e(to[0])}">{said} →</a>{shown}</p>'
 
 
+def _thumb(src: str, href: str, alt: str) -> str:
+    """A card's small picture, opening the view it shows; ``alt`` names it (DQ-03)."""
+    return (
+        f'<a class="thumb" href="{e(href)}"><img src="{e(src)}" alt="{e(alt)}" loading="lazy"></a>'
+    )
+
+
 def _slide(body: str, kind: str = "", label: str = "") -> str:
     return (
         f'<section class="slide {kind}" aria-label="{e(label)}">'
@@ -618,18 +625,63 @@ def slides(
         )
     home = f"{site.url}/{city.id}/" if site.url else at("../index.html")
     shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
-    grant = (
-        "Back a grant with crash counts and school-route figures"
-        if s is not None and s.noun == "schools"
-        else "Back a grant with crash counts and maps"
-    )
+    cards = []
+    # A card goes by its data; its picture only where it was taken (DQ-01).
+    if c is not None:
+        cards.append(
+            _card(
+                1,
+                "Which corners first?",
+                f"{e(c.name)}: {c.recorded} bike crashes where about {_usual(c.usual)} is usual",
+                city.name,
+                _thumb(at(STAND_OUT), on_map(STAND_OUT)[0], f"Stand-out corners in {city.name}")
+                if STAND_OUT in has
+                else "",
+            )
+        )
+    if c is not None and c.pattern:
+        cards.append(
+            _card(
+                2,
+                "What is going wrong there?",
+                f"{c.pattern[0]} of {c.pattern[1]}: {e(c.pattern[2])}",
+                city.name,
+                _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {c.name}")
+                if DIAGRAMS in has
+                else "",
+            )
+        )
+    young = _one_in(found.child, found.cyclist) if found.child_label else ""
+    age = most_hurt(h) if h is not None else None
+    if young or age:
+        said = (
+            f"{young}{' of' if young.endswith('%') else ''} bike crashes involved a rider"
+            f" {e(found.child_label)}"
+            if young
+            else f"Ages {e(age[0])} are hurt most on bikes in {e(h.county)}"  # type: ignore[index,union-attr]
+        )
+        routes = s is not None and f"{ROUTES_SHOT}{s.slug}" in has
+        cards.append(
+            _card(
+                3,
+                "Who is at risk?",
+                said,
+                city.name,
+                _thumb(
+                    at(route_map),
+                    to(f"routes-{s.slug}/map.html")[0],
+                    f"Routes to {s.noun} in {city.name}",
+                )
+                if routes and s is not None
+                else "",
+            )
+        )
     contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
     out.append(
         _slide(
-            '<div class="words"><h2>Use it to</h2><ul class="uses">'
-            "<li>Pick places for Safe Routes to School and safety studies</li>"
-            f"<li>{grant}</li>"
-            "<li>Check the city's plans against where crashes pile up</li></ul>"
+            f'<div class="words"><h2>{_asked(len(cards))} for {name}</h2>'
+            + _cards(cards)
+            + f'<p class="evidence">{EVIDENCE}</p>'
             f'<p class="link"><a href="{e(home)}">{e(shown)}</a></p>'
             '<p class="small">Free and open source, from public crash records. Police reports'
             " miss many crashes, so a finding is a place to look, not a design."
@@ -682,6 +734,16 @@ opacity:.85}
 .uses li{margin:.6cqw 0}
 .end .words{flex:1}
 .link{font-size:2.4cqw;font-weight:700;margin:0 0 2cqw}
+.qs{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5cqw;margin:0 0 1.6cqw}
+.q{background:#fff;color:var(--fg);border-radius:.8cqw;padding:1cqw;min-width:0}
+.q .thumb{display:block;margin:0 0 .8cqw}
+.q img{display:block;width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:.5cqw}
+.q .ask{font-size:1.7cqw;font-weight:700;color:var(--dark);margin:0 0 .4cqw}
+.q .say{font-size:1.25cqw;line-height:1.35;margin:0}
+.q .at{display:none;font-size:1cqw;color:var(--muted);margin:.4cqw 0 0;text-transform:uppercase;
+letter-spacing:.05em}
+.evidence{font-size:1.5cqw;margin:0 0 1.4cqw}
+.end h2{margin-bottom:1.6cqw}
 .small{font-size:1.15cqw;line-height:1.45;opacity:.85;margin:0 0 .8cqw}
 .bars{flex:1;min-width:0;display:flex;flex-direction:column;gap:2cqw}
 .kinds{display:grid;grid-template-columns:1fr 1fr;gap:1cqw;margin:0 0 .5cqw}
@@ -734,7 +796,8 @@ nav.deck a{color:var(--accent)}
   .words{flex:none}
   h1{font-size:30px}h2{font-size:22px}.kicker{font-size:12px}.sub{font-size:16px}
   .big{font-size:48px}.big.second{font-size:34px}.what{font-size:15px}
-  .note,.small,.open{font-size:13px}.uses{font-size:17px}.link{font-size:18px}
+  .note,.small,.open,.q .say{font-size:13px}.q .ask{font-size:16px}
+  .qs{grid-template-columns:1fr}.evidence{font-size:14px}.q .at{font-size:11px}.uses{font-size:17px}.link{font-size:18px}
   .pair .where{font-size:16px}.bar,.age,.key{font-size:13px}.bar b{font-size:15px}
   .bar .track,.track{height:14px}.bar{grid-template-columns:1fr 130px;gap:8px}.age{grid-template-columns:52px 1fr 56px}
   .ages .mark{border-left-width:2px}.key .mark{height:12px}
@@ -794,6 +857,43 @@ def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str])
     return _page(site, title, described, body, "../../", city.name)
 
 
+def arrow(turn: int) -> str:
+    """A button's arrow, drawn: a glyph needs a font that has it, and a page copied
+    elsewhere may not."""
+    return (
+        f'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"'
+        f' style="display:block;transform:rotate({turn}deg)"><path d="M2 8h11M9 4l4 4-4 4"'
+        ' fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"'
+        ' stroke-linejoin="round"/></svg>'
+    )
+
+
+def _card(n: int, ask: str, say: str, city: str, picture: str = "") -> str:
+    """A question the site answers, with its picture and its answer from the data;
+    ``city`` is shown on the site's deck only. No ``div`` inside: ``_cards`` finds the
+    card by its end."""
+    return (
+        f'<div class="q" data-q="{n}">{picture}<p class="ask">{e(ask)}</p>'
+        f'<p class="say">{say}</p><p class="at">{e(city)}</p></div>'
+    )
+
+
+CARD = re.compile(r'<div class="q" data-q="(\d)">.*?</div>', re.S)
+QUESTIONS = {1: "One question", 2: "Two questions", 3: "Three questions"}
+EVIDENCE = (
+    "Evidence for Safe Routes to School, a Local Roadway Safety Plan, or a grant"
+    " application (ATP, HSIP, SS4A)."
+)
+
+
+def _cards(cards: Sequence[str]) -> str:
+    return f'<div class="qs">{"".join(cards)}</div>' if cards else ""
+
+
+def _asked(n: int) -> str:
+    return f"{QUESTIONS[n]} it answers" if n in QUESTIONS else "Use it as evidence"
+
+
 def _page(
     site: build.Site, title: str, described: str, body: str, up: str, back: str, style: str = ""
 ) -> str:
@@ -811,9 +911,9 @@ def _page(
         f"</head><body>{build.SKIP}"
         '<nav class="deck" aria-label="Slides">'
         f'<a href="../index.html">{e(back)}</a>'
-        '<button id="prev" type="button" aria-label="Previous slide">&larr;</button>'
+        f'<button id="prev" type="button" aria-label="Previous slide">{arrow(180)}</button>'
         '<span id="at" aria-live="polite"></span>'
-        '<button id="next" type="button" aria-label="Next slide">&rarr;</button>'
+        f'<button id="next" type="button" aria-label="Next slide">{arrow(0)}</button>'
         "</nav>"
         f'<main id="main">{body}</main>'
         f"<script>{SCRIPT}</script></body></html>"
@@ -973,13 +1073,29 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     home = f"{site.url}/" if site.url else "../index.html"
     contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
     hospital = any(label == EXAMPLES[-1][0] for label, _, _ in picked)
+    # The corner cards from the city shown up close, the last from the routes' city.
+    by_label = {label: d for label, d, _ in picked}
+    cards = []
+    # Each card from the first of its example cities that has it (DQ-02).
+    for n, labels in ((1, (3,)), (2, (3,)), (3, (4, 0))):
+        for source in (by_label.get(EXAMPLES[i][0]) for i in labels):
+            if source is None:
+                continue
+            last = slides(
+                site,
+                source.city,
+                source.found,
+                sorted(source.taken),
+                f"../{source.city.id}/{FOLDER}/",
+            )[-1]
+            found = [m.group(0) for m in CARD.finditer(last) if m.group(1) == str(n)]
+            if found:
+                cards += found
+                break
     out.append(
         _slide(
-            '<div class="words"><h2>Use it to</h2><ul class="uses">'
-            "<li>Pick places for Safe Routes to School and safety studies</li>"
-            "<li>Back a grant with crash counts and maps</li>"
-            "<li>Check a city's plans against where crashes pile up</li></ul>"
-            f'<p class="link"><a href="{e(home)}">{e(host or "The home page")}</a></p>'
+            f'<div class="words"><h2>{_asked(len(cards))}</h2>{_cards(cards)}'
+            f'<p class="evidence">{EVIDENCE}</p><p class="link"><a href="{e(home)}">{e(host or "The home page")}</a></p>'
             '<p class="small">Find your city on the home page. Free and open source, from'
             " public crash records. Police reports miss many crashes, so a finding is a"
             f" place to look, not a design.{contact}</p>"
@@ -1006,6 +1122,7 @@ background:rgba(15,63,37,.85);padding:.2cqw .7cqw;border-radius:.4cqw}
 .tiles a{display:block;text-decoration:none;font-size:1.05cqw;line-height:1.2;color:var(--fg)}
 .tiles .blank{display:block;aspect-ratio:3/2;border-radius:.6cqw;background:#fff;
 border:1px solid var(--line)}
+.q .at{display:block}
 .from{font-size:1.2cqw;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
 margin:0 0 1cqw}
 @media STACKED{
