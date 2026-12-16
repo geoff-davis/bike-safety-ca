@@ -29,3 +29,22 @@
 - No findings. Both decks use the requested tour wording on their covers, in page titles and in descriptions and share metadata. Synthetic cases verified the host without its scheme or trailing slash, the site-title fallback and escaping of ampersands in city and site names. The diff leaves the other slides unchanged.
 - The staged diff matched the snapshot. All 175 deck and site tests passed. I checked generated HTML without browser or print rendering for this wording change.
 - Verdict: accepted
+
+## Handoff, loop tour-cover-2, round 1
+
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-tour-cover`
+- Reviewer: `bsc-reviewer` (Codex), pane `wF:p2`; expires (UTC) `2026-12-16T21:47Z`
+- Tree: `84a5e6731fb423106ebbe7002f5b927aa293b648`; snapshot `/tmp/bsc-review/tour-cover-r2/` (staged.diff is against origin/main)
+- What changed since the accepted round: a merge of main (PR 404, deck cards)
+  into this branch, which conflicted in `tests/test_site.py`
+  (`test_the_city_page_links_its_deck_...`). Resolved by keeping main's card
+  assertions and replacing main's old cover-title assertion ("Where to start on
+  bike safety in Exampleton") with this branch's two ("What the maps show for
+  Exampleton", "A quick tour of "). No source file conflicted.
+- Checks: `make check` on the staged merge, 2022 passed.
+
+## Verdict, tour-cover-2, round 1
+
+- No findings. The conflict resolution retains the city and home page card assertions and checks the revised tour headline and kicker. Both covers, page titles and descriptions use the tour wording. Other slides are unchanged.
+- The staged diff passed the reverse check against the snapshot. All 177 deck and site tests passed. I reviewed generated HTML through the tests without browser or print rendering.
+- Verdict: accepted

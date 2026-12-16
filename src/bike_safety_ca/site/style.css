@@ -214,6 +214,31 @@ section.reports h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
 section.reports ul { margin: 0; padding-left: 1.2rem; }
 section.reports li { margin: .45rem 0; }
 section.reports li > a { font-weight: 600; }
+/* A slide deck as a card with a small picture of its cover (build.py: deck_card): on a
+   city's page under its buttons, on the home page under its figures. Filled in the
+   site's soft green, so it does not read as another box of reports. */
+a.deck-card { display: flex; gap: 1rem; align-items: center; margin: 1.25rem 0 0;
+  padding: .75rem; border-radius: 8px; background: var(--soft); color: var(--fg);
+  text-decoration: none; max-width: 40rem; }
+a.deck-card:hover { background: #e2ece5; }
+a.deck-card .cover { flex: 0 0 9.5rem; aspect-ratio: 16 / 9; border-radius: 5px;
+  background: #0f3f25; padding: 5px; box-sizing: border-box; overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+a.deck-card .cover img { display: block; width: 100%; height: 100%; object-fit: cover;
+  border-radius: 3px; background: #fff; }
+a.deck-card .words { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+a.deck-card b { font-size: 17px; line-height: 1.3; }
+a.deck-card .says { font-size: 14px; color: var(--muted); line-height: 1.4; }
+a.deck-card .go { font-size: 15px; font-weight: 600; color: var(--accent); }
+a.deck-card:hover .go { text-decoration: underline; }
+div.at-a-glance a.deck-card { margin-top: 1rem; }
+/* On a phone the card stays short: a smaller cover, and no line under the title. */
+@media (max-width: 640px) {
+  a.deck-card { gap: .75rem; padding: .6rem; }
+  a.deck-card .cover { flex-basis: 6.5rem; padding: 3px; }
+  a.deck-card b { font-size: 15px; }
+  a.deck-card .says { display: none; }
+}
 details.meeting { margin: 1rem 0 1.5rem; font-size: 15px; }
 details.meeting summary { cursor: pointer; font-weight: 600; min-height: 44px; }
 details.meeting ul { margin: .2rem 0 0; padding-left: 1.2rem; }
@@ -292,7 +317,7 @@ a.badge:hover { background: var(--accent); color: #fff; }
 @media print {
   .skip { display: none; }
   header, div.crumbs, nav.actions { display: none; }
-  details.meeting, p.lead-actions, p.to-sections { display: none; }
+  details.meeting, p.lead-actions, p.to-sections, a.deck-card { display: none; }
   .screen { display: none; }
   .region-city { break-inside: avoid; }
   /* On paper the index fits the page and wraps, rather than being cut at its edge. */

@@ -1481,11 +1481,14 @@ def city_page(
     briefing: str = "",
     residents: str = "",
     briefing_size: str = "",
+    slides: int = 0,
+    cover: str = "",
 ) -> str:
     """A city's page; ``report``: the build wrote its printable report, ``briefing``
     the address of its two-page briefing beside it (#303) and ``briefing_size`` the size of
     its PDF, and ``residents`` the address of its residents' version, where the build
-    wrote one. ``on_map`` is the number of
+    wrote one. ``slides`` is the number of slides in the city's deck (none: no card for
+    it) and ``cover`` the picture on its cover, from the city's folder. ``on_map`` is the number of
     the city's bike crashes its crash map holds, and ``at_edge`` how many of those it
     marks as outside the city's outline, when they are known (``map_count``,
     ``map_at_edge``)."""
@@ -1556,6 +1559,21 @@ def city_page(
         )
         + "</p>"
     )
+    # The city's slide deck (``site/deck.py``) as a card with its cover under the
+    # buttons: the best first thing to show a newcomer, so not folded away with the
+    # meeting links.
+    if slides:
+        parts.append(
+            deck_card(
+                "deck/index.html",
+                f"A quick tour, in {slides} slides",
+                # What the deck is for, not what is on each slide: a deck leaves out a slide
+                # it has no figures for. An introduction to the tools, not the city's findings.
+                f"What this site's maps show for {city.name}, and how to use them. Good for"
+                " introducing the site to someone.",
+                cover,
+            )
+        )
     if report:
         parts.append(
             _reports_box(
@@ -1590,7 +1608,6 @@ def city_page(
         '<a href="#reports">The reports on where to start</a>' if report else "",
         '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
         '<a href="#cite">Credit this page: a line to paste</a>',
-        '<a href="deck/index.html">A short slide deck to show city staff</a>',
         _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
     ]
     parts.append(
@@ -2391,6 +2408,37 @@ def _bay_map(shown: Sequence[City]) -> str:
     )
 
 
+# A slide deck's slides, and the first picture on its cover (``site/deck.py``).
+SLIDE = re.compile(r'<section class="slide[ "]')
+COVER_PICTURE = re.compile(r'<img src="([^"]+)"')
+
+
+def deck_shape(html: str) -> tuple[int, str]:
+    """How many slides a deck page holds, and the address of the first picture on its
+    cover slide as the deck gives it ("" where the cover has none)."""
+    slides = [m.start() for m in SLIDE.finditer(html)]
+    if not slides:
+        return 0, ""
+    cover = html[slides[0] : slides[1] if len(slides) > 1 else len(html)]
+    found = COVER_PICTURE.search(cover)
+    return len(slides), found.group(1) if found else ""
+
+
+def deck_card(href: str, title: str, says: str, picture: str = "") -> str:
+    """A slide deck offered as a card with a small picture of its cover: on a city's page
+    under its buttons, on the home page beside its figures. The whole card is the link."""
+    cover = (
+        f'<span class="cover"><img src="{e(picture)}" alt="" loading="lazy"></span>'
+        if picture
+        else '<span class="cover"></span>'
+    )
+    return (
+        f'<a class="deck-card" href="{e(href)}">{cover}<span class="words">'
+        f'<b>{e(title)}</b><span class="says">{e(says)}</span>'
+        '<span class="go">View slides <span aria-hidden="true">→</span></span></span></a>'
+    )
+
+
 # The kinds of street a search example leaves off a name: "Shattuck and Ashby" finds the
 # corner of Shattuck Avenue and Ashby Avenue.
 STREET_KINDS = frozenset(
@@ -2420,9 +2468,11 @@ def _example(shown: Sequence[City]) -> str:
     return f"Try {cities[0].name}"
 
 
-def home_page(site: Site) -> str:
+def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     """The home page: what the site is, a search, three figures, then every city in one
-    table, grouped by county, then the hospital figures, by county and statewide."""
+    table, grouped by county, then the hospital figures, by county and statewide.
+    ``slides``: how many slides the site's own deck has (none: no card for it), and
+    ``cover`` the address of the picture on its cover, from the site's root."""
     shown = [c for c in site.cities if any(c.county == k for k in site.counties)]
     looks = [glance(c) for c in site.cities]
     total = sum(look.cyclist for look in looks if look.years)
@@ -2435,11 +2485,6 @@ def home_page(site: Site) -> str:
             " which goes through what each page shows and how to get from a school or a"
             " street you care about to the places worth a closer look.</p>"
         )
-    # The site's own slide deck (``deck.site_page``), for showing the site to someone.
-    hero.append(
-        '<p class="how sub">Showing the site to someone? <a href="deck/index.html">A short'
-        " slide deck</a> walks through it with examples from its cities.</p>"
-    )
     example = _example(shown)
     hero.append(
         '<form class="find" role="search" action="#">'
@@ -2470,6 +2515,18 @@ def home_page(site: Site) -> str:
             else ""
         )
         + _in_brief(shown)
+        # The site's own slide deck (``deck.site_page``), for a newcomer or for showing
+        # the site to someone, under the figures.
+        + (
+            deck_card(
+                "deck/index.html",
+                f"New here? Take a quick tour in {slides} slides",
+                "How the site's maps and tools work, with examples from its cities.",
+                cover,
+            )
+            if slides
+            else ""
+        )
         + "</div></div>"
     ]
     hero.append(_home_tasks(site, shown, counties))
@@ -4487,6 +4544,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     from bike_safety_ca.site import deck  # it imports this module
 
     decks: list[deck.CityDeck] = []  # each city's deck, for the site's own
+    shapes: dict[str, tuple[int, str]] = {}  # each city's deck: slides, cover picture
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:
@@ -4536,7 +4594,14 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         )
         taken |= {deck.CRASH_SHOT} if thumb else set()
         taken |= {deck.ROUTES_SHOT + slug for slug in routes}
-        page(f"{city.id}/{deck.FOLDER}/index.html", deck.page(site, city, shown, sorted(taken)))
+        slides = deck.page(site, city, shown, sorted(taken))
+        page(f"{city.id}/{deck.FOLDER}/index.html", slides)
+        count, cover = deck_shape(slides)
+        # With no stand-out map on the deck's cover, the card shows the crash map's.
+        shapes[city.id] = (
+            count,
+            (f"{deck.FOLDER}/{cover}" if cover else ("crash-map.webp" if thumb else "")),
+        )
         decks.append(deck.CityDeck(city, shown, frozenset(taken)))
         report: str | None = None
         extra: dict[str, str] = {}
@@ -4629,6 +4694,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 briefing=briefing,
                 residents=residents,
                 briefing_size=briefing_size,
+                slides=shapes[city.id][0],
+                cover=shapes[city.id][1],
             ),
         )
     for county in site.counties.values():
@@ -4672,8 +4739,14 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     page("methods/index.html", methods_index(site))
     for name in methods(site):
         page(f"methods/{name}.html", method_page(site, name))
-    page(f"{deck.SITE_FOLDER}/index.html", deck.site_page(site, decks))
-    page("index.html", home_page(site))
+    whole = deck.site_page(site, decks)
+    page(f"{deck.SITE_FOLDER}/index.html", whole)
+    count, cover = deck_shape(whole)
+    # The deck's pictures are addressed from its folder, one down from the site's root.
+    page(
+        "index.html",
+        home_page(site, count, posixpath.normpath(f"{deck.SITE_FOLDER}/{cover}") if cover else ""),
+    )
     (out / SEARCH_INDEX).write_text(
         json.dumps(search_index(site, out), ensure_ascii=False, separators=(",", ":"))
     )
