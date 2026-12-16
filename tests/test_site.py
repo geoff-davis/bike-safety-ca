@@ -166,6 +166,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "county/example/index.html",
         "county/example/example-county-bike-injuries.pdf",
         "exampleton/index.html",
+        "exampleton/deck/index.html",  # the city's slide deck (site/deck.py)
         "exampleton/crash-map.html",
         "exampleton/exampleton-crash-map.pdf",
         "exampleton/exampleton-corner-1.pdf",
@@ -173,6 +174,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "exampleton/exampleton-night.pdf",
         "exampleton/routes-exampleton-schools/map.html",
         "plainville/index.html",
+        "plainville/deck/index.html",
         "plainville/crash-map.html",
         "plainville/plainville-crash-map.pdf",
         "plainville/plainville-risky-intersections-map.pdf",
@@ -181,8 +183,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 10  # the seven city, county and state pages, the cities side by side,
-    # methods and 404.html
+    assert len(built) == 12  # the seven city, county and state pages, the cities side by side,
+    # methods, 404.html and each city's slide deck
     # Each print's former address goes on to the name that says what it is (December
     # 2026); the risk map was also published as "predicted risk" before that.
     assert (out / "_redirects").read_text() == (
@@ -1953,7 +1955,9 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     # Every page's bar links it, from wherever the page sits: the city pages, the crash
     # map, a route map, the hospital reports and the page for an address the site lacks.
     assert (out / "exampleton" / "routes-exampleton-schools" / "map.html").is_file()
-    pages = sorted(out.rglob("*.html"))
+    # A city's slide deck has no bar: its slides fill the window, with a link back to
+    # the city's page beside the slide buttons (site/deck.py).
+    pages = sorted(p for p in out.rglob("*.html") if p.parent.name != "deck")
     assert len(pages) > 9
     for page in pages:
         up = "../" * (len(page.relative_to(out).parts) - 1)
@@ -4328,3 +4332,17 @@ def test_the_search_suggests_a_corner_of_two_streets_without_their_kinds(
     assert site._example(made) == "Try Bigton, or Elm and Oak"  # type: ignore[arg-type]
     assert site._example(made[1:]) == "Try Bigton"  # type: ignore[arg-type]
     assert site._example([]) == ""
+
+
+def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "exampleton" / "index.html").read_text()
+    assert '<a href="deck/index.html">A short slide deck to show city staff</a>' in page
+    text = (out / "exampleton" / "deck" / "index.html").read_text()
+    assert "Where to start on bike safety in Exampleton" in text
+    assert '<a href="../index.html">Exampleton</a>' in text  # back to the city's page
+    # Printed, one slide to a page; with no browser, no pictures.
+    assert "@page{size:11in 6.1875in;margin:0}" in text and "break-after:page" in text
+    assert "<img" not in text
