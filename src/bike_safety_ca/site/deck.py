@@ -479,8 +479,8 @@ def slides(
     )
     out.append(
         _slide(
-            f'<div class="words"><p class="kicker">{e(site.title)}</p>'
-            f"<h1>Where to start on bike safety in {name}</h1>"
+            f'<div class="words"><p class="kicker">{e(tour(site))}</p>'
+            f"<h1>What the maps show for {name}</h1>"
             '<p class="sub">Free · built from public crash records</p></div>' + cover_map,
             "cover",
             "Cover",
@@ -846,12 +846,19 @@ show(asked(),false);})();
 ).replace("STACKED", STACKED)
 
 
+def tour(site: build.Site) -> str:
+    """What the decks are: a tour of the site's tools, not a city's findings (Geoff,
+    2026-12-16), named by the site's address where it has one."""
+    host = re.sub(r"^https?://", "", site.url).rstrip("/") if site.url else ""
+    return f"A quick tour of {host or site.title}"
+
+
 def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> str:
     """The city's deck as a page of the site, two folders below its root."""
-    title = f"Where to start on bike safety in {city.name}"
+    title = f"What the maps show for {city.name}"
     described = (
-        f"A short slide deck for {city.name} staff and officials: the crash map, the"
-        " corners that stand out, and how the site can help."
+        f"{tour(site)}: what its maps show for {city.name} and how to use them, for"
+        " introducing the site to someone."
     )
     body = "".join(slides(site, city, found, taken))
     return _page(site, title, described, body, "../../", city.name)
@@ -1001,8 +1008,8 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     collage = collage[:COLLAGE]
     out = [
         _slide(
-            f'<div class="words"><p class="kicker">{e(site.title)}</p>'
-            "<h1>Where to start on bike safety in your city</h1>"
+            f'<div class="words"><p class="kicker">{e(tour(site))}</p>'
+            "<h1>What the maps show for your city</h1>"
             f'<p class="sub">Free · built from public crash records · {len(shown)}'
             f" cit{'ies' if len(shown) != 1 else 'y'} so far</p></div>"
             + (
@@ -1134,10 +1141,10 @@ margin:0 0 1cqw}
 
 def site_page(site: build.Site, decks: Sequence[CityDeck]) -> str:
     """The site's deck as a page of the site, one folder below its root."""
-    title = "Where to start on bike safety in your city"
+    title = "What the maps show for your city"
     described = (
-        f"A short slide deck about {site.title}: the crash maps, the corners to look at"
-        " first, routes to school and hospital figures, with examples from its cities."
+        f"{tour(site)}: how its crash maps, corners to look at first, routes to school"
+        " and hospital figures work, with examples from its cities."
     )
     return _page(
         site, title, described, "".join(site_slides(site, decks)), "../", "Home", SITE_STYLE
