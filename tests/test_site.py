@@ -4364,7 +4364,8 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     count = text.count('<section class="slide')
     # A card under the page's buttons, before the reports; no longer a meeting link.
     card = re.search(r'<a class="deck-card" href="deck/index\.html">.*?</a>', page)
-    assert card and f"A short slide deck: Exampleton in {count} slides" in card.group()
+    assert card and f"A quick tour, in {count} slides" in card.group()
+    assert "What this site&#x27;s maps show for Exampleton" in card.group()
     assert "View slides" in card.group() and "<img" not in card.group()  # no pictures taken
     # Plainville's deck has no stand-out slide, so no card promises one (DCARD-01).
     other = (out / "plainville" / "index.html").read_text()
@@ -4374,7 +4375,7 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     assert "A short slide deck to show city staff" not in page
     home = (out / "index.html").read_text()
     whole = (out / "deck" / "index.html").read_text().count('<section class="slide')
-    assert f"New here? See the site in {whole} slides" in home
+    assert f"New here? Take a quick tour in {whole} slides" in home
     assert "Showing the site to someone?" not in home
     assert home.index("deck-card") < home.index('id="cities"')
     assert "Where to start on bike safety in Exampleton" in text

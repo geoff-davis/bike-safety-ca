@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete (accepted round 3)
-- Next action: commit and open the pull request
-- Base commit: `b67f499514cce8399be1646360a065bb3fd2284d`; snapshot: `/tmp/bsc-review/deck-card-r3/`
+- Status: complete (loop `deck-card-2` accepted round 1)
+- Next action: push to PR #404
+- Base commit: `b67f499514cce8399be1646360a065bb3fd2284d`; snapshot: `/tmp/bsc-review/deck-card-l2-r1/` (loop 2; base for it: `b38dea74a0e2c58ed976dc321342fd3c1e62d292`, PR #404 head)
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -67,3 +67,28 @@
 | --- | --- | --- | --- | --- | --- |
 | DCARD-01 | wording | no | `city_page` deck card line | fixed | Plainville assertion in `test_the_city_page_links_its_deck_and_the_build_writes_it` |
 | DCARD-02 | wording | no | `city_page` deck card line | fixed | "one slide at a time" |
+
+## Loop deck-card-2
+
+- Loop ID and round: `deck-card-2`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-deck-card`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-16T20:28Z`
+
+## Handoff, deck-card-2, round 1
+
+- Tree: `25a8c0787464f89384fa5f7678e73944ec9eefe6`
+- Tier: Light (wording only)
+- Intended behavior (Geoff: the card's description "isn't quite what the deck contains ... the deck is more an overview of how the site's tools work, designed to introduce a prospective user to the site"): the cards describe the decks as a tour of the site's tools, not the city's findings.
+  - City card: "A quick tour, in N slides"; "What this site's maps show for <City>, and how to use them. Good for introducing the site to someone."; "View slides →".
+  - Home card: "New here? Take a quick tour in N slides"; "How the site's maps and tools work, with examples from its cities."
+  - Nothing else changes; the decks themselves are untouched.
+- Changed areas: `src/bike_safety_ca/site/build.py` (the two `deck_card` calls), `tests/test_site.py` (`test_the_city_page_links_its_deck_and_the_build_writes_it`), this file.
+- Verification: `make check` | staged tree | 2018 passed | none | bsc-implementer-3.
+- Settled decisions (do not re-report): everything accepted in loop `deck-card-1`; the wording is Geoff's direction.
+
+## Verdict, deck-card-2, round 1
+
+- No findings. In a synthetic build, the home card and both city cards matched the requested titles, descriptions and “View slides →” text. The city names were correct and each count matched the linked deck. The deck generator was unchanged.
+- The staged diff matched the snapshot. All 173 deck and site tests passed. I checked generated HTML without thumbnails and did not repeat browser or print checks for this wording change.
+- Verdict: accepted

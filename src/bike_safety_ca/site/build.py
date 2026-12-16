@@ -1566,9 +1566,11 @@ def city_page(
         parts.append(
             deck_card(
                 "deck/index.html",
-                f"A short slide deck: {city.name} in {slides} slides",
-                # Not what is on the slides: a deck leaves out a slide it has no figures for.
-                "To show city staff or a meeting, one slide at a time.",
+                f"A quick tour, in {slides} slides",
+                # What the deck is for, not what is on each slide: a deck leaves out a slide
+                # it has no figures for. An introduction to the tools, not the city's findings.
+                f"What this site's maps show for {city.name}, and how to use them. Good for"
+                " introducing the site to someone.",
                 cover,
             )
         )
@@ -2518,8 +2520,8 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
         + (
             deck_card(
                 "deck/index.html",
-                f"New here? See the site in {slides} slides",
-                "What it shows, with examples from its cities.",
+                f"New here? Take a quick tour in {slides} slides",
+                "How the site's maps and tools work, with examples from its cities.",
                 cover,
             )
             if slides
