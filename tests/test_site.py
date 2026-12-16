@@ -21,7 +21,7 @@ import pytest
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import city_report
+from bike_safety_ca.site import city_report, findings_deck
 
 CONFIG = """
 title: Bike safety in Exampleton
@@ -3721,6 +3721,8 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     box = city[city.index('<section class="reports"') : city.index("</section>")]
     assert '<a href="report/index.html">Full report</a>' in box
     assert '<a href="report/advocate.html">For residents</a>' in box
+    # No slides written (the stand-in report has none), none offered.
+    assert "slides" not in box
     assert city.index('class="reports"') < city.index('id="sections"')
     assert '<li><a href="#reports">The reports on where to start</a>' in city
     prints = city[city.index('id="prints"') :]
@@ -3992,6 +3994,8 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
     monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     took = iter([True, False])
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: next(took))
@@ -4056,6 +4060,8 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
     monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     monkeypatch.setattr(site, "plan_lines", lambda *_a, **_k: lines)
@@ -4110,6 +4116,8 @@ def test_a_draft_plan_is_called_a_draft_with_or_without_its_matched_items(
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
     monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     monkeypatch.setattr(
@@ -4384,3 +4392,10 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     # Printed, one slide to a page; with no browser, no pictures.
     assert "@page{size:11in 6.1875in;margin:0}" in text and "break-after:page" in text
     assert "<img" not in text
+
+
+def test_the_reports_box_offers_the_findings_as_slides_where_they_were_written() -> None:
+    box = site._reports_box("report/briefing.html", "", "", findings="report/slides/index.html")
+    assert '<a href="report/slides/index.html">Slides</a>' in box
+    assert box.index("Two-page briefing") < box.index("Slides") < box.index("Full report")
+    assert "Slides" not in site._reports_box("report/briefing.html", "", "")

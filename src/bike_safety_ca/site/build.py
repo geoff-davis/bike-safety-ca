@@ -1382,7 +1382,11 @@ def _kind(address: str, size: str) -> str:
 
 
 def _reports_box(
-    briefing: str, briefing_size: str, residents: str, draft: str | None = None
+    briefing: str,
+    briefing_size: str,
+    residents: str,
+    draft: str | None = None,
+    findings: str = "",
 ) -> str:
     """A city page's reports on its priority corners, near the top where they are seen
     (not folded into the meeting list): the two-page briefing, the full report and, where
@@ -1393,6 +1397,10 @@ def _reports_box(
         f' <span class="sub">{_kind(briefing, briefing_size)}</span>'
         "<br>The places to start, on two pages to print and hand out.</li>"
         if briefing
+        else "",
+        f'<li><a href="{e(findings)}">Slides</a>'
+        "<br>The same findings as a short slide deck, to show at a meeting.</li>"
+        if findings
         else "",
         '<li><a href="report/index.html">Full report</a>'
         "<br>Each place to start in detail, with its crashes, the city's plans for it and"
@@ -1481,13 +1489,15 @@ def city_page(
     briefing: str = "",
     residents: str = "",
     briefing_size: str = "",
+    findings: str = "",
     slides: int = 0,
     cover: str = "",
 ) -> str:
     """A city's page; ``report``: the build wrote its printable report, ``briefing``
     the address of its two-page briefing beside it (#303) and ``briefing_size`` the size of
     its PDF, and ``residents`` the address of its residents' version, where the build
-    wrote one. ``slides`` is the number of slides in the city's deck (none: no card for
+    wrote one; ``findings`` the address of its findings as slides (``findings_deck``),
+    where the build wrote them. ``slides`` is the number of slides in the city's deck (none: no card for
     it) and ``cover`` the picture on its cover, from the city's folder. ``on_map`` is the number of
     the city's bike crashes its crash map holds, and ``at_edge`` how many of those it
     marks as outside the city's outline, when they are known (``map_count``,
@@ -1581,6 +1591,7 @@ def city_page(
                 briefing_size,
                 residents,
                 site.contact if site.reports_draft else None,
+                findings,
             )
         )
     parts.append(
@@ -4298,7 +4309,7 @@ def city_report_page(
     from bike_safety_ca.actions import facts as action_facts
     from bike_safety_ca.actions import narrative as nv
     from bike_safety_ca.actions import report_edits
-    from bike_safety_ca.site import advocate_report, city_report
+    from bike_safety_ca.site import advocate_report, city_report, findings_deck
 
     held = action_facts.facts(
         city,
@@ -4396,13 +4407,39 @@ def city_report_page(
         trail=[(city.name, "../index.html"), ("Report", None)],
         kind="report",
     )
+    # The same findings as slides (``site/findings_deck.py``), each of the first places
+    # with its crashes drawn as collision diagrams, where a browser takes the pictures.
+    slides_folder = out / city.id / "report" / findings_deck.FOLDER
+    diagrams: dict[str, str] = {}
+    for entry in findings_deck.shown(held) if pictures else []:
+        name = findings_deck.DIAGRAM.format(entry["id"].replace(".", "-"))
+        slides_folder.mkdir(parents=True, exist_ok=True)
+        if small_map(
+            out / city.id / "crash-map.html",
+            slides_folder / name,
+            view=findings_deck.diagram_view(entry),
+            window=findings_deck.DIAGRAM_WINDOW,
+            size=findings_deck.DIAGRAM_SIZE,
+        ):
+            diagrams[entry["id"]] = name
+    slides = findings_deck.page(
+        site,
+        held,
+        pictures,
+        diagrams,
+        briefing_pdf(city) if printing else city_report.BRIEFING,
+        credits,
+        draft=draft is not None,
+        links=SOURCE_LINKS,
+    )
+    slides_page = f"{findings_deck.FOLDER}/index.html"
     who = (
         advocate_report.contacts(site.repo / advocate_report.CONTACTS, city.id)
         if site.repo
         else None
     )
     if not who or site.repo is None:
-        return staff, {city_report.BRIEFING: brief}
+        return staff, {city_report.BRIEFING: brief, slides_page: slides}
     folder = (site.narratives or site.repo / NARRATIVES) / city.id
     # PL-05: with the plan's saved items, the residents' report names the same places
     # and pages as each entry's plan line; the older plan check only without them.
@@ -4429,6 +4466,7 @@ def city_report_page(
     )
     return staff, {
         city_report.BRIEFING: brief,
+        slides_page: slides,
         advocate_report.PAGE: shell(
             site,
             f"{city.name}: places to raise",
@@ -4677,6 +4715,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         residents = ""
         if report is not None and (out / city.id / "report" / advocate_report.PAGE).is_file():
             residents = f"report/{advocate_report.PAGE}"
+        # The findings as slides, where the report's build wrote them.
+        from bike_safety_ca.site import findings_deck
+
+        slid = f"report/{findings_deck.FOLDER}/index.html"
+        findings = slid if report is not None and (out / city.id / slid).is_file() else ""
         printed = out / city.id / briefing
         briefing_size = _size(printed) if briefing.endswith(".pdf") and printed.is_file() else ""
         crash_map = out / city.id / "crash-map.html"
@@ -4694,6 +4737,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 briefing=briefing,
                 residents=residents,
                 briefing_size=briefing_size,
+                findings=findings,
                 slides=shapes[city.id][0],
                 cover=shapes[city.id][1],
             ),
