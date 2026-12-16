@@ -371,6 +371,9 @@ def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) ->
     ):
         assert said in text, said
     assert '<p class="big">7</p>' not in text and "12 " not in text
+    # The last slide's cards come from the example cities, each naming its city.
+    assert '<a class="thumb" href="../exampleton/crash-map.html?view=unusual">' in text
+    assert '<p class="at">Exampleton</p>' in text
     assert "briefing" not in text.lower() and "report/" not in text
 
 
@@ -416,3 +419,91 @@ def test_a_site_with_no_cities_still_gets_its_deck(tmp_path: Path) -> None:
     )
     built = site.build(s, tmp_path / "out", thumbnails=False)
     assert tmp_path / "out" / "deck" / "index.html" in built
+
+
+def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_path: Path) -> None:
+    s = _site(tmp_path)
+    city = s.cities[0]
+    corners = deck.held_corners(MAP)
+    close = dataclasses.replace(corners[1], pattern=(2, 5, "car or truck right turn"))
+    found = deck.Facts(
+        "Exampleton",
+        period="2015 to 2024",
+        cyclist=300,
+        child=100,
+        child_label="18 or under",
+        corners=corners,
+        close=close,
+        opens_corner=True,
+        study=deck.Study("exampleton-schools", "schools", 9, 40, "cycling"),
+    )
+    taken = [deck.STAND_OUT, deck.DIAGRAMS, deck.ROUTES_SHOT + "exampleton-schools"]
+    last = deck.slides(s, city, found, taken)[-1]
+    assert "3 questions it helps answer for Exampleton" in last
+    assert f"{close.name}: {close.recorded} bike crashes where about" in last
+    assert "2 of 5: car or truck right turn" in last
+    assert "1 in 3 bike crashes involved a rider 18 or under" in last
+    assert deck.EVIDENCE in last
+    # Each picture opens the view it shows.
+    assert (
+        '<a class="thumb" href="../crash-map.html?view=unusual"><img src="stand-out.webp"' in last
+    )
+    assert '<a class="thumb" href="../routes-exampleton-schools/map.html">' in last
+    # A city without the corner's pictures or a pattern: only the card it has data for.
+    bare = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under")
+    last = deck.slides(s, city, bare, [])[-1]
+    assert (
+        "1 question it helps answer for Exampleton" in last and "Which corners first?" not in last
+    )
+    # Nothing to ask: the slide still says where the evidence goes.
+    last = deck.slides(s, city, deck.Facts("Exampleton"), [])[-1]
+    assert "Use it as evidence" in last and '<div class="qs">' not in last
+
+
+def test_the_slide_buttons_draw_their_arrows() -> None:
+    """A glyph arrow needs a font with it; a deck copied elsewhere showed blank buttons."""
+    page = deck._page(_site(Path(".")), "T", "D", "", "../", "Home")
+    assert "&larr;" not in page and "&rarr;" not in page
+    assert page.count('<svg width="16" height="16"') == 2
+
+
+def test_a_card_goes_by_its_data_and_its_picture_only_where_taken(tmp_path: Path) -> None:
+    """DQ-01: no pictures still asks every question the data answers; DQ-03: each
+    picture is named."""
+    s = _site(tmp_path)
+    close = dataclasses.replace(
+        deck.held_corners(MAP)[1], pattern=(2, 5, "car or truck right turn")
+    )
+    found = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under", close=close)
+    last = deck.slides(s, s.cities[0], found, [])[-1]
+    assert "3 questions it helps answer" in last and 'class="thumb"' not in last
+    last = deck.slides(s, s.cities[0], found, [deck.DIAGRAMS])[-1]
+    assert last.count('class="thumb"') == 1 and f'alt="Collision diagrams at {close.name}"' in last
+
+
+def test_the_site_deck_asks_who_is_at_risk_of_another_example_city(tmp_path: Path) -> None:
+    """DQ-02: the routes example has no answer, so the crash map's city gives it."""
+    one = site.City("exampleton", "Exampleton", "example", tmp_path, "exampleton", "exampleton")
+    two = site.City("plainville", "Plainville", "example", tmp_path, "plainville", "plainville")
+    s = site.Site(
+        "Bike safety",
+        "Intro.",
+        (),
+        {"example": site.County("example", "Example County", None)},
+        (one, two),
+    )
+    a = deck.Facts(
+        "Exampleton", period="2015 to 2024", cyclist=300, child=100, child_label="18 or under"
+    )
+    b = deck.Facts(
+        "Plainville",
+        period="2015 to 2024",
+        cyclist=50,
+        study=deck.Study("plainville-schools", "schools", 4, 10, ""),
+    )
+    decks = [
+        deck.CityDeck(one, a, frozenset({deck.CRASH_SHOT})),
+        deck.CityDeck(two, b, frozenset({deck.ROUTES_SHOT + "plainville-schools"})),
+    ]
+    last = deck.site_slides(s, decks)[-1]
+    assert "Who is at risk?" in last and '<p class="at">Exampleton</p>' in last
