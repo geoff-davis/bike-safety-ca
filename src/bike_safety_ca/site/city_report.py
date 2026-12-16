@@ -164,10 +164,20 @@ def crash_link(
     page: str = CRASH_MAP,
     place: Mapping[str, Any] | None = None,
     zoom: int = ZOOM,
+    corner: tuple[float, float] | None = None,
 ) -> str:
     """The crash map on the published site, at a place, with stand-out corners shown
     (or with ``page``'s view, such as the risky intersections), and with the margin
-    beyond the city line where ``place`` has crashes counted there (``area``)."""
+    beyond the city line where ``place`` has crashes counted there (``area``).
+
+    The pop-up of the corner at ``lat``, ``lon`` opens, or of ``corner`` (a
+    corridor's, whose view frames several), so the link lands on the place's crashes
+    and not on the map alone (``corner=`` in ``report/movement_map.html``: with the
+    address's view kept, the pop-up is put where it fits). A view zoomed out from
+    ``ZOOM`` without ``corner`` names none (Geoff, 2026-12-16)."""
+    pin = corner if corner is not None else (lat, lon) if zoom == ZOOM else None
+    if pin is not None:
+        page += ("&" if "?" in page else "?") + f"corner={float(pin[0]):.5f},{float(pin[1]):.5f}"
     wide = area(place) if place is not None else ""
     if wide:
         page += ("&" if "?" in page else "?") + wide
@@ -1213,11 +1223,13 @@ def _entry(
 
 
 def place_link(facts: Facts, entry: Mapping[str, Any]) -> str:
-    """The crash map at a listed place: at its corner, or framing a corridor's corners."""
+    """The crash map at a listed place: at its corner, or framing a corridor's corners
+    with the pop-up of its first (best-ranked) corner open."""
+    first = entry["corners"][0]
     if entry["kind"] == "corridor":
         lat, lon, zoom = stretch(entry["corners"])
-        return crash_link(facts, lat, lon, place=entry, zoom=zoom)
-    first = entry["corners"][0]
+        at = (float(first["lat"]), float(first["lon"]))
+        return crash_link(facts, lat, lon, place=entry, zoom=zoom, corner=at)
     return crash_link(facts, first["lat"], first["lon"], place=entry)
 
 
