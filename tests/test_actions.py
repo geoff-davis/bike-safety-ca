@@ -3564,3 +3564,162 @@ def test_two_rows_of_a_project_table_at_one_place_are_both_said() -> None:
     # Items read from a PDF are still said once for one place and use.
     pdf = dict(one, row="", page=4)
     assert len(cr._distinct([pdf, dict(pdf, page=9)])) == 1
+
+
+def _findings_site(city: build.City) -> build.Site:
+    return build.Site("Bike safety", "Intro.", (), {}, (city,), url="https://example.org")
+
+
+def test_a_city_s_findings_deck_is_its_report_in_slides(tmp_path: Path) -> None:
+    # The findings as slides (Geoff, 2026-12-16: "a deck as an alternative sharing
+    # mechanism to the 2-pager / full report"): every figure from the facts, as the
+    # reports give them, each place's own slide from the first, and no plan slide
+    # without the plan's lines.
+    from bike_safety_ca.site import city_report, findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    entries = held["entries"]
+    first = entries[0]
+    pictures = {first["id"]: "1.webp", city_report.BAND_MAP: "stand-out-map.webp"}
+    page = findings_deck.page(
+        _findings_site(city),
+        held,
+        pictures,
+        {first["id"]: "diagram-1.webp"},
+        "briefing.html",
+        ["Made-up credit."],
+    )
+    slides = re.findall(r'<section class="slide[ "]', page)
+    shown = min(findings_deck.SHOWN, len(entries))
+    patterns = 1 if city_report._patterns(city_report.Facts(held)) else 0
+    assert len(slides) == 3 + shown + patterns + 1
+    name = held["city"]["name"]
+    assert f"Bike safety findings · {html.escape(name)}" in page
+    assert f"<h1>Bike safety in {html.escape(name)}: places to start</h1>" in page
+    # The pictures beside the report's page, the diagrams beside the deck's.
+    assert 'src="../stand-out-map.webp"' in page and 'src="../1.webp"' in page
+    assert 'src="diagram-1.webp"' in page
+    # Each place's slide gives its count in the facts' own words.
+    facts = city_report.Facts(held)
+    for x in entries[:shown]:
+        assert f"Place {x['place']}" in page
+        assert f"<b>{facts.text(x['figures']['bike_crashes'])}</b> recorded" in page
+    # Its links: the full report and the briefing beside it, and the sources.
+    assert 'href="../index.html">The full report' in page
+    assert 'href="../briefing.html">The two-page briefing' in page
+    assert "Made-up credit." in page
+    assert "top " not in page.lower().replace("top:", "")
+    assert "city's plan says" not in page and 'class="dots"' not in page
+    assert "Draft" not in page
+
+
+def test_a_findings_deck_shows_the_plan_check_as_dots_each_with_its_page(
+    tmp_path: Path,
+) -> None:
+    from bike_safety_ca.site import findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    ids = [x["id"] for x in held["entries"]]
+    assert len(ids) >= 2  # the fixture lists a place named and one not
+    item = {
+        "id": "B1",
+        "type": "bike",
+        "street": "Maple Avenue",
+        "cross_a": "Oak Street",
+        "cross_b": "Elm Road",
+        "priority": "High",
+        "page": 12,
+    }
+    plan = {
+        "plan": "Made-up Active Plan",
+        "url": "https://example.org/plan.pdf",
+        "page_links": True,
+    }
+    held["plan_lines"] = {"plan": plan, "entries": {ids[0]: [item]}, "street": {}}
+    page = findings_deck.page(_findings_site(city), held, {}, {}, "briefing.html", [], draft=True)
+    dots = page[page.index('<ul class="dots">') :]
+    dots = dots[: dots.index("</ul>")]
+    assert dots.count("<li") == min(len(ids), 10)
+    named, *others = re.findall(r'<li class="(\w+)">', dots)
+    assert named == "named" and set(others) == {"none"}
+    # The claim names the plan and its page, linked to that page.
+    # Each place's page is linked to it; the plan is named once, above the dots.
+    assert 'href="https://example.org/plan.pdf#page=12">page 12</a>' in dots
+    assert "Made-up Active Plan names 1 of the" in page
+    # No pictures: no figure, and the report's draft label on the cover.
+    assert "<img" not in page
+    assert '<span class="draft">Draft</span>' in page
+
+
+def test_a_findings_slide_gives_a_place_s_first_plan_items_and_counts_the_rest(
+    tmp_path: Path,
+) -> None:
+    # A long plan line ran off its slide (Oakland, four items): the slide gives the
+    # first two, each with its page, and says how many more the full report has.
+    from bike_safety_ca.site import city_report, findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    first, second, *_ = held["entries"]
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p.pdf", "page_links": True}
+    items = [
+        {"id": f"B{n}", "type": "bike", "street": f"Street {n}", "priority": "High", "page": n}
+        for n in (3, 4, 5)
+    ]
+    held["plan_lines"] = {"plan": plan, "entries": {first["id"]: items}, "street": {}}
+    facts = city_report.Facts(held)
+    line = findings_deck._plan_line(facts, first)
+    assert "Street 3" in line and "Street 4" in line and "Street 5" not in line
+    assert 'href="https://example.org/p.pdf#page=4">page 4</a>' in line
+    assert "1 more in the full report" in line
+    assert "does not name this place" in findings_deck._plan_line(facts, second)
+    held["plan_lines"]["street"] = {second["id"]: [items[2]]}
+    street = findings_deck._plan_line(city_report.Facts(held), second)
+    assert "names this street but does not say where along it" in street
+    assert ">page 5</a>" in street
+
+
+def test_a_findings_deck_links_each_place_once_escaped_and_names_a_corridor_s_corner(
+    tmp_path: Path,
+) -> None:
+    # FD-01: the crash map's address escaped once, so its query reads as written;
+    # FD-04: a place of several intersections is pictured at its first, and says so.
+    from urllib.parse import parse_qs, urlsplit
+
+    from bike_safety_ca.site import findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    held["entries"][0]["corners"][0]["crashes_beyond_line"] = True
+    diagrams = {x["id"]: f"d{n}.webp" for n, x in enumerate(findings_deck.shown(held))}
+    page = findings_deck.page(_findings_site(city), held, {}, diagrams, "briefing.html", [])
+    assert "&amp;amp;" not in page
+    hrefs = [html.unescape(h) for h in re.findall(r'href="([^"]*crash-map[^"]*)"', page)]
+    assert hrefs and all("amp;" not in h for h in hrefs)
+    assert any("area" in parse_qs(urlsplit(h).query) for h in hrefs)
+    corridors = [x for x in findings_deck.shown(held) if len(x["corners"]) > 1]
+    assert corridors  # the fixture's Main Street corridor
+    many = len(corridors[0]["corners"])
+    assert f"the first of this place&#x27;s {many} intersections.</figcaption>" in page
+
+
+def test_a_findings_plan_slide_counts_the_places_past_its_dots(tmp_path: Path) -> None:
+    # FD-03: the summary counts the whole report; the places past the dots get a line.
+    from bike_safety_ca.site import findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    base = held["entries"]
+    held["entries"] = [{**base[n % len(base)], "id": f"p{n}", "place": n + 1} for n in range(11)]
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p.pdf", "page_links": True}
+    item = {"id": "B1", "type": "bike", "street": "Oak", "priority": "High", "page": 7}
+    held["plan_lines"] = {"plan": plan, "entries": {"p10": [item]}, "street": {}}
+    page = findings_deck.page(_findings_site(city), held, {}, {}, "briefing.html", [])
+    assert "Places 11 to 11 are in the full report: the plan names 1 of them." in page
