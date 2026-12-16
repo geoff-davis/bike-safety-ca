@@ -100,6 +100,7 @@ def test_the_county_s_hospital_figures_are_read_from_its_report(tmp_path: Path) 
     assert (h.county, h.years, h.all_ages) == ("Example County", "2023–2024", (118.1, 118.9))
     assert h.by_age == (("0–9", 81.0, 95.0), ("10–14", 246.0, 246.0))
     assert h.vehicle_most == 39  # the highest end of any age's range
+    assert h.county_id == "example"  # its page on the site, county/example/
     # A narrow range is one number; a wide one stays a range.
     assert deck._figure(118.1, 118.9) == "119" and deck._figure(81.0, 95.0) == "81–95"
     # No report, or one without its tables: no slide.
@@ -127,8 +128,43 @@ def test_hospital_figures_as_the_report_writes_them_and_where_it_lacks_some(
     h = deck.hospital(site.County("example", "Example County", tmp_path / "h"))
     assert h is not None and h.vehicle_most is None
     # A scale of nothing draws empty bars, not a division by zero.
+    # A group without a rate could be the highest: no group is named or drawn darker, and
+    # the slide leads with all ages (DC-01).
+    gap = HOSPITAL.replace("| All ages |", "| 15–19 | none | none | none | none |\n| All ages |", 1)
+    (tmp_path / "h.md").write_text(gap)
+    h = deck.hospital(site.County("example", "Example County", tmp_path / "h"))
+    assert h is not None and len(h.by_age) == 2 and not h.every_age
+    assert deck.most_hurt(h) is None
+    shown = "".join(
+        deck.slides(_site(tmp_path), _site(tmp_path).cities[0], deck.Facts("X", hospital=h), [])
+    )
+    assert "Who is hurt on bikes, by age" in shown and "are hurt most" not in shown
+    assert 'class="age lit"' not in shown and '<p class="big">119</p>' in shown
     zero = deck.Hospital("X County", "2023–2024", (0.0, 0.0), (("0–9", 0.0, 0.0),))
     assert 'style="width:0.0%"' in deck._ages(zero)
+
+
+def test_the_age_group_hurt_most_is_named_only_where_it_clearly_is() -> None:
+    def h(*ages: tuple[str, float, float]) -> deck.Hospital:
+        return deck.Hospital("X County", "2023–2024", (100.0, 110.0), ages)
+
+    clear = h(("0–9", 80, 95), ("10–14", 240, 250), ("15–19", 150, 200))
+    assert deck.most_hurt(clear) == ("10–14", 240, 250)
+    # Ranges that overlap: no group is clearly highest.
+    assert deck.most_hurt(h(("0–9", 80, 245), ("10–14", 240, 250))) is None
+    assert deck.most_hurt(h(("0–9", 80, 95))) is None
+    # The group named is the one drawn darker.
+    chart = deck._ages(clear, "10–14")
+    assert (
+        chart.count('class="age lit"') == 1 and 'class="age lit"><span class="label">10–14' in chart
+    )
+    page = "".join(
+        deck.slides(
+            _site(Path(".")), _site(Path(".")).cities[0], deck.Facts("X", hospital=clear), []
+        )
+    )
+    assert "Ages 10–14 are hurt most on bikes" in page and '<p class="big">245</p>' in page
+    assert "against 100–110 for all ages" in page
 
 
 def test_every_bar_has_the_same_track_whatever_its_label() -> None:
@@ -154,6 +190,8 @@ def test_the_keys_move_slides_only_where_one_slide_shows() -> None:
     assert "if(!one()||ev.altKey" in deck.SCRIPT and "if(one()&&!ev.target" in deck.SCRIPT
     assert "addEventListener('hashchange'" in deck.SCRIPT
     assert "STACKED" not in deck.SCRIPT.replace(deck.STACKED, "")
+    # Print keeps the slide layout, whatever paper Chrome tests the queries against.
+    assert all(q.startswith("screen and ") for q in deck.STACKED.split(","))
 
 
 def _site(tmp_path: Path) -> site.Site:
@@ -188,7 +226,7 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         opens_corner=True,
         study=deck.Study("exampleton-schools", "schools", 9, 40, "cycling"),
         hospital=deck.Hospital(
-            "Example County", "2023–2024", (118.1, 118.9), (("0–9", 81, 95),), 39
+            "Example County", "2023–2024", (118.1, 118.9), (("0–9", 81, 95),), 39, "example"
         ),
     )
     taken = [
@@ -206,14 +244,14 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         '<p class="big">300</p>',
         "1 in 3",
         "(100 of 300)",
-        '<p class="big">7</p>',
-        "12 intersections with more crashes than they should have",
-        "Click any intersection: Oak Avenue / Main Street",
+        "Risky corners: where the most bike crashes are expected",
+        "Stand-out corners: more bike crashes than expected",
+        "Click any corner: Oak Avenue / Main Street",
         "<b>0.8</b> usual",
         "<b>under 0.1</b> usual",
         '<p class="big">5</p>',
         "Routes to schools",
-        "streets and crossings to look at first on the cycling routes",
+        "streets and crossings to look at first are marked on the cycling routes",
         "Police reports miss many bike injuries",
         '<p class="big">119</p>',
         "at most 39% involved a motor vehicle",
@@ -227,6 +265,32 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         assert said in text, said
     # The deck does not assume the reports are public.
     assert "briefing" not in text.lower() and "report/" not in text
+    # How many corners are ranked or stand out is never said: just the corners.
+    assert '<p class="big">7</p>' not in text and "12 " not in text and ">40<" not in text
+    # Both corner slides set the two kinds side by side, each lighting its own.
+    assert text.count('<div class="kinds">') == 2
+    assert text.count('class="kind risky here"') == 1 and text.count('class="kind odd here"') == 1
+    # Each picture opens the page it shows, with its address written out for print.
+    for href, shown in (
+        ("../crash-map.html", "example.org/exampleton/crash-map.html"),
+        ("../crash-map.html?view=risk", "example.org/exampleton/crash-map.html?view=risk"),
+        ("../crash-map.html?view=unusual", "example.org/exampleton/crash-map.html?view=unusual"),
+        (
+            "../crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
+            "example.org/exampleton/crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
+        ),
+        ("../crash-map.html#37.00100,-122.00100,19", "example.org/exampleton/crash-map.html#37"),
+        (
+            "../routes-exampleton-schools/map.html",
+            "example.org/exampleton/routes-exampleton-schools/map.html",
+        ),
+        ("../../county/example/index.html", "example.org/county/example/<"),
+    ):
+        assert f'<a href="{href}">' in text, href
+        assert f'<span class="url">{shown}' in text, shown
+    assert ".open a{display:none}" in deck.STYLE and ".open .url{display:inline" in deck.STYLE
+    # One age group only: none is said to stand out.
+    assert "Who is hurt on bikes, by age" in text and "are hurt most" not in text
     # A city with only its crash counts: the cover, the crash map and the close.
     bare = deck.Facts("Exampleton", period="2015 to 2024", cyclist=40)
     text = deck.page(s, city, bare, [])

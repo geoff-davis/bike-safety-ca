@@ -84,6 +84,10 @@ class Hospital:
     by_age: tuple[tuple[str, float, float], ...]  # age, low, high
     # The most any age group's share with a motor vehicle involved can be, in percent.
     vehicle_most: int | None = None
+    county_id: str = ""  # the county's page on the site, county/<id>/
+    # Every age group the report lists has a rate in ``by_age``: only then can one be
+    # said to be above all the others (DC-01).
+    every_age: bool = True
 
 
 @dataclass
@@ -238,6 +242,8 @@ def hospital(county: build.County) -> Hospital | None:
         all_ages,
         tuple(ages),
         round(most) if most is not None else None,
+        county.id,
+        len(ages) == len(groups),
     )
 
 
@@ -295,11 +301,18 @@ def pictures(crash_map: Path, folder: Path, found: Facts) -> set[str]:
 # --- the page -----------------------------------------------------------------
 
 
-def _picture(src: str, size: tuple[int, int], alt: str) -> str:
-    return (
-        f'<figure><img src="{e(src)}" width="{size[0]}" height="{size[1]}" alt="{e(alt)}"'
-        ' loading="lazy"></figure>'
-    )
+def _picture(src: str, size: tuple[int, int], alt: str, to: tuple[str, str] | None = None) -> str:
+    """A picture; with ``to`` (``_to``'s link and address) it opens that page of the site,
+    and a line under it says so, the address written out in print."""
+    img = f'<img src="{e(src)}" width="{size[0]}" height="{size[1]}" alt="{e(alt)}" loading="lazy">'
+    if to is None:
+        return f"<figure>{img}</figure>"
+    return f'<figure><a href="{e(to[0])}">{img}</a>{_open(to)}</figure>'
+
+
+def _open(to: tuple[str, str], said: str = "Open this map") -> str:
+    shown = f'<span class="url">{e(to[1])}</span>' if to[1] else ""
+    return f'<p class="open"><a href="{e(to[0])}">{said} →</a>{shown}</p>'
 
 
 def _slide(body: str, kind: str = "", label: str = "") -> str:
@@ -339,19 +352,62 @@ def _bars(corners: Sequence[Corner]) -> str:
     rows = "".join(
         f'<div class="pair"><p class="where">{e(c.name)}</p>'
         + bar("seen", c.recorded, f"<b>{c.recorded}</b> recorded")
-        + bar("usual", c.usual, f"<b>{_usual(c.usual)}</b> usual for a similar intersection")
+        + bar("usual", c.usual, f"<b>{_usual(c.usual)}</b> usual for a similar corner")
         + "</div>"
         for c in corners
     )
     return f'<div class="bars">{rows}</div>'
 
 
-def _ages(h: Hospital) -> str:
-    """Treated per 100,000 a year by age, as bars, the all-ages figure marked."""
+def most_hurt(h: Hospital) -> tuple[str, float, float] | None:
+    """The age group treated at a clearly higher rate than any other: the low end of its
+    range above the high end of every other's. None where no group is clearly highest,
+    or where the report leaves a group without a rate, which could be higher."""
+    if len(h.by_age) < 2 or not h.every_age:
+        return None
+    top = max(h.by_age, key=lambda a: a[1])
+    if all(top[1] > high for age, _, high in h.by_age if age != top[0]):
+        return top
+    return None
+
+
+def _kinds(this: str) -> str:
+    """The two kinds of corner side by side, each with its mark on the map, ``this`` one
+    ("risky" or "odd") lit and the other faded, so either slide tells them apart."""
+
+    def kind(key: str, name: str, said: str, then: str) -> str:
+        lit = " here" if key == this else ""
+        return (
+            f'<div class="kind {key}{lit}"><p class="name"><span class="dot"></span>{name}</p>'
+            f'<p class="said">{said}</p><p class="then">{then}</p></div>'
+        )
+
+    return (
+        '<div class="kinds">'
+        + kind(
+            "risky",
+            "Risky corners",
+            "Expected",
+            "Busy corners, judged by traffic and street design. Fix to prevent crashes.",
+        )
+        + kind(
+            "odd",
+            "Stand-out corners",
+            "More than expected",
+            "Corners that do worse than similar ones. Look for a local cause.",
+        )
+        + "</div>"
+    )
+
+
+def _ages(h: Hospital, lit: str = "") -> str:
+    """Treated per 100,000 a year by age, as bars, the all-ages figure marked and the
+    ``lit`` age group drawn darker."""
     top = max(high for _, _, high in h.by_age) or 1
     mark = 100 * h.all_ages[0] / top
     rows = "".join(
-        f'<div class="age"><span class="label">{e(age)}</span><span class="track">'
+        f'<div class="age{" lit" if age == lit else ""}"><span class="label">{e(age)}</span>'
+        '<span class="track">'
         f'<span class="fill" style="width:{100 * low / top:.1f}%"></span>'
         f'<span class="mark" style="left:{mark:.1f}%"></span></span>'
         f'<span class="value">{_figure(low, high)}</span></div>'
@@ -379,8 +435,26 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
     out: list[str] = []
     has = set(taken)
     name = e(city.name)
+    host = re.sub(r"^https?://", "", site.url).rstrip("/") if site.url else ""
+
+    def to(rel: str, up: str = "../") -> tuple[str, str]:
+        """A page of the site by its path from the city's folder (``up`` from the deck),
+        and its address as print shows it (none where the site has no address)."""
+        base = f"{host}/{city.id}/" if up == "../" else f"{host}/"
+        return up + rel, (base + rel.removesuffix("index.html")) if host else ""
+
+    seen = views(found)
+
+    def on_map(shot: str) -> tuple[str, str]:
+        return to("crash-map.html" + seen[shot][0] if shot in seen else "crash-map.html")
+
     cover_map = (
-        _picture(STAND_OUT, WINDOW, f"Map of {city.name} with its stand-out intersections")
+        _picture(
+            STAND_OUT,
+            WINDOW,
+            f"Map of {city.name} with its stand-out intersections",
+            on_map(STAND_OUT),
+        )
         if STAND_OUT in has
         else ""
     )
@@ -409,7 +483,12 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 '<p class="note">Filter by year, age, time of day and how the crash happened.</p>'
                 "</div>"
                 + (
-                    _picture("../crash-map.webp", build.CITY_MAP, f"The crash map of {city.name}")
+                    _picture(
+                        "../crash-map.webp",
+                        build.CITY_MAP,
+                        f"The crash map of {city.name}",
+                        to("crash-map.html"),
+                    )
                     if CRASH_SHOT in has
                     else ""
                 ),
@@ -419,12 +498,13 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
     if found.risky and RISKY in has:
         out.append(
             _slide(
-                '<div class="words"><h2>Where the crash model expects the most bike crashes</h2>'
-                f'<p class="big">{found.risky}</p><p class="what">intersections ranked, busiest'
-                " and most crash-prone first</p>"
-                '<p class="note">An estimate from each intersection\'s streets and crash'
-                " records, for comparing places: not a verdict.</p></div>"
-                + _picture(RISKY, WINDOW, f"Map of {city.name} with its risky intersections"),
+                '<div class="words"><h2>Risky corners: where the most bike crashes are'
+                " expected</h2>" + _kinds("risky") + '<p class="note">An estimate from each'
+                " corner's traffic, street design and crash records, for comparing places:"
+                " not a verdict.</p></div>"
+                + _picture(
+                    RISKY, WINDOW, f"Map of {city.name} with its risky corners", on_map(RISKY)
+                ),
                 label="Risky intersections",
             )
         )
@@ -433,25 +513,25 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
     if found.stand_out and found.corners:
         out.append(
             _slide(
-                f'<div class="words"><h2>{found.stand_out}'
-                f" intersection{'s' if found.stand_out != 1 else ''} with more crashes"
-                " than they should have</h2>"
-                f'<p class="note">Bike crashes recorded{over}, against what a similar'
-                " intersection would usually have. Even a quiet corner can stand out.</p></div>"
+                '<div class="words"><h2>Stand-out corners: more bike crashes than expected</h2>'
+                + _kinds("odd")
+                + f'<p class="note">Bike crashes recorded{over}, against what a similar corner'
+                " would usually have. Even a quiet corner can stand out.</p></div>"
                 + _bars(found.corners[:SHOWN]),
-                "wide",
-                "Stand-out intersections",
+                label="Stand-out corners",
             )
         )
     c = found.close
     if c is not None and CORNER in has:
         out.append(
             _slide(
-                f'<div class="words"><h2>Click any intersection: {e(c.name)}</h2>'
+                f'<div class="words"><h2>Click any corner: {e(c.name)}</h2>'
                 f'<p class="big">{c.recorded}</p><p class="what">bike crashes{over}, where a'
-                f" similar intersection would usually have {_usual(c.usual)}</p>"
+                f" similar corner would usually have {_usual(c.usual)}</p>"
                 '<p class="note">Its crashes year by year, colored by the worst injury.</p></div>'
-                + _picture(CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}"),
+                + _picture(
+                    CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}", on_map(CORNER)
+                ),
                 label="One intersection up close",
             )
         )
@@ -467,7 +547,9 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 f'<div class="words"><h2>How the crashes at {e(c.name)} happened</h2>{shared}'
                 '<p class="note">Zoom in and each crash is drawn from the police report: who'
                 " was going which way. A sketch, not a reconstruction.</p></div>"
-                + _picture(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}"),
+                + _picture(
+                    DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}", on_map(DIAGRAMS)
+                ),
                 label="How the crashes happened",
             )
         )
@@ -479,10 +561,14 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
             _slide(
                 f'<div class="words"><h2>Routes to {e(s.noun)}</h2>'
                 f'<p class="big">{s.places}</p><p class="what">{e(s.noun)} mapped</p>'
-                f'<p class="big second">{s.priorities}</p><p class="what">streets and crossings'
-                f" to look at first {on}</p>"
-                '<p class="note">Modeled trips, not counts of riders.</p></div>'
-                + _picture(route_map, build.CITY_MAP, f"The route map for {city.name}"),
+                f'<p class="note">The streets and crossings to look at first are marked {on}.'
+                " Modeled trips, not counts of riders.</p></div>"
+                + _picture(
+                    route_map,
+                    build.CITY_MAP,
+                    f"The route map for {city.name}",
+                    to(f"routes-{s.slug}/map.html"),
+                ),
                 label="Routes",
             )
         )
@@ -493,13 +579,34 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
             if h.vehicle_most is not None and h.vehicle_most < 50
             else ""
         )
+        age = most_hurt(h)
+        lead = (
+            f"<h2>Ages {e(age[0])} are hurt most on bikes</h2>"
+            f'<p class="big">{_figure(age[1], age[2])}</p><p class="what">treated in hospital'
+            f" per 100,000 people aged {e(age[0])} a year, against {_figure(*h.all_ages)} for all"
+            f" ages, {e(h.county)}, {e(h.years)}</p>"
+            if age
+            else "<h2>Who is hurt on bikes, by age</h2>"
+            f'<p class="big">{_figure(*h.all_ages)}</p><p class="what">bike injuries treated'
+            f" in hospital per 100,000 residents a year, {e(h.county)}, {e(h.years)}</p>"
+        )
         out.append(
             _slide(
-                '<div class="words"><h2>Police reports miss many bike injuries</h2>'
-                f'<p class="big">{_figure(*h.all_ages)}</p><p class="what">bike injuries treated'
-                f" in hospital per 100,000 residents a year, {e(h.county)}, {e(h.years)}</p>"
+                '<div class="words"><p class="kicker">Police reports miss many bike injuries'
+                f"</p>{lead}"
                 f'<p class="note">Emergency visits and admissions, by where patients live.{most}'
-                " Falls and crashes with no car rarely reach a police report.</p></div>" + _ages(h),
+                " Falls and crashes with no car rarely reach a police report.</p></div>"
+                + '<div class="chart">'
+                + _ages(h, age[0] if age else "")
+                + (
+                    _open(
+                        to(f"county/{h.county_id}/index.html", "../../"),
+                        "Open the county's figures",
+                    )
+                    if h.county_id
+                    else ""
+                )
+                + "</div>",
                 label="Bike injuries treated in hospital",
             )
         )
@@ -533,7 +640,9 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
 
 # Where the slides are shown one under the other (a phone, or a window taller than wide):
 # the style and the script both go by it, so the keys only move slides where one shows.
-STACKED = "(max-width:700px),(max-aspect-ratio:1/1)"
+# On screen only: Chrome tests a print against its default paper, taller than wide, so
+# without "screen" every printed slide took the phone layout.
+STACKED = "screen and (max-width:700px),screen and (max-aspect-ratio:1/1)"
 
 STYLE = """
 :root{--accent:#17643a;--dark:#0f3f25;--soft:#eef3ee;--fg:#14202b;--muted:#55636e;
@@ -568,20 +677,38 @@ opacity:.85}
 .end .words{flex:1}
 .link{font-size:2.4cqw;font-weight:700;margin:0 0 2cqw}
 .small{font-size:1.15cqw;line-height:1.45;opacity:.85;margin:0 0 .8cqw}
-.bars{display:flex;flex-direction:column;gap:2cqw}
+.bars{flex:1;min-width:0;display:flex;flex-direction:column;gap:2cqw}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:1cqw;margin:0 0 .5cqw}
+.kind{background:#fff;border:1px solid var(--line);border-radius:.8cqw;padding:1cqw 1.2cqw;
+opacity:.45}
+.kind.here{opacity:1;border-color:var(--c);box-shadow:inset 0 .35cqw 0 var(--c)}
+.kind.risky{--c:#163e7a}.kind.odd{--c:#54278f}
+.kind p{margin:0}
+.kind .name{font-size:1.35cqw;font-weight:700;color:var(--c)}
+.kind .dot{display:inline-block;width:1.2cqw;height:1.2cqw;border-radius:50%;background:var(--c);
+border:.15cqw solid #fff;box-shadow:0 0 0 .1cqw var(--c);margin-right:.5cqw;vertical-align:-.1cqw}
+.kind .said{font-size:2cqw;font-weight:700;margin:.4cqw 0}
+.kind .then{font-size:1.15cqw;line-height:1.35;color:var(--muted)}
 .pair .where{font-size:1.9cqw;font-weight:700;margin:0 0 .6cqw}
 .bar{display:grid;grid-template-columns:1fr 28cqw;align-items:center;gap:1.5cqw;
 font-size:1.4cqw;margin:.4cqw 0;color:var(--muted)}
 .bar .track{display:block;height:2.2cqw}
 .bar .seen,.bar .usual{display:block;height:100%;border-radius:.3cqw;min-width:.4cqw}
-.bar .seen{background:var(--accent)}
+.bar .seen{background:#54278f}
 .bar .usual{background:#a9b6ae}
 .bar b{color:var(--fg);font-size:1.7cqw}
-.ages{flex:1;min-width:0}
+.ages,.chart{flex:1;min-width:0}
+figure a{display:block}
+.open{font-size:1.2cqw;margin:.8cqw 0 0;text-align:right}
+.open a{color:var(--accent);font-weight:700;text-decoration:none}
+.cover .open a{color:#fff}
+.open .url{display:none}
 .age{display:grid;grid-template-columns:7cqw 1fr 7cqw;align-items:center;gap:1cqw;
 font-size:1.4cqw;margin:.7cqw 0}
 .track{position:relative;height:2.2cqw}
-.fill{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:.3cqw}
+.fill{position:absolute;inset:0 auto 0 0;background:#8fb39b;border-radius:.3cqw}
+.age.lit .fill{background:var(--accent)}
+.age.lit .label,.age.lit .value{font-weight:700;color:var(--dark)}
 .ages .mark{position:absolute;top:-.5cqw;bottom:-.5cqw;width:0;border-left:.25cqw dashed var(--dark)}
 .key{font-size:1.3cqw;color:var(--muted);margin:1.5cqw 0 0}
 .key .mark{position:relative;display:inline-block;height:1.6cqw;vertical-align:middle;margin-right:.6cqw}
@@ -601,10 +728,12 @@ nav.deck a{color:var(--accent)}
   .words{flex:none}
   h1{font-size:30px}h2{font-size:22px}.kicker{font-size:12px}.sub{font-size:16px}
   .big{font-size:48px}.big.second{font-size:34px}.what{font-size:15px}
-  .note,.small{font-size:13px}.uses{font-size:17px}.link{font-size:18px}
+  .note,.small,.open{font-size:13px}.uses{font-size:17px}.link{font-size:18px}
   .pair .where{font-size:16px}.bar,.age,.key{font-size:13px}.bar b{font-size:15px}
   .bar .track,.track{height:14px}.bar{grid-template-columns:1fr 130px;gap:8px}.age{grid-template-columns:52px 1fr 56px}
   .ages .mark{border-left-width:2px}.key .mark{height:12px}
+  .kind .name{font-size:13px}.kind .said{font-size:17px}.kind .then{font-size:12px}
+  .kind .dot{width:11px;height:11px}.kind{padding:8px 10px}
 }
 @page{size:11in 6.1875in;margin:0}
 @media print{
@@ -613,6 +742,9 @@ nav.deck a{color:var(--accent)}
   .slide,.on .slide,.on .slide.off{display:block;width:11in;height:6.1875in;aspect-ratio:auto;margin:0;
   box-shadow:none;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .slide:last-child{break-after:auto}
+  .open a{display:none}
+  .open .url{display:inline;color:var(--muted)}
+  .cover .open .url{color:#cfe0d5}
 }
 """
 
