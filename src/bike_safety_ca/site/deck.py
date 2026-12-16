@@ -879,7 +879,7 @@ def _card(n: int, ask: str, say: str, city: str, picture: str = "") -> str:
 
 
 CARD = re.compile(r'<div class="q" data-q="(\d)">.*?</div>', re.S)
-QUESTIONS = {1: "One question", 2: "Two questions", 3: "Three questions"}
+QUESTIONS = {1: "1 question", 2: "2 questions", 3: "3 questions"}
 EVIDENCE = (
     "Evidence for Safe Routes to School, a Local Roadway Safety Plan, or a grant"
     " application (ATP, HSIP, SS4A)."
@@ -891,7 +891,7 @@ def _cards(cards: Sequence[str]) -> str:
 
 
 def _asked(n: int) -> str:
-    return f"{QUESTIONS[n]} it answers" if n in QUESTIONS else "Use it as evidence"
+    return f"{QUESTIONS[n]} it helps answer" if n in QUESTIONS else "Use it as evidence"
 
 
 def _page(

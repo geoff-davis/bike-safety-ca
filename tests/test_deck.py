@@ -439,7 +439,7 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     )
     taken = [deck.STAND_OUT, deck.DIAGRAMS, deck.ROUTES_SHOT + "exampleton-schools"]
     last = deck.slides(s, city, found, taken)[-1]
-    assert "Three questions it answers for Exampleton" in last
+    assert "3 questions it helps answer for Exampleton" in last
     assert f"{close.name}: {close.recorded} bike crashes where about" in last
     assert "2 of 5: car or truck right turn" in last
     assert "1 in 3 bike crashes involved a rider 18 or under" in last
@@ -452,7 +452,9 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     # A city without the corner's pictures or a pattern: only the card it has data for.
     bare = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under")
     last = deck.slides(s, city, bare, [])[-1]
-    assert "One question it answers for Exampleton" in last and "Which corners first?" not in last
+    assert (
+        "1 question it helps answer for Exampleton" in last and "Which corners first?" not in last
+    )
     # Nothing to ask: the slide still says where the evidence goes.
     last = deck.slides(s, city, deck.Facts("Exampleton"), [])[-1]
     assert "Use it as evidence" in last and '<div class="qs">' not in last
@@ -474,7 +476,7 @@ def test_a_card_goes_by_its_data_and_its_picture_only_where_taken(tmp_path: Path
     )
     found = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under", close=close)
     last = deck.slides(s, s.cities[0], found, [])[-1]
-    assert "Three questions it answers" in last and 'class="thumb"' not in last
+    assert "3 questions it helps answer" in last and 'class="thumb"' not in last
     last = deck.slides(s, s.cities[0], found, [deck.DIAGRAMS])[-1]
     assert last.count('class="thumb"') == 1 and f'alt="Collision diagrams at {close.name}"' in last
 

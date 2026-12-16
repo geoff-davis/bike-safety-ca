@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete (accepted round 2)
-- Next action: commit and open the pull request
-- Base commit: `bbdafb98a061d4788a7bd7445accc576bd1b61e5` (branch general-deck, PR #402, being merged with #401; the files will be the same on main); snapshot: `/tmp/bsc-review/deck-questions-r2/`
+- Status: complete (loop `deck-questions-2` accepted round 1)
+- Next action: push to PR #403
+- Base commit: `6b62c01086cda72d2dfb352ba26c10f581573932` (PR #403 head, the change accepted in loop `deck-questions-1`); snapshot: `/tmp/bsc-review/deck-questions-l2-r1/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -60,3 +60,26 @@
 | DQ-01 | correctness | yes | `deck.slides` last slide cards | fixed | `test_a_card_goes_by_its_data_and_its_picture_only_where_taken` |
 | DQ-02 | correctness | yes | `deck.site_slides` card 3 | fixed | `test_the_site_deck_asks_who_is_at_risk_of_another_example_city` |
 | DQ-03 | accessibility | no | `deck._thumb` | fixed | alt text asserted in the DQ-01 test |
+
+## Loop deck-questions-2
+
+- Loop ID and round: `deck-questions-2`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca/.claude/worktrees/bridge-cse_01DV634FsDQYM1r52ucUW9k9`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-16T19:59Z`
+
+## Handoff, deck-questions-2, round 1
+
+- Tree: `812fa02716168ae2da5156e6b0ef40ba9dfae155`
+- Tier: Light (wording only)
+- Intended behavior (Geoff: "Maybe 3 questions it helps answer"): the last slide's headline on both decks reads "<N> question(s) it helps answer", with the count as a numeral ("3 questions it helps answer"; city deck: "... for <City>"), in place of "Three questions it answers". With no card it is still "Use it as evidence". Nothing else changes.
+- Changed areas: `src/bike_safety_ca/site/deck.py` (`QUESTIONS`, `_asked`), `tests/test_deck.py` (three assertions), this file.
+- Verification: `make check` | staged tree | 2020 passed | none | bsc-implementer-3.
+- Settled decisions (do not re-report): everything accepted in loop `deck-questions-1`; the numeral follows Geoff's wording.
+- Known limitations: none known.
+
+## Verdict, deck-questions-2, round 1
+
+- No findings. I checked all eight generated closing headlines across the city and general decks with zero through three cards. The numeral matches the card count, one question uses the singular, and both decks retain the zero-card fallback. Only the city deck adds the city name.
+- The staged diff matched the snapshot. All 175 deck and site tests passed. These wording checks used synthetic HTML outputs.
+- Verdict: accepted
