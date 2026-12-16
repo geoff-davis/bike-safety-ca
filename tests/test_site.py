@@ -4386,7 +4386,8 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     assert f"New here? Take a quick tour in {whole} slides" in home
     assert "Showing the site to someone?" not in home
     assert home.index("deck-card") < home.index('id="cities"')
-    assert "Where to start on bike safety in Exampleton" in text
+    assert "What the maps show for Exampleton" in text
+    assert "A quick tour of " in text  # a tour of the tools, not findings
     assert '<a href="../index.html">Exampleton</a>' in text  # back to the city's page
     # Printed, one slide to a page; with no browser, no pictures.
     assert "@page{size:11in 6.1875in;margin:0}" in text and "break-after:page" in text
