@@ -2009,7 +2009,10 @@ def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box(
     # (the home page's counties no longer fold). The words for a phone alone are hidden
     # at every width but a phone's, by a rule that falls in this stretch of the sheet.
     hidden = [line.split("{")[0].strip() for line in narrow.splitlines() if "display: none" in line]
-    assert hidden == ["section.task > p:not(.sub):not(.also)", ".phone-only"]
+    # A slide deck's card drops its line under the title, as a task does its description.
+    assert sorted(hidden) == sorted(
+        ["section.task > p:not(.sub):not(.also)", ".phone-only", "a.deck-card .says"]
+    )
     assert "td, th { display: block; }" not in style
     assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
         '<div class="wide"><table>'
@@ -4336,13 +4339,45 @@ def test_the_search_suggests_a_corner_of_two_streets_without_their_kinds(
     assert site._example([]) == ""
 
 
+def test_a_deck_shape_is_its_slides_and_its_cover_picture() -> None:
+    cover = '<section class="slide cover" aria-label="Cover"><img src="stand-out.webp" alt="">'
+    later = '<section class="slide " aria-label="Map"><img src="crash-map.webp" alt="">'
+    assert site.deck_shape(cover + later + later) == (3, "stand-out.webp")
+    # A cover with no picture gives none, not a later slide's.
+    assert site.deck_shape('<section class="slide cover">' + later) == (2, "")
+    assert site.deck_shape("<main></main>") == (0, "")
+
+
+def test_a_deck_card_links_the_deck_with_its_cover() -> None:
+    card = site.deck_card("deck/index.html", "A & B in 9 slides", "Why.", "deck/x.webp")
+    assert card.startswith('<a class="deck-card" href="deck/index.html">')
+    assert '<img src="deck/x.webp" alt=""' in card and "A &amp; B in 9 slides" in card
+    assert "<img" not in site.deck_card("deck/index.html", "T", "S")
+
+
 def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
-    assert '<a href="deck/index.html">A short slide deck to show city staff</a>' in page
     text = (out / "exampleton" / "deck" / "index.html").read_text()
+    count = text.count('<section class="slide')
+    # A card under the page's buttons, before the reports; no longer a meeting link.
+    card = re.search(r'<a class="deck-card" href="deck/index\.html">.*?</a>', page)
+    assert card and f"A quick tour, in {count} slides" in card.group()
+    assert "What this site&#x27;s maps show for Exampleton" in card.group()
+    assert "View slides" in card.group() and "<img" not in card.group()  # no pictures taken
+    # Plainville's deck has no stand-out slide, so no card promises one (DCARD-01).
+    other = (out / "plainville" / "index.html").read_text()
+    plain = re.search(r'<a class="deck-card".*?</a>', other)
+    assert plain and "stand out" not in plain.group()
+    assert page.index("lead-actions") < card.start()
+    assert "A short slide deck to show city staff" not in page
+    home = (out / "index.html").read_text()
+    whole = (out / "deck" / "index.html").read_text().count('<section class="slide')
+    assert f"New here? Take a quick tour in {whole} slides" in home
+    assert "Showing the site to someone?" not in home
+    assert home.index("deck-card") < home.index('id="cities"')
     assert "Where to start on bike safety in Exampleton" in text
     assert '<a href="../index.html">Exampleton</a>' in text  # back to the city's page
     # Printed, one slide to a page; with no browser, no pictures.
