@@ -1590,6 +1590,7 @@ def city_page(
         '<a href="#reports">The reports on where to start</a>' if report else "",
         '<a href="#prints">Print its maps and lists (PDF)</a>' if downloads else "",
         '<a href="#cite">Credit this page: a line to paste</a>',
+        '<a href="deck/index.html">A short slide deck to show city staff</a>',
         _guide_link(site, "taking-it-to-a-meeting", "The guide's tips for a meeting", "../"),
     ]
     parts.append(
@@ -4516,6 +4517,19 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 size=CITY_MAP,
             )
         }
+        # The city's slide deck (``site/deck.py``), its pictures taken before the map is
+        # dressed for the site, so they show the map alone.
+        from bike_safety_ca.site import deck
+
+        shown = deck.facts(site, city, (out / city.id / "crash-map.html").read_text())
+        taken = (
+            deck.pictures(out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown)
+            if thumbnails
+            else set()
+        )
+        taken |= {deck.CRASH_SHOT} if thumb else set()
+        taken |= {deck.ROUTES_SHOT + slug for slug in routes}
+        page(f"{city.id}/{deck.FOLDER}/index.html", deck.page(site, city, shown, sorted(taken)))
         report: str | None = None
         extra: dict[str, str] = {}
         if reports and city.report:

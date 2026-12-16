@@ -1,0 +1,674 @@
+"""A short slide deck for each city, for city officials and staff (``<city>/deck/``).
+
+It shows, at a high level and mostly in pictures, what the site offers a city: the crash
+map, the risky and stand-out intersections, one stand-out intersection up close, the
+routes to school where the city has a route study, and the county's hospital figures. It
+does not assume the city's reports are public, so it never names them.
+
+Every figure is read from the build's own data (the city's summary and ranking, the
+crash map's own lists, the route study's export, the county's hospital report), and
+every picture is taken from the city's maps by the build (``pictures``), never added by
+hand. A slide whose figures or pictures the city lacks is left out.
+
+The page is plain HTML and CSS: one slide at a time on a wide screen (arrow keys, clicks
+or the buttons), every slide one under the other on a phone, and one slide to a page
+when printed.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TypeGuard
+
+from bike_safety_ca.report import ranking
+from bike_safety_ca.site import build
+
+e = html.escape
+
+FOLDER = "deck"  # under the city's folder: <city>/deck/index.html
+# The pictures the build takes for the deck: file name, the crash map's view, and the
+# window (also the picture's size). The windows differ from the city page's (900 by 600),
+# so the deck's pictures are told apart from those.
+WINDOW = (1200, 800)
+# Up close, a smaller window, so the pop-up and the collision diagrams fill more of it.
+CLOSE_WINDOW = (720, 480)
+POPUP_WINDOW = (720, 560)  # taller: a pop-up can run long
+STAND_OUT = "stand-out.webp"
+RISKY = "risky.webp"
+CORNER = "corner.webp"
+DIAGRAMS = "diagrams.webp"
+DIAGRAM_ZOOM = 19  # the crash map's zoom where each crash is its collision diagram
+SHOWN = 3  # stand-out intersections compared in bars
+# The city page's own pictures the deck shows, as ``slides`` is told they were taken:
+# the crash map's, and each route study's by its slug after this.
+CRASH_SHOT = "crash-map"
+ROUTES_SHOT = "routes:"
+
+
+@dataclass(frozen=True)
+class Corner:
+    """A stand-out intersection as the city's crash map holds it (``ranking.held_unusual``)."""
+
+    number: int
+    name: str
+    lat: float
+    lon: float
+    recorded: int
+    usual: float
+    # How many of its crashes on the map share a conflict, of how many, and the conflict.
+    pattern: tuple[int, int, str] | None = None
+    boundary: bool = False  # on the city line, shared with a neighbour
+
+
+@dataclass(frozen=True)
+class Study:
+    slug: str  # the route study's folder on the site: routes-<slug>
+    noun: str  # what its destinations are: schools, stations or destinations
+    places: int  # how many destinations
+    priorities: int  # its priority places on the cycling routes (all modes if none)
+    mode: str  # "cycling" when ``priorities`` counts the cycling list alone, else ""
+
+
+@dataclass(frozen=True)
+class Hospital:
+    """The county's bike injuries treated in hospital (its report's own tables)."""
+
+    county: str
+    years: str  # as the report's title gives them, such as 2023–2024
+    all_ages: tuple[float, float]  # visits and admissions per 100,000 a year, low and high
+    by_age: tuple[tuple[str, float, float], ...]  # age, low, high
+    # The most any age group's share with a motor vehicle involved can be, in percent.
+    vehicle_most: int | None = None
+
+
+@dataclass
+class Facts:
+    city: str
+    period: str = ""  # the crash records' span in words, such as 2015 to December 2026
+    cyclist: int = 0
+    child: int = 0
+    child_label: str = ""
+    risky: int = 0  # intersections the crash map ranks
+    ranked_years: tuple[int, int] | None = None
+    stand_out: int | None = None  # how many stand out (None: the ranking cannot say)
+    corners: list[Corner] = field(default_factory=list)
+    close: Corner | None = None  # the one shown up close
+    opens_corner: bool = False  # the crash map's address can open a corner's pop-up
+    study: Study | None = None
+    hospital: Hospital | None = None
+
+
+def _number(value: object) -> TypeGuard[float]:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _count(value: object) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def held_corners(text: str) -> list[Corner]:
+    """The stand-out intersections a crash map's page holds, in its order; any entry not
+    in the form the map writes is left out."""
+    found = []
+    for c in ranking.held_unusual(text):
+        number, name, lat, lon, seen, usual = (c.get(k) for k in ("c", "n", "lat", "lon", "o", "t"))
+        if not (
+            _count(number)
+            and isinstance(name, str)
+            and build.on_earth(lat)
+            and build.on_earth(lon)
+            and _count(seen)
+            and _number(usual)
+        ):
+            continue
+        p = c.get("p")
+        pattern = (
+            (int(p[0]), int(p[1]), str(p[2]))
+            if isinstance(p, list) and len(p) == 3 and _count(p[0]) and _count(p[1])
+            else None
+        )
+        found.append(
+            Corner(
+                number, name, float(lat), float(lon), seen, float(usual), pattern, bool(c.get("l"))
+            )
+        )
+    return found
+
+
+def ranked_count(text: str) -> int:
+    """How many risky intersections a crash map's page lists (``RANKED``)."""
+    at = build.MAP_RANKED.search(text)
+    if at is None:
+        return 0
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return 0
+    return len(held) if isinstance(held, list) else 0
+
+
+def _study(city: build.City) -> Study | None:
+    """The city's first route study, with its destinations and priority places."""
+    for study in build.route_studies(city):
+        places = len(study.get("destinations", []))
+        priority = list(study.get("priority", []))
+        cycling = [p for p in priority if p.get("mode") == "bike"]
+        if not places:
+            continue
+        return Study(
+            build._slug(study["study"]),
+            build._noun(study),
+            places,
+            len(cycling or priority),
+            "cycling" if cycling else "",
+        )
+    return None
+
+
+ROW = re.compile(r"^\|(.*)\|\s*$")
+# A figure as the hospital report writes it (``hospital.profile._span``): a number with
+# thousands separators, or a range "low to high", either with a % sign; "none" or anything
+# else is a figure the report does not have.
+RANGE = re.compile(r"^\s*([\d,]+(?:\.\d+)?)%?(?:\s+to\s+([\d,]+(?:\.\d+)?))?%?\s*$")
+TITLE_YEARS = re.compile(r"^#\s.*?,\s*(\d{4}(?:–\d{4})?)\s*$", re.M)
+
+
+def _table(text: str, anchor: str) -> list[list[str]]:
+    """The rows of the Markdown table under ``<h3 id="anchor">``, without its header."""
+    at = text.find(f'<h3 id="{anchor}">')
+    if at < 0:
+        return []
+    rows: list[list[str]] = []
+    for line in text[at:].splitlines()[1:]:
+        found = ROW.match(line.strip())
+        if found is None:
+            if rows:
+                break
+            continue
+        rows.append([cell.strip() for cell in found.group(1).split("|")])
+    return [r for r in rows[2:] if r]  # the header and the line under it
+
+
+def _range(cell: str) -> tuple[float, float] | None:
+    found = RANGE.match(cell)
+    if found is None:
+        return None
+    low = float(found.group(1).replace(",", ""))
+    return low, float((found.group(2) or found.group(1)).replace(",", ""))
+
+
+def hospital(county: build.County) -> Hospital | None:
+    """The county's hospital figures, read from its report (``<stem>.md``): treated per
+    100,000 a year by age and in all, and the most any age's share with a motor vehicle
+    involved can be. None when the county has no report or its tables are not there."""
+    if county.hospital is None:
+        return None
+    path = county.hospital.with_suffix(".md")
+    if not path.is_file():
+        return None
+    text = path.read_text()
+    years = TITLE_YEARS.search(text)
+    ages: list[tuple[str, float, float]] = []
+    all_ages = None
+    for row in _table(text, "table-totals"):
+        if len(row) < 4:
+            continue
+        both = _range(row[3])
+        if both is None:
+            continue
+        if row[0] == "All ages":
+            all_ages = both
+        else:
+            ages.append((row[0], *both))
+    if all_ages is None or not ages or years is None:
+        return None
+    # Said of every age group only where the report gives every age group's share.
+    groups = [row[0] for row in _table(text, "table-totals") if row and row[0] != "All ages"]
+    shares = {row[0]: _range(row[1]) for row in _table(text, "table-vehicle") if len(row) > 1}
+    known = [shares.get(age) for age in groups]
+    most = max(s[1] for s in known if s) if groups and all(known) else None
+    return Hospital(
+        county.name,
+        years.group(1),
+        all_ages,
+        tuple(ages),
+        round(most) if most is not None else None,
+    )
+
+
+def facts(site: build.Site, city: build.City, map_text: str) -> Facts:
+    """What the city's deck shows, from its summary, ranking, crash map and route study
+    and its county's hospital report."""
+    look = build.glance(city)
+    found = Facts(city.name)
+    if look.years:
+        found.period = f"{look.years[0]} to {look.to or look.years[1]}"
+        found.cyclist, found.child, found.child_label = look.cyclist, look.child, look.child_label
+    found.risky = ranked_count(map_text)
+    found.ranked_years = build.ranked_years(city)
+    odd = build.unusual(city)
+    found.stand_out = None if odd is None else len(odd)
+    found.corners = held_corners(map_text)
+    # Up close: the first that is not on the city line, so its crashes are the city's own.
+    inside = [c for c in found.corners if not c.boundary]
+    found.close = inside[0] if inside else None
+    found.opens_corner = build._Links(map_text).corner
+    found.study = _study(city)
+    county = site.counties.get(city.county)
+    found.hospital = hospital(county) if county and county.hospital else None
+    return found
+
+
+def views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
+    """The pictures to take of the crash map: by file name, the map's address options
+    and the window."""
+    shots = {STAND_OUT: ("?view=unusual", WINDOW)} if found.corners else {}
+    if found.risky:
+        shots[RISKY] = ("?view=risk", WINDOW)
+    if found.close:
+        lat, lon = build.as_the_map(found.close.lat), build.as_the_map(found.close.lon)
+        if found.opens_corner:
+            shots[CORNER] = (f"?view=unusual&corner={lat},{lon}", POPUP_WINDOW)
+        shots[DIAGRAMS] = (f"#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
+    return shots
+
+
+def pictures(crash_map: Path, folder: Path, found: Facts) -> set[str]:
+    """Take the deck's pictures of the crash map (``views``) into ``folder``, before the
+    map is dressed for the site, so they show the map alone. The names of those taken;
+    none without a browser."""
+    folder.mkdir(parents=True, exist_ok=True)
+    taken = set()
+    for name, (view, window) in views(found).items():
+        if build.small_map(
+            crash_map, folder / name, view=view, window=f"{window[0]},{window[1]}", size=window
+        ):
+            taken.add(name)
+    return taken
+
+
+# --- the page -----------------------------------------------------------------
+
+
+def _picture(src: str, size: tuple[int, int], alt: str) -> str:
+    return (
+        f'<figure><img src="{e(src)}" width="{size[0]}" height="{size[1]}" alt="{e(alt)}"'
+        ' loading="lazy"></figure>'
+    )
+
+
+def _slide(body: str, kind: str = "", label: str = "") -> str:
+    return (
+        f'<section class="slide {kind}" aria-label="{e(label)}">'
+        f'<div class="inner">{body}</div></section>'
+    )
+
+
+def _usual(value: float) -> str:
+    return "under 0.1" if value < 0.05 else f"{value:.1f}"
+
+
+def _one_in(part: int, whole: int) -> str:
+    """A share as "1 in 3", or as a percentage where it is over half."""
+    if part <= 0 or whole <= 0 or part > whole:
+        return ""
+    if 2 * part > whole:
+        return f"{round(100 * part / whole)}%"
+    return f"1 in {round(whole / part)}"
+
+
+def _bars(corners: Sequence[Corner]) -> str:
+    """Recorded against usual for each intersection, as paired bars on one scale."""
+    top = max(max(c.recorded, c.usual) for c in corners) if corners else 1
+    top = top or 1
+
+    def bar(kind: str, value: float, said: str) -> str:
+        # Every bar has the same track, its label in a column of its own, so the bars'
+        # lengths compare whatever their labels say.
+        return (
+            f'<div class="bar"><span class="track"><span class="{kind}"'
+            f' style="width:{100 * value / top:.1f}%"></span></span>'
+            f'<span class="label">{said}</span></div>'
+        )
+
+    rows = "".join(
+        f'<div class="pair"><p class="where">{e(c.name)}</p>'
+        + bar("seen", c.recorded, f"<b>{c.recorded}</b> recorded")
+        + bar("usual", c.usual, f"<b>{_usual(c.usual)}</b> usual for a similar intersection")
+        + "</div>"
+        for c in corners
+    )
+    return f'<div class="bars">{rows}</div>'
+
+
+def _ages(h: Hospital) -> str:
+    """Treated per 100,000 a year by age, as bars, the all-ages figure marked."""
+    top = max(high for _, _, high in h.by_age) or 1
+    mark = 100 * h.all_ages[0] / top
+    rows = "".join(
+        f'<div class="age"><span class="label">{e(age)}</span><span class="track">'
+        f'<span class="fill" style="width:{100 * low / top:.1f}%"></span>'
+        f'<span class="mark" style="left:{mark:.1f}%"></span></span>'
+        f'<span class="value">{_figure(low, high)}</span></div>'
+        for age, low, high in h.by_age
+    )
+    return (
+        f'<div class="ages" role="img" aria-label="Bike injuries treated in hospital per'
+        f' 100,000 residents a year, by age">{rows}'
+        f'<p class="key"><span class="mark"></span> all ages: {_figure(*h.all_ages)}</p></div>'
+    )
+
+
+def _figure(low: float, high: float) -> str:
+    """A rate whose hidden counts leave a range: one number where the range is narrow
+    (within 5% of it), else the range."""
+    if high - low <= 0.05 * high:
+        return f"{round((low + high) / 2 + 1e-9):.0f}"
+    return f"{low:.0f}–{high:.0f}"
+
+
+def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> list[str]:
+    """The deck's slides, each only where the city has its figures. ``taken`` names the
+    pictures the build took: the deck's own by file name, and the city page's
+    (``CRASH_SHOT``, ``ROUTES_SHOT`` and a study's slug)."""
+    out: list[str] = []
+    has = set(taken)
+    name = e(city.name)
+    cover_map = (
+        _picture(STAND_OUT, WINDOW, f"Map of {city.name} with its stand-out intersections")
+        if STAND_OUT in has
+        else ""
+    )
+    out.append(
+        _slide(
+            f'<div class="words"><p class="kicker">{e(site.title)}</p>'
+            f"<h1>Where to start on bike safety in {name}</h1>"
+            '<p class="sub">Free · built from public crash records</p></div>' + cover_map,
+            "cover",
+            "Cover",
+        )
+    )
+    if found.cyclist:
+        share = _one_in(found.child, found.cyclist)
+        young = (
+            f'<p class="big second">{e(share)}</p><p class="what">involved a rider'
+            f" {e(found.child_label)} ({found.child:,} of {found.cyclist:,})</p>"
+            if share and found.child_label
+            else ""
+        )
+        out.append(
+            _slide(
+                '<div class="words"><h2>Every bike crash police recorded, on one map</h2>'
+                f'<p class="big">{found.cyclist:,}</p><p class="what">bike injury crashes in'
+                f" {name}, {e(found.period)}</p>{young}"
+                '<p class="note">Filter by year, age, time of day and how the crash happened.</p>'
+                "</div>"
+                + (
+                    _picture("../crash-map.webp", build.CITY_MAP, f"The crash map of {city.name}")
+                    if CRASH_SHOT in has
+                    else ""
+                ),
+                label="The crash map",
+            )
+        )
+    if found.risky and RISKY in has:
+        out.append(
+            _slide(
+                '<div class="words"><h2>Where the crash model expects the most bike crashes</h2>'
+                f'<p class="big">{found.risky}</p><p class="what">intersections ranked, busiest'
+                " and most crash-prone first</p>"
+                '<p class="note">An estimate from each intersection\'s streets and crash'
+                " records, for comparing places: not a verdict.</p></div>"
+                + _picture(RISKY, WINDOW, f"Map of {city.name} with its risky intersections"),
+                label="Risky intersections",
+            )
+        )
+    years = found.ranked_years
+    over = f", {years[0]}–{years[1]}" if years else ""
+    if found.stand_out and found.corners:
+        out.append(
+            _slide(
+                f'<div class="words"><h2>{found.stand_out}'
+                f" intersection{'s' if found.stand_out != 1 else ''} with more crashes"
+                " than they should have</h2>"
+                f'<p class="note">Bike crashes recorded{over}, against what a similar'
+                " intersection would usually have. Even a quiet corner can stand out.</p></div>"
+                + _bars(found.corners[:SHOWN]),
+                "wide",
+                "Stand-out intersections",
+            )
+        )
+    c = found.close
+    if c is not None and CORNER in has:
+        out.append(
+            _slide(
+                f'<div class="words"><h2>Click any intersection: {e(c.name)}</h2>'
+                f'<p class="big">{c.recorded}</p><p class="what">bike crashes{over}, where a'
+                f" similar intersection would usually have {_usual(c.usual)}</p>"
+                '<p class="note">Its crashes year by year, colored by the worst injury.</p></div>'
+                + _picture(CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}"),
+                label="One intersection up close",
+            )
+        )
+    if c is not None and DIAGRAMS in has:
+        shared = (
+            f'<p class="big">{c.pattern[0]} of {c.pattern[1]}</p>'
+            f'<p class="what">{e(c.pattern[2])}</p>'
+            if c.pattern
+            else ""
+        )
+        out.append(
+            _slide(
+                f'<div class="words"><h2>How the crashes at {e(c.name)} happened</h2>{shared}'
+                '<p class="note">Zoom in and each crash is drawn from the police report: who'
+                " was going which way. A sketch, not a reconstruction.</p></div>"
+                + _picture(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}"),
+                label="How the crashes happened",
+            )
+        )
+    s = found.study
+    route_map = f"../routes-{s.slug}/map.webp" if s else ""
+    if s is not None and f"{ROUTES_SHOT}{s.slug}" in has:
+        on = f"on the {s.mode} routes" if s.mode else "on the routes"
+        out.append(
+            _slide(
+                f'<div class="words"><h2>Routes to {e(s.noun)}</h2>'
+                f'<p class="big">{s.places}</p><p class="what">{e(s.noun)} mapped</p>'
+                f'<p class="big second">{s.priorities}</p><p class="what">streets and crossings'
+                f" to look at first {on}</p>"
+                '<p class="note">Modeled trips, not counts of riders.</p></div>'
+                + _picture(route_map, build.CITY_MAP, f"The route map for {city.name}"),
+                label="Routes",
+            )
+        )
+    h = found.hospital
+    if h is not None:
+        most = (
+            f" In every age group, at most {h.vehicle_most}% involved a motor vehicle."
+            if h.vehicle_most is not None and h.vehicle_most < 50
+            else ""
+        )
+        out.append(
+            _slide(
+                '<div class="words"><h2>Police reports miss many bike injuries</h2>'
+                f'<p class="big">{_figure(*h.all_ages)}</p><p class="what">bike injuries treated'
+                f" in hospital per 100,000 residents a year, {e(h.county)}, {e(h.years)}</p>"
+                f'<p class="note">Emergency visits and admissions, by where patients live.{most}'
+                " Falls and crashes with no car rarely reach a police report.</p></div>" + _ages(h),
+                label="Bike injuries treated in hospital",
+            )
+        )
+    home = f"{site.url}/{city.id}/" if site.url else "../index.html"
+    shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
+    grant = (
+        "Back a grant with crash counts and school-route figures"
+        if s is not None and s.noun == "schools"
+        else "Back a grant with crash counts and maps"
+    )
+    contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
+    out.append(
+        _slide(
+            '<div class="words"><h2>Use it to</h2><ul class="uses">'
+            "<li>Pick places for Safe Routes to School and safety studies</li>"
+            f"<li>{grant}</li>"
+            "<li>Check the city's plans against where crashes pile up</li></ul>"
+            f'<p class="link"><a href="{e(home)}">{e(shown)}</a></p>'
+            '<p class="small">Free and open source, from public crash records. Police reports'
+            " miss many crashes, so a finding is a place to look, not a design."
+            f"{contact}</p>"
+            f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
+            + (f" {e(build.HOSPITAL_CREDIT)}" if h is not None else "")
+            + "</p></div>",
+            "cover end",
+            "Use it to",
+        )
+    )
+    return out
+
+
+# Where the slides are shown one under the other (a phone, or a window taller than wide):
+# the style and the script both go by it, so the keys only move slides where one shows.
+STACKED = "(max-width:700px),(max-aspect-ratio:1/1)"
+
+STYLE = """
+:root{--accent:#17643a;--dark:#0f3f25;--soft:#eef3ee;--fg:#14202b;--muted:#55636e;
+--line:#d0d7d4}
+*{box-sizing:border-box}
+html,body{margin:0;background:#dfe5e1;color:var(--fg);
+font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:inherit}
+.slide{container-type:inline-size;background:var(--soft);margin:0 auto 16px;
+width:min(96vw,calc((100vh - 72px) * 16 / 9));aspect-ratio:16/9;overflow:hidden;
+box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.inner{display:flex;gap:4cqw;align-items:center;height:100%;padding:5cqw 6cqw}
+.words{flex:0 0 38%;min-width:0}
+.wide .inner{flex-direction:column;align-items:stretch;justify-content:center;gap:2.5cqw}
+.wide .words{flex:none}
+figure{flex:1;margin:0;min-width:0}
+figure img{display:block;width:100%;height:auto;border-radius:.8cqw;
+border:1px solid var(--line);background:#fff}
+h1{font-size:4.6cqw;line-height:1.08;margin:0 0 2cqw}
+h2{font-size:3cqw;line-height:1.12;margin:0 0 2.4cqw;color:var(--dark)}
+.kicker{font-size:1.5cqw;letter-spacing:.06em;text-transform:uppercase;margin:0 0 1.5cqw;
+opacity:.85}
+.sub{font-size:2cqw;margin:0}
+.big{font-size:7cqw;font-weight:700;line-height:1;margin:0;color:var(--accent)}
+.big.second{font-size:4.6cqw;margin-top:2cqw}
+.what{font-size:1.6cqw;margin:.6cqw 0 0;color:var(--fg)}
+.note{font-size:1.4cqw;color:var(--muted);margin:2.4cqw 0 0;line-height:1.4}
+.cover{background:var(--dark);color:#fff}
+.cover h2{color:#fff}
+.uses{font-size:2.1cqw;line-height:1.35;padding-left:1.2em;margin:0 0 2.4cqw}
+.uses li{margin:.6cqw 0}
+.end .words{flex:1}
+.link{font-size:2.4cqw;font-weight:700;margin:0 0 2cqw}
+.small{font-size:1.15cqw;line-height:1.45;opacity:.85;margin:0 0 .8cqw}
+.bars{display:flex;flex-direction:column;gap:2cqw}
+.pair .where{font-size:1.9cqw;font-weight:700;margin:0 0 .6cqw}
+.bar{display:grid;grid-template-columns:1fr 28cqw;align-items:center;gap:1.5cqw;
+font-size:1.4cqw;margin:.4cqw 0;color:var(--muted)}
+.bar .track{display:block;height:2.2cqw}
+.bar .seen,.bar .usual{display:block;height:100%;border-radius:.3cqw;min-width:.4cqw}
+.bar .seen{background:var(--accent)}
+.bar .usual{background:#a9b6ae}
+.bar b{color:var(--fg);font-size:1.7cqw}
+.ages{flex:1;min-width:0}
+.age{display:grid;grid-template-columns:7cqw 1fr 7cqw;align-items:center;gap:1cqw;
+font-size:1.4cqw;margin:.7cqw 0}
+.track{position:relative;height:2.2cqw}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:.3cqw}
+.ages .mark{position:absolute;top:-.5cqw;bottom:-.5cqw;width:0;border-left:.25cqw dashed var(--dark)}
+.key{font-size:1.3cqw;color:var(--muted);margin:1.5cqw 0 0}
+.key .mark{position:relative;display:inline-block;height:1.6cqw;vertical-align:middle;margin-right:.6cqw}
+nav.deck{display:none}
+.on nav.deck{display:flex;justify-content:center;align-items:center;gap:12px;height:56px;
+font-size:15px}
+nav.deck button{font:inherit;padding:6px 14px;border:1px solid var(--line);background:#fff;
+border-radius:6px;cursor:pointer}
+nav.deck a{color:var(--accent)}
+.on .slide{margin-top:8px}
+.on .slide.off{display:none}
+@media STACKED{
+  .on .slide.off{display:block}
+  .on nav.deck{display:none}
+  .slide{width:100%;aspect-ratio:auto;margin:0 0 12px;box-shadow:none}
+  .inner{flex-direction:column;align-items:stretch;padding:28px 20px;gap:20px}
+  .words{flex:none}
+  h1{font-size:30px}h2{font-size:22px}.kicker{font-size:12px}.sub{font-size:16px}
+  .big{font-size:48px}.big.second{font-size:34px}.what{font-size:15px}
+  .note,.small{font-size:13px}.uses{font-size:17px}.link{font-size:18px}
+  .pair .where{font-size:16px}.bar,.age,.key{font-size:13px}.bar b{font-size:15px}
+  .bar .track,.track{height:14px}.bar{grid-template-columns:1fr 130px;gap:8px}.age{grid-template-columns:52px 1fr 56px}
+  .ages .mark{border-left-width:2px}.key .mark{height:12px}
+}
+@page{size:11in 6.1875in;margin:0}
+@media print{
+  html,body{background:#fff}
+  nav.deck{display:none!important}
+  .slide,.on .slide,.on .slide.off{display:block;width:11in;height:6.1875in;aspect-ratio:auto;margin:0;
+  box-shadow:none;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .slide:last-child{break-after:auto}
+}
+"""
+
+STYLE = STYLE.replace("STACKED", STACKED)
+
+# One slide at a time on a wide screen: arrow keys, Page Up and Down, the space bar, a
+# click on the slide or the buttons; the address's #n names the slide shown, and a new
+# #n shows that slide. Where the slides are stacked (``STACKED``) the page scrolls as any
+# page does: the keys, taps and address are left alone. Without the script every slide
+# shows, one under the other.
+SCRIPT = (
+    """
+(()=>{const s=[...document.querySelectorAll('.slide')],n=document.getElementById('at');let i=0;
+const stacked=matchMedia('STACKED'),one=()=>!stacked.matches;
+const show=(k,mark=true)=>{i=Math.max(0,Math.min(s.length-1,k));
+s.forEach((x,j)=>x.classList.toggle('off',j!==i));n.textContent=(i+1)+' / '+s.length;
+if(mark&&one())history.replaceState(null,'','#'+(i+1));};
+const asked=()=>(parseInt(location.hash.slice(1),10)||1)-1;
+document.body.classList.add('on');
+document.getElementById('prev').onclick=()=>show(i-1);document.getElementById('next').onclick=()=>show(i+1);
+document.addEventListener('keydown',ev=>{if(!one()||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+const k=ev.key;if(['ArrowRight','PageDown',' '].includes(k))show(i+1);
+else if(['ArrowLeft','PageUp'].includes(k))show(i-1);else if(k==='Home')show(0);
+else if(k==='End')show(s.length-1);else return;ev.preventDefault();});
+s.forEach(x=>x.addEventListener('click',ev=>{if(one()&&!ev.target.closest('a'))show(i+1);}));
+addEventListener('hashchange',()=>{if(one())show(asked(),false);});
+stacked.addEventListener('change',()=>{if(one())show(i);});
+show(asked(),false);})();
+"""
+).replace("STACKED", STACKED)
+
+
+def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> str:
+    """The city's deck as a page of the site, two folders below its root."""
+    up = "../../"
+    title = f"Where to start on bike safety in {city.name}"
+    described = (
+        f"A short slide deck for {city.name} staff and officials: the crash map, the"
+        " intersections that stand out, and how the site can help."
+    )
+    body = "".join(slides(site, city, found, taken))
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{e(title)} | {e(site.title)}</title>"
+        f'<meta name="description" content="{e(described)}">'
+        + build.share_tags(site, title, described)
+        + build._icons(up)
+        + build._font_face(up)
+        + f"<style>{STYLE}{build.SKIP_CSS}</style></head><body>{build.SKIP}"
+        '<nav class="deck" aria-label="Slides">'
+        f'<a href="../index.html">{e(city.name)}</a>'
+        '<button id="prev" type="button" aria-label="Previous slide">&larr;</button>'
+        '<span id="at" aria-live="polite"></span>'
+        '<button id="next" type="button" aria-label="Next slide">&rarr;</button>'
+        "</nav>"
+        f'<main id="main">{body}</main>'
+        f"<script>{SCRIPT}</script></body></html>"
+    )
