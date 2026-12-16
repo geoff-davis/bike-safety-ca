@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -297,3 +298,121 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
     assert text.count('<section class="slide') == 3
     assert "<img" not in text and "Routes to schools" not in text and "hospital" not in text
     assert "school-route figures" not in text
+
+
+def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) -> None:
+    corners = deck.held_corners(MAP)
+    one = site.City("exampleton", "Exampleton", "example", tmp_path, "exampleton", "exampleton")
+    two = site.City("plainville", "Plainville", "example", tmp_path, "plainville", "plainville")
+    s = site.Site(
+        "Bike safety in Exampleton",
+        "Intro.",
+        (),
+        {"example": site.County("example", "Example County", None)},
+        (one, two),
+        url="https://example.org",
+    )
+    hospital = deck.Hospital(
+        "Example County",
+        "2023–2024",
+        (118.1, 118.9),
+        (("0–9", 81, 95), ("10–14", 240, 250)),
+        39,
+        "example",
+    )
+
+    def facts(name: str) -> deck.Facts:
+        return deck.Facts(
+            name,
+            period="2015 to 2024",
+            cyclist=300,
+            risky=7,
+            ranked_years=(2015, 2024),
+            stand_out=12,
+            corners=corners,
+            close=corners[1],
+            opens_corner=True,
+            hospital=hospital,
+        )
+
+    every = frozenset({deck.STAND_OUT, deck.RISKY, deck.CORNER, deck.DIAGRAMS, deck.CRASH_SHOT})
+    decks = [
+        deck.CityDeck(one, facts("Exampleton"), every),
+        deck.CityDeck(two, facts("Plainville"), every),
+    ]
+    picked = deck.examples(s, decks)
+    # Each example from a city not used yet while one is left, then any city.
+    assert [(label, d.city.id) for label, d, _ in picked] == [
+        ("The crash map", "exampleton"),
+        ("Risky corners", "plainville"),
+        ("Stand-out corners", "exampleton"),
+        ("One intersection up close", "exampleton"),
+        ("Bike injuries treated in hospital", "exampleton"),
+    ]
+    text = deck.site_page(s, decks)
+    assert text.count('<section class="slide') == 2 + len(picked) + 1
+    for said in (
+        "Where to start on bike safety in your city",
+        '<b class="big">2</b><span class="what">cities</span>',
+        '<b class="big">1</b><span class="what">counties</span>',
+        "Example: Exampleton",
+        "Example: Plainville",
+        "Example: Example County",
+        # The city decks' pictures and links, as seen from the site's deck folder.
+        '<img src="../plainville/deck/risky.webp"',
+        '<a href="../plainville/crash-map.html?view=risk">',
+        "example.org/plainville/crash-map.html?view=risk",
+        '<a href="../county/example/index.html">',
+        '<img src="../exampleton/crash-map.webp"',
+        '<a href="../exampleton/index.html">',
+        '<a href="https://example.org/">example.org</a>',
+        site.CRASH_CREDIT.replace("'", "&#x27;"),
+        site.HOSPITAL_CREDIT,
+    ):
+        assert said in text, said
+    assert '<p class="big">7</p>' not in text and "12 " not in text
+    assert "briefing" not in text.lower() and "report/" not in text
+
+
+def test_the_site_s_deck_counts_cities_with_school_routes_whatever_their_pictures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A city counts once if any of its studies goes to schools, whichever study comes
+    first and whether or not its map was pictured (GD-01)."""
+    one = site.City("exampleton", "Exampleton", "example", tmp_path, "exampleton", "exampleton")
+    two = site.City("plainville", "Plainville", "example", tmp_path, "plainville", "plainville")
+    three = site.City("thirdton", "Thirdton", "example", tmp_path, "thirdton", "thirdton")
+    s = site.Site(
+        "Bike safety",
+        "Intro.",
+        (),
+        {"example": site.County("example", "Example County", None)},
+        (one, two, three),
+    )
+    stations = {"study": "Stations", "destinations": [{"kind": "station"}]}
+    schools = {"study": "Schools", "destinations": [{"kind": "school"}, {"kind": "school"}]}
+    studies = {"exampleton": [stations, schools], "plainville": [schools], "thirdton": [stations]}
+    monkeypatch.setattr(site, "route_studies", lambda city: studies[city.id])
+    decks = [deck.CityDeck(c, deck.Facts(c.name), frozenset()) for c in (one, two, three)]
+    text = deck.site_page(s, decks)
+    assert '<b class="big">2</b><span class="what">with routes to school mapped' in text
+    # The tiles keep to three rows however many cities there are (GD-03).
+    assert "grid-template-columns:repeat(8,1fr)" in text
+    many = [
+        deck.CityDeck(
+            site.City(f"c{i}", f"C{i}", "example", tmp_path, "c", "c"), deck.Facts("C"), frozenset()
+        )
+        for i in range(33)
+    ]
+    monkeypatch.setattr(site, "route_studies", lambda city: [])
+    s = dataclasses.replace(s, cities=tuple(d.city for d in many))
+    assert "grid-template-columns:repeat(11,1fr)" in deck.site_page(s, many)
+
+
+def test_a_site_with_no_cities_still_gets_its_deck(tmp_path: Path) -> None:
+    """The site's deck is written even when no city's deck is (GD-02)."""
+    s = site.Site(
+        "Bike safety", "Intro.", (), {"example": site.County("example", "Example County", None)}, ()
+    )
+    built = site.build(s, tmp_path / "out", thumbnails=False)
+    assert tmp_path / "out" / "deck" / "index.html" in built

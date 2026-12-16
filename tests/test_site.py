@@ -175,6 +175,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "exampleton/routes-exampleton-schools/map.html",
         "plainville/index.html",
         "plainville/deck/index.html",
+        "deck/index.html",
         "plainville/crash-map.html",
         "plainville/plainville-crash-map.pdf",
         "plainville/plainville-risky-intersections-map.pdf",
@@ -183,8 +184,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 12  # the seven city, county and state pages, the cities side by side,
-    # methods, 404.html and each city's slide deck
+    assert 'href="deck/index.html"' in (out / "index.html").read_text()
+    assert len(built) == 13  # the seven city, county and state pages, the cities side by side,
+    # methods, 404.html, each city's slide deck and the site's
     # Each print's former address goes on to the name that says what it is (December
     # 2026); the risk map was also published as "predicted risk" before that.
     assert (out / "_redirects").read_text() == (

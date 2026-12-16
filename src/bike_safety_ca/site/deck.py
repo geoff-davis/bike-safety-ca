@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import html
 import json
+import posixpath
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypeGuard
+from typing import Any, TypeGuard
 
 from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build
@@ -428,10 +429,21 @@ def _figure(low: float, high: float) -> str:
     return f"{low:.0f}–{high:.0f}"
 
 
-def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> list[str]:
+def slides(
+    site: build.Site, city: build.City, found: Facts, taken: Sequence[str], base: str = ""
+) -> list[str]:
     """The deck's slides, each only where the city has its figures. ``taken`` names the
     pictures the build took: the deck's own by file name, and the city page's
-    (``CRASH_SHOT``, ``ROUTES_SHOT`` and a study's slug)."""
+    (``CRASH_SHOT``, ``ROUTES_SHOT`` and a study's slug). ``base`` is the way from the
+    page the slides are on to the city's deck folder, for the site's deck (none: the
+    city's own deck)."""
+
+    def at(path: str) -> str:
+        return posixpath.normpath(base + path) if base else path
+
+    def pic(src: str, *rest: Any) -> str:
+        return _picture(at(src), *rest)
+
     out: list[str] = []
     has = set(taken)
     name = e(city.name)
@@ -440,8 +452,8 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
     def to(rel: str, up: str = "../") -> tuple[str, str]:
         """A page of the site by its path from the city's folder (``up`` from the deck),
         and its address as print shows it (none where the site has no address)."""
-        base = f"{host}/{city.id}/" if up == "../" else f"{host}/"
-        return up + rel, (base + rel.removesuffix("index.html")) if host else ""
+        shown = f"{host}/{city.id}/" if up == "../" else f"{host}/"
+        return at(up + rel), (shown + rel.removesuffix("index.html")) if host else ""
 
     seen = views(found)
 
@@ -449,7 +461,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
         return to("crash-map.html" + seen[shot][0] if shot in seen else "crash-map.html")
 
     cover_map = (
-        _picture(
+        pic(
             STAND_OUT,
             WINDOW,
             f"Map of {city.name} with its stand-out intersections",
@@ -483,7 +495,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 '<p class="note">Filter by year, age, time of day and how the crash happened.</p>'
                 "</div>"
                 + (
-                    _picture(
+                    pic(
                         "../crash-map.webp",
                         build.CITY_MAP,
                         f"The crash map of {city.name}",
@@ -502,10 +514,8 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 " expected</h2>" + _kinds("risky") + '<p class="note">An estimate from each'
                 " corner's traffic, street design and crash records, for comparing places:"
                 " not a verdict.</p></div>"
-                + _picture(
-                    RISKY, WINDOW, f"Map of {city.name} with its risky corners", on_map(RISKY)
-                ),
-                label="Risky intersections",
+                + pic(RISKY, WINDOW, f"Map of {city.name} with its risky corners", on_map(RISKY)),
+                label="Risky corners",
             )
         )
     years = found.ranked_years
@@ -529,9 +539,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 f'<p class="big">{c.recorded}</p><p class="what">bike crashes{over}, where a'
                 f" similar corner would usually have {_usual(c.usual)}</p>"
                 '<p class="note">Its crashes year by year, colored by the worst injury.</p></div>'
-                + _picture(
-                    CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}", on_map(CORNER)
-                ),
+                + pic(CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}", on_map(CORNER)),
                 label="One intersection up close",
             )
         )
@@ -547,9 +555,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 f'<div class="words"><h2>How the crashes at {e(c.name)} happened</h2>{shared}'
                 '<p class="note">Zoom in and each crash is drawn from the police report: who'
                 " was going which way. A sketch, not a reconstruction.</p></div>"
-                + _picture(
-                    DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}", on_map(DIAGRAMS)
-                ),
+                + pic(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}", on_map(DIAGRAMS)),
                 label="How the crashes happened",
             )
         )
@@ -563,7 +569,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 f'<p class="big">{s.places}</p><p class="what">{e(s.noun)} mapped</p>'
                 f'<p class="note">The streets and crossings to look at first are marked {on}.'
                 " Modeled trips, not counts of riders.</p></div>"
-                + _picture(
+                + pic(
                     route_map,
                     build.CITY_MAP,
                     f"The route map for {city.name}",
@@ -610,7 +616,7 @@ def slides(site: build.Site, city: build.City, found: Facts, taken: Sequence[str
                 label="Bike injuries treated in hospital",
             )
         )
-    home = f"{site.url}/{city.id}/" if site.url else "../index.html"
+    home = f"{site.url}/{city.id}/" if site.url else at("../index.html")
     shown = re.sub(r"^https?://", "", home) if site.url else f"The {city.name} page"
     grant = (
         "Back a grant with crash counts and school-route figures"
@@ -779,13 +785,20 @@ show(asked(),false);})();
 
 def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> str:
     """The city's deck as a page of the site, two folders below its root."""
-    up = "../../"
     title = f"Where to start on bike safety in {city.name}"
     described = (
         f"A short slide deck for {city.name} staff and officials: the crash map, the"
-        " intersections that stand out, and how the site can help."
+        " corners that stand out, and how the site can help."
     )
     body = "".join(slides(site, city, found, taken))
+    return _page(site, title, described, body, "../../", city.name)
+
+
+def _page(
+    site: build.Site, title: str, described: str, body: str, up: str, back: str, style: str = ""
+) -> str:
+    """A deck as a page of the site, ``up`` below its root; the bar above the slides
+    links ``back`` to the page in the folder above."""
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -794,13 +807,221 @@ def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str])
         + build.share_tags(site, title, described)
         + build._icons(up)
         + build._font_face(up)
-        + f"<style>{STYLE}{build.SKIP_CSS}</style></head><body>{build.SKIP}"
+        + f"<style>{STYLE}{style}{build.SKIP_CSS}</style>"
+        f"</head><body>{build.SKIP}"
         '<nav class="deck" aria-label="Slides">'
-        f'<a href="../index.html">{e(city.name)}</a>'
+        f'<a href="../index.html">{e(back)}</a>'
         '<button id="prev" type="button" aria-label="Previous slide">&larr;</button>'
         '<span id="at" aria-live="polite"></span>'
         '<button id="next" type="button" aria-label="Next slide">&rarr;</button>'
         "</nav>"
         f'<main id="main">{body}</main>'
         f"<script>{SCRIPT}</script></body></html>"
+    )
+
+
+# The site's own deck (``SITE_FOLDER``/index.html): what the site is, shown with examples
+# from the city decks, each from another city where it can be. The cities listed first
+# for each example make clear pictures; any other city with that slide will do.
+SITE_FOLDER = "deck"
+EXAMPLES = (
+    ("The crash map", ("oakland", "berkeley", "san-francisco")),
+    ("Risky corners", ("mountain-view", "san-francisco", "fremont")),
+    ("Stand-out corners", ("berkeley", "oakland", "palo-alto")),
+    ("One intersection up close", ("san-francisco", "palo-alto", "berkeley")),
+    ("Routes", ("palo-alto", "los-altos", "cupertino")),
+    ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
+)
+COLLAGE = 4  # stand-out maps on the cover
+TILE_COLUMNS = 8  # the cities' tiles, as many more as keep them to three rows
+
+
+@dataclass
+class CityDeck:
+    """A city's deck as the build made it: what it shows and the pictures taken."""
+
+    city: build.City
+    found: Facts
+    taken: frozenset[str]
+
+
+def _labelled(slide: str, label: str) -> bool:
+    return f'aria-label="{e(label)}"' in slide
+
+
+def examples(site: build.Site, decks: Sequence[CityDeck]) -> list[tuple[str, CityDeck, str]]:
+    """For each example the site's deck shows, the city it comes from and its slide (as
+    seen from the site's deck), each from a city not yet used where one has it."""
+    made: dict[str, list[str]] = {}
+
+    def slides_of(d: CityDeck) -> list[str]:
+        if d.city.id not in made:
+            made[d.city.id] = slides(
+                site, d.city, d.found, sorted(d.taken), f"../{d.city.id}/{FOLDER}/"
+            )
+        return made[d.city.id]
+
+    by_id = {d.city.id: d for d in decks}
+    used: set[str] = set()
+    out = []
+    for label, liked in EXAMPLES:
+        order = [by_id[i] for i in liked if i in by_id] + [
+            d for d in decks if d.city.id not in liked
+        ]
+        having = [(d, s) for d in order for s in slides_of(d) if _labelled(s, label)]
+        if not having:
+            continue
+        d, s = next(((d, s) for d, s in having if d.city.id not in used), having[0])
+        used.add(d.city.id)
+        out.append((label, d, s))
+    return out
+
+
+def _from(slide: str, where: str) -> str:
+    """A city's slide marked as an example from ``where``."""
+    return slide.replace(
+        '<div class="words">', f'<div class="words"><p class="from">Example: {e(where)}</p>', 1
+    )
+
+
+def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
+    """The site's deck: a cover of maps from several cities, how many cities it covers,
+    an example of each kind of slide from the city decks, and what to use it for."""
+    shown = [d for d in decks if d.city.county in site.counties]
+    looks = {d.city.id: build.glance(d.city) for d in shown}
+    total = sum(look.cyclist for look in looks.values() if look.years)
+    first = min((look.years[0] for look in looks.values() if look.years), default=None)
+    counties = {d.city.county for d in shown}
+    picked = examples(site, shown)
+    named = [d for _, d, _ in picked] + list(shown)
+    collage = []
+    for d in named:
+        if STAND_OUT in d.taken and d not in collage:
+            collage.append(d)
+    collage = collage[:COLLAGE]
+    out = [
+        _slide(
+            f'<div class="words"><p class="kicker">{e(site.title)}</p>'
+            "<h1>Where to start on bike safety in your city</h1>"
+            f'<p class="sub">Free · built from public crash records · {len(shown)}'
+            f" cit{'ies' if len(shown) != 1 else 'y'} so far</p></div>"
+            + (
+                '<div class="collage">'
+                + "".join(
+                    f'<a href="../{d.city.id}/index.html"><img src="../{d.city.id}/{FOLDER}/'
+                    f'{STAND_OUT}" width="{WINDOW[0]}" height="{WINDOW[1]}" alt="Map of'
+                    f' {e(d.city.name)} with its stand-out corners" loading="lazy">'
+                    f"<span>{e(d.city.name)}</span></a>"
+                    for d in collage
+                )
+                + "</div>"
+                if collage
+                else ""
+            ),
+            "cover",
+            "Cover",
+        )
+    ]
+    # A city counts once if any of its route studies goes to schools (GD-01).
+    with_routes = sum(
+        1
+        for d in shown
+        if any(build._noun(study) == "schools" for study in build.route_studies(d.city))
+    )
+    # At most three rows of tiles, so the slide holds them as cities are added (GD-03).
+    columns = max(TILE_COLUMNS, -(-len(shown) // 3))
+    tiles = "".join(
+        f'<a href="../{d.city.id}/index.html">'
+        + (
+            f'<img src="../{d.city.id}/crash-map.webp" width="{build.CITY_MAP[0]}"'
+            f' height="{build.CITY_MAP[1]}" alt="" loading="lazy">'
+            if CRASH_SHOT in d.taken
+            else '<span class="blank"></span>'
+        )
+        + f"<span>{e(d.city.name)}</span></a>"
+        for d in shown
+    )
+    out.append(
+        _slide(
+            '<div class="words"><h2>Every city on the site has its own crash map</h2>'
+            '<div class="stats">'
+            f'<p><b class="big">{len(shown)}</b><span class="what">cities</span></p>'
+            f'<p><b class="big">{len(counties)}</b><span class="what">counties</span></p>'
+            f'<p><b class="big">{total:,}</b><span class="what">bike crashes recorded'
+            f"{f' since {first}' if first else ''}</span></p>"
+            + (
+                f'<p><b class="big">{with_routes}</b><span class="what">with routes to'
+                " school mapped</span></p>"
+                if with_routes
+                else ""
+            )
+            + "</div></div>"
+            f'<div class="tiles" style="grid-template-columns:repeat({columns},1fr)">'
+            f"{tiles}</div>",
+            "wide",
+            "The cities",
+        )
+    )
+    for label, d, slide in picked:
+        where = (
+            d.found.hospital.county
+            if label == EXAMPLES[-1][0] and d.found.hospital
+            else d.city.name
+        )
+        out.append(_from(slide, where))
+    host = re.sub(r"^https?://", "", site.url).rstrip("/") if site.url else ""
+    home = f"{site.url}/" if site.url else "../index.html"
+    contact = f' · <a href="mailto:{e(site.contact)}">{e(site.contact)}</a>' if site.contact else ""
+    hospital = any(label == EXAMPLES[-1][0] for label, _, _ in picked)
+    out.append(
+        _slide(
+            '<div class="words"><h2>Use it to</h2><ul class="uses">'
+            "<li>Pick places for Safe Routes to School and safety studies</li>"
+            "<li>Back a grant with crash counts and maps</li>"
+            "<li>Check a city's plans against where crashes pile up</li></ul>"
+            f'<p class="link"><a href="{e(home)}">{e(host or "The home page")}</a></p>'
+            '<p class="small">Find your city on the home page. Free and open source, from'
+            " public crash records. Police reports miss many crashes, so a finding is a"
+            f" place to look, not a design.{contact}</p>"
+            f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
+            + (f" {e(build.HOSPITAL_CREDIT)}" if hospital else "")
+            + "</p></div>",
+            "cover end",
+            "Use it to",
+        )
+    )
+    return out
+
+
+SITE_STYLE = """
+.collage{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;min-width:0}
+.collage a{position:relative;display:block;color:#fff;text-decoration:none}
+.collage img,.tiles img{display:block;width:100%;height:auto;border-radius:.6cqw;
+border:1px solid var(--line);background:#fff}
+.collage span{position:absolute;left:.8cqw;bottom:.8cqw;font-size:1.3cqw;font-weight:700;
+background:rgba(15,63,37,.85);padding:.2cqw .7cqw;border-radius:.4cqw}
+.stats{display:flex;gap:4cqw;flex-wrap:wrap}
+.stats p{margin:0}.stats .big{display:block;font-size:4.6cqw}
+.tiles{display:grid;gap:.8cqw 1cqw}
+.tiles a{display:block;text-decoration:none;font-size:1.05cqw;line-height:1.2;color:var(--fg)}
+.tiles .blank{display:block;aspect-ratio:3/2;border-radius:.6cqw;background:#fff;
+border:1px solid var(--line)}
+.from{font-size:1.2cqw;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+margin:0 0 1cqw}
+@media STACKED{
+  .collage span,.tiles a,.from{font-size:12px}.stats .big{font-size:34px}
+  .tiles{grid-template-columns:repeat(3,1fr)!important;gap:8px}
+}
+""".replace("STACKED", STACKED)
+
+
+def site_page(site: build.Site, decks: Sequence[CityDeck]) -> str:
+    """The site's deck as a page of the site, one folder below its root."""
+    title = "Where to start on bike safety in your city"
+    described = (
+        f"A short slide deck about {site.title}: the crash maps, the corners to look at"
+        " first, routes to school and hospital figures, with examples from its cities."
+    )
+    return _page(
+        site, title, described, "".join(site_slides(site, decks)), "../", "Home", SITE_STYLE
     )

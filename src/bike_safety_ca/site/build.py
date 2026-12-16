@@ -2435,6 +2435,11 @@ def home_page(site: Site) -> str:
             " which goes through what each page shows and how to get from a school or a"
             " street you care about to the places worth a closer look.</p>"
         )
+    # The site's own slide deck (``deck.site_page``), for showing the site to someone.
+    hero.append(
+        '<p class="how sub">Showing the site to someone? <a href="deck/index.html">A short'
+        " slide deck</a> walks through it with examples from its cities.</p>"
+    )
     example = _example(shown)
     hero.append(
         '<form class="find" role="search" action="#">'
@@ -4479,6 +4484,9 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         _copy(Path(str(vendor.joinpath(name))), out / "leaflet" / name)
     for address, source in _site_pictures(site).items():
         _copy(source, out / address)
+    from bike_safety_ca.site import deck  # it imports this module
+
+    decks: list[deck.CityDeck] = []  # each city's deck, for the site's own
     for city in site.cities:
         crash_map = found(city, "crash-map.html")
         if crash_map is None:
@@ -4519,7 +4527,6 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         }
         # The city's slide deck (``site/deck.py``), its pictures taken before the map is
         # dressed for the site, so they show the map alone.
-        from bike_safety_ca.site import deck
 
         shown = deck.facts(site, city, (out / city.id / "crash-map.html").read_text())
         taken = (
@@ -4530,6 +4537,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         taken |= {deck.CRASH_SHOT} if thumb else set()
         taken |= {deck.ROUTES_SHOT + slug for slug in routes}
         page(f"{city.id}/{deck.FOLDER}/index.html", deck.page(site, city, shown, sorted(taken)))
+        decks.append(deck.CityDeck(city, shown, frozenset(taken)))
         report: str | None = None
         extra: dict[str, str] = {}
         if reports and city.report:
@@ -4664,6 +4672,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     page("methods/index.html", methods_index(site))
     for name in methods(site):
         page(f"methods/{name}.html", method_page(site, name))
+    page(f"{deck.SITE_FOLDER}/index.html", deck.site_page(site, decks))
     page("index.html", home_page(site))
     (out / SEARCH_INDEX).write_text(
         json.dumps(search_index(site, out), ensure_ascii=False, separators=(",", ":"))
