@@ -208,3 +208,83 @@
 - I checked all 81 combinations of physical, paint-only and endpoint changes across four dates. Each used the latest physical date when present or the earliest note otherwise. Rates matched the selected date and history contained only earlier physical dates.
 - The staged diff passed the reverse check. All 214 targeted tests passed across the four files, including the Chrome briefing test. No open blockers.
 - Verdict: accepted
+
+## Loop change-states-4 (limits: 3 rounds, 60 minutes from the first request)
+
+### Handoff, change-states-4, round 1
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base commit: a241907. Snapshot: `/tmp/bsc-review/change-states-4-r1` (`staged.diff`, `tree/`).
+- Tree: `c5835ff114cef14474031c994b8dfb1da73fe708`
+- Purpose: police file late, so the last months of a crash download hold too few reports.
+  In December 2026 Oakland's injury crashes on record ran at about 70% of their usual level
+  from April 2026 and about half from July (bike crashes about a third); Cupertino thinned
+  from July. The tools dropped only the latest month, so the thin months counted as "since"
+  and leaned corners towards "fewer". New `before_after.complete_through(months, last)`:
+  walking back from `last`, a month is still filling in while it holds under `THIN` (0.8)
+  of the median month in the year before the latest 12, at most `MAX_THIN` (12) months, and
+  not at all where that median is under `MIN_LEVEL` (10) crashes or there is no full year
+  before. `month_of` turns dates into month numbers. Used by `before_after.run`,
+  `corner_change.run` and `placebo` (placed injury crashes), `past_changes.main` and
+  `rough_change.main` (the table's injury crashes, duplicates out). `rough_change` writes
+  `records_through` and `months_still_filling`; its age for "too soon" is measured to the
+  same month, so it counts measurable months.
+- Effect on real tables (aggregates only): Oakland's rough screen counts through 2026-03
+  (7 months out): 47 corners move to too soon, 1 from fewer to no lower; city line 282 since
+  vs 266.7 expected becomes 271 vs 252.5. San Francisco quick builds: 1 month out, 3 corners
+  from fewer to no lower, city line unchanged. Berkeley: 1 month out, no change. The
+  per-corner test tool's pooled figures: SF 1.08 unchanged, Oakland 1.25 unchanged,
+  Berkeley 1.56 becomes 1.58.
+- Checks: `make check` passed (2138 tests). Tests: four `test_complete_through_*` in
+  `tests/test_rough_change.py`; existing before/after, corner-change and past-changes tests
+  pass unchanged.
+- Settled: the trim is city-wide, not per agency. A lasting fall (Hayward since mid-2025) is
+  not caught here, since the usual level is taken from the year before the latest 12; the
+  agency flags handle that.
+
+## Verdict, change-states-4, round 1
+
+- CS-11 (confirmed, blocking) — `src/bike_safety_ca/checks/before_after.py:297,327,372–385`. The loader filters to cyclists before `run` estimates reporting completeness. This uses the outcome itself to decide which months count. With synthetic months 192–300, 100 injury crashes per month falling to 50 from month 296, and five bike crashes falling to two, the injury cutoff is 295. The bike median misses the minimum of ten, so `run` keeps through 299 and counts 53 after months instead of 49 for a change in month 245. Conversely, with injury totals steady at 100 and only bikes falling from 20 to ten, it drops four complete months (49 instead of 53).
+- Compute the cutoff from all eligible city injury crashes before the cyclist filter, pass it to the bike analysis, and exclude the newest month only once. Add an integration test covering both directions through the loader and run path.
+- The diff passed the reverse check. All 96 tests in test_before_after, test_corner_change, test_past_changes and test_rough_change passed. The new helper tests do not exercise the loader's choice of population.
+- Verdict: changes required
+
+### Handoff, change-states-4, round 2
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Snapshot: `/tmp/bsc-review/change-states-4-r2` (`staged.diff`, `tree/`).
+- Tree: `e837e75dbef400535e11dd41b6ba1350a384c455`
+- CS-11: `before_after.run` takes `last`; `main` passes `records_through(folder, crs)`, which
+  judges the cut from every injury crash in the merged table (duplicates out), so the bike
+  crashes studied never choose their own months. Without `last`, `run` keeps all but the
+  latest month as before. `corner_change` already judges from its placed injury crashes of
+  every mode, and `past_changes`/`rough_change` from the table's injury crashes.
+- Tests: `test_the_last_month_counted_comes_from_every_injury_crash` (a table thinning at
+  the end moves the cut back; whole, it is all but the latest month) and
+  `test_run_counts_to_the_month_it_is_given`.
+- Checks: `make lint`, `make typecheck`; test_before_after, test_corner_change,
+  test_past_changes, test_rough_change (98 passed).
+
+## Verdict, change-states-4, round 2
+
+- CS-11 resolved. With synthetic merged tables including duplicate and non-injury rows, the two round 1 cases now return cutoffs 295 and 299 and count 49 and 53 after months respectively.
+- CS-12 (confirmed, blocking regression) — `src/bike_safety_ca/checks/before_after.py:119,409`. With a schema-valid empty merged table, a dated place and a reporting table, `main` now calls `records_through` before `run` can handle the empty bike frame. Converting the maximum of an empty date series to an integer raises `ValueError: cannot convert float NaN to integer`. I reproduced this through `main` with synthetic inputs. Passing the previous default of `None` instead reports Main as skipped, consistent with the empty case in `tests/test_before_after.py:140–142`. Skip the cutoff lookup when the bike frame is empty or return None when there are no valid dates. Cover the command path so the existing empty-input behavior survives.
+- The diff passed the reverse check. All 98 tests across the four targeted files passed.
+- Verdict: changes required
+
+### Handoff, change-states-4, round 3
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Snapshot: `/tmp/bsc-review/change-states-4-r3` (`staged.diff`, `tree/`).
+- Tree: `2a66b13062a98a3e894352553b1f7531baa88209`
+- CS-12: `records_through` returns 0 for a table with no dated crash, so `main` goes on to
+  `run`, which returns its empty result as before. Test:
+  `test_an_empty_crash_table_has_no_month_to_count`.
+- Checks: `make lint`, `make typecheck`; the four test files (99 passed).
+
+## Verdict, change-states-4, round 3
+
+- CS-12 resolved. I reran before_after.main with synthetic inputs and mocked loaders. An empty merged table now reports Main as skipped without raising an exception.
+- CS-11 remains resolved. Through the same command path, a drop in all injury reports gave 49 after months and a drop in bike reports alone retained all 53.
+- The staged diff passed the reverse check. All 99 tests across test_before_after, test_corner_change, test_past_changes and test_rough_change passed. No open findings for this loop.
+- Verdict: accepted

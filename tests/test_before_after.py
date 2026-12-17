@@ -240,3 +240,43 @@ def test_reporting_tables_fall_back_to_county_folders(tmp_path: Path) -> None:
     assert ba.reporting_tables(crashes, tmp_path) == [
         crashes / "crashes_merged_agency_reporting.csv"
     ]
+
+
+def test_the_last_month_counted_comes_from_every_injury_crash(tmp_path: Path) -> None:
+    """The cut is judged from all the city's injury crashes in the table, not from the
+    bike crashes the study counts (CS-11): injury crashes thinning at the end move it
+    back, and with them whole it is all but the latest month."""
+    days, injured = [], []
+    for m in range(ba.month_number("2022-01"), ba.month_number("2024-12") + 1):
+        n = 50 if m >= ba.month_number("2024-09") else 100
+        days += [pd.Timestamp(2000 + m // 12, m % 12 + 1, 3)] * n
+        injured += [True] * n
+    table = pd.DataFrame(
+        {"collision_date": days, "injury_crash": injured, "possible_duplicate_of": None}
+    )
+    table.to_parquet(tmp_path / "crashes_merged_26910.parquet")
+    assert ba.records_through(tmp_path, "EPSG:26910") == ba.month_number("2024-08")
+    thin = table.collision_date.ge("2024-09-01")
+    full = pd.concat([table, table[thin]])
+    full.to_parquet(tmp_path / "crashes_merged_26910.parquet")
+    assert ba.records_through(tmp_path, "EPSG:26910") == ba.month_number("2024-11")
+
+
+def test_run_counts_to_the_month_it_is_given() -> None:
+    change = ba.month_number("2020-06")
+    city = _city(20, 5, 200, 100, change)
+    whole = ba.run(city, [_place(change)], _same, set())[0].iloc[0]
+    cut = ba.run(city, [_place(change)], _same, set(), last=ba.month_number("2023-12"))[0].iloc[0]
+    assert cut.months_after == whole.months_after - 12
+
+
+def test_an_empty_crash_table_has_no_month_to_count(tmp_path: Path) -> None:
+    empty = pd.DataFrame(
+        {
+            "collision_date": pd.Series([], dtype="datetime64[ns]"),
+            "injury_crash": pd.Series([], dtype=bool),
+            "possible_duplicate_of": pd.Series([], dtype=object),
+        }
+    )
+    empty.to_parquet(tmp_path / "crashes_merged_26910.parquet")
+    assert ba.records_through(tmp_path, "EPSG:26910") == 0

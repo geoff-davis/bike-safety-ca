@@ -38,8 +38,10 @@ import pandas as pd
 
 from bike_safety_ca.checks.before_after import (
     RADIUS_M,
+    complete_through,
     flags,
     month_number,
+    month_of,
     month_text,
     reporting_tables,
 )
@@ -377,21 +379,23 @@ def main(argv: Sequence[str] | None = None) -> None:
     if missed:
         print(f"{missed} changes with no intersection within {RADIUS_M:.0f} m, left out")
     # The records' months come from the crash table, not from the placed crashes, which
-    # may have none in a quiet month; the latest month is still filling in.
-    dates = pd.to_datetime(
-        pd.read_parquet(
-            args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
-            columns=["collision_date"],
-        ).collision_date
+    # may have none in a quiet month; the latest month is still filling in, and so may be
+    # a few before it (``before_after.complete_through``, from the injury crashes).
+    table = pd.read_parquet(
+        args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
+        columns=["collision_date", "injury_crash", "possible_duplicate_of"],
     )
+    dates = pd.to_datetime(table.collision_date)
     first, latest = dates.min(), dates.max()
+    injury = table.injury_crash.astype(bool) & table.possible_duplicate_of.isna()
+    last = complete_through(month_of(dates[injury]), (latest.year - 2000) * 12 + latest.month - 2)
     # The placed crashes start at the config's first year (``holdout.placed``).
     start = start_month(first, config.first_year)
     found = summary(
         changed,
         events,
         start,
-        (latest.year - 2000) * 12 + latest.month - 2,
+        last,
         missed,
         args.source,
         marked,

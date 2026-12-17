@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from scipy.stats import betabinom, binom
 
+from bike_safety_ca.checks import before_after as ba
 from bike_safety_ca.checks import rough_change as rc
 
 
@@ -395,3 +396,34 @@ def test_note_only_changes_never_reset_the_clock():
     changed = [{"site": "x", "name": "X at Y", "changes": changes, "planned": []}]
     row = rc.study(_events(rows), changed, [], 0, 119, set(), drop=12, rho=0.0)["corners"][0]
     assert row["month"] == "2003-01" and row["history"] == []
+
+
+def _dates(per_month: dict[int, int]) -> pd.Series:
+    """Made-up crash dates: ``per_month`` maps months since January 2000 to counts."""
+    days = [
+        pd.Timestamp(2000 + m // 12, m % 12 + 1, 1) for m, n in per_month.items() for _ in range(n)
+    ]
+    return pd.Series(pd.to_datetime(days))
+
+
+def test_complete_through_drops_thin_months_at_the_end() -> None:
+    months = dict.fromkeys(range(300, 330), 20)
+    months.update({326: 15, 327: 10, 328: 4, 329: 1})
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 325
+
+
+def test_complete_through_keeps_full_months_and_short_records() -> None:
+    full = dict.fromkeys(range(300, 330), 20)
+    assert ba.complete_through(ba.month_of(_dates(full)), 329) == 329
+    short = dict.fromkeys(range(310, 330), 20) | {329: 1}
+    assert ba.complete_through(ba.month_of(_dates(short)), 329) == 329
+
+
+def test_complete_through_leaves_out_at_most_a_year() -> None:
+    months = dict.fromkeys(range(290, 312), 20) | dict.fromkeys(range(312, 330), 2)
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 329 - ba.MAX_THIN
+
+
+def test_complete_through_leaves_sparse_records_alone() -> None:
+    months = dict.fromkeys(range(300, 330), 5) | {328: 0, 329: 1}
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 329

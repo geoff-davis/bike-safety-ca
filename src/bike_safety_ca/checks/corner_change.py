@@ -72,6 +72,7 @@ from bike_safety_ca.checks.before_after import (
     GAP_MONTHS,
     MIN_BEFORE,
     RADIUS_M,
+    complete_through,
     flags,
     month_number,
     month_text,
@@ -319,7 +320,7 @@ def run(
     skipped.  Crashes in a flagged agency-year are left out first, whoever reported
     them.  Changes with the same agency and month share one model fit.
     ``comparison`` as in ``study``."""
-    last = int(events.month.max()) - 1 if not events.empty else 0
+    last = complete_through(events.month, int(events.month.max()) - 1) if not events.empty else 0
     events = unflagged(events[events.month <= last], flagged)
     if events.empty:
         return pd.DataFrame(), pooled([]), [c.name for c in changes]
@@ -365,8 +366,8 @@ def placebo(
     crashes before it: corners picked for their record, as a list picks them, where
     nothing is known to have changed.  Nearly all should read "no clear change yet".
     Corners are ranked by the crashes ``run`` counts (``flagged`` as given there)."""
-    # The crashes ``run`` counts: without flagged agency-years or the latest month.
-    last = int(events.month.max()) - 1 if not events.empty else 0
+    # The crashes ``run`` counts: without flagged agency-years or the latest months.
+    last = complete_through(events.month, int(events.month.max()) - 1) if not events.empty else 0
     counted = unflagged(events[events.month <= last], set(flagged))
     bike = counted[counted.bike & counted.month.lt(month)]
     counts = bike.groupby("site").size().reindex(sites, fill_value=0)

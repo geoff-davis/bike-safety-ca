@@ -23,7 +23,10 @@ Months are left out as in ``checks.corner_change``:
   then the corner agency's flagged years, and any month its agency recorded no bike
   crash in that year, from the corner's months and crashes alike;
 - the month of the change and ``GAP_MONTHS`` after it;
-- the latest month, still filling in;
+- the latest month, still filling in, and before it any run of months where the
+  city's injury crashes on record fall under ``THIN`` of their level a year before
+  (``before_after.complete_through``): police file late, and in December 2026 Oakland's and
+  Cupertino's records thinned out from mid-2026 that way;
 - the ``DROP`` months before the change, because corners are often fixed after a
   bad run.
 
@@ -59,8 +62,10 @@ import pandas as pd
 from bike_safety_ca.checks.before_after import (
     GAP_MONTHS,
     RADIUS_M,
+    complete_through,
     flags,
     month_number,
+    month_of,
     month_text,
     reporting_tables,
 )
@@ -471,14 +476,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         for item in items
         if item.get("city") == slug and "at" in item
     }
-    dates = pd.to_datetime(
-        pd.read_parquet(
-            args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
-            columns=["collision_date"],
-        ).collision_date
+    table = pd.read_parquet(
+        args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
+        columns=["collision_date", "injury_crash", "possible_duplicate_of"],
     )
+    dates = pd.to_datetime(table.collision_date)
     start = start_month(dates.min(), config.first_year)
-    last = (dates.max().year - 2000) * 12 + dates.max().month - 2  # latest month left out
+    latest = (dates.max().year - 2000) * 12 + dates.max().month - 2  # latest month left out
+    injury = table.injury_crash.astype(bool) & table.possible_duplicate_of.isna()
+    last = complete_through(month_of(dates[injury]), latest)
     found = study(
         events,
         changed,
@@ -497,6 +503,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         lon, lat = to_ll.transform(point.x, point.y)
         row["at"] = [round(float(lat), 6), round(float(lon), 6)]
     found["changes_not_placed"] = missed
+    found["records_through"] = month_text(last)
+    found["months_still_filling"] = latest - last
     found["radius_m"] = RADIUS_M
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / FILE
