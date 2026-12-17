@@ -211,8 +211,14 @@ def test_the_section_pools_the_corners_with_every_year() -> None:
         for k in range(12)
     ]
     page = city_report._past_changes(many)
-    assert "At the 12 with records from four years before" in page
-    assert "were 23% lower in the first four years after" in page
+    assert "At the 12 with enough records, bike injury crashes were 23% lower" in page
+    # The plain finding leads; the per-1,000 figures come after, in the method paragraph.
+    first = page[page.index("<p>The listed changes") :]
+    first = first[: first.index("</p>")]
+    assert "compared with the rest of the city" in first
+    assert "1,000" not in first
+    assert "How this is measured" in page
+    assert "with records from four years before their first change" in page
     assert "cancels out in the comparison" in page
     assert "between 0.70 and 0.70 per 1,000" in page
     # The bike figure rose before the changes: the after years set against the first.
@@ -429,11 +435,22 @@ def test_the_watching_section_says_too_soon_and_fewer_so_far() -> None:
     assert "Too soon to tell; check again from Aug 2027" in page
     assert "<td>0.8 → 0.2</td><td>Fewer so far</td>" in page
     assert "Fewer so far, but too few crashes to tell" in page
+    # A city judged by crashes a year says so, and says nothing of shares.
+    assert "The figures are bike crashes a year." in page
+    assert "Here the figures are" not in page
     share = _line(name="Elm / Ash", state="watching", reason="fewer", by_share=True)
     share |= {"before": 12.0, "after": 6.0, "word": "fewer"}
-    assert "1.2% → 0.6% of the police's bike crashes" in city_report._changed_watching(
-        {"changed_watching": [share]}
-    )
+    shared = city_report._changed_watching({"changed_watching": [share]})
+    assert "1.2% → 0.6% of the police's bike crashes" in shared
+    assert "each corner's share of the bike crashes recorded by the" in shared
+    assert "Lower share so far" in shared
+    # A share city with only a corner too soon to judge (its share rose): the section
+    # says too soon, and claims neither missing reports nor a lower share.
+    soon = _line(name="Elm / Ash", state="watching", reason="too_soon", by_share=True)
+    soon |= {"before": 16.0, "after": 143.0, "month": "2025-01"}
+    page = city_report._changed_watching({"changed_watching": [soon]})
+    assert "Too soon to tell" in page
+    assert "went missing" not in page and "lower share" not in page.lower()
     assert city_report._changed_watching({}) == ""
 
 

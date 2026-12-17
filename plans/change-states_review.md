@@ -288,3 +288,50 @@
 - CS-11 remains resolved. Through the same command path, a drop in all injury reports gave 49 after months and a drop in bike reports alone retained all 53.
 - The staged diff passed the reverse check. All 99 tests across test_before_after, test_corner_change, test_past_changes and test_rough_change passed. No open findings for this loop.
 - Verdict: accepted
+
+## Loop change-states-5 (Geoff's standing yes, 2026-12-17)
+
+- Loop: `change-states-5`, round 1 of at most 3, expires 2026-12-18T00:49Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: 53e8d6d. Snapshot: `/tmp/bsc-review/change-states-5-r1` (`staged.diff`, `tree/`). Tree: `5116a83dbac30e38363e389f0b1441d2d7a54a23`
+- What it does (site wording only, src/bike_safety_ca/site/city_report.py):
+  - "How past changes have gone": the first paragraph now gives the plain finding
+    ("bike injury crashes were N% lower in the first four years after than in the four
+    years before, compared with the rest of the city") and the caveat; the per-1,000
+    figures, the window and the car-only range move to a second "How this is measured"
+    paragraph. Same numbers, same conditions.
+  - "Changed, still watching" intro: it said share is used "where a police department's
+    reporting was flagged as unusual", but share is used where the city's rows are
+    by_share (Palo Alto and Los Altos via --by-share). It now says, only when a row is
+    by_share, "Many police reports went missing here, so the figures are the corner's
+    share of the bike crashes the city's police recorded"; otherwise "The figures are
+    bike crashes a year."
+- Tests: tests/test_past_changes.py updated (finding first, no 1,000 in the first
+  paragraph; intro wording for both cases).
+- Checks: make check passed (2141 tests).
+
+## Verdict, change-states-5, round 1
+
+- CS-13 (confirmed, blocking) — `src/bike_safety_ca/site/city_report.py:2472–2481`. The new share introduction treats the measurement choice as proof of missing reports and says a lower share took the corner off the list even when every row is too recent to judge. I ran `rough_change.study` with `by_share=True`, no flags, one background bike crash every month from 0 through 71, one corner with crashes in months 5, 61 and 65, and a rebuild in month 60. The share rose from 1/61 to 2/14. Through `facts._change_line` and `_changed_watching` the only row correctly says “Too soon to tell”, yet the introduction claims a lower share removed it. The flag selects a metric and carries no evidence of missing reports.
+- Describe the two reasons conditionally. For example, “We leave a corner off the ranked list if the change is too recent to judge or if the corner’s share of bike crashes recorded by police fell after the change.” Only attribute missing reports where separately established. Add a share-only table with a single too-soon row and a rising share.
+- The profile edit retains the calculation, caveat and measurement details. The diff passed the reverse check. All 211 tests across test_past_changes, test_rough_change and test_actions passed, including the briefing PDF test run separately.
+- Verdict: changes required
+
+### Handoff, change-states-5, round 2
+
+- Implementer: bsc-implementer-3. Reviewer: bsc-reviewer. Snapshot: `/tmp/bsc-review/change-states-5-r2`. Tree: `48be190275c0bc7be02e31799669038d1ec56a2b`
+- CS-13: the share intro no longer claims missing reports or that a lower share removed
+  the corner. Lead: "taken off ... while there is too little record to judge, or because
+  their bike crashes (or their share of them) have been lower since". Share cities add:
+  "Here the figures are each corner's share of the bike crashes recorded by the police
+  agency that files most of its reports, not bike crashes a year."
+- New test: a share-only table with one too-soon row whose share rose says "Too soon to
+  tell" and neither "went missing" nor "lower share".
+- Checks: make lint, make typecheck; tests/test_past_changes.py, test_rough_change.py,
+  test_actions.py (211 passed).
+
+## Verdict, change-states-5, round 2
+
+- CS-13 resolved. I reran the rising-share case from study through the rendered table. The introduction gives the possible reasons conditionally, makes no claim about missing reports, and the row says “Too soon to tell”. I checked both recent and older changes under each measurement method. The older cases correctly distinguished a lower share from fewer crashes a year.
+- The staged diff passed the reverse check. All 211 tests across test_past_changes, test_rough_change and test_actions passed, including the briefing PDF test. No open findings for this loop.
+- Verdict: accepted

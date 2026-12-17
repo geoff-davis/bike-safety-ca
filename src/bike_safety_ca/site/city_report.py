@@ -2290,19 +2290,22 @@ def _change_profile(profile: Mapping[str, Any], total: int, span: str) -> str:
     )
     told = (
         f"<p>The listed changes reached {total} corner{'' if total == 1 else 's'} {span}."
-        f" At the {profile['corners']} with records from four years before their first"
-        " change to five years after, bike injury crashes, measured against the city's"
-        f" intersections with no listed change, {compared}"
-        f" ({_per_thousand(before)} and then {_per_thousand(after)} for every 1,000 bike"
-        " crashes at those intersections in the same months; the four years after run"
-        " from two months after the change)."
+        f" At the {profile['corners']} with enough records, bike injury crashes {compared},"
+        " compared with the rest of the city. This does not show that the changes caused"
+        " the difference.</p>"
+        "<p>How this is measured: each corner's bike injury crashes are set against the"
+        " bike crashes at the city's intersections with no listed change in the same"
+        " months, using corners with records from four years before their first change to"
+        " five years after. The four years after run from two months after the change."
+        f" That came to {_per_thousand(before)} and then {_per_thousand(after)} for every"
+        " 1,000 bike crashes at those intersections."
         + (
             " Car-only crashes at the same corners, measured the same way, were between"
             f" {min(cars):.2f} and {max(cars):.2f} per 1,000 in every year shown."
             if cars
             else ""
         )
-        + " This does not show that the changes caused the difference.</p>"
+        + "</p>"
     )
     earliest = years[0]["bike"]
     before_years = [r["bike"] for r in years if r["year"] < 0]
@@ -2467,13 +2470,17 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     return (
         '<section class="changed-watching"><h2>Changed, still watching</h2>'
         "<p>Corners the city has rebuilt, taken off the ranked list while there is too"
-        " little record to judge, or because bike crashes have been lower since. They are"
+        " little record to judge, or because their bike crashes (or their share of them)"
+        " have been lower since. They are"
         " not called fixed: a few years of crashes at one corner can rise or fall by"
-        " chance. A change under two years old is too soon to tell. The figures are bike"
-        " crashes a year, except where a police department's reporting was flagged as"
-        " unusual: there they are the corner's share of that department's bike crashes,"
-        " and a lower share is what took it off the list.</p>"
-        '<table class="changed"><thead><tr><th>Intersection</th>'
+        " chance. A change under two years old is too soon to tell. "
+        + (
+            "Here the figures are each corner's share of the bike crashes recorded by the"
+            " police agency that files most of its reports, not bike crashes a year.</p>"
+            if any(row.get("by_share") for row in rows)
+            else "The figures are bike crashes a year.</p>"
+        )
+        + '<table class="changed"><thead><tr><th>Intersection</th>'
         "<th>What was built, and when</th><th>Before → since</th>"
         f"<th>So far</th></tr></thead><tbody>{''.join(body)}</tbody></table></section>"
     )
