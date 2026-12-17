@@ -20,11 +20,18 @@ Counting crashes before and after is not enough, for three reasons:
 
 ## What we do
 
-Cities with a list of confirmed street changes (San Francisco, Oakland, Berkeley,
-Cupertino, Palo Alto and Los Altos so far) get the following. A rough screen sorts each changed
-corner on the ranked list. Two city figures add the changed corners up. The full city
-report describes the changed corners year by year. None of these is a finding that a
-project worked.
+Six cities so far have a list of confirmed street changes: San Francisco, Oakland,
+Berkeley, Cupertino, Palo Alto and Los Altos. For each changed corner in those cities we
+do three things:
+
+- Check whether its bike crashes have gone down since the change. If they have, or the
+  change is too recent to tell, the corner moves off the ranked list into a section
+  called "Changed, still watching".
+- Add up all of a city's changed corners and compare their bike crashes since the change
+  with the number expected if nothing had been done. We work this total out two ways.
+- Show the corner's crashes year by year in the full city report.
+
+None of these shows that a particular project worked.
 
 ### The records and the change lists
 
