@@ -120,3 +120,28 @@ The diff reversed cleanly in check mode. All 23 targeted tests passed. Verificat
 - All 25 targeted tests passed. Across 175 parameter combinations the normalized probabilities agreed with SciPy’s beta-binomial or the binomial limit to within 4 × 10⁻¹³ absolute error. The staged diff reversed cleanly in check mode. I used synthetic data only.
 - Nonblocking wording note for lines 32–33. “About 6” is specific to the illustrative before/after share. The regression example itself shows that one crash before can suffice when the after share is 44/46. No open blockers.
 - Verdict: accepted
+
+## Loop 2
+
+- Loop ID and round: `rough-change-test-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-3` (pane wF:p9)
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Expires (UTC): `2026-12-17T18:44Z`
+
+## Handoff, rough-change-test-2, round 1
+
+- Base commit: `bfbcf14477aaea662765d9968547bee893b5b783` (the accepted loop 1 change, committed)
+- Snapshot: `/tmp/bsc-review/rough-change-test-2-r1` (`staged.diff`, `tree/`)
+- Tree: `445765483d13db90cce0260e369cbf716083420c`
+- Short recheck of two follow-ups Geoff asked for:
+  1. A 12-month minimum (`MIN_SINCE = 12`). A change that is old enough to judge but has fewer than 12 usable months since, once the flagged low-reporting years are taken out, gets no test word, share or expected count ("nothing to test"), rather than a verdict on a few months.
+  2. Per-city share treatment: a new `--keep-flagged` flag keeps every year, flagged or not. This is for a city (Los Altos) where the flagged shortfall applies across the city, so a corner's share of the city's own count is still usable. Without the flag, flagged years are dropped as before.
+- New test: `test_too_few_months_since_once_flagged_years_are_out_is_nothing_to_test` (made-up data).
+- Checks: `make check` passes (2108 tests); `tests/test_rough_change.py` 26 pass.
+- Settled: the beta-binomial test, its rho by city and the wording from loop 1 are not reopened.
+
+## Verdict, rough-change-test-2, round 1
+
+- Both follow-ups verified. In a synthetic CLI check with mocked inputs and output, 11 usable months retained the counts, returned “nothing to test” with null share and expectation, and excluded the corner from the city line. Exactly 12 months qualified. With `--keep-flagged`, the 11-month case regained both flagged years and the additional event, giving 35 months and inclusion in the city line.
+- All 26 tests in `tests/test_rough_change.py` passed. The staged diff reversed cleanly in check mode. No open findings.
+- Verdict: accepted

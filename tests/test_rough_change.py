@@ -254,3 +254,19 @@ def test_crashes_in_months_without_weight_are_left_out():
     row = found["corners"][0]
     assert (row["since"], row["total"]) == (1, 2)
     assert row["months_before"] == 24  # 2000 and 2002; 2001 has no weight for A
+
+
+def test_too_few_months_since_once_flagged_years_are_out_is_nothing_to_test():
+    # Changed January 2003, records to December 2005, A flagged in 2004 and 2005: under
+    # 12 months since are left, so no word, though the change is old enough for one.
+    rows = [(f"bg{m % 20}", m, "A", True) for m in range(72)]
+    rows += [("x", m, "A", True) for m in range(0, 36, 6)] + [("x", 40, "A", True)]
+    changed = [{"site": "x", "name": "X", "changes": [{"month": "2003-01"}], "planned": []}]
+    flagged = {("A", 2004), ("A", 2005)}
+    row = rc.study(_events(rows), changed, [], 0, 71, flagged, drop=0, rho=0.0)["corners"][0]
+    assert row["months_since"] < rc.MIN_SINCE and row["word"] == rc.NONE
+    # The crash in May 2003 is in an unflagged year, so it still counts.
+    assert row["expected"] is None and row["since"] == 1 and row["total"] == 7
+    # Every year kept (the --keep-flagged reading): enough months, so a word.
+    kept = rc.study(_events(rows), changed, [], 0, 71, set(), drop=0, rho=0.0)["corners"][0]
+    assert kept["word"] != rc.NONE and kept["since"] == 1

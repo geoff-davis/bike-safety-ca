@@ -69,6 +69,7 @@ from bike_safety_ca.checks.corner_change import unflagged
 TAIL = 0.05  # each side: 10% two-sided
 DROP = 12  # months before the change left out
 TOO_SOON = 24  # months after a change before it gets a word
+MIN_SINCE = 12  # months since the change left to measure, once flagged years are out
 MIN_SCATTER = 150  # unchanged corners with 2+ bike crashes, to estimate rho for the city
 DEFAULT_SCATTER = 0.0075  # rho pooled over six Bay Area cities, December 2026
 MAX_SCATTER = 0.5  # an estimate above this is taken as a failed estimate
@@ -278,7 +279,10 @@ def study(
             "months_before": before_months,
             "months_since": since_months,
         }
-        if share is None or total == 0:
+        # Too few months left to measure since the change (flagged reporting years out):
+        # nothing to test, though old enough for a word; the counts stay shown.
+        thin = last - month >= TOO_SOON and since_months < MIN_SINCE
+        if share is None or total == 0 or thin:
             rows.append(row | {"word": NONE, "share": None, "expected": None})
             continue
         low, high = tails(since, total, share, rho)
@@ -318,6 +322,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, required=True, help="the city's output folder")
     parser.add_argument("--drop", type=int, default=DROP, help="months before the change left out")
     parser.add_argument("--scatter", type=float, help="use this rho instead of estimating it")
+    parser.add_argument(
+        "--keep-flagged",
+        action="store_true",
+        help="keep years of flagged police reporting: the agency's own yearly bike crashes"
+        " weigh each month, so a fall that hits every street alike cancels (used for Los"
+        " Altos, whose remaining reports look evenly spread, December 2026)",
+    )
     args = parser.parse_args(argv)
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
@@ -356,7 +367,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         [s for s in sites.index if s not in near_any],
         start,
         last,
-        marked,
+        set() if args.keep_flagged else marked,
         args.drop,
         args.scatter,
     )
