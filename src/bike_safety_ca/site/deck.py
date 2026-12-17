@@ -823,10 +823,11 @@ STYLE = STYLE.replace("STACKED", STACKED)
 # One slide at a time on a wide screen: arrow keys, Page Up and Down, the space bar, a
 # click on the slide or the buttons; the address's #n names the slide shown, and a new
 # #n shows that slide. Where the slides are stacked (``STACKED``) the page scrolls as any
-# page does: the keys, taps and address are left alone. Without the script every slide
-# shows, one under the other.
+# page does: the keys, taps and address are left alone, but a #n link
+# scrolls to slide n, also when the address already ends in #n (no hashchange fires then).
+# Without the script every slide shows, one under the other.
 SCRIPT = (
-    """
+    r"""
 (()=>{const s=[...document.querySelectorAll('.slide')],n=document.getElementById('at');let i=0;
 const stacked=matchMedia('STACKED'),one=()=>!stacked.matches;
 const show=(k,mark=true)=>{i=Math.max(0,Math.min(s.length-1,k));
@@ -841,7 +842,10 @@ const k=ev.key;if(['ArrowRight','PageDown',' '].includes(k))show(i+1);
 else if(['ArrowLeft','PageUp'].includes(k))show(i-1);else if(k==='Home')show(0);
 else if(k==='End')show(s.length-1);else return;ev.preventDefault();});
 s.forEach(x=>x.addEventListener('click',ev=>{if(one()&&!ev.target.closest('a'))show(i+1);}));
-addEventListener('hashchange',()=>{if(one())show(asked(),false);});
+const go=()=>{if(one())show(asked(),false);else if(s[asked()])s[asked()].scrollIntoView();};
+addEventListener('hashchange',go);
+document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');
+if(a&&/^#\d+$/.test(a.hash)&&a.hash===location.hash){ev.preventDefault();go();}});
 stacked.addEventListener('change',()=>{if(one())show(i);});
 show(asked(),false);})();
 """
