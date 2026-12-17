@@ -167,6 +167,7 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         f"<h1>{e(corner['name'])}</h1>"
         f'<p class="lead">{e(said[0])}</p>'
         + "".join(f"<p>{e(more)}</p>" for more in said[1:])
+        + build.caution_block(city)
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + f'<p><a class="button" href="../../crash-map.html?{opens}#{at},18">'
         "Open on the crash map</a></p>"
