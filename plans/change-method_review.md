@@ -256,3 +256,96 @@ Round 3 of 3 closes this loop. A new loop needs Geoff’s go-ahead.
 - CM-12 resolved. Step 2 now covers zero usable months before the change for annual rates and missing agency denominators for shares. The age rule still takes precedence.
 - The staged diff passed the reverse check. I exercised _year and standing in isolation and checked that the reported figures were retained. I did not recompute estimates from records. No open findings.
 - Verdict: accepted
+
+## Loop change-method-3 (limits: 3 rounds, 60 minutes from the first request)
+
+Content recheck of the restructured write-up. Base commit: 8c10495.
+
+- Purpose: the owner asked (2026-12-17) to describe first what is done today and only then
+  what was tried and set aside, and to explain the different handling in Palo Alto and Los
+  Altos and any other city with a large reporting change. New order: What we do (records
+  and change lists, the rough screen, the city figures, the city report section, a pointer
+  to reporting); Police reporting gaps (the check, late filing and the new
+  `complete_through` cut from #428, Palo Alto and Los Altos, other flagged cities, which
+  gaps matter, the rankings); What the checks found; What we tried and set aside (single-
+  corner labels with their method detail, placebo, the withdrawn pre-change check with the
+  0.81 correction, the two reviews); the matched comparison; limits.
+- New figures (aggregates from the project's own runs, 2026-12-17): ratios of each city's
+  yearly count to its 2016–2019 average, relative to all cities in the records; the
+  late-filing effects on Oakland, San Francisco and Berkeley; evenness by 16 areas for Santa
+  Rosa (largest share change 2.8 points) and Hayward (9.1 points). The reviewer cannot see
+  the records, so please check the text for internal consistency, consistency with the code
+  in the snapshot of #428 where named (`complete_through`: 80% of the median month in the
+  year before the latest 12, at most 12 months, none under 10 a month), unclear wording, and
+  claims that go further than the figures given.
+- Checks: `make lint` (markdownlint clean).
+
+### Handoff, change-method-3, round 1
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-3-r1` (`staged.diff`, `tree/`). The #428 code named is in the sibling snapshot `/tmp/bsc-review/change-states-4-r3/tree/src/bike_safety_ca/checks/before_after.py`.
+- Tree: `010dfb39b0f20ce6dd604f4dbf2f28834e396ba3`
+
+### Verdict, change-method-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-3-r1 (tree 010dfb39b0f20ce6dd604f4dbf2f28834e396ba3)
+- CM-13 (confirmed, blocking) in docs/change_evaluation_method.md:83–85,175–178,212–232,433–436. The text calls the cutoff the last complete month and treats low months as known late filings. The stated rule estimates completeness. With a reference median of 100 and 81 reports filed out of 100 eventual reports, a month passes the threshold while still missing 19. A genuine fall to 70 can also trip it. Describe an estimated cutoff, distinguish the unconditional latest-month exclusion from the additional lookback and explain what happens below 10. At lines 224–227 identify whether the 47 changes of status and the 271/252.5 line use the March or June cutoff. Calling the line current at line 110 leaves this ambiguous.
+- CM-14 (confirmed, blocking) in docs/change_evaluation_method.md:246–256,264,280–289,304–316. Stable shares across areas, hours or seasons do not establish equal reporting at individual corners. Two corners in the same area can go from 10 reports each to 2 and 8 while that area's share stays constant if the city total halves. The first corner's share then falls and the second's rises. Describe the Los Altos share rule as conditional on similar losses across corners. Qualify the claim that a thin tail lowers every corner alike and that rankings move little, especially given Hayward's 9.1-point shift. Give a ranking sensitivity comparison if retaining the stability claim. Matching November and December downloads and the county series also cannot by themselves locate the gap at the departments. Describe what those checks establish and leave the cause open.
+- CM-15 (confirmed, blocking) in docs/change_evaluation_method.md:23–25,160–168,270–273. “Each city has a list” conflicts with the statement that only Cupertino has one among the six cities discussed there. Restrict the opening and report description to cities with confirmed, placed changes. For example, Hayward has no list according to this section.
+- The reverse diff check passed. I checked the retained figures and reproduced the rounded ratios 0.77, 0.90, 0.92 and the withdrawn 0.81 from the stated inputs. I did not access records. The named snapshot lacks complete_through and its corner_change.run still drops only the latest month. Under the single-snapshot review rule I checked the stated PR 428 rule against the handoff only. Include the referenced before_after.py inside the next snapshot for direct verification.
+- Verdict: changes required
+
+### Handoff, change-method-3, round 2
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-3-r2` (`staged.diff`, `tree/`).
+- Tree: `7054681ac617adb494ffab8de356701ddcc34ccf`
+- CM-13: the cut is described as setting aside months that look short of reports, an
+  estimate, with a new paragraph on its limits (a month at 85% may still be short; a real
+  fall below 80% would be set aside too). "Last complete month" wording replaced
+  throughout (lines 73, 83, 175, 319, 461, 648).
+- CM-14: Los Altos and Santa Rosa evenness now says it rules out the largest unevenness,
+  not differences between corners, and share is "a reasonable approximation, not a proven
+  fair measure". "Which gaps matter" and "The rankings" no longer say the order moves
+  little without condition.
+- CM-15: the opening names the six cities with confirmed change lists.
+- The #428 code is now committed on the change-states branch (53e8d6d); the rule as
+  described matches `before_after.complete_through` there.
+- Checks: markdownlint clean.
+
+### Verdict, change-method-3, round 2
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-3-r2 (tree 7054681ac617adb494ffab8de356701ddcc34ccf)
+- CM-15 resolved. The opening now limits the work to the six cities with lists.
+- CM-13 (confirmed, still blocking) in docs/change_evaluation_method.md:85–86,111–112,213–231,444–447. The new estimate caveat helps. The Oakland paragraph still calls June complete and leaves the 47 status changes and 271 versus 252.5 unattributed between the March and June runs. Name the cutoff used for those results and qualify “current” accordingly. Lines 445–446 still say “last complete month”. Separate the automatic exclusion of the latest month from the threshold check, including what happens below 10. For example, at 85% of normal the latest month is excluded by line 85 but kept by lines 217–218 as written.
+- CM-14 (confirmed, still blocking) in docs/change_evaluation_method.md:250–252,298–301,312–314,323–327. The Los Altos share caveat is improved. Matching downloads and a similar county gap still do not establish that the loss starts at the departments or exclude delayed reporting. A statewide file extending to October likewise cannot locate Alameda's gap. State the observations and leave the cause open. Equal proportional losses in the last months need not preserve an all-years order. With earlier counts 10 and 9 and latest counts 2 and 4, totals 12 and 13 become a tie at 11 each if both latest counts halve. The size of any actual ranking shift needs a sensitivity check. Remove the guarantees of unchanged order or only a small shift.
+- The staged diff passed the reverse check and I found no lost numeric values. The supplied tree still lacks complete_through. I could not check branch 53e8d6d directly under the single-snapshot rule. Please include that version of before_after.py as a reference file in round 3. I did not access records.
+- Verdict: changes required
+
+### Handoff, change-method-3, round 3
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-3-r3` (`staged.diff`, `tree/`).
+- Tree: `c40a10f0bfcf8216ecda377301d9c03003d02776`
+- CM-13: the latest month is always left out; the 80% walk starts from the month before it,
+  and below 10 a month only the latest is left out. Oakland's results are tied to the
+  March cut of the download that was run; June is named as a newer download's cut, not
+  run. Line 445's "last complete month" now reads "earlier months that look short".
+- CM-14: Palo Alto's matching downloads and county data are stated as observations
+  ("points away from reports merely in transit", cause not shown); Alameda's cause is
+  left open. Both ranking passages drop any promise that the order holds and say the
+  shift has not been checked.
+- Reference: the committed rule is at `/tmp/bsc-review/change-method-3-r3/ref/before_after.py` (from change-states
+  53e8d6d), `complete_through` and `records_through`.
+- Checks: markdownlint clean.
+
+### Verdict, change-method-3, round 3
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-3-r3 (tree c40a10f0bfcf8216ecda377301d9c03003d02776)
+- CM-13 resolved. The March run is identified and the text distinguishes the automatic exclusion from the estimated cutoff. I checked records_through and exercised complete_through from ref/before_after.py on six synthetic cases covering the 80% boundary, consecutive low months, the 10-crash threshold, the 12-month cap and short history. CM-15 remains resolved.
+- CM-14 (confirmed, still blocking) in docs/change_evaluation_method.md:287–289. The causes and both later ranking passages are corrected, but I missed the same claim in the San Mateo paragraph in round 2. “A gap that lowers every corner alike does not affect rankings within the city” contradicts lines 315–318. If two corners have 4 and 0 crashes in the missing years and 10 and 12 later, omitting the same years for both changes the totals from 14 versus 12 to 10 versus 12. No ranking sensitivity check is reported. Delete the ranking assurance and retain the recommendation to start per-year figures in 2017.
+- The staged diff passed the reverse check. No numerical values were lost. I did not access records or recompute city outcomes. Round 3 of 3 ends with CM-14 open. A new loop needs Geoff's go-ahead.
+- Verdict: changes required
