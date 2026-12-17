@@ -4478,7 +4478,8 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
     assert "<title>Elm Street / Main Street, Exampleton | " in elm
     assert '<meta name="description" content="2 bike crashes recorded' in elm
-    assert 'href="../../crash-map.html?view=risk' in elm
+    # The recorded crashes, close on the corner (this map has no pin for it to name).
+    assert 'href="../../crash-map.html#37.00000,-122.00000,18"' in elm
     assert html.escape(site.CRASH_CREDIT) in elm
     city = (out / "exampleton" / "index.html").read_text()
     # The city page's message to city staff says what the page offers and names no
@@ -4549,16 +4550,18 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
         mock.patch.object(corner_pages.build, "shell", side_effect=lambda *a, **k: a[2]),
     ):
         body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
-        assert "crash-map.html?view=unusual&amp;corner=37.00000,-122.00000#" in body
+        # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
+        assert 'crash-map.html?corner=37.00000,-122.00000"' in body
         # A risky pin of the same number and streets somewhere else is another corner's,
         # from a map made before the ranks moved: the stand-out pin is used.
         held["risk"] = {(2, "Elm St / Main St"): "37.10000,-122.00100"}
         body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
-        assert "crash-map.html?view=unusual&amp;corner=37.00000,-122.00000#" in body
-        # With no pin in the right place, the map opens at the corner with no pop-up.
+        # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
+        assert 'crash-map.html?corner=37.00000,-122.00000"' in body
+        # With no pin in the right place, the map opens close on the corner, naming none.
         held["unusual"] = {(1, "Elm St / Main St"): "37.10000,-122.00100"}
         body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
-        assert 'crash-map.html?view=risk#37.00000,-122.00000,18"' in body
+        assert 'crash-map.html#37.00000,-122.00000,18"' in body
         assert "corner=" not in body
 
 
