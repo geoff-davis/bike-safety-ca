@@ -57,3 +57,22 @@
 - RD-02 resolved. The docstring and test now describe arrival at the first corner’s recorded crashes.
 - The staged diff passed the reverse check. All 330 non-slow action, deck and site tests passed. I relied on the implementer’s browser checks for map layout. No open findings.
 - Verdict: accepted
+
+## Loop report-diagrams-2 (main merged in)
+
+- Loop: `report-diagrams-2`, round 1 of at most 3, 60 minutes from 2026-12-17T18:25Z
+- Implementer: `bsc-implementer-3` (pane wF:p9)
+- Reviewer: `bsc-reviewer-2` (Codex)
+- What changed: `origin/main` (494f5e6) merged into this branch, no rebase. This branch sits on #413's; the conflicts were #413's (docs/guide.md, plans/corner-pages_review.md, site/corner_pages.py, site/share.py, tests/test_share.py, tests/test_site.py), resolved exactly as in #413's own merge of main (loop corner-arrival-2): main plus #413's change, with #412's later city-page email commit left in #412. This branch's own commit (1f16d04) then applied cleanly on top.
+- Snapshot: `staged.diff` is against this branch's last commit (mostly main); `onto-main.diff` is the change as it would land on main; `own.diff` is this branch's part over #413's merge, which should match the accepted change.
+- Checks: `make check` passes (2043 tests).
+- Tree: `0a5d596c25835a63c4301f5aa696c3443a77d046`
+
+## Verdict, report-diagrams-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/report-diagrams-2-r1 (tree 0a5d596c25835a63c4301f5aa696c3443a77d046)
+- All three diffs passed the reverse check against the snapshot. The merged findings deck still uses place_link for map destinations. RD-01 and RD-02 remain resolved. No open findings.
+- I ran the staged report and deck link helpers in isolation and compared eight synthetic URLs to the map's JavaScript key function. Single corners and corridors used the first corner, including ties at 34.015625 and -118.015625. Boundary cases retained area=all. A separate unpinned link kept the risk view and zoom 14.
+- I relied on the implementer's 2043 passing tests and the previous round's rendering checks. I did not rerun the suite or open a browser.
+- Verdict: accepted

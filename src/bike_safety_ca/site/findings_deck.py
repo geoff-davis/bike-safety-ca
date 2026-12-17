@@ -149,7 +149,15 @@ def _compared(facts: cr.Facts) -> str:
     return _slide(words + bars, "Recorded and usual", "")
 
 
-def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> str:
+PER_SLIDE = 10  # places listed on one slide; a city with more lists them over more slides
+PLACE_LINK = re.compile(r'href="#place-(\d+)"')
+
+
+def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
+    """Every place in the report, by number, ``PER_SLIDE`` to a slide, so that each
+    number the deck names is on one of its slides (Geoff, 2026-12-16). A place with a
+    slide of its own links to it (``#place-N``, made the slide's number in ``page``);
+    any other to the crash map at it."""
     entries = facts.held["entries"]
     busy = sum(1 for x in entries if _school(x))
     n = len(entries)
@@ -161,26 +169,57 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> str:
         if busy
         else ""
     )
-    rows = "".join(
-        f'<li><a href="{e(_map_at(facts, x))}">'
-        + (
-            f'<img src="../{e(pictures[x["id"]])}" alt="" loading="lazy">'
-            if x["id"] in pictures
-            else ""
+    closer = {str(x["place"]) for x in shown(facts.held)}
+
+    def row(x: Mapping[str, Any]) -> str:
+        number = str(x["place"])
+        href = f"#place-{number}" if number in closer else _map_at(facts, x)
+        return (
+            f'<li data-place="{e(number)}"><a href="{e(href)}">'
+            + (
+                f'<img src="../{e(pictures[x["id"]])}" alt="" loading="lazy">'
+                if x["id"] in pictures
+                else ""
+            )
+            + f'<span class="n">{e(number)}</span> {e(x["name"])}'
+            + (' <span class="tag">School route</span>' if _school(x) else "")
+            + "</a></li>"
         )
-        + f'<span class="n">{e(str(x["place"]))}</span> {e(x["name"])}'
-        + (' <span class="tag">School route</span>' if _school(x) else "")
-        + "</a></li>"
-        for x in entries[: cr.BRIEF_PLACES]
-    )
-    rest = n - cr.BRIEF_PLACES
-    more = f'<p class="note">{rest} more in the full report.</p>' if rest > 0 else ""
+
     city = e(facts.held["city"]["name"])
-    return _slide(
-        f"<h2>The places to start in {city}</h2>"
-        f'<ol class="places">{rows}</ol>{more}{school}{cr.on_line_count(facts)}',
-        "The places",
+    chunks = [entries[k : k + PER_SLIDE] for k in range(0, n, PER_SLIDE)] or [[]]
+    slides = []
+    for k, chunk in enumerate(chunks):
+        first = k == 0
+        heading = (
+            f"The places to start in {city}"
+            if first
+            else f"The places to start in {city}, continued"
+        )
+        if len(chunks) > 1 and chunk:
+            heading += f": {chunk[0]['place']} to {chunk[-1]['place']}"
+        rows = "".join(row(x) for x in chunk)
+        notes = f"{school}{cr.on_line_count(facts)}" if first else ""
+        slides.append(
+            _slide(
+                f'<h2>{heading}</h2><ol class="places">{rows}</ol>{notes}',
+                "The places" if first else "The places, continued",
+            )
+        )
+    return slides
+
+
+def _linked_numbers(label: str, places: set[str]) -> str:
+    """A next step's label with each listed place's number a link to it (``#place-N``),
+    but not the numbers of the places to watch, which the deck does not list."""
+    cut = re.search(r"places? to watch", label, re.IGNORECASE)  # AP-02
+    head, tail = (label[: cut.start()], label[cut.start() :]) if cut else (label, "")
+    linked = re.sub(
+        r"\b(\d+)\b",
+        lambda m: f'<a href="#place-{m[1]}">{m[1]}</a>' if m[1] in places else m[1],
+        head,
     )
+    return linked + tail
 
 
 def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str]) -> str:
@@ -343,7 +382,16 @@ def _plan(facts: cr.Facts) -> str:
 
 def _end(facts: cr.Facts, briefing: str, credits: Sequence[str], links: Any) -> str:
     names = {x["id"]: str(x["place"]) for x in facts.held["entries"]}
-    steps = re.findall(r"<li>.*?</li>", cr._steps(facts, names, brief=True), re.S)
+    places = set(names.values())
+    steps = [
+        re.sub(
+            r"<strong>(.*?):</strong>",
+            lambda m: f"<strong>{_linked_numbers(m[1], places)}:</strong>",
+            step,
+            count=1,
+        )
+        for step in re.findall(r"<li>.*?</li>", cr._steps(facts, names, brief=True), re.S)
+    ]
     more = len(steps) - STEPS
     told = (
         f'<ol class="steps">{"".join(steps[:STEPS])}</ol>'
@@ -432,7 +480,7 @@ def page(
     slides = [
         _cover(facts, site.built, pictures, draft),
         _compared(facts),
-        _places(facts, pictures),
+        *_places(facts, pictures),
         *(_place(facts, x, diagrams) for x in shown(held)),
         _patterns(facts),
         _plan(facts),
@@ -443,6 +491,26 @@ def page(
         f"The places to start on bike safety in {city}, as a short slide deck: the crashes,"
         " the places, what they share and what the city's plan says."
     )
-    return deck._page(
-        site, title, described, "".join(s for s in slides if s), "../../../", "Report", STYLE
-    )
+    return deck._page(site, title, described, _numbered(slides), "../../../", "Report", STYLE)
+
+
+def _numbered(slides: Sequence[str]) -> str:
+    """The slides, each ``#place-N`` link made the number of the slide that shows place
+    N (the deck goes to a slide by its number): its own slide where it has one, else
+    the slide that lists it."""
+    kept = [s for s in slides if s]
+    own: dict[str, int] = {}
+    listed: dict[str, int] = {}
+    for at, s in enumerate(kept, start=1):
+        if (m := re.search(r'aria-label="Place (\d+):', s)) is not None:
+            own[m[1]] = at
+        for n in re.findall(r'<li data-place="(\d+)"', s):
+            listed[n] = at
+
+    def to(m: re.Match[str]) -> str:
+        at = own.get(m[1]) or listed.get(m[1])
+        if at is None:
+            raise ValueError(f"the deck links place {m[1]}, which none of its slides shows")
+        return f'href="#{at}"'
+
+    return "".join(PLACE_LINK.sub(to, s) for s in kept)
