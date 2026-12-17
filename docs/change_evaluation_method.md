@@ -2,8 +2,9 @@
 
 This page explains the method behind "Did one corner change?" in the
 [guide](guide.md) (`python -m bike_safety_ca.checks.corner_change`), what two
-independent methods reviews found, and what we now propose to show in the
-city reports. The plain account comes first.
+independent methods reviews found, what the city reports now show, and how
+the site treats a changed corner on its ranked list. The plain account comes
+first.
 
 Crash data: TIMS (SafeTREC, UC Berkeley) and CCRS (California Highway Patrol).
 
@@ -38,40 +39,30 @@ steps:
    carries the citywide effects of the pandemic, of changes in riding and
    driving, and of changes in that department's reporting.
 
-**What the review found.** Two independent reviewers agreed on three points:
+**What the review found.** Two independent reviewers agreed on three points.
+"The two reviews" below has each finding and our response.
 
-1. The labels on single corners ("fewer than expected", "more than expected",
-   "no clear change") can't be defended in a report. We no longer propose
-   showing them.
-   - We don't know how often they would be wrong: no check we have is a
-     sample of corners known to be unchanged.
-   - A corner expecting under about 3.7 crashes can be labeled "more" but
-     never "fewer".
-   - Readers would take "more than expected" as "the project failed", which
-     the test can't support.
-2. The city figure depends on an assumption we can't yet check. It is 1.08
-   for San Francisco's quick builds (range 0.96 to 1.20). Before the
-   projects, those corners had far more crashes than our street model
-   expected. Possible causes include:
-   - corners picked after a bad stretch, which would make the projects look
-     better than they were;
-   - the model misreading busy bike streets, which would make them look
-     worse;
-   - changes in riding or reporting near these corners.
+1. The tool's labels on single corners can't be defended in a report. Their
+   error rate is not known, and readers would take "more than expected" as
+   "the project failed". The reports do not show them.
+2. The city figure (1.08 for San Francisco's quick builds) depends on how
+   the corners were picked, which we can't yet check. If they were picked
+   after a bad stretch, the projects look better than they were. If the model
+   misreads busy bike streets, they look worse. The correction in our first
+   draft is withdrawn.
+3. A matched comparison, year by year, is a better design. It is the next
+   step to build.
 
-   The data can't yet tell these apart. Our first draft divided by a check
-   that could itself be biased by how corners were picked. That correction is
-   withdrawn.
-3. A better design exists: compare each changed corner, year by year, with
-   matched unchanged corners that had a similar record before, and check that
-   the two moved together before the change. This is the next step to build.
+**What the report shows.** The full city report has a section, "How past
+changes have gone", that *describes* and does not judge:
 
-**What we propose for the report now.** A section that *describes* and does
-not judge:
-
-- the changed corners, each with its crashes before and since;
+- each changed corner's bike crashes in up to 48 months before its first
+  confirmed change, and from two months after its last;
 - a year-by-year picture of those corners' bike crashes against the rest of
-  the city, from four years before the change to four years after;
+  the city, from four years before the first change through the fifth year
+  after it (years -4 to +4, nine in all), shown only where at least 10
+  corners have records for all nine; the pooled comparison uses years 0 to
+  +3;
 - the same picture for car crashes, as a check on reporting and traffic.
 
 In San Francisco, measured against the rest of the city, the changed corners
@@ -81,7 +72,19 @@ tenth at most. The bike figure had been lower four years before than in the
 three years just before the changes. A bad stretch before the corners were
 picked, changes in riding or reporting near them, or the projects themselves
 could each explain the drop, and the counts can't tell them apart. So the
-section won't say the projects worked.
+section does not say the projects worked.
+
+**What happens to a changed corner on the ranked list.** A rough screen
+compares each changed corner's bike crashes a year since its latest physical
+change with before (in Palo Alto and Los Altos, its share of its police's
+bike crashes). A corner whose physical change is under 24 months old, or
+whose measure is lower since, leaves the ranked list for a section called
+"Changed, still watching". Otherwise it stays ranked, with a dated note:
+that includes paint-only and project-ends-here changes, and corners with too
+few months of records since to measure. This is a rough sort for the
+list, not a finding that a project worked. A few years of crashes at one
+corner can rise or fall by chance, so no corner is called fixed. "The rough
+screen for the ranked list" below gives the rules.
 
 **What it cannot see.** We have no rider counts at each corner. A new
 protected lane draws riders, and more riders can mean more crashes even when
@@ -109,11 +112,15 @@ each trip is safer. The counts are crashes, not risk per trip.
   - A later confirmed change at the same corner ends the earlier one's after
     period.
   - Planned changes are notes only.
+  - A list can mark a confirmed change as paint only, or as a project that
+    only ends at the corner. The rough screen uses those marks.
 - Reporting flags: the agency reporting table (`checks.reporting`) flags
   agency-years (one police agency in one year) whose injury crash count was
   out of line with that agency's usual years, judged against the region. A
   collapse shared by every agency can be flagged too. The module's docstring
-  gives the full rule. San Francisco has no flagged agency-year.
+  gives the full rule. San Francisco has no flagged agency-year. The report
+  section and the rough screen also leave out a year marked only as a
+  possible fall (or rise) when the years on both sides are certain ones.
 
 ### Periods
 
@@ -204,6 +211,8 @@ Notes:
 - "Too soon to tell" also stays whenever R₁ < 20, however many months have
   passed.
 
+The rough screen for the ranked list has its own thresholds, set out below.
+
 ### The city figure
 
 The city figure pools the changes that have an estimate and 36 months or
@@ -243,6 +252,8 @@ corners with the most bike crashes before it.
 - In San Francisco the pooled index was 0.99 (pretend changes in 2019) and
   0.95 (2021).
 - In the Los Altos area it was 1.25 and 1.20, with ranges that include 1.
+  Read these two with caution: Los Altos and Palo Alto show low bike-crash
+  counts since 2023, years that follow both pretend dates.
 - The `placebo` function does not check the change list, so a pretend corner
   can be one that really changed. Neither result is a sample known to be
   unchanged, so neither measures how often the labels are wrong.
@@ -308,8 +319,8 @@ then. It rests on the same unresolved question, so it is not adopted either.
 ### Year-by-year profile
 
 To tell a bad stretch from a lasting misfit, we followed the changed corners
-year by year, from four years before their first listed change to four years
-after, using the 144 corners with all nine years.
+year by year, from four years before their first listed change through the
+fifth year after, using the 144 corners with all nine years.
 
 Each figure is a per-corner comparison, not the group's share of the city.
 For each corner and year, we take the corner's crashes and the crashes at
@@ -330,20 +341,18 @@ up over the 144 corners, and give the first per 1,000 of the second.
 | Bike injury crashes | 1.27 | 1.61 | 1.43 | 1.62 | 1.17 | 1.19 | 1.11 | 1.09 | 1.33 |
 | Car-only injury crashes | 0.67 | 0.63 | 0.69 | 0.66 | 0.62 | 0.70 | 0.73 | 0.71 | 0.69 |
 
-Year 0 starts two months after the change.
-
 - Pooled over years −4 to −1, the figure was 1.48. Over years 0 to +3
   (46 months) it was 1.14: a ratio of about 0.77.
-- The figure was 1.27 in year −4 and about 1.5 in years −3 to −1. Against
+- Year −4 was lower than years −3 to −1, which were about 1.5. Against
   year −4 alone, the after figure is about 0.90 of the before. A bad stretch
   before the corners were picked would look like this. So would local changes
   in riding or reporting. We know neither the dates of the decisions nor the
   rules for choosing corners.
-- The car-only line stays between 0.62 and 0.73, rising from 0.66 in year −1
-  to 0.73 in year +2. A steady line would not prove steady traffic or
-  reporting: changes in volume and in risk can offset each other.
-- Year +4, a fifth bin after the change, is 1.33. Most of it falls in
-  2024–2025.
+- The car-only line moves little, with a small rise from year −1 to year +2.
+  A steady line would not prove steady traffic or reporting: changes in
+  volume and in risk can offset each other.
+- Year +4 is a fifth bin after the change, outside the pooled after figure.
+  Most of it falls in 2024–2025.
 - The severity split is too small to read year by year: killed or seriously
   injured comes to 2 to 11 crashes a year. Minor injuries follow the total.
 
@@ -373,19 +382,19 @@ comparison would have to explain.
 
 ### Traffic and exposure
 
-- Citywide changes are carried by the trend. Leaving out 2020–21 moves the
-  figure from 1.08 to 1.09.
+- Citywide changes are carried by the trend. Leaving out 2020–21 barely
+  moves the figure (sensitivity table).
 - Local changes are not.
   - Downtown and South of Market emptied more than the city did in 2020–22.
   - The comparison group moves the figure by about ±0.06.
-  - The car-only figure moved from 0.66 in year −1 to 0.73 in year +2. It
-    cannot rule a local change in traffic or reporting in or out.
+  - The car-only line's small rise cannot rule a local change in traffic or
+    reporting in or out.
 - Riders drawn to the new lane count in the total: the figure is about
   crashes, not risk per trip. SFMTA's public counters on some of these
   streets could show whether riding there grew faster than citywide.
 - Spillover: we ran pretend changes at the 358 unlisted corners within 30 to
   150 m of a listed one, each dated by the earliest listed change nearby. All
-  358 entered the pooled figure, which read 1.07 (0.92–1.23). Many are on the
+  entered the pooled figure, which read 1.07 (0.92–1.23). Many are on the
   same project corridors, so this cannot rule out crashes moving along a
   corridor. Crashes not placed at any intersection are not counted, so the
   test cannot see crashes that moved to mid-block.
@@ -394,20 +403,80 @@ comparison would have to explain.
 
 Codex (round 1, loop `change-method-1`) and a second, independent Claude
 reviewer each read this write-up and the code. Neither saw the other's
-report. They agreed on the points below.
+report. They agreed on the points below. A quoted name is the section that
+sets the finding out.
 
 | Finding | Response |
 | --- | --- |
-| Labels' error rate is unknown (no known no-change sample); "fewer" is unreachable below about 3.7 expected; 164 tests at once | Labels are not proposed for any report. They stay in the tool for screening, with the asymmetry stated above. |
-| Placebo in time may overlap the selection window; dividing by it could invent a benefit | Correction and conclusion withdrawn. |
+| "The expected count, the range and the label"; also 164 tests at once | Labels are not shown in any report. They stay in the tool for screening. The rough screen below is a separate sort for the ranked list. |
+| "The check before the change, and why it was withdrawn" | Correction and conclusion withdrawn. |
 | "Leave-self-out" overstated | Corrected (Step 1). |
-| Constant EB weight at spread power 1 | Stated (Step 2). Testing spread power 2 or a fitted power, chosen by calibration at corners like these, is on the list. |
+| Constant EB weight (Step 2) | Testing spread power 2 or a fitted power, chosen by calibration at corners like these, is on the list. |
 | City figure pooled different rows in the code and the table | Fixed: `run` now pools only changes with 36 months or more since, with a test. |
-| Pooled interval assumes independence | Stated. A corridor bootstrap that refits the model is one candidate, to be validated; no interval method is established yet. |
-| Comparison groups chosen with outcome data, or contaminated by corridors | Stated beside the table. |
-| Agency mix, injury threshold, crash-mix and completeness limits | Stated under "Reporting changes". |
-| Before period from 2015 assumes a stable share for years | The profile shows the share moving. A capped before period, about five years, is on the list. |
-| A matched comparison is the better design (both); the stacked form below is the second reviewer's suggestion | Proposed as the next step (below). |
+| "The city figure": the interval assumes independence | A corridor bootstrap that refits the model is one candidate, to be validated; no interval method is established yet. |
+| "Sensitivity of the city figure": how comparison groups were chosen | Stated beside the table. |
+| "Reporting changes" | Stated there. |
+| Before period from 2015 assumes a stable share for years | The profile shows the share moving. The report section caps each corner's before period at 48 months. A cap for this tool, about five years, is on the list. |
+| Matched comparison is the better design (both); the stacked form is the second reviewer's suggestion | Proposed as the next step (below). |
+
+## The rough screen for the ranked list
+
+`python -m bike_safety_ca.checks.rough_change` sorts each listed corner that
+has a confirmed change. It compares the corner only with its own past, and it
+is separate from the tool above. The project owner settled its rules on
+2026-12-17.
+
+Which change counts:
+
+- A paint-only change, or a project that only ends at the corner, gets a
+  dated note and never takes the corner off the list.
+- A place changed only in part counts as changed, and the rule below decides.
+- With several changes, the latest confirmed physical change sets the clock.
+  Paint-only and ends-here changes do not reset it. Earlier changes are
+  shown as history.
+
+The rule, in order:
+
+1. Under 24 months since the change, it is too soon to tell. The corner
+   leaves the ranked list for the section "Changed, still watching".
+2. With under 12 months of usable records since, the corner is unmeasured.
+   So is a corner judged by share when its police recorded no bike crashes
+   on one side or both, and a corner judged by crashes a year with no usable
+   months before the change. It stays ranked, with a dated note.
+3. Otherwise the screen compares bike crashes a year since the change with
+   before, or the corner's share of its police's bike crashes where that is
+   the measure. If the rate is lower, the corner moves to "Changed, still
+   watching" and the places below it move up. If not, it stays ranked with a
+   dated note.
+
+Only corners the list would have shown are named in that section. The rates
+count the month of the change as since and drop no months around it. Flagged
+agency-years and the latest month are left out.
+
+The note on a corner with a lower rate also draws on a rough test of how the
+corner's bike crashes would split between before and since with no change,
+given its police agency's bike crashes across the city each year. The test
+leaves out the month of the change, the month after, and the 12 months
+before, because corners are often fixed after a bad run. Where a count as low
+as the corner's would happen less than 1 time in 20 with no change, the note
+says "Fewer so far". Otherwise it says "Fewer so far, but too few crashes to
+tell". The test does not move a corner on or off the list.
+
+Reporting:
+
+- Some police agencies' bike-crash reporting is flagged as unusual. Los Altos
+  and Palo Alto, which share a records system, show low counts since 2023.
+- For those two cities the screen judges a corner by its share of its own
+  police agency's bike crashes, not by crashes a year (`--by-share`). A fall
+  on every street alike leaves that share alone. The share counts only the
+  crashes that agency reported at the corner.
+- Los Altos keeps its flagged years (`--keep-flagged`).
+
+Read the result as a rough sort for the list, not a finding that a project
+worked. The rate rule compares a corner with its own past, so a corner picked
+after a bad stretch will tend to read lower with no change at all. "Changed,
+still watching" is worded to avoid calling a corner fixed, and the section
+says so.
 
 ## The next step: a matched comparison, year by year
 
@@ -438,7 +507,7 @@ before it is built:
    year-by-year picture.
 
 Until that exists and has been reviewed, the report section describes and
-does not judge.
+does not judge, and the rough screen stays a sort for the list.
 
 ## Limits that remain
 
@@ -447,4 +516,5 @@ does not judge.
 - Cities pick corners for reasons nothing here measures. A matched
   comparison reduces this but cannot remove it.
 - A council reader will take any figure as a verdict. The wording must say
-  what was measured and what was not.
+  what was measured and what was not. That is why "Changed, still watching"
+  calls no corner fixed.

@@ -196,3 +196,63 @@ Round 3 of 3 closes this loop. A new loop needs Geoff’s go-ahead.
 - CM-04 resolved. Both the guide and module describe selection conditionally. The guide confines the model-tail rule to the directional labels. The CM-10 mockup now identifies the nine-bin cohort and the fifth follow-up bin correctly.
 - The staged diff reversed cleanly in check mode. All 38 corner-change and before-after tests passed. I did not access real records or reproduce the SF outcome estimates. No open findings on the staged change.
 - Verdict: accepted
+
+## Loop change-method-2 (write-up brought up to date)
+
+- Loop: `change-method-2`, round 1 of at most 3, expires 2026-12-17T21:57Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer-2` (Codex)
+- What changed (`staged.diff`, against 3649c48, which was a wording-only pass): `docs/change_evaluation_method.md` now describes what is built, not proposed. The report section "How past changes have gone" (48-month before cap, year-by-year picture with at least 10 corners), a new section "The rough screen for the ranked list" (24 months too soon, under 12 usable months unmeasured, otherwise rate since vs before decides "Changed, still watching" or a dated note; paint-only and ends-here are note-only; the latest physical change sets the clock; `--by-share` for Palo Alto and Los Altos counting the corner's own agency's crashes; `--keep-flagged` for Los Altos), the "possible fall" year dropped between two certain ones in the report section and the screen, and a caveat on the Los Altos-area placebo figures. Repeated figures were cut (each distinct number still appears).
+- Please check each statement about the screen and the report section against the code in the snapshot (`checks/rough_change.py`, `checks/past_changes.py`, `actions/facts.py` come from PR #428's branch, copied into `code/`), and that no method result was changed.
+- Snapshot: `/tmp/bsc-review/change-method-2-r1`
+- Tree: `e83ffaa31d61e0053713b02e81587cadff827285`
+
+## Verdict, change-method-2, round 1 (PR 418 write-up against 3649c48)
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-2-r1 (tree e83ffaa31d61e0053713b02e81587cadff827285)
+- CM-12 (confirmed, blocking) in docs/change_evaluation_method.md:75–82,435–446. The summary says any change under 24 months old or any lower annual rate removes a corner. In code/rough_change.py:137–151 a three-month-old paint-only change stays noted. With 24 usable months each side, 4 crashes before and 1 since, the annual rate falls, but agency totals of 100 and 20 make the share rise from 4% to 5%. The same corner stays ranked under --by-share. Qualify the summary to cover counted physical changes and the applicable measure, with an exception for unmeasured cases. In the detailed rule also mention that a missing denominator on either side means unmeasured even with 12 usable months since. For example, with no usable before months the code cannot compare rates.
+- CM-10 (confirmed, blocking in the report description) in docs/change_evaluation_method.md:59–63,316–318. “Four years after” describes the pooled cutoff but understates eligibility for the chart. In code/past_changes.py:206–230 the +4 bin runs from month +48 through +59 after the first change. Ten corners changed in January 2020 with records from January 2016 through December 2023 have four years on each side, yet none qualifies until records reach December 2024. Say the chart requires at least ten corners with all nine bins through the fifth follow-up year. Keep the pooled comparison at years 0 through +3. The individual counts start two months after the last confirmed change.
+- I checked the staged diff in reverse, compared the supplied code with the prose and exercised standing and _year in isolation. I found no changed numerical result. I did not recompute estimates from records. The supplied files expose the report facts, but not the renderer for the exact display wording.
+- Verdict: changes required
+
+### Handoff, change-method-2, round 2
+
+- Tree: `464d703d1bbc515522f19fbeb36952b17e543555`
+- CM-12: the plain summary now says the screen judges by the latest physical change, uses the
+  share in Palo Alto and Los Altos, and that paint-only, ends-here and unmeasured corners stay
+  ranked with a note; the detailed rule names the share as the measure where it applies and
+  says a corner judged by share is unmeasured when its police recorded no bike crashes on one
+  side or both.
+- CM-10: the report's year-by-year picture is described as years -4 to +4 (nine bins, through
+  the fifth year after), shown only where at least 10 corners have all nine; the pooled
+  comparison uses years 0 to +3; the corner's own count runs from two months after its last
+  change.
+- Checks: markdownlint passes (docs only).
+- Snapshot: `/tmp/bsc-review/change-method-2-r2` (staged.diff against 3649c48, tree/, code/)
+
+## Verdict, change-method-2, round 2 (PR 418 write-up against 3649c48)
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-2-r2 (tree 464d703d1bbc515522f19fbeb36952b17e543555)
+- CM-10 (confirmed, still blocking) in docs/change_evaluation_method.md:321–323. The report summary now correctly distinguishes the nine chart bins from the pooled four-year comparison. The detailed profile still says “to four years after”. For a January 2020 change the chart requires records through December 2024, while pooling stops at December 2023 (code/past_changes.py:206–230). Replace “to four years after” here with “through the fifth year after” to agree with the summary and line 354.
+- CM-12 (confirmed, still blocking) in docs/change_evaluation_method.md:442–446. The summary and share exception are fixed. The annual-rate rule still puts a corner with no usable before months into step 3. With a physical change at the start of records, age 24 months and 25 usable months since, standing returns noted/unmeasured (code/rough_change.py:146–149). Add “A corner judged by crashes per year is also unmeasured if it has no usable months before the change” to step 2.
+- The staged diff passed the reverse check. I exercised standing and _year in isolation and found no change to the reported estimates. I did not recompute outcomes from records.
+- Verdict: changes required
+
+### Handoff, change-method-2, round 3
+
+- Tree: `7c48c3b8eb8224934a3198ef77ee72f63e2d8df7`
+- CM-10: the detailed profile now says "through the fifth year after", as the summary does.
+- CM-12: step 2 adds that a corner judged by crashes a year with no usable months before the
+  change is also unmeasured.
+- Checks: markdownlint passes (docs only).
+- Snapshot: `/tmp/bsc-review/change-method-2-r3` (staged.diff against 3649c48, tree/, code/)
+
+## Verdict, change-method-2, round 3 (PR 418 write-up against 3649c48)
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-2-r3 (tree 7c48c3b8eb8224934a3198ef77ee72f63e2d8df7)
+- CM-10 resolved. Both descriptions require the fifth follow-up year. The chart includes months +48 through +59, while the pooled comparison ends at +47.
+- CM-12 resolved. Step 2 now covers zero usable months before the change for annual rates and missing agency denominators for shares. The age rule still takes precedence.
+- The staged diff passed the reverse check. I exercised _year and standing in isolation and checked that the reported figures were retained. I did not recompute estimates from records. No open findings.
+- Verdict: accepted
