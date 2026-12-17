@@ -1192,6 +1192,18 @@ page fetches nothing from another site. The link and the email take the
 address in the browser, so a map shared from the menu keeps its view. The
 button is hidden in print.
 
+Each corner a city page lists, on either of its two lists, also has a page of
+its own at a short address, `<city>/corner/<streets>/` (for example
+`palo-alto/corner/colorado-avenue-middlefield-road/`), made by
+`site/corner_pages.py`. It is the link to send someone about one intersection.
+It says what the city page says about the corner, with its place on each
+list and a button that opens it on the crash map, and holds no crash record.
+A corner whose streets have no names gets no page. Where the city's ranking
+has more than one corner with the same streets, each such address ends in a
+short tag for the corner's place, so it keeps naming the same corner however
+the ranks change. The city page's tables link to
+each corner's page under its name.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash

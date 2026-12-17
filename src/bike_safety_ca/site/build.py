@@ -1009,6 +1009,7 @@ def _unusual(site: Site, city: City) -> str:
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
         also += line_note(site, city, "unusual", number, streets)
         also += road_note(city, "unusual", number, streets)
+        also += corner_pages.link(city, "unusual", number, streets)
         rows.append(
             f'<tr><td class="n">{number}</td>'
             f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
@@ -1686,6 +1687,7 @@ def city_page(
                 shown
                 + line_note(site, city, "risk", corner["c"], corner["n"])
                 + road_note(city, "risk", corner["c"], corner["n"])
+                + corner_pages.link(city, "risk", corner["c"], corner["n"])
             )
 
         counted = [_counted(c["w"]) for c in top]
@@ -4770,6 +4772,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 cover=shapes[city.id][1],
             ),
         )
+        for path, text in corner_pages.pages(site, city).items():
+            page(f"{city.id}/{path}", text)
     for county in site.counties.values():
         if county.hospital and any(c.county == county.id for c in site.cities):
             page(
@@ -4961,3 +4965,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"wrote {len(pages)} pages to {args.out}")
     if not site.public:
         print(f"not public: search engines are told not to index it ({HEADERS})")
+
+
+# Corner pages read the city's lists through this module, so they are imported last.
+from bike_safety_ca.site import corner_pages  # noqa: E402
