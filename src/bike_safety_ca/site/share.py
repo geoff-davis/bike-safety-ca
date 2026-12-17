@@ -117,10 +117,37 @@ def qr(address: str) -> str:
     return svg.replace("<svg ", '<svg role="img" aria-label="QR code for this page" ', 1)
 
 
-def control(address: str, title: str) -> str:
+# A page with something to tell city staff (a corner page) carries it in its head, and
+# the menu offers it as a plain message to edit and send (``letter``).
+LETTER = re.compile(r'<meta name="share-letter" content="([^"]*)">')
+
+
+def letter_tag(said: str) -> str:
+    """The head tag that gives a page's message to city staff: what to tell them."""
+    return f'<meta name="share-letter" content="{html.escape(said)}">'
+
+
+def letter(said: str, address: str) -> str:
+    """A short message to city staff: hello, what the page says, its link and a question.
+    Plain, so the sender edits it in their own email app before it goes."""
+    return (
+        f"Hello,\n\n{said}\n\n"
+        + (f"{address}\n\n" if address else "")
+        + "Could we talk about what might help there?\n\nThank you,\n"
+    )
+
+
+def control(address: str, title: str, said: str = "") -> str:
     """The Share button and its menu, for a page at ``address`` (none: a build with no
-    address for the site, so no QR code) titled ``title``."""
+    address for the site, so no QR code) titled ``title``; with ``said``, also a message
+    to city staff about it."""
     mail = f"mailto:?subject={quote(title)}&body={quote(address)}"
+    staff = (
+        f'<a class="share-staff" href="{html.escape(f"mailto:?subject={quote(title)}&body={quote(letter(said, address))}")}">'
+        "Email this to city staff</a>"
+        if said
+        else ""
+    )
     scan = (
         f'<details class="share-qr"><summary>Show a QR code</summary>{qr(address)}'
         "<p>Scan it with a phone's camera to open this page.</p></details>"
@@ -135,7 +162,7 @@ def control(address: str, title: str) -> str:
         '<label for="share-url">Link to this page</label>'
         f'<input id="share-url" class="share-url" readonly value="{html.escape(address)}">'
         '<button type="button" class="share-copy" hidden>Copy link</button>'
-        f'<a class="share-mail" href="{html.escape(mail)}">Email the link</a>'
+        f'<a class="share-mail" href="{html.escape(mail)}">Email the link</a>{staff}'
         f'{scan}<p class="share-said" role="status"></p></div></details>{STYLE}{SCRIPT}'
     )
 
@@ -149,4 +176,6 @@ def fill(text: str, address: str) -> str:
         raise ValueError("a page has more than one slot for its share control")
     found = TITLE.search(text)
     title = html.unescape(found.group(1)).strip() if found else ""
-    return text.replace(SLOT, control(address, title), 1)
+    told = LETTER.search(text)
+    said = html.unescape(told.group(1)) if told else ""
+    return text.replace(SLOT, control(address, title, said), 1)

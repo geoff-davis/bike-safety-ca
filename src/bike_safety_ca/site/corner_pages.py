@@ -18,7 +18,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build
+from bike_safety_ca.site import build, share
 
 FOLDER = "corner"
 
@@ -176,7 +176,10 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
-    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
+    made = build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
+    # What the Share menu's message to city staff says (``share.letter``).
+    said_here = f"The intersection of {corner['name']} in {city.name}: {said[0]}"
+    return made.replace("</head>", share.letter_tag(said_here) + "</head>", 1)
 
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:

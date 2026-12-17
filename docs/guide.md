@@ -1204,6 +1204,13 @@ short tag for the corner's place, so it keeps naming the same corner however
 the ranks change. The city page's tables link to
 each corner's page under its name.
 
+A corner page's Share menu also offers "Email this to city staff": a short,
+plain message to edit in the sender's own email app. It says hello, gives the
+page's first line (the corner's figures), its link, and asks to talk about
+what might help there. The page carries that line in a
+`<meta name="share-letter">` tag in its head, which `share.fill` reads; a
+page without the tag has no such item.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash

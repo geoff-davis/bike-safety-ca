@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import html
+import re
+from urllib.parse import quote
+
 import pytest
 
 from bike_safety_ca.site import share
@@ -62,3 +66,27 @@ def test_a_deck_keeps_share_when_stacked_and_leaves_its_keys_alone() -> None:
 
     assert ".on nav.deck>:not(.share-it){display:none}" in deck.STYLE
     assert "if(ev.target.closest&&ev.target.closest('.share-it'))return;" in deck.SCRIPT
+
+
+def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> None:
+    # Item 3 of the sharing picks: a plain, prewritten message built from the page's own
+    # figures, opened in the sender's email app to edit.
+    from urllib.parse import unquote
+
+    said = "The intersection of A St / B St in Town: 7 bike crashes & more."
+    page = (
+        f"<html><head><title>A St / B St, Town | Site</title>{share.letter_tag(said)}</head>"
+        f"<body>{share.SLOT}</body></html>"
+    )
+    made = share.fill(page, "https://example.org/town/corner/a-st-b-st/")
+    found = re.search(r'<a class="share-staff" href="([^"]+)">Email this to city staff</a>', made)
+    assert found
+    href = html.unescape(found.group(1))
+    assert href.startswith("mailto:?subject=" + quote("A St / B St, Town | Site") + "&body=")
+    body = unquote(href.split("&body=", 1)[1])
+    assert body.startswith(
+        "Hello,\n\nThe intersection of A St / B St in Town: 7 bike crashes & more."
+    )
+    assert "\n\nhttps://example.org/town/corner/a-st-b-st/\n\nCould we talk" in body
+    plain = share.fill(page.replace(share.letter_tag(said), ""), "https://example.org/")
+    assert "share-staff" not in plain and "Email the link" in plain
