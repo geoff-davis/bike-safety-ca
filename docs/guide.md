@@ -1401,7 +1401,12 @@ nothing off the study's map, and each place's link opens the map there.
 
 The report's links are full `https://bikesafetyca.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with
-its stand-out corners shown (`crash-map.html?view=unusual`).
+its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
+corner, in the report, the briefing, the residents' version or the findings
+slides, opens the map on that corner's recorded crashes with their collision
+diagrams drawn (`crash-map.html?corner=<lat>,<lon>`), as the corner pages do.
+A corridor's link opens on its first corner the same way: its corners
+together fit only at a zoom too far out for the diagrams.
 
 The site build turns the facts into a printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says
