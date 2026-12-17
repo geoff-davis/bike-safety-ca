@@ -1554,6 +1554,8 @@ def city_page(
         f"<h1>{e(city.name)}</h1>",
         f'<p class="lead">{lead}.</p>',
         f'<p class="sub">{e(county.name)} · {dates}</p>',
+        # The message to city staff, as a small link (``share.fill``), where it has one.
+        share.STAFF_SLOT,
     ]
     if cards:
         parts.append(
@@ -4302,6 +4304,12 @@ def add_addresses(out: Path, url: str) -> None:
         page.write_text(text[: tag.end()] + link + text[tag.end() :])
 
 
+def _told(said: str, text: str, subject: str = "") -> str:
+    """The page with ``said`` in its head as its message to city staff, if any."""
+    tag = share.letter_tag(said, subject)
+    return text.replace("</head>", tag + "</head>", 1) if said else text
+
+
 def add_share(out: Path, url: str) -> None:
     """Put the share control (``share``) in every page that leaves a slot for it, with
     the page's address under ``url`` for its QR code. The page for a missing address is
@@ -4309,7 +4317,8 @@ def add_share(out: Path, url: str) -> None:
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
         text = page.read_text()
-        if share.SLOT not in text:
+        # A page may hold the on-page link to the message to city staff alone (ET-02).
+        if share.SLOT not in text and share.STAFF_SLOT not in text:
             continue
         if rel == "404.html":
             filled = text.replace(share.SLOT, "")
@@ -4754,22 +4763,32 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         briefing_size = _size(printed) if briefing.endswith(".pdf") and printed.is_file() else ""
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
+        # What the Share menu's message to city staff says (``share.letter``).
+        subject, told = share.city_letter(
+            city.name,
+            comparison=shows_unusual(city),
+            schools="schools" in _study_kinds(route_studies(city)),
+        )
         page(
             f"{city.id}/index.html",
-            city_page(
-                site,
-                city,
-                thumb,
-                routes,
-                map_count(map_text),
-                map_at_edge(map_text),
-                report=report is not None,
-                briefing=briefing,
-                residents=residents,
-                briefing_size=briefing_size,
-                findings=findings,
-                slides=shapes[city.id][0],
-                cover=shapes[city.id][1],
+            _told(
+                told,
+                city_page(
+                    site,
+                    city,
+                    thumb,
+                    routes,
+                    map_count(map_text),
+                    map_at_edge(map_text),
+                    report=report is not None,
+                    briefing=briefing,
+                    residents=residents,
+                    briefing_size=briefing_size,
+                    findings=findings,
+                    slides=shapes[city.id][0],
+                    cover=shapes[city.id][1],
+                ),
+                subject,
             ),
         )
         for path, text in corner_pages.pages(site, city).items():

@@ -4,7 +4,8 @@ share card hangs on.
 
 The page says only what the city page and the crash map already say about the corner:
 its ranks, its counts and what the model saw, with a link that opens it on the crash
-map. No crash record is on it.
+map, then the crash history the map's pop-up shows (``corner_history``): the timeline
+of its bike crashes, the changes recorded there, and what the crashes have in common.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build
+from bike_safety_ca.site import build, corner_history
 
 FOLDER = "corner"
 
@@ -126,9 +127,19 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
-def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
+def held(city: build.City) -> dict[str, Any]:
+    """What the city's crash map embeds for the corner pages' crash history; nothing
+    without a map."""
+    found = build.found(city, "crash-map.html")
+    return corner_history.map_data(found.read_text()) if found is not None else {}
+
+
+def page(
+    site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
+) -> str:
     """One corner's page: what the lists say, then its place on each list, with the
-    notes the city page gives it there."""
+    notes the city page gives it there, then its crash history from the crash map
+    (``data``, ``held``'s, read here when not given)."""
     places = build.map_places(city)
     ranks = []
     for view, words in (
@@ -142,8 +153,10 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         ranks.append(f"<li><strong>{words} #{corner[view]}</strong> in {e(city.name)}{note}</li>")
     said = _said(corner)
 
-    # The map opens on the corner's pop-up in whichever list's view holds it, the risky
-    # list's first (CP-02).
+    # The map opens on the corner's recorded crashes, close enough for their collision
+    # diagrams, as "See this intersection's crashes" leaves it (Geoff, 2026-12-16: "let's
+    # make them visible"): what the lists say is on this page already. The corner is
+    # named by its place in whichever list's view holds it, the risky list's first (CP-02).
     def here(pin: str | None) -> bool:
         # A pin of the corner's number and streets that is somewhere else is another
         # corner's, from a map made before the ranks moved (CP-02).
@@ -159,28 +172,35 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         for v in ("risk", "unusual")
         if v in corner and here(places[v].get((corner[v], corner["name"])))
     ]
-    view = pinned[0] if pinned else "risk" if "risk" in corner else "unusual"
-    place = places[view].get((corner[view], corner["name"])) if pinned else None
+    place = places[pinned[0]].get((corner[pinned[0]], corner["name"])) if pinned else None
     at = f"{corner['lat']:.5f},{corner['lon']:.5f}"
-    opens = f"view={view}&amp;corner={place}" if place else f"view={view}"
+    # The corner alone, no framing: a corner come to unframed is shown with the crashes
+    # beyond the city line too, where it has some (CD-02). With no pin, the map opens
+    # close on the place, naming no corner. The crash history's link goes there too.
+    opens = f"?corner={place}" if place else f"#{at},18"
+    crash_map = f"../../crash-map.html{opens}"
     body = (
         f"<h1>{e(corner['name'])}</h1>"
         f'<p class="lead">{e(said[0])}</p>'
         + "".join(f"<p>{e(more)}</p>" for more in said[1:])
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
-        + f'<p><a class="button" href="../../crash-map.html?{opens}#{at},18">'
-        "Open on the crash map</a></p>"
-        "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
+        + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
+        + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
-        f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
+        + corner_history.section(held(city) if data is None else data, corner, crash_map)
+        + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
+    # No message to city staff here, only on the city page: one about a single corner can
+    # read as a complaint (Geoff, 2026-12-17).
     return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
 
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:
     """The city's corner pages, by their path under the city's folder."""
+    data = held(city)
     return {
-        f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner) for corner in listed(city)
+        f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, data)
+        for corner in listed(city)
     }
