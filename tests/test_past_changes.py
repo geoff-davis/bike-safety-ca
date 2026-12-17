@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pytest
 
 from bike_safety_ca.actions import facts as F
 from bike_safety_ca.checks import past_changes as pc
@@ -56,6 +57,18 @@ def test_corners_gather_confirmed_changes_by_intersection() -> None:
     assert [c["month"] for c in corner["changes"]] == ["2019-05", "2020-03"]
     assert corner["changes"][0]["label"] == "paint"
     assert corner["planned"] == ["2022-01"]
+    assert all("note_only" not in c for c in corner["changes"])
+
+
+def test_corners_keep_a_note_only_setting_and_refuse_another() -> None:
+    paint = {**_change("2020-03"), "note_only": "paint_only"}
+    found, _ = pc.corners(
+        [_item(["Elm Street", "Oak Avenue"], (1.0, 1.0), paint)], "town", lambda a, b: 1
+    )
+    assert found[0]["changes"][0]["note_only"] == "paint_only"
+    odd = {**_change("2020-03"), "note_only": "partly"}
+    with pytest.raises(ValueError, match="note_only"):
+        pc.corners([_item(["Elm Street", "Oak Avenue"], (1.0, 1.0), odd)], "town", lambda a, b: 1)
 
 
 def test_periods_count_before_the_first_change_and_since_the_last() -> None:
@@ -364,3 +377,82 @@ def test_a_count_over_flagged_years_is_given_as_a_floor_without_a_verdict() -> N
     assert "at least 9 in 3 years on record" in row
     record["since"]["at_least"] = {"crashes": 9, "months": 30}
     assert "at least 9 in 30 months on record" in city_report._change_row(record, 10)
+
+
+def _line(**over: Any) -> dict[str, Any]:
+    line = {
+        "state": "noted",
+        "reason": "no_lower",
+        "month": "2022-05",
+        "changes": [{"month": "2022-05", "label": "Protected bike lane on Elm Street"}],
+        "word": "no clear change",
+        "since_crashes": 5,
+        "at_least": False,
+        "before": 0.8,
+        "after": 1.1,
+    }
+    return line | over
+
+
+def test_a_ranked_changed_corner_gets_a_dated_note() -> None:
+    note = city_report._change_note(_line())
+    assert "Protected bike lane on Elm Street, May 2022" in note
+    assert "About 0.8 bike crashes a year before, about 1.1 since." in note
+    # The rough test's count is over other months than the decision, so it is not said.
+    assert "expect" not in note
+    assert "Bike crashes have not been lower since" in note
+    share = city_report._change_note(_line(by_share=True, before=12.0, after=15.0))
+    assert "share of the police's bike crashes in the city was 1.2% before, 1.5% since" in share
+    assert "share of the police's bike crashes has not been lower since" in share
+    assert "bike crashes a year" not in share
+    paint = _line(
+        reason="paint_only",
+        changes=[{"month": "2022-05", "label": "Green paint", "note_only": "paint_only"}],
+        word="fewer",
+    )
+    note = city_report._change_note(paint)
+    assert "(paint only)" in note and "paint only, so the corner stays" in note
+    assert "expect" not in note  # a "fewer" word is not said of a corner that stays
+    floor = city_report._change_note(_line(at_least=True))
+    assert "at least 1.1 since" in floor
+    assert city_report._change_note(_line(state="watching")) == ""
+
+
+def test_the_watching_section_says_too_soon_and_fewer_so_far() -> None:
+    rows = [
+        _line(name="Elm / Oak", state="watching", reason="too_soon", month="2025-08"),
+        _line(name="Ash / Fir", state="watching", reason="fewer", word="fewer", after=0.2),
+        _line(name="Bay / Fir", state="watching", reason="fewer", word="no clear change"),
+    ]
+    page = city_report._changed_watching({"changed_watching": rows})
+    assert "<h2>Changed, still watching</h2>" in page
+    assert "Too soon to tell; check again from Aug 2027" in page
+    assert "<td>0.8 → 0.2</td><td>Fewer so far</td>" in page
+    assert "Fewer so far, but too few crashes to tell" in page
+    share = _line(name="Elm / Ash", state="watching", reason="fewer", by_share=True)
+    share |= {"before": 12.0, "after": 6.0, "word": "fewer"}
+    assert "1.2% → 0.6% of the police's bike crashes" in city_report._changed_watching(
+        {"changed_watching": [share]}
+    )
+    assert city_report._changed_watching({}) == ""
+
+
+def test_a_changed_place_to_watch_says_what_is_known_so_far() -> None:
+    soon = city_report._watch_change(_line(state="watching", reason="too_soon", month="2025-08"))
+    assert "Too soon to tell; check again from Aug 2027." in soon
+    fewer = city_report._watch_change(_line(state="watching", reason="fewer", word="fewer"))
+    assert "About 0.8 bike crashes a year before, about 1.1 since. Fewer so far." in fewer
+    assert "Not called fixed" in fewer
+    assert "stays on the list" in city_report._watch_change(_line())
+
+
+def test_a_lower_share_is_said_as_a_lower_share() -> None:
+    # CS-03: by share, a falling share with rising counts is "Lower share", not "Fewer",
+    # under a heading that is not "Bike crashes a year".
+    row = _line(name="Elm / Ash", state="watching", reason="fewer", by_share=True)
+    row |= {"before": 58.8, "after": 20.4, "word": "no clear change"}
+    page = city_report._changed_watching({"changed_watching": [row]})
+    assert "5.9% → 2% of the police's bike crashes" in page
+    assert "Lower share so far, but too few crashes to tell" in page
+    assert "Fewer" not in page and "<th>Before → since</th>" in page
+    assert "Lower share so far" in city_report._watch_change(row)

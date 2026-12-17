@@ -17,7 +17,7 @@ from typing import Any
 
 import pandas as pd
 
-from bike_safety_ca.report import ranking
+from bike_safety_ca.report import changed, ranking
 from bike_safety_ca.site import build
 
 FOLDER = "corner"
@@ -69,10 +69,17 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             "risk": corner["c"],
             "why": corner["w"],
         }
-    odd = build.unusual(city)
+    odd = build.unusual(city, watched=True)
     years = build.ranked_years(city)
+    # Changed corners (issue 414), as the crash map numbers them: one still being watched
+    # keeps a page but no number, and the corners below it move up.
+    folder = getattr(city, "folder", None)  # a stand-in city may have none
+    states = changed.load(folder / changed.FILE) if folder is not None else []
     if odd is not None:
-        for number, (_, row) in enumerate(odd.head(build.TOP).iterrows(), start=1):
+        number = 0
+        for _, row in odd.iterrows():
+            if number >= build.TOP:
+                break
             where = pd.Series([row.get("latitude"), row.get("longitude")])
             lat, lon = (float(x) for x in pd.to_numeric(where, errors="coerce"))
             if not (math.isfinite(lat) and math.isfinite(lon)):
@@ -81,8 +88,14 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # so a corner on both lists is one corner (CP-03).
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
+            state = changed.at(states, lat, lon)
+            watched = state is not None and state.get("state") == "watching"
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
-            corner["unusual"] = number
+            if not watched:
+                number += 1
+                corner["unusual"] = number
+            if state is not None and state.get("state") in ("noted", "watching"):
+                corner["change"] = changed.note(state)
             corner["stands_out"] = ranking.stands_out(row, years)
     # A corner whose streets have no names gets no page: "unnamed" says nothing to share.
     kept = [c for c in found.values() if c["name"] != ranking.label(pd.Series(dtype=object))]
@@ -167,6 +180,7 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         f"<h1>{e(corner['name'])}</h1>"
         f'<p class="lead">{e(said[0])}</p>'
         + "".join(f"<p>{e(more)}</p>" for more in said[1:])
+        + (f'<p class="change-note">{e(corner["change"])}</p>' if corner.get("change") else "")
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + f'<p><a class="button" href="../../crash-map.html?{opens}#{at},18">'
         "Open on the crash map</a></p>"

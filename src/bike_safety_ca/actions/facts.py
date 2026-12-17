@@ -63,6 +63,8 @@ from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
 
 PAST_CHANGES = "past_changes.json"  # checks.past_changes.FILE, in the city's output folder
+CHANGE_STATES = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
+CHANGE_M = 30.0  # a changed corner's intersection within this of a ranked one is that corner
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
@@ -2016,6 +2018,53 @@ def past_changes(city: build.City) -> dict[str, Any] | None:
     return held if held.get("corners") else None
 
 
+def change_states(city: build.City) -> list[dict[str, Any]]:
+    """Each changed corner's standing (``checks.rough_change``: ``state``, ``reason``,
+    its changes, crashes a year before and since, ``at``); none without that file."""
+    path = city.folder / CHANGE_STATES
+    if not path.exists():
+        return []
+    return [r for r in json.loads(path.read_text()).get("corners", []) if r.get("at")]
+
+
+def _metres(a: Sequence[float], b: Sequence[float]) -> float:
+    dy = (a[0] - b[0]) * 111_195.0
+    dx = (a[1] - b[1]) * 111_195.0 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(dx, dy)
+
+
+def standing(corner: Corner, states: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The changed-corner row at ``corner``'s intersection, the nearest within
+    ``CHANGE_M``; None where no listed change is."""
+    here = (float(corner.row.latitude), float(corner.row.longitude))
+    near = [(_metres(here, r["at"]), i) for i, r in enumerate(states)]
+    near = [n for n in near if n[0] <= CHANGE_M]
+    return dict(states[min(near)[1]]) if near else None
+
+
+def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
+    """What a report says of a changed corner: its changes, why it stands where it does
+    and the figures the standing was decided on, over the same months: bike crashes a
+    year, or with ``by_share`` the corner's share of its police's bike crashes (counts in
+    flagged reporting years are at least the numbers shown)."""
+    rate = row.get("rate") or {}
+    key = "share" if row.get("by_share") else "per_year"
+    return {
+        "state": row["state"],
+        "reason": row["reason"],
+        "month": row["month"],
+        "changes": [
+            {k: c[k] for k in ("month", "label", "source", "note_only") if c.get(k)}
+            for c in row.get("changes", [])
+        ],
+        "by_share": bool(row.get("by_share")),
+        "word": row.get("word"),
+        "at_least": bool(row.get("flagged_since")),
+        "before": (rate.get("before") or {}).get(key),
+        "after": (rate.get("since") or {}).get(key),
+    }
+
+
 def facts(
     city: build.City,
     most: int = MOST,
@@ -2028,7 +2077,40 @@ def facts(
     uses = route_use(studies, [(float(c.row.latitude), float(c.row.longitude)) for c in found])
     for corner, use in zip(found, uses, strict=True):
         corner.routes = use
-    kept, weak, left = choose(found, most)
+    # Changed corners (issue 414): a corner strong enough to rank that was changed too
+    # lately to tell, or has had fewer bike crashes since, leaves the ranked list, and the
+    # places below it move up; only those the list would have shown are named under
+    # "Changed, still watching" (CS-07: none is promoted into the list in their place).
+    # Any other keeps its place with a dated note. A place to watch stays a place to
+    # watch, with the note: that list is not ranked.
+    states = change_states(city)
+    stood = {id(c): standing(c, states) for c in found}
+    ranked = {id(c) for c in choose(found, most)[0]}
+    held_back = [
+        c
+        for c in found
+        if (stood[id(c)] or {}).get("state") == "watching" and not (c.bike <= FEW and c.severe == 0)
+    ]
+    watching = [
+        {
+            "name": c.name,
+            "lat": round(float(c.row.latitude), 6),
+            "lon": round(float(c.row.longitude), 6),
+            "intersection": int(c.row.intersection),
+            **_change_line(stood[id(c)] or {}),
+        }
+        for c in held_back
+        if id(c) in ranked
+    ]
+    watching.sort(key=lambda w: (w["month"], w["name"]))
+    back = {id(c) for c in held_back}
+    kept, weak, left = choose([c for c in found if id(c) not in back], most)
+    # One below the list's cut is still said to be left out, with why.
+    left += [
+        {"name": c.name, "why": "changed by the city; still watching", "watching": True}
+        for c in held_back
+        if id(c) not in ranked
+    ]
     osm = facilities.load(city.folder)
     if osm is not None and local:
         osm = {**osm, "local": list(local)}
@@ -2086,6 +2168,11 @@ def facts(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
                     **_city_line(m),
+                    **(
+                        {"change_note": _change_line(stood[id(m)] or {})}
+                        if stood.get(id(m))
+                        else {}
+                    ),
                 }
                 for m in members
             ],
@@ -2139,7 +2226,11 @@ def facts(
             entry["trips_corner"] = members[top.corner].name
         busiest = top.people
         entry["heavy_use"] = heavy is not None and busiest > 0 and busiest >= heavy
-    watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
+    watch = [
+        _watch(numbers, n, corner, heavy, osm)
+        | ({"change_note": _change_line(stood[id(corner)] or {})} if stood.get(id(corner)) else {})
+        for n, corner in enumerate(weak, start=1)
+    ]
     spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
@@ -2209,6 +2300,7 @@ def facts(
         "patterns": found_patterns,
         "next_steps": next_steps,
         "past_changes": past_changes(city),
+        "changed_watching": watching,
         "numbers": numbers.held,
         "credits": credits,
     }

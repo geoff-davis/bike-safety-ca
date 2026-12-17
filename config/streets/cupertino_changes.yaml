@@ -26,6 +26,9 @@
 #   Bubb Road (Kennedy Middle School frontage) (Kennedy Middle School frontage (exact limits not given) to ), 2022: no line
 #   McClellan Road at Bubb Road: a project there is dated to the year only
 #   Bubb Road at Peninsula Avenue: a project there is dated to the year only
+# note_only (issue 414, 2026-12-17): paint_only for paint or markings alone, ends_here
+# where the project only ends at the intersection. Such a change gives the corner a
+# dated note in the reports and never takes it off the ranked list.
 - city: cupertino
   streets:
   - McClellan Road
@@ -35,6 +38,7 @@
   - -122.05331
   changes:
   - month: 2020-01
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
@@ -83,6 +87,7 @@
   - -122.041463
   changes:
   - month: 2020-01
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
@@ -91,6 +96,7 @@
       bike lanes both sides, intersection treatments'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
   - month: 2020-12
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
@@ -107,6 +113,7 @@
   - -122.032295
   changes:
   - month: 2020-12
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
@@ -125,6 +132,7 @@
       De Anza'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -171,6 +179,7 @@
   - -122.006514
   changes:
   - month: 2021-01
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated\u2026"
@@ -186,6 +195,7 @@
   - -122.032277
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -202,6 +212,7 @@
   - -122.032381
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -218,6 +229,7 @@
   - -122.032203
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -234,6 +246,7 @@
   - -122.032304
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -250,6 +263,7 @@
   - -122.032405
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -266,6 +280,7 @@
   - -122.032406
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -282,6 +297,7 @@
   - -122.032295
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -298,6 +314,7 @@
   - -122.03242
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -314,6 +331,7 @@
   - -122.032316
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -330,6 +348,7 @@
   - -122.032308
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -346,6 +365,7 @@
   - -122.032422
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -362,6 +382,7 @@
   - -122.032318
   changes:
   - month: 2024-12
+    note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
     map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
@@ -426,6 +447,7 @@
   - -122.029275
   changes:
   - month: 2020-12
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike\

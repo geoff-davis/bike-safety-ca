@@ -1,0 +1,163 @@
+# Review: change-states
+
+## Current state
+
+- Status: accepted (change-states-2, round 1)
+- Base commit: `13321ac` (origin/rough-change-test); snapshot: `/tmp/bsc-review/change-states-2-r1/`
+- Open findings: none blocking; CS-09 (a test gap, nonblocking) and the CS-01 display rounding left as noted
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `change-states-1`, round 3 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`,
+  worktree `/home/geoff/Projects/personal/bike-safety-ca-change-states`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-17T20:44Z`
+
+## Handoff, round 1
+
+- Tree: `0537b8d974e81237c1d29c96a04da73e0943c9c2`
+- Tier: Standard
+- Intended behavior (issue 414 rule, settled by Geoff 2026-12-17, with his three judgement rules):
+  - Change lists may mark a confirmed change `note_only: paint_only | ends_here`
+    (past_changes.NOTE_ONLY; anything else is refused). The four city lists are tagged:
+    paint by the label patterns used for the priority-corner table, Cupertino's 2024-12
+    buffers as paint, and ends_here where the project's "(X to Y)" end street is one of the
+    item's streets.
+  - checks.rough_change gives each changed corner `state`/`reason` (standing): only
+    note_only changes → noted; first counted change under 24 months old → watching
+    (too_soon); fewer than 12 observed months since → noted (unmeasured); else watching
+    (fewer) if crashes a year since < before, otherwise noted (no_lower). `--by-share`
+    judges by share of the agency's bike crashes instead (Palo Alto, Los Altos). Rates
+    (per_year) use the same kept months as the rough test, no months dropped, the
+    change's month counted as since. Rows gain `at` [lat, lon] of the intersection.
+  - Report (actions.facts, site.city_report): a watching corner leaves the ranked list
+    (places renumber) and is listed under "Changed, still watching" if it would have been
+    listed; a noted corner keeps its place with a dated note. Too-soon rows give no
+    rates, just "check again from <month + 24>".
+  - Crash map (report.changed, movement_map.html): watching corners leave UNUSUAL (renumbered),
+    drawn as a dashed grey ring (#5b6670) with no number on a new "changed" layer, on by
+    default in the crashes and stand-out views; noted ones get a green tick (#2e7d4f) by their
+    ring and the note in the pop-up and "· changed YYYY" in the list.
+  - Site: build.unusual drops watching corners (city page list); corner pages keep a page for
+    them without a number and show the note.
+- Browser check (made-up page, offline): desktop, 390 px, print to PDF and a shared link
+  opening a corner's pop-up. Ticks and the dashed ring draw; the pop-up carries the note;
+  the printed key lists the layer and the tick line.
+- Checks: make check passed (2122 tests).
+- Made-up data only in tests; aggregates only here (Berkeley run: 34 changed corners,
+  10 too soon, 7 fewer, 10 no lower, 7 ends here).
+- Not in this round: the findings deck reads facts entries, so it follows the report;
+  the per-city `--by-share` choice is a command-line flag, not yet in the city configs.
+
+## Verdict, change-states-1, round 1
+
+- CS-01 (confirmed, blocking) — `checks/rough_change.py:109–141`. Standing compares rounded display values. With one crash in 60 months before and one in 61 months since, both rates print as 0.20 and study returns noted/no_lower despite the drop. The same happens for shares of 1/1,000 and 1/1,001. Compare the underlying integer counts and denominators by cross multiplication. Round only for display.
+- CS-02 (confirmed, blocking) — `checks/rough_change.py:299–316,333–336`. Under --by-share the numerator includes every agency at the corner while the denominator counts just the chosen agency. In months 0–95 with one background A crash each month, change at 48, corner A crashes at 1,2,3,48 and B at 49,50,51, study compares 3/51 with 4/49 and keeps the corner. A's own share fell from 3/51 to 1/49. Match the numerator to the agency for the share calculation while retaining the all-agency rate.
+- CS-03 (confirmed, blocking) — `actions/facts.py:2045–2064`, `site/city_report.py:2362–2440`, `report/changed.py:63–91`. The report loses the decision basis and mixes two observation windows. Over 48 months each side with four before and two at months 48 and 49, agency totals 196 then 50, --by-share correctly keeps the corner. The report says 1 a year before, 0.5 since, “0 bike crashes since” and “Bike crashes have not fallen since”. The zero is the rough test count excluding the first two months. Carry the comparison basis through, describe the share when it decides, and use the rate window for literal counts since or explicitly label the test window. The map and corner notes also show the misleading zero.
+- CS-04 (confirmed, blocking) — `actions/facts.py:2085–2100,2215`. The existing places-to-watch list is omitted from would_list but filtered out of the second choose. In `tests/test_actions.py`'s `_city`, flag Ash Street / Birch Street as watching/too_soon. It disappears from watch and changed_watching is empty. A noted version also gets no dated note in watch. Preserve the previously displayed weak corners in the appropriate section, with the note, and test both states.
+- CS-05 (confirmed, blocking) — `report/__main__.py:486–501`, `site/build.py:550–578,667–680`. The printable stand-out list and boundary/road lookup still use unfiltered ranks. Removing #1 leaves it in the printed list and shifts the map pattern keys. In the synthetic _city ranking with boundary and RT 82 tags, Main Street / Oak Street moves to #1 and loses both tags because the lookups still see Elm Street / Main Street there. Use the filtered order before truncation for these consumers and for neighbouring cities' rank references. Leave the separate risk ranking unchanged.
+- CS-06 (confirmed, blocking) — `site/build.py:1044–1045`. When all qualifying corners are watching, the filtered list is empty and the city page claims no intersection met the test. Distinguish a genuinely empty result from a list emptied by moving qualifying corners to watching.
+- The staged diff passed the reverse check. All 724 targeted non-slow tests passed, including the briefing PDF rerun outside the sandbox after Chrome failed to start. I used synthetic fixtures and relied on the handoff's browser checks for map layout.
+- Verdict: changes required
+
+## Handoff, round 2
+
+- Tree: `cc4a388dba04420b40197401612bfc293a3632a0`
+- CS-01: `standing` compares counts by cross-multiplying (`since[top] * before[base] <
+  before[top] * since[base]`); rounding is for display only. Tests in
+  `tests/test_rough_change.py` (one crash in 60 months vs one in 61; shares 1/1,000 vs 1/1,001).
+- CS-02: under `--by-share` the share's numerator is the corner's crashes from its own agency
+  (`per_year(..., own_agency=...)` gives `agency_crashes`); the all-agency rate is kept for
+  display. Test: the review's months 0–95 case now leaves the corner watching/fewer.
+- CS-03: rows record `by_share`. `facts._change_line` passes only the decision's own figures
+  over the decision's months (`share` when by share, else `per_year`) and drops the rough
+  test's `since`/`expected` count, which was over other months. The report note, the watching
+  table, the map note (`changed.figures`) and the corner pages say "share of the police's bike
+  crashes in the city: x% before, y% since" when the share decided, and "have not been lower
+  since". The rough test's word is used only to soften "Fewer so far" to "Fewer so far, but
+  too few crashes to tell"; "Fewer so far" itself follows the decision's reason.
+- CS-04: only corners `choose` would rank are held back. A place to watch stays a place to
+  watch whatever its state (that list is not ranked), with `change_note`; the report shows it
+  with `city_report._watch_change` (watching: too soon / fewer so far, not called fixed;
+  noted: the dated note). Tests: `test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note`
+  (watching and noted), `test_a_changed_place_to_watch_says_what_is_known_so_far`.
+- CS-05: `changed.unwatched(table, rows)` drops watched corners from a stand-out table. Used by
+  `report/__main__.py` before the printed list's `head`, and by `site/build.py` `_listed`
+  (neighbouring cities' references) and `road_note`. The risk ranking is unchanged. Test:
+  `test_the_printed_list_and_the_road_notes_number_as_the_map_does`.
+- CS-06: `_unusual` says the list was emptied by watched corners when it was. Test:
+  `test_a_list_emptied_by_watched_corners_says_so`.
+- Checks: `make check` passed (2128 tests) before the last test addition; then `make lint`,
+  `make typecheck` and `tests/test_actions.py tests/test_past_changes.py
+  tests/test_rough_change.py tests/test_changed_marks.py`.
+- City reruns (counts only): state counts are unchanged in all five cities.
+
+## Verdict, change-states-1, round 2
+
+- CS-01, CS-02, CS-04, CS-05 and CS-06 resolved for the original cases. I verified the exact rate comparison, mixed-agency share, retained weak corner, renumbered boundary and road tags, and all-watching case. The original CS-03 noted case now gives the correct share without the rough test's conflicting count.
+- CS-03 (confirmed, still blocking) — `site/city_report.py:2395–2412,2431–2468` and `report/changed.py:81–99`. In the CS-02 mixed-agency example the corner has three crashes in 48 months before and four in 48 months since. A's share falls from 3/51 to 1/49. The watching table puts “5.9% → 2%” under “Bike crashes a year” and says “Fewer so far”, as does the map. The annual rate actually rose from 0.75 to 1. Use a heading and introduction that cover the decision metric and explicitly say “Lower share” for by-share rows in the table, weak-corner notes and map. Test a falling share with rising counts.
+- CS-07 (confirmed, blocking) — `actions/facts.py:2086–2102`. The second choose can promote another watching corner into the ranked list. In `tests/test_actions.py`'s `_city`, set Elm Street / Main Street and Main Street / Oak Street to watching/too_soon and call facts(city, most=1). Elm moves to changed_watching, but Oak becomes ranked #1 with state watching and no visible note. Exclude every watching strong candidate before refilling the ranked list, keeping the original cutoff only for deciding which rows to display under Changed, still watching. Preserve CS-04's separate weak list and test the cutoff with consecutive watching candidates.
+- Nonblocking display note for CS-01. The 60 vs 61 month example now has the right state but displays “0.2 → 0.2” beside “Fewer so far”. Consider extra precision or counts and months when displayed values tie.
+- The staged diff passed the reverse check. All 767 targeted non-slow tests passed across eight files, including the Chrome briefing PDF test run separately. Additional checks used synthetic inputs. I relied on the handoff's browser checks for map layout.
+- Verdict: changes required
+
+## Handoff, round 3
+
+- Tree: `af64a3bb71fca5b0062bb6fc8ec6b17e03d6be4c`
+- CS-03: one wording for a corner judged by share, in all three places: `city_report._so_far`
+  (watching table and places-to-watch notes) and `changed.note` (map and corner pages) say
+  "Lower share so far" where `by_share`, "Fewer so far" otherwise. The watching table's column
+  is now "Before → since", and its introduction says the figures are bike crashes a year except
+  where a police department's reporting was flagged, where they are the corner's share of that
+  department's bike crashes and a lower share is what took the corner off the list. Test: the
+  round-2 case (5.9% → 2%, rising counts) in `test_a_lower_share_is_said_as_a_lower_share`, and
+  the map note in `test_notes_say_too_soon_and_floors`.
+- CS-07: every watching corner strong enough to rank (more than `FEW` bike crashes or a severe
+  one) is held back before the list is chosen again, so none is promoted; only those inside
+  the original cut are named under "Changed, still watching", and any below it is added to
+  `left` with why. Weak corners stay places to watch (CS-04). Test:
+  `test_no_watching_corner_is_promoted_into_the_list` (two in a row, `most=1`).
+- CS-01 display note (nonblocking): left as it is. Rates show to two places, so a tie in the
+  display with "Fewer so far" can still happen at very low counts; noted for Geoff.
+- Checks: `make lint`, `make typecheck`, and `tests/test_actions.py tests/test_past_changes.py
+  tests/test_changed_marks.py tests/test_rough_change.py tests/test_site.py
+  tests/test_movement_page.py` (717 passed, not slow).
+
+## Verdict, change-states-1, round 3
+
+- CS-03 and CS-07 resolved. The mixed-agency case with rising counts and a falling share now says “Lower share so far” in the watching table, watch note and map note. Across 20 synthetic cutoff cases no watching corner entered the ranked list. The previously noted display rounding remains nonblocking.
+- CS-08 (confirmed, blocking regression) — `actions/facts.py:2103–2108` adds below-cut watching corners to left_out with the right reason, but `site/city_report.py:2928–2936,2976` describes every non-weak omission as ranked below the displayed places. In the new CS-07 test case (first two strong corners watching, most=1), render city_report.body(found, "December 2026"). The paragraph says Main Street / Oak Street ranked below Cedar Street / Fir Street even though Oak outranked Fir and was excluded for watching. Mark all five strong corners watching with most=1 and the report says four corners “ranked below the 0 places listed”. Distinguish watching exclusions from rank exclusions with a structured flag and omit them from the ranked-below sentence. Test the rendered body for both cases.
+- The staged diff passed the reverse check. All 769 targeted non-slow tests passed across eight files, including the Chrome PDF test run separately. Additional checks used synthetic data. I relied on the implementer's browser checks for map layout.
+- Round 3 ends this loop with CS-08 open. A new loop needs Geoff's go-ahead.
+- Verdict: changes required
+
+## Loop change-states-2
+
+- Geoff's standing yes (2026-12-17 12:10 PT) for new loops on the changed-corners work while
+  findings shrink.
+- Loop ID and round: `change-states-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`
+- Reviewer: `bsc-reviewer`
+- Expires (UTC): `2026-12-17T21:19Z`
+
+### Handoff, change-states-2, round 1
+
+- Tree: `725e6f06ea7acf5e765c17a443f2c05d77600cff`
+- CS-08: a strong corner held back below the list's cut is in `left_out` with
+  `"watching": True`; `city_report` leaves such entries out of the "ranked below the N places
+  listed" sentence (they are neither ranked below nor said to be), so neither of the
+  review's two cases reads that way. Test: `test_no_watching_corner_is_promoted_into_the_list`
+  now renders `city_report.body` for both cases (the second below the cut, and every strong
+  corner watched with `most=1`: no "ranked below the 0"); it fails without the fix.
+- Nothing else changed since round 3 of change-states-1.
+- Checks: `make check` passed (2130 tests).
+
+## Verdict, change-states-2, round 1
+
+- CS-08 resolved. I rendered all 32 watching subsets of the five strong synthetic corners at four list sizes. Across 128 cases no watching corner was ranked or described as lower-ranked. The report still named genuinely lower-ranked corners. With all five watching, the ranked list was empty and the ranked-below sentence was absent.
+- CS-09 (confirmed, nonblocking test gap) — `tests/test_actions.py:3900`. The second case collects `every` after the first two corners were already excluded, then replaces their states with only the remaining three. I verified that one place stays ranked, so the zero-place assertion passes without exercising that case. Capture all five before writing any states and assert the final entries list is empty. The independent check above covered this case.
+- The staged diff passed the reverse check. All 769 targeted non-slow tests passed across eight files, including the Chrome briefing PDF test run separately. The earlier display rounding limitation remains. No open blockers.
+- Verdict: accepted

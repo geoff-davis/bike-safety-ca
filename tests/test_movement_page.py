@@ -5784,3 +5784,40 @@ def test_a_map_with_no_kind_standing_out_neither_lists_nor_offers_one() -> None:
     opened = _kinds_page("?view=unusual", [])["opened"]
     assert not opened["ok"] and "kinds" not in opened["marks"]
     assert "One kind of crash" not in opened["panel"] and 'data-mk="kinds"' not in opened["menu"]
+
+
+def test_changed_corners_get_a_tick_or_a_dashed_ring_and_say_why() -> None:
+    corners = {
+        "y": "2019–2024",
+        "c": [
+            {"c": 1, "n": "A / B", "lat": 34.05, "lon": -118.05, "w": "why", "x": 1.2, "v": True}
+        ],
+    }
+    changed = [
+        {
+            "lat": 34.05,
+            "lon": -118.05,
+            "n": "A / B",
+            "s": "noted",
+            "m": "2022-05",
+            "t": "Changed: paint.",
+        },
+        {
+            "lat": 34.06,
+            "lon": -118.06,
+            "n": "C / D",
+            "s": "watching",
+            "m": "2025-08",
+            "t": "Too soon.",
+        },
+    ]
+    found = _node(
+        _page_script([AWAY], unusual=corners, changed=changed),
+        "console.log(JSON.stringify({on:[...marked],key:markKey(),pop:unPop(UNUSUAL.c[0]),"
+        "watch:chPop(CHW[0]),table:unusualTable()}))",
+    )
+    assert "changed" in found["on"]  # on as the page opens
+    assert "Changed corners, still watching (1)" in found["key"]
+    assert "Changed: paint." in found["pop"]
+    assert "Changed corner, still watching" in found["watch"] and "Too soon." in found["watch"]
+    assert "· changed 2022" in found["table"] and "not in this list: C / D" in found["table"]

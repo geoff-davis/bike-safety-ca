@@ -3814,3 +3814,90 @@ def test_a_watch_only_step_and_a_stacked_deck_s_links(tmp_path: Path) -> None:
     assert (
         "/^#\\d+$/.test(a.hash)&&a.hash===location.hash){ev.preventDefault();go();}" in deck.SCRIPT
     )
+
+
+def _changed(at: list[float], state: str, reason: str, month: str = "2021-05") -> dict[str, Any]:
+    return {
+        "name": "a corner",
+        "month": month,
+        "changes": [{"month": month, "label": "protected bike lane", "source": ""}],
+        "rate": {"before": {"per_year": 1.5}, "since": {"per_year": 0.4}},
+        "state": state,
+        "reason": reason,
+        "word": "fewer",
+        "since": 1,
+        "at": at,
+    }
+
+
+def test_changed_corners_leave_the_list_or_keep_a_note(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    before = F.facts(city)
+    spot = {c["name"]: [c["lat"], c["lon"]] for e in before["entries"] for c in e["corners"]}
+    near = [spot["Cedar Street / Elm Street"][0] + 0.0001, spot["Cedar Street / Elm Street"][1]]
+    rows = [
+        _changed(spot["Cedar Street / Fir Street"], "watching", "fewer"),
+        _changed(near, "noted", "no_lower"),  # about 11 m off: the same corner
+    ]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    found = F.facts(city)
+    names = [e["name"] for e in found["entries"]]
+    assert "Cedar Street / Fir Street" not in names
+    assert names[1] == "Cedar Street / Elm Street"
+    assert [e["place"] for e in found["entries"]] == list(range(1, len(names) + 1))
+    (watched,) = found["changed_watching"]
+    assert watched["name"] == "Cedar Street / Fir Street"
+    assert watched["reason"] == "fewer" and watched["before"] == 1.5
+    (corner,) = found["entries"][1]["corners"]
+    assert corner["change_note"]["state"] == "noted"
+    assert before["changed_watching"] == []
+
+
+def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: Path) -> None:
+    # CS-04: the places to watch are not ranked, so a changed one keeps its place there,
+    # with what is known so far, and is not moved to "Changed, still watching".
+    city = _city(tmp_path)
+    before = F.facts(city)
+    (w,) = before["watch"]
+    rows = [_changed([w["lat"], w["lon"]], "watching", "fewer")]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    found = F.facts(city)
+    (kept,) = found["watch"]
+    assert kept["name"] == w["name"]
+    assert kept["change_note"]["state"] == "watching"
+    assert found["changed_watching"] == []
+    assert [e["name"] for e in found["entries"]] == [e["name"] for e in before["entries"]]
+    rows = [_changed([w["lat"], w["lon"]], "noted", "no_lower")]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (kept,) = F.facts(city)["watch"]
+    assert kept["name"] == w["name"] and kept["change_note"]["reason"] == "no_lower"
+
+
+def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    # CS-07: with two strong corners in a row still being watched and room for one, the
+    # first is named under "Changed, still watching" and the second is not moved up into
+    # the list in its place; it is left out, with why.
+    city = _city(tmp_path)
+    before = F.facts(city, most=1)
+    strong = [c for e in F.facts(city)["entries"] for c in e["corners"]][:2]
+    rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in strong]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    found = F.facts(city, most=1)
+    assert [w["name"] for w in found["changed_watching"]] == [strong[0]["name"]]
+    names = [c["name"] for e in found["entries"] for c in e["corners"]]
+    assert strong[0]["name"] not in names and strong[1]["name"] not in names
+    assert all("change_note" not in c for e in found["entries"] for c in e["corners"])
+    assert before["entries"][0]["corners"][0]["name"] == strong[0]["name"]
+    # CS-08: the one below the cut is left out as watched, not as ranked below.
+    (out,) = [x for x in found["left_out"] if x["name"] == strong[1]["name"]]
+    assert out["watching"] is True
+    body = city_report.body(found, "December 2026")
+    said = re.search(r"ranked below the[^<]*", body)
+    assert said is None or strong[1]["name"] not in said.group(0)
+    # Every strong corner watched: no "ranked below the 0 places listed".
+    every = [c for e in F.facts(city)["entries"] for c in e["corners"]]
+    rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in every]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    assert "ranked below the 0" not in city_report.body(F.facts(city, most=1), "December 2026")

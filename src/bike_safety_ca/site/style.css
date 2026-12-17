@@ -590,6 +590,12 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report table.past :is(th, td):nth-child(n+3) { white-space: nowrap; }
 .report table.past .floor { display: block; white-space: normal; max-width: 22em;
   color: var(--muted); font-size: .9em; }
+.report .change-note { border-left: 3px solid #2e7d4f; padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
+.report table.changed { border-collapse: collapse; font-size: .9em; margin: 4px 0 8px; }
+.report table.changed th, .report table.changed td { padding: 3px 10px 3px 0; text-align: left;
+  vertical-align: top; border-bottom: 1px solid var(--hair); }
+.report table.changed thead th { font-size: .85em; font-weight: 600; color: var(--muted); }
+.report table.changed td:nth-child(3) { white-space: nowrap; }
 .report details.past-all summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
 .report svg.past-chart { display: block; width: 100%; max-width: 520px; height: auto; font-size: 12px; }
 .report svg.past-chart text { fill: var(--muted); }

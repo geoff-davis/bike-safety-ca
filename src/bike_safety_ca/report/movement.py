@@ -909,6 +909,7 @@ def page(
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
+    changed: list[dict[str, Any]] | None = None,
     view_label: str = "whole area",
     margin_m: float | None = None,
     records_to: str = "",
@@ -932,6 +933,7 @@ def page(
     ``warnings`` are lasting falls in police reporting, shown under the year filter.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
     ``shared``), for its pop-up and its row here and for the city's page on the site.
+    ``changed`` marks the stand-out corners with a listed change (``report.changed``).
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
@@ -968,6 +970,7 @@ def page(
         "/*STUDYHOW*/": compact(study_how),
         "/*KINDS*/": compact(kinds or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
+        "/*CHANGED*/": compact(changed or []),
         "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
         "/*LIGHT*/": compact(codes.LIGHTING),
@@ -1036,6 +1039,7 @@ def build(
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
+    changed: list[dict[str, Any]] | None = None,
     study: list[dict[str, Any]] | None = None,
     study_how: dict[str, bool] | None = None,
     kind_corners: pd.DataFrame | None = None,
@@ -1111,6 +1115,7 @@ def build(
         offline=offline,
         ranked=ranked,
         unusual=unusual,
+        changed=changed,
         circles=circles,
         view_label=view_label,
         margin_m=margin_m,
