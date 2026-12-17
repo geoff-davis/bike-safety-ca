@@ -25,8 +25,9 @@ within ``--radius`` metres of the corner) and, with ``--corridors``, from a CSV
 of street stretches (``street, from_lat, from_lon, to_lat, to_lon, month``:
 crashes within ``--radius`` metres of the straight line between the ends whose
 report names the street).  The month of the change and the month after it are
-left out, so work in progress counts in neither period.  A planned change with
-no confirmed month uses ``likely_done_by``, and is skipped without one.
+left out, so work in progress counts in neither period.  Only changes a source
+confirms as built count (``cutoff: confirmed``): a planned change is skipped, and
+does not end the after period of the change before it.
 
 All output is counts per place and pooled figures, not individual records.
 Too few crashes at one place make its own index meaningless; read the pooled
@@ -188,27 +189,22 @@ def pooled(rows: Iterable[Mapping[str, Any]]) -> dict[str, float]:
 
 
 def places_from_changes(items: Sequence[Mapping[str, Any]], city: str) -> list[Place]:
-    """The changes file's dated items with ``at`` for one city (its slug, as in the file)."""
+    """The changes file's confirmed changes with ``at`` for one city (its slug, as in
+    the file)."""
     found = []
     for item in items:
         if item.get("city") != city or "at" not in item:
             continue
-        dated = list(item.get("changes", []))
+        dated = [c for c in item.get("changes", []) if c.get("cutoff") == "confirmed"]
         for n, change in enumerate(dated):
-            note = ""
             following = dated[n + 1]["month"] if n + 1 < len(dated) else None
             month = str(change["month"])
-            if change.get("cutoff") != "confirmed":
-                if not change.get("likely_done_by"):
-                    continue
-                month, note = str(change["likely_done_by"]), "planned; likely done by this month"
             lat, lon = item["at"]
             found.append(
                 Place(
                     name=f"{' / '.join(item['streets'])}: {change.get('map_label', '')}".strip(),
                     month=month_number(month),
                     points=((float(lat), float(lon)),),
-                    note=note,
                     until=month_number(str(following)) if following else None,
                 )
             )

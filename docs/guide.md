@@ -581,8 +581,42 @@ is with the same police department, years flagged as a reporting fall or rise
 (see "Check for changes in police reporting first") are left out of both
 periods, and the latest month is left out. The month of a change and the month
 after it count in neither period, a later change at the same place ends the
-period after an earlier one, and a change needs 12 months after it. One place
-rarely has enough crashes to tell; read the pooled index and its interval.
+period after an earlier one, and a change needs 12 months after it. Only
+changes a source confirms as built (`cutoff: confirmed`) are studied; a planned
+change is skipped. One place rarely has enough crashes to tell; read the pooled
+index and its interval.
+
+## Did one corner change?
+
+```bash
+uv run python -m bike_safety_ca.checks.corner_change --config config/los_altos.yaml \
+  --processed data/processed/los_altos --placebo 2021-01
+```
+
+gives each confirmed change at a corner in `config/streets/changes.yaml` one
+label: "fewer than expected since the change", "no clear change yet", "more
+than expected", or "too soon to tell" while fewer than 36 months of records
+(`--too-soon`) follow the change. It is an empirical Bayes before/after study
+(the Highway Safety Manual's method). The before/after study above compares a
+corner with its own past, and that past is why the corner was listed: a corner
+picked for a bad stretch tends to have fewer crashes afterwards with no change
+at all. Here the count expected since the change, with no change, blends what
+the rankings' model gives corners like it with the corner's own crashes before,
+and follows the trend of the same police agency's other intersections. A label
+other than "no clear change yet" needs a count since that would happen fewer
+than 1 time in 40 with no change. Each corner's line gives the counts, the
+expected count, its usual range, and what the plain comparison with the
+corner's own past would have expected. Two exceptions: a change is skipped,
+with the reason, when the police agency recorded fewer than 20 bike crashes at
+its other intersections before it; and when it recorded fewer than 20 since
+(or no month has passed), the corner reads "too soon to tell" with its counts
+but no expected count, whatever the months since.
+
+`--placebo YYYY-MM` adds a pretend change in that month at the corners with the
+most bike crashes before it (`--placebo-top`, 50), where nothing is known to
+have changed: nearly all should read "no clear change yet", and their pooled
+index should be near 1. Reporting changes are handled as in the before/after
+study.
 
 ## The same checks over many cities
 
