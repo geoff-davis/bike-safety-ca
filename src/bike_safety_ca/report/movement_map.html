@@ -1373,7 +1373,7 @@ const sec=(id,title,x)=>{if(!x)return "";const m=x.match(/^<h2>(?:<span tabindex
 const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
   // On a phone with the sheet lowered only this line shows (#305): the first sentence, cut to the width, hid what it meant.
-  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":'<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'}`+
+  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":'<p class="wshort"><b>⚠ Police reporting flagged as unusual: counts are at least the numbers shown.</b></p>'}`+
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;

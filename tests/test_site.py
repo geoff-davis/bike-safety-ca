@@ -3376,9 +3376,13 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     why = (
-        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>This chart is'
-        " here because police reporting in Exampleton appears to have changed. Fewer crashes in"
-        " these counts can mean fewer reports, not safer streets.</span></p>"
+        # The site's one sentence on the reporting leads (checks.reporting.caution): 120 a
+        # year to 9 is a fall of over 90%, so "nearly all".
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
+        " in Exampleton was flagged as unusual since 2021 (nearly all of one police agency&#x27;s"
+        " crash reports there appear to be missing from the state records), so crash counts for"
+        " those years are at least the numbers shown. Fewer crashes in these counts can mean"
+        " fewer reports, not safer streets.</span></p>"
         '<figure class="years"><figcaption>Police-reported injury crashes involving all road'
         " users in Exampleton, by year</figcaption><svg"
     )
@@ -3404,8 +3408,11 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     city = (out / "exampleton" / "index.html").read_text()
     assert "Why this chart" not in city and '<figure class="years">' not in city
     assert (
-        f'<p class="why">{site.WARN_ICON}<span>Police reporting in Exampleton appears to have'
-        " changed. Fewer recorded crashes can mean fewer reports, not safer streets.</span></p>"
+        f'<p class="why">{site.WARN_ICON}<span>Police crash reporting in Exampleton was flagged'
+        " as unusual since 2021 (nearly all of one police agency&#x27;s crash reports there appear"
+        " to be missing from the state records), so crash counts for those years are at least"
+        " the numbers shown. Fewer recorded crashes can mean fewer reports, not safer"
+        " streets.</span></p>"
         '<p class="detail">Police reporting appears to have changed around 2021.'
     ) in city
 
@@ -4466,12 +4473,22 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     assert "<h1>Elm Street / Main Street</h1>" in elm
     assert "<strong>Risky intersection #" in elm and "<strong>More crashes than similar" in elm
     assert "<p>What the crash model saw: " in elm
+    # No message to city staff on a corner's page: that is the city page's alone.
+    assert "share-letter" not in elm and "share-staff" not in elm
     assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
     assert "<title>Elm Street / Main Street, Exampleton | " in elm
     assert '<meta name="description" content="2 bike crashes recorded' in elm
     assert 'href="../../crash-map.html?view=risk' in elm
     assert html.escape(site.CRASH_CREDIT) in elm
     city = (out / "exampleton" / "index.html").read_text()
+    # The city page's message to city staff says what the page offers and names no
+    # corner (Geoff, 2026-12-17); a small link on the page opens it too (for phones).
+    told = html.unescape(share.LETTER.search(city).group(1))  # type: ignore[union-attr]
+    assert told.startswith("Hello,\n\nI came across bikesafetyca.org, which maps reported")
+    assert "Elm Street" not in told and "Exampleton page shows" in told
+    assert "A bike safety map of Exampleton that may be useful" in city
+    assert '<a class="share-staff-here" href="mailto:?subject=' in city
+    assert share.STAFF_SLOT not in city
     # In both risky tables (the list, what the model saw) and the stand-out table.
     assert city.count('href="corner/elm-street-main-street/index.html"') == 3
     assert 'href="corner/oak-avenue-main-street/index.html"' in city
