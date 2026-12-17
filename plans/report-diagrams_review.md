@@ -91,3 +91,19 @@
 - Eight generated single-corner and corridor links opened the expected diagrams at zoom 18 without a popup in the synthetic JavaScript map. The interior retained the city filter, the boundary widened it, and the map recognized both 34.015625 and −118.015625 at rounding ties.
 - All 340 non-slow action, deck, site and share tests passed, including the briefing PDF test rerun outside the sandbox after Chrome failed to start. No open findings.
 - Verdict: accepted
+
+## Loop report-diagrams-4 (main merged in after #412, #413, #416, #424)
+
+- Loop: `report-diagrams-4`, round 1 of at most 3, expires 2026-12-17T22:11Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: `origin/main` merged into the accepted head 482e2ae. The conflicts were only the review records of #412 and #413, resolved to main's copies. `over-main.diff` is the whole PR against main: this branch's own change (city_report.py, test_actions.py, docs/guide.md, this record).
+- Checks: the commit's hooks passed (lint, types, tests).
+- Snapshot: `/tmp/bsc-review/report-diagrams-4-r1`
+- Tree: `845c7cce311e27ebcb35ef7226d2c4386e9c3533`
+
+## Verdict, report-diagrams-4, round 1
+
+- The diff against main passed the reverse check. Only the report links, action tests, guide and this record differ. RD-01 and RD-02 remain resolved. No open findings.
+- I checked eight report and findings slide links in the synthetic JavaScript map. Single corners and corridors opened the expected first corner's diagrams at zoom 18 without a popup. The interior kept the city filter, boundary links widened automatically or retained the explicit margin, and both coordinate rounding ties worked. An unpinned link kept the risk view and zoom 14.
+- All 678 non-slow tests across actions, deck, site, share and movement page passed. I did not repeat the visual browser checks this round.
+- Verdict: accepted
