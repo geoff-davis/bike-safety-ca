@@ -2126,6 +2126,25 @@ def _change_counts(period: Mapping[str, Any] | None, rate: bool, missing: str) -
         return missing
     n, months = int(period["crashes"]), int(period["months"])
     left = period.get("years_left_out") or []
+    floor = period.get("at_least")
+    if left and floor:
+        # Police records only ever miss crashes, so the whole span's recorded count is a
+        # floor; whether the flagged years are complete is not known.
+        years = _and([str(y) for y in left])
+        # The exact span: a floor rounded to a shorter one could claim the crashes for it.
+        span = int(floor["months"])
+        exact = _span_words(span) if span < 24 or span % 12 == 0 else f"{span} months"
+        whole = f"at least {int(floor['crashes'])} in {exact}"
+        flagged = (
+            f'<span class="floor">{whole} on record; police reporting in {years} was'
+            " flagged as unusual, so the count for those years is uncertain</span>"
+        )
+        if rate and months:
+            return (
+                f"{12 * n / months:.1f} ({n} in {_span_words(months)}, leaving out {years})"
+                + flagged
+            )
+        return whole + flagged.replace(f"{whole} on record; p", "On record; p", 1)
     if not months:
         return f"none counted: {_and([str(y) for y in left])} left out"
     words = f"{n} in {_span_words(months)}"
@@ -2362,6 +2381,18 @@ def _past_changes(held: Mapping[str, Any]) -> str:
         " the latest month, still filling in, is left out."
         f" A corner with fewer than {least} bike crashes in the two periods together gets"
         " plain counts, not a rate a year: so few crashes give no steady rate."
+        + (
+            " Police records miss crashes, so a count on record is a floor. Where the police"
+            " agency’s reporting was flagged as unusual in some years, those years are left"
+            " out of a corner’s rate, and its count over the whole period is given as"
+            " “at least”."
+            if any(
+                (c.get(k) or {}).get("at_least")
+                for c in past.get("corners", [])
+                for k in ("before", "since")
+            )
+            else ""
+        )
         + (
             f" {unplaced} listed change{' was' if unplaced == 1 else 's were'} not at a single"
             " intersection on the map and " + ("is" if unplaced == 1 else "are") + " left out."

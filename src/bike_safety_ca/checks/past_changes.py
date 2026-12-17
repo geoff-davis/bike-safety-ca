@@ -19,7 +19,11 @@ site build reads (``actions.facts``):
 
 Crashes in an agency-year marked as a certain fall or rise in reporting are
 left out everywhere (``checks.before_after.flags``), as in
-``checks.corner_change``, and so is the latest month, still filling in.
+``checks.corner_change``, and so is the latest month, still filling in. So
+is a year marked only as a possible fall (or rise) between two certain ones
+(``between_falls``). A corner's period with years left out also keeps every
+recorded crash over its whole span: police records only ever miss
+crashes, so that count is a floor, whatever the flagged years hold.
 """
 
 from __future__ import annotations
@@ -117,12 +121,21 @@ def _main_agency(bike: pd.DataFrame, site: Any, windows: Sequence[tuple[int, int
 
 
 def _window(
-    bike: pd.DataFrame, site: Any, lo: int, hi: int, agency: str, flagged: set[tuple[str, int]]
+    bike: pd.DataFrame,
+    site: Any,
+    lo: int,
+    hi: int,
+    agency: str,
+    flagged: set[tuple[str, int]],
+    every: pd.DataFrame | None = None,
 ) -> dict[str, Any] | None:
     """The corner's bike crashes in months ``lo`` to ``hi``, already within the records,
     leaving out the years its main agency's reporting changed (as ``checks.corner_change``
     does): None when the records hold no month of it; ``months`` 0, with the years
-    left out, when every month was left out."""
+    left out, when every month was left out. When years are left out, ``at_least`` holds
+    every recorded crash at the corner over the whole period (``every``: all records,
+    flagged years included): police records only ever miss crashes, so
+    the count is a floor."""
     if hi < lo:
         return None
     left = sorted(
@@ -133,6 +146,9 @@ def _window(
     found: dict[str, Any] = {"crashes": len(at), "months": len(months)}
     if left:
         found["years_left_out"] = left
+        full = bike if every is None else every
+        whole = full[full.site.eq(site) & full.month.between(lo, hi)]
+        found["at_least"] = {"crashes": len(whole), "months": hi - lo + 1}
     return found
 
 
@@ -161,7 +177,9 @@ def periods(
             (max(end + SETTLE_MONTHS, first), last),
         ]
         agency = _main_agency(kept, corner["site"], spans) if flagged else ""
-        before, since = (_window(kept, corner["site"], lo, hi, agency, flagged) for lo, hi in spans)
+        before, since = (
+            _window(kept, corner["site"], lo, hi, agency, flagged, bike) for lo, hi in spans
+        )
         rows.append(
             {
                 "corner": corner["name"],
@@ -278,6 +296,24 @@ def summary(
     }
 
 
+def between_falls(table: pd.DataFrame) -> set[tuple[str, int]]:
+    """(agency, year) pairs the agency reporting table marks only as a possible fall (or
+    rise) while the years on both sides are a certain one: its reporting is as doubtful as
+    theirs, so it is left out with them."""
+    change = {
+        (str(a), int(y)): str(c)
+        for a, y, c in zip(table.reporting_agency, table.year, table.change, strict=True)
+    }
+    return {
+        (a, y)
+        for (a, y), c in change.items()
+        for kind in ("fall", "rise")
+        if c == f"possible {kind}"
+        and change.get((a, y - 1)) == kind
+        and change.get((a, y + 1)) == kind
+    }
+
+
 def start_month(first: Any, first_year: int) -> int:
     """The records' first month (months since January 2000): the crash table's first
     date, but no earlier than the config's first year, where the placed crashes start
@@ -317,7 +353,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     tables = args.reporting or reporting_tables(args.processed / "crashes", args.processed)
     marked: set[tuple[str, int]] = set()
     for path in tables:
-        marked |= flags(pd.read_csv(path, dtype={"reporting_agency": str}))
+        table = pd.read_csv(path, dtype={"reporting_agency": str})
+        marked |= flags(table) | between_falls(table)
     to_xy = Transformer.from_crs("EPSG:4326", config.crs, always_xy=True)
 
     def site_at(lat: float, lon: float) -> Any:

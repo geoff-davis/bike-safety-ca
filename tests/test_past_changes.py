@@ -240,6 +240,8 @@ def test_periods_keep_to_the_records_and_leave_out_flagged_years() -> None:
     (one,) = pc.periods([corner("2016-01")], bike, FIRST, LAST, {("A", 2024)})
     assert one["since"]["crashes"] == 2 and one["since"]["years_left_out"] == [2024]
     assert one["since"]["months"] == LAST - m("2016-03") + 1 - 12
+    # Police records only ever miss crashes: the whole span's count is kept as a floor.
+    assert one["since"]["at_least"] == {"crashes": 3, "months": LAST - m("2016-03") + 1}
 
 
 def test_profile_weights_year_zero_and_keeps_empty_comparisons_apart() -> None:
@@ -267,10 +269,23 @@ def test_the_main_agency_is_chosen_from_the_crashes_kept() -> None:
     # Every month since left out: the years are kept, and no rate is given.
     flags = {("A", 2020), ("B", 2020)}
     (two,) = pc.periods([corner], bike, FIRST, m("2020-12"), flags)
-    assert two["since"] == {"crashes": 0, "months": 0, "years_left_out": [2020]}
+    assert two["since"] == {
+        "crashes": 0,
+        "months": 0,
+        "years_left_out": [2020],
+        "at_least": {"crashes": 3, "months": 10},
+    }
     held = _held()
     held["past_changes"]["corners"][0] |= {"since": two["since"]}
-    assert "<td>none counted: 2020 left out</td>" in city_report._past_changes(held)
+    shown = city_report._past_changes(held)
+    assert "<td>at least 3 in 10 months<span" in shown
+    assert "police reporting in 2020 was flagged as unusual" in shown
+    assert "a count on record is a floor" in shown
+    del two["since"]["at_least"]  # a file written before floors were kept
+    held["past_changes"]["corners"][0] |= {"since": two["since"]}
+    shown = city_report._past_changes(held)
+    assert "<td>none counted: 2020 left out</td>" in shown
+    assert "a count on record is a floor" not in shown
     # A city with no bike crashes and a flagged year still gives its periods.
     cars = _events([(7, "2018-05", False)])
     cars["agency"] = ["A"]
@@ -294,3 +309,58 @@ def test_a_year_with_nothing_to_compare_with_breaks_the_line() -> None:
         {**profile, "corners": 10, "bike_after": 0.5, "years": years}, 10, "in 2020"
     )
     assert "three years just before" not in told
+
+
+def test_a_possible_fall_between_two_falls_is_left_out_too() -> None:
+    table = pd.DataFrame(
+        {
+            "reporting_agency": ["A"] * 4 + ["B"] * 3 + ["C"] * 3,
+            "year": [2023, 2024, 2025, 2026, 2024, 2025, 2026, 2024, 2025, 2026],
+            "change": [None, "fall", "possible fall", "fall", "fall", "possible fall", None]
+            + ["rise", "possible rise", "rise"],
+        }
+    )
+    # B's possible fall has a certain fall on one side only, so it stays in.
+    assert pc.between_falls(table) == {("A", 2025), ("C", 2025)}
+
+
+def test_a_count_over_flagged_years_is_given_as_a_floor_without_a_verdict() -> None:
+    record: dict[str, Any] = {
+        "corner": "c",
+        "changes": [{"month": "2023-08", "label": "redesign", "source": ""}],
+        "planned": [],
+        "before": {"crashes": 2, "months": 48},
+        "since": {
+            "crashes": 0,
+            "months": 3,
+            "years_left_out": [2024, 2025, 2026],
+            "at_least": {"crashes": 2, "months": 37},
+        },
+    }
+    row = city_report._change_row(record, 10)
+    assert "<td>at least 2 in 37 months<span" in row
+    assert "police reporting in 2024, 2025 and 2026 was flagged as unusual" in row
+    # Whatever the counts, the records are not said to be missing, and no direction is
+    # read from a floor.
+    record["since"] = {
+        "crashes": 0,
+        "months": 0,
+        "years_left_out": [2024],
+        "at_least": {"crashes": 30, "months": 12},
+    }
+    row = city_report._change_row(record, 10)
+    assert "at least 30 in 12 months" in row
+    assert not any(w in row for w in ("incomplete", "missing", "rule out", "rise", "drop"))
+    # With a rate, the rate leaves the flagged years out and the floor follows it.
+    record["before"] = {"crashes": 12, "months": 48}
+    record["since"] = {
+        "crashes": 6,
+        "months": 24,
+        "years_left_out": [2024],
+        "at_least": {"crashes": 9, "months": 36},
+    }
+    row = city_report._change_row(record, 10)
+    assert "3.0 (6 in 2 years, leaving out 2024)" in row
+    assert "at least 9 in 3 years on record" in row
+    record["since"]["at_least"] = {"crashes": 9, "months": 30}
+    assert "at least 9 in 30 months on record" in city_report._change_row(record, 10)

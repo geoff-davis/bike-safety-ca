@@ -3,18 +3,18 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 3
-- Base commit: `4226793` (branch change-method, PR 418); snapshot: `/tmp/bsc-review/past-changes-r3/`
+- Next action: reviewer reviews loop past-changes-2, round 3
+- Base commit: `0b7caf5` (branch past-changes, PR 419); snapshot: `/tmp/bsc-review/past-changes-2-r3/`
 - Open findings: none yet
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `past-changes-1`, round 3 of at most 3
+- Loop ID and round: `past-changes-2`, round 3 of at most 3 (loop `past-changes-1` was accepted in round 3)
 - Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), worktree `/home/geoff/Projects/personal/bike-safety-ca-past-changes`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
-- Started (UTC): `2026-12-17T09:38:45Z`; expires (UTC): `2026-12-17T10:38:45Z`
+- Started (UTC): `2026-12-17T10:05:05Z`; expires (UTC): `2026-12-17T11:05:05Z`
 
 ## Handoff, round 1
 
@@ -128,4 +128,56 @@ The diff reversed cleanly in check mode. All eight targeted tests passed. I repr
 - PC-06 and PC-07 resolved. The flagged car-only panel completes, agency selection uses retained events in the comparison windows, and a fully excluded period preserves its years with zero counted months and no rate.
 - PC-08 resolved. The start date respects both the configured first year and a later start in the merged table. PC-02 through PC-05 remain resolved.
 - The staged diff reversed cleanly in check mode. All 34 tests across the past-changes and corner-change files passed. I also reran the synthetic flagged-panel cases. I did not access real records or independently reproduce city totals. No open findings.
+- Verdict: accepted
+
+## Handoff, past-changes-2, round 1
+
+- Tree: `f802bd64f4f2b500a3ac5b4e159e32e9478cdfb6`; snapshot `/tmp/bsc-review/past-changes-2-r1/` (diff against `0b7caf5`)
+- Purpose: records missing from a flagged year can only hide crashes, so a corner's count over a period with years left out is a floor. Each such period now also keeps `at_least` (every recorded crash at the corner over the whole span, all agencies, flagged years included), and the report shows "at least N in <span> (the records for <years> are incomplete)"; with a rate, the rate still leaves those years out and the floor follows it. For a corner without rates whose before period has no years left out, when the floor since runs at or above the pace before, a note says the records rule out a clear drop, and that so few crashes show no clear rise either. A note under the table explains floors when any corner has one.
+- Also: `between_falls` adds a year the reporting table marks only "possible fall" (or "possible rise") when the years on both sides are a certain "fall" (or "rise") for the same agency; it is left out like the flagged years, in the per-corner periods and the pooled profile alike.
+- Settled: the pooled comparison keeps leaving out flagged years (no floors there). Older JSON without `at_least` still renders as before.
+- Tests: `test_a_possible_fall_between_two_falls_is_left_out_too`, `test_a_floor_at_the_pace_before_rules_out_a_clear_drop`; floors added to `test_periods_keep_to_the_records_and_leave_out_flagged_years` and `test_the_main_agency_is_chosen_from_the_crashes_kept`.
+- Checks: `make check` 2078 passed; lint, types clean.
+
+## Verdict, past-changes-2, round 1
+
+- **PC-09 (confirmed, blocking)** — `site/city_report.py:2175–2197`, `docs/guide.md:650–655`. The floor bounds the observed count, not the underlying crash rate. The note also mistakes “no rate available” for “few crashes.” I reproduced a November 2023 change with one crash in 48 months before and 30 in flagged 2024, the only follow-up year. The row prints “at least 30 in 12 months” alongside “so few crashes” and “no clear rise.” The same note appears with zero before and two since. Remove the directional verdict. If retaining a comparison, describe only the recorded counts per month. A small count cannot rule out a change in the underlying rate. Compare like with like, too. A flagged secondary agency’s before crashes are filtered even when the main agency has no before years excluded, whereas the since floor includes every agency. Test an entirely excluded high-count period and a mixed-agency baseline.
+- **PC-10 (confirmed, blocking)** — `checks/past_changes.py:299–314,356–357`, `site/city_report.py:2129–2140,2396–2406`. A rise / possible rise / rise sequence produces “the records ... are incomplete” for all three years. The reporting table flags unusual counts in either direction and does not establish missing records (see `checks/reporting.py:40–41`). Even a fall can be genuine. Keep the full-span recorded count and explain that reporting was flagged and completeness is uncertain. Avoid asserting missingness or its direction. Exercise both fall and rise sequences in rendered text.
+- **PC-11 (suspected, layout)** — `site/style.css:590,605`, `site/city_report.py:2133–2140,2175–2197`. The long floor explanation and note inherit nowrap in the final columns above 480 px, including print. The new note alone is over 130 characters on one line, before the other three columns. Allow wrapping for floor text and check the multi-year example at tablet width and in print. I did not render a browser preview.
+
+The staged diff reversed cleanly in check mode. All 13 past-changes tests passed. I used synthetic records only.
+
+- Verdict: changes required
+
+## Handoff, past-changes-2, round 2
+
+- Tree: `da839f811c6cdee43f2c3192e20e50aac19a84c4`; snapshot `/tmp/bsc-review/past-changes-2-r2/` (diff against `0b7caf5`)
+- PC-09: the directional note (`_floor_note`) is gone; no verdict of any kind is read from a floor. The floor is the corner's recorded count over the whole span (all agencies), labelled "at least N in <span> on record".
+- PC-10: no claim that records are missing or which way reporting moved. The text reads "police reporting in <years> was flagged as unusual, so the count for those years is uncertain"; the table note says police records miss crashes, so a count on record is a floor (true whatever the flag's direction, since a record is a real crash). `between_falls` keeps rises as well as falls (a possible rise between two rises is as doubtful); its docstring no longer says incomplete. Guide reworded.
+- PC-11: the floor text sits in `span.floor` (block, wraps, 14–22em) under the count, in the muted note style. Seen in headless Chrome at 768 px and in print (Letter): the since column wraps to five short lines, no overflow; the table fits the page width in print.
+- Tests: `test_a_count_over_flagged_years_is_given_as_a_floor_without_a_verdict` (flagged high count with no months counted, no "incomplete/missing/rule out/rise/drop" words; rated case), `test_a_possible_fall_between_two_falls_is_left_out_too` now covers a rise sequence.
+- Checks: `make check` 2078 passed; lint, types clean.
+
+## Verdict, past-changes-2, round 2
+
+- PC-09 and PC-10 resolved in the rendered rows. The high-count and zero-before cases no longer produce a directional verdict, and the text identifies unusual reporting without asserting incomplete years.
+- **PC-11 (confirmed, blocking, phone regression)** — `site/style.css:590–592,607`. The 14em minimum on the new floor span overflows a 390 CSS-pixel viewport. I rendered the section with the snapshot CSS in headless Chrome, using an exact-width iframe, the Elm Street at Oak Avenue fixture, three kept months, 2024–2026 left out and two recorded crashes over 37 months. With either 2 or 12 before crashes, the table’s right edge exceeded the frame width. Removing only `at_least` fixed both at 390. The 768 px and Letter checks passed. Remove the minimum on narrow screens and allow the rate text to wrap at intermediate widths too. The rated case also overflows at 481–600 px there, which predates this change. Check actual viewport width because the standalone headless window requested at 390 did not reproduce the unrated failure.
+- **PC-12 (confirmed, blocking)** — `site/city_report.py:2133`, `tests/test_past_changes.py` floor expectations. Rounding the whole span to a half year can put a lower bound on the wrong interval. For an August 2023 change, October 2023 through October 2026 is 37 months. I placed the only since crash in October 2026 and flagged 2026. The row says “at least 1 in 3 years” although the first 36 months had zero. Give the exact span for floors, e.g. “37 months” or “3 years 1 month,” and update the test that currently expects 3 years for 37 months.
+
+The staged diff reversed cleanly in check mode. All 13 targeted tests passed. I used synthetic examples only.
+
+- Verdict: changes required
+
+## Handoff, past-changes-2, round 3
+
+- Tree: `2f1def0e9d3f4c9f0845aa989df34afe83871fae`; snapshot `/tmp/bsc-review/past-changes-2-r3/` (diff against `0b7caf5`)
+- PC-11: `span.floor` has no minimum width (max 22em). The last two columns keep `nowrap` only above 720 px: a new `@media (max-width: 720px)` rule lets them wrap, and the old 480 px rule for them is gone. Measured in headless Chrome with exact-width srcdoc iframes, on a fixture with an unrated floor row (2024–2026 left out, 2 over 37 months) and a rated floor row (6 in 24 months, at least 9 in 37 months): document scrollWidth equals the frame width at 390, 481, 600, 641, 680, 721, 740, 768 and 900 px (before the change, 641 px overflowed to 676).
+- PC-12: a floor gives its exact span: whole years, or months under two years, else "N months" (37 months reads "37 months", 36 reads "3 years"). Tests updated (37 and 30 months).
+- Checks: `make lint`, `make typecheck` clean; `tests/test_site.py` and `tests/test_past_changes.py` pass (181). Full `make check` runs again before the commit.
+
+## Verdict, past-changes-2, round 3
+
+- PC-11 resolved. I repeated the exact-width Chrome iframe check with both rated and unrated rows. The table fit at 390, 481, 510, 550, 600, 660, 720 and 768 CSS pixels.
+- PC-12 resolved. The synthetic August 2023 change with its only follow-up crash in October 2026 now displays “at least 1 in 37 months.” PC-09 and PC-10 remain resolved.
+- The staged diff reversed cleanly in check mode and all 13 past-changes tests passed. I used synthetic examples only. No open findings.
 - Verdict: accepted

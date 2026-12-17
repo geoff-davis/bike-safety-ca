@@ -647,7 +647,13 @@ plain counts otherwise. Each period keeps to the months the records hold, and
 leaves out the years in which the police agency that recorded most of the
 corner's bike crashes in its two periods (counting only crashes outside flagged
 agency-years; the city's, if the corner has none) changed its reporting (as the per-corner test does); the
-report names them. Where 10 or more corners have records from four years before
+report names them. A year an agency's reporting table marks only as a possible
+fall (or rise) between two certain ones is left out with them. A period with
+years left out also shows its recorded count over the whole span as "at least
+N": police records only ever miss crashes, so that count is a floor. The report
+says reporting in those years was flagged as unusual and their count is
+uncertain; it does not say the records are missing, or in which direction
+reporting changed. Where 10 or more corners have records from four years before
 their first change through the fifth year after, the section adds their crashes
 per 1,000 at the city's intersections with no listed change in the same months,
 year by year, for bike crashes and for car-only crashes as a check, pooled over

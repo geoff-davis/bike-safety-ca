@@ -588,6 +588,8 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   vertical-align: top; border-bottom: 1px solid var(--hair); }
 .report table.past thead th { font-size: .85em; font-weight: 600; color: var(--muted); }
 .report table.past :is(th, td):nth-child(n+3) { white-space: nowrap; }
+.report table.past .floor { display: block; white-space: normal; max-width: 22em;
+  color: var(--muted); font-size: .9em; }
 .report details.past-all summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
 .report svg.past-chart { display: block; width: 100%; max-width: 520px; height: auto; font-size: 12px; }
 .report svg.past-chart text { fill: var(--muted); }
@@ -600,9 +602,12 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report svg.past-chart circle.car { fill: #8a959c; }
 .report svg.past-chart polyline.car { stroke: #8a959c; stroke-dasharray: 6 3; }
 .report svg.past-chart text.bike-label { fill: var(--accent); font-weight: 600; }
+/* The counts stay on one line only where the table has room for them. */
+@media (max-width: 720px) {
+  .report table.past :is(th, td):nth-child(n+3) { white-space: normal; }
+}
 @media (max-width: 480px) {
   .report li.corner { flex-direction: column; }
-  .report table.past :is(th, td):nth-child(n+3) { white-space: normal; }
   .report a.pic img { width: 100%; }
 }
 /* On paper: US Letter, the page number and the site in the foot of each page. */
