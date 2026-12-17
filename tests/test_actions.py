@@ -3755,3 +3755,62 @@ def test_a_listed_place_s_link_opens_its_corner_s_pop_up() -> None:
     assert "?view=unusual&amp;corner=37.40000,-122.10000&amp;area=all#" in city_report.place_link(
         facts, beyond
     )
+
+
+def test_a_findings_deck_lists_every_place_and_links_each_number_to_a_slide(
+    tmp_path: Path,
+) -> None:
+    # Geoff, 2026-12-16: the next steps named places 4 to 25, which no slide showed. The
+    # deck lists every place, ten to a slide, and each place number links to the slide
+    # that shows it: its own where it has one, else the slide that lists it.
+    from bike_safety_ca.site import findings_deck
+
+    city = _city(tmp_path)
+    _with_months(city)
+    held = F.facts(city)
+    first = held["entries"][0]
+    held["entries"] = [
+        {**first, "id": f"corner.{n}", "place": n, "name": f"Made-up Street {n}"}
+        for n in range(1, 26)
+    ]
+    page = findings_deck.page(_findings_site(city), held, {}, {}, "briefing.html", [])
+    assert page.count("<li data-place=") == 25
+    assert page.count('aria-label="The places, continued"') == 2
+    assert ": 11 to 20</h2>" in page and ": 21 to 25</h2>" in page
+    assert "#place-" not in page and "more in the full report" not in page.split("steps")[0]
+    count = len(re.findall(r'<section class="slide[ "]', page))
+    targets = [int(n) for n in re.findall(r'href="#(\d+)"', page)]
+    assert targets and all(1 <= n <= count for n in targets)
+    # Place 1 has a slide of its own; place 25 only its row, which links to the map.
+    own = 3 + 2 + 1  # the cover, the comparison, three slides of places, then place 1's
+    assert f'<li data-place="1"><a href="#{own}">' in page
+    assert '<li data-place="25"><a href="https://' in page
+
+
+def test_next_step_numbers_link_only_the_places_the_deck_lists() -> None:
+    from bike_safety_ca.site import findings_deck
+
+    label = "Places 2 and 13, and places to watch 1 and 3 in the full report"
+    linked = findings_deck._linked_numbers(label, {"1", "2", "13"})
+    assert linked.startswith(
+        'Places <a href="#place-2">2</a> and <a href="#place-13">13</a>, and places to watch 1'
+    )
+    with pytest.raises(ValueError, match="place 7"):
+        findings_deck._numbered(['<section aria-label="x"><a href="#place-7">7</a></section>'])
+
+
+def test_a_watch_only_step_and_a_stacked_deck_s_links(tmp_path: Path) -> None:
+    # AP-02: "Place to watch 1" leads its label and is not a listed place; AP-01: a
+    # stacked deck (a phone) scrolls to the slide a number links to, also on a second
+    # tap of a link to the slide already in the address (no hashchange fires then).
+    from bike_safety_ca.site import deck, findings_deck
+
+    label = findings_deck._linked_numbers("Place to watch 1 in the full report", {"1"})
+    assert "href" not in label
+    assert "else if(s[asked()])s[asked()].scrollIntoView();" in deck.SCRIPT
+    assert "addEventListener('hashchange',go)" in deck.SCRIPT
+    # AP-03: only a slide number (#n) is handled; #main (Skip to content) keeps the
+    # browser's own fragment navigation.
+    assert (
+        "/^#\\d+$/.test(a.hash)&&a.hash===location.hash){ev.preventDefault();go();}" in deck.SCRIPT
+    )
