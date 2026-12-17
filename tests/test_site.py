@@ -3376,9 +3376,13 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     why = (
-        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>This chart is'
-        " here because police reporting in Exampleton appears to have changed. Fewer crashes in"
-        " these counts can mean fewer reports, not safer streets.</span></p>"
+        # The site's one sentence on the reporting leads (checks.reporting.caution): 120 a
+        # year to 9 is a fall of over 90%, so "nearly all".
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
+        " in Exampleton was flagged as unusual since 2021 (nearly all of one police agency&#x27;s"
+        " crash reports there appear to be missing from the state records), so crash counts for"
+        " those years are at least the numbers shown. Fewer crashes in these counts can mean"
+        " fewer reports, not safer streets.</span></p>"
         '<figure class="years"><figcaption>Police-reported injury crashes involving all road'
         " users in Exampleton, by year</figcaption><svg"
     )
@@ -3404,8 +3408,11 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     city = (out / "exampleton" / "index.html").read_text()
     assert "Why this chart" not in city and '<figure class="years">' not in city
     assert (
-        f'<p class="why">{site.WARN_ICON}<span>Police reporting in Exampleton appears to have'
-        " changed. Fewer recorded crashes can mean fewer reports, not safer streets.</span></p>"
+        f'<p class="why">{site.WARN_ICON}<span>Police crash reporting in Exampleton was flagged'
+        " as unusual since 2021 (nearly all of one police agency&#x27;s crash reports there appear"
+        " to be missing from the state records), so crash counts for those years are at least"
+        " the numbers shown. Fewer recorded crashes can mean fewer reports, not safer"
+        " streets.</span></p>"
         '<p class="detail">Police reporting appears to have changed around 2021.'
     ) in city
 
