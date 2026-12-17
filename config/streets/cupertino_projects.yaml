@@ -1,0 +1,128 @@
+# Cupertino bikeway projects with a confirmed completion date, December 2026: each
+# with its source and the words that date it. Mapped to intersections in
+# cupertino_changes.yaml.
+- id: cup-mcclellan-ph1
+  city: Cupertino
+  street: McClellan Road
+  from: Imperial Avenue
+  to: Stelling Road
+  month: "2020-01"
+  precision: month, but sources disagree by one month (StoryMap says January 2020, project page says February 2020); use 2020-01..2020-02
+  change: concrete-separated bike lanes both sides, intersection treatments
+  kind: protected_bike_lane
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Phase 1 was completed in January 2020 and included the construction of separated bike lanes on McClellan Road from Imperial Avenue to Stelling Road."
+    - url: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/McClellan-Road-Separated-Bike-Corridor
+      quote: "Completed in February 2020, constructed separated bike lanes on McClellan Road between Imperial Avenue and Stelling Road."
+  overlaps: []
+- id: cup-mcclellan-ph2
+  city: Cupertino
+  street: McClellan Road / Pacifica Drive
+  from: Stelling Road
+  to: Torre Avenue (McClellan Stelling-De Anza Blvd; Pacifica De Anza Blvd-Torre Ave)
+  month: "2020-12"
+  precision: month, but sources disagree (StoryMap December 2020; project page April 2021); use 2020-12..2021-04
+  change: separated bike lanes extended; north Pacifica sidewalk widened
+  kind: protected_bike_lane
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Phase 2 was completed in December 2020 and included the construction of separated bike lanes on McClellan Road from Stelling Road to De Anza Boulevard and on Pacifica Drive between De Anza Boulevard and Torre Avenue."
+    - url: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/McClellan-Road-Separated-Bike-Corridor
+      quote: "Completed in April 2021, extended the separated bike lanes from Stelling Road to De Anza Boulevard on McClellan Road ... and from De Anza Boulevard to Torre Avenue on Pacifica Drive."
+    - url: https://walkbikecupertino.org/2020/12/2020-cupertino-bike-ped-recap-what-a-year-its-been/
+      quote: "The McClellan Road Separated Bike Lanes Phases I &II from Monta Vista High to the Cupertino Library were completed in 2020."
+  overlaps: [cup-mcclellan-ph3]
+- id: cup-mcclellan-ph3
+  city: Cupertino
+  street: De Anza Boulevard at McClellan Road / Pacifica Drive (intersection)
+  from: McClellan Road
+  to: Pacifica Drive
+  month: "2024-06"
+  precision: month
+  change: intersection rebuild - signal mast arms moved, vehicle movements adjusted for bikes, new south-leg crosswalk across De Anza
+  kind: signal
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Phase 3 was completed in June 2024."
+    - url: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/McClellan-Road-Separated-Bike-Corridor
+      quote: "Completed in June 2024, made enhancements to the De Anza Boulevard intersection ... finalized the McClellan Road Separated Bikeways Project."
+  overlaps: []
+- id: cup-stevens-creek-ph1
+  city: Cupertino
+  street: Stevens Creek Boulevard
+  from: Wolfe Road
+  to: Tantau Avenue
+  month: "2021-01"
+  precision: month
+  change: Class IV separated bikeway; slip lanes and triangle islands removed at Wolfe Rd
+  kind: protected_bike_lane
+  sources:
+    - url: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/Stevens-Creek-Boulevard-Class-IV-Bikeways
+      quote: "Phase 1, between Wolfe Road and Tantau Avenue, was completed January 2021."
+    - url: https://walkbikecupertino.org/wp-content/uploads/2021/04/WBC-presentation.pdf
+      quote: "Phase 1: ... Project substantially complete (city presentation, April 2021)"
+  overlaps: []
+- id: cup-bubb
+  city: Cupertino
+  street: Bubb Road
+  from: McClellan Road
+  to: Stevens Creek Boulevard
+  month: "2021"
+  precision: year; construction began ~March 2021, 'nearing completion' on 2021-07-29, 'complete and in use' by 2021-12 recap; so finished 2021-08..2021-12 (likely Aug-Sep)
+  change: road diet 4->2 lanes + TWLTL; buffered lanes upgraded to Class IV with precast concrete barriers; floating shuttle island near Results Way; 2 RRFB crossings
+  kind: road_diet
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Bubb Road Completed in 2021 ... The project upgraded the existing Class II buffered bike lanes to Class IV separated bike lanes and reduced the number of lanes in each direction from two lanes to one"
+    - url: https://content.govdelivery.com/accounts/CACUPERTINO/bulletins/2ea68b1
+      quote: "Work is nearing completion on the Bubb Road Separated Bikeway Improvements Project. (Items of Interest, July 29, 2021)"
+    - url: https://walkbikecupertino.org/2021/12/2021-recap-much-progress-even-with-the-pandemic/
+      quote: "Bubb Road bike lanes and pedestrian work is complete and in use."
+  overlaps: [cup-kennedy-ms]
+- id: cup-mary-ave
+  city: Cupertino
+  street: Mary Avenue
+  from: Stevens Creek Boulevard
+  to: Meteor Drive (Don Burnett Bridge)
+  month: "2021"
+  precision: season (summer 2021) per advocacy site; city says year 2021
+  change: repaved; parking-protected one-way cycle tracks both sides (bike lane moved curbside); narrower travel lanes
+  kind: protected_bike_lane
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Mary Avenue Completed in 2021 Located on Mary Avenue between Stevens Creek Boulevard and Meteor Drive, the Mary Avenue Protected Bikeways project repaved and reconfigured ..."
+    - url: https://walkbikecupertino.org/projects-and-funding/mary-ave-bikeway-project/
+      quote: "Final Status: Construction for this project is now complete as of summer 2021."
+  overlaps: []
+- id: cup-kennedy-ms
+  city: Cupertino
+  street: Bubb Road (Kennedy Middle School frontage)
+  from: Kennedy Middle School frontage (exact limits not given)
+  to: ""
+  month: "2022"
+  precision: year; bollards had not been installed as of 2022-08-17 ('at least a month away'), so late 2022
+  change: bollard-protected bike lane at school frontage (pilot made permanent)
+  kind: protected_bike_lane
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Kennedy Middle School Completed in 2022 The bollard-protected bike lane improves safety by physically preventing vehicles from parking in and blocking the bike lane"
+    - url: https://content.govdelivery.com/accounts/CACUPERTINO/bulletins/327ec44
+      quote: "A new separated bikeway along Bubb Road in front of Kennedy Middle School will be installed in the coming months. (Aug 17, 2022)"
+  overlaps: []
+  note: Kennedy MS is on Bubb Rd south of McClellan per the bulletin; check whether it overlaps cup-bubb extent before use.
+- id: cup-de-anza-buffered
+  city: Cupertino
+  street: De Anza Boulevard
+  from: Bollinger Road
+  to: Homestead Road
+  month: "2024-12"
+  precision: month (advocacy site; city says year 2024)
+  change: painted buffers added to existing bike lanes, green paint; travel lanes 4->3 SB Stevens Creek-Bollinger and NB Stevens Creek-Lazaneo; signal retiming
+  kind: buffered_bike_lane
+  sources:
+    - url: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
+      quote: "Construction was complete in December 2024."
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "De Anza Boulevard Completed in 2024 This project installed a painted buffer area between the existing bike lane and the adjacent vehicle lane."
+  overlaps: []
