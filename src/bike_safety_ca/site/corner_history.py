@@ -16,12 +16,15 @@ page none of this, and the page says only what it said before.
 from __future__ import annotations
 
 import json
+import logging
+import math
 import re
 from collections import Counter
 from html import escape as e
+from pathlib import Path
 from typing import Any
 
-from bike_safety_ca.report import codes, movement
+from bike_safety_ca.report import codes, events, movement
 
 NAMES = ("DATA", "TIMELINE", "EVENTS", "SITES")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -64,6 +67,99 @@ def map_data(text: str) -> dict[str, Any]:
     return held
 
 
+def listed_changes(folder: Path, city: str) -> list[list[Any]]:
+    """The city's dated changes on the street change lists in ``folder`` (``changes.yaml``
+    and ``<city>_changes.yaml``), shaped as the map's ``EVENTS``: [lat, lon, start month,
+    end month or None, label, source]. A list that does not read is logged and skipped,
+    so one bad entry does not take every corner page's history with it."""
+    found: list[list[Any]] = []
+    for path in (
+        folder / "changes.yaml",
+        folder / f"{city.lower().replace(' ', '_')}_changes.yaml",
+    ):
+        if not path.exists():
+            continue
+        try:
+            listed = events.load(path, city=city)
+        except Exception as error:  # noqa: BLE001 - one bad list must not stop the build (CC-02)
+            logging.warning("corner pages: %s not read: %s", path.name, error)
+            continue
+        for event in listed:
+            until = event.until[:7] if event.until and event.until != event.start else None
+            found.append([event.lat, event.lon, event.start[:7], until, event.label, event.source])
+    return found
+
+
+SNAP_M = events.MATCH_M  # the map moves a listed change up to this far, onto its corner
+
+
+def _point(event: Any) -> tuple[float, float] | None:
+    """An event's place, or None where it is not a six-field event with numbers there."""
+    if not (isinstance(event, list) and len(event) >= 6):
+        return None
+    try:
+        lat, lon = float(event[0]), float(event[1])
+    except TypeError, ValueError:
+        return None
+    return (lat, lon) if math.isfinite(lat) and math.isfinite(lon) else None
+
+
+def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+    dy = (a[0] - b[0]) * 111_320
+    dx = (a[1] - b[1]) * 111_320 * math.cos(math.radians(a[0]))
+    return math.hypot(dx, dy)
+
+
+def merged(shown: list[Any], listed: list[list[Any]]) -> list[Any]:
+    """The listed changes, each once (by place to four decimals, month and label: CC-04),
+    at their own places, and the map's that are not one of them, in date order.
+
+    The map moves a listed change onto its nearest corner (``events.attach``), so a map
+    change of the same month and label within ``SNAP_M`` of a listed one is that change's
+    copy and is dropped (CC-01). Copies are matched one to one, nearest pairs first, so
+    the result does not depend on the order of either list, and map changes are never
+    matched against each other (CC-05). An event without a place is left out (CC-03)."""
+    own: dict[tuple[str, str, str], list[Any]] = {}
+    for event in listed:
+        if (here := _point(event)) is not None:
+            key = (f"{here[0]:.4f},{here[1]:.4f}", str(event[2])[:7], str(event[4]))
+            own.setdefault(key, event)
+    kept = list(own.values())
+    placed = [(e, p) for e in shown if (p := _point(e)) is not None]
+
+    def fields(event: Any, at: tuple[float, float]) -> tuple[Any, ...]:
+        return (at, str(event[2]), str(event[3] or ""), str(event[4]), str(event[5]))
+
+    pairs = sorted(
+        # Nearest first; at an equal distance, the copy with the listed change's own source,
+        # then its own end month, then each event's own place and fields, so neither list's
+        # order decides (CC-05). Only copies alike in every field are left to the indices,
+        # and either of them gives the same pages.
+        (
+            round(_metres(p, _point(other) or p), 6),
+            str(event[5]) != str(other[5]),
+            str(event[3] or "") != str(other[3] or ""),
+            fields(event, p),
+            fields(other, _point(other) or p),
+            i,
+            j,
+        )
+        for i, (event, p) in enumerate(placed)
+        for j, other in enumerate(kept)
+        if str(event[2])[:7] == str(other[2])[:7] and str(event[4]) == str(other[4])
+    )
+    copies: set[int] = set()
+    used: set[int] = set()
+    for metres, *_, i, j in pairs:
+        if metres <= SNAP_M and i not in copies and j not in used:
+            copies.add(i)
+            used.add(j)
+    out = kept + [event for i, (event, _) in enumerate(placed) if i not in copies]
+    return sorted(
+        out, key=lambda e: (str(e[2]), str(e[3] or ""), str(e[4]), str(e[0]), str(e[1]), str(e[5]))
+    )
+
+
 def _month(text: str) -> int | None:
     """A month, "YYYY-MM" or the map's "Mon YYYY", as a count of months; None if neither."""
     if m := re.fullmatch(r"(\d{4})-(\d{2})", text or ""):
@@ -84,6 +180,19 @@ def _here(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
         return False
 
 
+CHANGE_M = 30.0  # metres: a change this near a corner applies to it (issue 414)
+
+
+def _near(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
+    """Whether a change at (lat, lon) is within ``CHANGE_M`` of the corner."""
+    try:
+        dy = (float(lat) - corner["lat"]) * 111_320
+        dx = (float(lon) - corner["lon"]) * 111_320 * math.cos(math.radians(corner["lat"]))
+    except TypeError, ValueError:
+        return False
+    return math.hypot(dx, dy) <= CHANGE_M
+
+
 def crashes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]]:
     """The bike crashes the map draws at the corner: at its intersection's place where
     the crash has one (``where`` in the map), else at its own."""
@@ -100,12 +209,12 @@ def crashes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]
 
 
 def changes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]]:
-    """The changes recorded at the corner, in date order: ``label``, ``source``, and
+    """The changes recorded within ``CHANGE_M`` of the corner, in date order: ``label``, ``source``, and
     ``start`` and ``end`` as counts of months (``end`` the same as ``start`` for one
     month or a day)."""
     found = []
     for event in held.get("EVENTS") or []:
-        if not (isinstance(event, list) and len(event) >= 6 and _here(event[0], event[1], corner)):
+        if not (isinstance(event, list) and len(event) >= 6 and _near(event[0], event[1], corner)):
             continue
         start = _month(str(event[2]))
         if start is None:

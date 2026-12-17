@@ -127,11 +127,17 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
-def held(city: build.City) -> dict[str, Any]:
-    """What the city's crash map embeds for the corner pages' crash history; nothing
-    without a map."""
+def held(city: build.City, site: build.Site | None = None) -> dict[str, Any]:
+    """What the city's crash map embeds for the corner pages' crash history, nothing
+    without a map; with the site, the changes its dated street change lists give the
+    city as well (``corner_history.listed_changes``), so a change on a list shows on the
+    page before the map is made again."""
     found = build.found(city, "crash-map.html")
-    return corner_history.map_data(found.read_text()) if found is not None else {}
+    data = corner_history.map_data(found.read_text()) if found is not None else {}
+    if data and site is not None and site.repo is not None:
+        listed = corner_history.listed_changes(site.repo / "config" / "streets", city.name)
+        data["EVENTS"] = corner_history.merged(data.get("EVENTS") or [], listed)
+    return data
 
 
 def page(
@@ -187,7 +193,7 @@ def page(
         + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
-        + corner_history.section(held(city) if data is None else data, corner, crash_map)
+        + corner_history.section(held(city, site) if data is None else data, corner, crash_map)
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
@@ -199,7 +205,7 @@ def page(
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:
     """The city's corner pages, by their path under the city's folder."""
-    data = held(city)
+    data = held(city, site)
     return {
         f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, data)
         for corner in listed(city)
