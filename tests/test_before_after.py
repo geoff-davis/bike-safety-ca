@@ -176,7 +176,7 @@ def test_too_short_an_after_period_is_skipped() -> None:
     assert "index" not in total
 
 
-def test_places_from_changes_use_confirmed_or_likely_months() -> None:
+def test_places_from_changes_count_confirmed_changes_only() -> None:
     items = [
         {
             "city": "exampleton",
@@ -186,13 +186,17 @@ def test_places_from_changes_use_confirmed_or_likely_months() -> None:
                 {"month": "2021-03", "cutoff": "confirmed", "map_label": "Bike lanes"},
                 {"month": "2022-08", "cutoff": "planned", "likely_done_by": "2022-12"},
                 {"month": "2023-08", "cutoff": "planned"},
+                {"month": "2024-05", "cutoff": "confirmed", "map_label": "Signal"},
             ],
         },
         {"city": "elsewhere", "streets": ["X"], "at": [0, 0], "changes": [{"month": "2021-01"}]},
     ]
     found = ba.places_from_changes(items, "exampleton")
-    assert [ba.month_text(p.month) for p in found] == ["2021-03", "2022-12"]
-    assert found[1].note.startswith("planned")
+    # A planned change is a note only: it is not studied, and the first change's
+    # after period runs on to the next confirmed one.
+    assert [ba.month_text(p.month) for p in found] == ["2021-03", "2024-05"]
+    assert found[0].until == ba.month_number("2024-05")
+    assert found[1].until is None
     assert found[0].points == ((37.0, -122.0),)
 
 
