@@ -161,3 +161,50 @@
 - CS-09 (confirmed, nonblocking test gap) — `tests/test_actions.py:3900`. The second case collects `every` after the first two corners were already excluded, then replaces their states with only the remaining three. I verified that one place stays ranked, so the zero-place assertion passes without exercising that case. Capture all five before writing any states and assert the final entries list is empty. The independent check above covered this case.
 - The staged diff passed the reverse check. All 769 targeted non-slow tests passed across eight files, including the Chrome briefing PDF test run separately. The earlier display rounding limitation remains. No open blockers.
 - Verdict: accepted
+
+## Loop change-states-3
+
+- Geoff's standing yes (2026-12-17 12:10 PT) for loops on the changed-corners work.
+- Loop ID and round: `change-states-3`, round 1 of at most 3
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`
+- Reviewer: `bsc-reviewer`
+- Expires (UTC): `2026-12-17T21:57Z`
+
+### Handoff, change-states-3, round 1
+
+- Tree: `694a218b48e813152cf14006f33bedea579c090a`
+- Base: the accepted commit `c92d61c` (PR #428); `staged.diff` is against it.
+- Intended behavior (default set 2026-12-17, Geoff may flip it): where a corner has several
+  confirmed changes, the latest physical one sets the clock (`rough_change.study`: `max`
+  in place of `min` over changes that are not `note_only`); paint-only and ends-here changes
+  do not reset it. Each earlier physical change is kept in the row's `history`, with bike
+  crashes before it and from it until the latest change (`per_year` over months before the
+  latest). Reports (`city_report._earlier`: ranked notes, places-to-watch notes, the watching
+  table's "What was built" cell) and the map and corner-page note (`changed.note`) say
+  "Before the <month> change, about X bike crashes a year; from it until <latest>, about Y."
+- Tests: `test_the_latest_physical_change_sets_the_clock_and_earlier_ones_are_history`,
+  `test_an_earlier_change_is_told_as_history`, `test_an_earlier_change_shows_in_the_report_too`.
+- Checks: `make check` passed (2133 tests).
+
+## Verdict, change-states-3, round 1
+
+- CS-10 (confirmed, blocking) — `src/bike_safety_ca/checks/rough_change.py:344–355`. When every change is note-only, the fallback puts all of them back into `counted`. The new maximum resets the clock and the history loop treats earlier notes as physical changes. I passed Charleston Road at Middlefield Road from the Palo Alto configuration through `past_changes.corners` and `study` with synthetic counts. Adding the second `ends_here` moved the comparison from November 2020 to July 2024, changed the displayed annual rates from 1.2 and 0.58 to 0.67 and 0.67, and added a history sentence. Both changes only end there. Keep the physical list separate, use its maximum when present, preserve the original earliest fallback when empty, and derive history only from physical months. Add a regression test for two note-only dates asserting unchanged rates, unchanged month and empty history.
+- The docstrings at `rough_change.py:131,296` still describe the first change. Update them to reflect the selected clock.
+- The staged diff passed the reverse check. All 213 targeted tests passed across test_rough_change, test_changed_marks, test_past_changes and test_actions, including the Chrome briefing test rerun outside the sandbox.
+- Verdict: changes required
+
+### Handoff, change-states-3, round 2
+
+- Tree: `9d485fecc8e8a200fb8e2037f2b52de0da20df62`
+- CS-10: only physical changes set the clock or make history. A corner whose changes are all
+  note-only is dated from the first of them, with no history, as before this loop. Test:
+  `test_note_only_changes_never_reset_the_clock`. Docstrings of `standing` and `study` now
+  describe the clock.
+- Checks: `make lint`, `make typecheck`, and the four test files above (all pass).
+
+## Verdict, change-states-3, round 2
+
+- CS-10 resolved. With synthetic counts at Charleston Road and Middlefield Road, the second endpoint note preserved November 2020, the annual rates of 1.2 before and 0.58 since, and empty history.
+- I checked all 81 combinations of physical, paint-only and endpoint changes across four dates. Each used the latest physical date when present or the earliest note otherwise. Rates matched the selected date and history contained only earlier physical dates.
+- The staged diff passed the reverse check. All 214 targeted tests passed across the four files, including the Chrome briefing test. No open blockers.
+- Verdict: accepted

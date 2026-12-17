@@ -456,3 +456,12 @@ def test_a_lower_share_is_said_as_a_lower_share() -> None:
     assert "Lower share so far, but too few crashes to tell" in page
     assert "Fewer" not in page and "<th>Before → since</th>" in page
     assert "Lower share so far" in city_report._watch_change(row)
+
+
+def test_an_earlier_change_shows_in_the_report_too() -> None:
+    old = {"month": "2017-12", "before": {"per_year": 1.5}, "since": {"per_year": 0.4}}
+    row = _line(name="Elm / Ash", state="watching", reason="too_soon", month="2025-08")
+    row["history"] = [old]
+    page = city_report._changed_watching({"changed_watching": [row]})
+    assert "Before the December 2017 change, about 1.5 bike crashes a year" in page
+    assert "Before the December 2017 change" in city_report._change_note(_line(history=[old]))

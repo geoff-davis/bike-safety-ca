@@ -128,7 +128,7 @@ def standing(
     by_share: bool = False,
 ) -> tuple[str, str]:
     """``(state, reason)`` for a corner with confirmed ``changes``; ``rate`` from
-    ``per_year`` at its first counted change, ``age`` months since that change.  Where
+    ``per_year`` at the change that sets its clock, ``age`` months since that change.  Where
     the city's police reporting was flagged as unusual, ``by_share`` judges by the
     corner's share of the agency's bike crashes, which a fall on every street alike
     leaves alone (issue 414, Palo Alto and Los Altos).  Fewer than ``MIN_SINCE``
@@ -293,7 +293,8 @@ def study(
 
     ``events``: placed crashes with ``site``, ``month``, ``agency`` and ``bike``
     (``corner_change.load``); ``changed``: corners as ``past_changes.corners`` gives
-    them, judged from their first confirmed change; ``unchanged``: the sites with no
+    them, judged from their latest confirmed physical change (the first change when
+    every one is note-only), with each earlier physical one in ``history``; ``unchanged``: the sites with no
     recorded change, planned or built, to estimate ``rho`` from, unless ``rho`` is
     given.  Each corner's ``state`` and ``reason`` follow ``standing``, by share of
     its agency's bike crashes when ``by_share``."""
@@ -338,9 +339,28 @@ def study(
         used, source = 0, "given"
     rows = []
     for corner in changed:
-        counted = [c for c in corner["changes"] if not c.get("note_only")] or corner["changes"]
-        month = min(month_number(str(c["month"])) for c in counted)
+        # The latest confirmed physical change sets the clock (paint-only and ends-here
+        # changes do not); an earlier one is kept as history, with bike crashes a year
+        # before it and from it until the latest (Geoff's default, 2026-12-17).
+        # With only note-only changes, the first of them dates the corner, as before (CS-10).
+        physical = [
+            month_number(str(c["month"])) for c in corner["changes"] if not c.get("note_only")
+        ]
+        month = (
+            max(physical)
+            if physical
+            else min(month_number(str(c["month"])) for c in corner["changes"])
+        )
         crashes, months, weights, agency = series(corner["site"])
+        until = months < month
+        history = [
+            {"month": month_text(m0)}
+            | {
+                side: {k: v for k, v in r.items() if k in ("crashes", "months", "per_year")}
+                for side, r in per_year(crashes[crashes < month], months[until], m0).items()
+            }
+            for m0 in sorted(set(physical) - {month})
+        ]
         own = by_site.get(corner["site"])
         same = (
             own[own.agency.astype(str) == agency].month.to_numpy(int)
@@ -355,6 +375,7 @@ def study(
             "site": corner["site"],
             "name": corner["name"],
             "month": month_text(month),
+            "history": history,
             "changes": list(corner["changes"]),
             "rate": rate,
             "state": state,

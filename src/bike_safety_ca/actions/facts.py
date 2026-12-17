@@ -2059,6 +2059,7 @@ def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
         ],
         "by_share": bool(row.get("by_share")),
         "word": row.get("word"),
+        "history": list(row.get("history") or []),
         "at_least": bool(row.get("flagged_since")),
         "before": (rate.get("before") or {}).get(key),
         "after": (rate.get("since") or {}).get(key),

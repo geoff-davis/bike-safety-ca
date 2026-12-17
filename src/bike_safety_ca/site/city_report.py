@@ -26,6 +26,7 @@ from bike_safety_ca.model import crash_history
 from bike_safety_ca.model.ranking import LINE_M
 from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
+from bike_safety_ca.report import changed as changed_corners
 from bike_safety_ca.report.movement import conflict_clause
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
@@ -2388,8 +2389,14 @@ def _change_note(line: Mapping[str, Any], corner: str = "") -> str:
     return (
         f'<p class="change-note"><strong>Changed{f" at {e(corner)}" if corner else ""}'
         f":</strong> {_changed_what(line)}."
-        f"{f' {rates[0].upper()}{rates[1:]}.' if rates else ''} {why}</p>"
+        f"{f' {rates[0].upper()}{rates[1:]}.' if rates else ''} {why}{_earlier(line)}</p>"
     )
+
+
+def _earlier(line: Mapping[str, Any]) -> str:
+    """Bike crashes a year around a corner's earlier changes, before the latest one."""
+    said = changed_corners.history(line.get("history") or [], str(line.get("month", "")))
+    return f" {e(said)}" if said else ""
 
 
 def _so_far(line: Mapping[str, Any]) -> str:
@@ -2413,7 +2420,7 @@ def _watch_change(line: Mapping[str, Any]) -> str:
         so_far = (f"{rates[0].upper()}{rates[1:]}. " if rates else "") + f"{_so_far(line)}."
     return (
         f'<p class="change-note"><strong>Changed:</strong> {_changed_what(line)}. {so_far}'
-        " Not called fixed.</p>"
+        f" Not called fixed.{_earlier(line)}</p>"
     )
 
 
@@ -2454,7 +2461,7 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
                 rate = f"{before:g} → {floor}{after:g}"
             so_far = _so_far(row)
         body.append(
-            f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}</td>"
+            f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}{_earlier(row)}</td>"
             f"<td>{rate}</td><td>{so_far}</td></tr>"
         )
     return (

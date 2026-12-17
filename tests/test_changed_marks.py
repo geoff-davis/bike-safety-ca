@@ -165,3 +165,17 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any) -> None:
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full[:0])
     page = build._unusual(cast(build.Site, None), cast(build.City, None))
     assert "No intersection in the city has more crashes" in page
+
+
+def test_an_earlier_change_is_told_as_history() -> None:
+    old = {
+        "month": "2017-12",
+        "before": {"per_year": 1.5},
+        "since": {"per_year": 0.4},
+    }
+    row = _row([0, 0], "watching", "too_soon", month="2025-08", history=[old])
+    text = changed.note(row)
+    assert "Too soon to tell" in text
+    assert "Before the December 2017 change, about 1.5 bike crashes a year;" in text
+    assert "from it until August 2025, about 0.4." in text
+    assert changed.history([{"month": "2017-12", "before": {}, "since": {}}], "2025-08") == ""

@@ -71,6 +71,22 @@ def figures(row: Mapping[str, Any]) -> str:
     return f"Bike crashes a year: {before:g} before, {floor}{since:g} since."
 
 
+def history(rows: Sequence[Mapping[str, Any]], latest: str) -> str:
+    """Bike crashes a year around each earlier change at a corner, up to the latest
+    change, which sets the clock; "" with none."""
+    said = []
+    for h in rows:
+        before = (h.get("before") or {}).get("per_year")
+        since = (h.get("since") or {}).get("per_year")
+        if before is None or since is None:
+            continue
+        said.append(
+            f"Before the {_month(str(h['month']))} change, about {before:g} bike crashes a"
+            f" year; from it until {_month(latest)}, about {since:g}."
+        )
+    return " ".join(said)
+
+
 def check_from(month: str) -> str:
     """The month a change made in ``month`` is old enough to read."""
     year, number = (int(x) for x in month.split("-"))
@@ -86,6 +102,7 @@ def note(row: Mapping[str, Any]) -> str:
             return (
                 f"Changed, still watching: {_what(row)}. Too soon to tell; check again from"
                 f" {check_from(str(row['month']))}. Off the ranked list for now."
+                f" {history(row.get('history') or [], str(row['month']))}"
             )
         lower = "Lower share" if row.get("by_share") else "Fewer"
         so_far = (
@@ -95,9 +112,12 @@ def note(row: Mapping[str, Any]) -> str:
         )
         return (
             f"Changed, still watching: {_what(row)}. {shown} {so_far}."
+            f" {history(row.get('history') or [], str(row['month']))}"
             " Off the ranked list for now; not called fixed."
         ).replace("  ", " ")
-    return f"Changed: {_what(row)}. {shown}".strip()
+    return f"Changed: {_what(row)}. {shown} {history(row.get('history') or [], str(row['month']))}".strip().replace(
+        "  ", " "
+    )
 
 
 def at(rows: Sequence[Mapping[str, Any]], lat: float, lon: float) -> Mapping[str, Any] | None:

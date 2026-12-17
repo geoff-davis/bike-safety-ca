@@ -359,3 +359,39 @@ def test_the_share_counts_only_the_same_agency_at_the_corner() -> None:
     )
     assert rate["before"]["agency_crashes"] == 3 and rate["since"]["agency_crashes"] == 1
     assert rc.standing([{"month": "2004-01"}], rate, 48, by_share=True) == (rc.WATCHING, "fewer")
+
+
+def test_the_latest_physical_change_sets_the_clock_and_earlier_ones_are_history():
+    # An old rebuild and a recent one at the same corner: the recent one is too soon to
+    # tell; the old one is kept with its crashes a year around it, up to the recent one.
+    # A later paint-only change does not reset the clock.
+    rows = [(f"bg{m % 40}", m, "A", True) for m in range(0, 120)]
+    rows += [("x", m, "A", True) for m in range(0, 12, 2)]  # 6 in the first year
+    rows += [("x", m, "A", True) for m in range(12, 96, 12)]  # 7 over the next 7 years
+    changes = [
+        {"month": "2001-01", "label": "cycle track"},
+        {"month": "2008-01", "label": "rebuild"},
+        {"month": "2009-01", "label": "green paint", "note_only": "paint_only"},
+    ]
+    changed = [{"site": "x", "name": "X at Y", "changes": changes, "planned": []}]
+    row = rc.study(_events(rows), changed, [], 0, 119, set(), drop=12, rho=0.0)["corners"][0]
+    assert row["month"] == "2008-01"
+    assert (row["state"], row["reason"]) == (rc.WATCHING, "too_soon")
+    (old,) = row["history"]
+    assert old["month"] == "2001-01"
+    assert old["before"] == {"crashes": 6, "months": 12, "per_year": 6.0}
+    assert old["since"] == {"crashes": 7, "months": 84, "per_year": 1.0}
+
+
+def test_note_only_changes_never_reset_the_clock():
+    # CS-10: a corner whose changes are all note-only is dated from the first, with no
+    # history, however many there are.
+    rows = [(f"bg{m % 40}", m, "A", True) for m in range(0, 120)]
+    rows += [("x", m, "A", True) for m in range(0, 96, 8)]
+    changes = [
+        {"month": "2003-01", "label": "ends here", "note_only": "ends_here"},
+        {"month": "2007-01", "label": "ends here too", "note_only": "ends_here"},
+    ]
+    changed = [{"site": "x", "name": "X at Y", "changes": changes, "planned": []}]
+    row = rc.study(_events(rows), changed, [], 0, 119, set(), drop=12, rho=0.0)["corners"][0]
+    assert row["month"] == "2003-01" and row["history"] == []
