@@ -166,6 +166,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "county/example/index.html",
         "county/example/example-county-bike-injuries.pdf",
         "exampleton/index.html",
+        # A page for each listed corner (corner_pages).
+        "exampleton/corner/oak-avenue-main-street/index.html",
+        "exampleton/corner/elm-street-main-street/index.html",
         "exampleton/deck/index.html",  # the city's slide deck (site/deck.py)
         "exampleton/crash-map.html",
         "exampleton/exampleton-crash-map.pdf",
@@ -185,8 +188,8 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
     assert 'href="deck/index.html"' in (out / "index.html").read_text()
-    assert len(built) == 13  # the seven city, county and state pages, the cities side by side,
-    # methods, 404.html, each city's slide deck and the site's
+    assert len(built) == 15  # the seven city, county and state pages, the cities side by side,
+    # methods, 404.html, each city's slide deck and the site's, and Exampleton's two corner pages
     # Each print's former address goes on to the name that says what it is (December
     # 2026); the risk map was also published as "predicted risk" before that.
     assert (out / "_redirects").read_text() == (
@@ -236,8 +239,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # are folded.
     assert "Highest predicted risk" not in city
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-        in city
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+        " intersection</a></td>" in city
     )
     # The table holds every top corner, more than the list above it, and says so.
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
@@ -1678,13 +1682,19 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         f'<a href="crash-map.html?view=risk&amp;corner=37.00000,-122.00000"{title}>'
         "Elm Street / Main Street</a>"
     )
+    # Each with a link to its own page (corner_pages).
+    page_of = (
+        '<a class="sub corner-page" href="corner/{}/index.html">Page for this intersection</a>'
+    )
+    oak_page = page_of.format("oak-avenue-main-street")
+    elm_page = page_of.format("elm-street-main-street")
     # In the table and in the table of what the model saw, and the page says so.
     assert (
-        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak}</td>'
+        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak} {oak_page}</td>'
         in city
     )
-    assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
-    assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
+    assert f"<tr><td class='n'>1</td><td>{to_oak} {oak_page}</td>" in city
+    assert f"<tr><td class='n'>2</td><td>{to_elm} {elm_page}</td>" in city
     assert "not verdicts. An intersection's name opens it on the map.</p>" in city
     # The corners with unusually many crashes open the map's view of those.
     assert (
@@ -1718,8 +1728,9 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
         assert "corner=" not in old and "name opens it" not in old
         assert (
-            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-            in old
+            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+            '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+            " intersection</a></td>" in old
         )
         assert "See these intersections on the map</a>. An intersection is listed when" in old
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
@@ -1751,8 +1762,9 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     )
     assert "corner=" not in moved and "name opens it" not in moved
     assert (
-        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-        in moved
+        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+        " intersection</a></td>" in moved
     )
     assert "See the risky intersections on the map</a>" in moved
     # A map that says nothing usable about where a corner is gives no link either.
@@ -1833,7 +1845,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # With no patterns on the crash map there is no column for them.
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
-        ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
+        ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">2</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
         '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'
     ) in city
@@ -4431,3 +4443,126 @@ def test_every_page_of_a_build_has_one_share_control_but_the_missing_page(
     city = pages["exampleton/index.html"]
     assert 'value="https://example.org/exampleton/"' in city
     assert 'aria-label="QR code for this page"' in city
+
+
+def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path: Path) -> None:
+    # A page per listed corner, at a short address of its own: what someone sends a
+    # council member. It says what the lists say and opens the corner on the crash map.
+    config = _outputs(tmp_path)
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    ).to_csv(ranked, index=False)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    folder = out / "exampleton" / "corner"
+    pages = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("index.html"))
+    assert pages == ["elm-street-main-street/index.html", "oak-avenue-main-street/index.html"]
+    elm = (folder / "elm-street-main-street" / "index.html").read_text()
+    # On both lists: one page, both ranks, the stand-out sentence leading.
+    assert "<h1>Elm Street / Main Street</h1>" in elm
+    assert "<strong>Risky intersection #" in elm and "<strong>More crashes than similar" in elm
+    assert "<p>What the crash model saw: " in elm
+    assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
+    assert "<title>Elm Street / Main Street, Exampleton | " in elm
+    assert '<meta name="description" content="2 bike crashes recorded' in elm
+    assert 'href="../../crash-map.html?view=risk' in elm
+    assert html.escape(site.CRASH_CREDIT) in elm
+    city = (out / "exampleton" / "index.html").read_text()
+    # In both risky tables (the list, what the model saw) and the stand-out table.
+    assert city.count('href="corner/elm-street-main-street/index.html"') == 3
+    assert 'href="corner/oak-avenue-main-street/index.html"' in city
+
+
+def test_two_corners_of_one_name_keep_their_own_addresses_whatever_their_ranks() -> None:
+    # CP-01: corners that share streets anywhere in the ranking carry a tag for their
+    # place, so a saved link names the same corner when the ranks swap.
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    class Town:
+        name = "Town"
+
+    a = {"n": "A St / B St", "lat": 37.1, "lon": -122.1, "w": "x"}
+    b = {"n": "A St / B St", "lat": 37.2, "lon": -122.2, "w": "y"}
+
+    def slugs(rows: list[dict[str, object]]) -> dict[float, str]:
+        ranked = [{**row, "c": i} for i, row in enumerate(rows, start=1)]
+        with (
+            mock.patch.object(corner_pages.build, "corners", return_value=ranked),
+            mock.patch.object(corner_pages.build, "unusual", return_value=None),
+            mock.patch.object(corner_pages.build, "ranked_years", return_value=None),
+            mock.patch.object(corner_pages, "_shared", return_value={"a-st-b-st"}),
+        ):
+            return {c["lat"]: c["slug"] for c in corner_pages.listed(Town())}  # type: ignore[arg-type]
+
+    first, swapped, alone = slugs([a, b]), slugs([b, a]), slugs([b])
+    assert first == swapped and alone[37.2] == first[37.2]
+    assert first[37.1] != first[37.2] and all(s.startswith("a-st-b-st-") for s in first.values())
+
+
+def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
+    # CP-02: the map holds the corner only as a stand-out; the button opens its pop-up there.
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    class Town:
+        name = "Town"
+
+    corner = {
+        "name": "Elm St / Main St",
+        "lat": 37.0,
+        "lon": -122.0,
+        "risk": 2,
+        "why": "w",
+        "unusual": 1,
+        "stands_out": "s",
+        "slug": "elm",
+    }
+    held = {"risk": {}, "unusual": {(1, "Elm St / Main St"): "37.00000,-122.00000"}}
+    with (
+        mock.patch.object(corner_pages.build, "map_places", return_value=held),
+        mock.patch.object(corner_pages.build, "line_note", return_value=""),
+        mock.patch.object(corner_pages.build, "road_note", return_value=""),
+        mock.patch.object(corner_pages.build, "shell", side_effect=lambda *a, **k: a[2]),
+    ):
+        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        assert "crash-map.html?view=unusual&amp;corner=37.00000,-122.00000#" in body
+        # A risky pin of the same number and streets somewhere else is another corner's,
+        # from a map made before the ranks moved: the stand-out pin is used.
+        held["risk"] = {(2, "Elm St / Main St"): "37.10000,-122.00100"}
+        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        assert "crash-map.html?view=unusual&amp;corner=37.00000,-122.00000#" in body
+        # With no pin in the right place, the map opens at the corner with no pop-up.
+        held["unusual"] = {(1, "Elm St / Main St"): "37.10000,-122.00100"}
+        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        assert 'crash-map.html?view=risk#37.00000,-122.00000,18"' in body
+        assert "corner=" not in body
+
+
+def test_corner_addresses_stay_with_their_corners_when_their_ranks_swap(tmp_path: Path) -> None:
+    # CP-01 on a real ranking: two spellings that make one address both take a place
+    # tag, and each corner keeps its address when the two swap ranks.
+    from bike_safety_ca.site import corner_pages
+
+    config = _outputs(tmp_path)
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked).assign(streets=["A-Street / B Street", "A Street / B Street"])
+
+    def slugs(rows: pd.DataFrame) -> dict[tuple[float, float], str]:
+        rows.to_csv(ranked, index=False)
+        city = site.load(config, tmp_path).cities[0]
+        return {(c["lat"], c["lon"]): c["slug"] for c in corner_pages.listed(city)}
+
+    first = slugs(table)
+    moved = ["streets", "latitude", "longitude"]
+    swapped = table.copy()
+    swapped[moved] = table[moved].iloc[::-1].to_numpy()
+    assert len(set(first.values())) == 2
+    assert all(s.startswith("a-street-b-street-") for s in first.values())
+    assert slugs(swapped) == first
