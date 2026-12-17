@@ -52,6 +52,7 @@ from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
+from bike_safety_ca.site import share
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
@@ -1156,7 +1157,10 @@ def _bar(up: str, trail: Trail, links: str) -> str:
     line of its own under the bar, so a long trail never pushes the links onto a second
     row. The home page, with nowhere to sit, has no such line."""
     crumbs = f'<div class="crumbs">{_crumbs(up, trail, marked=False)}</div>' if trail else ""
-    return f'<header>{_wordmark(up)}<nav class="site">{links}</nav>{_menu(links)}</header>{crumbs}'
+    return (
+        f'<header>{_wordmark(up)}<nav class="site">{links}</nav>{share.SLOT}{_menu(links)}'
+        f"</header>{crumbs}"
+    )
 
 
 def _menu(links: str, button: str = "Menu") -> str:
@@ -3651,15 +3655,18 @@ def report_page(
     )
     first = re.search(r"<h2 id=", body)
     body = body[: first.start()] + in_text + body[first.start() :] if first else body + in_text
+    described = _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{e(name)} | {e(site.title)}</title>"
-        f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
+        + (f'<meta name="description" content="{e(described)}">' if described else "")
+        + share_tags(site, name, described)
+        + f'<link rel="icon" href="{up}logo.svg" type="image/svg+xml">'
         f"<style>{style}</style><style>{SKIP_CSS}</style>{SCREEN}{_font_face(up)}</head>"
         f"<body>{SKIP}"
         f'<header class="site-nav">{_wordmark(up)}'
-        f'<nav class="site">{_links(up, bool(site.guide))}</nav>'
+        f'<nav class="site">{_links(up, bool(site.guide))}</nav>{share.SLOT}'
         f"{_menu(_links(up, bool(site.guide)))}</header>"
         f'<div class="site-crumbs">{_crumbs(up, trail, marked=False)}</div>'
         f'<main id="main" class="report">{rail}<div class="text">{body}</div></main>'
@@ -3914,7 +3921,12 @@ def add_bar(
     links = _links(up, guide, section=section)
     inner = (
         f"{BAR_STYLE}{_font_face(up)}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
-        f'<nav class="site">{links}</nav>{_map_head(trail, links)}{extra}'
+        f'<nav class="site">{links}</nav>'
+        # On a phone the control sits beside the menu, at the right of the map's bar.
+        + _map_head(trail, links).replace(
+            '<details class="menu"', share.SLOT + '<details class="menu"', 1
+        )
+        + extra
     )
     if text.count(SLOT) == 1:
         text = text.replace(SLOT, f'<div id="site-bar">{inner}</div>', 1)
@@ -4286,6 +4298,22 @@ def add_addresses(out: Path, url: str) -> None:
         if OG_TITLE in text:  # a page with share tags names its own address in them too
             link += f'<meta property="og:url" content="{e(address(url, rel))}">'
         page.write_text(text[: tag.end()] + link + text[tag.end() :])
+
+
+def add_share(out: Path, url: str) -> None:
+    """Put the share control (``share``) in every page that leaves a slot for it, with
+    the page's address under ``url`` for its QR code. The page for a missing address is
+    served at any address, so it gets no control."""
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        text = page.read_text()
+        if share.SLOT not in text:
+            continue
+        if rel == "404.html":
+            filled = text.replace(share.SLOT, "")
+        else:
+            filled = share.fill(text, address(url, rel) if url else "")
+        page.write_text(filled)
 
 
 def _fresh(out: Path) -> None:
@@ -4800,6 +4828,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     moved = redirects(site, out)
     if moved:
         (out / REDIRECTS).write_text(moved)
+    add_share(out, site.url)
     if site.url:  # last, so that the copied maps and reports are in place
         add_addresses(out, site.url)
         (out / SITEMAP).write_text(sitemap(out, site.url))
