@@ -1,71 +1,170 @@
 # How we judge whether a street change worked
 
-A city rebuilt a corner: a protected lane, a new signal or a turn ban. Have bike crashes
-there gone down since? This page says what the project does about that question today,
-how it handles gaps in police reporting, what its checks found, and what was tried and
-set aside.
-
 Crash data: TIMS (SafeTREC, UC Berkeley) and CCRS (California Highway Patrol).
 
-Counting crashes before and after is not enough, for three reasons:
+This page has two parts. "In short" says what the project does and what it has found.
+"Details for those who want them" gives the rules, the figures, the gaps in police
+reporting city by city, and what was tried and set aside.
+
+## In short
+
+### The question
+
+A city rebuilt a corner: a protected lane, a new signal or a turn ban. Have bike crashes
+there gone down since?
+
+Counting the crashes before and after is not enough, for three reasons:
 
 1. Corners are often rebuilt *because* they had a bad few years. A bad stretch tends to
-   be followed by a better one with no change at all (regression to the mean), so almost
-   any project looks like a success.
+   be followed by a better one with no change at all, so almost any project looks like a
+   success.
 2. Crashes everywhere rise and fall for unrelated reasons, such as the 2020 shutdown,
    more e-bikes, or fewer downtown commuters.
 3. Crash *reports* change too. A police department can switch records systems, stop
    filing minor crashes, or file them under another code. Fewer reports then does not
    mean fewer crashes.
 
-## What we do
+### What we do
 
 Six cities so far have a list of confirmed street changes: San Francisco, Oakland,
-Berkeley, Cupertino, Palo Alto and Los Altos. For each changed corner in those cities we
-do three things:
+Berkeley, Cupertino, Palo Alto and Los Altos. For each we do three things.
 
-- Check whether its bike crashes have gone down since the change. If they have, or the
-  change is too recent to tell, the corner moves off the ranked list into a section
-  called "Changed, still watching".
-- Add up all of a city's changed corners and compare their bike crashes since the change
-  with the number expected if nothing had been done. We work this total out two ways.
-- Show the corner's crashes year by year in the full city report.
+1. **Check each changed corner on the ranked list.** We call this the *list check*. It
+   compares the corner's bike crashes per year over the usable months since its latest
+   physical change with the same rate over the usable months before it. Usable months
+   are those with police reports we can count on. In Palo Alto and Los Altos the check
+   compares the corner's share of its police department's bike crashes instead. If the
+   figure is lower since the change, or the change is under two years old, the corner
+   moves off the ranked list into a section called "Changed, still watching". Otherwise
+   it stays on the list with a dated note.
+2. **Add up the city's changed corners, in two separate ways.** These are two
+   calculations over different sets of cases, not one total compared with two
+   expectations.
+   - *The list check's city total* takes each corner whose change is at least two years
+     old and for which the list check's rough test of the crashes to expect gave a
+     result. It compares those corners' bike crashes since the change with the number
+     expected if each corner's crashes had risen and fallen with its police department's
+     bike crashes across the city.
+   - *The per-corner test* is a separate, more detailed method. Each change with an
+     estimate and at least three years of usable records since counts separately, so a
+     corner can count twice if both its changes qualify. It compares the crashes since
+     with an estimate of what the corner would have had with no change, built from
+     corners like it, its own past and the citywide trend.
+3. **Show the changed corners' bike crashes year by year** in the full city report,
+   without a verdict.
 
-None of these shows that a particular project worked.
+### What we found
 
-### The records and the change lists
+At the corners changed by San Francisco's quick-build projects, there were about a fifth
+fewer bike crashes in the four years after the changes than in the four years before,
+measured against the rest of the city. A bad stretch before the corners were picked,
+local changes in riding or reporting, or the projects themselves could each explain that
+drop, and the counts can't tell them apart.
 
-- Crashes: police-reported injury crashes from TIMS and CCRS, merged so each duplicate
-  counts once.
-  - Crashes without an injury are left out, because CCRS has reports of them and TIMS
-    does not.
-  - Each crash is placed at an intersection by the site's rules (`holdout.placed`,
-    `network/junctions.py`): within 35 m, or up to 100 m where the report's street names
-    match. A crash coded farther from every intersection is not counted.
-  - A *bike crash* has a cyclist among its parties. A *car-only crash* has motor
-    vehicles alone.
-- Changes: the confirmed changes in `config/streets/changes.yaml`, or in another list in
-  the same form, such as `config/streets/sf_quick_builds.yaml`.
-  - Each is a corner (the intersection within 30 m of the listed point) and the month
-    the change was finished.
-  - A later confirmed change at the same corner ends the earlier one's after period.
-  - Planned changes are notes only.
-  - A list can mark a confirmed change as paint only, or as a project that only ends at
-    the corner. The rough screen uses those marks.
+The per-corner test's total for the same projects is close to "no change". It can't be
+read as a verdict either way.
 
-### The rough screen for the ranked list
+### Where police reports went missing
 
-`python -m bike_safety_ca.checks.rough_change` sorts each listed corner that has a
-confirmed change. It compares the corner only with its own past: its bike crashes a
-year since its latest physical change with before (in Palo Alto and Los Altos, its share
-of its police's bike crashes). A corner whose physical change is under 24 months old, or
-whose measure is lower since, leaves the ranked list for a section called "Changed,
-still watching". Otherwise it stays ranked, with a dated note: that includes paint-only
-and project-ends-here changes, and corners with too few months of records since to
-measure. The screen is separate from the per-corner test described under "The city
-figures". The project owner settled its rules on 2026-12-17.
+In some cities the police reports on record fell sharply, so fewer crashes on record
+there does not mean fewer crashes. A corner changed around then could look safer partly
+or wholly because fewer of its crashes were recorded. We adjust in four ways:
 
-Which change counts:
+- Counts over the affected years are shown as "at least".
+- In Palo Alto and Los Altos a corner is judged by its share of its police department's
+  bike crashes, which stays the same if the missing reports are spread evenly.
+- Years with too few reports are left out, except in Los Altos, where the reports that
+  did arrive look evenly spread.
+- A corner with under a year of usable months since its change is not judged.
+
+City by city:
+
+- Palo Alto: reports fell from 2020, fell further in 2022, nearly stopped in 2023–2025,
+  and appear to have resumed in mid-2026.
+- Los Altos: reports fell, mainly from 2024.
+- Hayward: a lasting fall from mid-2025.
+- Alameda: reports nearly stop from the second half of 2025.
+- Santa Clara: reports nearly stop from about April 2026.
+- Santa Rosa: a gap in 2021–2023, now past.
+- San Mateo: the records for 2015–2016 are thin, which looks like records starting
+  later.
+- Every city: police file reports late, so the latest months of a download are short.
+
+Palo Alto and Los Altos are adjusted as above, and the checks on changed corners leave
+out the late months in every city. The city pages for Hayward, Alameda and Santa Clara
+warn of the gap. The rankings do not yet allow for the gaps in Hayward, Alameda, Santa
+Clara and Santa Rosa, or for the late months in any city.
+
+### What none of this shows
+
+None of this shows that a project worked, or that it failed. The list check is a rough
+way to order the list. The city totals and the year-by-year picture describe what
+happened at the changed corners, and cannot separate a project's effect from chance,
+from how the corners were picked, or from changes in riding and reporting.
+
+## Details for those who want them
+
+Each section below starts with a sentence or two in plain words and then gives the
+detail. Code paths and command names are collected in "Commands and files" at the end.
+
+### The records, and how a change is matched to a corner
+
+We count police-reported injury crashes, each placed at an intersection. A change is a
+dated entry in a list of confirmed street changes, matched to the intersection at its
+listed point.
+
+Crashes:
+
+- Police-reported injury crashes from TIMS and CCRS, merged so each duplicate counts
+  once.
+- Crashes without an injury are left out, because CCRS has reports of them and TIMS does
+  not.
+- Each crash is placed at an intersection by the site's rules: within 35 m, or up to
+  100 m where the report's street names match. A crash coded farther from every
+  intersection is not counted.
+- A *bike crash* has a cyclist among its parties. A *car-only crash* has motor vehicles
+  alone.
+
+Changes:
+
+- The confirmed changes in the project's change list, or in another list in the same
+  form, such as the San Francisco quick-build list.
+- Each is a corner (the intersection within 30 m of the listed point) and the month the
+  change was finished.
+- A later confirmed change at the same corner ends the earlier one's after period.
+- Planned changes are notes only.
+- A list can mark a confirmed change as paint only, or as a project that only ends at
+  the corner. The list check uses those marks.
+
+### The list check: which changed corners stay on the ranked list
+
+The list check decides whether each corner with a confirmed change stays on the ranked
+list. It compares the corner only with its own past.
+
+The list check is separate from the per-corner test described under "The two city
+totals". The project owner settled its rules on 2026-12-17.
+
+#### The measure
+
+In San Francisco, Oakland, Berkeley and Cupertino the measure is the corner's bike
+crashes per year. It is worked out over the usable months since the corner's latest
+physical change, and again over the usable months before it. In Palo Alto and Los Altos
+the measure is instead the corner's share of its police department's bike crashes,
+before and since ("Palo Alto and Los Altos" below).
+
+Which months are usable:
+
+- The month of the change counts as after the change, and no months around the change
+  are dropped.
+- Years in which a police department's reporting is flagged as unusual ("How a year is
+  flagged" below) are left out, except in Los Altos ("Palo Alto and Los Altos" below).
+- The latest month, and any months before it that look short of reports, are left out
+  ("Late filing" below).
+- A year in which the corner's main police department recorded no bike crashes anywhere
+  in the city is left out, since the corner's crashes cannot be weighed against it. So a
+  change more than two years old can still have under 12 usable months since.
+
+#### Which change counts
 
 - A paint-only change, or a project that only ends at the corner, gets a dated note and
   never takes the corner off the list.
@@ -73,55 +172,83 @@ Which change counts:
 - With several changes, the latest confirmed physical change sets the clock. Paint-only
   and ends-here changes do not reset it. Earlier changes are shown as history.
 
-The rule, in order:
+#### The rule, in order
+
+A corner leaves the ranked list for a section called "Changed, still watching" if its
+physical change is under 24 months old, or if its measure is lower since the change.
+Every other changed corner stays on the list with a dated note. That includes corners
+whose change was paint only or a project that only ends at the corner, and corners with
+too few months of records since the change to measure.
+
+In order:
 
 1. Under 24 months since the change, it is too soon to tell. The corner leaves the
    ranked list for the section "Changed, still watching". The age is measured to the
    last month before those that look short of reports ("Late filing" below).
-2. With under 12 months of usable records since, the corner is unmeasured. So is a
-   corner judged by share when its police recorded no bike crashes on one side or both,
-   and a corner judged by crashes a year with no usable months before the change. It
-   stays ranked, with a dated note.
-3. Otherwise the screen compares bike crashes a year since the change with before, or
-   the corner's share of its police's bike crashes where that is the measure. If the
-   rate is lower, the corner moves to "Changed, still watching" and the places below it
-   move up. If not, it stays ranked with a dated note.
+2. Some corners can't be judged (the tool's word for them is "unmeasured"). A corner
+   can't be judged if there are under 12 months of usable records since the change. A
+   corner judged by share also can't be judged when its police recorded no bike crashes
+   before the change, or none since. Nor can a corner judged by crashes per year with no
+   usable months before the change. Such a corner stays on the list, with a dated note.
+3. Otherwise the check compares the measure since the change with the measure before it.
+   If it is lower, the corner moves to "Changed, still watching" and the places below it
+   move up. If not, the corner stays on the list with a dated note.
 
-Only corners the list would have shown are named in that section. The rates count the
-month of the change as since and drop no months around it. Flagged agency-years are left
-out, except in Los Altos ("Palo Alto and Los Altos" below). So are the latest month and
-any months before it that look short of reports ("Late filing" below).
+The "Changed, still watching" section names only corners that would otherwise have
+appeared on the ranked list.
 
-The note on a corner with a lower rate also draws on a rough test of how the corner's
-bike crashes would split between before and since with no change, given its police
-agency's bike crashes across the city each year. The test leaves out the month of the
-change, the month after, and the 12 months before, because corners are often fixed after
-a bad run. Where a count as low as the corner's would happen less than 1 time in 20 with
-no change, the note says "Fewer so far". Otherwise it says "Fewer so far, but too few
-crashes to tell". The test does not move a corner on or off the list.
+#### The rough test, and the wording of the note
 
-Read the result as a rough sort for the list, not a finding that a project worked. The
-rate rule compares a corner with its own past, so a corner picked after a bad stretch
-will tend to read lower with no change at all. A few years of crashes at one corner can
-rise or fall by chance. "Changed, still watching" is worded to avoid calling a corner
-fixed, and the section says so.
+The note on a corner with a lower rate also draws on a rough test. The rough test works
+out how the corner's bike crashes would split between before and since with no change,
+given its police agency's bike crashes across the city each year. It leaves out the
+month of the change, the month after, and the 12 months before, because corners are
+often fixed after a bad run.
 
-### The city figures
+Where a count as low as the corner's would happen less than 1 time in 20 with no change,
+the note says "Fewer so far". Otherwise it says "Fewer so far, but too few crashes to
+tell". The test does not move a corner on or off the list.
 
-Two figures add a city's changed corners together. One comes from the rough screen and
-one from the per-corner test.
+#### How to read the result
 
-The screen's city line adds up every changed corner old enough to read: bike crashes
-since the change, against the number expected with no change. The expected number comes
-from the rough test above. The line also gives the range that ratio would fall in with
-no change. The range takes the corners as independent and is not calibrated, so a ratio
-outside it is a reason to look, not a result. "Late filing" below has the current lines
-for Oakland and San Francisco.
+Read the result as a rough way to order the list, not a finding that a project worked.
+The rate rule compares a corner with its own past, so a corner picked after a bad
+stretch will tend to read lower with no change at all (regression to the mean). A few
+years of crashes at one corner can rise or fall by chance. "Changed, still watching" is
+worded to avoid calling a corner fixed, and the section says so.
 
-The per-corner test is "Did one corner change?" in the [guide](guide.md)
-(`python -m bike_safety_ca.checks.corner_change`). For each changed corner, it estimates
-how many bike injury crashes the corner would most likely have had since the change *if
-nothing had been done*, and compares that with the number it had. Three steps:
+### The two city totals
+
+Each city gets two totals over its changed corners. One comes from the list check and
+one from the per-corner test. They are separate calculations, each over the cases it can
+use. They are not one total compared with two expectations: a corner changed 30 months
+ago can count in the first but not in the second. In the second, each change with an
+estimate and at least 36 usable months since counts separately, so a corner can count
+twice if both its changes qualify.
+
+#### The list check's city total
+
+The list check's city total (its "city line") takes every changed corner whose change is
+at least 24 months old and for which the rough test gave a result. A measurable rate is
+not enough: the rough test leaves out more months than the rate does, so it can have no
+result for a corner whose rate can be measured.
+
+The city total adds up those corners' bike crashes since the change. It compares the sum
+with the number expected if nothing had changed, as worked out by the rough test: the
+number expected if each corner's crashes had risen and fallen with its police
+department's bike crashes across the city.
+
+It also gives the range the ratio of the two would fall in with no change. That range
+treats the corners as independent and is not calibrated, so a ratio outside it is a
+reason to look, not a result. "Late filing" below has the current totals for Oakland and
+San Francisco.
+
+#### The per-corner test
+
+The per-corner test is a second, more detailed method. It is "Did one corner change?" in
+the [guide](guide.md). For each changed corner, it estimates how many bike injury
+crashes the corner would most likely have had since the change *if nothing had been
+done*, and compares that with the number it had. Three steps:
 
 1. Predict the corner from corners like it. The street model that ranks places on this
    site uses the bike crashes at the other corners on its streets, and its car crashes.
@@ -136,10 +263,12 @@ The test also puts a label on each corner. No report shows those labels ("Labels
 single corners" below has the reasons and the method in detail). Its city figure is
 still used.
 
-The city figure pools the changes that have an estimate and 36 months or more since.
-`run` and the command line both use these rows. The unit is a change, not a corner:
-three corners in the SF list each have two changes that qualify. Hauer's pooled index
-is:
+#### The per-corner test's city figure
+
+The per-corner test's city figure combines every change that has an estimate and at
+least 36 months of records since it. The tool's function and its command line both use
+these same changes. It counts changes, not corners: three corners in the San Francisco
+list each have two changes that qualify. Hauer's pooled index is:
 
   θ = (Σnᵢ / ΣE[Yᵢ]) / (1 + ΣVar(λᵢTᵢ) / (ΣE[Yᵢ])²)
 
@@ -158,6 +287,8 @@ The interval assumes the changes are independent, and they are not.
 The interval is a working approximation. Its real coverage is not known, and resampling
 corridors alone would not settle it.
 
+#### San Francisco's figure
+
 For San Francisco's quick builds the figure is 1.08. It depends on how the corners were
 picked, which we can't yet check. If they were picked after a bad stretch, the projects
 look better than they were. If the model misreads busy bike streets, they look worse.
@@ -166,7 +297,7 @@ The 1.08 is not shown to be too high or too low.
 ### What the city report shows
 
 The full city report has a section, "How past changes have gone", that *describes* and
-does not judge:
+does not judge. It shows:
 
 - each changed corner's bike crashes in up to 48 months before its first confirmed
   change, and from two months after its last;
@@ -178,159 +309,255 @@ does not judge:
 
 "Year-by-year profile" below has the San Francisco figures.
 
-### Reporting problems
+### Police reporting gaps
 
-Fewer reports does not mean fewer crashes. The tools leave out the years in which a
-police agency's reporting is flagged as unusual. They stop counting before the latest months
-that look short of reports. They judge corners in Palo Alto and Los Altos by a
-different measure. The next section explains each.
+Fewer reports does not mean fewer crashes. Where a police department's reports on record
+fall sharply, the tools treat that city and those years differently, and this section
+says how for each city.
 
-## Police reporting gaps
+A year in which a police agency's reporting was far out of line with its usual years is
+called *flagged* here ("How a year is flagged" below). The tools leave flagged years out
+of the list check (Los Altos is the exception) and of the report section. They judge
+corners in Palo Alto and Los Altos by a different measure. They also stop counting
+before the latest months that look short of reports, which is a separate matter that
+affects every city ("Late filing" below).
 
-In this section a *ratio* is the city's yearly count divided by its 2016–2019 average,
-relative to the same ratio for all cities in our records together. A ratio of 1.0 means
-the city moved with everyone else.
+#### Palo Alto and Los Altos
 
-### The check
+**What happened.** Crashes on record from the two cities' police departments fell
+sharply, around the time the departments came to share a records system (Tri-Cities).
+From 2023, Los Altos reports appear under Palo Alto's agency code, and the project
+reassigns them.
 
-`python -m bike_safety_ca.checks.reporting` compares each police agency's yearly injury
-crashes and bike injury crashes with its own usual year, against the other agencies.
+Mountain View, the neighbouring city, did not fall. Crashes on record there stayed
+level: about 380–425 injury crashes a year citywide in 2022–2025, against about 315–410
+in 2016–2019. That makes a fall in crashes across the area unlikely as the whole
+explanation, though crashes on record are not traffic counts and the two cities' travel
+can differ.
+
+**How big.** These counts are each police department's own reports in the CCRS statewide
+download, for crashes of every severity.
+
+| Palo Alto police | Per year, 2016–2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 so far |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Injury crashes | about 350 | 157 | 188 | 79 | 8 | 29 | 16 | 112 |
+| Crashes without injury | about 360 | 164 | 175 | 82 | 7 | 30 | 5 | 132 |
+
+Palo Alto's reports were already about half the usual number in 2020–2021. They fell
+further in 2022 and nearly stopped in 2023–2025.
+
+| Los Altos police (both agency codes) | Per year, 2016–2019 | 2023 | 2024 | 2025 | 2026 so far |
+| --- | --- | --- | --- | --- | --- |
+| Injury crashes | about 74 | 50 | 15 | 33 | 14 |
+| Crashes without injury | about 86 | 37 | 8 | 17 | 25 |
+
+Los Altos's fall came mainly from 2024.
+
+The fall was not mainly in crashes without injury. In Palo Alto, injury crashes and
+crashes without injury fell by about the same share. In Los Altos, crashes without
+injury fell somewhat more, but injury crashes also fell, to about a fifth to a half of
+usual. The project counts only injury crashes in any case, because TIMS has no crashes
+without injury.
+
+Three more measures of the size:
+
+- Los Altos against its neighbour. Measured against Mountain View police's trend, Los
+  Altos crashes on record ran about half short in 2024–2026. Bike crashes ran about half
+  short in 2023, 2024 and 2026, but not in 2025.
+- Palo Alto's bike crashes. In the project's own records they fell further than its
+  injury crashes as a whole (table under "More detail" below).
+- Palo Alto's reports appear to have resumed in mid-2026. Its injury crashes on record
+  ran at about 24–33 a month from June 2026, against about 8 a month in the year before.
+
+**Why it matters.** A corner changed around then could look safer partly or wholly
+because fewer of its crashes were recorded, whether or not its crashes really fell.
+
+**So we adjust.** We do this by:
+
+- Giving counts as "at least". In both cities, a count over flagged years is given as
+  "at least N".
+- Judging by share. In both cities, the list check judges a corner by its share of its
+  own police department's bike crashes before and since, not by crashes per year. A fall
+  on every street alike leaves that share alone. The share counts only the crashes that
+  department reported at the corner.
+- Keeping the flagged years in Los Altos. The reports that remain there look even by
+  area, hour and season, so the share is a reasonable approximation, though not a proven
+  one ("More detail" below).
+- Leaving the flagged years out in Palo Alto, as in every other city. So few Palo Alto
+  bike reports remain for 2023–2025 that the share means little. A corner whose police
+  recorded no bike crash before the change, or none since, can't be judged. 3 Palo Alto
+  corners are in that position.
+- Not judging a corner whose change is at least 24 months old but has under 12 usable
+  months since. This applies in every city. The corner stays on the list with a note.
+
+**More detail.**
+
+- The evenness check in Los Altos. The reports that remain look even by area, hour and
+  season. That does not show that every corner lost the same share of its reports: two
+  corners in one area can lose different shares while the area's total stays in step. It
+  only rules out the largest unevenness, so judging a Los Altos corner by its share is a
+  reasonable approximation, not a proven fair measure.
+- Not just late filing. A fresh state download on 2026-12-17 matched the November copy
+  for 2016–2025, and the county transport agency's data shows the same gap. That points
+  away from reports merely still in transit, but does not show where the loss happens or
+  rule out much later filing.
+- The agency codes. From 2023, Los Altos reports are filed under Palo Alto's agency
+  code, and the project's config reassigns them. The Los Altos counts above add both
+  codes.
+
+The last piece of detail is Palo Alto's ratios in the project's own records (TIMS and
+CCRS merged). Each ratio is the city's yearly count divided by its own 2016–2019
+average, divided by the same figure for all cities in our records together. 1.0 means
+the city moved with everyone else. The ratios count every injury crash in the city,
+including those other agencies such as the Highway Patrol filed, and allow for the trend
+in every city. The counts above are Palo Alto police's own reports. So the two do not
+match: in 2023 the police's own injury reports were about 2% of usual, and the ratio was
+0.21.
+
+| Palo Alto ratio | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Injury crashes | 0.63 | 0.70 | 0.46 | 0.21 | 0.37 | 0.24 |
+| Bike crashes | not given | not given | 0.25 | 0.07 | 0.19 | 0.07 |
+
+#### Other cities
+
+Palo Alto and Los Altos matter most, and are already cautioned. Of the cities below only
+Cupertino has a change list, so no other changed-corner result depends on them. Their
+gaps matter for the rankings instead: even a gap that takes the same share from every
+corner can reorder corners whose crashes fall in different years. In Hayward, Alameda
+and Santa Clara the gap affects the latest year or two. Yearly charts read the gap as a
+fall in crashes, and those cities' pages warn of it.
+
+**Every city: late filing.** Police file reports late, so the latest months of every
+download hold too few ("Late filing" below). We adjust by always leaving out the latest
+month, and by setting aside the months before it that look short of reports, in the list
+check, the report section and the per-corner test. We should adjust but don't yet: the
+risk ranking and the "more crashes than similar" ranking still count those thin months,
+and their "records to" label gives the last crash date. How much that reorders corners
+has not been checked.
+
+**Hayward.** A lasting fall from mid-2025. Injury crashes ran at about 66–96 a quarter,
+against about 135–180 before. Bike crashes ran at 1–3 a quarter, against 3–17. The fall
+was not even: across 16 areas the largest change in share was 9.1 points. Hayward has no
+change list, so no before and after is worked out there. The city page warns of the gap.
+We should adjust but don't yet: the rankings count the short years, and how far they
+move has not been checked. A share measure would not be safe there, because the fall
+looks uneven. A records request to the department may be worth making.
+
+**Alameda.** The police department's reports nearly stop from the second half of 2025.
+Injury crashes ran at 7–22 a quarter, against about 40–66, and no bike crash is on
+record after September 2025. The download has crashes into October 2026. Where the
+reports are held up is not known. Alameda has no change list. The city page warns of the
+gap. We should adjust but don't yet: the rankings count the short months, and how far
+they move has not been checked. A records request to the department may be worth making.
+
+**Santa Clara.** The police department's reports nearly stop from about April 2026. The
+last three quarters hold 10, 13 and 5 injury crashes, against about 80–107, and 2026
+holds 1 bike crash. Santa Clara has no change list. The city page warns of the gap. We
+should adjust but don't yet: the rankings count the short months, and how far they move
+has not been checked.
+
+**Santa Rosa.** A real gap in 2021–2023, now past. Injury crashes and bike crashes were
+both back near normal by 2025–2026 (table below). The city page's check flags the
+department's step (about 679 injury crashes a year before, 384 after). The reports that
+remained were spread across the city much as before: comparing 2016–2019 with 2021–2023
+across 16 areas, the largest change in any area's share was 2.8 percentage points. That
+rules out the largest unevenness, not differences between corners. Santa Rosa has no
+change list. If it had one, the flagged years would be left out of the before and after.
+We should adjust but don't yet: the rankings count those years, and the effect has not
+been checked.
+
+**San Mateo.** The records appear to start later. No bike crash is on record for
+2015–2016, and injury crashes ran at about half in those two years (table below). That
+looks like records starting later rather than a department filing less. 2021–2022 show a
+mild dip. The missing early years can still reorder corners whose crashes fall in
+different years, and that has not been checked. We should adjust but don't yet: a
+per-year figure should start in 2017.
+
+**Cupertino.** Cupertino has a change list. Injury crashes fell below the trend from
+2019, when the county sheriff's reports there stepped down (about 137 a year to 71).
+Bike crash reports held up (table below). We use the standard list check, with no
+special adjustment for Cupertino, because bike reports held up.
+
+The ratios behind these entries, defined as for the Palo Alto table above:
+
+| City and year | Injury crashes | Bike crashes |
+| --- | --- | --- |
+| San Mateo, 2015 | 0.53 | none on record |
+| San Mateo, 2016 | 0.45 | none on record |
+| San Mateo, 2021 | 0.83 | 0.83 |
+| San Mateo, 2022 | 0.75 | 0.62 |
+| Santa Rosa, 2021 | 0.48 | 0.24 |
+| Santa Rosa, 2022 | 0.58 | 0.45 |
+| Santa Rosa, 2023 | 0.72 | 0.51 |
+| Santa Rosa, 2025 | 0.75 | 0.93 |
+| Santa Rosa, 2026 | 0.84 | 0.85 |
+| Cupertino, from 2019 | about 0.7 | 0.76–1.08 in most years, 0.56 in 2021 |
+
+Filling these gaps needs records requests to the police departments: Palo Alto, Los
+Altos, Hayward and Alameda.
+
+#### How a year is flagged
+
+The reporting check compares each police agency's yearly injury crashes and bike injury
+crashes with its own usual year, against the other agencies. A flag prompts a question
+to the department. It is not proof.
 
 - The agency reporting table flags agency-years (one police agency in one year) whose
   injury crash count was out of line with that agency's usual years, judged against the
-  region. A collapse shared by every agency can be flagged too. The module's docstring
-  gives the full rule.
-- The report section and the rough screen also leave out a year marked only as a
-  possible fall (or rise) when the years on both sides are certain ones.
+  region. A collapse shared by every agency can be flagged too. The check's own
+  documentation gives the full rule.
+- The report section and the list check also leave out a year marked only as a possible
+  fall (or rise) when the years on both sides are flagged with certainty.
 - San Francisco has no flagged agency-year.
 - City pages warn where a department the city relies on files far fewer reports for a
-  lasting stretch (`city_drops`).
-
-A flag prompts a question to the department. It is not proof.
+  lasting stretch.
 
 ### Late filing
 
-This applies to every city. Police file reports late, so the last months of each
-download hold too few. In the December 2026 downloads:
+Police file reports late, so the last months of each download hold too few. This applies
+to every city. The checks on changed corners now stop counting before those months. The
+rankings do not yet.
+
+In the December 2026 downloads:
 
 - Oakland's injury crashes on record ran at about 70% of their usual level from April
   2026 and about half from July. Bike crashes ran at about a third.
 - Cupertino's records thinned from July 2026, and Fairfield's from September.
 
-The tools now set aside the latest months that look short of reports
-(`complete_through`). The latest month is always left out. Walking back from the month
-before it, a month is also set aside while it
-holds under 80% of the median month in the year before the latest 12. At most 12 months
-are set aside this way. Where a usual month has under 10 injury crashes, the rule is not
-applied, and only the latest month is left out. This is an estimate, not a test of completeness: a month at 85% of usual is
-kept though it may still be missing reports, and a real fall in crashes below 80% would
-be set aside with the late months. The months kept can still be a little short.
+#### The rule
 
-- The rough screen, the report section "How past changes have gone" and the per-corner
-  test count only to that month.
-- The screen's "too soon" age is measured to it.
+The tools set aside the latest months that look short of reports. The latest month is
+always left out. Walking back from the month before it, a month is also set aside while
+it holds under 80% of the median month in the year before the latest 12. At most 12
+months are set aside this way. Where a usual month has under 10 injury crashes, the rule
+is not applied, and only the latest month is left out.
+
+This is an estimate, not a test of completeness: a month at 85% of usual is kept though
+it may still be missing reports, and a real fall in crashes below 80% would be set aside
+with the late months. The months kept can still be a little short.
+
+Where the rule is used:
+
+- The list check, the report section "How past changes have gone" and the per-corner
+  test count crashes only to that month.
+- The list check's "too soon" age is measured to it.
 - Corner pages end their "since" counts there and say so.
 
-The effect:
+#### The effect
 
-- Oakland: these results come from the download the screen was run on, which counts
+- Oakland: these results come from the download the list check was run on, which counts
   through March 2026. In a newer download the rule keeps months through June 2026, which
-  has not been run. With March as the cut, 47 corners moved to "too soon", and 1 whose rate
-  had read lower no longer did, so it went back on the ranked list. The city line went
-  from 282 since against 266.7 expected to 271 against 252.5.
+  has not been run. With March as the cut, 47 corners moved to "too soon", and 1 whose
+  rate had read lower no longer did, so it went back on the ranked list. The city line
+  went from 282 crashes since the changes against 266.7 expected, to 271 against 252.5.
 - San Francisco lost 1 month. 3 corners whose rate had read lower no longer did. The
   city line did not change (430 since, 442.3 expected).
 - Berkeley lost 1 month, with no change.
 - The per-corner test's city figures for San Francisco, 1.08 (0.96 to 1.20), and
   Oakland, 1.25, did not change. Berkeley's went from 1.56 to 1.58.
 
-### Palo Alto and Los Altos
-
-The two police departments share a records system (Tri-Cities). From 2023, Los Altos
-reports are filed under Palo Alto's agency code, and the project's config reassigns
-them.
-
-Palo Alto's ratios:
-
-- Injury crashes: 0.63 in 2020, 0.70 in 2021, 0.46 in 2022, 0.21 in 2023, 0.37 in 2024
-  and 0.24 in 2025.
-- Bike crashes: 0.25 in 2022, 0.07 in 2023, 0.19 in 2024 and 0.07 in 2025.
-
-A fresh state download on 2026-12-17 matched the November copy for 2016–2025, and the
-county transport agency's data shows the same gap. That points away from reports merely
-still in transit, but does not show where the loss happens or rule out much later
-filing.
-
-Reports appear to have resumed in mid-2026. Palo Alto's injury crashes on record ran at
-about 24–33 a month from June 2026, against about 8 a month in the year before.
-
-In Los Altos, measured against Mountain View police's trend, crashes on record ran about
-half short in 2024–2026. Bike crashes ran about half short in 2023, 2024 and 2026, but
-not in 2025. The reports that remain look even by area, hour and season. That does not
-show that every corner lost the same share of its reports: two corners in one area can
-lose different shares while the area's total stays in step. It only rules out the
-largest unevenness, so judging a Los Altos corner by its share is a reasonable
-approximation, not a proven fair measure.
-
-How the two cities are treated:
-
-- Counts over flagged years are given as "at least".
-- The rough screen judges a corner by its share of its own police agency's bike crashes,
-  not by crashes a year (`--by-share`). A fall on every street alike leaves that share
-  alone. The share counts only the crashes that agency reported at the corner.
-- Los Altos keeps its flagged years (`--keep-flagged`), on that approximation.
-- In Palo Alto so few bike reports remain for 2023–2025 that the share means little. A
-  corner whose police recorded no bike crash on one side is "unmeasured". 3 Palo Alto
-  corners are.
-- Filling the gap needs a records request to the departments.
-
-### Other flagged cities
-
-Of these cities only Cupertino has a change list, so no other changed-corner result
-depends on them.
-
-- San Mateo: no bike crash is on record for 2015–2016, and injury crashes ran at about
-  half (ratios 0.53 and 0.45). That looks like records starting later rather than a
-  department filing less. 2021–2022 show a mild dip (injury 0.83 and 0.75; bike 0.83 and
-  0.62). The missing early years can still reorder corners whose crashes fall in
-  different years, and that has not been checked. A per-year figure should start in
-  2017.
-- Santa Rosa: a real gap from 2021. Injury ratios were 0.48 in 2021, 0.58 in 2022 and
-  0.72 in 2023. Bike ratios were 0.24, 0.45 and 0.51. Both were back near normal by
-  2025–2026 (injury 0.75 and 0.84; bike 0.93 and 0.85). The city page's check flags the
-  department's step (about 679 injury crashes a year before, 384 after). The reports
-  that remained were spread across the city much as before: comparing 2016–2019 with
-  2021–2023 across 16 areas, the largest change in any area's share was 2.8 percentage
-  points. That rules out the largest unevenness, not differences between corners.
-- Hayward: a lasting fall from mid-2025. Injury crashes ran at about 66–96 a quarter,
-  against about 135–180 before. Bike crashes ran at 1–3 a quarter, against 3–17. The
-  fall was not even: across 16 areas the largest change in share was 9.1 points. A share
-  measure would not be safe there.
-- Alameda: the police department's reports nearly stop from the second half of 2025.
-  Injury crashes ran at 7–22 a quarter, against about 40–66, and no bike crash is on
-  record after September 2025. The download has crashes into October 2026. Where the
-  reports are held up is not known.
-- Santa Clara: the police department's reports nearly stop from about April 2026. The
-  last three quarters hold 10, 13 and 5 injury crashes, against about 80–107, and 2026
-  holds 1 bike crash.
-- Cupertino: injury crashes fell to about 0.7 of the trend from 2019, when the county
-  sheriff's reports there stepped down (about 137 a year to 71). Bike crash reports held
-  up (0.76–1.08 in most years, 0.56 in 2021), so the change screen there is left as is.
-
-### Which gaps matter
-
-- Palo Alto and Los Altos matter most, and are already cautioned.
-- In Hayward, Alameda and Santa Clara the gap affects the latest year or two. Even a gap
-  that takes the same share from every corner can reorder corners whose crashes fall in
-  different years, and Hayward's looks uneven. How far the rankings move has not been
-  checked. Yearly charts read the gap as a fall in crashes, and those cities'
-  pages warn of it.
-- Santa Rosa's 2021–2023 gap is past, and by area the reports left were spread much as
-  before.
-- A records request may be worth making for Hayward and Alameda as well as the two
-  Tri-Cities departments.
-
-### The rankings
+#### The rankings are not yet adjusted
 
 The risk ranking and the "more crashes than similar" ranking count every month to the
 end of the records, thin ones included. Their "`records to <month>`" label gives the
@@ -338,15 +565,19 @@ last crash date, not the last month the tools count. The thin months are a few o
 about 140, but they can still reorder corners, and how much has not been checked. This
 is reported here, not changed.
 
-## What the checks found
+### What the checks found
+
+We ran the per-corner test's city figure in several other ways, followed the changed
+corners year by year, and looked for changes in traffic and reporting that could explain
+the result. None of this shows the 1.08 to be too high or too low.
 
 All figures are for the San Francisco quick-build list: 186 confirmed changes at 161
 corners, 164 of them with 36 months or more since. Records run through October 2026.
 
-### Sensitivity of the city figure
+#### Sensitivity of the city figure
 
-A one-off script called `corner_change.run` with each variant. Every row pools the same
-164 changes unless the table says otherwise.
+A one-off script ran the per-corner test's city figure once for each variant. Every row
+pools the same 164 changes unless the table says otherwise.
 
 | Variant | City figure (working 95% range) |
 | --- | --- |
@@ -369,7 +600,7 @@ Read these with care:
 - The figure is not stable over time: it is lower over the first three years after than
   over the full period.
 
-### Year-by-year profile
+#### Year-by-year profile
 
 In San Francisco, measured against the rest of the city, the changed corners had about a
 fifth fewer bike crashes in the four years after their changes than in the four years
@@ -418,7 +649,10 @@ give the first per 1,000 of the second.
 This profile is a description, not a test. It shows the pattern a matched comparison
 would have to explain.
 
-### Traffic and exposure
+#### Traffic and exposure
+
+Changes in traffic across the whole city are allowed for. Changes near the changed
+corners alone are not.
 
 - Citywide changes are carried by the trend. Leaving out 2020–21 barely moves the figure
   (sensitivity table).
@@ -436,7 +670,10 @@ would have to explain.
   cannot rule out crashes moving along a corridor. Crashes not placed at any
   intersection are not counted, so the test cannot see crashes that moved to mid-block.
 
-### Reporting changes
+#### Reporting changes
+
+These are the ways a change in how crashes are recorded could look like a change in
+crashes at San Francisco's changed corners.
 
 - Source system: in San Francisco, nearly every bike injury crash through 2025 is from
   TIMS. CCRS records begin in 2026.
@@ -454,23 +691,23 @@ would have to explain.
   bike-to-bike crashes, which police record less often. That could look like a fall in
   crashes.
 - Late reports: when these checks were run, only the last month was dropped, and nothing
-  tested whether the months before it were complete. The tools now also set aside earlier
-  months that look short of reports ("Late filing" above). That takes one more month from San Francisco and
-  leaves the 1.08 unchanged.
+  tested whether the months before it were complete. The tools now also set aside
+  earlier months that look short of reports ("Late filing" above). That takes one more
+  month from San Francisco and leaves the 1.08 unchanged.
 
-## What we tried and set aside
+### What we tried and set aside
 
 The first version of this work put a label on each changed corner and corrected the city
 figure. Two independent reviews led us to drop both. The per-corner test remains as an
 analysis tool, so its method is kept here as background.
 
-### Labels on single corners
+#### Labels on single corners
 
 The test's labels on single corners can't be defended in a report. Their error rate is
 not known, and readers would take "more than expected" as "the project failed". The
 reports do not show them. They stay in the tool for screening.
 
-The rest of this section is how the test reaches an expected count and a label.
+The next five sections are how the test reaches an expected count and a label.
 
 #### Periods
 
@@ -488,8 +725,7 @@ For a change finished in month *m*:
 
 #### Step 1: what corners like it have
 
-`crash_history.fit_street_model` is fitted to every intersection's bike crashes in the
-before period:
+The street model is fitted to every intersection's bike crashes in the before period:
 
   μᵢ = c · (bike average of i's streets)^b · (i's car crashes, blended with its
   streets')^a
@@ -552,23 +788,22 @@ Notes:
   "fewer".
 - "Too soon to tell" also stays whenever R₁ < 20, however many months have passed.
 
-The rough screen for the ranked list has its own thresholds, set out under "What we
-do".
+The list check has its own thresholds, set out under "The list check" above.
 
-### Placebo in place
+#### Placebo in place
 
-`--placebo YYYY-MM` pretends a change happened in a given month at the 50 corners with
-the most bike crashes before it.
+A placebo run pretends a change happened in a given month at the 50 corners with the
+most bike crashes before it.
 
 - In San Francisco the pooled index was 0.99 (pretend changes in 2019) and 0.95 (2021).
 - In the Los Altos area it was 1.25 and 1.20, with ranges that include 1. Read these two
   with caution: Los Altos and Palo Alto show low bike-crash counts since 2023, years
   that follow both pretend dates.
-- The `placebo` function does not check the change list, so a pretend corner can be one
-  that really changed. Neither result is a sample known to be unchanged, so neither
-  measures how often the labels are wrong.
+- The placebo run does not check the change list, so a pretend corner can be one that
+  really changed. Neither result is a sample known to be unchanged, so neither measures
+  how often the labels are wrong.
 
-### The check before the change, and why it was withdrawn
+#### The check before the change, and why it was withdrawn
 
 A placebo in time pretended each change happened 36 months earlier, with its after
 period ending the month before the real change. The two-month gap after the pretend date
@@ -597,7 +832,7 @@ That gave 0.93 (0.83–1.04), and 1.10 for the same check in time. Each fit scal
 every listed corner, including ones already changed by then. It rests on the same
 unresolved question, so it is not adopted either.
 
-### The two reviews
+#### The two reviews
 
 Codex (round 1, loop `change-method-1`) and a second, independent Claude reviewer each
 read this write-up and the code. Neither saw the other's report. They agreed on three
@@ -614,59 +849,84 @@ finding out.
 
 | Finding | Response |
 | --- | --- |
-| "The expected count, the range and the label"; also 164 tests at once | Labels are not shown in any report. They stay in the tool for screening. The rough screen is a separate sort for the ranked list. |
+| "The expected count, the range and the label"; also 164 tests at once | Labels are not shown in any report. They stay in the tool for screening. The list check is a separate step that orders the ranked list. |
 | "The check before the change, and why it was withdrawn" | Correction and conclusion withdrawn. |
 | "Leave-self-out" overstated | Corrected (Step 1). |
 | Constant EB weight (Step 2) | Testing spread power 2 or a fitted power, chosen by calibration at corners like these, is on the list. |
-| City figure pooled different rows in the code and the table | Fixed: `run` now pools only changes with 36 months or more since, with a test. |
-| "The city figures": the interval assumes independence | A corridor bootstrap that refits the model is one candidate, to be validated; no interval method is established yet. |
+| City figure pooled different rows in the code and the table | Fixed: the tool now pools only changes with 36 months or more since, with a test. |
+| "The per-corner test's city figure": the interval assumes independence | A corridor bootstrap that refits the model is one candidate, to be validated; no interval method is established yet. |
 | "Sensitivity of the city figure": how comparison groups were chosen | Stated beside the table. |
 | "Reporting changes" | Stated there. |
 | Before period from 2015 assumes a stable share for years | The profile shows the share moving. The report section caps each corner's before period at 48 months. A cap for this tool, about five years, is on the list. |
 | Matched comparison is the better design (both); the stacked form is the second reviewer's suggestion | Proposed as the next step (below). |
 
-## The next step: a matched comparison, year by year
+### The next step: a matched comparison, year by year
 
-Both reviewers recommended matched comparisons. Our proposal, to be reviewed
-before it is built:
+A matched comparison sets each changed corner beside a few unchanged corners that had a
+similar record, and follows both year by year. Both reviewers recommended it. Our
+proposal, to be reviewed before it is built:
 
 1. One stack per change: the changed corner and a few unchanged corners.
-   - Controls come from corners at least 150 m from any listed change, on
-     other streets, with no listed work in the window.
-   - They are matched on bike crashes in the earliest years available
-     (about −4 to −3), on car-only crashes and on the street model's
-     prediction.
-   - Years −2 and −1 are kept out of the matching, so the check in step 3 is
-     not just the matching played back.
+   - Controls come from corners at least 150 m from any listed change, on other streets,
+     with no listed work in the window.
+   - They are matched on bike crashes in the earliest years available (about −4 to −3),
+     on car-only crashes and on the street model's prediction.
+   - Years −2 and −1 are kept out of the matching, so the check in step 3 is not just
+     the matching played back.
    - A control used in several stacks is counted once in the error.
-2. Counts per corner and year, from −4 to +4. Records from January 2015 to
-   October 2026 give 142 months, so not every change has every year. The
-   number of corners in each year is shown.
-   - A Poisson model is fitted with a fixed effect for each corner in each
-     stack and one for each stack-year.
-   - The corner effects absorb a misfit of the street model only where it is
-     constant over time.
+2. Counts per corner and year, from −4 to +4. Records from January 2015 to October 2026
+   give 142 months, so not every change has every year. The number of corners in each
+   year is shown.
+   - A Poisson model is fitted with a fixed effect for each corner in each stack and one
+     for each stack-year.
+   - The corner effects absorb a misfit of the street model only where it is constant
+     over time.
    - Errors are clustered by project corridor.
-3. A check that changed and matched corners moved together in years −2 and
-   −1. If they did not, the section says the figure can't be given. Passing
-   does not prove they would have moved together afterward.
-4. The figure: the average of the after years, with its range and the
-   year-by-year picture.
+3. A check that changed and matched corners moved together in years −2 and −1. If they
+   did not, the section says the figure can't be given. Passing does not prove they
+   would have moved together afterward.
+4. The figure: the average of the after years, with its range and the year-by-year
+   picture.
 
-Until that exists and has been reviewed, the report section describes and
-does not judge, and the rough screen stays a sort for the list.
+Until that exists and has been reviewed, the report section describes and does not
+judge, and the list check only orders the list.
 
-## Limits that remain
+### Limits that remain
+
+These limits apply to everything above.
 
 - No rider counts at corners. A new protected lane draws riders, and more riders can
   mean more crashes even when each trip is safer. The counts are crashes, not risk per
   trip.
 - Projects missing from the list, or done in stages, blur the periods.
-- Cities pick corners for reasons nothing here measures. A matched
-  comparison reduces this but cannot remove it.
-- Late filing: the rule for which months to count is a rule of thumb. A month just
-  over its 80% line can still be short of reports. Where a usual month has under 10
-  injury crashes the rule is not applied, so thin months at the end stay in the counts.
-- A council reader will take any figure as a verdict. The wording must say
-  what was measured and what was not. That is why "Changed, still watching"
-  calls no corner fixed.
+- Cities pick corners for reasons nothing here measures. A matched comparison reduces
+  this but cannot remove it.
+- Late filing: the rule for which months to count is a rule of thumb. A month just over
+  its 80% line can still be short of reports. Where a usual month has under 10 injury
+  crashes the rule is not applied, so thin months at the end stay in the counts.
+- A council reader will take any figure as a verdict. The wording must say what was
+  measured and what was not. That is why "Changed, still watching" calls no corner
+  fixed.
+
+### Commands and files
+
+For those who want to run the checks or read the code.
+
+- The list check: `python -m bike_safety_ca.checks.rough_change`.
+  - `--by-share` judges a corner by its share of its police agency's bike crashes (Palo
+    Alto and Los Altos).
+  - `--keep-flagged` keeps the flagged years (Los Altos).
+- The per-corner test: `python -m bike_safety_ca.checks.corner_change`. In code its
+  function is `corner_change.run`, which pools the same changes as the command line.
+  - `--placebo YYYY-MM` runs the placebo in place (the `placebo` function).
+- The reporting check: `python -m bike_safety_ca.checks.reporting`. The module's
+  docstring gives the full rule for a flag.
+- `city_drops`: the lasting falls in a department's reports that city pages warn of.
+- `complete_through`: the last month counted under the late-filing rule.
+- `holdout.placed` and `network/junctions.py`: the rules that place a crash at an
+  intersection.
+- `config/streets/changes.yaml`: the confirmed changes.
+  `config/streets/sf_quick_builds.yaml`: the San Francisco quick-build list, in the same
+  form.
+- `crash_history.fit_street_model`: the street model fitted in step 1 of the per-corner
+  test.

@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop change-method-4 accepted in round 1)
+- Status: complete (loop change-method-5 accepted in round 3)
 - Next action: methods review, round 1
 - Base commit: `3680e2e` (branch sf-quick-builds, PR #417); snapshot: `/tmp/bsc-review/change-method-r1/`
 - Open findings: none yet
@@ -370,4 +370,96 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 - Snapshot reviewed: /tmp/bsc-review/change-method-4-r1 (tree 2c0f0cfa0075527bbb8c0cff801c517ea05626db)
 - CM-14 resolved. The San Mateo paragraph now explains that missing early years can reorder corners and says the effect has not been checked. It qualifies the explanation for the gap, preserves the figures and the 2017 recommendation, and adds no unsupported claim.
 - Review limited to the San Mateo edit. The staged diff passed the reverse check.
+- Verdict: accepted
+
+## Loop change-method-5 (Geoff's standing yes, 2026-12-17)
+
+- Loop: `change-method-5`, round 1 of at most 3, expires 2026-12-18T00:27Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 1baf475 (accepted in change-method-4, tree 2c0f0cfa0075527bbb8c0cff801c517ea05626db).
+- Snapshot: `/tmp/bsc-review/change-method-5-r1` (`staged.diff` is docs/ since 1baf475; `tree/` the staged branch).
+- Tree: `e797cf9739bcb92e0ca8e54d7e3763bd2e5ac0d9`
+- What it does: a wording pass only. Geoff found the opening of "What we do" hard to
+  parse. It is now a numbered list of the three things done for each city. The "rough
+  screen" is renamed "the list check", defined at first use and named the same way
+  throughout; "The city figures" is now "The two city totals", and its cross-references
+  follow. Compressed sentences in the list check, city totals, reporting and late-filing
+  sections are written out in full.
+- Please check: no number, method or claim changed; each rewritten sentence says what
+  the code does (rough_change.city_line takes corners with a word, not too soon, so at
+  least 24 months old and measured); no term is used before it is explained.
+- Checks: markdownlint clean (docs only).
+
+### Verdict, change-method-5, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-5-r1 (tree e797cf9739bcb92e0ca8e54d7e3763bd2e5ac0d9)
+- CM-12 (confirmed, reopened in docs/change_evaluation_method.md:26–30, blocking). Item 1 applies the annual-rate rule to all six cities. With two years each side, 4 then 1 crashes and agency totals of 100 then 20, the annual rate falls from 2 to 0.5 but the share rises from 4% to 5%. A measured Palo Alto corner stays ranked under lines 63–68 and 96–98. Name the two share cities in item 1, or say the list check uses the applicable measure and refer to the rules below. “Annual rate over the usable months before and since” also avoids suggesting only one year on each side at lines 27–28 and 65–66.
+- CM-16 (confirmed, blocking) in docs/change_evaluation_method.md:31–36,123–129. “That total” and “compares it” imply one observed sum with two expectations. A corner with one physical change 30 months ago and a usable rough-test result can contribute to the city line but cannot meet the second calculation's 36-month minimum (lines 152–155 and checks/corner_change.py:353). The second pools changes and can count a corner twice. Say each calculation adds up the crashes for its own eligible cases. Introduce the per-corner test here as the second method. For the city line, specify that the rough test must produce a result, since a measurable annual rate alone does not establish eligibility after the test drops additional months.
+- The staged diff passed the reverse check. No existing numeric values were removed. The new numerals are list numbering and the existing 24-month threshold. The renamed section references match. I checked the per-corner filter directly and used the handoff for city_line because this snapshot lacks rough_change.py. I did not recompute city outcomes.
+- Verdict: changes required
+
+### Handoff, change-method-5, round 2
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-5-r2` (`staged.diff` is docs/ since 1baf475; `tree/` the staged branch;
+  `ref/rough_change.py` from change-states 53e8d6d for the city line and rules).
+- Tree: `199d0b3d2506405116866ad592e3f0a1efdf528f`
+- CM-12: "What we do" step 1 now names Palo Alto and Los Altos as the share cities and
+  says "per year over the usable months before and since"; Part 2 "The measure" and
+  "The rule, in order" match.
+- CM-16: step 2 says the two totals are separate calculations over different cases; the
+  city line takes corners at least two years old with a rough-test result; the
+  per-corner test takes changes with 36+ months and counts changes, not corners.
+- Also in this round, at Geoff's request (2026-12-17): the whole write-up is reorganised
+  into "In short" (plain, about a page) and "Details for those who want them". The
+  Palo Alto and Los Altos part is retold in plain order (what happened, how big, why it
+  matters, how we adjust, then detail), with new aggregate counts from the CCRS download
+  (each police department's own reports by year and injury/no injury; Mountain View
+  citywide). "Other cities" now ends each city with "we adjust by" or "we should adjust
+  but don't yet". Ratios moved to captioned tables.
+- Please check: nothing in Part 1 claims more than Part 2 supports; no number, method or
+  claim from 1baf475 was lost or changed (a script found every old numeric token still
+  present); each "we adjust by" says what the code does.
+- Checks: markdownlint clean (docs only).
+
+### Verdict, change-method-5, round 2
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-5-r2 (tree 199d0b3d2506405116866ad592e3f0a1efdf528f)
+- CM-12 resolved. The opening identifies both share cities. The first city total now agrees with ref/rough_change.py:264–269.
+- CM-16 (confirmed, still blocking) in docs/change_evaluation_method.md:48–50,221–223. The two sums are now distinct, but the text guarantees that two changes count twice. Both must qualify independently, as lines 264–267 explain. A first change followed by another 18 months later cannot supply 36 usable after months, even if the second qualifies. Also, 36 months with only 19 agency bike crashes elsewhere yields no estimate (checks/corner_change.py:186–199,260,353). Say “Each change with an estimate and at least 36 usable months afterward counts separately. A corner can count twice if both changes qualify.” Apply this in both places.
+- CM-17 (confirmed, blocking) in docs/change_evaluation_method.md:69–71,328–330,365–366. Mountain View's citywide injury counts cannot rule out less traffic in Palo Alto or Los Altos. Local travel may differ, crashes are not traffic counts, and the comparison uses different agency coverage. Likewise, a changed corner could look safer partly because of underreporting even if crashes actually fell. Remove “So the cause is not less traffic” and qualify both “only because” statements. This also agrees with lines 100–103 and 655–656.
+- CM-18 (confirmed, blocking) in docs/change_evaluation_method.md:82–83,335–340. The table shows 157 and 188 injury reports in 2020 and 2021 versus about 350 annually in 2016–2019. The non-injury series also fell by 2020. “Palo Alto's fall started in 2022” conflicts with those counts. Say reports fell further in 2022, then nearly stopped in 2023–2025, or specify the comparison that isolates a separate decline starting in 2022.
+- CM-19 (confirmed, blocking) in docs/change_evaluation_method.md:155–162,470–473. The usable-month list omits the removal of years with zero bike crashes recorded by the corner's main agency (ref/rough_change.py:324–331). Even without a reporting flag, a zero year followed by six usable months can leave only six months since for a change over two years old. Include that exclusion. For Cupertino, replace “We do not adjust” with “We use the standard list check, with no special adjustment for Cupertino” since lines 159–162 and 424–427 still apply.
+- The staged diff passed the reverse check. No old numeric token was lost. I exercised standing and city_line with synthetic inputs and checked the per-corner filter. I checked the new aggregates for internal consistency only, without access to records.
+- Verdict: changes required
+
+### Handoff, change-method-5, round 3
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-5-r3` (`staged.diff` is docs/ since 1baf475; `tree/`; `ref/rough_change.py`).
+- Tree: `956304105f8a4ba3b104523c440c5a386426eccc`
+- CM-16: both places now say each change with an estimate and at least 36 usable months
+  since counts separately, so a corner can count twice if both its changes qualify.
+- CM-17: "So the cause is not less traffic" replaced by a qualified sentence (makes an
+  area-wide fall unlikely as the whole explanation; crashes on record are not traffic
+  counts and the cities' travel can differ). Both "only because" sentences now say
+  "partly or wholly".
+- CM-18: Palo Alto's reports were already about half in 2020–2021, fell further in 2022
+  and nearly stopped in 2023–2025; the Part 1 city line matches.
+- CM-19: the usable-month list adds the year left out when the corner's main agency
+  recorded no bike crashes in the city (rough_change.py series()), with its effect on
+  usable months. Cupertino: "We use the standard list check, with no special
+  adjustment for Cupertino, because bike reports held up."
+- Checks: markdownlint clean.
+
+### Verdict, change-method-5, round 3
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-5-r3 (tree 956304105f8a4ba3b104523c440c5a386426eccc)
+- CM-16 resolved. Both passages now require an estimate and 36 usable months for each change to enter the per-corner total. The list check separately requires a rough-test result and an age of at least 24 months.
+- CM-17 and CM-18 resolved. The text allows for local traffic differences and partial reporting effects. Palo Alto's 2020–2021 counts are 45–54% of the stated baselines, falling to about 23% in 2022, consistent with both summaries.
+- CM-19 resolved. The usable-month rules now cover years with zero agency bike crashes. Cupertino follows the standard list check. CM-12 remains resolved.
+- The staged diff passed the reverse check. I compared the wording with ref/rough_change.py and checks/corner_change.py, checked the table arithmetic and found no missing numeric values. I did not independently recompute the aggregate counts from records. No open findings.
 - Verdict: accepted
