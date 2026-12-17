@@ -3,16 +3,16 @@
 An empirical Bayes before/after study of single intersections (Hauer,
 *Observational Before-After Studies in Road Safety*, 1997; the Highway Safety
 Manual's Part B method).  The comparison-group study in ``checks.before_after``
-compares a corner with its own past.  That past is why a corner was picked: a
-corner listed for a bad stretch tends to have fewer crashes afterwards with no
-change at all (regression to the mean).  Here the count expected after the
+compares a corner with its own past.  When a corner is picked after a bad
+stretch, its count can fall even without a project (regression to the mean).  Here the count expected after the
 change, had nothing changed, starts from a blend of two things:
 
 - what corners like it have: the rankings' own model
   (``crash_history.fit_street_model``, spread power 1), fitted to the bike
   crashes of the before period.  It predicts a corner from the bike crashes at
-  the other intersections on its streets (never its own) and from car crashes,
-  so the corner's own bike crashes count once: in the blend;
+  the other intersections on its streets and from car crashes.  The corner's
+  own count is left out of that street sum, though the corner is still one of
+  the observations the model is fitted to (ordinary empirical Bayes);
 - the corner's own bike crashes before the change.
 
 The blend is carried into the after period by the trend: the bike crashes the
@@ -47,11 +47,12 @@ other intersections before it):
 The 1-in-40 chance is worked out by simulation, from the uncertainty in the
 corner's own rate (its blend), in the trend, and in the count itself.  The
 model is taken as known once fitted (a plug-in estimate).  The range given is
-the middle 95% of counts expected with no change.  A check on corners where
-nothing is known to have changed (``--placebo``) shows whether the labels come
-out no more often than they should.  Read the pooled figure, over a city's
-changed corners, for whether changes worked; read a corner's label as what its
-own record can and cannot show yet.
+the middle 95% of counts expected with no change.  ``--placebo`` is a rough check
+at corners picked by their crashes alone; it does not check the change list, so
+it is no known no-change sample, and the labels' error rate is not known.  The pooled figure takes the changes with
+an estimate and at least ``TOO_SOON`` months since.  A methods review found the
+labels unfit for reports and the pooled figure dependent on how corners were
+picked (``docs/change_evaluation_method.md``): use both for screening only.
 
 Output is counts and labels per corner, never individual records.
 """
@@ -238,6 +239,7 @@ def study(
     agency: str,
     too_soon: int = TOO_SOON,
     background: tuple[pd.Series, pd.Series] | None = None,
+    comparison: pd.Index | None = None,
 ) -> tuple[dict[str, Any] | None, tuple[pd.Series, pd.Series] | None]:
     """One change's counts and label (None when the before period is too short), and
     the model fit used (predicted counts and shapes), to reuse for another change with
@@ -247,7 +249,9 @@ def study(
     and ``bike`` (a bike crash, else a car-only crash), without flagged agency-years
     (``unflagged``); ``sites``: every intersection.  ``agency`` (``main_agency``) sets
     the months counted and the trend.  ``background`` reuses a fit already made for
-    this agency and before period.  Raises ``ValueError`` when fewer than
+    this agency and before period.  ``comparison``: the intersections whose bike
+    crashes set the trend (default every intersection); the corner itself never
+    does.  Raises ``ValueError`` when fewer than
     ``MIN_TREND`` bike crashes elsewhere set the trend before the change.
     """
     first = int(events.month.min())
@@ -268,7 +272,8 @@ def study(
     # in that agency's reporting moves the expected count with it.  Other changed
     # corners stay in: leaving out corners picked for their crashes before would leave
     # corners picked for having few, whose later crashes rise back toward the usual.
-    others = sites[sites != change.site]
+    group = sites if comparison is None else sites.intersection(comparison)
+    others = group[group != change.site]
     trend_before = int(count(same, before_months)[others].sum())
     trend_after = int(count(same, after_months)[others].sum())
     if trend_before < MIN_TREND:
@@ -306,11 +311,14 @@ def run(
     changes: Sequence[Change],
     flagged: set[tuple[str, int]],
     too_soon: int = TOO_SOON,
+    comparison: pd.Index | None = None,
 ) -> tuple[pd.DataFrame, dict[str, float], list[str]]:
     """Each change's row, the pooled index over them (``before_after.pooled``, from
-    the expected counts here, over the rows with an estimate), and the changes
+    the expected counts here, over the rows with an estimate and at least
+    ``too_soon`` months since: the rows that get a label), and the changes
     skipped.  Crashes in a flagged agency-year are left out first, whoever reported
-    them.  Changes with the same agency and month share one model fit."""
+    them.  Changes with the same agency and month share one model fit.
+    ``comparison`` as in ``study``."""
     last = int(events.month.max()) - 1 if not events.empty else 0
     events = unflagged(events[events.month <= last], flagged)
     if events.empty:
@@ -322,7 +330,16 @@ def run(
             agency = main_agency(events, change, last)
             key = (agency, change.month)
             row, fit = study(
-                events, sites, streets, change, last, flagged, agency, too_soon, fits.get(key)
+                events,
+                sites,
+                streets,
+                change,
+                last,
+                flagged,
+                agency,
+                too_soon,
+                fits.get(key),
+                comparison,
             )
         except (RuntimeError, ValueError, np.linalg.LinAlgError) as error:
             skipped.append(f"{change.name} ({error})")
@@ -333,7 +350,8 @@ def run(
             skipped.append(f"{change.name} (fewer than {MIN_BEFORE} months before)")
         else:
             rows.append(row)
-    return pd.DataFrame(rows), pooled(r for r in rows if r["estimated"]), skipped
+    full = (r for r in rows if r["estimated"] and r["months_after"] >= too_soon)
+    return pd.DataFrame(rows), pooled(full), skipped
 
 
 def placebo(

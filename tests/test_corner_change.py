@@ -101,6 +101,34 @@ def test_a_real_fall_at_busy_corners_reads_as_fewer() -> None:
     assert total["index"] < 0.4
 
 
+def test_the_pooled_figure_takes_only_changes_with_enough_months_since() -> None:
+    sites, streets, events = city()
+    early = cc.placebo(events, sites, 60, 3)
+    late = [cc.Change(f"late {c.name}", c.site, MONTHS - 20) for c in early]
+    table, total, _ = cc.run(events, sites, streets, early + late, set())
+    assert table.estimated.all() and len(table) == 6
+    assert total["places"] == 3
+    assert total["after"] == table[table.months_after >= cc.TOO_SOON]["after"].sum()
+
+
+def test_the_trend_can_come_from_a_chosen_group_of_corners() -> None:
+    # Only the first row's corners rise after month 60: a trend taken from them
+    # expects more since than one from the whole city, and the corner itself
+    # never sets its own trend.
+    sites, streets, events = city()
+    rising = events.site.lt(30) & events.month.ge(60)
+    events = pd.concat([events, events[rising & events.bike]], ignore_index=True)
+    chosen = cc.placebo(events, sites, 60, 5)
+    everywhere, _, _ = cc.run(events, sites, streets, chosen, set(), too_soon=0)
+    same, _, _ = cc.run(events, sites, streets, chosen, set(), too_soon=0, comparison=sites)
+    pd.testing.assert_frame_equal(everywhere, same)
+    group, _, _ = cc.run(events, sites, streets, chosen, set(), too_soon=0, comparison=sites[:30])
+    assert (group.expected > everywhere.expected).all()
+    alone = cc.Change("alone", 0, 60)
+    with pytest.raises(ValueError, match="elsewhere"):
+        cc.study(events, sites, streets, alone, MONTHS - 2, set(), "A", comparison=sites[:1])
+
+
 def test_too_soon_until_the_months_are_there() -> None:
     sites, streets, events = city()
     chosen = cc.placebo(events, sites, MONTHS - 20, 5)
