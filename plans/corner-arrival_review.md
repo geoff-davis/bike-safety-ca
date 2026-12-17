@@ -1,0 +1,62 @@
+# Review handoff: corner-arrival
+
+- Status: ready for reviewer
+- Loop: corner-diagrams-1 (task renamed corner-arrival in round 2, CD-03), at most 3 rounds and 60 minutes, from 2026-12-17T00:58Z
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude),
+  pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-corner-diagrams` (branch `corner-diagrams`)
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Base: `origin/email-text` c281843 (PR 412, on 411, on 410). The staged diff
+  is only this change.
+
+## Round 1
+
+- What it does: a corner page's "Open on the crash map" button now opens the
+  recorded crashes' view on the corner (`crash-map.html?corner=<pin>#<lat>,<lon>,18`,
+  no `view=`), the state "See this intersection's crashes" leaves: the
+  corner's collision diagrams and its crash list show on arrival, on wide
+  screens and phones, with no extra click (Geoff: "let's make them visible").
+  It used to open the risky or stand-out view with the corner's pop-up, where
+  the diagrams took a further click. What those pop-ups said is on the corner
+  page itself. The pin is chosen as before (CP-02: only a pin within
+  `SAME_CORNER` of the corner, the risky list's first); with none, the link
+  is `crash-map.html#<lat>,<lon>,18`, the recorded crashes close on the corner.
+  The crash map itself is unchanged.
+- Seen in a browser (real build, a Palo Alto corner on both lists): at
+  1280x800 and 390x844 the map lands in the recorded crashes at the
+  intersection view, the line "<streets>: 7 bike crashes recorded here" above
+  it, the diagrams around the corner, uncovered on the phone, and the crash
+  list in the side panel (wide). Print is unaffected (no map change).
+- Checks: `make check` passed (2040 tests).
+- Not in scope: the reports' and decks' crash-map links (`city_report.crash_link`).
+- Tree: 64e3e9175b824dde97e776498909fe995f94c5ae
+
+## Verdict, corner-diagrams-1, round 1 (corner page links)
+
+- CD-02 (confirmed, blocking) in `src/bike_safety_ca/site/corner_pages.py:164–172`. The explicit fragment prevents the map from including crashes across the city line. In the synthetic `tests/test_movement_page.py::_places` fixture, `?corner=34.06000,-118.04000#34.06000,-118.04000,18` drew no diagrams and reported “1 bike crash recorded here, 0 shown with the filters on”. The same query without the fragment opened at zoom 18 with area=all and drew the crash. The map widens the area only for an unframed corner on arrival (`report/movement_map.html:1669`), while seeAt does so even for a boundary corner. Use the corner query alone for matching pins and retain the zoom fragment for the no-pin fallback. Test the generated link against the boundary fixture and an interior corner.
+- CD-03 (confirmed, nonblocking) in `plans/corner-diagrams_review.md:1`. The staged diff replaces a previous accepted review of issue #380 under the same task and loop name. Preserve that record and distinguish the new review before committing.
+- The staged diff passed the reverse check. All 174 site and share tests passed. I ran the synthetic map JavaScript fixture for both locations and relied on the implementer’s browser checks for layout.
+- Verdict: changes required
+
+## Round 2
+
+- CD-02: a corner with a pin now links \`crash-map.html?corner=<pin>\` with no
+  fragment, so the map frames it unframed-style and widens the area for a
+  corner with crashes beyond the city line; with no pin the link stays
+  \`crash-map.html#<lat>,<lon>,18\`. Seen in a browser on the real build: a
+  Palo Alto corner on the boundary with East Palo Alto lands with the area
+  "Palo Alto and about 490 feet (150 m) around it", "8 bike crashes recorded
+  here" and every diagram drawn, at 1280x800 and 390x844; an interior corner
+  lands as in round 1.
+- CD-03: this handoff was \`plans/corner-diagrams_review.md\`, which already
+  held #380's accepted review. That file is restored unchanged, and this one is
+  \`plans/corner-arrival_review.md\`.
+- Checks: \`make lint\`, \`make typecheck\`, \`tests/test_site.py\` and
+  \`tests/test_share.py\` (174 passed).
+- Tree: 5a56a4b675baf5e7e419bcef4eab96eaec321971
+
+## Verdict, corner-diagrams-1, round 2
+
+- CD-02 resolved. I passed the generated links into the synthetic map JavaScript fixture. Both opened recorded crashes at zoom 18 without a popup. The boundary corner widened to area=all and drew its one crash. The interior corner retained the city filter and drew both crashes. The no-pin fallback retains its coordinate fragment.
+- CD-03 resolved. The earlier accepted review remains in corner-diagrams_review.md, unchanged in the staged diff. This review uses corner-arrival_review.md.
+- The staged diff passed the reverse check. All 174 site and share tests passed. I relied on the implementer’s browser checks for layout. No open findings.
+- Verdict: accepted
