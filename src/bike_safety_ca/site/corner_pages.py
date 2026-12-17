@@ -177,6 +177,8 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
+    # No message to city staff here, only on the city page: one about a single corner can
+    # read as a complaint (Geoff, 2026-12-17).
     return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
 
 
