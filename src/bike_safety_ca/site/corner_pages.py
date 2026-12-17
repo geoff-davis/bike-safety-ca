@@ -18,7 +18,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build, share
+from bike_safety_ca.site import build
 
 FOLDER = "corner"
 
@@ -126,22 +126,6 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
-def city_letter(city: build.City) -> str:
-    """What a city page's message to city staff says (``share.letter``): up to three of
-    its listed corners, the stand-out ones first (their comparison reads without the
-    model), each with the words its page leads with; "" where it lists none."""
-    found = listed(city)
-    chosen = sorted((c for c in found if "unusual" in c), key=lambda c: int(c["unusual"]))
-    chosen += sorted((c for c in found if "unusual" not in c), key=lambda c: int(c["risk"]))
-    if not chosen:
-        return ""
-    lines = "\n".join(f"- {c['name']}: {_said(c)[0]}" for c in chosen[:3])
-    return (
-        f"The bike safety page for {city.name} lists intersections worth a closer look."
-        f" Among them:\n\n{lines}"
-    )
-
-
 def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
     """One corner's page: what the lists say, then its place on each list, with the
     notes the city page gives it there."""
@@ -186,17 +170,15 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + f'<p><a class="button" href="../../crash-map.html?{opens}#{at},18">'
         "Open on the crash map</a></p>"
-        f"{share.STAFF_SLOT}"
         "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
         f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
-    made = build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
-    # What the Share menu's message to city staff says (``share.letter``).
-    said_here = f"The intersection of {corner['name']} in {city.name}: {said[0]}"
-    return made.replace("</head>", share.letter_tag(said_here) + "</head>", 1)
+    # No message to city staff here, only on the city page: one about a single corner can
+    # read as a complaint (Geoff, 2026-12-17).
+    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
 
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:

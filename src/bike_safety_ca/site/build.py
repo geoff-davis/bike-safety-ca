@@ -4304,9 +4304,10 @@ def add_addresses(out: Path, url: str) -> None:
         page.write_text(text[: tag.end()] + link + text[tag.end() :])
 
 
-def _told(said: str, text: str) -> str:
+def _told(said: str, text: str, subject: str = "") -> str:
     """The page with ``said`` in its head as its message to city staff, if any."""
-    return text.replace("</head>", share.letter_tag(said) + "</head>", 1) if said else text
+    tag = share.letter_tag(said, subject)
+    return text.replace("</head>", tag + "</head>", 1) if said else text
 
 
 def add_share(out: Path, url: str) -> None:
@@ -4763,7 +4764,11 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
         # What the Share menu's message to city staff says (``share.letter``).
-        told = corner_pages.city_letter(city)
+        subject, told = share.city_letter(
+            city.name,
+            comparison=shows_unusual(city),
+            schools="schools" in _study_kinds(route_studies(city)),
+        )
         page(
             f"{city.id}/index.html",
             _told(
@@ -4783,6 +4788,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                     slides=shapes[city.id][0],
                     cover=shapes[city.id][1],
                 ),
+                subject,
             ),
         )
         for path, text in corner_pages.pages(site, city).items():

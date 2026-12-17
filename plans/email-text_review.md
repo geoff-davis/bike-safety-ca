@@ -128,3 +128,33 @@
 - I built synthetic sites with and without a published address. Each city or corner with a message had matching menu and inline drafts, a blank recipient, the page title and the expected address when configured. Accents and punctuation survived decoding. The city without listed corners had no staff draft.
 - The staged diff passed the reverse check. All 190 site, share and deck tests passed. I reviewed the merged snapshot against the accepted handoffs without rerunning a browser or launching a mail client.
 - Verdict: accepted
+
+## Loop email-text-2 (Geoff's wording changes)
+
+- Loop: `email-text-2`, round 1 of at most 3, 60 minutes from 2026-12-17T18:10Z
+- Implementer: `bsc-implementer-3` (pane wF:p9)
+- Reviewer: `bsc-reviewer` (Codex)
+- What changed, at Geoff's word (2026-12-17): corner pages no longer carry a message to city staff (no `share-letter` tag, no on-page link); the city page's message no longer lists corners or asks for anything. It is a template in `share.CITY_LETTER` / `share.CITY_SUBJECT` ("A bike safety map of <city> that may be useful"), saying what the page shows (school routes only where the city has route exports), the page's link, a corrections address and thanks. The label is now "Share this page with city staff". A second head tag carries the subject. `corner_pages.city_letter` is gone.
+- Checks: `make check` passed before the last wording edit (dropping "The site is free and independent."); after it, `make lint`, `tests/test_share.py` and the site tests for corners and share pass. Full `make check` runs again before the commit.
+- Snapshot: `/tmp/bsc-review/email-text-2-r1`; Tree: `e9d6c22b04e9e1f9cab4d0da6d33d4dcc92445d5`
+
+## Verdict, email-text-2, round 1 (PR 412 wording changes)
+
+- Reviewed tree `e9d6c22b04e9e1f9cab4d0da6d33d4dcc92445d5`. This entry applies to the wording request above. The earlier ET-01 follow-up used the same loop and round numbers.
+- ET-03 (confirmed, blocking) — `src/bike_safety_ca/site/build.py:4767` treats any route export as school routes. With the station-only case from `test_a_city_s_lead_names_the_trips_its_studies_cover`, the page says “to stations” while both decoded staff drafts promise “the routes children are likely to take to school”. Check the destinations covered by the studies, as the city lead does. Test the decoded draft with station-only and school exports.
+- ET-04 (confirmed, blocking) — `src/bike_safety_ca/site/share.py:131–152` promises a comparison with similar intersections in both templates. I built the synthetic Plainville fixture without the two optional unusual-corner PDFs. It has no ranking, comparison table or comparison map layer, yet the draft says the page shows “which intersections have had more crashes than similar ones”. Gate that clause on the comparison being available and test a city without it. Keep the crash map description and staff links.
+- All 175 site and share tests passed. The staged diff passed the reverse check. The synthetic menu and inline drafts matched, and the corner pages had no staff links. No email was sent.
+- Verdict: changes required
+
+## Round 2, email-text-2
+
+- ET-03, ET-04: `share.city_letter(city, comparison, schools)` now names only what the page has: crashes always; the comparison with similar intersections only where `shows_unusual(city)`; children's school routes only where the city's route studies include schools (`_study_kinds`). Station-only or no-study cities get no route clause. Tests in `tests/test_share.py` cover all three lists.
+- Checks: `make lint`, `make typecheck`, `tests/test_share.py` and `tests/test_site.py` (175) pass.
+- Snapshot: `/tmp/bsc-review/email-text-2-r2`; Tree: `558ae618fe59655ff9f1e65e4a20c68ab1c6441f`
+
+## Verdict, email-text-2, round 2
+
+- ET-03 and ET-04 resolved for PR 412. I built four synthetic sites combining station-only or school studies with and without map comparisons. Both decoded staff links matched on each city page. Only school studies prompted the school clause. Plainville without rankings, comparisons or studies mentioned only the crash map. Corner pages had no staff links.
+- The comparison clause follows map availability, so a comparison table alone will not trigger it. This matches the round 2 scope.
+- All 175 site and share tests passed. The staged diff passed the reverse check. No open findings.
+- Verdict: accepted
