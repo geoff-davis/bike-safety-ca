@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop change-method-2 accepted in round 2)
+- Status: complete (loop change-method-4 accepted in round 1)
 - Next action: methods review, round 1
 - Base commit: `3680e2e` (branch sf-quick-builds, PR #417); snapshot: `/tmp/bsc-review/change-method-r1/`
 - Open findings: none yet
@@ -349,3 +349,25 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 - CM-14 (confirmed, still blocking) in docs/change_evaluation_method.md:287–289. The causes and both later ranking passages are corrected, but I missed the same claim in the San Mateo paragraph in round 2. “A gap that lowers every corner alike does not affect rankings within the city” contradicts lines 315–318. If two corners have 4 and 0 crashes in the missing years and 10 and 12 later, omitting the same years for both changes the totals from 14 versus 12 to 10 versus 12. No ranking sensitivity check is reported. Delete the ranking assurance and retain the recommendation to start per-year figures in 2017.
 - The staged diff passed the reverse check. No numerical values were lost. I did not access records or recompute city outcomes. Round 3 of 3 ends with CM-14 open. A new loop needs Geoff's go-ahead.
 - Verdict: changes required
+
+## Loop change-method-4 (Geoff's standing yes, 2026-12-17)
+
+- Loop: `change-method-4`, round 1 of at most 3, expires 2026-12-17T23:22Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: change-method-3 round 3 snapshot (tree c40a10f0bfcf8216ecda377301d9c03003d02776).
+- Snapshot: `/tmp/bsc-review/change-method-4-r1` (`staged.diff` is the change since round 3; `tree/` is the whole branch at 1baf475).
+- Tree: `2c0f0cfa0075527bbb8c0cff801c517ea05626db`
+- Scope: CM-14's last point only. The San Mateo paragraph (docs/change_evaluation_method.md
+  about lines 285–290) no longer claims an even gap leaves rankings alone; it says the
+  missing early years can still reorder corners, that this has not been checked, and keeps
+  the advice to start per-year figures in 2017. Please check CM-14 is resolved and the
+  edit adds no new claim.
+- Checks: markdownlint clean (docs only).
+
+### Verdict, change-method-4, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-4-r1 (tree 2c0f0cfa0075527bbb8c0cff801c517ea05626db)
+- CM-14 resolved. The San Mateo paragraph now explains that missing early years can reorder corners and says the effect has not been checked. It qualifies the explanation for the gap, preserves the figures and the 2017 recommendation, and adds no unsupported claim.
+- Review limited to the San Mateo edit. The staged diff passed the reverse check.
+- Verdict: accepted
