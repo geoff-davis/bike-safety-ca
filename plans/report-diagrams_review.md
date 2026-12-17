@@ -76,3 +76,18 @@
 - I ran the staged report and deck link helpers in isolation and compared eight synthetic URLs to the map's JavaScript key function. Single corners and corridors used the first corner, including ties at 34.015625 and -118.015625. Boundary cases retained area=all. A separate unpinned link kept the risk view and zoom 14.
 - I relied on the implementer's 2043 passing tests and the previous round's rendering checks. I did not rerun the suite or open a browser.
 - Verdict: accepted
+
+## Loop report-diagrams-3 (updated #413 merged in)
+
+- Loop: `report-diagrams-3`, round 1 of at most 3, 60 minutes from 2026-12-17T18:32Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: #413's updated branch (9b39adc, which has the updated #412: no staff email on corner pages) merged in. Conflicted files took #413's versions; this branch's own docs/guide.md edit (from 1f16d04) was re-applied cleanly. The change over #413's branch is this branch's own diff alone (`over-413.diff`: city_report.py, test_actions.py, guide).
+- Checks: `make check` passes (2044 tests).
+- Snapshot: `/tmp/bsc-review/report-diagrams-3-r1`; Tree: `c4d8ec5cd7e5fa02a6041dbce6dc312a88aecb56`
+
+## Verdict, report-diagrams-3, round 1
+
+- Both diffs passed the reverse check. The change over updated PR 413 is confined to the report links, their tests and the guide. PR 412's city-only staff drafts and PR 413's corner links remain intact. RD-01 and RD-02 remain resolved.
+- Eight generated single-corner and corridor links opened the expected diagrams at zoom 18 without a popup in the synthetic JavaScript map. The interior retained the city filter, the boundary widened it, and the map recognized both 34.015625 and −118.015625 at rounding ties.
+- All 340 non-slow action, deck, site and share tests passed, including the briefing PDF test rerun outside the sandbox after Chrome failed to start. No open findings.
+- Verdict: accepted

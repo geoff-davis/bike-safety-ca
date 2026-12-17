@@ -60,3 +60,35 @@
 - CD-03 resolved. The earlier accepted review remains in corner-diagrams_review.md, unchanged in the staged diff. This review uses corner-arrival_review.md.
 - The staged diff passed the reverse check. All 174 site and share tests passed. I relied on the implementer’s browser checks for layout. No open findings.
 - Verdict: accepted
+
+## Loop corner-arrival-2 (main merged in)
+
+- Loop: `corner-arrival-2`, round 1 of at most 3, 60 minutes from 2026-12-17T18:20Z
+- Implementer: `bsc-implementer-3` (pane wF:p9)
+- Reviewer: `bsc-reviewer` (Codex)
+- What changed: `origin/main` (494f5e6, after #410, #411) merged into this branch, no rebase. Six files conflicted (docs/guide.md, plans/corner-pages_review.md, site/corner_pages.py, site/share.py, tests/test_share.py, tests/test_site.py): this branch carried the pre-squash commits of #410 and #411 and an earlier copy of #412. They were resolved to main plus this branch's own change, taken from a clean merge of main, #412's branch and this one, with #412's later commit (eb05043, the city page email) taken back out so it stays in #412.
+- Snapshot: `staged.diff` is against this branch's last commit (so mostly main); `onto-main.diff` is the change as it would land on main, which is the thing to check against the accepted rounds.
+- Checks: `make check` passes (2043 tests).
+- Tree: `e3a249f151fe6c6564708fb8606ad64d90e12584`
+
+## Verdict, corner-arrival-2, round 1
+
+- Both diffs passed the reverse applicability check. The change against main retains the corner email links and the accepted map behavior without adding the city page email. CD-02 and CD-03 remain resolved.
+- I passed the generated corner links through the synthetic JavaScript map fixture. Both opened the recorded crashes at zoom 18 without a popup. The boundary corner widened to all areas and drew its one crash. The interior corner kept the city filter and drew both crashes. The coordinate fallback remains covered by the site tests.
+- All 662 tests across test_site.py, test_share.py, test_actions.py and test_movement_page.py passed, including one rerun outside the sandbox after Chrome failed to launch for the briefing PDF. No open findings.
+- Verdict: accepted
+
+## Loop corner-arrival-3 (updated #412 merged in)
+
+- Loop: `corner-arrival-3`, round 1 of at most 3, 60 minutes from 2026-12-17T18:25Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: #412's updated branch (origin/email-text 8a26b23: no staff email on corner pages; plain city-page message) merged in. Conflicts in docs/guide.md, share.py, test_share.py took #412's versions (this branch's own commit does not touch them); corner_pages.py and test_site.py took #412's versions with this branch's own commit (df15d24) re-applied, which applied cleanly. The change over #412's branch is now this branch's own diff alone (`over-412.diff`).
+- Checks: `make check` passes (2044 tests).
+- Snapshot: `/tmp/bsc-review/corner-arrival-3-r1`; Tree: `d5278c27a40c836f92b9b23b312c4ae1f1d67434`
+
+## Verdict, corner-arrival-3, round 1
+
+- Both diffs passed the reverse check. Relative to updated PR 412, only the corner map link logic and its site tests changed. The city draft retains the conditional comparison and school wording. Corner pages have no staff draft or staff links.
+- I passed both generated links through the synthetic map JavaScript fixture. Both opened recorded crashes at zoom 18 without a popup. The boundary corner included the crash beyond the city line. The interior corner kept the city filter and showed both crashes. The site tests cover the coordinate fallback.
+- All 513 site, share and movement page tests passed. No open findings.
+- Verdict: accepted

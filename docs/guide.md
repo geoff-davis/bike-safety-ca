@@ -1204,12 +1204,21 @@ short tag for the corner's place, so it keeps naming the same corner however
 the ranks change. The city page's tables link to
 each corner's page under its name.
 
-A corner page's Share menu also offers "Email this to city staff": a short,
-plain message to edit in the sender's own email app. It says hello, gives the
-page's first line (the corner's figures), its link, and asks to talk about
-what might help there. The page carries that line in a
-`<meta name="share-letter">` tag in its head, which `share.fill` reads; a
-page without the tag has no such item.
+A city page's Share menu also offers "Share this page with city staff": a
+short, plain message to edit in the sender's own email app, under the subject
+"A bike safety map of <city> that may be useful". It says what the page shows
+(the comparison with similar intersections and children's school routes only where
+the page has them), gives its link,
+gives an address for corrections, and
+thanks staff for their work. It names no corner and asks for nothing. The
+wording is in `share.CITY_LETTER` and `share.CITY_SUBJECT`, to edit in one
+place. The page carries it in `<meta name="share-letter">` and
+`<meta name="share-letter-subject">` tags in its head, which `share.fill`
+reads; a page without them has no such item. The city page also shows the
+same draft as a small link in its text (`share.STAFF_SLOT`), since on a
+phone Share opens the phone's own share sheet instead of the menu. A corner's
+own page has no such message: one about a single corner can read as a
+complaint.
 
 ### Uploading it to Cloudflare Pages
 
