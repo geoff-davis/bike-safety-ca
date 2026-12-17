@@ -1183,6 +1183,15 @@ Cloudflare Pages serves: `los-altos/index.html` is `/los-altos/`, and
 page gets no link, because it is served at any address. A page that already
 has a canonical link stops the build.
 
+Every page with the site's bar, the maps and the decks included, has a Share
+button (`site/share.py`). On a phone with a share sheet it opens the sheet;
+elsewhere it opens a menu with the page's link to copy, a link to email it,
+and a QR code of the page's address. The QR code is drawn when the site is
+built, from the address under `url` (a build without `url` has none), so the
+page fetches nothing from another site. The link and the email take the
+address in the browser, so a map shared from the menu keeps its view. The
+button is hidden in print.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash

@@ -21,7 +21,7 @@ import pytest
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import city_report, findings_deck
+from bike_safety_ca.site import city_report, findings_deck, share
 
 CONFIG = """
 title: Bike safety in Exampleton
@@ -904,7 +904,8 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert '<link rel="icon" href="../logo.svg" type="image/svg+xml">' in city
-    assert "mailto:" not in city and city.count("</footer>") == 1  # no contact: none shown
+    # No contact: none shown (the share control's email link names no address).
+    assert "mailto:" not in city.replace("mailto:?", "") and city.count("</footer>") == 1
     # At the root, where a browser looks for an icon on a page that names none.
     assert (out / "logo.svg").read_text().startswith("<svg ")
     assert (out / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
@@ -921,7 +922,8 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     config.write_text(CONFIG + "contact: Made by A & B, of Exampleton\n")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
-    assert " Made by A &amp; B, of Exampleton</footer>" in home and "mailto:" not in home
+    assert " Made by A &amp; B, of Exampleton</footer>" in home
+    assert "mailto:" not in home.replace("mailto:?", "")  # the share control names no one
 
 
 def _stored(page: str) -> str:
@@ -976,8 +978,11 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         "<title>Bicycle injuries: California &amp; beyond, 2023–2024 | Bike safety in Exampleton"
-        '</title><link rel="icon" href="../logo.svg" type="image/svg+xml"><style>'
+        '</title><meta name="description" content="'
     )
+    # What a search result or a shared link shows of it: its first paragraph.
+    assert re.search(r'<meta name="description" content="[^"]{20,}">', report)
+    assert '<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>' in report
     # The bar, then the report as the page's main part, then the site's footer.
     assert (
         '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-nav">'
@@ -1026,8 +1031,11 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     assert report.count(site.STACKED) == 1
     assert '</svg></div><div class="panels"><svg viewBox="0 0 362 ' in report
     assert "</svg></div><figcaption><em>The same, none left out.</em></figcaption>" in report
-    # Two whole charts with two panels each, and the chart of one panel.
-    assert report.count("<svg") == 7 and report.count('<div class="chart">') == 1
+    # Two whole charts with two panels each, and the chart of one panel (in the page's
+    # main part: the bar's share control has a picture of its own).
+    assert (
+        report.split("<main", 1)[1].count("<svg") == 7 and report.count('<div class="chart">') == 1
+    )
     assert report.count(">Treated<") == 5 and report.count(">Admitted<") == 4
     assert '<div class="wide"><table>' in report and report.count("</table></div>") == 1
     # The same page whichever way the report was stored.
@@ -2583,9 +2591,10 @@ def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> N
     ]
     assert (folder / "destination-map.html").is_file()
     # Written back so that no string can end the script block; the bar is untouched. The
-    # third script end is the bar's block of links to the crash map.
+    # third script end is the bar's share control, the fourth its block of links to the
+    # crash map.
     text = (folder / "map.html").read_text()
-    assert "Ends <\\/script> here" in text and text.count("</script>") == 3
+    assert "Ends <\\/script> here" in text and text.count("</script>") == 4
     assert text.count('id="host-links"') == 1
     assert text.count('<div id="site-bar"><style>') == 1
 
@@ -4399,3 +4408,26 @@ def test_the_reports_box_offers_the_findings_as_slides_where_they_were_written()
     assert '<a href="report/slides/index.html">Slides</a>' in box
     assert box.index("Two-page briefing") < box.index("Slides") < box.index("Full report")
     assert "Slides" not in site._reports_box("report/briefing.html", "", "")
+
+
+def test_every_page_of_a_build_has_one_share_control_but_the_missing_page(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + "url: https://example.org\n")
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    pages = {p.relative_to(out).as_posix(): p.read_text() for p in out.rglob("*.html")}
+    assert pages
+    for rel, text in pages.items():
+        assert share.SLOT not in text, rel
+        # A page with the site's bar or a deck's has the control there; a route map
+        # written before it left room for the bar has neither.
+        barred = "</header>" in text or 'id="site-bar"' in text or 'class="deck"' in text
+        expected = 1 if barred and rel != "404.html" else 0
+        assert text.count('<details class="share-it"') == expected, rel
+    for rel in ("index.html", "exampleton/crash-map.html", "deck/index.html", "methods/index.html"):
+        assert '<details class="share-it"' in pages[rel], rel
+    city = pages["exampleton/index.html"]
+    assert 'value="https://example.org/exampleton/"' in city
+    assert 'aria-label="QR code for this page"' in city

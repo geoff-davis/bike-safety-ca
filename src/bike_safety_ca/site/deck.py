@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build
+from bike_safety_ca.site import build, share
 
 e = html.escape
 
@@ -790,7 +790,8 @@ nav.deck a{color:var(--accent)}
 .on .slide.off{display:none}
 @media STACKED{
   .on .slide.off{display:block}
-  .on nav.deck{display:none}
+  .on nav.deck>:not(.share-it){display:none}
+  .on nav.deck{justify-content:flex-end}
   .slide{width:100%;aspect-ratio:auto;margin:0 0 12px;box-shadow:none}
   .inner{flex-direction:column;align-items:stretch;padding:28px 20px;gap:20px}
   .words{flex:none}
@@ -835,6 +836,7 @@ const asked=()=>(parseInt(location.hash.slice(1),10)||1)-1;
 document.body.classList.add('on');
 document.getElementById('prev').onclick=()=>show(i-1);document.getElementById('next').onclick=()=>show(i+1);
 document.addEventListener('keydown',ev=>{if(!one()||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+if(ev.target.closest&&ev.target.closest('.share-it'))return;
 const k=ev.key;if(['ArrowRight','PageDown',' '].includes(k))show(i+1);
 else if(['ArrowLeft','PageUp'].includes(k))show(i-1);else if(k==='Home')show(0);
 else if(k==='End')show(s.length-1);else return;ev.preventDefault();});
@@ -921,7 +923,7 @@ def _page(
         f'<button id="prev" type="button" aria-label="Previous slide">{arrow(180)}</button>'
         '<span id="at" aria-live="polite"></span>'
         f'<button id="next" type="button" aria-label="Next slide">{arrow(0)}</button>'
-        "</nav>"
+        f"{share.SLOT}</nav>"
         f'<main id="main">{body}</main>'
         f"<script>{SCRIPT}</script></body></html>"
     )

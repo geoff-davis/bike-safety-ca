@@ -1,0 +1,64 @@
+"""The share control (``site/share.py``) and where the build puts it."""
+
+from __future__ import annotations
+
+import pytest
+
+from bike_safety_ca.site import share
+
+
+def test_the_control_offers_a_link_an_email_and_a_qr_code() -> None:
+    made = share.control("https://example.org/exampleton/", "Exampleton | Bike safety")
+    assert made.startswith('<details class="share-it"')
+    assert f'<summary>{share.ICON}<span class="share-word">Share</span></summary>' in made
+    assert 'value="https://example.org/exampleton/"' in made
+    # The email has a subject and the link, and is sent to no one in particular.
+    assert (
+        'href="mailto:?subject=Exampleton%20%7C%20Bike%20safety&amp;'
+        'body=https%3A//example.org/exampleton/"' in made
+    )
+    # Copy link shows only where the script finds a clipboard it may write to.
+    assert '<button type="button" class="share-copy" hidden>Copy link</button>' in made
+    assert 'role="img" aria-label="QR code for this page"' in made
+    assert "@media print{.share-it{display:none!important}}" in made
+    # Drawn here: nothing is fetched from another site.
+    assert "src=" not in made and "http" not in made.replace("https://example.org", "").replace(
+        "https%3A//example.org", ""
+    ).replace("http://www.w3.org/2000/svg", "")
+
+
+def test_without_an_address_there_is_no_qr_code() -> None:
+    made = share.control("", "A page")
+    assert "share-qr" not in made.split("<style>")[0] and 'value=""' in made
+
+
+def test_fill_puts_the_control_in_its_slot_with_the_page_s_title() -> None:
+    page = f"<html><head><title>A &amp; B</title></head><body>{share.SLOT}</body></html>"
+    filled = share.fill(page, "https://example.org/a")
+    assert share.SLOT not in filled and "subject=A%20%26%20B" in filled
+    assert share.fill("<html></html>", "https://example.org/a") == "<html></html>"
+    with pytest.raises(ValueError, match="more than one slot"):
+        share.fill(share.SLOT * 2, "https://example.org/a")
+
+
+def test_hidden_parts_stay_hidden_and_the_menu_fits_a_narrow_window() -> None:
+    # SC-02: the buttons' display rule must not show a hidden Copy link; SC-03: on a
+    # narrow window the menu spans the window rather than hanging off the button.
+    made = share.control("https://example.org/a", "A")
+    assert ".share-it [hidden]{display:none!important}" in made
+    assert "typeof navigator.clipboard.writeText==='function'" in made
+    assert "@media (max-width:480px){.share-menu{position:fixed;left:12px;right:12px;" in made
+    # Wider, a wrapped bar can put the button at the left edge: the open menu is moved
+    # back inside the window, on opening and on a resize.
+    assert "if(r.left<12)m.style.right=(r.left-12)+'px'" in made
+    assert "addEventListener('resize',fit)" in made
+    assert "else tell('');fit()}" in made
+
+
+def test_a_deck_keeps_share_when_stacked_and_leaves_its_keys_alone() -> None:
+    # SC-01: the stacked deck hides its slide buttons but not Share; SC-04: a key
+    # pressed in the share control does not turn the slide.
+    from bike_safety_ca.site import deck
+
+    assert ".on nav.deck>:not(.share-it){display:none}" in deck.STYLE
+    assert "if(ev.target.closest&&ev.target.closest('.share-it'))return;" in deck.SCRIPT
