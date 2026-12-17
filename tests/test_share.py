@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -69,35 +70,72 @@ def test_a_deck_keeps_share_when_stacked_and_leaves_its_keys_alone() -> None:
 
 
 def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> None:
-    # Item 3 of the sharing picks: a plain, prewritten message built from the page's own
-    # figures, opened in the sender's email app to edit.
+    # A city page's message says what the page offers, with no corners named and nothing
+    # asked (Geoff, 2026-12-17), opened in the sender's email app to edit.
     from urllib.parse import unquote
 
-    said = "The intersection of A St / B St in Town: 7 bike crashes & more."
+    subject, said = share.city_letter("Town & Co", comparison=True, schools=False)
+    assert subject == "A bike safety map of Town & Co that may be useful"
     page = (
-        f"<html><head><title>A St / B St, Town | Site</title>{share.letter_tag(said)}</head>"
+        f"<html><head><title>Town | Site</title>{share.letter_tag(said, subject)}</head>"
         f"<body>{share.SLOT}</body></html>"
     )
-    made = share.fill(page, "https://example.org/town/corner/a-st-b-st/")
-    found = re.search(r'<a class="share-staff" href="([^"]+)">Email this to city staff</a>', made)
+    made = share.fill(page, "https://example.org/town/")
+    found = re.search(
+        r'<a class="share-staff" href="([^"]+)">Share this page with city staff</a>', made
+    )
     assert found
     href = html.unescape(found.group(1))
-    assert href.startswith("mailto:?subject=" + quote("A St / B St, Town | Site") + "&body=")
+    assert href.startswith("mailto:?subject=" + quote(subject) + "&body=")
     body = unquote(href.split("&body=", 1)[1])
-    assert body.startswith(
-        "Hello,\n\nThe intersection of A St / B St in Town: 7 bike crashes & more."
+    assert body == (
+        "Hello,\n\nI came across bikesafetyca.org, which maps reported bike crashes in Town & Co"
+        " using the state's public crash records. I thought it might be useful in your work on"
+        " street safety.\n\nThe Town & Co page shows where bike crashes have been reported and"
+        " which intersections have had more crashes than similar ones.\n\n"
+        "https://example.org/town/\n\nIf anything on it looks"
+        " wrong or out of date, the people who run it would like to know:"
+        " info@bikesafetyca.org.\n\nThank you for your work on safer streets in Town & Co.\n"
     )
-    assert "\n\nhttps://example.org/town/corner/a-st-b-st/\n\nCould we talk" in body
+    assert "children are likely to take to school" in share.city_letter("T", True, True)[1]
+    # Only what the page has: no comparison or school routes claimed without them.
+    assert (
+        "The T page shows where bike crashes have been reported.\n"
+        in share.city_letter("T", False, False)[1]
+    )
+    assert (
+        "reported, which intersections have had more crashes than similar ones, and the routes"
+        in share.city_letter("T", True, True)[1]
+    )
     # The page's own small link (for phones, whose Share skips the menu) opens the same.
     here = share.fill(page.replace(share.SLOT, share.SLOT + share.STAFF_SLOT), "https://e.org/")
     assert (
-        f'<a class="share-staff-here" href="{html.escape(share.staff_href("https://e.org/", "A St / B St, Town | Site", said))}">'
+        f'<a class="share-staff-here" href="{html.escape(share.staff_href("https://e.org/", subject, said))}">'
         in here
     )
     assert share.STAFF_SLOT not in here
+    # With no address the link's paragraph goes.
+    assert share.LINK not in share.letter(said, "") and "\n\n\n" not in share.letter(said, "")
     plain = share.fill(
-        page.replace(share.letter_tag(said), "").replace(share.SLOT, share.SLOT + share.STAFF_SLOT),
+        page.replace(share.letter_tag(said, subject), "").replace(
+            share.SLOT, share.SLOT + share.STAFF_SLOT
+        ),
         "https://example.org/",
     )
     assert "share-staff" not in plain and "Email the link" in plain
     assert share.STAFF_SLOT not in plain
+
+
+def test_the_build_fills_a_page_with_only_the_link_to_the_message(tmp_path: Path) -> None:
+    # ET-02: a page with the on-page link's slot and no Share slot is still filled.
+    from bike_safety_ca.site import build
+
+    page = tmp_path / "a" / "index.html"
+    page.parent.mkdir()
+    said = share.letter_tag("Two corners.")
+    page.write_text(
+        f"<html><head><title>T</title>{said}</head><body>{share.STAFF_SLOT}</body></html>"
+    )
+    build.add_share(tmp_path, "https://example.org")
+    text = page.read_text()
+    assert share.STAFF_SLOT not in text and 'class="share-staff-here"' in text

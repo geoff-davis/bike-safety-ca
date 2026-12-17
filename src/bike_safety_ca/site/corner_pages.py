@@ -18,7 +18,7 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca.report import ranking
-from bike_safety_ca.site import build, share
+from bike_safety_ca.site import build
 
 FOLDER = "corner"
 
@@ -174,17 +174,15 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + f'<p><a class="button" href="../../crash-map.html{opens}">'
         "Open on the crash map</a></p>"
-        f"{share.STAFF_SLOT}"
         "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
         f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
-    made = build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
-    # What the Share menu's message to city staff says (``share.letter``).
-    said_here = f"The intersection of {corner['name']} in {city.name}: {said[0]}"
-    return made.replace("</head>", share.letter_tag(said_here) + "</head>", 1)
+    # No message to city staff here, only on the city page: one about a single corner can
+    # read as a complaint (Geoff, 2026-12-17).
+    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
 
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:

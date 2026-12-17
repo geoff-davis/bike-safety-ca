@@ -77,3 +77,18 @@
 - I passed the generated corner links through the synthetic JavaScript map fixture. Both opened the recorded crashes at zoom 18 without a popup. The boundary corner widened to all areas and drew its one crash. The interior corner kept the city filter and drew both crashes. The coordinate fallback remains covered by the site tests.
 - All 662 tests across test_site.py, test_share.py, test_actions.py and test_movement_page.py passed, including one rerun outside the sandbox after Chrome failed to launch for the briefing PDF. No open findings.
 - Verdict: accepted
+
+## Loop corner-arrival-3 (updated #412 merged in)
+
+- Loop: `corner-arrival-3`, round 1 of at most 3, 60 minutes from 2026-12-17T18:25Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: #412's updated branch (origin/email-text 8a26b23: no staff email on corner pages; plain city-page message) merged in. Conflicts in docs/guide.md, share.py, test_share.py took #412's versions (this branch's own commit does not touch them); corner_pages.py and test_site.py took #412's versions with this branch's own commit (df15d24) re-applied, which applied cleanly. The change over #412's branch is now this branch's own diff alone (`over-412.diff`).
+- Checks: `make check` passes (2044 tests).
+- Snapshot: `/tmp/bsc-review/corner-arrival-3-r1`; Tree: `d5278c27a40c836f92b9b23b312c4ae1f1d67434`
+
+## Verdict, corner-arrival-3, round 1
+
+- Both diffs passed the reverse check. Relative to updated PR 412, only the corner map link logic and its site tests changed. The city draft retains the conditional comparison and school wording. Corner pages have no staff draft or staff links.
+- I passed both generated links through the synthetic map JavaScript fixture. Both opened recorded crashes at zoom 18 without a popup. The boundary corner included the crash beyond the city line. The interior corner kept the city filter and showed both crashes. The site tests cover the coordinate fallback.
+- All 513 site, share and movement page tests passed. No open findings.
+- Verdict: accepted
