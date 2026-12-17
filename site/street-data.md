@@ -34,6 +34,19 @@ These are the layers that would help most. Each is useful as a simple file, such
 
 Dated street changes matter most for judging what works. On the crash map, a ranked or stand-out corner's pop-up has a timeline of its bike crashes, month by month. A change at that corner, with its date and a link to where anyone can check it, can be marked on the timeline once we have checked the source, so the crashes before and after can be seen side by side. The timeline shows the dates and the source; it does not judge what a change did. A city that publishes its project dates, or simply tells us about them, lets the timelines show them.
 
+### Send us your finished projects
+
+The most useful single thing a city can send is a list of the street projects it has finished. For each one:
+
+- what was built;
+- where: the street, and its cross streets or the stretch it covers;
+- the month and year it was finished;
+- the kind of change, for example a separated bike lane, a new signal, a road diet, or paint only.
+
+A spreadsheet is fine, and so is a link to a page that already lists them. Send it to [info@bikesafetyca.org](mailto:info@bikesafetyca.org).
+
+This lets us mark the corners that have already been changed, so a city's priority list doesn't point to a corner it has already fixed. It also lets us compare each corner's crashes before the change with its crashes since. The month matters: when a source gives only the year, we can't tell which crashes came before the change and which came after, so we have to leave that project out.
+
 ## Licensing: let OpenStreetMap use it
 
 Publishing data is not enough for OpenStreetMap to use it: the licence has to allow it. "Open data" does not always mean OpenStreetMap can use it. The OpenStreetMap Foundation's [licence compatibility page](https://osmfoundation.org/wiki/Licence/Licence_Compatibility) is the authority; in short:
