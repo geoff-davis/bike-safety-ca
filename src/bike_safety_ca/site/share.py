@@ -137,13 +137,23 @@ def letter(said: str, address: str) -> str:
     )
 
 
+# Where a page wants the message to city staff in its own text too (a phone's Share
+# opens the phone's share sheet, not the menu): ``fill`` puts a small link there.
+STAFF_SLOT = "<!--share-staff-->"
+
+
+def staff_href(address: str, title: str, said: str) -> str:
+    """The mailto link that opens the message to city staff (``letter``) to edit."""
+    return f"mailto:?subject={quote(title)}&body={quote(letter(said, address))}"
+
+
 def control(address: str, title: str, said: str = "") -> str:
     """The Share button and its menu, for a page at ``address`` (none: a build with no
     address for the site, so no QR code) titled ``title``; with ``said``, also a message
     to city staff about it."""
     mail = f"mailto:?subject={quote(title)}&body={quote(address)}"
     staff = (
-        f'<a class="share-staff" href="{html.escape(f"mailto:?subject={quote(title)}&body={quote(letter(said, address))}")}">'
+        f'<a class="share-staff" href="{html.escape(staff_href(address, title, said))}">'
         "Email this to city staff</a>"
         if said
         else ""
@@ -170,12 +180,17 @@ def control(address: str, title: str, said: str = "") -> str:
 def fill(text: str, address: str) -> str:
     """The page with its share control in its slot; one with no slot is unchanged."""
     count = text.count(SLOT)
-    if count == 0:
-        return text
     if count > 1:
         raise ValueError("a page has more than one slot for its share control")
     found = TITLE.search(text)
     title = html.unescape(found.group(1)).strip() if found else ""
     told = LETTER.search(text)
     said = html.unescape(told.group(1)) if told else ""
-    return text.replace(SLOT, control(address, title, said), 1)
+    link = (
+        f'<p class="sub"><a class="share-staff-here" href="{html.escape(staff_href(address, title, said))}">'
+        "Email this to city staff</a></p>"
+        if said
+        else ""
+    )
+    text = text.replace(STAFF_SLOT, link)
+    return text.replace(SLOT, control(address, title, said), 1) if count else text

@@ -4471,6 +4471,7 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
         '<meta name="share-letter" content="The intersection of Elm Street / Main Street in'
         " Exampleton: 2 bike crashes recorded" in elm
     )
+    assert '<a class="share-staff-here" href="mailto:?subject=' in elm
     assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
     assert "<title>Elm Street / Main Street, Exampleton | " in elm
     assert '<meta name="description" content="2 bike crashes recorded' in elm

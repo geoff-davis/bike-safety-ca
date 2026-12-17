@@ -88,5 +88,16 @@ def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> No
         "Hello,\n\nThe intersection of A St / B St in Town: 7 bike crashes & more."
     )
     assert "\n\nhttps://example.org/town/corner/a-st-b-st/\n\nCould we talk" in body
-    plain = share.fill(page.replace(share.letter_tag(said), ""), "https://example.org/")
+    # The page's own small link (for phones, whose Share skips the menu) opens the same.
+    here = share.fill(page.replace(share.SLOT, share.SLOT + share.STAFF_SLOT), "https://e.org/")
+    assert (
+        f'<a class="share-staff-here" href="{html.escape(share.staff_href("https://e.org/", "A St / B St, Town | Site", said))}">'
+        in here
+    )
+    assert share.STAFF_SLOT not in here
+    plain = share.fill(
+        page.replace(share.letter_tag(said), "").replace(share.SLOT, share.SLOT + share.STAFF_SLOT),
+        "https://example.org/",
+    )
     assert "share-staff" not in plain and "Email the link" in plain
+    assert share.STAFF_SLOT not in plain

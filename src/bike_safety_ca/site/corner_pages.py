@@ -170,6 +170,7 @@ def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + f'<p><a class="button" href="../../crash-map.html?{opens}#{at},18">'
         "Open on the crash map</a></p>"
+        f"{share.STAFF_SLOT}"
         "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
         f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
