@@ -11,9 +11,12 @@ of its bike crashes, the changes recorded there, and what the crashes have in co
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import re
 from collections import Counter
 from html import escape as e
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -22,6 +25,22 @@ from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build, corner_history
 
 FOLDER = "corner"
+
+
+def complete_to(city: Any) -> str | None:
+    """The last month the city's records are complete in ("YYYY-MM"), from the changed
+    corners' screen (``checks.rough_change``'s ``records_through``), or None without it."""
+    folder = getattr(city, "folder", None)
+    if folder is None:
+        return None
+    try:
+        path = Path(folder) / "rough_change.json"
+        value = json.loads(path.read_text()).get("records_through")
+    except OSError, ValueError, AttributeError:
+        return None
+    return (
+        value if isinstance(value, str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value) else None
+    )
 
 
 def _key(name: str, lat: float, lon: float) -> tuple[str, float, float]:
@@ -193,7 +212,9 @@ def page(
         + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
-        + corner_history.section(held(city, site) if data is None else data, corner, crash_map)
+        + corner_history.section(
+            held(city, site) if data is None else data, corner, crash_map, complete_to(city)
+        )
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
         f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
     )

@@ -393,15 +393,22 @@ def _per_year(count: int, months: int) -> str:
     return f"about {rate:.1f} a year".replace(" 0.0 ", " 0 ")
 
 
-def before_since(rows: list[dict[str, Any]], span: Any, change: dict[str, Any]) -> str:
+def before_since(
+    rows: list[dict[str, Any]], span: Any, change: dict[str, Any], through: int | None = None
+) -> str:
     """The corner's bike crashes in the records before a change and since it, a year at
     a time; the months of the change are in neither. "" where the records hold no month
-    on one side of it. Nothing is said of what the change did."""
+    on one side of it. Nothing is said of what the change did. ``through``, where given,
+    ends the records earlier: the last month the city's records are complete in, before
+    the months police reports are still coming in for (``rough_change``'s
+    ``records_through``)."""
     if not isinstance(span, dict):
         return ""
     a, b = _month(str(span.get("a"))), _month(str(span.get("b")))
     if a is None or b is None:
         return ""
+    if through is not None:
+        b = min(b, through)
     before_months, since_months = change["start"] - a, b - change["end"]
     if before_months < 1 or since_months < 1:
         return ""
@@ -419,24 +426,29 @@ def _count(n: int) -> str:
     return f"{n} bike crash" + ("" if n == 1 else "es")
 
 
-def _low_since(span: Any, change: dict[str, Any]) -> list[str]:
-    """The city-wide spans after the change in which counts read low, in words."""
+def _low_since(span: Any, change: dict[str, Any], through: int | None = None) -> list[str]:
+    """The city-wide spans after the change in which counts read low, in words; with
+    ``through``, only those that begin by then, since the counts stop there."""
     if not isinstance(span, dict):
         return []
     said = []
-    for _, t, kind in (x for x in span.get("s") or [] if isinstance(x, list) and len(x) == 3):
-        end = _month(t)
+    for s, t, kind in (x for x in span.get("s") or [] if isinstance(x, list) and len(x) == 3):
+        end, start = _month(t), _month(s)
+        if through is not None and start is not None and start > through:
+            continue
         if kind in SPANS and kind != "covid" and end is not None and end > change["end"]:
             said.append(SPANS[kind][1])
     return list(dict.fromkeys(said))
 
 
-def common(rows: list[dict[str, Any]], change: dict[str, Any] | None) -> list[str]:
+def common(
+    rows: list[dict[str, Any]], change: dict[str, Any] | None, through: int | None = None
+) -> list[str]:
     """What two or more of the corner's crashes have in common, in plain lines: the
     conflict most of them share (``movement.shared``'s rule), the kind of collision most
     share, and those with a serious or fatal injury, with a child, or in the dark. With a
     change, each line says how many came before it and since, where both sides have
-    crashes."""
+    crashes. ``through``, as in ``before_since``, ends the count since (CC-06)."""
     total = len(rows)
     lines: list[tuple[str, list[dict[str, Any]]]] = []
     conflicts = Counter(c for r in rows if (c := movement.conflict(r.get("pk") or "")))
@@ -464,17 +476,20 @@ def common(rows: list[dict[str, Any]], change: dict[str, Any] | None) -> list[st
         if change is not None:
             months = [m for r in these if (m := _month(str(r.get("ym")))) is not None]
             before = sum(m < change["start"] for m in months)
-            since = sum(m > change["end"] for m in months)
+            since = sum(m > change["end"] and (through is None or m <= through) for m in months)
             if before and since:
                 line += f" ({before} before the change, {since} since)"
         said.append(line + ".")
     return said
 
 
-def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str:
+def section(
+    held: dict[str, Any], corner: dict[str, Any], crash_map: str, through: str | None = None
+) -> str:
     """The corner page's crash history: the timeline, the changes with their counts
     before and since, and what the crashes have in common. "" when the map gives the
-    corner no crash and no change. ``crash_map`` is the map's address from the page."""
+    corner no crash and no change. ``crash_map`` is the map's address from the page,
+    ``through`` ("YYYY-MM") the last month the counts since a change run to (``before_since``)."""
     # Without the map's crashes, their timeline and their places, the page would say
     # there are none: it says nothing instead (CH-02).
     if not (
@@ -506,14 +521,21 @@ def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str
             when = _said_month(c["start"])
             if c["range"] and c["end"] != c["start"]:
                 when += f"–{_said_month(c['end'])}"
-            counts = before_since(rows, span, c)
-            low = _low_since(span, c)
+            last = _month(through) if through else None
+            counts = before_since(rows, span, c, last)
+            low = _low_since(span, c, last)
             said = ", ".join(low[:-1]) + " and " + low[-1] if len(low) > 1 else "".join(low)
             note = (
                 f" Counts since may be low: the city's records show {said} since then."
                 if counts and low
                 else ""
             )
+            b = _month(str(span.get("b"))) if isinstance(span, dict) else None
+            if counts and last is not None and b is not None and last < b:
+                note += (
+                    f" Counts since run to {_said_month(last)}: police reports for the months"
+                    " after it are still coming in."
+                )
             html.append(
                 f"<li><strong>{e(when)}:</strong> {e(c['label'])} "
                 f'(<a href="{e(c["source"])}" rel="noopener">source</a>)'
@@ -525,7 +547,7 @@ def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str
             " way say little about what a change did, so the page gives the counts and no"
             " verdict.</p>"
         )
-    lines = common(rows, events[-1] if events else None)
+    lines = common(rows, events[-1] if events else None, _month(through) if through else None)
     if lines:
         html.append("<h2>What the crashes have in common</h2><ul>")
         html += [f"<li>{e(line)}</li>" for line in lines]

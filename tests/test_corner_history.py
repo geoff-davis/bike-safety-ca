@@ -229,3 +229,35 @@ def test_a_full_tie_is_decided_by_the_changes_own_fields_not_their_order() -> No
     for order in ([a, ended], [ended, a]):
         kept = ch.merged(order, with_end)
         assert a in kept and ended not in kept
+
+
+def test_counts_since_stop_where_the_records_are_complete() -> None:
+    rows = [_row("Jun 2016"), _row("Jun 2022"), _row("Jun 2024")]
+    plain = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html")
+    cut = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html", through="2023-12")
+    assert "Since (3.6 years): 2 bike crashes" in plain
+    assert "Since (2.6 years): 1 bike crash," in cut
+    assert "Counts since run to Dec 2023: police reports for the months after it" in cut
+    assert "Counts since run to" not in plain
+    # What the crashes share counts since only to the cut too (CC-06).
+    assert "(1 before the change, 2 since)" in plain and "(1 before the change, 1 since)" in cut
+    # The span of reports still coming in begins after the cut, so it is not said too.
+    assert "still coming in since then" in plain and "still coming in since then" not in cut
+
+
+def test_the_complete_month_comes_from_the_changed_corners_screen(tmp_path) -> None:  # noqa: ANN001
+    from types import SimpleNamespace
+
+    from bike_safety_ca.site import corner_pages
+
+    city = SimpleNamespace(folder=tmp_path)
+    assert corner_pages.complete_to(city) is None
+    (tmp_path / "rough_change.json").write_text('{"records_through": "2026-03"}')
+    assert corner_pages.complete_to(city) == "2026-03"
+    (tmp_path / "rough_change.json").write_text('{"records_through": "March"}')
+    assert corner_pages.complete_to(city) is None
+    for bad in ("2023-00", "2023-13"):
+        (tmp_path / "rough_change.json").write_text(f'{{"records_through": "{bad}"}}')
+        assert corner_pages.complete_to(city) is None
+    (tmp_path / "rough_change.json").write_text("[1]")
+    assert corner_pages.complete_to(city) is None

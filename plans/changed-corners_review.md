@@ -135,3 +135,59 @@ Limits: 3 rounds, 60 minutes from the first request. Implementer: bsc-implemente
 - When source and dates cannot distinguish equidistant copies, the coordinate tie-break makes the choice reproducible. It cannot establish the original event identity. The existing four-decimal deduplication still keeps the first listed entry for each place, month and label.
 - The staged-vs-head diff passed the reverse check. All 183 non-slow corner history and site tests passed. Verification used synthetic events only. No open findings.
 - Verdict: accepted
+
+## Loop changed-corners-3 (limits: 3 rounds, 60 minutes from the first request)
+
+### Handoff, changed-corners-3, round 1
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base commit: e0383e1. Snapshot: `/tmp/bsc-review/changed-corners-3-r1` (`staged.diff`, `tree/`).
+- Tree: `30ce21c10a86280279dd0dbfe8f2fdf0a046471c`
+- Purpose 1: the Cupertino, Oakland and Palo Alto change lists use kinds the timeline does
+  not draw (`buffered_bike_lane`, `bike_boulevard`), and `events.load` refused the whole
+  list, so their corner pages showed none of the changes. `events.drawn_kind` now maps a
+  street change list's kind: one of `KINDS` as is, `ALIASES` (buffered lane as bike lane,
+  bike boulevard as traffic calming), and any other as "other" with a logged warning. Timeline
+  event files (`load_entries`) keep their strict check.
+- Purpose 2: police file late, so a download's last months hold too few reports (Oakland's
+  bike crashes on record ran at about a third of normal from April 2026). The changed-corners
+  screen (#428, `rough_change.json`) now writes `records_through`, the last month the
+  city's records are complete in. `corner_pages.complete_to` reads it (None when missing or
+  malformed), and `corner_history.section`/`before_since` end the "since" count there,
+  with a sentence saying so. `_low_since` leaves out low-count spans that begin after the
+  cut, since those months are no longer counted.
+- Checks: `make check` passed (2128 tests). New tests:
+  `test_a_change_list_kind_the_timeline_does_not_draw_is_drawn_plain`,
+  `test_counts_since_stop_where_the_records_are_complete`,
+  `test_the_complete_month_comes_from_the_changed_corners_screen`.
+- Settled: unknown kinds warn rather than fail for change lists only; the cut comes from
+  #428's file and is skipped where a city has none.
+
+### Verdict, changed-corners-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/changed-corners-3-r1 (tree 30ce21c10a86280279dd0dbfe8f2fdf0a046471c)
+- CC-06 (confirmed, blocking) in site/corner_history.py:473–479,522–535,548. The new cutoff test's own three broadside crashes with through="2023-12" produce “Since (2.6 years): 1 bike crash” and then “3 of the 3 were broadside collisions (1 before the change, 2 since)”. The June 2024 crash still enters the second split despite the December 2023 cutoff. Apply the same cutoff to the before/since comparison in common, or omit that parenthetical split when it would include incomplete months. Keep full-history totals clearly distinguished and assert both sections in the test.
+- CC-07 (confirmed, blocking) in site/corner_pages.py:38–41 and site/corner_history.py:163–166. complete_to accepts malformed records_through values "2023-00" and "2023-13". The page silently applies December 2022 and January 2024 respectively and changes the annual rate. Validate the calendar month as 01 through 12, returning None for invalid months as specified. Test both cases.
+- The staged diff passed the reverse check. I exercised the staged helpers with synthetic inputs and stubbed map dependencies. Both aliases and the unknown string fallback worked. The snapshot's rough_change.py does not yet emit records_through, so I tested the consumer with simulated PR 428 output per the handoff. I did not run the full suite.
+- Verdict: changes required
+
+### Handoff, changed-corners-3, round 2
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/changed-corners-3-r2` (`staged.diff`, `tree/`).
+- Tree: `0addd78febb80ce7891ae9e81d11e9a6cb4714ca`
+- CC-06: `common` takes `through` and counts "since" only to it; `section` passes it.
+  Test: the cut case now reads "(1 before the change, 1 since)", the uncut "(…, 2 since)".
+- CC-07: `complete_to` accepts only months 01–12; "2023-00" and "2023-13" give None (tested).
+- Checks: `make lint`, `make typecheck`; test_corner_history, test_timeline_events,
+  test_site (255 passed).
+
+### Verdict, changed-corners-3, round 2
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/changed-corners-3-r2 (tree 0addd78febb80ce7891ae9e81d11e9a6cb4714ca)
+- CC-06 resolved. Both since counts included a December 2023 crash at the cutoff and excluded January 2024. Moving the cutoff to January or removing it counted both. The full timeline retained the later crash.
+- CC-07 resolved. Of the 100 two-digit month values tested, complete_to accepted exactly 01 through 12.
+- The staged diff passed the reverse check. I ran the cutoff regression and synthetic boundary probes in isolation with stubbed dependencies. The snapshot's rough_change.py still lacks the PR 428 producer field, so I simulated its output. I relied on the implementer's 255 passing tests for broader coverage. No open findings.
+- Verdict: accepted
