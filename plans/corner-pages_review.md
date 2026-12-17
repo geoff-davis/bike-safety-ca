@@ -108,3 +108,33 @@
 - CP-02 resolved. The generated button ignored a stale same-name risk pin, used the correct unusual pin when available and otherwise linked to the page’s coordinates without a pin. CP-03 stayed resolved for latitude 37.0000498.
 - The staged diff passed the reverse check. All 173 site and share tests passed. I checked synthetic rankings and generated links without a browser. No open findings.
 - Verdict: accepted
+
+## Loop corner-pages-2 (main merged in)
+
+- Loop: corner-pages-2, at most 3 rounds and 60 minutes, from 2026-12-17T01:00Z
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`, same worktree.
+- Reviewer (every round of this loop goes to it): `bsc-reviewer-2` (Codex), pane `wF:p6`
+
+## Round 1 (corner-pages-2)
+
+- What it is: the accepted change (round 3 of corner-pages-1) with `origin/main`
+  merged in, after PRs 409 (all-places slides) and 410 (Share control, which
+  this branch already held as a merge) were squash-merged. The merge
+  conflicted only in `docs/guide.md` and `tests/test_site.py`, where main's
+  side was the Share control's text and test this branch already had: both
+  were resolved to the branch's version. `build.py` and `deck.py` merged
+  cleanly. The merge script needs a new accepted Tree because the merge was
+  not git's clean merge.
+- `staged.diff` is the staged tree against `origin/main`: the whole pull
+  request as it now stands.
+- Checks: `make check` passed (2042 tests).
+- Tree: 83c3ec58b6be1db652e6c32a2ff9d8ddc64981ae
+
+## Verdict, corner-pages-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/corner-pages-2-r1 (tree 83c3ec58b6be1db652e6c32a2ff9d8ddc64981ae)
+- The staged diff passed the reverse check. The guide and site tests preserve main's Share additions. The diff against main leaves the deck changes intact.
+- CP-01 through CP-03 remain resolved. An isolated Python probe verified stable URLs after swapping ranks of two slug collisions, a single page across both lists after coordinate rounding, stale pin rejection, fallback to the matching unusual pin or coordinates alone, and one Share control with the corner URL.
+- I used synthetic rankings and stubbed dependencies including pandas and QR rendering. I relied on the implementer's 2042 passing tests and did not rerun the suite or browser checks. No open findings.
+- Verdict: accepted

@@ -101,3 +101,30 @@
 - The staged diff passed the reverse check. Twenty synthetic cases covered zero through four corners, with and without a published URL and with either both slots or the inline slot alone. Decoded mailto links had blank recipients, the page title and matching drafts. The four-corner case prioritized stand-outs by rank, used the remaining highest-ranked risky corner and kept accented names, quotes and ampersands intact. Empty lists produced no staff links.
 - I ran the staged helpers in isolation with synthetic lists, in-memory pages and stubbed QR rendering. I relied on the implementer's 2041 passing tests and did not launch a browser or mail client.
 - Verdict: accepted
+
+## Loop email-text-4 (main merged in)
+
+- Loop: email-text-4, at most 3 rounds and 60 minutes, from 2026-12-17T01:15Z
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`, same worktree.
+- Reviewer (every round of this loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+
+## Round 1 (email-text-4)
+
+- What it is: the change accepted in email-text-1 to -3, with `origin/main`
+  merged in after #411 was squash-merged. A plain merge conflicted in seven
+  files, because this branch held #411's commits before #411's own merge of
+  main. So the merge's tree was made as `origin/main` plus this pull
+  request's own diff (`git diff d77d582 eb05043`, d77d582 being #411's
+  reviewed head this branch started from), applied with `git apply -3`,
+  which went in cleanly. `staged.diff` is the staged tree against
+  `origin/main`: the whole pull request as it now stands, and it should match
+  the three accepted rounds' changes.
+- Checks: `make check` passed (2044 tests).
+- Tree: 1e4a006ad51138ceae11b4587ecf899e965d9706
+
+## Verdict, email-text-4, round 1
+
+- No findings. The staged diff against main preserves the city and corner drafts, inline links and standalone slot handling. ET-01 and ET-02 remain resolved.
+- I built synthetic sites with and without a published address. Each city or corner with a message had matching menu and inline drafts, a blank recipient, the page title and the expected address when configured. Accents and punctuation survived decoding. The city without listed corners had no staff draft.
+- The staged diff passed the reverse check. All 190 site, share and deck tests passed. I reviewed the merged snapshot against the accepted handoffs without rerunning a browser or launching a mail client.
+- Verdict: accepted
