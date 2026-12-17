@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop change-method-5 accepted in round 3)
+- Status: complete (loop change-method-7 accepted in round 1)
 - Next action: methods review, round 1
 - Base commit: `3680e2e` (branch sf-quick-builds, PR #417); snapshot: `/tmp/bsc-review/change-method-r1/`
 - Open findings: none yet
@@ -462,4 +462,116 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 - CM-17 and CM-18 resolved. The text allows for local traffic differences and partial reporting effects. Palo Alto's 2020–2021 counts are 45–54% of the stated baselines, falling to about 23% in 2022, consistent with both summaries.
 - CM-19 resolved. The usable-month rules now cover years with zero agency bike crashes. Cupertino follows the standard list check. CM-12 remains resolved.
 - The staged diff passed the reverse check. I compared the wording with ref/rough_change.py and checks/corner_change.py, checked the table arithmetic and found no missing numeric values. I did not independently recompute the aggregate counts from records. No open findings.
+- Verdict: accepted
+
+## Loop change-method-6 (Geoff's standing yes, 2026-12-17)
+
+- Loop: `change-method-6`, round 1 of at most 3, expires 2026-12-18T00:46Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: d11c2fb (accepted in change-method-5 round 3).
+- Snapshot: `/tmp/bsc-review/change-method-6-r1` (`staged.diff` is docs/ since d11c2fb; `tree/`).
+- Tree: `b7d91e2a745ed20e1d357af14bc1e62a5cfc9298`
+- What it does: tightens Part 1 ("In short") to plainer wording asked for by the project
+  owner: reason 1 reworded; steps 1 and 2 of "What we do" shortened (step 2 now: two ways
+  of working out "expected", a simple one following the citywide trend and a detailed
+  one also using similar corners and each corner's history; each covers only corners
+  with enough records); "list check" and "per-corner test" no longer named in Part 1;
+  share wording made plain. Part 2's list-check and city-totals sections now open by
+  pointing back to steps 1 and 2. The detail moved out of Part 1 was already in Part 2.
+- Please check: every Part 1 sentence is true of the code and of Part 2; nothing in
+  Part 1 claims more than Part 2 supports; no number or method changed.
+- Checks: markdownlint clean.
+
+### Verdict, change-method-6, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-6-r1 (tree b7d91e2a745ed20e1d357af14bc1e62a5cfc9298)
+- CM-12 (confirmed, reopened, blocking) in docs/change_evaluation_method.md:31–37,65–66. “The change is less than two years old” now includes a paint-only job last month, which stays ranked under lines 160–164. “If the rate is lower” also points back to the annual rate even in the two share cities. With 4 then 1 crashes over equal two-year periods and agency totals of 100 then 20, the rate falls but the share rises from 4% to 5%, so the corner stays ranked. Use “latest physical change” and “if the rate or share we use is lower”. In both share descriptions refer to the corner's main reporting agency, which can differ from the city police.
+- CM-16 (confirmed, reopened, blocking) in docs/change_evaluation_method.md:38–43. “Slightly different sets” adds an unsupported size claim. If all changes were 30 months old with rough-test results, the first total could include every corner and the second none (lines 217–227). The second can also count two qualifying changes at one corner. Suggested wording: “Each method adds up the crashes it can use and compares them with its own estimate. The two methods can cover different changes.”
+- The reverse diff check passed. The only added numerals are the two step references. The per-corner filter in checks/corner_change.py:353 still requires an estimate and 36 months. I checked the list rules against Part 2 and the previously reviewed reference, as this snapshot lacks rough_change.py. I did not recompute outcomes from records.
+- Verdict: changes required
+
+### Handoff, change-method-6, round 2
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-6-r2` (`staged.diff` since d11c2fb; `tree/`; `ref/` has rough_change.py,
+  facts.py and report/changed.py from change-states for the list rules).
+- Tree: `fec81c871ce33d242c6bf62e2e719830932d8423`
+- CM-12: step 1 now says "latest physical change", "if the rate or share is lower", and
+  that paint-only changes stay with a dated note; both share descriptions name the police
+  agency that files most of the corner's reports.
+- CM-16: "slightly different sets" replaced by "Each way adds up the crashes it can use
+  and compares them with its own estimate, so the two can cover different changes."
+- Also, at the project owner's question "what is the ranked list?": step 1 and Part 2
+  now name it, the "More crashes than similar intersections" list (ranking.UNUSUAL): the
+  report's numbered places (facts.py held_back / choose), the city page's stand-out list
+  and the crash map's stand-out marks (`report/__main__.py` `changed.split`; site build
+  changed.unwatched). The "Risky intersections" list is not changed; places to watch (few
+  crashes, none serious) are not moved (facts.py held_back excludes them).
+- The note wording now matches the code: "Lower share so far" for share-judged corners
+  (city_report._so_far).
+- Checks: markdownlint clean.
+
+### Verdict, change-method-6, round 2
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-6-r2 (tree fec81c871ce33d242c6bf62e2e719830932d8423)
+- CM-12 resolved. The summary now identifies the latest physical change, the paint-only exception and the applicable rate or share. Synthetic checks reproduced the case where the annual rate falls but the agency share rises, and distinguished a recent paint-only change from a recent physical one.
+- CM-16 resolved. Each calculation now explicitly uses its own eligible cases. The reference city_line excludes both too-soon and unmeasured rows. The per-corner filter requires an estimate and at least 36 usable months.
+- I checked the stand-out list name, report selection, map filtering and share wording against ranking.py and the three supplied reference files. The staged diff passed the reverse check. Only step references added numerals. I verified the note wording in changed.note, as the separate city_report._so_far implementation was absent. No open findings.
+- Verdict: accepted
+
+### Handoff, change-method-6, round 3
+
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Snapshot: `/tmp/bsc-review/change-method-6-r3` (`staged.diff` since d11c2fb; `tree/`). Tree: `5854454773e83eddf93ae6c36af9fe69365a1cf5`
+- After round 2 was accepted, the project owner asked that the share sentences lead with
+  the reason and treat the cities as examples. Changed: Part 1 step 1's parenthesis and
+  the missing-reports bullet ("In cities where police reporting appears to have changed
+  a lot over time (so far Palo Alto and Los Altos) ..."; step 1 adds "so that a citywide
+  drop in reports does not look like a safer corner"); Part 2 "The measure" now gives
+  the reason first, says it applies today in Palo Alto and Los Altos, and that Hayward,
+  Alameda, Santa Clara and Santa Rosa show reporting changes but have no change list, so
+  the check does not run there, and that a share would only be safe where the remaining
+  reports are spread evenly (not in Hayward). Paragraph rewraps only otherwise.
+- Please check: these sentences only; that "so far Palo Alto and Los Altos" is exactly
+  where share is used today; no new claim beyond Part 2's Hayward evenness finding.
+- Checks: markdownlint clean.
+
+### Verdict, change-method-6, round 3
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-6-r3 (tree 5854454773e83eddf93ae6c36af9fe69365a1cf5)
+- CM-14 (confirmed, reopened in the new share explanation, blocking) in docs/change_evaluation_method.md:36–39,155–163. “A fall in reports would make every corner look safer” goes beyond the evidence. If agency reports fall from 100 to 50 while a corner stays at 4, its recorded count is unchanged. If the corner instead falls from 4 to 1 solely through missing reports, its share falls from 4% to 2%, so even the share check can make it look safer. Lines 408–412 acknowledge this limitation. Suggested wording for both passages: “When reporting drops, a corner can look safer even if crashes have not fallen. In Palo Alto and Los Altos we therefore compare the corner’s share of its main agency’s bike crash reports. That share holds steady if reports fall in the same proportion at the corner and across the agency.”
+- Palo Alto and Los Altos are the two share cities in the detailed method and command notes. The Hayward caution matches the reported 9.1-point shift. The staged diff passed the reverse check. This snapshot has no run configuration demonstrating the deployed flags, so I checked the named cities against the documented settings.
+- This is round 3 of 3. The remaining issue is confined to the new explanation of reporting loss.
+- Verdict: changes required
+
+## Loop change-method-7 (Geoff's standing yes, 2026-12-17)
+
+- Loop: `change-method-7`, round 1 of at most 3, expires 2026-12-18T00:56Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: d11c2fb. Snapshot: `/tmp/bsc-review/change-method-7-r1` (`staged.diff` since d11c2fb). Tree: `927f2d67d2c7b5b6cadeea396921f75a167b133a`
+- Includes everything change-method-6 reviewed (accepted through round 2) plus:
+  - CM-14 (change-method-6 round 3): the share explanation now reads "When reporting
+    drops, a corner can look safer even if its crashes have not fallen. So in cities
+    where police reporting appears to have changed a lot over time (so far Palo Alto and
+    Los Altos), we compare the corner's share of the bike crashes its main police agency
+    reported. That share holds steady if reports fall in the same proportion at the
+    corner and across the agency." in Part 1 step 1, the Part 1 bullet, Part 2 "The
+    measure" and the Palo Alto "Judging by share" bullet.
+  - Owner line edits: step 1 names the list without restating it; "If the crash rate (or
+    the share, where we use it) is lower since the change".
+  - A repetition pass (cuts only, no number or method change): restated sentences and
+    repeated caveats within a section, in the missing-reports summary, the rule, the two
+    city totals, Palo Alto/Los Altos, other cities, late filing, the profile, traffic.
+- Please check: no claim or number lost or changed by the cuts; CM-14 resolved.
+- Checks: markdownlint clean.
+
+### Verdict, change-method-7, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/change-method-7-r1 (tree 927f2d67d2c7b5b6cadeea396921f75a167b133a)
+- CM-14 resolved. The four passages now specify proportional loss. With agency reports falling from 100 to 50, a corner going from 4 to 2 holds its 4% share. A drop from 4 to 1 still illustrates the uneven-loss caveat retained in Part 2.
+- The staged diff passed the reverse check. I found no lost method rule, numerical result or material caveat in the cuts. I checked the wording against the snapshot and did not recompute the underlying city results.
 - Verdict: accepted
