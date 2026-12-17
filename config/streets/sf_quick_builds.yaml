@@ -1,0 +1,2437 @@
+# San Francisco quick-build and similar changes, from public sources, for the
+# per-corner before/after test:
+#   python -m bike_safety_ca.checks.corner_change --config config/san_francisco.yaml \
+#     --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml
+# Kept apart from changes.yaml, which the city reports read; the format is the same.
+# Gathered December 2026. Each month is the month a source gives the work as
+# completed (SFMTA's quick-build updates list "Completed M/YYYY"; Turk, Masonic and
+# Valencia from the pages named in `source`). Valencia is a judgment: substantially
+# complete January 2019, paint still going on in early February, so 2019-02.
+# The sources give each project's ends, not its corners: the cross streets were
+# listed from the street grid, main streets only, and kept only where the map has
+# one intersection of the two streets. `kind` is a judgment where the source gives
+# no scope.
+# Not here:
+# - corners the map could not match to one intersection: South Van Ness Avenue
+#   (13th Street to Cesar Chavez Street, every corner), Market Street at Powell,
+#   Battery and Steuart, The Embarcadero at Market and North Point, Beale at
+#   Natoma, Indiana at 24th, Jones, Leavenworth and Taylor at O'Farrell, 3rd Street
+#   and Terry A Francois Boulevard at Terry A Francois and South Street;
+# - Upper Market protected lanes (April 2018): dated, but no limits beyond
+#   "Octavia to the start of the Wiggle";
+# - Polk Street and 13th Street: no dated source found;
+# - finished after June 2022, too late for 36 months of records: Franklin Street
+#   (2022-12), Evans Avenue Cesar Chavez to 3rd (2022-10), Battery/Sansome
+#   (2023-01). Valencia Street 15th to 23rd (completed August 2023) is kept only
+#   at Valencia and 15th, where it rebuilt the corner (new bike signals), to end
+#   the 2019 pilot's period there;
+# - Market Street at Franklin Street and at Sansome Street: a later project
+#   reaches or may reach each (Franklin, 2022-12; Battery/Sansome, Sansome from
+#   Market, 2023-01), which would end the Market project's period there before
+#   36 months, so both corners are left out;
+# - 2016-2017 projects: no list found; they would need a search project by project.
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Berry Street
+  at:
+  - 37.77754
+  - -122.39113
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Berry to Terry Francois)
+    label: 3rd Street (Berry to Terry Francois).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Mission Street
+  at:
+  - 37.78626
+  - -122.40204
+  changes:
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Howard Street
+  at:
+  - 37.78502
+  - -122.40048
+  changes:
+  - month: 2019-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (3rd to 6th)
+    label: Howard Street (3rd to 6th).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Folsom Street
+  at:
+  - 37.78378
+  - -122.39902
+  changes:
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 5th)
+    label: Folsom Street (2nd to 5th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Harrison Street
+  at:
+  - 37.78256
+  - -122.3974
+  changes:
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Bryant Street
+  at:
+  - 37.78133
+  - -122.39586
+  changes:
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Brannan Street
+  at:
+  - 37.78009
+  - -122.39432
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Townsend Street
+  at:
+  - 37.77887
+  - -122.39278
+  changes:
+  - month: 2020-08
+    cutoff: confirmed
+    kind: other
+    map_label: 3rd Street (Mission to Townsend)
+    label: 3rd Street (Mission to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Market Street
+  at:
+  - 37.78401
+  - -122.40807
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Mission Street
+  at:
+  - 37.78281
+  - -122.40639
+  changes:
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Howard Street
+  at:
+  - 37.78153
+  - -122.40497
+  changes:
+  - month: 2019-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (3rd to 6th)
+    label: Howard Street (3rd to 6th).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Folsom Street
+  at:
+  - 37.78026
+  - -122.40339
+  changes:
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 5th)
+    label: Folsom Street (2nd to 5th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Harrison Street
+  at:
+  - 37.77904
+  - -122.40186
+  changes:
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Bryant Street
+  at:
+  - 37.77781
+  - -122.40032
+  changes:
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Brannan Street
+  at:
+  - 37.77658
+  - -122.39878
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Townsend Street
+  at:
+  - 37.77535
+  - -122.39724
+  changes:
+  - month: 2020-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 5th Street (Market to Townsend)
+    label: 5th Street (Market to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Market Street
+  at:
+  - 37.78221
+  - -122.41036
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2019-09
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 6th Street (Market to Folsom)
+    label: 6th Street (Market to Folsom).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Mission Street
+  at:
+  - 37.78097
+  - -122.40873
+  changes:
+  - month: 2019-09
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 6th Street (Market to Folsom)
+    label: 6th Street (Market to Folsom).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Howard Street
+  at:
+  - 37.77976
+  - -122.4072
+  changes:
+  - month: 2019-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (3rd to 6th)
+    label: Howard Street (3rd to 6th).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2019-09
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 6th Street (Market to Folsom)
+    label: 6th Street (Market to Folsom).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Folsom Street
+  at:
+  - 37.77851
+  - -122.40563
+  changes:
+  - month: 2019-09
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 6th Street (Market to Folsom)
+    label: 6th Street (Market to Folsom).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Folsom Street
+  at:
+  - 37.77678
+  - -122.40783
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Folsom to Townsend)
+    label: 7th Street (Folsom to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Harrison Street
+  at:
+  - 37.77552
+  - -122.40631
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Folsom to Townsend)
+    label: 7th Street (Folsom to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Bryant Street
+  at:
+  - 37.77429
+  - -122.40476
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Folsom to Townsend)
+    label: 7th Street (Folsom to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Brannan Street
+  at:
+  - 37.77307
+  - -122.40323
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Folsom to Townsend)
+    label: 7th Street (Folsom to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Townsend Street
+  at:
+  - 37.77183
+  - -122.40168
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Folsom to Townsend)
+    label: 7th Street (Folsom to Townsend).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Hooper Street
+  at:
+  - 37.76904
+  - -122.39822
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Irwin Street
+  at:
+  - 37.76843
+  - -122.39746
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Hubbell Street
+  at:
+  - 37.76784
+  - -122.39672
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Mission Bay Boulevard
+  at:
+  - 37.76938
+  - -122.39865
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - 7th Street
+  - 16th Street
+  at:
+  - 37.76655
+  - -122.39509
+  changes:
+  - month: 2019-07
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 7th Street (Townsend to 16th)
+    label: 7th Street (Townsend to 16th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Alemany Boulevard
+  - Stoneybrook Avenue
+  at:
+  - 37.73117
+  - -122.42179
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Alemany Boulevard (Stoneybrook to Putnam)
+    label: Alemany Boulevard (Stoneybrook to Putnam).
+    source: https://www.sfmta.com/projects/alemany-bikeway-project
+- city: san-francisco
+  streets:
+  - Alemany Boulevard
+  - Putnam Street
+  at:
+  - 37.73493
+  - -122.41091
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Alemany Boulevard (Stoneybrook to Putnam)
+    label: Alemany Boulevard (Stoneybrook to Putnam).
+    source: https://www.sfmta.com/projects/alemany-bikeway-project
+- city: san-francisco
+  streets:
+  - Beale Street
+  - Market Street
+  at:
+  - 37.79253
+  - -122.39735
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beale Street (Market to Natoma)
+    label: Beale Street (Market to Natoma).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Beale Street
+  - Mission Street
+  at:
+  - 37.79116
+  - -122.39583
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beale Street (Market to Natoma)
+    label: Beale Street (Market to Natoma).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - The Embarcadero
+  at:
+  - 37.78474
+  - -122.38805
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - Delancey Street
+  at:
+  - 37.78361
+  - -122.38985
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - 2nd Street
+  at:
+  - 37.78186
+  - -122.39209
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - 4th Street
+  at:
+  - 37.77834
+  - -122.39655
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - 6th Street
+  at:
+  - 37.77482
+  - -122.401
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - 8th Street
+  at:
+  - 37.77133
+  - -122.40541
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - 9th Street
+  at:
+  - 37.77007
+  - -122.407
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Brannan Street
+  - Division Street
+  at:
+  - 37.76924
+  - -122.4079
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Brannan Street (Embarcadero to Division)
+    label: Brannan Street (Embarcadero to Division).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - Arguello Boulevard
+  at:
+  - 37.78569
+  - -122.45921
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 2nd Avenue
+  at:
+  - 37.78554
+  - -122.46033
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 3rd Avenue
+  at:
+  - 37.78541
+  - -122.46139
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 4th Avenue
+  at:
+  - 37.78527
+  - -122.46246
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 5th Avenue
+  at:
+  - 37.78514
+  - -122.46352
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 6th Avenue
+  at:
+  - 37.7849
+  - -122.46458
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 7th Avenue
+  at:
+  - 37.7848
+  - -122.46564
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 8th Avenue
+  at:
+  - 37.78473
+  - -122.46671
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 9th Avenue
+  at:
+  - 37.78467
+  - -122.46779
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 10th Avenue
+  at:
+  - 37.78462
+  - -122.46886
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 11th Avenue
+  at:
+  - 37.78458
+  - -122.46992
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 12th Avenue
+  at:
+  - 37.78453
+  - -122.471
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - Funston Avenue
+  at:
+  - 37.78448
+  - -122.47207
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 14th Avenue
+  at:
+  - 37.78443
+  - -122.47314
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - Park Presidio Boulevard
+  at:
+  - 37.78445
+  - -122.4726
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 15th Avenue
+  at:
+  - 37.78438
+  - -122.47426
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 16th Avenue
+  at:
+  - 37.78433
+  - -122.47539
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 17th Avenue
+  at:
+  - 37.78428
+  - -122.47646
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - California Street
+  - 18th Avenue
+  at:
+  - 37.78423
+  - -122.47753
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: California Street (Arguello to 18th)
+    label: California Street (Arguello to 18th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Bay Street
+  at:
+  - 37.80672
+  - -122.40584
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Bay to North Point, Mission to Harrison)
+    label: The Embarcadero (Bay to North Point, Mission to Harrison).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Mission Street
+  at:
+  - 37.79378
+  - -122.39253
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Bay to North Point, Mission to Harrison)
+    label: The Embarcadero (Bay to North Point, Mission to Harrison).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2022-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Mission to Broadway)
+    label: The Embarcadero (Mission to Broadway).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Howard Street
+  at:
+  - 37.79234
+  - -122.39122
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Bay to North Point, Mission to Harrison)
+    label: The Embarcadero (Bay to North Point, Mission to Harrison).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Folsom Street
+  at:
+  - 37.79083
+  - -122.39004
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Bay to North Point, Mission to Harrison)
+    label: The Embarcadero (Bay to North Point, Mission to Harrison).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Harrison Street
+  at:
+  - 37.78949
+  - -122.38862
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Bay to North Point, Mission to Harrison)
+    label: The Embarcadero (Bay to North Point, Mission to Harrison).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Washington Street
+  at:
+  - 37.7967
+  - -122.39545
+  changes:
+  - month: 2022-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Mission to Broadway)
+    label: The Embarcadero (Mission to Broadway).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - The Embarcadero
+  - Broadway
+  at:
+  - 37.79925
+  - -122.39767
+  changes:
+  - month: 2022-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: The Embarcadero (Mission to Broadway)
+    label: The Embarcadero (Mission to Broadway).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Evans Avenue
+  - Jennings Street
+  at:
+  - 37.73769
+  - -122.37912
+  changes:
+  - month: 2021-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue)
+    label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Evans Avenue
+  - Hunters Point Boulevard
+  at:
+  - 37.73683
+  - -122.37761
+  changes:
+  - month: 2021-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue)
+    label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Innes Avenue
+  - Hunters Point Boulevard
+  at:
+  - 37.7327
+  - -122.37689
+  changes:
+  - month: 2021-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue)
+    label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Innes Avenue
+  - Donahue Street
+  at:
+  - 37.72882
+  - -122.37016
+  changes:
+  - month: 2021-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue)
+    label: Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - 2nd Street
+  at:
+  - 37.78555
+  - -122.39677
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 5th)
+    label: Folsom Street (2nd to 5th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - 4th Street
+  at:
+  - 37.78205
+  - -122.4012
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 5th)
+    label: Folsom Street (2nd to 5th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Jones Street
+  at:
+  - 37.78208
+  - -122.41224
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Jones Street (O'Farrell to Golden Gate)
+    label: Jones Street (O'Farrell to Golden Gate).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Leavenworth Street
+  at:
+  - 37.78187
+  - -122.41388
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Hyde Street
+  at:
+  - 37.78166
+  - -122.41553
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Larkin Street
+  at:
+  - 37.78145
+  - -122.41717
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Polk Street
+  at:
+  - 37.78124
+  - -122.41881
+  changes:
+  - month: 2021-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Golden Gate Avenue (Market to Polk)
+    label: Golden Gate Avenue (Market to Polk).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - Steuart Street
+  at:
+  - 37.792
+  - -122.39165
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - Spear Street
+  at:
+  - 37.79129
+  - -122.39251
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - Main Street
+  at:
+  - 37.79061
+  - -122.39341
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - Beale Street
+  at:
+  - 37.7899
+  - -122.39431
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - Fremont Street
+  at:
+  - 37.78923
+  - -122.39515
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - 1st Street
+  at:
+  - 37.78854
+  - -122.39603
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - 2nd Street
+  at:
+  - 37.7868
+  - -122.39829
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - New Montgomery Street
+  at:
+  - 37.78621
+  - -122.39898
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (Embarcadero to 3rd)
+    label: Howard Street (Embarcadero to 3rd).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Howard Street
+  - 4th Street
+  at:
+  - 37.78325
+  - -122.40271
+  changes:
+  - month: 2019-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Howard Street (3rd to 6th)
+    label: Howard Street (3rd to 6th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Indiana Street
+  - 25th Street
+  at:
+  - 37.75266
+  - -122.39069
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Indiana Street (24th to Cesar Chavez)
+    label: Indiana Street (24th to Cesar Chavez).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Indiana Street
+  - Cesar Chavez Street
+  at:
+  - 37.7501
+  - -122.39046
+  changes:
+  - month: 2019-11
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Indiana Street (24th to Cesar Chavez)
+    label: Indiana Street (24th to Cesar Chavez).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Jones Street
+  - Ellis Street
+  at:
+  - 37.78487
+  - -122.4128
+  changes:
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Jones Street (O'Farrell to Golden Gate)
+    label: Jones Street (O'Farrell to Golden Gate).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Jones Street
+  - Eddy Street
+  at:
+  - 37.78394
+  - -122.41261
+  changes:
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Jones Street (O'Farrell to Golden Gate)
+    label: Jones Street (O'Farrell to Golden Gate).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Jones Street
+  - Turk Street
+  at:
+  - 37.78301
+  - -122.41243
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Jones Street (O'Farrell to Golden Gate)
+    label: Jones Street (O'Farrell to Golden Gate).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - McAllister Street
+  at:
+  - 37.78093
+  - -122.41369
+  changes:
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - Turk Street
+  at:
+  - 37.7828
+  - -122.41407
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - Eddy Street
+  at:
+  - 37.78373
+  - -122.41426
+  changes:
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - Ellis Street
+  at:
+  - 37.78466
+  - -122.41445
+  changes:
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - Geary Street
+  at:
+  - 37.78653
+  - -122.41482
+  changes:
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Leavenworth Street
+  - Post Street
+  at:
+  - 37.78746
+  - -122.41501
+  changes:
+  - month: 2021-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Leavenworth Street (McAllister to Post)
+    label: Leavenworth Street (McAllister to Post).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Octavia Boulevard
+  at:
+  - 37.77186
+  - -122.42347
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Gough Street
+  at:
+  - 37.77309
+  - -122.42206
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Van Ness Avenue
+  at:
+  - 37.77524
+  - -122.4193
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 12th Street
+  at:
+  - 37.77434
+  - -122.42024
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 11th Street
+  at:
+  - 37.77555
+  - -122.41867
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Polk Street
+  at:
+  - 37.77654
+  - -122.41753
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Larkin Street
+  at:
+  - 37.7776
+  - -122.41636
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Hyde Street
+  at:
+  - 37.77879
+  - -122.41483
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 7th Street
+  at:
+  - 37.78047
+  - -122.41256
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Jones Street
+  at:
+  - 37.78107
+  - -122.41203
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 4th Street
+  at:
+  - 37.78571
+  - -122.40592
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Grant Avenue
+  at:
+  - 37.78679
+  - -122.40473
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 3rd Street
+  at:
+  - 37.78768
+  - -122.40344
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - New Montgomery Street
+  at:
+  - 37.78882
+  - -122.40199
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 2nd Street
+  at:
+  - 37.78928
+  - -122.4014
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - 1st Street
+  at:
+  - 37.79105
+  - -122.39916
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Fremont Street
+  at:
+  - 37.79167
+  - -122.39838
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Main Street
+  at:
+  - 37.79328
+  - -122.39636
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Spear Street
+  at:
+  - 37.79381
+  - -122.39568
+  changes:
+  - month: 2020-01
+    cutoff: confirmed
+    kind: other
+    map_label: Market Street (Octavia to Steuart)
+    label: Market Street (Octavia to Steuart).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Trumbull Street
+  at:
+  - 37.7309
+  - -122.42917
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Silver Avenue
+  at:
+  - 37.72874
+  - -122.43131
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Excelsior Avenue
+  at:
+  - 37.72624
+  - -122.43364
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Avalon Avenue
+  at:
+  - 37.72769
+  - -122.43242
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Brazil Street
+  at:
+  - 37.72464
+  - -122.43486
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Persia Avenue
+  at:
+  - 37.7231
+  - -122.43603
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Ocean Avenue
+  at:
+  - 37.72394
+  - -122.43538
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Russia Avenue
+  at:
+  - 37.72158
+  - -122.43717
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - France Avenue
+  at:
+  - 37.72003
+  - -122.43835
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Italy Avenue
+  at:
+  - 37.71847
+  - -122.43953
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Amazon Avenue
+  at:
+  - 37.71725
+  - -122.44044
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Mission Street
+  - Geneva Avenue
+  at:
+  - 37.71645
+  - -122.44106
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Geneva Avenue
+  - Prague Street
+  at:
+  - 37.71278
+  - -122.43197
+  changes:
+  - month: 2020-07
+    cutoff: confirmed
+    kind: other
+    map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
+    label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Turk Street
+  at:
+  - 37.78322
+  - -122.41078
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Eddy Street
+  at:
+  - 37.78415
+  - -122.41097
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Ellis Street
+  at:
+  - 37.78508
+  - -122.41116
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Geary Street
+  at:
+  - 37.78695
+  - -122.41154
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Post Street
+  at:
+  - 37.78788
+  - -122.41172
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Sutter Street
+  at:
+  - 37.78881
+  - -122.41191
+  changes:
+  - month: 2019-06
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Taylor Street (Market to Sutter)
+    label: Taylor Street (Market to Sutter).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Terry A Francois Boulevard
+  - Mariposa Street
+  at:
+  - 37.76442
+  - -122.38792
+  changes:
+  - month: 2019-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Terry Francois Boulevard (Mariposa to Mission Bay)
+    label: Terry Francois Boulevard (Mariposa to Mission Bay).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Terry A Francois Boulevard
+  - 16th Street
+  at:
+  - 37.76711
+  - -122.38614
+  changes:
+  - month: 2019-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Terry Francois Boulevard (Mariposa to Mission Bay)
+    label: Terry Francois Boulevard (Mariposa to Mission Bay).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Townsend Street
+  - 4th Street
+  at:
+  - 37.77711
+  - -122.39502
+  changes:
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Townsend Street
+  - 6th Street
+  at:
+  - 37.77364
+  - -122.39945
+  changes:
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Townsend Street
+  - 8th Street
+  at:
+  - 37.76996
+  - -122.40397
+  changes:
+  - month: 2020-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Townsend Street (3rd to 8th)
+    label: Townsend Street (3rd to 8th).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Williams Avenue
+  - 3rd Street
+  at:
+  - 37.72922
+  - -122.39259
+  changes:
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Williams Avenue (3rd to Vesta/Phelps)
+    label: Williams Avenue (3rd to Vesta/Phelps).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Williams Avenue
+  - Phelps Street
+  at:
+  - 37.73029
+  - -122.39983
+  changes:
+  - month: 2021-10
+    cutoff: confirmed
+    kind: road_diet
+    map_label: Williams Avenue (3rd to Vesta/Phelps)
+    label: Williams Avenue (3rd to Vesta/Phelps).
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Valencia Street
+  - Market Street
+  at:
+  - 37.7725
+  - -122.42265
+  changes:
+  - month: 2019-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (Market to 15th) parking-protected pilot
+    label: Valencia Street (Market to 15th) parking-protected pilot.
+    source: https://sf.streetsblog.org/2019/02/04/eyes-on-the-street-valencia-protected-bike-lane-pilot-almost-complete/
+- city: san-francisco
+  streets:
+  - Valencia Street
+  - McCoppin Street
+  at:
+  - 37.7716
+  - -122.42255
+  changes:
+  - month: 2019-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (Market to 15th) parking-protected pilot
+    label: Valencia Street (Market to 15th) parking-protected pilot.
+    source: https://sf.streetsblog.org/2019/02/04/eyes-on-the-street-valencia-protected-bike-lane-pilot-almost-complete/
+- city: san-francisco
+  streets:
+  - Valencia Street
+  - Duboce Avenue
+  at:
+  - 37.76988
+  - -122.42239
+  changes:
+  - month: 2019-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (Market to 15th) parking-protected pilot
+    label: Valencia Street (Market to 15th) parking-protected pilot.
+    source: https://sf.streetsblog.org/2019/02/04/eyes-on-the-street-valencia-protected-bike-lane-pilot-almost-complete/
+- city: san-francisco
+  streets:
+  - Valencia Street
+  - 14th Street
+  at:
+  - 37.76814
+  - -122.42222
+  changes:
+  - month: 2019-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (Market to 15th) parking-protected pilot
+    label: Valencia Street (Market to 15th) parking-protected pilot.
+    source: https://sf.streetsblog.org/2019/02/04/eyes-on-the-street-valencia-protected-bike-lane-pilot-almost-complete/
+- city: san-francisco
+  streets:
+  - Valencia Street
+  - 15th Street
+  at:
+  - 37.76655
+  - -122.42207
+  changes:
+  - month: 2019-02
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (Market to 15th) parking-protected pilot
+    label: Valencia Street (Market to 15th) parking-protected pilot.
+    source: https://sf.streetsblog.org/2019/02/04/eyes-on-the-street-valencia-protected-bike-lane-pilot-almost-complete/
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running pilot, with new bike signals
+      here
+    label: Valencia Street (15th to 23rd) pilot; it ends the 2019 pilot's period here.
+    source: https://www.sfmta.com/media/39451/download
+- city: san-francisco
+  streets:
+  - Turk Street
+  - Mason Street
+  at:
+  - 37.78332
+  - -122.40906
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+- city: san-francisco
+  streets:
+  - Turk Street
+  - Hyde Street
+  at:
+  - 37.78259
+  - -122.41572
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+- city: san-francisco
+  streets:
+  - Turk Street
+  - Larkin Street
+  at:
+  - 37.78238
+  - -122.41736
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+- city: san-francisco
+  streets:
+  - Turk Street
+  - Polk Street
+  at:
+  - 37.78217
+  - -122.419
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Turk Street Safety Project (Mason to Polk)
+    label: Turk Street Safety Project (Mason to Polk).
+    source: https://sfmta.com/blog/turk-street-gets-new-protected-bike-lane
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Geary Boulevard
+  at:
+  - 37.78235
+  - -122.44748
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Turk Boulevard
+  at:
+  - 37.77863
+  - -122.44707
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Golden Gate Avenue
+  at:
+  - 37.77767
+  - -122.44687
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - McAllister Street
+  at:
+  - 37.77675
+  - -122.44664
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Fulton Street
+  at:
+  - 37.77581
+  - -122.4465
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Grove Street
+  at:
+  - 37.77488
+  - -122.44631
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Hayes Street
+  at:
+  - 37.77395
+  - -122.44612
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf
+- city: san-francisco
+  streets:
+  - Masonic Avenue
+  - Fell Street
+  at:
+  - 37.773
+  - -122.44591
+  changes:
+  - month: 2018-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Masonic Avenue Streetscape (Geary to Fell)
+    label: Masonic Avenue Streetscape (Geary to Fell).
+    source: https://www.sfcta.org/sites/default/files/content/Executive/Press/2018/8.14.18%20Masonic%20Streetscape%20Improvement.pdf

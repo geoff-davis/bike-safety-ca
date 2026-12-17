@@ -618,6 +618,11 @@ have changed: nearly all should read "no clear change yet", and their pooled
 index should be near 1. Reporting changes are handled as in the before/after
 study.
 
+`config/streets/sf_quick_builds.yaml` lists San Francisco's quick-build
+corridors completed 2018 to early 2022, corner by corner, with their sources;
+give it with `--changes`. It is kept out of `changes.yaml`, so the city reports
+do not read it. Its header says how it was made and what it leaves out.
+
 ## The same checks over many cities
 
 ```bash

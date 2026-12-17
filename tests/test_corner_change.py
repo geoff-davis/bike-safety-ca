@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -276,3 +277,27 @@ def test_pretend_corners_are_ranked_by_the_crashes_counted() -> None:
         events, sites, 200, 3, {("B", 2002)}
     )
     assert cc.placebo(more, sites, 60, 3, {("B", 2002)}) == plain
+
+
+def test_the_sf_quick_build_list_is_confirmed_and_sourced() -> None:
+    import yaml
+
+    items = yaml.safe_load(Path("config/streets/sf_quick_builds.yaml").read_text())
+    assert items and all(item["city"] == "san-francisco" for item in items)
+    for item in items:
+        assert len(item["streets"]) == 2 and len(item["at"]) == 2
+        for change in item["changes"]:
+            assert change["cutoff"] == "confirmed" and change["source"].startswith("https://")
+            assert 2016 <= int(str(change["month"])[:4]) <= 2023
+    found = cc.changes_from_file(items, "san-francisco")
+    assert len(found) == sum(len(item["changes"]) for item in items)
+    # Corners a later project reaches are left out (their periods would end early).
+    pairs = {tuple(item["streets"]) for item in items}
+    assert ("Market Street", "Franklin Street") not in pairs
+    assert ("Market Street", "Sansome Street") not in pairs
+    # The 2019 Valencia pilot's period at 15th Street ends at the 2023 rebuild there.
+    pilot = [f for f in found if f[0].startswith("Valencia Street / 15th Street")]
+    assert [(m, u) for _, m, u, _ in pilot] == [
+        (month_number("2019-02"), month_number("2023-08")),
+        (month_number("2023-08"), None),
+    ]
