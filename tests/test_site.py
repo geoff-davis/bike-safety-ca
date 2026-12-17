@@ -4478,6 +4478,16 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     assert 'href="../../crash-map.html?view=risk' in elm
     assert html.escape(site.CRASH_CREDIT) in elm
     city = (out / "exampleton" / "index.html").read_text()
+    # The city page's message to city staff names its listed corners, stand-out first,
+    # each with its page's lead, and is a small link on the page too (for phones).
+    told = html.unescape(share.LETTER.search(city).group(1))  # type: ignore[union-attr]
+    assert told.startswith(
+        "The bike safety page for Exampleton lists intersections worth a closer look."
+        " Among them:\n\n- Elm Street / Main Street: 2 bike crashes recorded in 2019–2020"
+    )
+    assert told.count("\n- ") == 2
+    assert '<a class="share-staff-here" href="mailto:?subject=' in city
+    assert share.STAFF_SLOT not in city
     # In both risky tables (the list, what the model saw) and the stand-out table.
     assert city.count('href="corner/elm-street-main-street/index.html"') == 3
     assert 'href="corner/oak-avenue-main-street/index.html"' in city

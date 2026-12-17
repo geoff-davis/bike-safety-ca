@@ -126,6 +126,22 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
+def city_letter(city: build.City) -> str:
+    """What a city page's message to city staff says (``share.letter``): up to three of
+    its listed corners, the stand-out ones first (their comparison reads without the
+    model), each with the words its page leads with; "" where it lists none."""
+    found = listed(city)
+    chosen = sorted((c for c in found if "unusual" in c), key=lambda c: int(c["unusual"]))
+    chosen += sorted((c for c in found if "unusual" not in c), key=lambda c: int(c["risk"]))
+    if not chosen:
+        return ""
+    lines = "\n".join(f"- {c['name']}: {_said(c)[0]}" for c in chosen[:3])
+    return (
+        f"The bike safety page for {city.name} lists intersections worth a closer look."
+        f" Among them:\n\n{lines}"
+    )
+
+
 def page(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
     """One corner's page: what the lists say, then its place on each list, with the
     notes the city page gives it there."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -101,3 +102,18 @@ def test_a_page_with_a_message_offers_it_to_city_staff_and_others_do_not() -> No
     )
     assert "share-staff" not in plain and "Email the link" in plain
     assert share.STAFF_SLOT not in plain
+
+
+def test_the_build_fills_a_page_with_only_the_link_to_the_message(tmp_path: Path) -> None:
+    # ET-02: a page with the on-page link's slot and no Share slot is still filled.
+    from bike_safety_ca.site import build
+
+    page = tmp_path / "a" / "index.html"
+    page.parent.mkdir()
+    said = share.letter_tag("Two corners.")
+    page.write_text(
+        f"<html><head><title>T</title>{said}</head><body>{share.STAFF_SLOT}</body></html>"
+    )
+    build.add_share(tmp_path, "https://example.org")
+    text = page.read_text()
+    assert share.STAFF_SLOT not in text and 'class="share-staff-here"' in text

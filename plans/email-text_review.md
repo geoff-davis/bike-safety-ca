@@ -69,3 +69,35 @@
 - ET-02 (confirmed, nonblocking) in `src/bike_safety_ca/site/build.py:add_share`. A synthetic page with only STAFF_SLOT retains the placeholder after add_share because the build skips files without share.SLOT. Direct share.fill supports this case. Current corner pages include both slots, so this does not affect them. If standalone placement is needed, check for either slot in the build.
 - The staged diff passed the reverse check. All 174 site and share tests passed. I did not launch an email client or send email.
 - Verdict: accepted
+
+## Loop email-text-3 (city page draft)
+
+- Loop: email-text-3, at most 3 rounds and 60 minutes, from 2026-12-17T01:03Z
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`, same worktree.
+- Reviewer (every round of this loop goes to it): `bsc-reviewer-2` (Codex), pane `wF:p6`
+- Base: `origin/email-text` c281843 (accepted in email-text-2).
+
+## Round 1 (email-text-3)
+
+- What it does: a city page gets the same "Email this to city staff" draft,
+  in the Share menu and as a small on-page link (`share.STAFF_SLOT`, under
+  the county and dates line). `corner_pages.city_letter` writes it: up to
+  three of the page's listed corners, stand-out ones first by their number,
+  then risky ones by theirs, each "- <streets>: <the corner page's lead>";
+  none listed, no draft and no link. The build puts it in the city page's
+  head (`build._told`, the `share-letter` meta tag, newlines kept).
+  Also ET-02: `build.add_share` now fills a page that has the on-page link's
+  slot without the Share slot.
+- Settled: figures only from the page, the To line blank, the same letter
+  wording as the corner draft.
+- Checks: `make check` passed (2041 tests).
+- Tree: 6f7f1c855b5a74c4ea6d6f93e454c32b222e576d
+
+## Verdict, email-text-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/email-text-3-r1 (tree 6f7f1c855b5a74c4ea6d6f93e454c32b222e576d)
+- ET-02 resolved. The build fills the standalone staff link without a Share menu. No open findings.
+- The staged diff passed the reverse check. Twenty synthetic cases covered zero through four corners, with and without a published URL and with either both slots or the inline slot alone. Decoded mailto links had blank recipients, the page title and matching drafts. The four-corner case prioritized stand-outs by rank, used the remaining highest-ranked risky corner and kept accented names, quotes and ampersands intact. Empty lists produced no staff links.
+- I ran the staged helpers in isolation with synthetic lists, in-memory pages and stubbed QR rendering. I relied on the implementer's 2041 passing tests and did not launch a browser or mail client.
+- Verdict: accepted

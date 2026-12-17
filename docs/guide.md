@@ -1209,7 +1209,11 @@ plain message to edit in the sender's own email app. It says hello, gives the
 page's first line (the corner's figures), its link, and asks to talk about
 what might help there. The page carries that line in a
 `<meta name="share-letter">` tag in its head, which `share.fill` reads; a
-page without the tag has no such item.
+page without the tag has no such item. A city page offers one too, naming up
+to three of its listed corners (the stand-out ones first) with each one's
+first line. Both pages also show the same draft as a small "Email this to
+city staff" link in their text (`share.STAFF_SLOT`), since on a phone Share
+opens the phone's own share sheet instead of the menu.
 
 ### Uploading it to Cloudflare Pages
 
