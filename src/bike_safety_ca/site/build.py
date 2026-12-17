@@ -696,11 +696,17 @@ def reporting_notes(city: City) -> list[str]:
 
 
 def reporting_caution(city: City) -> str | None:
-    """The one sentence on the city's police reporting (``checks.reporting.caution``) that
+    """The one sentence on the city's police reporting (``checks.reporting.short_caution``
+    from the short years table, else ``caution`` from the falls table) that
     every page with its crash figures carries; None when the reporting check found no fall
     or the city has no report folder."""
     if getattr(city, "folder", None) is None:
         return None
+    path = city.folder / "summary" / f"{city.summary}_reporting_years.csv"
+    if path.exists():
+        said = reporting.short_caution(pd.read_csv(path), city.name)
+        if said:
+            return said
     drops = _drops(city)
     return None if drops is None else reporting.caution(drops, city.name)
 
@@ -1668,7 +1674,9 @@ def city_page(
     # A fall in reported crashes is not said to be a fall in crashes.
     # With no yearly table there is no chart: then the line says what the change means
     # without pointing to one, and the agency's detail follows as before (RC-01).
-    chart = years_chart(city, chart_to(city, look.to)) if notes else ""
+    # The block shows with the caution alone too: the years check can flag years no
+    # department's lasting fall explains (RW-01).
+    chart = years_chart(city, chart_to(city, look.to)) if notes or said else ""
     reporting_note = (
         '<div class="reporting">'
         f'<p class="why">{WARN_ICON}<span>'
@@ -1685,7 +1693,7 @@ def city_page(
         + chart
         + "".join(f'<p class="detail">{e(note)}</p>' for note in notes)
         + "</div>"
-        if notes
+        if notes or said
         else ""
     )
     preview = (

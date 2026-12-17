@@ -728,6 +728,149 @@ def _number(value: object) -> float | None:
     return None if math.isnan(number) else number
 
 
+# Short years: each year's police reports in a city against its neighbours' trend, as a
+# share of the two, compared with that share in years of normal reporting (#414 follow-up,
+# Geoff 2026-12-17).  The city's own police are every department but the Highway Patrol
+# (codes from 9000) and the county sheriff (a county's code ending in 00), so a city whose
+# reports move to another code (Los Altos under 4312 in later records) is still one city.
+SHORT_BASE = range(2015, 2020)  # years before the pandemic and the state's 2023 switch
+SHORT_CUT = 0.6  # under this share of its usual share: short, its counts a floor
+PART_CUT = 0.85  # under this, next to a short year and not shared by the Highway Patrol: partly
+SHORT_P = 0.01  # a year this unlikely or less, at the usual share, to have so few
+SHORT_LEVEL = 20.0  # the city's police must usually file at least this many a year
+CHP_ALIKE = 0.15  # the Highway Patrol fell within this of the city's: traffic, not reports
+TINY = 1e-9  # floating-point slack: a level exactly at a cutoff is not under it (RW-05)
+SHORT_COLUMNS = ["year", "level", "tier"]
+OUTSIDE = r"9\d{3}|\d{2}00"
+
+
+def short_years(crashes: pd.DataFrame, city: str) -> pd.DataFrame:
+    """Years the city's police reports run short of its neighbours' trend.
+
+    ``crashes`` is ``load``'s table for the area (with ``unknown`` reports).  A city's own
+    police reports are every department's but the Highway Patrol's and the sheriff's
+    (``OUTSIDE``).  Its usual level is their median over ``SHORT_BASE``; each neighbouring
+    city in the table filing at least ``SHORT_LEVEL`` a year then is a peer, and the
+    area's trend for a year is the median of the peers' reports against their own usual
+    levels, so one peer's own gap or a table that covers a peer only in part does not move
+    it.  ``level`` is the city's reports against its usual level times that trend (1 = as
+    usual).  A year is ``short`` when its level is under ``SHORT_CUT`` and a count so low
+    would come at most ``SHORT_P`` of the time (Poisson) at the trend.  It is ``part``
+    (partly short) when its level is under ``PART_CUT`` at the same odds, a neighbouring
+    year is short, and the Highway Patrol's reports in the city did not fall alike (a
+    fall in both is fewer trips, as in 2020).  The last, unfinished year is judged as it
+    stands, the peers' as unfinished.  Only the years the table covers count, base years
+    included.  With fewer than ``SHORT_LEVEL`` Highway Patrol reports a year in the city,
+    no year is ``part``: there are too few to tell fewer trips from fewer reports.  Empty
+    with too few base years or reports, or fewer than two peers.
+    """
+    from scipy.stats import poisson
+
+    none = pd.DataFrame(columns=SHORT_COLUMNS)
+    if crashes.empty:
+        return none
+    agency = crashes.reporting_agency.astype("string").fillna("")
+    named = crashes.CITY.astype("string").str.upper().fillna("")
+    police = agency.ne("") & ~agency.str.fullmatch(OUTSIDE).fillna(False)
+    # Only the years the table covers: a base year before its first would count as none.
+    years = list(range(max(SHORT_BASE[0], int(crashes.year.min())), int(crashes.year.max()) + 1))
+    base = [y for y in SHORT_BASE if y in years]
+    if len(base) < STEP_YEARS:
+        return none
+    counts = (
+        crashes[police & named.ne("")]
+        .groupby([named[police & named.ne("")], "year"])
+        .size()
+        .unstack(fill_value=0)
+        .reindex(columns=years, fill_value=0)
+        .astype(float)
+    )
+    usual = counts[base].median(axis=1)
+    if city.upper() not in counts.index or usual[city.upper()] < SHORT_LEVEL:
+        return none
+    peers = usual.index[usual.ge(SHORT_LEVEL) & usual.index.to_series().ne(city.upper())]
+    if len(peers) < 2:
+        return none
+    trend = counts.loc[peers].div(usual[peers], axis=0).median()
+    mine = counts.loc[city.upper()]
+    expected = usual[city.upper()] * trend
+    level = mine / expected.where(expected > 0)
+    unlikely = pd.Series(
+        [bool(poisson.cdf(mine[y], expected[y]) <= SHORT_P) for y in years], index=years
+    )
+    short = level.lt(SHORT_CUT - TINY) & unlikely
+    chp = crashes.year[named.eq(city.upper()) & agency.str.fullmatch(r"9\d{3}").fillna(False)]
+    chp = chp.value_counts().reindex(years, fill_value=0).astype(float)
+    chp_usual = float(chp[base].median())
+    # Too few Highway Patrol reports to tell fewer trips from fewer reports: no part year.
+    chp_level = chp / (chp_usual * trend) if chp_usual >= SHORT_LEVEL else None
+    rows = []
+    for year in years:
+        if short[year]:
+            rows.append([year, round(float(level[year]), 3), "short"])
+            continue
+        beside = any(bool(short.get(y, False)) for y in (year - 1, year + 1))
+        # A hair's tolerance, so a fall exactly CHP_ALIKE apart is not alike (RW-03).
+        alike = chp_level is None or chp_level[year] < level[year] + CHP_ALIKE - TINY
+        if beside and unlikely[year] and level[year] < PART_CUT - TINY and not alike:
+            rows.append([year, round(float(level[year]), 3), "part"])
+    return pd.DataFrame(rows, columns=SHORT_COLUMNS)
+
+
+def _year_runs(years: list[int]) -> list[list[int]]:
+    """Years in runs of consecutive ones: [2021, 2022, 2023, 2026] -> [[2021, 2022, 2023], [2026]]."""
+    runs: list[list[int]] = []
+    for year in sorted(years):
+        if runs and year == runs[-1][-1] + 1:
+            runs[-1].append(year)
+        else:
+            runs.append([year])
+    return runs
+
+
+def _run(run: list[int]) -> str:
+    """A run of years as a reader says it: "2024 to 2026", "2022"."""
+    return f"{run[0]} to {run[-1]}" if len(run) > 1 else str(run[0])
+
+
+def _and_list(items: list[str]) -> str:
+    """ "a", "a and b", "a, b and c"."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def short_caution(years: pd.DataFrame, city: str) -> str | None:
+    """``caution`` from ``short_years``'s table; None when it holds no year.
+
+    Each run of short years says how much appears to be missing, in coarse words from its
+    median level: "nearly all" under 0.1, "perhaps half or more" otherwise (every short
+    year is under ``SHORT_CUT``).  The first run gives the whole phrase, later ones the
+    amount alone.  Partly short years are named after them.  The counts are called a
+    floor, never incomplete as a fact (#414 wording)."""
+    if years.empty:
+        return None
+    tier = years.tier.astype(str)
+    level = dict(zip(years.year.astype(int), pd.to_numeric(years.level), strict=True))
+    short = _year_runs([int(y) for y in years.year[tier.eq("short")]])
+    part = _year_runs([int(y) for y in years.year[tier.eq("part")]])
+    said = f"Police crash reporting in {city} was flagged as unusual"
+    clauses = []
+    for i, run in enumerate(short):
+        median = float(pd.Series([level[y] for y in run]).median())
+        amount = "nearly all" if median < 0.1 else "perhaps half or more"
+        whole = (
+            " of the city police's crash reports there appear to be missing from the state records"
+        )
+        clauses.append(f"{_run(run)} ({amount}{whole if i == 0 else ''})")
+    partly = _and_list([_run(run) for run in part]) if part else ""
+    if clauses:
+        said += f" in {_and_list(clauses)}"
+        if partly:
+            said += f", and partly short in {partly}"
+    else:
+        said += f": partly short in {partly}"
+    return said + ", so crash counts for those years are at least the numbers shown."
+
+
 def caution(drops: pd.DataFrame, city: str) -> str | None:
     """The one sentence every page with the city's crash figures carries when
     ``city_drops`` found a fall in its police reporting; None when it found none.

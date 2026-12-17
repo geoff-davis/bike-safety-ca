@@ -3401,6 +3401,18 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     assert 'class="warn"' not in city
     assert "2020: 15, 2021: 18." in city
     assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
+    # Short years with no department's lasting fall still give the block, with the
+    # caution and no agency detail (RW-01).
+    pd.DataFrame({"year": [2022], "level": [0.2], "tier": ["short"]}).to_csv(
+        tmp_path / "out" / "plainville" / "summary" / "plainville_reporting_years.csv", index=False
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    plain = (out / "plainville" / "index.html").read_text()
+    assert (
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
+        " in Plainville was flagged as unusual in 2022"
+    ) in plain
+    assert 'class="detail"' not in plain
     # With no yearly table, no chart: the line does not point to one, and the agency's
     # detail is still there (RC-01).
     (folder / "exampleton_crashes_by_year.csv").unlink()
