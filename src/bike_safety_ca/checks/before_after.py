@@ -314,6 +314,15 @@ def flagged_years(crash_folder: Path, config: Any, keep: bool = False) -> set[tu
     return {(str(a), int(y)) for a, y in zip(found.reporting_agency, found.year, strict=True)}
 
 
+def reporting_assessed(config: Any, keep: bool = False) -> str:
+    """What the tools did with the reporting years, for their output: ``not assessed``
+    when the city keeps its flagged years (or ``--keep-flagged``), so no table judged them;
+    else ``flagged years left out``."""
+    if keep or config.flagged_years == "keep":
+        return "not assessed (flagged years kept)"
+    return "flagged years left out"
+
+
 def reporting_tables(crash_folder: Path, processed: Path) -> list[Path]:
     """The agency reporting tables for a build: the crash folder's own, else those of the
     county folders a combined build was made from."""
@@ -420,6 +429,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     crashes = load(config, args.processed, folder)
     to_xy = Transformer.from_crs("EPSG:4326", config.crs, always_xy=True)
     marked = flagged_years(args.area_crashes or folder, config)
+    print(f"reporting years: {reporting_assessed(config)}")
     table, total, skipped = run(
         crashes,
         places,

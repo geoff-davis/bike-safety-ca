@@ -321,3 +321,20 @@ def test_no_part_year_without_a_highway_patrol_level_to_compare():
     dip = both.CITY.eq("Testville") & both.year.eq(2026) & both.reporting_agency.eq("1234")
     both = both.drop(both.index[dip][: int(dip.sum() * 0.3)])
     assert _found(both) == {2025: ("short", 0.1)}
+
+
+def test_the_tools_say_when_reporting_years_were_not_assessed():
+    from bike_safety_ca.checks.before_after import reporting_assessed
+
+    assert reporting_assessed(_config("keep")) == "not assessed (flagged years kept)"
+    assert reporting_assessed(_config(), keep=True) == "not assessed (flagged years kept)"
+    assert reporting_assessed(_config()) == "flagged years left out"
+
+
+def test_los_angeles_keeps_its_flagged_years():
+    from pathlib import Path
+
+    from bike_safety_ca.config import load
+
+    config = load(Path("config/held_back/selection/los_angeles.yaml"))
+    assert config.flagged_years == "keep"

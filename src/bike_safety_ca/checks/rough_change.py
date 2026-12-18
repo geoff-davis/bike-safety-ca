@@ -67,6 +67,7 @@ from bike_safety_ca.checks.before_after import (
     month_number,
     month_of,
     month_text,
+    reporting_assessed,
 )
 from bike_safety_ca.checks.corner_change import unflagged
 
@@ -511,6 +512,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     found["records_through"] = month_text(last)
     found["months_still_filling"] = latest - last
     found["radius_m"] = RADIUS_M
+    found["reporting"] = reporting_assessed(config, keep=args.keep_flagged)
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / FILE
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False, allow_nan=False) + "\n")

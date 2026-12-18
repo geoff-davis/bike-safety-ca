@@ -141,3 +141,32 @@ All 132 focused tests passed across short_years, before_after, changed_marks, co
 - SYP-08 resolved. Calling rough_change.main with --keep-flagged and leave_out configured bypassed the reporting loader.
 - All 133 focused tests passed across short_years, before_after, changed_marks, corner_change, past_changes and rough_change. No open findings. The real-city effects and Palo Alto merge decision remain as described in the handoff.
 - Verdict: accepted
+
+## Handoff, short-years-peers-2, round 1
+
+- A new loop for a small addition on top of the commit accepted in
+  short-years-peers-1 (f33ce0d, on branch short-years-peers, PR #430).
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: f33ce0d. Snapshot: /tmp/bsc-review/short-years-peers-2-r1 (tree/ and staged.diff, the addition only).
+- Tree: `f49b54497b0b54e08282b29ea0d7fc9a4d129243`
+- Purpose: Los Angeles is not a site city and its table has no neighbouring
+  cities, so `flagged_years` stopped it.  Its config now sets
+  `flagged_years: keep`, so the run completes.  The tools now say in their
+  output what was done with reporting years:
+  `before_after.reporting_assessed(config, keep)` gives "not assessed
+  (flagged years kept)" for keep (the city's setting or --keep-flagged), else
+  "flagged years left out".  past_changes and rough_change write it as
+  `"reporting"` in their JSON (nothing reads that key yet); before_after and
+  corner_change print it.
+- Checks: make check passed (2198 tests).  New tests:
+  test_the_tools_say_when_reporting_years_were_not_assessed,
+  test_los_angeles_keeps_its_flagged_years.  On the real Los Angeles folder (not
+  shown here) past_changes now completes and writes "not assessed (flagged
+  years kept)".
+- Limits: 3 rounds, 60 minutes from this request.
+
+## Verdict, short-years-peers-2, round 1
+
+- Verified the Los Angeles keep setting through all four CLI entry points with synthetic inputs and mocked analysis and file I/O. None called the reporting loader. Both console tools printed "not assessed (flagged years kept)" and both JSON tools serialized that value under reporting.
+- The output helper follows the same config and CLI override as flagged_years. All 126 focused tests passed across short_years and the four tools. No open findings on the addition to f33ce0d.
+- Verdict: accepted

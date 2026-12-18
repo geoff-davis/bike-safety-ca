@@ -43,6 +43,7 @@ from bike_safety_ca.checks.before_after import (
     month_number,
     month_of,
     month_text,
+    reporting_assessed,
 )
 
 BEFORE_MONTHS = 48  # the most months counted before a corner's first change
@@ -401,6 +402,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.source,
         marked,
     )
+    found["reporting"] = reporting_assessed(config)
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / FILE
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")

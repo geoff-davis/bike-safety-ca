@@ -77,6 +77,7 @@ from bike_safety_ca.checks.before_after import (
     month_number,
     month_text,
     pooled,
+    reporting_assessed,
 )
 from bike_safety_ca.model.crash_history import fit_street_model
 
@@ -462,6 +463,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             else:
                 changes.append(Change(name, site, month, until))
     marked = flagged_years(args.area_crashes or args.processed / "crashes", config)
+    print(f"reporting years: {reporting_assessed(config)}")
     sets = {"changes": changes}
     if args.placebo:
         sets["pretend changes"] = placebo(
