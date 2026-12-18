@@ -40,6 +40,9 @@
 #   Adeline St at Oregon Street: a project there is dated to the year only
 #   Adeline St at Stuart Street: a project there is dated to the year only
 #   Adeline St at Shattuck Avenue: a project there is dated to the year only
+# note_only (issue 414, 2026-12-17): paint_only for paint or markings alone, ends_here
+# where the project only ends at the intersection. Such a change gives the corner a
+# dated note in the reports and never takes it off the ranked list.
 - city: berkeley
   streets:
   - Fulton St
@@ -49,6 +52,7 @@
   - -122.265646
   changes:
   - month: 2016-05
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike
@@ -95,6 +99,7 @@
   - -122.265955
   changes:
   - month: 2016-05
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike
@@ -102,6 +107,7 @@
     label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
     source: https://bikeeastbay.org/berkeley-sets-two-standards/
   - month: 2017-12
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle\
@@ -151,6 +157,7 @@
   - -122.261464
   changes:
   - month: 2017-12
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle\
@@ -256,6 +263,7 @@
   - -122.260158
   changes:
   - month: 2018-01
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
@@ -272,6 +280,7 @@
   - -122.269754
   changes:
   - month: 2022-05
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
@@ -360,6 +369,7 @@
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
   - month: 2025-08
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
@@ -456,6 +466,7 @@
   - -122.293552
   changes:
   - month: 2023-04
+    note_only: ends_here
     cutoff: confirmed
     kind: signal
     map_label: "San Pablo Ave (Virginia St to Virginia St): push-button flashing-beacon\u2026"
@@ -471,6 +482,7 @@
   - -122.292573
   changes:
   - month: 2023-04
+    note_only: ends_here
     cutoff: confirmed
     kind: signal
     map_label: "San Pablo Ave (Hearst Ave to Hearst Ave): push-button flashing-beacon\
@@ -535,6 +547,7 @@
   - -122.252237
   changes:
   - month: 2025-08
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
@@ -551,6 +564,7 @@
   - -122.265237
   changes:
   - month: 2025-08
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets:\
@@ -583,6 +597,7 @@
   - -122.260723
   changes:
   - month: 2025-08
+    note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: "Dana St (Bancroft Way to Dwight Way): Southside Complete Streets:\

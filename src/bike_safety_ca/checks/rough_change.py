@@ -23,7 +23,10 @@ Months are left out as in ``checks.corner_change``:
   then the corner agency's flagged years, and any month its agency recorded no bike
   crash in that year, from the corner's months and crashes alike;
 - the month of the change and ``GAP_MONTHS`` after it;
-- the latest month, still filling in;
+- the latest month, still filling in, and before it any run of months where the
+  city's injury crashes on record fall under ``THIN`` of their level a year before
+  (``before_after.complete_through``): police file late, and in December 2026 Oakland's and
+  Cupertino's records thinned out from mid-2026 that way;
 - the ``DROP`` months before the change, because corners are often fixed after a
   bad run.
 
@@ -59,8 +62,10 @@ import pandas as pd
 from bike_safety_ca.checks.before_after import (
     GAP_MONTHS,
     RADIUS_M,
+    complete_through,
     flags,
     month_number,
+    month_of,
     month_text,
     reporting_tables,
 )
@@ -77,6 +82,78 @@ Z90 = 1.645
 FILE = "rough_change.json"
 
 FEWER, MORE, UNCLEAR, SOON, NONE = "fewer", "more", "no clear change", "too soon", "nothing to test"
+
+# Where a listed corner stands (issue 414, settled 2026-12-17): a change under
+# ``TOO_SOON`` months old takes the corner off the ranked list as too soon to tell; an
+# older one does too when its bike crashes a year since are lower than before, and
+# otherwise the corner stays ranked with a dated note. A change marked ``note_only``
+# (paint alone, or a project that only ends at the corner) never takes it off.
+NOTED, WATCHING = "noted", "watching"
+
+
+def per_year(
+    crash_months: np.ndarray,
+    months: np.ndarray,
+    month: int,
+    agency_months: np.ndarray | None = None,
+    own_agency: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Bike crashes and observed months before and since ``month`` (the change's own
+    month counts as since), crashes a year in each, and, given the months of the
+    agency's bike crashes, the corner's share of them per 1,000; months already without
+    the left-out ones, and no months dropped around the change."""
+    found: dict[str, Any] = {}
+    for label, before in (("before", True), ("since", False)):
+
+        def inside(m: np.ndarray, before: bool = before) -> np.ndarray:
+            return np.isin(m, months) & ((m < month) if before else (m >= month))
+
+        n, span = int(inside(crash_months).sum()), int(inside(months).sum())
+        found[label] = {
+            "crashes": n,
+            "months": span,
+            "per_year": round(12 * n / span, 2) if span else None,
+        }
+        if agency_months is not None:
+            # The share's top is the corner's crashes the same agency reported (CS-02).
+            mine = n if own_agency is None else int(inside(own_agency).sum())
+            city = int(inside(agency_months).sum())
+            found[label] |= {
+                "agency_crashes": mine,
+                "city": city,
+                "share": round(1000 * mine / city, 1) if city else None,
+            }
+    return found
+
+
+def standing(
+    changes: Sequence[Mapping[str, Any]],
+    rate: Mapping[str, Any],
+    age: int,
+    by_share: bool = False,
+) -> tuple[str, str]:
+    """``(state, reason)`` for a corner with confirmed ``changes``; ``rate`` from
+    ``per_year`` at the change that sets its clock, ``age`` months since that change.  Where
+    the city's police reporting was flagged as unusual, ``by_share`` judges by the
+    corner's share of the agency's bike crashes, which a fall on every street alike
+    leaves alone (issue 414, Palo Alto and Los Altos).  Fewer than ``MIN_SINCE``
+    months left since, once flagged years are out, cannot be judged: the corner stays,
+    with its note."""
+    counted = [c for c in changes if not c.get("note_only")]
+    if not counted:
+        return NOTED, str(changes[0]["note_only"])
+    if age < TOO_SOON:
+        return WATCHING, "too_soon"
+    if rate["since"]["months"] < MIN_SINCE:
+        return NOTED, "unmeasured"
+    # Counts over their denominators, compared by cross-multiplying: rounded rates can tie
+    # where the counts differ (CS-01).
+    base, top = ("city", "agency_crashes") if by_share else ("months", "crashes")
+    before, since = rate["before"], rate["since"]
+    if not before.get(base) or not since.get(base) or top not in before:
+        return NOTED, "unmeasured"
+    fewer = since[top] * before[base] < before[top] * since[base]
+    return (WATCHING, "fewer") if fewer else (NOTED, "no_lower")
 
 
 def agency_rates(
@@ -215,14 +292,17 @@ def study(
     flagged: set[tuple[str, int]],
     drop: int = DROP,
     rho: float | None = None,
+    by_share: bool = False,
 ) -> dict[str, Any]:
     """Each changed corner's counts and word, the city line, and ``rho``.
 
     ``events``: placed crashes with ``site``, ``month``, ``agency`` and ``bike``
     (``corner_change.load``); ``changed``: corners as ``past_changes.corners`` gives
-    them, judged from their first confirmed change; ``unchanged``: the sites with no
+    them, judged from their latest confirmed physical change (the first change when
+    every one is note-only), with each earlier physical one in ``history``; ``unchanged``: the sites with no
     recorded change, planned or built, to estimate ``rho`` from, unless ``rho`` is
-    given."""
+    given.  Each corner's ``state`` and ``reason`` follow ``standing``, by share of
+    its agency's bike crashes when ``by_share``."""
     if drop < 0:
         raise ValueError("drop must be 0 or more months")
     if rho is not None and not (math.isfinite(rho) and 0 <= rho < 1):
@@ -233,6 +313,7 @@ def study(
         str(bike.agency.astype(str).value_counts().sort_index().idxmax()) if len(bike) else ""
     )
     by_site = dict(iter(bike.groupby("site")))
+    by_agency = {str(a): g.month.to_numpy(int) for a, g in bike.groupby(bike.agency.astype(str))}
 
     def series(site: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
         own = by_site.get(site)
@@ -263,13 +344,48 @@ def study(
         used, source = 0, "given"
     rows = []
     for corner in changed:
-        month = min(month_number(str(c["month"])) for c in corner["changes"])
+        # The latest confirmed physical change sets the clock (paint-only and ends-here
+        # changes do not); an earlier one is kept as history, with bike crashes a year
+        # before it and from it until the latest (Geoff's default, 2026-12-17).
+        # With only note-only changes, the first of them dates the corner, as before (CS-10).
+        physical = [
+            month_number(str(c["month"])) for c in corner["changes"] if not c.get("note_only")
+        ]
+        month = (
+            max(physical)
+            if physical
+            else min(month_number(str(c["month"])) for c in corner["changes"])
+        )
         crashes, months, weights, agency = series(corner["site"])
+        until = months < month
+        history = [
+            {"month": month_text(m0)}
+            | {
+                side: {k: v for k, v in r.items() if k in ("crashes", "months", "per_year")}
+                for side, r in per_year(crashes[crashes < month], months[until], m0).items()
+            }
+            for m0 in sorted(set(physical) - {month})
+        ]
+        own = by_site.get(corner["site"])
+        same = (
+            own[own.agency.astype(str) == agency].month.to_numpy(int)
+            if own is not None
+            else np.array([], dtype=int)
+        )
+        rate = per_year(crashes, months, month, by_agency.get(agency), same)
+        state, reason = standing(corner["changes"], rate, last - month, by_share)
         found = split(crashes, months, weights, month, drop)
         bad = sorted(y for a, y in flagged if a == agency and y >= month // 12 + 2000)
         row: dict[str, Any] = {
+            "site": corner["site"],
             "name": corner["name"],
             "month": month_text(month),
+            "history": history,
+            "changes": list(corner["changes"]),
+            "rate": rate,
+            "state": state,
+            "reason": reason,
+            "by_share": by_share,
             "flagged_since": bad,
         }
         since, total, share, before_months, since_months = found
@@ -329,6 +445,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         " weigh each month, so a fall that hits every street alike cancels (used for Los"
         " Altos, whose remaining reports look evenly spread, December 2026)",
     )
+    parser.add_argument(
+        "--by-share",
+        action="store_true",
+        help="judge whether a changed corner stays ranked by its share of the police"
+        " agency's bike crashes, not its crashes a year (used for Palo Alto and Los Altos,"
+        " whose police reporting was flagged as unusual, issue 414)",
+    )
     args = parser.parse_args(argv)
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
@@ -353,14 +476,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         for item in items
         if item.get("city") == slug and "at" in item
     }
-    dates = pd.to_datetime(
-        pd.read_parquet(
-            args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
-            columns=["collision_date"],
-        ).collision_date
+    table = pd.read_parquet(
+        args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
+        columns=["collision_date", "injury_crash", "possible_duplicate_of"],
     )
+    dates = pd.to_datetime(table.collision_date)
     start = start_month(dates.min(), config.first_year)
-    last = (dates.max().year - 2000) * 12 + dates.max().month - 2  # latest month left out
+    latest = (dates.max().year - 2000) * 12 + dates.max().month - 2  # latest month left out
+    injury = table.injury_crash.astype(bool) & table.possible_duplicate_of.isna()
+    last = complete_through(month_of(dates[injury]), latest)
     found = study(
         events,
         changed,
@@ -370,8 +494,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         set() if args.keep_flagged else marked,
         args.drop,
         args.scatter,
+        by_share=args.by_share,
     )
+    to_ll = Transformer.from_crs(config.crs, "EPSG:4326", always_xy=True)
+    for row in found["corners"]:
+        # Where the intersection is, for the reports and the map to find the corner by.
+        point = sites.geometry[row.pop("site")]
+        lon, lat = to_ll.transform(point.x, point.y)
+        row["at"] = [round(float(lat), 6), round(float(lon), 6)]
     found["changes_not_placed"] = missed
+    found["records_through"] = month_text(last)
+    found["months_still_filling"] = latest - last
     found["radius_m"] = RADIUS_M
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / FILE

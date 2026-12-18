@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 3)
+- Status: complete (loop changed-corners-with428 accepted in round 3)
 - Next action: reviewer reviews round 1
 - Base commit: `6537e1a` (#423 rough-change-test with #426 corner-history merged in); snapshot: `/tmp/bsc-review/changed-corners-r1/`
 - Open findings: none
@@ -215,4 +215,74 @@ Limits: 3 rounds, 60 minutes from the first request. Implementer: bsc-implemente
 - Both diffs reversed cleanly. I matched every merged blob and reconstructed the prior blobs or confirmed new files for all 25 paths in merge.diff and 9 in over-423.diff. Relative to #423 the nine paths cover #426 and #427. The corner-arrival and email-text records match #423. No conflict markers or lost edits found.
 - The only production change to the accepted #427 corner page is the reporting caution. With a synthetic warning and history, pinned and unpinned pages each showed one warning and two matching map links. The site tests retain the warning assertions and the history link checks.
 - All 287 tests across corner_history, timeline_events, site, reporting_caution and rough_change passed. I did not rerun the full suite. As previously noted, the records_through producer belongs to #428 and remains outside this snapshot.
+- Verdict: accepted
+
+## Loop changed-corners-with428 (#428 merged in, so #427 merges after it, 2026-12-18)
+
+- Loop: `changed-corners-with428`, round 1 of at most 3, expires 2026-12-18T02:22Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: 7d7267a (accepted in changed-corners-merge) merged with origin/change-states
+  85071d9 (#428, accepted in change-states-merge). #427 and #428 conflicted, so #427
+  would not update cleanly once #428 is on main. Not yet committed.
+- Snapshot: `/tmp/bsc-review/changed-corners-with428-r1`: `staged.diff` (the merge against 7d7267a: #428's change) and
+  `over-428.diff` (the merged tree against #428's branch: what #427 adds).
+- Tree: `6da4cebf826065859fda84242575dbc8ac6a659a`
+- Conflict: `site/corner_pages.py` imports only: `changed` (#428) and
+  `corner_history` (#427) both kept. The page body merged on its own: #428's
+  change note above the caution block, #427's crash history below the ranks.
+- Please check: nothing from either side lost; the corner page with both a change
+  note (#428) and the crash history's change list (#427) reads sensibly and does not
+  contradict itself.
+- Checks: `make check` passed on the merged tree (2167 tests).
+
+## Verdict, changed-corners-with428, round 1
+
+- CC-08 (confirmed, blocking) — `site/corner_pages.py:224–232` now shows two incompatible “since” figures for the same change without explaining the difference. I passed the same synthetic months through `rough_change.study`, `changed.note` and the rendered corner page with the corner-history fixture. Use January 2015 through December 2024, one background bike crash each month, one corner crash each June 2016–2019 and four in May 2021, the month the protected lane was built. The top note says “0.63 before, 1.09 since” per year. “Changes here” says about 0.6 before and zero since. The apparent direction reverses. `checks/rough_change.py:109` includes May in the 44 months since, while `site/corner_history.py:412–417` excludes it from the 43 months since.
+- Keep the ranking decision intact. On a combined page, distinguish the ranking window from the history window explicitly, or show the ranking status without repeating competing rates. Add a rendered-page regression with crashes in the change month and the same cutoff in both sections.
+- Both imports are present. Both diffs reversed cleanly and I verified the merged and parent blob hashes for all paths. No lost edits or conflict markers found. All 665 tests across eight targeted files passed. The synthetic combined-page check exposed the discrepancy.
+- Verdict: changes required
+
+## Handoff, changed-corners-with428, round 2
+
+- Reviewer: bsc-reviewer. Snapshot: `/tmp/bsc-review/changed-corners-with428-r2` (same two diffs as round 1, now with the fix).
+- Tree: `a7714dbe82bb3e951e823f084d3c7303046587c3`
+- CC-08: `changed.note(row, rates=False)` gives the standing without the ranking's
+  rates or earlier-change rates. A corner page uses it whenever the crash history
+  section is shown (the history counts without the change month; the ranking counts
+  it as since), and the full note, figures included, when there is no history. Crash
+  map pop-ups, the city page and reports keep the full note.
+- Tests: `test_a_note_without_rates_keeps_the_standing_but_says_no_figures`
+  (test_changed_marks.py) and a CC-08 case in
+  `test_a_corner_page_opens_the_map_where_either_list_pins_it` (test_site.py).
+- Checks: `make lint`, `make typecheck`, and test_changed_marks, test_site,
+  test_corner_history, test_past_changes (212) pass.
+
+## Verdict, changed-corners-with428, round 2
+
+- CC-08 remains open (confirmed, blocking) — `report/changed.py:110–121` and `site/corner_pages.py:224–227`. The original May 2021 case passes, and pages without history retain full rates. But the brief watching note still says “Fewer so far” even when the only rates on the page rise.
+- I rendered an August 2022 protected lane with the same January 2015–December 2024 window and one background bike crash every month. Use corner months `list(range(180, 271, 5)) + list(range(272, 300, 5))` since January 2000. The ranking counts 19 in 91 months then 6 in 29 (2.51 → 2.48 a year). History omits August, giving 6 in 28 months. The combined page says “Fewer so far, but too few crashes to tell” above “about 2.5 a year” before and “about 2.6 a year” since.
+- For a brief watching note, retain the dated change and off-list status but omit the direction, or explicitly distinguish the ranking window. Update the brief-note test that currently requires “Fewer so far” and cover this rendered case. Keep the ranking and full note intact.
+- Both diffs reversed cleanly. All 666 targeted tests passed across eight files.
+- Verdict: changes required
+
+## Handoff, changed-corners-with428, round 3
+
+- Reviewer: bsc-reviewer. Snapshot: `/tmp/bsc-review/changed-corners-with428-r3`.
+- Tree: `23b79134249fa042c22b4bf4ee33fa060f858ec9`
+- CC-08: the brief note now says no direction at all: "Changed, still watching:
+  <change, month>. Off the ranked list for now; not called fixed." (with "Too soon to
+  tell; check again from ..." for a too-soon change), or "Changed: <change, month>."
+  No rates, no earlier-change rates, no "Fewer"/"Lower share". The full note is
+  unchanged elsewhere.
+- Tests: the brief-note test now requires no direction (count and share cities, too
+  soon); test_site renders your August 2022 watching case with history and checks no
+  "Fewer so far" and no ranking rate.
+- Checks: `make lint`, `make typecheck`, test_changed_marks, test_site,
+  test_corner_history, test_past_changes (212) pass.
+
+## Verdict, changed-corners-with428, round 3
+
+- CC-08 resolved. I reran both examples from study through the rendered page. The May 2021 history shows zero since without a competing 1.09 annual rate. The August 2022 history shows 2.5 rising to 2.6 a year while the note gives the watching status without claiming a decline.
+- Across 12 synthetic pages covering both measurement methods, three ranking cases and history present or absent, the brief notes preserved the applicable status and follow-up date. Pages without history retained the full notes. The change note preceded the reporting caution.
+- Both diffs passed the reverse check. All 666 targeted tests across eight files passed. No open findings.
 - Verdict: accepted

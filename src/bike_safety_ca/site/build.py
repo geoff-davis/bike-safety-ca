@@ -50,7 +50,7 @@ from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
-from bike_safety_ca.report import ranking
+from bike_safety_ca.report import changed, ranking
 from bike_safety_ca.report.movement import REAL_CREDIT
 from bike_safety_ca.site import share
 
@@ -566,6 +566,7 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
     if not path.exists():
         return {"risk": [], "unusual": []}
     top, odd = _ranked(path)
+    odd = changed.unwatched(odd, changed.load(city.folder / changed.FILE))
 
     def across(row: pd.Series) -> list[str]:
         if str(row.get("on_city_line", "")).lower() != "true":
@@ -671,7 +672,10 @@ def road_note(city: City, view: str, number: int, name: str) -> str:
     if not path.exists():
         return ""
     top, odd = _ranked(path)
-    table = top if view == "risk" else odd
+    # Numbered as the city's page numbers them: without changed corners still watched.
+    table = (
+        top if view == "risk" else changed.unwatched(odd, changed.load(city.folder / changed.FILE))
+    )
     if table is None or not 1 <= number <= min(TOP, len(table)):
         return ""
     row = table.iloc[number - 1]
@@ -828,10 +832,24 @@ def estimated(city: City) -> bool:
     return path.exists() and ranking.has_estimates(pd.read_csv(path))
 
 
-def unusual(city: City) -> pd.DataFrame | None:
-    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say."""
+def unusual(city: City, watched: bool = False) -> pd.DataFrame | None:
+    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say.
+    A changed corner still being watched (``report.changed``) is left out, as the crash
+    map leaves it out of its list, unless ``watched``."""
     path = city.folder / "ranking" / "intersection_ranking.csv"
-    return ranking.unusual(path) if path.exists() else None
+    table = ranking.unusual(path) if path.exists() else None
+    states = changed.load(city.folder / changed.FILE)
+    if table is None or watched or not states:
+        return table
+
+    def kept(row: pd.Series) -> bool:
+        lat, lon = pd.to_numeric(pd.Series([row.get("latitude"), row.get("longitude")]))
+        if not (math.isfinite(lat) and math.isfinite(lon)):
+            return True
+        state = changed.at(states, float(lat), float(lon))
+        return state is None or state.get("state") != "watching"
+
+    return table[table.apply(kept, axis=1)] if len(table) else table
 
 
 # How a crash map holds the corners with unusually many crashes that it can show
@@ -1008,6 +1026,9 @@ def _unusual(site: Site, city: City) -> str:
     corners = unusual(city)
     if corners is None:
         return ""
+    # Emptied by moving every qualifying corner to "Changed, still watching" (CS-06)?
+    held = unusual(city, watched=True) if corners.empty else None
+    watched_all = held is not None and not held.empty
     common = map_shared(city)
     holds = map_holds(city)
     places = map_places(city)["unusual"]
@@ -1057,7 +1078,14 @@ def _unusual(site: Site, city: City) -> str:
         f'<div class="wide"><table class="corners"><thead>{head}</thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div>"
         if rows
-        else "<p>No intersection in the city has more crashes than similar intersections by this test.</p>"
+        else (
+            "<p>Every intersection that met this test was changed by the city lately or has had"
+            " fewer bike crashes since a change, so none is listed here; the crash map shows"
+            " them as changed corners, still watching.</p>"
+            if watched_all
+            else "<p>No intersection in the city has more crashes than similar intersections by"
+            " this test.</p>"
+        )
     )
     see = ""
     if rows and shows_unusual(city):

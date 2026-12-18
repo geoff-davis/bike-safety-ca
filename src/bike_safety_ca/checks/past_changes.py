@@ -38,8 +38,10 @@ import pandas as pd
 
 from bike_safety_ca.checks.before_after import (
     RADIUS_M,
+    complete_through,
     flags,
     month_number,
+    month_of,
     month_text,
     reporting_tables,
 )
@@ -52,6 +54,9 @@ BEFORE_YEARS = (-4, -1)  # the profile's years pooled as "before"
 AFTER_YEARS = (0, 3)  # and as "after": four years, as many as before
 PANEL_MIN = 10  # corners the profile needs before it is shown
 FILE = "past_changes.json"
+# A confirmed change that gives its corner a dated note only, and never takes it off the
+# ranked list (Geoff, 2026-12-17): paint alone, or a project that only ends at the corner.
+NOTE_ONLY = {"paint_only": "paint only", "ends_here": "the project ends here"}
 
 
 def _confirmed(item: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -64,7 +69,8 @@ def corners(
     """The changes file's items for ``city`` (slug) with a confirmed change and ``at``,
     gathered by the intersection ``site_at(lat, lon)`` finds (None: none near), and how
     many such items found none. Each corner: ``site``, ``name``, its confirmed
-    ``changes`` (month, label, source) in order, and its ``planned`` months."""
+    ``changes`` (month, label, source, and ``note_only`` where the list gives one of
+    ``NOTE_ONLY``) in order, and its ``planned`` months."""
     found: dict[Any, dict[str, Any]] = {}
     missed = 0
     for item in items:
@@ -81,11 +87,18 @@ def corners(
         )
         for change in item.get("changes", []):
             if change.get("cutoff") == "confirmed":
+                note = change.get("note_only")
+                if note is not None and note not in NOTE_ONLY:
+                    raise ValueError(
+                        f"{item['streets']}: note_only must be one of {sorted(NOTE_ONLY)},"
+                        f" not {note!r}"
+                    )
                 corner["changes"].append(
                     {
                         "month": str(change["month"]),
                         "label": str(change.get("map_label") or change.get("label", "")).strip(),
                         "source": str(change.get("source", "")),
+                        **({"note_only": note} if note else {}),
                     }
                 )
             else:
@@ -366,21 +379,23 @@ def main(argv: Sequence[str] | None = None) -> None:
     if missed:
         print(f"{missed} changes with no intersection within {RADIUS_M:.0f} m, left out")
     # The records' months come from the crash table, not from the placed crashes, which
-    # may have none in a quiet month; the latest month is still filling in.
-    dates = pd.to_datetime(
-        pd.read_parquet(
-            args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
-            columns=["collision_date"],
-        ).collision_date
+    # may have none in a quiet month; the latest month is still filling in, and so may be
+    # a few before it (``before_after.complete_through``, from the injury crashes).
+    table = pd.read_parquet(
+        args.processed / "crashes" / f"crashes_merged_{crs_tag(config.crs)}.parquet",
+        columns=["collision_date", "injury_crash", "possible_duplicate_of"],
     )
+    dates = pd.to_datetime(table.collision_date)
     first, latest = dates.min(), dates.max()
+    injury = table.injury_crash.astype(bool) & table.possible_duplicate_of.isna()
+    last = complete_through(month_of(dates[injury]), (latest.year - 2000) * 12 + latest.month - 2)
     # The placed crashes start at the config's first year (``holdout.placed``).
     start = start_month(first, config.first_year)
     found = summary(
         changed,
         events,
         start,
-        (latest.year - 2000) * 12 + latest.month - 2,
+        last,
         missed,
         args.source,
         marked,
