@@ -61,7 +61,7 @@ cities:
   - id: berkeley
     name: Berkeley
     county: alameda
-    folder: output/berkeley_border_r3_2026-12-14
+    folder: output/berkeley_border_merged_2026-12-17
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
@@ -78,7 +78,7 @@ cities:
   - id: cupertino
     name: Cupertino
     county: santa-clara
-    folder: output/cupertino_placed_r3_2026-12-14
+    folder: output/cupertino_placed_merged_2026-12-17
     files: cupertino
     summary: cupertino
     config: ../config/cupertino.yaml
@@ -109,7 +109,7 @@ cities:
   - id: los-altos
     name: Los Altos
     county: santa-clara
-    folder: output/los_altos_r3_2026-12-14
+    folder: output/los_altos_merged_2026-12-17
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
@@ -157,7 +157,7 @@ cities:
   - id: oakland
     name: Oakland
     county: alameda
-    folder: output/oakland_border_r3_2026-12-14
+    folder: output/oakland_border_merged_2026-12-17
     files: oakland
     summary: oakland
     config: ../config/oakland.yaml
@@ -167,7 +167,7 @@ cities:
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
-    folder: output/palo_alto_placed2_r3_2026-12-14
+    folder: output/palo_alto_placed2_merged_2026-12-17
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
