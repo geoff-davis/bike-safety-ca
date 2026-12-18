@@ -303,6 +303,111 @@ def city_line(rows: Sequence[Mapping[str, Any]], rho: float) -> dict[str, Any]:
     return line
 
 
+WATCH_YEARS = 4  # years a changed corner is watched before it is ranked again (Geoff, 2026-12-18)
+CLEARED = "cleared"  # past its watching years, its record since does not stand out: unlisted
+
+
+def listed_since(observed: int, background: float, shape: float) -> bool:
+    """Whether a record since a change passes the list's own test
+    (``crash_history.unusual``): ``observed`` bike crashes against ``background``, the
+    ranking's background for the corner scaled to the months since, with its prior
+    ``shape``."""
+    from bike_safety_ca.model import crash_history
+
+    if not (background > 0 and shape > 0):
+        return False
+    sites = pd.DataFrame(
+        {"predicted": [background], "prior_shape": [shape], "observed": [observed]}
+    )
+    chance = crash_history.chance_above(sites)
+    return bool(crash_history.unusual(sites.observed, chance).iloc[0])
+
+
+RANKING = Path("ranking") / "intersection_ranking.csv"
+NEAR_M = 30.0  # a ranked intersection this near a changed site is that site (as report.changed)  # in the city's output folder
+
+
+def ranking_fit(path: Path) -> dict[tuple[float, float], tuple[float, float, float]]:
+    """Each ranked intersection's background bike crashes, prior shape and spread power
+    ``p`` over the ranking's years, by its
+    (latitude, longitude), from the ranking table at ``path``; empty without it. The
+    ranking numbers its intersections apart from ``corner_change.load``'s sites, so a
+    site is matched to it by place (``by_site``). The table does not keep the shape, so
+    it is recovered from the blend the table does keep: ``expected`` is the gamma blend
+    of ``observed`` and ``background`` with weight ``k = background ** (2 - p) / alpha``,
+    so each corner whose blend moved gives an estimate of ``alpha``, and their median is
+    used (the chances it gives match the table's own to 0.002, December 2026)."""
+    if not path.exists():
+        return {}
+    rk = pd.read_csv(path)
+    bg = rk.background_bike_crashes.astype(float)
+    eb = rk.expected_bike_crashes.astype(float)
+    ob = rk.observed_bike_crashes.astype(float)
+    power = float(rk.spread_power.iloc[0]) if len(rk) else 1.0
+    moved = ((ob - eb).abs() > 0.05) & (bg > 0) & ((eb / bg - 1).abs() > 1e-9)
+    if not moved.any():
+        return {}
+    k = (ob[moved] - eb[moved]) / (eb[moved] / bg[moved] - 1)
+    alpha = float(np.median(bg[moved] ** (2 - power) / k))
+    if not (math.isfinite(alpha) and alpha > 0):
+        return {}
+    shape = bg ** (2 - power) / alpha
+    return {
+        (float(lat), float(lon)): (float(b), float(s), power)
+        for lat, lon, b, s in zip(rk.latitude, rk.longitude, bg, shape, strict=True)
+        if b > 0 and math.isfinite(s) and s > 0 and math.isfinite(lat) and math.isfinite(lon)
+    }
+
+
+def by_site(
+    fit: Mapping[tuple[float, float], tuple[float, float, float]],
+    places: Mapping[Any, tuple[float, float]],
+    to_xy: Any,
+    radius: float = NEAR_M,
+) -> dict[Any, tuple[float, float, float]]:
+    """``fit`` for each site in ``places`` (site -> projected (x, y)): the ranked
+    intersection nearest the site's own place, within ``radius`` m, with ties broken by
+    latitude then longitude so the table's order never decides (WR-06); a site with
+    none that near is left out. ``to_xy(lat, lon)`` projects a ranked intersection."""
+    if not fit or not places:
+        return {}
+    keys = sorted(fit)
+    xy = np.array([to_xy(lat, lon) for lat, lon in keys], dtype=float).reshape(-1, 2)
+    found: dict[Any, tuple[float, float, float]] = {}
+    for site, (x, y) in places.items():
+        gap = np.hypot(xy[:, 0] - x, xy[:, 1] - y)
+        best = int(np.argmin(gap))  # the first of equal gaps, in sorted (lat, lon) order
+        if gap[best] <= radius:
+            found[site] = fit[keys[best]]
+    return found
+
+
+def watch(
+    changes: Sequence[Mapping[str, Any]],
+    age: int,
+    since: tuple[int, float, float] | None,
+    watch_months: int = 12 * WATCH_YEARS,
+) -> tuple[str, str, bool]:
+    """``(state, reason, still_seeing)`` under the watching rule (Geoff, 2026-12-18).
+    A note-only change keeps the corner listed with its note. A physical change under
+    ``watch_months`` old puts it on the watching list, flagged as still seeing crashes
+    when its record since passes the list's test; once that old, the same test on the
+    record since decides whether it is listed again or not at all. ``since`` is the
+    corner's (crashes, background, shape) over the usable months since the change, or
+    None without a ranking or a usable month."""
+    if watch_months < 0:
+        raise ValueError(f"watch_months must be 0 or more, not {watch_months}")
+    counted = [c for c in changes if not c.get("note_only")]
+    if not counted:
+        return NOTED, str(changes[0]["note_only"]), False
+    passes = since is not None and listed_since(*since)
+    if age < watch_months:
+        return WATCHING, "watch_years", passes
+    if since is None:
+        return WATCHING, "no_record", False
+    return (NOTED, "listed_since", False) if passes else (CLEARED, "not_since", False)
+
+
 def study(
     events: pd.DataFrame,
     changed: Sequence[Mapping[str, Any]],
@@ -314,8 +419,15 @@ def study(
     rho: float | None = None,
     by_share: bool = False,
     margin: float = LOWER_MARGIN,
+    ranking: Mapping[Any, tuple[float, float, float]] | None = None,
+    watch_months: int = 12 * WATCH_YEARS,
 ) -> dict[str, Any]:
     """Each changed corner's counts and word, the city line, and ``rho``.
+
+    ``ranking``, by site: the ranking's background bike crashes over its years and the
+    prior shape, for the watching rule (``watch``), which then sets ``state`` and
+    ``reason``; the share test's verdict is kept as ``share_state`` and
+    ``share_reason``, a tool's figures that no page shows.
 
     ``events``: placed crashes with ``site``, ``month``, ``agency`` and ``bike``
     (``corner_change.load``); ``changed``: corners as ``past_changes.corners`` gives
@@ -326,6 +438,8 @@ def study(
     its agency's bike crashes when ``by_share``."""
     if drop < 0:
         raise ValueError("drop must be 0 or more months")
+    if watch_months < 0:
+        raise ValueError(f"watch_months must be 0 or more, not {watch_months}")
     if rho is not None and not (math.isfinite(rho) and 0 <= rho < 1):
         raise ValueError(f"rho must be at least 0 and below 1, not {rho}")
     bike = unflagged(events[events.bike & events.month.between(start, last)], flagged)
@@ -334,6 +448,14 @@ def study(
         str(bike.agency.astype(str).value_counts().sort_index().idxmax()) if len(bike) else ""
     )
     by_site = dict(iter(bike.groupby("site")))
+    # Serious bike crashes on record at each site, in any year: the dated line is a fact
+    # of the record, not a count to test, so flagged and late years stay in (WR-01).
+    worst = (
+        events[events.bike & events.serious.astype(bool)]
+        if "serious" in events
+        else events.iloc[:0]
+    )
+    serious_months = {site: g.month.to_numpy(int) for site, g in worst.groupby("site")}
     by_agency = {str(a): g.month.to_numpy(int) for a, g in bike.groupby(bike.agency.astype(str))}
 
     def series(site: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
@@ -395,6 +517,31 @@ def study(
         )
         rate = per_year(crashes, months, month, by_agency.get(agency), same)
         state, reason = standing(corner["changes"], rate, last - month, by_share, margin)
+        share_state, share_reason, still = state, reason, False
+        if ranking is not None:
+            after = months > month + GAP_MONTHS
+            fit = ranking.get(corner["site"])
+            whole = float(weights.sum())
+            # The list's own test on the months since: the background scaled to them by
+            # the agency's share of bike crashes in them, and the prior shape the ranking
+            # gives a background that size (``background ** (2 - p) / alpha``), as it
+            # would for any corner with that record.
+            part = float(weights[after].sum()) / whole if whole > 0 else 0.0
+            since_bits = (
+                (
+                    int((crashes > month + GAP_MONTHS).sum()),
+                    fit[0] * part,
+                    fit[1] * part ** (2 - fit[2]),
+                )
+                if fit is not None and after.any() and part > 0
+                else None
+            )
+            state, reason, still = watch(corner["changes"], last - month, since_bits, watch_months)
+        # A fatal or severe-injury bike crash since the change gets a dated line of its
+        # own, whatever the counts say (Geoff, 2026-12-18); not the "still seeing" flag.
+        serious = sorted(
+            {int(m) // 12 + 2000 for m in serious_months.get(corner["site"], []) if m > month}
+        )
         found = split(crashes, months, weights, month, drop)
         bad = sorted(y for a, y in flagged if a == agency and y >= month // 12 + 2000)
         row: dict[str, Any] = {
@@ -406,6 +553,11 @@ def study(
             "rate": rate,
             "state": state,
             "reason": reason,
+            "still_seeing": still,
+            "serious_years": serious,
+            "watch_years": watch_months // 12 if ranking is not None else None,
+            "share_state": share_state,
+            "share_reason": share_reason,
             "by_share": by_share,
             "margin": margin,
             "flagged_since": bad,
@@ -459,6 +611,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--out", type=Path, required=True, help="the city's output folder")
     parser.add_argument("--drop", type=int, default=DROP, help="months before the change left out")
+    parser.add_argument(
+        "--watch-years",
+        type=int,
+        default=WATCH_YEARS,
+        help="years a changed corner is watched before it is ranked again on its record since",
+    )
     parser.add_argument("--scatter", type=float, help="use this rho instead of estimating it")
     parser.add_argument(
         "--keep-flagged",
@@ -495,6 +653,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(str(error))
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
+    if args.watch_years < 1:
+        parser.error("--watch-years must be 1 or more")
     if args.scatter is not None and not (math.isfinite(args.scatter) and 0 <= args.scatter < 1):
         parser.error("--scatter must be at least 0 and below 1")
     config = load_config(args.config)
@@ -535,6 +695,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.scatter,
         by_share=config.judge_by_share and not args.by_rate,
         margin=args.margin,
+        ranking=by_site(
+            ranking_fit(args.out / RANKING),
+            {
+                c["site"]: (float(sites.geometry[c["site"]].x), float(sites.geometry[c["site"]].y))
+                for c in changed
+            },
+            lambda lat, lon: to_xy.transform(lon, lat),
+        ),
+        watch_months=12 * args.watch_years,
     )
     to_ll = Transformer.from_crs(config.crs, "EPSG:4326", always_xy=True)
     for row in found["corners"]:

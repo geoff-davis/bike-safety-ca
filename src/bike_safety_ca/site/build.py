@@ -838,6 +838,23 @@ def estimated(city: City) -> bool:
     return path.exists() and ranking.has_estimates(pd.read_csv(path))
 
 
+def _any_watching(city: City, table: pd.DataFrame | None) -> bool:
+    """Whether any corner in ``table`` is a changed one still being watched (not cleared)."""
+    if table is None or table.empty:
+        return False
+    states = changed.load(city.folder / changed.FILE)
+    for lat, lon in zip(
+        pd.to_numeric(table.latitude, errors="coerce"),
+        pd.to_numeric(table.longitude, errors="coerce"),
+        strict=True,
+    ):
+        if math.isfinite(lat) and math.isfinite(lon):
+            row = changed.at(states, float(lat), float(lon))
+            if row is not None and row.get("state") == "watching":
+                return True
+    return False
+
+
 def unusual(city: City, watched: bool = False) -> pd.DataFrame | None:
     """The city's corners with unusually many crashes; ``None`` if its ranking cannot say.
     A changed corner still being watched (``report.changed``) is left out, as the crash
@@ -853,7 +870,7 @@ def unusual(city: City, watched: bool = False) -> pd.DataFrame | None:
         if not (math.isfinite(lat) and math.isfinite(lon)):
             return True
         state = changed.at(states, float(lat), float(lon))
-        return state is None or state.get("state") != "watching"
+        return state is None or state.get("state") not in changed.UNLISTED
 
     return table[table.apply(kept, axis=1)] if len(table) else table
 
@@ -1035,6 +1052,9 @@ def _unusual(site: Site, city: City) -> str:
     # Emptied by moving every qualifying corner to "Changed, still watching" (CS-06)?
     held = unusual(city, watched=True) if corners.empty else None
     watched_all = held is not None and not held.empty
+    # Some of them still watched (dashed rings on the map), or every one cleared after its
+    # watching years (no mark at all: WR-02).
+    still_watched = watched_all and _any_watching(city, held)
     common = map_shared(city)
     holds = map_holds(city)
     places = map_places(city)["unusual"]
@@ -1086,7 +1106,12 @@ def _unusual(site: Site, city: City) -> str:
         if rows
         else (
             "<p>Every intersection that met this test has been changed by the city, so none is"
-            " listed here; the crash map shows them as changed corners, still watching.</p>"
+            " listed here; the crash map shows the ones still being watched as changed"
+            " corners.</p>"
+            if still_watched
+            else "<p>Every intersection that met this test has been changed by the city, and"
+            " none has had enough bike crashes since its change to stand out again, so none"
+            " is listed here.</p>"
             if watched_all
             else "<p>No intersection in the city has more crashes than similar intersections by"
             " this test.</p>"

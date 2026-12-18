@@ -385,8 +385,10 @@ def nearest_site(points: Any, x: float, y: float, radius: float = RADIUS_M) -> A
 
 def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
     """A city's intersections, their street names, and its placed injury crashes with
-    ``site``, ``month``, ``agency`` and ``bike`` (``holdout.placed``)."""
+    ``site``, ``month``, ``agency``, ``bike`` and ``serious`` (fatal or severe injury,
+    ``evaluation.WORST_CODES``) (``holdout.placed``)."""
     from bike_safety_ca import CYCLISTS
+    from bike_safety_ca.checks.evaluation import WORST_CODES
     from bike_safety_ca.checks.holdout import CAR, placed
     from bike_safety_ca.io import crs_tag, read_shapes
     from bike_safety_ca.network import area as outlines
@@ -402,7 +404,7 @@ def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
     )
     table = pd.read_parquet(
         crash_folder / f"crashes_merged_{crs_tag(config.crs)}.parquet",
-        columns=["merged_id", "year", "collision_date", "reporting_agency"],
+        columns=["merged_id", "year", "collision_date", "reporting_agency", "COLLISION_SEVERITY"],
     ).set_index("merged_id")
     found = table.loc[hits.index]  # placed crashes are labelled by merged_id
     if not (found.year.to_numpy() == hits.year.to_numpy()).all():
@@ -414,6 +416,10 @@ def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
             "month": ((when.dt.year - 2000) * 12 + when.dt.month - 1).to_numpy(int),
             "agency": found.reporting_agency.astype(str).to_numpy(),
             "bike": hits.group.isin(CYCLISTS).to_numpy(),
+            "serious": found.COLLISION_SEVERITY.astype("string")
+            .str.strip()
+            .isin(list(WORST_CODES))
+            .to_numpy(bool),
         }
     )
     keep = hits.group.isin([*CYCLISTS, CAR]).to_numpy()

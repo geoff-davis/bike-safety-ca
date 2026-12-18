@@ -149,14 +149,17 @@ def test_the_printed_list_and_the_road_notes_number_as_the_map_does(
     assert "owner a" in build.road_note(city, "risk", 1, "A / B")
 
 
-def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any) -> None:
+def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: Path) -> None:
     # CS-06: a city whose every qualifying corner is a changed one still being watched
-    # does not read as a city with none.
+    # does not read as a city with none. WR-02: one whose every corner was cleared after
+    # its watching years has no mark on the map, so the page does not point there.
+    import types
+
     import pandas as pd
 
     from bike_safety_ca.site import build
 
-    full = pd.DataFrame({"latitude": [37.0], "longitude": [-122.0]})
+    full = pd.DataFrame({"latitude": [37.0, 37.01], "longitude": [-122.0, -122.0]})
     for name, value in {
         "map_shared": {},
         "map_holds": False,
@@ -166,8 +169,22 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any) -> None:
     }.items():
         monkeypatch.setattr(build, name, lambda city, value=value: value)
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full if watched else full[:0])
-    page = build._unusual(cast(build.Site, None), cast(build.City, None))
-    assert "has been changed by the city" in page and "No intersection in the city" not in page
+    city = cast(build.City, types.SimpleNamespace(folder=tmp_path))
+
+    def states(*pairs: str) -> None:
+        rows = [_row([37.0 + i / 100, -122.0], s, "x") for i, s in enumerate(pairs)]
+        (tmp_path / changed.FILE).write_text(json.dumps({"corners": rows}))
+
+    for mix, watched in (
+        (("watching", "watching"), True),
+        (("cleared", "watching"), True),
+        (("cleared", "cleared"), False),
+    ):
+        states(*mix)
+        page = build._unusual(cast(build.Site, None), city)
+        assert "has been changed by the city" in page and "No intersection in the city" not in page
+        assert ("the ones still being watched" in page) is watched, mix
+        assert ("none has had enough bike crashes since" in page) is not watched, mix
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full[:0])
-    page = build._unusual(cast(build.Site, None), cast(build.City, None))
+    page = build._unusual(cast(build.Site, None), city)
     assert "No intersection in the city has more crashes" in page

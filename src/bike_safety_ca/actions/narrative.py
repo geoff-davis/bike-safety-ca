@@ -176,7 +176,8 @@ def _strip(value: Any) -> Any:
     return value
 
 
-CHANGE_KEEP = ("name", "state", "month", "changes")  # a change note's what and when
+# A change note's what and when, and the watching rule's flag and serious-crash years.
+CHANGE_KEEP = ("name", "state", "month", "changes", "still_seeing", "serious_years")
 
 
 def _no_before_after(held: dict[str, Any]) -> dict[str, Any]:
@@ -187,9 +188,15 @@ def _no_before_after(held: dict[str, Any]) -> dict[str, Any]:
     gone: set[str] = set()
 
     def plain(note: Any) -> Any:
-        return (
-            {k: v for k, v in note.items() if k in CHANGE_KEEP} if isinstance(note, dict) else note
-        )
+        if not isinstance(note, dict):
+            return note
+        kept = {k: v for k, v in note.items() if k in CHANGE_KEEP}
+        # The flag and the serious-crash years are said of a corner still being watched
+        # only, as the pages say them (WR-03), also in facts written before this rule.
+        if kept.get("state") != "watching":
+            kept.pop("still_seeing", None)
+            kept.pop("serious_years", None)
+        return kept
 
     def redesigns(owner: dict[str, Any]) -> None:
         for r in owner.get("recent_redesigns") or []:

@@ -2085,6 +2085,21 @@ def _change_notes(entry: Mapping[str, Any]) -> str:
     )
 
 
+def _count_word(n: int) -> str:
+    words = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+    return words[n] if 0 <= n < len(words) else str(n)
+
+
+def _watch_flags(row: Mapping[str, Any]) -> str:
+    """The watching rule's flag and the dated line for a serious crash since the change
+    (Geoff, 2026-12-18), with no counts."""
+    from bike_safety_ca.report import changed
+
+    still = " <strong>Still seeing crashes.</strong>" if row.get("still_seeing") else ""
+    line = changed.serious(row)
+    return still + (f" {e(line)}" if line else "")
+
+
 def _changed_watching(held: Mapping[str, Any]) -> str:
     """Listed corners the city has changed that are off the ranked list for now, with
     what was changed and when (issue 414)."""
@@ -2092,14 +2107,21 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     if not rows:
         return ""
     body = "".join(
-        f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}</td></tr>" for row in rows
+        f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}{_watch_flags(row)}</td></tr>"
+        for row in rows
     )
+    years = rows[0].get("watch_years")
+    span = f"for {_count_word(int(years))} years after the change" if years else "for now"
     return (
         '<section class="changed-watching"><h2>Changed, still watching</h2>'
-        "<p>Corners the city has rebuilt, taken off the ranked list for now so that it"
+        f"<p>Corners the city has rebuilt, taken off the ranked list {span} so that it"
         " does not keep naming a place the city has already worked on. They are not called"
         " fixed, and no crash counts before and since are given: a few years of crashes at"
-        " one corner can rise or fall by chance.</p>"
+        " one corner can rise or fall by chance. A corner marked <strong>Still seeing"
+        " crashes</strong> has had enough bike crashes since the change to make the list on"
+        " those alone. After that time each one is ranked again on its crashes since the"
+        " change, or leaves the list if they do not stand out; one with no usable record"
+        " since the change yet stays here until it has one.</p>"
         '<table class="changed"><thead><tr><th>Intersection</th>'
         f"<th>What was built, and when</th></tr></thead><tbody>{body}</tbody></table></section>"
     )
