@@ -75,3 +75,18 @@ The snapshot matches 0a0138411149683179f9c347c477391bd74467a3. All 490 focused t
 - The recorded tree c5fd4f4bf3adf20d9c30bc0a19f25482a2d03045 matches after excluding the handoff's own round 2 Tree line. All 490 focused tests passed, including the separate synthetic briefing print test.
 - No open findings. The acknowledged map regeneration and phone, print and shared-link map checks remain outstanding before publication. The briefing print test does not cover the map.
 - Verdict: accepted
+
+## Round 3 (bsc-implementer-3): the merge of main
+
+- Tree: d35041dd436e9591ea6315975f4a5c85d01b247d
+- Snapshot: `/tmp/bsc-review/no-before-after-r3/` (tree/ is HEAD 88d9d49; merge.diff is the accepted tree c5fd4f4 against it)
+- Why: after round 2 was accepted, PRs #432 and #433 were squash-merged into main, and 88d9d49 merges main into this branch. The conflict was resolved by hand to the reviewed side. The merge script will not take a hand-resolved merge without a review of the result. The only differences from the accepted tree are #432's own files (`site/cities.yaml`, `plans/cities-share-folders_review.md`), exactly as on main, plus this handoff.
+- Please check: that merge.diff holds only those files; that nothing #434 removed was brought back by the merge (`past_changes_note`, `_past_note`, `past_note_of` in config.py; past_note in site/build.py; the note in config/san_francisco.yaml).
+- Checks: CI passed on 88d9d49 (quality and test 3.15); make check before the push, 2189 passed.
+
+## Verdict, no-before-after-1, round 3
+
+- Tree: d35041dd436e9591ea6315975f4a5c85d01b247d
+- Verified the snapshot hash. Reversing the five city folder updates and the two review file changes in memory reproduced the accepted round 2 tree c5fd4f4bf3adf20d9c30bc0a19f25482a2d03045 exactly.
+- The merge restored none of the removed note references in config.py, site/build.py or config/san_francisco.yaml. No findings. This merge-only check did not rerun tests.
+- Verdict: accepted
