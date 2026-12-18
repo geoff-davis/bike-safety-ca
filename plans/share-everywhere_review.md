@@ -118,3 +118,24 @@
 - SE-04 follow-up resolved. The methods text includes the inclusive 1% chance test for both short and partly short years.
 - All 243 focused tests passed across changed_marks, past_changes, rough_change and site. No open findings.
 - Verdict: accepted
+
+## Handoff, share-everywhere-2, round 1
+
+- A recheck for the merge: the user said "Merge 431".  Implementer:
+  bsc-implementer-3 (pane wF:p9).  Reviewer: bsc-reviewer.
+- Head ef17f06 = the commit accepted in share-everywhere-1 round 3 (3b4afd8)
+  merged with main (4311137, which holds #429 and #430's squash).
+- Snapshot: /tmp/bsc-review/share-everywhere-2-r1 (tree/ is the full tree; staged.diff is 3b4afd8 → HEAD, which is
+  #429's two files only: site/cities.yaml and its review record).  A duplicate
+  `--area-crashes` option the merge produced in rough_change.py was removed, so
+  that file equals the accepted one.
+- Tree: `4a914dc54382b7f6944798cf20c13d1cf74a68b3`
+- Checks: the pre-push hook's tests passed on ef17f06 (2204).
+- Please confirm the code is unchanged from the accepted round and the merge
+  brings in only main's own files.  Limits: 3 rounds, 60 minutes.
+
+## Verdict, share-everywhere-2, round 1
+
+- Independently computed the snapshot Git tree hash and matched 4a914dc54382b7f6944798cf20c13d1cf74a68b3. Reversing the five folder substitutions, omitting #429’s review record and restoring this handoff to its pre-round-3 text in memory reproduced the accepted tree 1b99b2e65202ff531099d0296be586c96fb439ca exactly. No source changes remain from the merge.
+- The supplied diff reverses cleanly. The rough_change CLI builds its help with a single --area-crashes option, and all 42 rough_change tests passed. No open findings.
+- Verdict: accepted
