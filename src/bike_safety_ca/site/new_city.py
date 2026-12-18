@@ -155,16 +155,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--routes", type=Path, nargs="*", default=[], help="walkbike-routes export folders"
     )
-    parser.add_argument("--zoom", type=int, default=13, help="zoom for the suggested framing")
     args = parser.parse_args(argv)
     config = settings.load(args.config)
     ok = True
 
-    lat, lon, n = print_centre(
+    _, _, n = print_centre(
         city_crashes(config, args.crashes or args.processed / "crashes", args.processed, args.area)
     )
+    # With no centre or zoom, the city print is framed on every crash it counts (#302).
     print(f"framing ({n:,} cyclist crashes on the map inside the city limit):")
-    print(f"  prints:\n    - {{name: city, centre: [{lat:.5f}, {lon:.5f}], zoom: {args.zoom}}}")
+    print("  prints:\n    - {name: city}")
 
     text = _pdf_text(args.out / "city.pdf")
     coverage = print_coverage(text) if text else None
@@ -175,8 +175,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         shown, total = coverage
         print(f"city print: {shown:,} of {total:,} crashes in view ({shown / total:.0%})")
-        if shown < 0.95 * total:
-            print("  under 95%: try one zoom level out, and say why in the config's comment")
+        if shown < total:
+            print(
+                "  not every crash is on the map: give the city framing no centre or zoom"
+                " ({name: city}), and it is framed on all of them"
+            )
 
     ranking_file = args.out / RANKING
     if ranking_file.exists():

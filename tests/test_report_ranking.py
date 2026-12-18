@@ -56,10 +56,25 @@ def test_a_corner_on_the_city_line_is_listed_and_says_so(tmp_path: Path) -> None
     ).to_csv(path, index=False)
     top = ranking.top(path, 3)
     assert top["rank"].tolist() == [1, 2, 3]  # rank 2 is outside, but on the line
-    notes = [ranking.why(row) for _, row in top.iterrows()]
-    assert notes[1].endswith(" On the city line with Westfield.")
-    assert notes[2].endswith(" On the city line.")  # no city across the line
-    assert "city line" not in notes[0]
+    # The lists tag it, after its name, and their words do not repeat it.
+    tags = [ranking.line_tag(row) for _, row in top.iterrows()]
+    assert tags == [
+        "",
+        ' <span class="tag">On the boundary with Westfield</span>',
+        ' <span class="tag">On the city boundary</span>',
+    ]
+    assert all("boundary" not in ranking.why(row).lower() for _, row in top.iterrows())
+    listed = ranking.markdown(top, "Alder", None)
+    assert (
+        f'{ranking.label(top.iloc[1])} <span class="tag">On the boundary with Westfield</span> |'
+        in listed
+    )
+    # The crash map tags the corner instead of saying so (``l``: the cities across).
+    marks = ranking.markers(top)
+    assert [m.get("l") for m in marks] == [None, ["Westfield"], []]
+    assert all("boundary" not in m["w"] for m in marks)
+    # So does every circle on the line, listed or not; rank 3 has no estimate, no circle.
+    assert ranking.circles(path, (2015, 2024))["l"] == [[34.06, -118.06, ["Westfield"]]]
 
 
 def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
@@ -70,7 +85,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     # 2015–2024 is ten years, so the estimate is shown as the model gives it.
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
         "A major road meets a main road. Recorded in 2015–2024: 1 bike crash and "
-        "16 car-only crashes. Expected at a corner like this: about 4.2 bike crashes "
+        "16 car-only crashes. Expected at an intersection like this: about 4.2 bike crashes "
         "per 10 years. Fewer bike crashes are recorded here than the model expects: its car"
         " crashes and the bike crashes along its streets raise the estimate above its own count."
     )
@@ -99,16 +114,28 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
         "o": 1,  # the bike crashes recorded over the years
         "e": 4.2,  # per 10 years (these are ten), rounded as the pop-up's "about 4.2" is
         "w": ranking.why(top.iloc[0], (2015, 2024)),
+        # #308: the same sentences, one a line in the pop-up; ten years need no conversion.
+        "wl": ranking.why_lines(top.iloc[0], (2015, 2024)),
     }
+    assert " ".join(marks[0]["wl"]) == marks[0]["w"]
     assert marks[1]["e"] is None  # the blend makes no estimate
     # Five years of records: the panel's expected figure is per 10 years, as the pop-up's.
-    assert ranking.markers(top, (2020, 2024))[0]["e"] == 8.5
+    five = ranking.markers(top, (2020, 2024))[0]
+    assert five["e"] == 8.5
+    # A count over five years and an estimate per 10 do not compare as they stand: the
+    # pop-up's estimate also says what it comes to over the count's own years (#308). The
+    # city page's words (w) are unchanged.
+    assert five["wl"][2] == (
+        "Expected at an intersection like this: about 8.5 bike crashes per 10 years."
+        " That is about 4.2 over 2020–2024, the years of the count."
+    )
+    assert "the years of the count" not in five["w"]
     # One rule for the figure on every page: a tie rounds as the words do, and a tiny
     # estimate is "under 0.1" in the words as the map's table writes it (REW-01).
     assert ranking.shown(4.25) == "about 4.2" and ranking.shown(0.04) == "under 0.1"
     tiny = top.iloc[0].copy()
     tiny["expected_bike_crashes"] = 0.04
-    assert "Expected at a corner like this: under 0.1 bike crashes" in ranking.why(
+    assert "Expected at an intersection like this: under 0.1 bike crashes" in ranking.why(
         tiny, (2015, 2024)
     )
     assert ranking.markers(top.assign(expected_bike_crashes=0.04), (2015, 2024))[0]["e"] == 0.04
@@ -126,7 +153,7 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
     # The estimate's period and meaning, and how the order was tested, are stated.
-    assert "expected per 10 years at a corner like it, from its car crashes" in text
+    assert "expected per 10 years at an intersection like it, from its car crashes" in text
     assert (
         "own bike crashes, all recorded in 2015–2024." in text and "street-length model" not in text
     )
@@ -204,6 +231,7 @@ def test_risk_circles_are_the_citys_corners_expecting_half_a_crash_or_more(tmp_p
         "y": "2015–2024",
         "u": "per 10 years",
         "c": [[34.05, -118.05, 4.25, "Elm Street / Oak Avenue"], [34.03, -118.03, 1.0, "B / C"]],
+        "l": [],  # none on the city line
     }
     assert ranking.circles(path, (2015, 2024), floor=2)["c"] == [
         [34.05, -118.05, 4.25, "Elm Street / Oak Avenue"]
@@ -237,7 +265,7 @@ def test_the_risk_key_names_the_period_and_does_not_promise_a_forecast() -> None
     assert "about ${e.toFixed(1)} bike crashes ${esc(PER)}" in template
     # (Said once now, at the head of the list, where it starts a sentence: it used to be
     # in the key as well, after a colon.)
-    assert "A rate for comparing corners, not a forecast" in template
+    assert "A rate for comparing intersections, not a forecast" in template
     assert "Tested on later years" in template
 
 
@@ -288,17 +316,17 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     # enough.  Of the two left, the first has 0.65 extra crashes and the other 0.56.
     assert found["rank"].tolist() == [1, 3] and found.place.tolist() == [1, 2]
     assert ranking.stands_out(found.iloc[0]) == (
-        "6 bike crashes recorded, where about 3.6 is typical for a corner like it. "
+        "6 bike crashes recorded, where a similar intersection would usually have about 3.6. "
         "Unlikely to be chance alone."
     )
     assert ranking.stands_out(found.iloc[1]) == (
-        "2 bike crashes recorded, where under 0.1 is typical for a corner like it. "
+        "2 bike crashes recorded, where a similar intersection would usually have under 0.1. "
         "Very unlikely to be chance alone."
     )
     # With the ranking's years, both figures are dated, so neither is read as a rate.
     assert ranking.stands_out(found.iloc[0], (2015, 2024)) == (
-        "6 bike crashes recorded in 2015–2024, where about 3.6 is typical for a corner like "
-        "it over those years. Unlikely to be chance alone."
+        "6 bike crashes recorded in 2015–2024, where a similar intersection would usually have "
+        "about 3.6 over those years. Unlikely to be chance alone."
     )
     # As the crash map draws them: in the list's order, numbered, with the extra crashes
     # (the circle's size), how sure (its colour) and the page's words.  This ranking
@@ -356,3 +384,80 @@ def test_a_blend_ranking_is_described_without_an_expected_count(tmp_path: Path) 
     assert "an order, not an expected count" in text
     assert "expected per 10 years" not in text
     assert ranking.has_estimates(pd.read_csv(_ranking(tmp_path / "s.csv")))
+
+
+def _corners(rows: list[tuple[int, object, float, float]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["intersection", "streets", "latitude", "longitude"])
+
+
+# About 11 m of latitude.
+STEP = 0.0001
+
+
+def test_a_corner_of_one_street_is_named_by_the_nearest_cross_street() -> None:
+    table = _corners(
+        [
+            (1, "Oak Road", 37.0, -122.0),
+            (2, "Oak Road / Elm Street", 37.0 + 3 * STEP, -122.0),
+            (3, "Oak Road / Ash Street", 37.0 + 6 * STEP, -122.0),
+            (4, "Oak Road / Far Lane", 37.0 + 200 * STEP, -122.0),
+            (5, "Pine Road / Fir Lane", 37.0 + 300 * STEP, -122.0),
+        ]
+    )
+    name = ranking.namer(table)
+    assert name(table.iloc[0]) == "Oak Road near Elm Street"
+    # Two named streets keep their names; so does a corner with nothing named near it.
+    assert name(table.iloc[1]) == "Oak Road / Elm Street"
+    alone = _corners([(9, "Oak Road", 38.0, -122.0)])
+    assert ranking.namer(pd.concat([table, alone]))(alone.iloc[0]) == "Oak Road"
+
+
+def test_ramps_name_a_corner_at_an_interchange() -> None:
+    table = _corners(
+        [
+            (1, "Big Expressway", 37.0, -122.0),
+            (2, None, 37.0 + 6 * STEP, -122.0),
+            (3, "Cross Avenue", 37.0 + 7 * STEP, -122.0),
+            (4, "Cross Avenue / Side Road", 37.0 + 11 * STEP, -122.0),
+        ]
+    )
+    assert (
+        ranking.namer(table)(table.iloc[0])
+        == "Big Expressway at the Cross Avenue exit, near Side Road"
+    )
+
+
+def test_read_gives_each_corner_its_reader_name(tmp_path: Path) -> None:
+    path = tmp_path / "intersection_ranking.csv"
+    _corners([(1, "Oak Road", 37.0, -122.0), (2, "Oak Road / Elm Street", 37.0003, -122.0)]).to_csv(
+        path, index=False
+    )
+    table = ranking.read(path)
+    assert [ranking.label(row) for _, row in table.iterrows()] == [
+        "Oak Road near Elm Street",
+        "Oak Road / Elm Street",
+    ]
+    # A table read without ``read`` is named by its streets.
+    assert ranking.label(pd.Series({"streets": float("nan")})) == "unnamed"
+
+
+def test_the_exit_is_the_street_of_the_corner_alone_in_range() -> None:
+    # NN-03: the nearest name (Service Road, of a corner of two streets) is not the one tied
+    # to the ramps; the corner of Cross Avenue alone is.
+    table = _corners(
+        [
+            (1, "Big Expressway", 37.0, -122.0),
+            (2, "Service Road / Birch Street", 37.0 + 2 * STEP, -122.0),
+            (3, None, 37.0 + 4 * STEP, -122.0),
+            (4, "Cross Avenue", 37.0 + 6 * STEP, -122.0),
+        ]
+    )
+    assert ranking.namer(table)(table.iloc[0]) == "Big Expressway at the Cross Avenue exit"
+
+
+def test_a_renamed_corner_keeps_its_streets_for_the_map(tmp_path: Path) -> None:
+    # NN-01: the map joins a corner's layers by its streets, so a renamed one carries them.
+    renamed = pd.Series({"streets": "Oak Road", "place_name": "Oak Road near Elm Street"})
+    assert ranking._streets_if_renamed(renamed) == {"s": "Oak Road"}
+    kept = pd.Series({"streets": "Oak Road / Elm Street", "place_name": "Oak Road / Elm Street"})
+    assert ranking._streets_if_renamed(kept) == {}

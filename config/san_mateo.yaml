@@ -3,8 +3,10 @@
 city: San Mateo
 county: San Mateo
 crash_source: tims+ccrs
-# TIMS no longer offers 2014.
-first_year: 2015
+# TIMS no longer offers 2014, and the city police's bike crashes of 2015 and
+# 2016 are missing from the state's records (6 and 13 crashes of any kind,
+# against 248 in 2017), so the years start at 2017.
+first_year: 2017
 child_max_age: 18
 holdout_windows:
   - [2018, 2019, 2022]
@@ -14,11 +16,20 @@ holdout_windows:
 # UTM zone 10N, metres.
 crs: EPSG:26910
 ccrs_county_code: 41
+# Its neighbours too, so the crash tables hold the crashes they filed at corners on
+# the city line; the area is the city and 150 m around it, within these cities and
+# San Mateo County land (Highlands-Baywood Park).
 ccrs_cities:
+  - Belmont
+  - Burlingame
+  - Foster City
+  - Hillsborough
   - San Mateo
+  - Unincorporated
+area_margin_m: 150
 latitude: [36.0, 38.5]
 longitude: [-123.0, -120.5]
 
 # Framings of the crash map printed by `report map --pdf`, each as <name>.pdf.
 prints:
-  - {name: city, centre: [37.55761, -122.31040], zoom: 13}
+  - {name: city}

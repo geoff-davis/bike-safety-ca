@@ -40,6 +40,28 @@ def test_every_config_in_the_repository_loads(path: Path) -> None:
     assert config.load(path).city
 
 
+HELD_BACK = ROOT / "config" / "held_back"
+BORDER = {"ccrs_cities", "area_margin_m"}
+
+
+@pytest.mark.parametrize("path", sorted((HELD_BACK / "site").glob("*.yaml")), ids=lambda p: p.stem)
+def test_a_site_copy_of_a_held_back_city_differs_only_in_its_border(path: Path) -> None:
+    # The evaluation reads the selection and final-test folders alone, so the site's
+    # copy may add neighbours; anything else changed there would be a different city.
+    (held,) = [
+        HELD_BACK / s / path.name
+        for s in ("selection", "final_test")
+        if (HELD_BACK / s / path.name).exists()
+    ]
+    site, kept = yaml.safe_load(path.read_text()), yaml.safe_load(held.read_text())
+    assert {k: v for k, v in site.items() if k not in BORDER} == {
+        k: v for k, v in kept.items() if k not in BORDER
+    }
+    assert set(kept["ccrs_cities"]) < set(site["ccrs_cities"])
+    assert "area_margin_m" not in kept
+    assert config.load(path).city == config.load(held).city
+
+
 def test_the_made_up_config_loads(tmp_path: Path) -> None:
     assert config.load(_settings(tmp_path)).ccrs_cities == ("Alder", "Birch")
 
@@ -112,6 +134,15 @@ def test_the_made_up_config_loads(tmp_path: Path) -> None:
         ("prints", [{"name": "predicted_risk"}], "made by --pdf"),  # would overwrite it
         ("prints", [{"name": "unusual_corners"}], "made by --pdf"),
         ("prints", [{"name": "top_corners"}], "made by --pdf"),
+        ("prints", [{"top": 0}], "from 1 to 50"),
+        ("prints", [{"top": True}], "from 1 to 50"),
+        ("prints", [{"top": 2, "zoom": 30}], "from 1 to 20"),
+        ("prints", [{"top": 2, "view": "map"}], "crashes or risk"),
+        ("prints", [{"top": 2, "at": "A / B"}], "unknown key at"),
+        ("prints", [{"top": 2, "rank": 1}], "unknown key rank"),
+        ("prints", [{"name": "rank-1", "rank": 1}], "unknown key rank"),
+        ("prints", [{"top": 2}, {"name": "corner-2"}], "corner-2 is named twice"),
+        ("prints", [{"name": "corner-1"}, {"top": 2}], "corner-1 is named twice"),
     ],
 )
 def test_a_value_that_would_change_results_is_refused(
@@ -154,6 +185,20 @@ def test_map_framings_load_in_their_expected_forms(tmp_path: Path) -> None:
         config.Print("corner-1", at="A / B", zoom=18.0),
         config.Print("downtown", centre=(34.0, -118.5), zoom=14.0, view="risk"),
     )
+
+
+def test_a_top_entry_stands_for_the_rankings_first_corners(tmp_path: Path) -> None:
+    framings = [{"name": "city"}, {"top": 2}, {"top": 1, "zoom": 16, "view": "risk"}]
+    path = tmp_path / "alder.yaml"
+    path.write_text(yaml.safe_dump(SETTINGS | POINTS | {"prints": framings[:2]}))
+    assert config.load(path).prints == (
+        config.Print("city"),
+        config.Print("corner-1", zoom=18.0, rank=1),
+        config.Print("corner-2", zoom=18.0, rank=2),
+    )
+    assert config.prints_of(path) == config.load(path).prints
+    path.write_text(yaml.safe_dump(SETTINGS | POINTS | {"prints": framings[2:]}))
+    assert config.load(path).prints == (config.Print("corner-1", zoom=16.0, view="risk", rank=1),)
 
 
 def test_a_first_year_after_the_training_years_is_refused(tmp_path: Path) -> None:

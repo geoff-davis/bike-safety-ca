@@ -1,0 +1,83 @@
+# Palo Alto: projects left out of palo_alto_projects.yaml, with the reason.
+- city: Palo Alto
+  street: Amarillo Avenue (NTSBB segment 5)
+  from: Louis Road
+  to: Ohlone Elementary
+  date: "planned August 2018"
+  kind: other
+  change: shared-use path on south side to Ohlone Elementary; crosswalks at Tanland Dr
+  reason: July 2018 staff report planned it for August 2018; city page later lists "A new shared-use path connecting to Ohlone Elementary School" without a date
+  sources:
+    - url: https://www.paloalto.gov/civicax/filebank/documents/66090
+      quote: "Segment 5 (Amarillo Avenue) – Pending direct outreach to the abutting residents, implement a revised plan to install select project elements during the month of August"
+- city: Palo Alto
+  street: Ross Road traffic circles
+  date: "scheduled Dec 2021-Jan 2022, slipped to March/April 2022"
+  kind: other
+  change: median islands of traffic circles modified
+  reason: only schedule found, no completion confirmation
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+      quote: "Due to construction delays, this work will be performed through March/April 2022."
+- city: Palo Alto
+  street: Bryant Street (NTSBB segments 6-8), Louis Rd segment 9, Montrose Ave
+  date: none
+  kind: bike_boulevard
+  reason: 2018 plan for signs/markings only; city page says Bryant upgrade "not constructed"; Louis Rd lane widening and Montrose signing pending outreach, no completion found
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Bryant-Street-Bicycle-Boulevard-Project
+      quote: "the Bryant Street Bicycle Boulevard improvements were not constructed."
+- city: Palo Alto
+  street: Middlefield Road near Jordan Middle School
+  date: "2016 (being installed with July 2016 repaving, per Sept 2016 article)"
+  kind: buffered_bike_lane
+  change: two-way buffered bike lane linking school entrances, bollards to follow
+  reason: article describes installation in progress; no completion confirmation, extent vague
+  sources:
+    - url: https://sf.streetsblog.org/2016/09/01/south-bay-cities-build-regions-first-separated-bike-lanes
+      quote: "is now installing the city's first two-way buffered bike lane (near Jordan Middle School)"
+- city: Palo Alto
+  street: North California Avenue
+  from: High Street (as written; likely Alma St?)
+  to: Middlefield Road
+  date: "2016"
+  kind: bike_lane
+  change: bike lane reconfiguration (parking removed)
+  reason: year only, stated in passing in a 2018 staff report attachment; 'High Street' looks wrong for N. California Ave
+  sources:
+    - url: https://www.paloalto.gov/civicax/filebank/documents/66090
+      quote: "A similar bicycle lane reconfiguration was completed along North California Avenue between High Street and Middlefield Road in 2016"
+- city: Palo Alto
+  street: University Avenue
+  from: High Street
+  to: Webster Street
+  date: "2019 (completion date field 2019-12-31)"
+  kind: signal
+  change: signal upgrades, countdown heads, ADA ramps, bike parking; no bike lanes
+  reason: 2019-12-31 is a placeholder-like project field; not a bikeway
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Downtown-Mobility-and-Safety-Improvements-Project
+      quote: "This project was completed in 2019."
+- city: Palo Alto
+  street: El Camino Real (Caltrans SR 82)
+  date: "fall 2025"
+  kind: protected_bike_lane
+  change: parking replaced by Class II buffered / Class IV bike lanes with repaving
+  reason: completed after the 2015-2024 window
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Caltrans-El-Camino-Real-Pavement-Improvements-Project
+      quote: "End Construction: Fall 2025 (Actual)"
+- city: Palo Alto
+  street: Churchill Avenue Enhanced Bikeway
+  date: "summer 2026 planned, paused"
+  kind: bike_lane
+  reason: not complete in window
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Churchill-Avenue-Enhanced-Bikeway-Project
+      quote: "Summer 2026 ... Complete construction of the project."
+- city: Palo Alto
+  street: NTSBB Phase 2 (Park Blvd, Maybell Ave, Stanford Ave, Wilkie Way); Embarcadero Rd separated lanes; South Palo Alto Bikeways (E. Meadow Dr, Fabian Way)
+  reason: planned/paused only, no construction found
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/South-Palo-Alto-Bikeways-Demonstration-Project
+      quote: "This project is currently paused due to staffing availability."

@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import geopandas as gpd
@@ -632,7 +633,7 @@ def _fault(cyclist: str, driver: str, move: str = "B") -> pd.DataFrame:
         ("Y", "N", "B", True, False),  # the cyclist is the party at fault for the wrong side
         ("N", "Y", "B", False, True),  # the driver is: not the cyclist's wrong-side riding
         ("N", "N", "B", False, True),  # nobody is marked at fault
-        ("N", "Y", "Q", True, False),  # the cyclist's own movement is "travelling wrong way"
+        ("N", "Y", "Q", True, False),  # the cyclist's own movement is "traveling wrong way"
     ],
 )
 def test_a_wrong_side_cause_counts_against_the_cyclist_only_when_at_fault(
@@ -756,3 +757,61 @@ def test_the_area_label_names_the_city_line_only_for_the_city_s_own_outline() ->
     city = box(0, 0, 1000, 1000)
     assert _same_shape(city, box(0, 0, 1000, 1000.0000001))
     assert not _same_shape(city, box(0, 0, 2000, 1000))
+
+
+def test_an_area_given_with_area_is_not_named_for_the_configured_margin() -> None:
+    # CLN-04: "<city> and 150 m around it" names only an outline that is the city and that
+    # margin; another area, from --area or the config's area_file, keeps "whole area".
+    # A map margin names its own view.
+    from bike_safety_ca.report.__main__ import _city_and_margin, area_label
+
+    def label(
+        on_line: bool = False,
+        area_margin_m: float | None = 150.0,
+        map_margin_m: float | None = None,
+        from_margin: bool = True,
+    ) -> str:
+        return area_label(
+            "Alder",
+            on_line=on_line,
+            area_margin_m=area_margin_m,
+            map_margin_m=map_margin_m,
+            from_margin=from_margin,
+        )
+
+    assert label() == "Alder and about 490 feet (150 m) around it"
+    assert label(from_margin=False) == "whole area"
+    assert label(on_line=True) == "Alder, with intersections on the city boundary"
+    assert label(area_margin_m=None) == "whole area"
+    assert label(from_margin=False, map_margin_m=150.0) == (
+        "Alder and about 490 feet (150 m) around it"
+    )
+    # MWP-02: a margin of 0 is valid and adds nothing around the city, so the label does
+    # not say "about 10 feet (0 m) around it"; 1 m is 3 feet, not rounded up to 10.
+    # MWP-03: nor is it just "Alder", the first choice's name, since this choice also
+    # takes crashes inside the city filed by another agency; and with the city as the
+    # outline it adds no intersections on the boundary. Both outlines read the same.
+    within = "All crashes within the Alder city limits"
+    assert label(from_margin=False, map_margin_m=0) == within
+    assert label(on_line=True, map_margin_m=0) == within
+    assert label(area_margin_m=0) == within
+    assert label(map_margin_m=1) == "Alder and about 3 feet (1 m) around it"
+    assert label(area_margin_m=1.0) == "Alder and about 3 feet (1 m) around it"
+    alder = box(0, 0, 1000, 1000)
+    # The margin clipped on one side (a neighbour not listed) is still the margin outline.
+    clipped = alder.buffer(150).intersection(box(-500, -500, 1000, 1500)).union(alder)
+    assert _city_and_margin(alder, alder.buffer(150), 150)
+    assert _city_and_margin(alder, clipped, 150)
+    birch = box(2000, 0, 3000, 1000)
+    assert not _city_and_margin(alder, birch, 150)
+    assert not _city_and_margin(alder, alder.union(birch), 150)
+    # A supplied outline is never taken for the margin, even one that lies within it.
+    from bike_safety_ca.report.__main__ import _from_margin
+
+    near = alder.buffer(50)
+    config = replace(CONFIG, area_margin_m=150.0, area_file=None)
+    assert _from_margin(config, None, alder, clipped)
+    assert not _from_margin(config, Path("near.geojson"), alder, near)
+    assert not _from_margin(replace(config, area_file=Path("near.geojson")), None, alder, near)
+    assert not _from_margin(replace(config, area_margin_m=None), None, alder, clipped)
+    assert not _from_margin(config, None, None, clipped)

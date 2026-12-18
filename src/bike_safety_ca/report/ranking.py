@@ -20,7 +20,9 @@ section 4.5).
 from __future__ import annotations
 
 import html
+import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -38,25 +40,61 @@ FLOOR = 0.5
 
 # How the model's order was tested, said wherever its estimates are explained.
 TESTED = (
-    "Tested on later years, the corners at the top of this order went on to have more of "
-    "the bike crashes than the corners with the most crashes in the past."
+    "Tested on later years, the intersections at the top of this order went on to have "
+    "more of the bike crashes than the intersections with the most crashes in the past."
 )
 
 # An unusual corner (``crash_history.unusual``) this sure to be above its background has
 # "very likely" more crashes than chance would give; the others "likely".
 VERY_LIKELY = crash_history.VERY_LIKELY
-# The unusual corners' name where readers see it, and its short form where space is tight
-# (#132); "expected" belongs to the risky intersections alone.
-UNUSUAL = "More crashes than similar corners"
-UNUSUAL_SHORT = "Stand-out corners"
+# The unusual corners' name wherever readers see it: the city page, the crash map's view,
+# its lists and its prints (#132; one name since December 2026, in place of a second, short
+# one for the map). "Expected" belongs to the risky intersections alone.
+UNUSUAL = "More crashes than similar intersections"
+# One-line definitions of the two rankings, the same on the city page, the regional page,
+# the guide and the crash map (``RISKDEF`` and ``STANDDEF`` in movement_map.html) (#308).
+RISKY_DEF = (
+    "Risky intersections: where the crash model estimates the most bike crashes, from each"
+    " intersection's streets and crash records, so busy intersections come first. An"
+    " estimate for comparing intersections, not a per-trip risk or a forecast."
+)
+# In place of ``RISKY_DEF`` for a city whose model could not be fitted, whose list is the
+# hand-built blend's order (``estimates`` with ``estimated`` false).
+RISKY_BLEND_DEF = (
+    "Risky intersections: here the crash model could not be fitted, so the intersections"
+    " are put in order by a hand-built blend of their crash records. An order for comparing"
+    " intersections, not an estimate, a per-trip risk or a forecast."
+)
+STANDOUT_DEF = (
+    f"{UNUSUAL}: more bike crashes on record than a similar intersection would usually have,"
+    " so a quiet intersection can be on this list."
+)
+
+
+def bases(years: tuple[int, int] | None) -> str:
+    """Why a corner's recorded crashes and its estimate do not compare as they stand: the
+    counts cover the ranking's years, the estimates ``PER`` years. Empty when the two are
+    the same span or the years are not known. The crash map says the same (``BASES``)."""
+    if not years or years[1] - years[0] + 1 == PER:
+        return ""
+    span = years[1] - years[0] + 1
+    return (
+        f"The crash counts cover {_period(years)}, which is {span} years, and the estimates"
+        f" are per {PER} years. The two cover different spans, so they do not compare as they"
+        f" stand: over the count's {span} years an estimate comes to {span / PER:.1f} times the"
+        " figure shown."
+    )
+
+
 UNUSUAL_HINT = (
-    "Corners with more bike crashes on record than is typical for a corner like them, "
-    "judged from their car crashes and from the bike crashes along their streets."
+    "Intersections with more bike crashes on record than a similar intersection would "
+    "usually have, judged from their car crashes and from the bike crashes along their "
+    "streets."
 )
 UNUSUAL_TESTED = (
     "In a final test on later years in 37 cities held back while the model was built, "
-    "corners picked this way went on to record 3.1 times the bike crashes the model judged "
-    "typical for them (between 2.5 and 3.8 times, allowing for chance)."
+    "intersections picked this way went on to record 3.1 times the bike crashes the model "
+    "judged usual for them (between 2.5 and 3.8 times, allowing for chance)."
 )
 
 CREDIT = (
@@ -77,7 +115,33 @@ FOOTER = (
 def top(path: Path, n: int = 20) -> pd.DataFrame:
     """The ``n`` highest-ranked intersections: in the city or on its line when the ranking
     has a city limit (none, if no corner is), otherwise in the whole area."""
-    return _in_city(pd.read_csv(path)).head(n).reset_index(drop=True)
+    return _in_city(read(path)).head(n).reset_index(drop=True)
+
+
+def read(path: Path) -> pd.DataFrame:
+    """The ranking, each corner with the name readers see (``place_name``, see ``namer``),
+    named from the whole table, so a corner near the city line takes its cross street
+    from the other side too."""
+    table = pd.read_csv(path)
+    if table.empty or not {"streets", "latitude", "longitude", "intersection"} <= set(table):
+        return table
+    name = namer(table)
+    table["place_name"] = [name(row) for _, row in table.iterrows()]
+    return table
+
+
+def label(row: pd.Series) -> str:
+    """A ranked corner's name for readers: ``place_name`` when the table was read with
+    ``read``, otherwise its streets."""
+    held = row.get("place_name")
+    return held if isinstance(held, str) and held else named(row.get("streets"))
+
+
+def _streets_if_renamed(row: pd.Series) -> dict[str, str]:
+    """The corner's streets as the map's other layers name it (``s``), where its reader
+    name differs: the map joins a corner's layers by these, and searches both."""
+    own = named(row.get("streets"))
+    return {"s": own} if label(row) != own else {}
 
 
 def _in_city(table: pd.DataFrame) -> pd.DataFrame:
@@ -101,6 +165,66 @@ def named(streets: Any) -> str:
     return str(streets) if pd.notna(streets) and str(streets).strip() else "unnamed"
 
 
+# How far to look for a cross street to name a corner of one street by.
+NAME_NEAR_M = 150.0
+
+
+def _squared_m(lat: float, lon: float, lats: Any, lons: Any) -> Any:
+    """Squared metres from one point to many, flat-earth, close enough at this range."""
+    across = (lons - lon) * 111_320.0 * math.cos(math.radians(lat))
+    return ((lats - lat) * 110_540.0) ** 2 + across**2
+
+
+def namer(table: pd.DataFrame) -> Any:
+    """A function naming a ranked corner as readers can find it.
+
+    A corner the ranking knows by one street only (where a street meets an unnamed one,
+    or the ramps of an interchange) is named by the nearest other named street in the
+    ranking within ``NAME_NEAR_M``: "Foothill Expressway near Granger Avenue". Where that
+    range also holds a corner of unnamed streets and one of another street alone, the
+    marks of ramps, it is the exit, placed by the cross street's next corner:
+    "Foothill Expressway at the Fremont Avenue exit, near Miramonte Avenue".
+    Corners of two named streets keep their names.
+    """
+    lats = pd.to_numeric(table.latitude, errors="coerce").to_numpy()
+    lons = pd.to_numeric(table.longitude, errors="coerce").to_numpy()
+    ids = table.intersection.to_numpy()
+    streets = table.streets.to_numpy()
+
+    def name(row: pd.Series) -> str:
+        own = named(row.streets)
+        if own == "unnamed" or " / " in own:
+            return own
+        lat, lon = float(row.latitude), float(row.longitude)
+        squared = _squared_m(lat, lon, lats, lons)
+        within = (squared <= NAME_NEAR_M**2).nonzero()[0]
+        near = [i for i in within[squared[within].argsort()] if ids[i] != row.intersection]
+        names = [named(streets[i]) for i in near]
+        cross = [
+            s.strip() for n in names if n != "unnamed" for s in n.split(" / ") if s.strip() != own
+        ]
+        if not cross:
+            return own
+        # The exit is the street of a corner alone in range, the nearest such: only it is
+        # tied to the ramps, where the nearest name may belong to another street.
+        alone = [n for n in names if " / " not in n and n not in ("unnamed", own)]
+        if "unnamed" not in names or not alone:
+            return f"{own} near {cross[0]}"
+        exit_ = alone[0]
+        # The ramps' own corner, where the exit's street meets a third street, places it.
+        beside = [
+            s.strip()
+            for n in names
+            if " / " in n and exit_ in (t.strip() for t in n.split(" / "))
+            for s in n.split(" / ")
+            if s.strip() not in (own, exit_)
+        ]
+        where = f", near {beside[0]}" if beside else ""
+        return f"{own} at the {exit_} exit{where}"
+
+    return name
+
+
 def unusual(path: Path) -> pd.DataFrame | None:
     """The city's corners with unusually many bike crashes, the most extra crashes first.
 
@@ -112,7 +236,7 @@ def unusual(path: Path) -> pd.DataFrame | None:
     the blend has none, and a ranking written before the column was added records none.
     An empty table means no corner in the city stands out.
     """
-    table = _in_city(pd.read_csv(path)).reset_index(drop=True)
+    table = _in_city(read(path)).reset_index(drop=True)
     table["place"] = range(1, len(table) + 1)
     if not {"background_bike_crashes", "chance_above_background"} <= set(table.columns):
         return None
@@ -155,21 +279,22 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
     if not estimated:
         return (
             "The crash model could not be fitted here (too few bike crashes, or the fit "
-            "failed), so corners are put in order by a hand-built blend of the same inputs: "
+            "failed), so intersections are put in order by a hand-built blend of the same inputs: "
             "their car crashes, the bike "
             f"crashes along their streets and their own bike crashes{over}. The blend gives an "
             "order, not an expected count."
         )
     return (
-        f"The crash model gives each corner the bike crashes expected {unit(years)} at a "
-        "corner like it, from its car crashes, the bike crashes along its streets and its own "
-        f"bike crashes{over}. It is a rate for comparing corners, not a forecast of how many "
-        "crashes will happen."
+        f"The crash model gives each intersection the bike crashes expected {unit(years)} at "
+        "an intersection like it, from its car crashes, the bike crashes along its streets and "
+        f"its own bike crashes{over}. It is a rate for comparing intersections, not a forecast "
+        "of how many crashes will happen."
     )
 
 
 def typical(row: pd.Series) -> str:
-    """An unusual corner's background, the bike crashes typical for a corner like it."""
+    """An unusual corner's background, the bike crashes a similar intersection would
+    usually have."""
     background = float(row.background_bike_crashes)
     return "under 0.1" if background < 0.05 else f"about {background:.1f}"
 
@@ -191,7 +316,8 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
     return (
         f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded{when}, "
-        f"where {usual} is typical for a corner like it{over}. {UNLIKELY_CHANCE[sure]}."
+        f"where a similar intersection would usually have {usual}{over}."
+        f" {UNLIKELY_CHANCE[sure]}."
     )
 
 
@@ -215,7 +341,8 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
             {
                 "c": place + 1,
                 "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
-                "n": named(row.streets),
+                "n": label(row),
+                **_streets_if_renamed(row),
                 "lat": round(float(row.latitude), 6),
                 "lon": round(float(row.longitude), 6),
                 "x": round(float(row.extra), 2),
@@ -223,6 +350,7 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
                 "o": int(row.observed_bike_crashes),
                 "t": float(row.background_bike_crashes),  # unrounded: "under 0.1" is judged on it
                 "w": stands_out(row, years),
+                **_across(row),
             }
             for place, (_, row) in enumerate(rows)
         ],
@@ -266,22 +394,34 @@ def unit(years: tuple[int, int] | None) -> str:
 
 def circles(path: Path, years: tuple[int, int] | None, floor: float = FLOOR) -> dict[str, Any]:
     """The city's intersections expected to have at least ``floor`` bike crashes per
-    ``PER`` years, as [lat, lon, expected, streets] for the risk circles; none when the
-    blend was used."""
-    table = _in_city(pd.read_csv(path))
+    ``PER`` years, as [lat, lon, expected, streets] for the risk circles (``c``), and
+    those on the city line with the cities across it (``l``); none when the blend was
+    used."""
+    table = _in_city(read(path))
     expected = pd.to_numeric(table.expected_bike_crashes, errors="coerce") * scale(years)
     keep = expected >= floor
     rows = zip(
         table.latitude[keep].astype(float).tolist(),
         table.longitude[keep].astype(float).tolist(),
         expected[keep].astype(float).tolist(),
-        [named(streets) for streets in table.streets[keep]],
+        [(label(row), named(row.get("streets"))) for _, row in table[keep].iterrows()],
         strict=True,
     )
     return {
         "y": _period(years),
         "u": unit(years),
-        "c": [[round(la, 6), round(lo, 6), round(e, 2), n] for la, lo, e, n in rows],
+        # A renamed corner carries its streets fifth, which the map joins its layers by.
+        "c": [
+            [round(la, 6), round(lo, 6), round(e, 2), n] + ([raw] if raw != n else [])
+            for la, lo, e, (n, raw) in rows
+        ],
+        # The circles on the city line, as [lat, lon, cities across] (see ``_across``),
+        # so a corner's pop-up is tagged whether it is in the ranked list or not.
+        "l": [
+            [round(float(row.latitude), 6), round(float(row.longitude), 6), across["l"]]
+            for _, row in table[keep].iterrows()
+            if (across := _across(row))
+        ],
     }
 
 
@@ -317,8 +457,8 @@ ROAD_WORDS = {
 # from OpenStreetMap's road types (``network.junctions.HIGHWAY_RANK``).
 ROADS_GLOSS = (
     "Road types are from OpenStreetMap. A major road is one of the city's biggest through "
-    "routes; a main road carries traffic between parts of the city; a connecting street "
-    "links neighbourhoods to the main roads; a local street serves the homes and shops "
+    "routes. A main road carries traffic between parts of the city. A connecting street "
+    "links neighborhoods to the main roads. A local street serves the homes and shops "
     "along it."
 )
 
@@ -333,44 +473,90 @@ def why(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     """What the model saw at a corner, in plain words.
 
     The recorded counts are for ``years``; the model's estimate is per ``PER`` years.
-    A corner ranked by the blend has no estimate, and none is given.
+    A corner ranked by the blend has no estimate, and none is given. A corner on the
+    city line is not said to be: the lists tag it instead (``line_tag``, ``_across``).
+    """
+    return " ".join(why_lines(row, years))
+
+
+def why_lines(
+    row: pd.Series, years: tuple[int, int] | None = None, same: bool = False
+) -> list[str]:
+    """``why`` as its sentences, for the crash map's pop-up, which gives each a line (#308):
+    the roads, the crashes recorded, the estimate, and why the estimate is above the count.
+
+    With ``same`` the estimate also says what it comes to over the count's own years, when
+    those differ from ``PER``: a count over 12 years and an estimate per 10 do not compare
+    as they stand.
     """
     major, minor = (_road(value) for value in (row.major, row.minor))
     if isinstance(row.minor, str) and minor != major:
         roads = f"{_a(major)} meets {_a(minor)}"
     else:
         roads = f"{major}s meet"
-    seen = (
+    lines = [
+        f"{roads[0].upper()}{roads[1:]}.",
         f"Recorded in {_period(years)}: "
         f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} and "
-        f"{_count(row.car_crashes, 'car-only crash', 'car-only crashes')}."
-    )
+        f"{_count(row.car_crashes, 'car-only crash', 'car-only crashes')}.",
+    ]
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
-        seen += (
-            f" Expected at a corner like this: {shown(expected * scale(years))}"
+        line = (
+            f"Expected at an intersection like this: {shown(expected * scale(years))}"
             f" bike crashes {unit(years)}."
         )
+        if same and years and years[1] - years[0] + 1 != PER:
+            line += f" That is {shown(expected)} over {_period(years)}, the years of the count."
+        lines.append(line)
         # Fewer bike crashes recorded here than the model expects over the same years: the
         # estimate is pulled up by the corner's car crashes and the bike crashes along its
         # streets, which the line says, so a corner with few bike crashes of its own near the
         # top is not read as a mistake. It does not say they make up most of the estimate.
         if row.observed_bike_crashes < expected:
-            seen += (
-                " Fewer bike crashes are recorded here than the model expects: its car crashes"
+            lines.append(
+                "Fewer bike crashes are recorded here than the model expects: its car crashes"
                 " and the bike crashes along its streets raise the estimate above its own count."
             )
-    return f"{roads[0].upper()}{roads[1:]}. {seen}{_line(row)}"
+    return lines
 
 
 def _line(row: pd.Series) -> str:
-    """A note for a corner on the city line, naming the city across it if known."""
+    """A note for a corner on the city line, naming the city across it if known, for
+    the city reports' facts (``actions.facts``)."""
     if str(row.get("on_city_line", "")).lower() != "true":
         return ""
     shared = row.get("shared_with")
     if isinstance(shared, str) and shared:
-        return f" On the city line with {shared.replace('; ', ' and ')}."
-    return " On the city line."
+        return f" On the boundary with {shared.replace('; ', ' and ')}."
+    return " On the city boundary."
+
+
+def _across(row: pd.Series) -> dict[str, list[str]]:
+    """For a corner on the city line, the cities across it (``l``, empty when not known),
+    for the crash map's "On the boundary with" tag (``boundary_words`` on the other
+    pages); nothing for a corner inside the city."""
+    if str(row.get("on_city_line", "")).lower() != "true":
+        return {}
+    shared = row.get("shared_with")
+    return {"l": [name for name in shared.split("; ") if name] if isinstance(shared, str) else []}
+
+
+def boundary_words(named: list[str]) -> str:
+    """A place on the city boundary, as a short tag in the city reports' words: "On the
+    boundary with Westfield and Eastfield", or "On the city boundary" where no neighbour
+    is named. The names are used as given, so a page escapes them first."""
+    return f"On the boundary with {' and '.join(named)}" if named else "On the city boundary"
+
+
+def line_tag(row: pd.Series) -> str:
+    """After a corner on the city line, the short tag the city pages give it: "On the
+    boundary with Westfield"; nothing for a corner inside the city."""
+    across = _across(row)
+    if not across:
+        return ""
+    text = html.escape(boundary_words(across["l"]))
+    return f' <span class="tag">{text}</span>'
 
 
 def _estimate(value: Any) -> float | None:
@@ -400,17 +586,21 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
     """The corners as the crash map draws them: rank, name, place and why, with the bike
     crashes recorded over the ranking's years (``o``) and expected per ``PER`` years
     (``e``, ``None`` for a corner ranked by the blend), the same figure as the pop-ups,
-    the circles and the city page give, so a corner has one expected figure everywhere."""
+    the circles and the city page give, so a corner has one expected figure everywhere.
+    ``wl`` is ``w`` as lines for the pop-up, the estimate also over the count's years."""
     return [
         {
             "r": int(row["rank"]),
             "c": place + 1,
-            "n": named(row.streets),
+            "n": label(row),
+            **_streets_if_renamed(row),
             "lat": round(float(row.latitude), 6),
             "lon": round(float(row.longitude), 6),
             "o": int(row.observed_bike_crashes),
             "e": _per(_estimate(row.expected_bike_crashes), years),
             "w": why(row, years),
+            "wl": why_lines(row, years, same=True),
+            **_across(row),
         }
         for place, (_, row) in enumerate(table.iterrows())
     ]
@@ -424,9 +614,8 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
         f"The {len(table)} intersections in {city} that the crash model ranks highest, from "
         f"police-recorded injury crashes in {_period(years)}. "
         f"{estimates(years, has_estimates(table))} {TESTED} "
-        "A rank "
-        "is a place worth a closer look, not a finding: deciding what is wrong at a corner, "
-        "and what to change, is for an engineer who has looked at it.",
+        "A rank marks a place worth a closer look, not a finding. Deciding what is wrong at "
+        "an intersection, and what to change, is for an engineer who has looked at it.",
         "",
     ]
     # Ranks are the city's own, 1 to n; the area's rank is shown too when it differs.
@@ -439,7 +628,8 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     )
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
-        lines.append(f"| {place} |{area} {html.escape(named(row.streets))} | {why(row, years)} |")
+        name = f"{html.escape(label(row))}{line_tag(row)}"
+        lines.append(f"| {place} |{area} {name} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
         "which reaches beyond the city. "
@@ -449,12 +639,12 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     lines += [
         "",
         f"{note}A small crash count can reflect chance as well as the road. The model "
-        "weighs each corner's bike crashes against "
-        "its car crashes and the roads that meet, so a corner with few bike crashes can "
-        "rank high when its streets are busy. Its estimate is a number of recorded crashes "
-        f"at the corner, not one cyclist's risk on a trip through it.* {CREDIT}",
+        "weighs each intersection's bike crashes against its car crashes and the roads "
+        "that meet, so an intersection with few bike crashes can rank high when its streets "
+        "are busy. Its estimate is a number of recorded crashes at the intersection, not one "
+        f"cyclist's risk on a trip through it.* {CREDIT}",
         "",
-        "*How the model works, and how well it ranked corners in 28 California cities: "
+        "*How the model works, and how well it ranked intersections in 28 California cities: "
         f"[{links.MODEL_DOC.removeprefix('https://')}]({links.MODEL_DOC}).*",
         "",
         links.MADE_WITH,
@@ -474,4 +664,135 @@ def write(
         from bike_safety_ca.hospital import pdf as printer
 
         written.append(printer.write("top_corners", text, {}, out, credit=FOOTER))
+    return written
+
+
+# Where a crash map's page holds its corners with unusually many crashes.
+MAP_CORNERS = re.compile(r"\bconst\s+UNUSUAL\s*=\s*")
+
+
+def held_unusual(text: str) -> list[dict[str, Any]]:
+    """The corners with unusually many crashes a crash map's page holds; none for a page
+    made before it held them or one that cannot be read."""
+    at = MAP_CORNERS.search(text)
+    if at is None:
+        return []
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return []
+    corners = held.get("c") if isinstance(held, dict) else None
+    return [c for c in corners if isinstance(c, dict)] if isinstance(corners, list) else []
+
+
+def shared_patterns(corners: list[dict[str, Any]]) -> dict[tuple[int, str], tuple[int, int, str]]:
+    """What the crashes at each of a map's ``held_unusual`` corners share: by the corner's
+    number in the list and its streets, how many of its bike crashes on the map share a
+    conflict, how many it has there, and the conflict.  Nothing for a corner whose crashes
+    share nothing, or whose entry is not in that form."""
+    out: dict[tuple[int, str], tuple[int, int, str]] = {}
+    for corner in corners:
+        common = corner.get("p")
+        if not (isinstance(common, list) and len(common) == 3):
+            continue
+        count, of, pattern = common
+        number, streets = corner.get("c"), corner.get("n")
+        if (
+            all(isinstance(value, int) and not isinstance(value, bool) for value in (count, of))
+            and isinstance(pattern, str)
+            and isinstance(number, int)
+            and not isinstance(number, bool)
+            and isinstance(streets, str)
+        ):
+            out[(number, streets)] = (count, of, pattern)
+    return out
+
+
+def unusual_markdown(
+    table: pd.DataFrame,
+    city: str,
+    years: tuple[int, int] | None,
+    patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
+    held: set[tuple[int, str]] | None = None,
+) -> str:
+    """The printed list of the stand-out corners, as the city page's table gives them:
+    each with its bike crashes recorded and typical, how likely chance alone is, and,
+    where the crash map found any (``shared_patterns``), what its crashes share.  A
+    corner the map does not hold (``held``, by number and name, when given) is "Not
+    available" there, as on the city page, not "None repeated"."""
+    over = _period(years)
+    patterns = patterns or {}
+    lines = [
+        f"# {UNUSUAL}: {city}",
+        "",
+        f"{UNUSUAL_HINT} The {len(table)} with the most extra bike crashes in {city}, from "
+        f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} An intersection here is "
+        "a place worth a closer look, not a finding. Deciding what is wrong there, and what "
+        "to change, is for an engineer who has looked at it.",
+        "",
+        "| # | Intersection | Recorded | Similar intersection | Chance alone |"
+        + (" Pattern on the crash map |" if patterns else ""),
+        "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
+    ]
+    for number, (_, row) in enumerate(table.iterrows(), start=1):
+        name = label(row)
+        line = (
+            f"| {number} | {html.escape(name)} | {int(row.observed_bike_crashes)} | "
+            f"{typical(row)} | {chance(row)} |"
+        )
+        if patterns:
+            common = patterns.get((number, name))
+            if common:
+                line += f" {common[0]} of {common[1]}: {html.escape(common[2])} |"
+            elif held is not None and (number, name) not in held:
+                line += " Not available |"
+            else:
+                line += " None repeated |"
+        lines.append(line)
+    lines += [
+        "",
+        f"*Recorded, and the figure for a similar intersection, are both bike crashes in {over}."
+        " Chance alone says whether so many crashes would be unlikely or very unlikely at a"
+        " similar intersection by chance alone. "
+        f"A small crash count can reflect chance as well as the road.* {CREDIT}",
+        "",
+        "*How the model works, and how well it ranked intersections in 28 California cities: "
+        f"[{links.MODEL_DOC.removeprefix('https://')}]({links.MODEL_DOC}).*",
+        "",
+        links.MADE_WITH,
+    ]
+    return "\n".join(lines)
+
+
+UNUSUAL_LIST = ("unusual_list.md", "unusual_list.pdf")
+
+
+def write_unusual(
+    table: pd.DataFrame | None,
+    city: str,
+    years: tuple[int, int] | None,
+    out: Path,
+    pdf: bool,
+    patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
+    held: set[tuple[int, str]] | None = None,
+) -> list[Path]:
+    """Write ``unusual_list.md``, and ``unusual_list.pdf`` when ``pdf`` is set (site
+    review 3: the risky intersections had a printed list, the stand-out corners only a
+    map).  A list an earlier run left that this one does not rewrite is removed, so the
+    site does not publish an outdated one: both files with no corner to list (``table``
+    None or empty), and the PDF when ``pdf`` is not set."""
+    if table is None or table.empty:
+        for name in UNUSUAL_LIST:
+            (out / name).unlink(missing_ok=True)
+        return []
+    if not pdf:
+        (out / UNUSUAL_LIST[1]).unlink(missing_ok=True)
+    text = unusual_markdown(table, city, years, patterns, held)
+    out.mkdir(parents=True, exist_ok=True)
+    written = [out / "unusual_list.md"]
+    written[0].write_text(text + "\n")
+    if pdf:
+        from bike_safety_ca.hospital import pdf as printer
+
+        written.append(printer.write("unusual_list", text, {}, out, credit=FOOTER))
     return written

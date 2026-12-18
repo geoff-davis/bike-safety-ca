@@ -371,8 +371,8 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-A second check follows the stand-out corners (the site's "More crashes than
-similar corners") into the later
+A second check follows the intersections the site lists under "More crashes
+than similar intersections" into the later
 years. For each window it picks them from the early years by the site's rule and
 compares the bike crashes recorded at them afterwards with what their
 backgrounds and the model's estimates would each give. It takes the same
@@ -483,9 +483,9 @@ rank first.
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
 | `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
-| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar corners". Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar intersections". Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
-| `unusual` | Whether the site lists it under "More crashes than similar corners": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
+| `unusual` | Whether the site lists it under "More crashes than similar intersections": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
 | `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
@@ -554,6 +554,115 @@ so they are smaller than the sum of the corridor counts.
 `--out` also writes forecast tables for the whole area and the city, for all
 cyclists and for children. These are totals per street, with rates left empty
 for pieces shorter than 0.5 km.
+
+A city's action report lists its first five streets as "Streets to study" when
+the table is in the city's output folder: run the check with the city's own
+tables (`--processed data/processed/<name> --crashes data/processed/<name>/crashes`,
+else it reads the default tables) and `--out <city's output folder>/corridors`.
+
+## Did crashes fall after a street change?
+
+```bash
+uv run python -m bike_safety_ca.checks.before_after --config config/los_altos.yaml \
+  --processed data/processed/los_altos
+```
+
+compares the bike injury crashes at each dated change in
+`config/streets/changes.yaml` (items with `at`) before and after it with the
+crashes elsewhere in the city over the same months, and pools the changes into
+one index (below 1: fewer crashes than expected without the changes).
+`--corridors <file.csv>` adds changed street stretches, one row each with
+`street, from_lat, from_lon, to_lat, to_lon, month`; a crash counts on a
+stretch when it lies within `--radius` metres (30) of the line between the ends
+and its report names the street.
+
+Reporting changes are allowed for: only injury crashes count, the comparison
+is with the same police department, years flagged as a reporting fall or rise
+(see "Check for changes in police reporting first") are left out of both
+periods, and the latest month is left out. The month of a change and the month
+after it count in neither period, a later change at the same place ends the
+period after an earlier one, and a change needs 12 months after it. Only
+changes a source confirms as built (`cutoff: confirmed`) are studied; a planned
+change is skipped. One place rarely has enough crashes to tell; read the pooled
+index and its interval.
+
+## Did one corner change?
+
+The method, its checks and its limits are written up in
+[How we judge whether a street change worked](change_evaluation_method.md).
+
+```bash
+uv run python -m bike_safety_ca.checks.corner_change --config config/los_altos.yaml \
+  --processed data/processed/los_altos --placebo 2021-01
+```
+
+gives each confirmed change at a corner in `config/streets/changes.yaml` one
+label: "fewer than expected since the change", "no clear change yet", "more
+than expected", or "too soon to tell" while fewer than 36 months of records
+(`--too-soon`) follow the change. It is an empirical Bayes before/after study
+(the Highway Safety Manual's method). The before/after study above compares a
+corner with its own past. When a corner is picked after a bad stretch, its
+count can fall even without a project. Here the count expected since the change, with no change, blends what
+the rankings' model gives corners like it with the corner's own crashes before,
+and follows the trend of the same police agency's other intersections. Once 36
+months have passed, "fewer than expected" or "more than expected" needs a count
+since that would happen fewer than 1 time in 40 with no change, by the model's
+own tails; before that, the corner reads "too soon to tell" whatever its count. Each corner's line gives the counts, the
+expected count, its usual range, and what the plain comparison with the
+corner's own past would have expected. Two exceptions: a change is skipped,
+with the reason, when the police agency recorded fewer than 20 bike crashes at
+its other intersections before it; and when it recorded fewer than 20 since
+(or no month has passed), the corner reads "too soon to tell" with its counts
+but no expected count, whatever the months since.
+
+`--placebo YYYY-MM` adds a pretend change in that month at the corners with the
+most bike crashes before it (`--placebo-top`, 50). They are picked by their
+crashes alone, without checking the change list, so some may have changed. Nearly
+all should read "no clear change yet", and their pooled index should be near 1,
+but this is a rough check, not a measure of how often the labels are wrong. The
+labels and the pooled figure are for screening only: see the method's review. Reporting changes are handled as in the before/after
+study.
+
+`config/streets/sf_quick_builds.yaml` lists San Francisco's quick-build
+corridors completed 2018 to early 2022, corner by corner, with their sources;
+give it with `--changes`. It is kept out of `changes.yaml`, so the city reports
+do not read it. Its header says how it was made and what it leaves out.
+
+## How past changes have gone, in the full report
+
+```bash
+uv run python -m bike_safety_ca.checks.past_changes --config config/san_francisco.yaml \
+  --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml \
+  --source "SFMTA project pages" --out output/<the city's site folder>
+```
+
+writes `past_changes.json` into the city's output folder (the `folder` that
+`site/cities.yaml` names), and the full report then has a section "How past
+changes have gone". Without the file, the report has no such section. It is
+descriptive: no corner gets a label, and nothing says a change worked. Each
+changed corner gets its bike crashes in up to four years before its first
+confirmed change and since two months after its last, as a rate a year only
+where the two periods hold 10 or more crashes between them (`RATE_MIN`), as
+plain counts otherwise. Each period keeps to the months the records hold, and
+leaves out the years in which the police agency that recorded most of the
+corner's bike crashes in its two periods (counting only crashes outside flagged
+agency-years; the city's, if the corner has none) changed its reporting (as the per-corner test does); the
+report names them. A year an agency's reporting table marks only as a possible
+fall (or rise) between two certain ones is left out with them. A period with
+years left out also shows its recorded count over the whole span as "at least
+N": police records only ever miss crashes, so that count is a floor. The report
+says reporting in those years was flagged as unusual and their count is
+uncertain; it does not say the records are missing, or in which direction
+reporting changed. Where 10 or more corners have records from four years before
+their first change through the fifth year after, the section adds their crashes
+per 1,000 at the city's intersections with no listed change in the same months,
+year by year, for bike crashes and for car-only crashes as a check, pooled over
+the four years before and the first four after (year 0 starts two months after
+the change and counts as a year). A citywide change that raises or lowers
+crashes everywhere by the same share moves both sides of that measure and
+cancels; an uneven one does not. Crashes in agency-years marked as a reporting
+change are left out everywhere, and so is the latest month. Planned changes are
+noted only. Give `--changes` the city's own list: `changes.yaml` by default.
 
 ## The same checks over many cities
 
@@ -637,7 +746,7 @@ are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
 crashes by street, however the reports spell it, with the counts of cyclists 18
-or under and of fatal or serious injuries and the pattern and cause that repeat
+or under and of serious or fatal injuries and the pattern and cause that repeat
 most. "Print this view" prints what is on
 screen on a landscape page, with the filters, the key, a scale bar, the data
 credits and the panel's tables below the map.
@@ -659,16 +768,18 @@ whole), beside the count on record for those years. It is a rate for
 comparing corners at a corner like this, not a forecast: tested on later
 years the model's order held up, but its level did not (see section 4.5 of
 `docs/forecasting_model.md`). The
-command also writes `top_corners.md`, a one-page list of them. With `--pdf` it
-prints `top_corners.pdf`, `predicted_risk.pdf` (the risk view with its list)
-and, if the city has corners with unusually many crashes,
-`unusual_corners.pdf` (that view with its list); this needs Google Chrome or
-Chromium. The site publishes the last as "Stand-out corners map" (the list is "More
-crashes than similar corners" on the city page). Opening the map with `?view=risk` after
+command also writes `top_corners.md`, a one-page list of them, and, if the city
+has corners with unusually many crashes, `unusual_list.md`, a list of those
+(it can run onto a second page when the crash patterns are long). With `--pdf` it prints `top_corners.pdf`, `predicted_risk.pdf` (the risk
+view with its list) and, for those corners, `unusual_corners.pdf` (that view
+with its list) and `unusual_list.pdf`; this needs Google Chrome or Chromium. The
+site publishes the last two as "More crashes than similar intersections: map"
+and "More crashes than similar intersections: list", the name the list has on
+the city page. Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
-menu has a third choice, stand-out corners: a circle for
+menu has a third choice, **More crashes than similar intersections**: a circle for
 each corner of the city's list (`ranking.unusual`), the bigger for the more
 extra crashes and the darker where the excess is very likely more than
 chance, with the list in the panel. A corner's pop-up gives its record, the
@@ -685,6 +796,40 @@ The shared conflict is worked out when the map is made (`movement.shared`)
 and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
 from there for the city page's list, so the page and the map say the same;
 a corner is matched by its number in the list and its streets.
+
+When the city's output folder (the one above `ranking/`) has the street model's table
+(`corridors/corridor_forecast_cyclists_city.csv`, from `checks.corridors`),
+the menu has a fourth choice, streets to study: the city's top five streets
+from that table, drawn as numbered lines inside the city, with a table of
+each street's length, crashes on record, the crashes the model expects and
+those between corners. They are the report's "Streets to study", read the same
+way and in the same order (`report.study_streets`), so the map and the report
+agree. The Layers menu can draw the same lines, without numbers, over any other
+view. `?view=streets` starts the map on them.
+
+With a ranking, the map also marks the corners where one kind of crash is
+unusually common: the report's list of them, from the same test (`report.kinds`: the
+ranking's corners in the city, the ranking's years, Benjamini-Hochberg at a 10%
+false discovery rate). Each has a green diamond, on by default in the view of
+more crashes than similar intersections and offered in the Layers menu on the
+others. That view's list ends with a table of them, and the pop-up of a corner
+in that list names its kind. "See these
+crashes" in a pop-up or the table opens the corner's crashes with the ones of
+that kind picked out and the rest drawn faint, until the filters or the view
+change.
+
+The Layers menu of the two model views can also draw the recorded
+crashes (every one on the map, whatever the filters), as a dot per place
+under the model's circles. Zoomed in to collision-diagram zoom, each of those
+crashes is its collision diagram instead, laid out as on the recorded crashes
+view, so a corner's crashes can be read one by one inside its ring or square;
+a click on one opens its record. The view's own corners get the ring or square
+there too, since the diagrams cover their circles.
+
+A ring, square or diamond drawn without a number takes a click anywhere on
+its white band, not only on its thin coloured line, and opens what its own
+view says of the corner. A pop-up too tall for its room scrolls; while more
+lies below, its foot fades and says "More below".
 
 ### Changes at a corner
 
@@ -715,6 +860,16 @@ format, with made-up places:
 | `label` | What changed, in at most 80 characters, shown in the pop-up |
 | `kind` | `bike_lane`, `protected_bike_lane`, `signal`, `crossing`, `traffic_calming`, `road_diet`, `construction` or `other` |
 | `source` | A web address where anyone can check the change |
+
+The file may instead be `streets/changes.yaml`, the known street redesigns
+the city reports count crashes around, so a change is written down once for
+both. The city's own entries are read (`city: los-altos` for `city: Los
+Altos`). An entry is drawn when it gives `at`, and each of its changes then
+needs a `kind` and a `map_label` of at most 80 characters (the report's
+`label` is longer). A change starts at `from` if given, the start of the
+work, otherwise at `month`; a planned one with `likely_done_by` runs until
+then. An entry with notes only is not drawn, and one with changes but no `at`
+is logged and left off. Los Altos's config names this file.
 
 How a change appears:
 
@@ -748,6 +903,29 @@ printing anything, if no intersection or more than one has that name. A
 `centre` is latitude then longitude. `view: risk` prints the risky intersections
 view at that framing.
 
+An entry `{top: N}` stands for `corner-1` to `corner-N`: the city report's
+first N places, in its order, each framed on all of the place's corners (at
+zoom 18, or the entry's `zoom`, or further out if the corners need it) and
+titled with its rank and name. It cannot share a list with a framing of its
+own called `corner-1` to `corner-N`.
+
+```yaml
+prints:
+  - name: city
+  - {top: 5}
+```
+
+The places are read from the city report's `facts.json`, given to `report`
+as `--facts` (a facts file for another city is refused). The report's facts
+are written from the map's ranking, so a new city's map is drawn first, then
+its report (`python -m bike_safety_ca.actions`), then the map again with
+`--facts --pdf` for these prints; without `--facts` they are left as they
+are, with a warning. A rank past the report's last place is not printed, and
+its old print is removed. Each print's place is recorded beside it in
+`printed_places.json`, and the site names the print by that place. The site
+serves these prints only as `report` names them (`corner-k.pdf`), not as
+copies under the city's prefix.
+
 A city fitted with its neighbours (Los Altos with five others) would
 otherwise get a map of every street and crash in all of them. `map_margin_m:
 300` in its config keeps the map to the city limit and 300 m around it:
@@ -757,6 +935,37 @@ and the
 area menu's second choice reads "within 300 m of Los Altos" instead of
 "whole area". The model, the rankings and the summaries still use the whole
 area. It needs a city limit.
+
+A city whose limit runs down the middle of a street (Mountain View along El
+Camino Real) loses the corners on the far side, and the crashes filed by the
+city next door, when its area is the city alone. `area_margin_m: 150` makes
+the area the city limit and 150 m around it, kept within the cities in
+`ccrs_cities`: list the neighbours there, so the crash tables hold their
+reports too. The area, the model and the corner ranking then take crashes by
+where they happened, whichever city filed them: corners within 30 m of the
+line count for the city on either side, and the rest of the margin feeds the
+model and the area's own figures (the area summary takes every crash in it).
+The city's summary still takes the crashes its table files under the city
+(`CITY`), so a crash just inside the line that the neighbour filed is in the
+area's figures and not in the city's.
+
+A city on a county line (Palo Alto, beside San Mateo County) needs both
+counties' crashes. Build each county's tables on their own, then join them
+into the city's folder:
+`python -m bike_safety_ca.crashes.combine --tables <one county>/crashes
+--tables <the other>/crashes --out data/processed/<city>/crashes`. A table
+missing from one folder is left out, a crash in both folders stops it, and the
+output folder must be new or empty; a failed join writes nothing.
+Build each county's `merge` step with the city's street table, so the crashes
+reported by street names alone get a position and the duplicate checks see it,
+as in the city's own build: run the city's `network build` first, then
+`python -m bike_safety_ca.crashes merge --config <county config> --raw
+<county raw>/crashes --out <city copy of the county tables> --streets
+data/processed/<city>/network/streets_<epsg>.parquet --boundaries
+data/raw/<city>/boundaries`. Without it the build warns that unlocated crashes
+stay unlocated. With "Unincorporated" in
+`ccrs_cities`, the area takes the open land of every county that holds a
+listed city, not only the config's own county.
 
 Add `--offline` to build the map library (Leaflet,
 BSD licence, in `src/bike_safety_ca/report/vendor/`) into the page, so the
@@ -1054,6 +1263,43 @@ Cloudflare Pages serves: `los-altos/index.html` is `/los-altos/`, and
 page gets no link, because it is served at any address. A page that already
 has a canonical link stops the build.
 
+Every page with the site's bar, the maps and the decks included, has a Share
+button (`site/share.py`). On a phone with a share sheet it opens the sheet;
+elsewhere it opens a menu with the page's link to copy, a link to email it,
+and a QR code of the page's address. The QR code is drawn when the site is
+built, from the address under `url` (a build without `url` has none), so the
+page fetches nothing from another site. The link and the email take the
+address in the browser, so a map shared from the menu keeps its view. The
+button is hidden in print.
+
+Each corner a city page lists, on either of its two lists, also has a page of
+its own at a short address, `<city>/corner/<streets>/` (for example
+`palo-alto/corner/colorado-avenue-middlefield-road/`), made by
+`site/corner_pages.py`. It is the link to send someone about one intersection.
+It says what the city page says about the corner, with its place on each
+list and a button that opens it on the crash map, and holds no crash record.
+A corner whose streets have no names gets no page. Where the city's ranking
+has more than one corner with the same streets, each such address ends in a
+short tag for the corner's place, so it keeps naming the same corner however
+the ranks change. The city page's tables link to
+each corner's page under its name.
+
+A city page's Share menu also offers "Share this page with city staff": a
+short, plain message to edit in the sender's own email app, under the subject
+"A bike safety map of <city> that may be useful". It says what the page shows
+(the comparison with similar intersections and children's school routes only where
+the page has them), gives its link,
+gives an address for corrections, and
+thanks staff for their work. It names no corner and asks for nothing. The
+wording is in `share.CITY_LETTER` and `share.CITY_SUBJECT`, to edit in one
+place. The page carries it in `<meta name="share-letter">` and
+`<meta name="share-letter-subject">` tags in its head, which `share.fill`
+reads; a page without them has no such item. The city page also shows the
+same draft as a small link in its text (`share.STAFF_SLOT`), since on a
+phone Share opens the phone's own share sheet instead of the menu. A corner's
+own page has no such message: one about a single corner can read as a
+complaint.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash
@@ -1101,6 +1347,228 @@ as its panels one under the other, and a chart of one panel or a table too
 wide for the screen scrolls sideways in its own box. The stored page is not
 changed, so a report need not be made again for any of this.
 
+## City action reports: the facts file
+
+A city's action report (in progress; plans/city-reports.md) is written from one
+file of facts, so its text can only repeat figures the data gives:
+
+```bash
+uv run python -m bike_safety_ca.actions los-altos mountain-view \
+    --root ../bike-safety-ca --out output/reports
+```
+
+It reads what the site build reads for each city in `site/cities.yaml`: the
+stand-out corners from the ranking, the crashes at each from the city's crash
+map, and the city's walkbike-routes studies (each destination's routes under
+its mode's first route model, from the run folder beside each export's
+`site/`). It writes `output/reports/<city>/facts.json`: the corners in order,
+their crash counts, the schools whose routes pass within 30 m, the study's
+priority places there, what the corners' crashes share, the next steps from a
+fixed menu, and every figure under an id such as `corner.3.injury_crashes`
+with its words. A listed corner named in `config/streets/changes.yaml`, a
+hand-kept list of street redesigns with their public sources, also gets its
+crashes counted before, between and after the changes (`recent_redesigns`, a
+list with a record for each such corner), with a caution that a few crashes
+cannot show a change in the rate. Each crash from the first change on is listed
+on its own (`since`): its month, severity and kind, nothing more. When there was more than one change and every one of those crashes came after
+the last, the report says so; a planned last change counts from
+`likely_done_by` where the sources suggest when it was done.
+An item of that file with `notes` in place of `changes` is context for a corner
+with no dated change to count around (painted lanes only, say, or a project
+planned but not funded): each note is a sentence with its public source, shown
+on the corner's card (`street_notes`), and nothing is counted. The rules for choosing and ordering corners
+are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
+the city only. The file holds counts for single corners, like the crash map:
+read it before passing it on.
+
+Corners that also stand out but rest on two crashes or fewer, none fatal or
+serious, are listed apart as places to watch (`watch` in the file): up to five,
+those with the most modeled trips through them first, from the city's route
+studies. One with at least as many trips as half of the city's stand-out
+corners is marked as heavily used.
+
+A corner's modeled trips are the most people whose routes to one destination,
+in one mode, pass through it. A route study models the same people once
+walking and once cycling, and a home near several destinations once for each,
+so the modes are never added, nor destinations whose homes overlap. The
+exception is a study's `nearest` group, such as its BART stations, where each
+home goes to its nearest member: those destinations add up (once the study's
+site export names the group). The count is a floor that counts nobody twice.
+School counts work the same way: the schools add up, since their attendance
+areas hold different homes, and the larger mode is the count, so 50 or more
+students in one mode marks a heavy children's route.
+
+So that a report never implies a corner lacks a crosswalk or bike lane that is
+there, the facts say what OpenStreetMap already shows at each listed corner and
+place to watch, within 30 m: a traffic signal or all-way stop, marked
+crosswalks (or crossings at a signal whose markings the map does not give),
+bike lanes, shared-lane markings and bike paths. They give no counts, because
+one crosswalk is often mapped as several crossings. These come from
+`osm_facilities.json` in the city's output folder, cut from a regional extract
+in one pass for several cities (about ten minutes for Northern California); it
+needs `uv sync --extra extract`:
+
+```bash
+uv run --locked python -m bike_safety_ca.actions.facilities los-altos mountain-view \
+  --extract /data/osm/geofabrik/norcal-261115.osm.pbf
+```
+
+Without that file the facts and the report leave this out. The report gives the
+map's date and says the map can be incomplete.
+
+From the city's route studies, the facts also hold, at each listed corner and
+place to watch, the study's priority places and barrier changes within 30 m,
+and city-wide (`route_findings`) each study's first priority crossing and
+street for walking and for cycling, in its own order, with the change of each
+kind that helps the most people. The barrier screen is read from the data the study's route map page
+carries, since the export's `site.json` does not list it; without that page the
+barriers are left out. Where a study points to a crossing that OpenStreetMap
+already maps (a crosswalk where the study says none is mapped, or a signal it
+would add), the report says so and asks for a check on site. It then leaves out
+the study's "no marked crosswalk" and keeps its other reasons (traffic, lanes to
+cross), which are what still make the crossing hard: the study reads only the
+junction's own map node, so it misses a crosswalk mapped a few metres along the
+road.
+
+Beside the stand-out corners, the facts hold the model's five riskiest
+intersections in the city (`modelled_risk`, the crash map's risky intersections
+view), each with its expected figure and whether the report lists it. The report
+sets the two lists apart: the risky intersections are mostly busy corners, while
+a stand-out corner has more crashes than the model expects for a corner like it,
+which can point to its layout. It links to the model's methods page.
+
+The report leaves out the route studies' own tags for places (C1, S1): they mean
+nothing off the study's map, and each place's link opens the map there.
+
+The report's links are full `https://bikesafetyca.org` addresses, so they work
+in a saved PDF. On paper the one address printed is the city's crash map with
+its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
+corner, in the report, the briefing, the residents' version or the findings
+slides, opens the map on that corner's recorded crashes with their collision
+diagrams drawn (`crash-map.html?corner=<lat>,<lon>`), as the corner pages do.
+A corridor's link opens on its first corner the same way: its corners
+together fit only at a zoom too far out for the diagrams.
+
+The site build turns the facts into a printable report at
+`<city>/report/`, for a city whose entry in `site/cities.yaml` says
+`report: true`, and only when the build is run with `--reports`:
+
+```bash
+uv run --locked python -m bike_safety_ca.site --root . --out output/site --reports
+```
+
+The page holds nothing the facts file does not: each figure in its words, a
+picture of the crash map at each listed place, the places to watch, children's
+routes to school (for a city with a route study), the shared patterns, the next
+steps and the limits. The check against the city's plan stays off it.
+
+`python -m bike_safety_ca.actions.plan_check FACTS ITEMS --ranking CSV` is an
+internal check, not published: it tags each listed corner as in, near or not in
+the city's own plan, from the plan's items as `plan_items extract` read them
+(`data/plans/<city>_plan_items.json`, below), and lists the plan's high-priority
+items that no listed corner is near. Each corner's nearest item carries its page
+in the plan, which the report's plan references link to.
+
+### The plan's items, read once by a model
+
+The hand-made tables miss things: the Los Altos one left out the plan's
+walkway table (Table 17), so a corner on a planned walkway read as not in the
+plan. `bike_safety_ca.plan_items` replaces them in two stages, also internal.
+
+Stage 1 reads a plan PDF once with a model (Claude Opus) and costs money. It
+is never run by `make site` or a report build:
+
+```bash
+uv run --locked python -m bike_safety_ca.plan_items extract los-altos --root /path/to/main/checkout
+```
+
+The PDF and its address come from the city's `pdf` and `url` in
+`config/plans/plan_sources.yaml`. The model lists every item tied to a place,
+from every table and list: projects, spot improvements, bikeways, walkways
+and sidewalk gaps, Safe Routes to School items, and problem spots residents
+named. Each item has its street and limits as written, its kind (spot,
+segment or area), who it serves (bike, walk or both), priority, cost, status,
+PDF page, table and a quote of 5 to 30 words. Every quote is checked against
+the text of the page it cites; an item whose quote is not there goes to
+`dropped` with the reason, never into `items`. The result is
+`data/plans/<city id, underscores>_plan_items.json`, with the PDF's SHA-256,
+the model, the date, and the tokens and dollars spent. A long plan is asked
+about a page range at a time, with the plan's text cached between calls; an
+answer cut off at the token limit fails the run.
+
+The command first prints an estimate (about four characters a token; $4 per
+million input tokens, $5 to write the cache, $20 per million output) and sends
+nothing without `--yes`. A PDF whose items file already has its SHA-256 is not
+read again unless `--force`.
+
+Stage 2 is free and needs no model:
+
+```bash
+uv run --locked python -m bike_safety_ca.plan_items match output/reports/los-altos/facts.json \
+    --ranking output/<city>_<date>/ranking/intersection_ranking.csv \
+    --items data/plans/los_altos_plan_items.json
+```
+
+It places each item as the plan check places a row (a spot where its street
+meets `cross_a`, a segment along its street from `cross_a` to `cross_b`,
+streets matched by `road_key`) and writes `plan_match.json` and
+`plan_match.md` beside the facts: for each corner, place to watch and
+route-study finding, the items in it (within 50 m) or near it (150 m), with
+type and PDF page. A match on walking items alone is labelled walking only.
+An item whose limits cannot be placed ("city limit", "N of Covington Rd", an
+unnamed end) is not guessed: it is listed as needing a human look for every
+finding on its street.
+
+### Editing the written passages
+
+For now a city report's pages use the template's own words and this edits
+file only: the AI writer's drafts (`make narrative`) stay off the pages
+(`WRITER` in `actions/report_edits.py`). The template opens with what the
+listed corners are and why they matter: their crashes against the typical
+count for corners like them, the ones on routes many children take to
+school, the largest shared pattern and how many places to watch follow.
+
+The written passages of a city report can be replaced by your own words, part
+by part, in `config/report_edits/<city id>.yaml` (`los-altos.yaml`). Each
+top-level key is the part it replaces: `summary`, `routes`, `patterns` or
+`next_steps` (a paragraph, given as `sentences`), or one line, `corner.3` or
+`watch.2` (given as `text`):
+
+```yaml
+corner.2:
+  text: "{corner.2} had {corner.2.bike_crashes}, against {corner.2.typical_crashes}."
+summary:
+  sentences:
+    - "{corner.2} is on a route the city marks for children."
+  facts: [corner.2.heavy_school_route]
+```
+
+Write numbers, years and place names as slots, the fact ids from `facts.json`
+in braces, exactly as the writer does: the page fills each one in from the
+facts with what it counts ("5 police-recorded bike crashes"), so the numbers
+stay right when the facts are rebuilt. `facts` lists any other fact the part
+uses (a next step, a plan, a heavy children's route); in a paragraph, a fact
+that belongs to a place goes to the sentences that name that place's slot, and
+a sentence can carry its own, written as `- text: "…"` with `facts: […]`.
+
+Every edit goes through the same checks as the writer's text. One the checker
+refuses is left out, with its reasons printed while the site builds, and the
+writer's text (or the template's) is used instead. To use it anyway, add
+`keep_anyway: true`; the build still prints the reasons. A slot that is not in
+the facts is never kept.
+
+Running the writer again never touches this file. To record that you have
+read your edits against the current facts:
+
+```bash
+uv run --locked python -m bike_safety_ca.actions.report_edits check output/reports/los-altos
+uv run --locked python -m bike_safety_ca.actions.report_edits stamp output/reports/los-altos
+```
+
+`stamp` writes `edits_checked.json` beside the facts. When a fact an edit uses
+changes later, the build says which edit, which fact, and its old and new
+value, so you can read the wording again and stamp once more.
+
 ## Crash records
 
 This repository holds no crash, party or victim record tables, and its tests
@@ -1137,7 +1605,7 @@ the CHP and the local authority that has jurisdiction (Vehicle Code §
 20014); that covers the reports, not the published TIMS and CCRS rows. A map
 of single crashes still shows real people's crashes, with month, place, age
 band and injury, so think about the people in it before publishing a map of
-a quiet street with a fatal or serious crash.
+a quiet street with a serious or fatal crash.
 
 ### Before you use this on real records
 

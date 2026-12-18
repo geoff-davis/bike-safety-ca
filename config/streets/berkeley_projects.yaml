@@ -1,0 +1,250 @@
+# Berkeley bikeway projects with a confirmed completion date, December 2026: each
+# with its source and the words that date it. Mapped to intersections in
+# berkeley_changes.yaml.
+- city: Berkeley
+  street: Fulton St
+  from: Bancroft Way
+  to: Channing Way
+  month: 2016-05
+  precision: 'month: built by Bike to Work Day, 2016-05-12, with a ribbon cutting
+    that day'
+  what: two-block protected bike lane
+  kind: protected_bike_lane
+  sources:
+  - url: https://bikeeastbay.org/berkeley-sets-two-standards/
+    quote: Berkeley met a self-imposed deadline to implement a two block protected
+      bike lane on Fulton Street, between Bancroft Way and Channing Way, by Bike to
+      Work Day May 12, 2016 ... The protected bike lane was built within three months
+      from a horrific crash. (post undated; written spring 2016)
+  overlaps:
+  - 2025-08 Southside Complete Streets rebuilt Fulton St (Bancroft Way to Dwight Way)
+    with concrete curb-protected bikeways
+- city: Berkeley
+  street: Bancroft Way
+  from: Fulton St
+  to: Dana St
+  month: 2017-12
+  precision: 'season: ''nearing completion this fall'' (RideOn, fall 2017); described
+    as new and in use on 2017-12-21; first phase celebrated at a ribbon cutting on
+    2018-01-26. Treat as built between 2017-09 and 2017-12.'
+  what: two-way parking-protected cycle track (south side) plus a transit-only lane,
+    on a one-way street
+  kind: protected_bike_lane
+  sources:
+  - url: https://cal.streetsblog.org/2017/12/21/berkeleys-bancroft-way-gets-a-nod-on-best-bikeways-of-2017-list/
+    quote: (2017-12-21) Included in People for Bike's list of 'Best New Bikeways of
+      2017' ... new protected bike lanes along Bancroft Way in Berkeley ... two-way,
+      parking-protected lanes along a one-way street leading uphill to the UC Berkeley
+      campus
+  - url: https://bikeeastbay.org/bike-lane-boom/
+    quote: (RideOn, fall 2017) Bancroft Way ... Nearing completion this fall ... two-way
+      protected bike lane between Dana Street and Fulton Street
+  - url: http://news.berkeley.edu/2018/01/29/getting-to-campus-just-got-quicker-safer-and-more-sustainable/
+    quote: (2018-01-29) completion of the first phase of a new two-way protected bikeway
+      and transit-only lane
+  overlaps:
+  - '2025-08 Southside Complete Streets: Bancroft Way (Piedmont Ave to Milvia St)
+    rebuilt as a concrete curb-protected two-way separated bikeway, with a transit
+    lane from College Ave to Shattuck Ave'
+- city: Berkeley
+  street: Hearst Ave
+  from: Shattuck Ave
+  to: Euclid Ave
+  month: 2018-01
+  precision: month of the ribbon cutting (2018-01-26). Construction was expected to
+    finish in fall 2017, so the lanes may have been ridable in late 2017. AppD gives
+    the year only (2018).
+  what: road diet with parking-protected bike lanes, bus boarding islands at Arch
+    and Euclid, and a bike signal at Northgate
+  kind: protected_bike_lane
+  sources:
+  - url: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+    quote: (2018-01-26) Berkeley christened two protected bike lanes today ... one
+      on Hearst Avenue on the north side of the UC Campus
+  - url: http://news.berkeley.edu/2018/01/29/getting-to-campus-just-got-quicker-safer-and-more-sustainable/
+    quote: (2018-01-29) new dedicated bike lanes protected by parked cars create a
+      continuous bikeway extending the length of the campus
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: The first phase, from Shattuck Avenue to Arch Street, was completed in
+      2018.
+  overlaps: []
+- city: Berkeley
+  street: Hearst Ave
+  from: Milvia St
+  to: Shattuck Ave
+  month: '2020'
+  precision: year only (AppD). Built with Measure T1 repaving; no month found.
+  what: protected bike lanes closing the gap west of Shattuck (second phase of Hearst
+    Complete Streets)
+  kind: protected_bike_lane
+  sources:
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: The second phase, from Milvia Street to Shattuck Avenue, was completed
+      in 2020.
+  - url: https://bikeeastbay.org/celebrate-new-bike-lanes-twenty-years-ahead-schedule
+    quote: (undated) New protected bike lanes close the gap on Hearst Avenue between
+      Shattuck Avenue and Milvia Street
+  overlaps: []
+- city: Berkeley
+  street: Adeline St
+  from: Shattuck Ave
+  to: Ashby Ave
+  month: '2020'
+  precision: year only. A city page says 'completed in 2020'; no month found.
+  what: Class II bike lanes upgraded to parking-protected Class IV separated bikeway,
+    4 transit boarding islands, repaving (Measure T1)
+  kind: protected_bike_lane
+  sources:
+  - url: https://berkeleyca.gov/your-government/our-work/capital-projects/adeline-quick-build
+    quote: The Adeline Street Improvements, completed in 2020, made similar changes
+      from Shattuck Avenue to Ashby Avenue.
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: The Adeline Street Improvements project covers four contiguous blocks (0.33
+      miles) from Shattuck Avenue to Ashby Avenue. The project upgraded the existing
+      Class II Bike Lane to a Class IV parking-protected Separated Bikeway.
+  overlaps:
+  - Adeline Quick Build (Ashby Ave to the Oakland border) is planned for construction
+    in early 2027, south of this segment, so not on it
+- city: Berkeley
+  street: Ninth St pathway (Phase II)
+  from: 9th St terminus
+  to: Murray St / Emeryville Greenway (crossing Ashby Ave)
+  month: '2021'
+  precision: year only (AppD)
+  what: new Class I shared-use path across Ashby Ave, with a new signal and intersection
+    rework at Ashby and an RRFB at Folger St
+  kind: other
+  sources:
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: The project included construction of a new Class I Shared Use Path from
+      the terminus of 9th Street, south across Ashby Avenue to connect to the Emeryville
+      Greenway at Murray Street. The project was completed in 2021.
+  overlaps: []
+- city: Berkeley
+  street: Milvia St
+  from: Hearst Ave
+  to: Blake St
+  month: 2022-05
+  precision: 'month: ''substantially complete in May 2022'' (city). Built in phases
+    from May 2021; segments were rebuilt block by block through late 2021 (Channing
+    to Blake from 2021-08, Hearst to Allston from 2021-09), so the change on some
+    blocks predates May 2022.'
+  what: bike boulevard and Class II/III converted to a Class IV separated bikeway;
+    one-way conversion University Ave to Berkeley Way; new signal heads at University
+    Ave
+  kind: protected_bike_lane
+  sources:
+  - url: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+    quote: Construction of this project was substantially complete in May 2022.
+  - url: https://berkeleyca.gov/sites/default/files/2022-02/Milvia%20Bikeway%20Ph4%20NOC.pdf
+    quote: 'MILVIA STREET CHANNING WAY TO BLAKE STREET ... Phase 4A is estimated to
+      start on August 16, 2021 (construction notice: shows staging, not completion)'
+  overlaps: []
+- city: Berkeley
+  street: Addison St
+  from: Sacramento St
+  to: Milvia St
+  month: '2022'
+  precision: year only. AppD says 'constructed in 2022'. It was built under the same
+    contract as Milvia (begun May 2021, substantially complete May 2022), so the date
+    is probably early to mid 2022.
+  what: bike boulevard (Phase 1) with lighting, and an RRFB and median at MLK Jr Way
+    that bars through car traffic on Addison
+  kind: bike_boulevard
+  sources:
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: The first phase of the Addison Street Bike Boulevard project covers nine
+      contiguous blocks (0.62 miles) from Sacramento Street to Milvia Street and was
+      constructed in 2022.
+  - url: https://berkeleyca.gov/your-government/our-work/capital-projects/addison-street-bicycle-boulevard-project
+    quote: 'Construction will be performed as a component of the Central Berkeley
+      Transportation & Infrastructure Improvements Project, which began in May 2021
+      and is scheduled to be substantially complete in early 2022. (status: Completed)'
+  overlaps:
+  - Addison Phase 2 (Bolivar Dr to Sacramento St, Milvia St to Oxford St) is unbuilt;
+    CEQA notice filed 2025-12
+- city: Berkeley
+  street: San Pablo Ave
+  from: Virginia St
+  to: Virginia St
+  month: 2023-04
+  precision: 'exact day: operating from 2023-04-20'
+  what: push-button flashing-beacon crossing where the Virginia St bike boulevard
+    crosses San Pablo Ave (Caltrans)
+  kind: signal
+  sources:
+  - url: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2023-04-20-sr123-crossing-systems
+    quote: became operative Thursday, April 20, 2023 ... push a button to activate
+      a flashing beacon that will signal vehicles to stop
+  overlaps: []
+- city: Berkeley
+  street: San Pablo Ave
+  from: Hearst Ave
+  to: Hearst Ave
+  month: 2023-04
+  precision: 'exact day: operating from 2023-04-20'
+  what: push-button flashing-beacon crossing at Hearst Ave (Caltrans)
+  kind: signal
+  sources:
+  - url: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2023-04-20-sr123-crossing-systems
+    quote: became operative Thursday, April 20, 2023
+  overlaps: []
+- city: Berkeley
+  street: Gilman St I-80 bicycle/pedestrian overcrossing
+  from: West Frontage Rd area
+  to: east of I-80
+  month: '2023'
+  precision: year only (AppD). The adjacent Gilman St separated bikeway (2nd St to
+    4th St) was finished in 2025, also year only.
+  what: 0.33-mile Class I bike/ped bridge over I-80, part of the interchange rebuild
+    (Caltrans/Alameda CTC)
+  kind: other
+  sources:
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: Construction of the bicycle & pedestrian bridge was completed in 2023,
+      and the adjacent bikeways were completed in 2025.
+  overlaps:
+  - 2025 (year only) Gilman St Class IV separated bikeway 2nd St to 4th St, replacing
+    the Class II lane
+- city: Berkeley
+  street: Ashby BART station access lanes (Bicycle Connector)
+  from: Adeline St at Woolsey St
+  to: MLK Jr Way at Prince St
+  month: 2024-12
+  precision: month (BART)
+  what: separated bikeway through the Ashby BART access lanes, closing a gap between
+    Adeline and MLK
+  kind: protected_bike_lane
+  sources:
+  - url: https://bart.gov/node/43406
+    quote: The project was completed in December 2024 on time and on budget and provides
+      safer bicycle connections to BART from the west and east thanks to a new bike
+      lane that closes a gap in Berkeley's bike network
+  - url: https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf
+    quote: connecting the intersection of Adeline Street at Woolsey Street to the
+      intersection of MLK Jr Way at Prince Street ... The project was completed in
+      2024.
+  overlaps: []
+- city: Berkeley
+  street: Bancroft Way; Fulton St; Dana St (Southside Complete Streets)
+  from: 'Bancroft: Piedmont Ave; Fulton and Dana: Bancroft Way'
+  to: 'Bancroft: Milvia St; Fulton and Dana: Dwight Way'
+  month: 2025-08
+  precision: 'month: city says construction ran from December 2023 to August 2025;
+    announced 2025-09-29. AppD says 2024, which conflicts; the project page is more
+    specific. Built in phases, so some blocks changed in 2024. Outside the 2015-2024
+    window.'
+  what: 'concrete curb-protected separated bikeways: two-way on the south side of
+    Bancroft, bus-only lane College Ave to Shattuck Ave, raised intersection at Telegraph
+    Ave, protected intersections; Dana gets a transit boarding island at Haste'
+  kind: protected_bike_lane
+  sources:
+  - url: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+    quote: Construction started in December 2023 and ended in August 2025.
+  - url: https://berkeleyca.gov/community-recreation/news/southside-now-safer-and-easier-walk-bike-take-transit
+    quote: '(Published: September 29, 2025) On the south side of campus, you can now
+      bicycle or scooter up, down, and across the area using bikeways protected from
+      cars by concrete curbs and parked vehicles.'
+  overlaps:
+  - Rebuilds the 2016-05 Fulton St lane (Bancroft to Channing) and the 2017 Bancroft
+    Way cycle track (Fulton to Dana)

@@ -1,0 +1,655 @@
+# Berkeley bikeway projects completed 2015-2025, mapped to intersections, from
+# berkeley_projects.yaml, where each date carries its source and quote. Most
+# sources give only the year. The Southside Complete Streets project (August
+# 2025) is mapped as its three parts: Bancroft Way (Piedmont Avenue to Milvia
+# Street), and Fulton and Dana Streets (Bancroft Way to Dwight Way).
+# Projects left out as unsure, with the reason: berkeley_unsure.yaml.
+# One item per intersection, its changes in date order. Each project is mapped to
+# the intersections along it: the line of the project (Oakland's dataset
+# geometry, else a straight line between the intersections of its street with its
+# two end streets) and every intersection on the project's street within 20 m of
+# that line. Projects finished in the same month at one intersection are one
+# change, their labels joined with " + ".
+# A date known only to the year cannot bound a corner's before and since periods,
+# so a corner with such a project is left out, with any month-dated work there.
+# Kept apart from changes.yaml, which the city reports read; the format is the same.
+# For the per-corner test and the report's past-changes section, e.g.:
+#   python -m bike_safety_ca.checks.past_changes --config config/berkeley.yaml \
+#     --processed data/processed/berkeley --changes config/streets/berkeley_changes.yaml \
+#     --source "City of Berkeley project pages" --out output/<the city's site folder>
+# Not here: projects the map could not match to an intersection, and corners with
+# a project dated to the year only:
+#   Ninth St pathway (Phase II) (9th St terminus to Murray St / Emeryville Greenway (crossing Ashby Ave)), 2021: no line
+#   Gilman St I-80 bicycle/pedestrian overcrossing (West Frontage Rd area to east of I-80), 2023: no line
+#   Ashby BART station access lanes (Bicycle Connector) (Adeline St at Woolsey St to MLK Jr Way at Prince St), 2024-12: no line
+#   Addison St at Sacramento Street: a project there is dated to the year only
+#   Addison St at Spaulding Avenue: a project there is dated to the year only
+#   Addison St at California Street: a project there is dated to the year only
+#   Addison St at Jefferson Avenue: a project there is dated to the year only
+#   Addison St at Mcgee Avenue: a project there is dated to the year only
+#   Addison St at Roosevelt Avenue: a project there is dated to the year only
+#   Addison St at Grant Street: a project there is dated to the year only
+#   Addison St at Martin Luther King Junior Way: a project there is dated to the year only
+#   Addison St at Mckinley Avenue: a project there is dated to the year only
+#   Adeline St at Ashby Avenue: a project there is dated to the year only
+#   Milvia St at Addison Street: a project there is dated to the year only
+#   Hearst Ave at Milvia Street: a project there is dated to the year only
+#   Hearst Ave at Henry Street: a project there is dated to the year only
+#   Hearst Ave at Shattuck Avenue: a project there is dated to the year only
+#   Adeline St at Russell Street: a project there is dated to the year only
+#   Adeline St at Oregon Street: a project there is dated to the year only
+#   Adeline St at Stuart Street: a project there is dated to the year only
+#   Adeline St at Shattuck Avenue: a project there is dated to the year only
+# note_only (issue 414, 2026-12-17): paint_only for paint or markings alone, ends_here
+# where the project only ends at the intersection. Such a change gives the corner a
+# dated note in the reports and never takes it off the ranked list.
+- city: berkeley
+  streets:
+  - Fulton St
+  - Channing Way
+  at:
+  - 37.866038
+  - -122.265646
+  changes:
+  - month: 2016-05
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike
+      lane'
+    label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
+    source: https://bikeeastbay.org/berkeley-sets-two-standards/
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Fulton St
+  - Durant Avenue
+  at:
+  - 37.866936
+  - -122.26582
+  changes:
+  - month: 2016-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike
+      lane'
+    label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
+    source: https://bikeeastbay.org/berkeley-sets-two-standards/
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Fulton St
+  - Bancroft Way
+  at:
+  - 37.867838
+  - -122.265955
+  changes:
+  - month: 2016-05
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike
+      lane'
+    label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
+    source: https://bikeeastbay.org/berkeley-sets-two-standards/
+  - month: 2017-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle\
+      \ track\u2026"
+    label: 'Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle track
+      (south side) plus a transit-only lane, on a one-way street'
+    source: https://cal.streetsblog.org/2017/12/21/berkeleys-bancroft-way-gets-a-nod-on-best-bikeways-of-2017-list/
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway + Fulton St (Bancroft Way to Dwight Way): Southside
+      Complete Streets: concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Ellsworth Street
+  at:
+  - 37.868131
+  - -122.263736
+  changes:
+  - month: 2017-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle\
+      \ track\u2026"
+    label: 'Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle track
+      (south side) plus a transit-only lane, on a one-way street'
+    source: https://cal.streetsblog.org/2017/12/21/berkeleys-bancroft-way-gets-a-nod-on-best-bikeways-of-2017-list/
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Dana Street
+  at:
+  - 37.868416
+  - -122.261464
+  changes:
+  - month: 2017-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle\
+      \ track\u2026"
+    label: 'Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle track
+      (south side) plus a transit-only lane, on a one-way street'
+    source: https://cal.streetsblog.org/2017/12/21/berkeleys-bancroft-way-gets-a-nod-on-best-bikeways-of-2017-list/
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway + Dana St (Bancroft Way to Dwight Way): Southside
+      Complete Streets: concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Walnut Street
+  at:
+  - 37.874009
+  - -122.267506
+  changes:
+  - month: 2018-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Oxford Street
+  at:
+  - 37.874149
+  - -122.266312
+  changes:
+  - month: 2018-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Spruce Street
+  at:
+  - 37.87426
+  - -122.265449
+  changes:
+  - month: 2018-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Arch Street
+  at:
+  - 37.874591
+  - -122.263929
+  changes:
+  - month: 2018-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Scenic Avenue
+  at:
+  - 37.874846
+  - -122.26219
+  changes:
+  - month: 2018-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Hearst Ave
+  - Euclid Avenue
+  at:
+  - 37.875084
+  - -122.260158
+  changes:
+  - month: 2018-01
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected\
+      \ bike\u2026"
+    label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected
+      bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+    source: https://sf.streetsblog.org/2018/01/26/berkeley-celebrates-hearst-avenue-and-bancroft-way-protected-bike-lanes
+- city: berkeley
+  streets:
+  - Milvia St
+  - Blake Street
+  at:
+  - 37.862746
+  - -122.269754
+  changes:
+  - month: 2022-05
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Dwight Way
+  at:
+  - 37.863658
+  - -122.269849
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Haste Street
+  at:
+  - 37.864566
+  - -122.269951
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Channing Way
+  at:
+  - 37.865465
+  - -122.270058
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Durant Avenue
+  at:
+  - 37.86638
+  - -122.270163
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Bancroft Way
+  at:
+  - 37.867277
+  - -122.270264
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Kittredge Street
+  at:
+  - 37.868168
+  - -122.270365
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Allston Way
+  at:
+  - 37.869062
+  - -122.270463
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Center Street
+  at:
+  - 37.869982
+  - -122.270559
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - University Avenue
+  at:
+  - 37.871858
+  - -122.270699
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - Milvia St
+  - Berkeley Way
+  at:
+  - 37.872695
+  - -122.270742
+  changes:
+  - month: 2022-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
+      \ converted\u2026"
+    label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
+      to a Class IV separated bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
+- city: berkeley
+  streets:
+  - San Pablo Ave
+  - Virginia Street
+  at:
+  - 37.873449
+  - -122.293552
+  changes:
+  - month: 2023-04
+    note_only: ends_here
+    cutoff: confirmed
+    kind: signal
+    map_label: "San Pablo Ave (Virginia St to Virginia St): push-button flashing-beacon\u2026"
+    label: 'San Pablo Ave (Virginia St to Virginia St): push-button flashing-beacon
+      crossing where the Virginia St bike boulevard crosses San Pablo Ave (Caltrans)'
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2023-04-20-sr123-crossing-systems
+- city: berkeley
+  streets:
+  - San Pablo Ave
+  - Hearst Avenue
+  at:
+  - 37.870419
+  - -122.292573
+  changes:
+  - month: 2023-04
+    note_only: ends_here
+    cutoff: confirmed
+    kind: signal
+    map_label: "San Pablo Ave (Hearst Ave to Hearst Ave): push-button flashing-beacon\
+      \ crossing\u2026"
+    label: 'San Pablo Ave (Hearst Ave to Hearst Ave): push-button flashing-beacon
+      crossing at Hearst Ave (Caltrans)'
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2023-04-20-sr123-crossing-systems
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Shattuck Avenue
+  at:
+  - 37.867599
+  - -122.267787
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Telegraph Avenue
+  at:
+  - 37.868705
+  - -122.259186
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Bowditch Street
+  at:
+  - 37.869
+  - -122.256916
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Bancroft Way
+  - Piedmont Avenue
+  at:
+  - 37.869379
+  - -122.252237
+  changes:
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
+      concrete curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Fulton St
+  - Dwight Way
+  at:
+  - 37.864164
+  - -122.265237
+  changes:
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Fulton St
+  - Haste Street
+  at:
+  - 37.865148
+  - -122.265463
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Dana St
+  - Dwight Way
+  at:
+  - 37.864835
+  - -122.260723
+  changes:
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Dana St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Dana St
+  - Haste Street
+  at:
+  - 37.865735
+  - -122.260909
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Dana St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Dana St
+  - Channing Way
+  at:
+  - 37.866628
+  - -122.2611
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Dana St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
+- city: berkeley
+  streets:
+  - Dana St
+  - Durant Avenue
+  at:
+  - 37.867521
+  - -122.261275
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: "Dana St (Bancroft Way to Dwight Way): Southside Complete Streets:\
+      \ concrete\u2026"
+    label: 'Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete
+      curb-protected bikeway'
+    source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project

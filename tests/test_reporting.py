@@ -450,6 +450,10 @@ def test_a_city_is_told_of_a_lasting_fall_in_its_police_reports() -> None:
             "before": 100.0,
             "after": 5.0,
             "to_month": "",
+            "until_year": "",
+            "to_date": "",
+            "city_after": "",
+            "city_month": "",
         }
     ]
     assert reporting.city_drops(crashes, "Town", share=0.9).empty
@@ -520,6 +524,10 @@ def test_a_department_that_stops_partway_through_the_records_is_told() -> None:
             "before": 100.0,
             "after": 0.0,
             "to_month": "2026-10",
+            "until_year": "",
+            "to_date": "",
+            "city_after": "",
+            "city_month": "",
         }
     ]
     # Reports still coming in late, at two thirds of the usual level: no warning.
@@ -703,3 +711,122 @@ def test_a_bike_crash_fall_shared_by_the_regions_injury_crashes_is_not_flagged()
     found = reporting.diagnose(pd.DataFrame(rows))
     assert found["injury_crashes_flags"].empty
     assert found["cyclist_injury_crashes_flags"].empty
+
+
+def test_a_fall_whose_reports_came_back_is_told_as_a_gap_with_its_years() -> None:
+    # Department 1001 files 300 a year, about 16 in 2023-2025, then 150 in 2026: a gap that
+    # ended, not a fall that lasts (Palo Alto's shape, with made-up counts).
+    counts = {**dict.fromkeys(range(2015, 2023), 300), 2023: 10, 2024: 20, 2025: 16, 2026: 150}
+    crashes = pd.concat(
+        [_yearly("1001", "TOWN", counts), _yearly("3003", "TOWN", dict.fromkeys(counts, 40))],
+        ignore_index=True,
+    )
+    (row,) = reporting.city_drops(crashes, "Town").to_dict("records")
+    assert (row["from_year"], row["before"], row["after"], row["until_year"]) == (
+        2023, 300.0, 16.0, "2025",
+    )  # fmt: skip
+    (note,) = reporting.drop_notes(pd.DataFrame([row]), "Town")
+    assert note.startswith(
+        "Police reporting appears to have fallen in 2023–2025. Fewer crash reports in Town came"
+        " from one police agency in those years: about 16 a year, against about 300 a year"
+        " before. Its reports picked up again in 2026."
+    )
+    # Still low in the last year: the fall lasts, and is told as before.
+    lasting = {**counts, 2026: 12}
+    crashes = pd.concat(
+        [_yearly("1001", "TOWN", lasting), _yearly("3003", "TOWN", dict.fromkeys(counts, 40))],
+        ignore_index=True,
+    )
+    (row,) = reporting.city_drops(crashes, "Town").to_dict("records")
+    assert row["until_year"] == ""
+    # A return in an unfinished last year is read at its full-year pace: 50 by March is
+    # back, as 50 by December would not be.
+    early = pd.concat(
+        [
+            _yearly("1001", "TOWN", {k: v for k, v in counts.items() if k < 2026}),
+            _dated("1001", _spread(2026, 50, 3)),
+            _yearly("3003", "TOWN", dict.fromkeys(range(2015, 2026), 40)),
+        ],
+        ignore_index=True,
+    )
+    (row,) = reporting.city_drops(early, "Town").to_dict("records")
+    assert row["until_year"] == "2025"
+
+
+def test_a_stop_is_counted_to_the_city_s_own_last_month() -> None:
+    # The area's records run to December 2026, the city's to November: the warning counts
+    # the 12 months to November, the month the city's page gives (Santa Clara's shape).
+    stops = [d for y in range(2015, 2026) for d in _spread(y, 100)] + _spread(2026, 10, 11)
+    steady = [d for y in range(2015, 2027) for d in _spread(y, 30, 11)]
+    city = pd.concat([_dated("1001", stops), _dated("3003", steady)], ignore_index=True)
+    neighbour = _dated("5005", ["2026-12-20"]).assign(CITY="OTHER")
+    found = reporting.city_drops(pd.concat([city, neighbour], ignore_index=True), "Town")
+    (row,) = found.to_dict("records")
+    # December 2025 to November 2026: 2025's 8 December reports and 2026's 10.
+    assert (row["to_month"], row["after"]) == ("2026-11", 18.0)
+    assert row["to_date"] == ""
+    # One that filed none keeps the area's month: its stop is why the city's records end.
+    ended = [d for y in range(2015, 2025) for d in _spread(y, 100)] + _spread(2025, 100, 11)
+    none = pd.concat([_dated("1001", ended), _dated("3003", steady), neighbour], ignore_index=True)
+    (row,) = reporting.city_drops(none, "Town").to_dict("records")
+    assert (row["to_month"], row["after"]) == ("2026-12", 0.0)
+
+
+def test_a_stop_counts_only_the_calendar_months_it_names() -> None:
+    # RW-01: city and area both end on 20 December 2026; 8 reports on 25 December 2025 lie
+    # in the area's year but not in the 12 months to December 2026, which hold 10.
+    base = [d for y in range(2015, 2025) for d in _spread(y, 100)]
+    agency = base + ["2025-12-25"] * 8 + ["2026-03-01"] * 10
+    other = [d for y in range(2015, 2026) for d in _spread(y, 30)] + ["2026-12-20"] * 30
+    crashes = pd.concat([_dated("1001", agency), _dated("3003", other)], ignore_index=True)
+    (row,) = reporting.city_drops(crashes, "Town").to_dict("records")
+    assert (row["to_month"], row["after"]) == ("2026-12", 10.0)
+    assert row["to_date"] == ""
+    # Without the ten, the calendar months hold none, but the area's year holds eight:
+    # still some, so it is not a complete stop, and the warning gives both counts, each with
+    # the days it covers.
+    crashes = pd.concat(
+        [_dated("1001", base + ["2025-12-25"] * 8), _dated("3003", other)], ignore_index=True
+    )
+    (row,) = reporting.city_drops(crashes, "Town").to_dict("records")
+    assert (row["to_month"], row["after"], row["to_date"]) == ("2026-12", 8.0, "2026-12-20")
+    assert (row["city_after"], row["city_month"]) == (0.0, "2026-12")
+    assert not reporting.stopped(pd.DataFrame([row]), "2026-11")
+    (note,) = reporting.drop_notes(pd.DataFrame([row]), "Town")
+    assert note.startswith("Police reporting appears to have changed by late 2025.")
+    assert "filed 8 crash reports in Town in the year to 20 December 2026," in note
+    assert "In the 12 months to December 2026 it filed none there." in note
+    assert "since then" not in note
+    # RW-02: the area's year sees a stop (one report in 2026), but the city's months,
+    # shifted earlier, hold 101: the warning stays, with both counts and their days.
+    shifted = base + _spread(2025, 100, 11) + ["2025-12-15"] * 100 + ["2026-11-10"]
+    city = [d for y in range(2015, 2027) for d in _spread(y, 30, 11)]
+    late = _dated("5005", ["2026-12-31"]).assign(CITY="OTHER")
+    crashes = pd.concat([_dated("1001", shifted), _dated("3003", city), late], ignore_index=True)
+    (row,) = reporting.city_drops(crashes, "Town").query("to_month != ''").to_dict("records")
+    assert (row["from_year"], row["to_month"], row["after"]) == (2026, "2026-12", 1.0)
+    assert (row["to_date"], row["city_after"], row["city_month"]) == (
+        "2026-12-31",
+        101.0,
+        "2026-11",
+    )
+    assert not reporting.stopped(pd.DataFrame([row]), "2026-11")
+    (note,) = reporting.drop_notes(pd.DataFrame([row]), "Town")
+    assert "filed 1 crash report in Town in the year to 31 December 2026," in note
+    assert "In the 12 months to November 2026 it filed 101 there." in note
+    assert "Far fewer" not in note and "since then" not in note
+
+
+def test_known_departments_are_named_with_their_code() -> None:
+    assert reporting.agency_name("4314") == "the Santa Clara Police Department, agency 4314"
+    assert reporting.agency_name("9340") == "the California Highway Patrol, agency 9340"
+    assert reporting.agency_name("1001") == "police agency 1001"
+    drops = pd.DataFrame(
+        {"reporting_agency": ["4312"], "share": [0.74], "from_year": [2021],
+         "before": [300.0], "after": [16.0]}
+    )  # fmt: skip
+    (note,) = reporting.drop_notes(drops, "Town")
+    assert note.endswith(
+        "(The agency is the Palo Alto Police Department, agency 4312, which filed 74% of the"
+        " city's reports.)"
+    )
