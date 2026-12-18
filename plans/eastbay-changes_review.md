@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: ready for reviewer
+- Status: complete (loop eastbay-changes-2 accepted in round 1)
 - Next action: reviewer reviews round 2
 - Base commit: `e20ddc1` (branch past-changes, PR 419); snapshot: `/tmp/bsc-review/eastbay-changes-r2/`
 - Open findings: none yet
@@ -52,4 +52,27 @@ The staged diff reversed cleanly in check mode. All six YAML files loaded. Using
 - EB-02 resolved. Berkeley excludes the 18 corners with year-only dates and documents them in the header.
 - EB-03 resolved for the identified rebuilds. Fulton at Channing now has the August 2025 cutoff and 17th at Telegraph includes November 2025.
 - All six YAML files loaded. Using exact coordinate pairs, I found 1,210 episodes at 1,019 Oakland corners and 41 at 34 Berkeley corners. The stated dates give 401 eligible Oakland profile corners and none in Berkeley. All 15 change-list and past-changes tests passed. The staged diff reversed cleanly in check mode. I did not independently verify GIS matching, external sources or real crash totals. No open findings.
+- Verdict: accepted
+
+## Loop eastbay-changes-2 (merge of the updated #419, 2026-12-18)
+
+- Loop: `eastbay-changes-2`, round 1 of at most 3, expires 2026-12-18T01:52Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 769e71e (accepted in eastbay-changes-1 round 2) merged with origin/past-changes
+  b0d970c (#419 with the merged #418 and main in it, accepted in past-changes-3). Git
+  merged it with no conflict; not yet committed.
+- Snapshot: `/tmp/bsc-review/eastbay-changes-2-r1`: `staged.diff` (the merge against
+  769e71e) and `over-419.diff` (the merged tree against #419's branch: what #420 adds).
+- Tree: `df90dce07c624a3dbe5a99cffcafc6f59c3c97a5`
+- Expected: `over-419.diff` holds only #420's own change as accepted.
+- Please check: nothing from either side lost or reverted.
+- Checks: `make check` passed on the merged tree (2088 tests).
+
+## Verdict, eastbay-changes-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/eastbay-changes-2-r1 (tree df90dce07c624a3dbe5a99cffcafc6f59c3c97a5)
+- Both diffs passed the reverse check. All 23 files in staged.diff and all 8 in over-419.diff matched their recorded post-merge blob hashes. The paths are disjoint. Relative to #419, #420 adds only six East Bay YAML files, the change-list test and its handoff. No lost or reverted edits found.
+- All six YAML files loaded. Oakland retains 1,210 episodes at 1,019 corners and Berkeley 41 at 34. Coordinates are unique within each city and months are valid, strictly ordered and confirmed. The four example intersections from EB-01 and EB-03 retain the accepted dates, and the Berkeley header still documents 18 year-only exclusions.
+- I checked the list invariants directly with Python. pytest was unavailable in the review interpreter, so I did not repeat the implementer's full test run.
 - Verdict: accepted
