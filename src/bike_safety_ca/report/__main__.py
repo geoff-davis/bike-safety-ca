@@ -347,20 +347,22 @@ def main() -> None:
     # (``checks.reporting.city_drops``): written with the summary, and warned of on the
     # map.  None without the merged crash table.
     merged = args.crashes / f"crashes_merged_{crs_tag(config.crs)}.parquet"
-    drops = (
-        reporting.city_drops(
-            reporting.load(
-                args.crashes,
-                config.crs,
-                config.first_year,
-                unknown=True,
-                columns=reporting.DROP_FIELDS,
-            ),
-            config.city,
+    reported = (
+        reporting.load(
+            args.crashes, config.crs, config.first_year, unknown=True, columns=reporting.DROP_FIELDS
         )
         if merged.exists()
         else None
     )
+    drops = None if reported is None else reporting.city_drops(reported, config.city)
+    # Years the city's police reports run short of its neighbours' trend
+    # (``checks.reporting.short_years``): the caution names them.
+    short = None if reported is None else reporting.short_years(reported, config.city)
+    caution = None
+    if short is not None and drops is not None:
+        caution = reporting.short_caution(short, config.city) or reporting.caution(
+            drops, config.city
+        )
     if "summary" in steps:
         scopes = {"area": crashes, config.city.lower().replace(" ", "_"): crashes[crashes.in_city]}
         for scope, rows in scopes.items():
@@ -381,6 +383,11 @@ def main() -> None:
         if drops is not None:
             path = args.out / "summary" / f"{config.city.lower().replace(' ', '_')}_reporting.csv"
             drops.to_csv(path, index=False)
+            logging.info("wrote %s", path)
+        if short is not None:
+            stem = config.city.lower().replace(" ", "_")
+            path = args.out / "summary" / f"{stem}_reporting_years.csv"
+            short.to_csv(path, index=False)
             logging.info("wrote %s", path)
     top = ranking.top(args.ranking, args.top) if args.ranking else None
     # None with no crashes to date them: the map is then the streets alone.
@@ -455,12 +462,11 @@ def main() -> None:
             margin_m=config.map_margin_m if view is not None else None,
             line=city if city is not None else outline,
             line_is_city=city is not None,
-            # The site's one sentence on the reporting first (``reporting.caution``),
+            # The site's one sentence on the reporting first (``short_caution``, else ``caution``),
             # then the check's detail.
             warnings=[]
             if drops is None
-            else [said for said in [reporting.caution(drops, config.city)] if said]
-            + reporting.drop_notes(drops, config.city),
+            else ([caution] if caution else []) + reporting.drop_notes(drops, config.city),
             drops=drops,
         )
         logging.info("wrote %s", written)

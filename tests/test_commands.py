@@ -1182,14 +1182,17 @@ def test_the_report_command_writes_the_summaries_and_the_map(
         "cyclists_by_age",
         "records",  # the months the crashes cover, for the site's "records to"
     ]
-    # The city alone also gets its departments' lasting falls in reporting: none here.
+    # The city alone also gets its departments' lasting falls in reporting and the
+    # years its own police appear to have filed short: none of either here.
     assert written == sorted(
         [
             *(f"{scope}_{name}.csv" for scope in ("alder", "area") for name in names),
             "alder_reporting.csv",
+            "alder_reporting_years.csv",
         ]
     )
     assert pd.read_csv(out / "summary" / "alder_reporting.csv").empty
+    assert pd.read_csv(out / "summary" / "alder_reporting_years.csv").empty
     span = pd.read_csv(out / "summary" / "area_records.csv", index_col=0, dtype=str)
     assert list(span.loc["all"]) == ["2020-02", "2024-06"]  # the made-up town's first and last
     child = "Cyclist 15 or under"  # the config's child age, not the 18 of the fixed names
