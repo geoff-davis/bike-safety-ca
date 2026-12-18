@@ -49,33 +49,36 @@ def test_watched_corners_leave_the_list_and_the_rest_move_up() -> None:
         ("A / B", "watching", "2022-05"),
         ("E / F", "noted", "2022-05"),
     ]
-    assert "Fewer so far" in marks[0]["t"] and "not called fixed" in marks[0]["t"]
-    assert "expect" not in marks[1]["t"]  # the rough test's other months are not said
+    assert marks[0]["t"] == (
+        "Changed, still watching: Protected bike lane on Elm Street, May 2022."
+        " Off the ranked list for now."
+    )
+    assert marks[1]["t"] == "Changed: Protected bike lane on Elm Street, May 2022."
 
 
-def test_notes_say_too_soon_and_floors() -> None:
-    soon = changed.note(_row([0, 0], "watching", "too_soon", month="2025-08"))
-    assert "Too soon to tell; check again from August 2027" in soon
-    floor = changed.note(_row([0, 0], "noted", "no_lower", flagged_since=[2024]))
-    assert "at least 0.2 since" in floor
-    share = changed.note(
-        _row([0, 0], "watching", "fewer", by_share=True, word="no clear change")
-        | {"rate": {"before": {"share": 20.0}, "since": {"share": 8.0}}}
-    )
-    assert (
-        "Share of the police's bike crashes in the city, which decides: 2% before, 0.8% since."
-        in share
-    )
-    assert "Lower share so far, but too few crashes to tell." in share
-    assert "Fewer" not in share
-    assert "a year" not in share
+def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
+    # Geoff, 2026-12-18: no counts, rates, shares, history or word on how it has gone.
+    share = {"before": {"share": 20.0, "per_year": 3.0}, "since": {"share": 8.0, "per_year": 1.5}}
+    earlier = [{"month": "2019-03", "before": {"per_year": 2.0}, "since": {"per_year": 1.0}}]
+    for state, reason in (
+        ("watching", "too_soon"),
+        ("watching", "fewer"),
+        ("noted", "no_lower"),
+        ("noted", "unmeasured"),
+        ("noted", "paint_only"),
+    ):
+        for extra in ({}, {"by_share": True, "rate": share}, {"history": earlier}):
+            said = changed.note(_row([0, 0], state, reason, flagged_since=[2024], **extra))
+            assert said.startswith(("Changed: ", "Changed, still watching: "))
+            for word in ("before", "since", "a year", "%", "so far", "Too", "fixed", "2019"):
+                assert word not in said, (state, reason, word)
     paint = _row(
         [0, 0],
         "noted",
         "paint_only",
         changes=[{"month": "2022-05", "label": "Green paint", "note_only": "paint_only"}],
     )
-    assert "Green paint, May 2022 (paint only)" in changed.note(paint)
+    assert changed.note(paint) == "Changed: Green paint, May 2022 (paint only)."
 
 
 def test_no_file_or_no_rows_changes_nothing(tmp_path: Path) -> None:
@@ -164,70 +167,7 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any) -> None:
         monkeypatch.setattr(build, name, lambda city, value=value: value)
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full if watched else full[:0])
     page = build._unusual(cast(build.Site, None), cast(build.City, None))
-    assert "changed by the city lately" in page and "No intersection in the city" not in page
+    assert "has been changed by the city" in page and "No intersection in the city" not in page
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full[:0])
     page = build._unusual(cast(build.Site, None), cast(build.City, None))
     assert "No intersection in the city has more crashes" in page
-
-
-def test_an_earlier_change_is_told_as_history() -> None:
-    old = {
-        "month": "2017-12",
-        "before": {"per_year": 1.5},
-        "since": {"per_year": 0.4},
-    }
-    row = _row([0, 0], "watching", "too_soon", month="2025-08", history=[old])
-    text = changed.note(row)
-    assert "Too soon to tell" in text
-    assert "Before the December 2017 change, about 1.5 bike crashes a year;" in text
-    assert "from it until August 2025, about 0.4." in text
-    assert changed.history([{"month": "2017-12", "before": {}, "since": {}}], "2025-08") == ""
-
-
-def test_a_note_without_rates_keeps_the_standing_but_says_no_figures() -> None:
-    # CC-08: a corner page with its own crash history gives the standing only.
-    earlier = [{"month": "2019-03", "before": {"per_year": 2.0}, "since": {"per_year": 1.0}}]
-    row = _row([0, 0], "watching", "fewer", history=earlier)
-    full = changed.note(row)
-    assert "Bike crashes a year" in full and "Before the March 2019 change" in full
-    brief = changed.note(row, rates=False)
-    assert brief.startswith("Changed, still watching: Protected bike lane on Elm Street")
-    assert brief.endswith("Off the ranked list for now; not called fixed.")
-    assert "a year" not in brief and "Before the" not in brief and "  " not in brief
-    # No direction either: the ranking's months and the page's history can disagree.
-    assert "Fewer" not in brief and "Lower" not in brief
-    shared = changed.note(row | {"by_share": True, "word": "no clear change"}, rates=False)
-    assert "Lower" not in shared and "share" not in shared
-    soon = changed.note(_row([0, 0], "watching", "too_soon", month="2025-08"), rates=False)
-    assert "Too soon to tell; check again from August 2027." in soon
-    noted = changed.note(_row([0, 0], "noted", "no_lower"), rates=False)
-    assert noted == "Changed: Protected bike lane on Elm Street, May 2022."
-
-
-def test_an_unmeasured_change_says_so_plainly_and_stays_listed() -> None:
-    # Years of short police reporting left out can leave too few months since to measure.
-    row = _row([0, 0], "noted", "unmeasured")
-    for said in (changed.note(row), changed.note(row, rates=False)):
-        assert "Too little usable police record before or since the change to tell" in said
-        assert "it stays on the list." in said and "  " not in said
-    assert "Too little" not in changed.note(_row([0, 0], "noted", "no_lower"), rates=False)
-
-
-def test_a_share_shows_crashes_a_year_beside_it_for_reference():
-    row = _row([0, 0], "watching", "fewer", by_share=True, word="fewer") | {
-        "rate": {
-            "before": {"share": 20.0, "per_year": 3.0},
-            "since": {"share": 8.0, "per_year": 1.5},
-        }
-    }
-    shown = changed.note(row)
-    assert "which decides: 2% before, 0.8% since." in shown
-    assert "Bike crashes a year over the months used, for reference: 3 before, 1.5 since." in shown
-
-
-def test_a_share_the_rule_did_not_compare_is_not_said_to_decide():
-    rate = {"before": {"share": 83.0, "per_year": 2.0}, "since": {"share": 42.0, "per_year": 1.0}}
-    paint = _row([0, 0], "noted", "paint_only", by_share=True) | {"rate": rate}
-    assert "which decides" not in changed.note(paint)
-    lower = _row([0, 0], "watching", "fewer", by_share=True, word="fewer") | {"rate": rate}
-    assert "which decides" in changed.note(lower)

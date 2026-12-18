@@ -1536,11 +1536,10 @@ def test_narrative_9_round_1() -> None:
         "2 of the listed intersections with bike crashes in the pattern \u201c3 to 7 pm\u201d"
         " had bike crashes."
     )
-    # NAR-08: a redesign count's period comes from its slot alone, dates included.
+    # NAR-08: a redesign's period counts are not the writer's to give (Geoff, 2026-12-18).
     facts = redesigned()
-    shown, found = slotted_in(facts, "{corner.1} had {corner.1.redesign.1.period.1.crashes}.")
-    assert found == [] and shown.endswith("4 bike crashes before Aug 2023.")
     for text in (
+        "{corner.1} had {corner.1.redesign.1.period.1.crashes}.",
         "After the redesign, {corner.1} had {corner.1.redesign.1.period.1.crashes}.",
         "{corner.1} had {corner.1.bike_crashes} in August.",
     ):
@@ -1557,7 +1556,25 @@ def test_narrative_9_round_1() -> None:
         },
         nv.writer_input(facts, {}),
     )
-    assert "corner.1" in kept.get("corners", {}), left
+    # The writer is given no counts before and since a redesign (Geoff, 2026-12-18), so
+    # a sentence citing one is turned away.
+    assert "corner.1" not in kept.get("corners", {})
+    assert "corner.1.redesign.1.period.1.crashes" not in nv.writer_input(facts, {})["numbers"]
+    # NBA-01: nor the crash months or a caution that asks for crashes after it.
+    given = nv.writer_input(facts, {})
+    for entry in given["entries"]:
+        for r in entry.get("recent_redesigns", []):
+            assert set(r) <= {"changes", "corner", "what", "street", "name"}, set(r)
+    # NBA-02: an all-years count is not given as a count after the change.
+    for text, ok in (
+        ("After the redesign, {corner.1} had {corner.1.bike_crashes}.", False),
+        ("Since the change, {corner.1} had {corner.1.bike_crashes}.", False),
+        ("{corner.1} had {corner.1.bike_crashes}.", True),
+    ):
+        kept, left = nv.accept(
+            {"corners": [{"id": "corner.1", "text": text, "facts": ["corner.1"]}]}, given
+        )
+        assert ("corner.1" in kept.get("corners", {})) is ok, (text, left)
     # NAR-12: a count followed by two places is given for both.
     assert slotted("There were {corner.1.bike_crashes} at {corner.1} and {corner.2}.")[1]
     # NAR-13: the heavy-route mark reads as a mark, not as a count.

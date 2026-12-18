@@ -580,38 +580,11 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report .findings h3 { font-size: 1rem; margin: 10px 0 2px; }
 .report .findings .at { color: var(--muted); font-weight: 600; }
 .report section.credits p { font-size: 0.8em; color: var(--muted); }
-/* How past changes have gone: the changed corners' counts and the year-by-year lines. */
-.report .past-changes h3 { font-size: 1rem; margin: 12px 0 4px; }
-.report .past-changes .note { color: var(--muted); font-size: .9em; }
-.report table.past { border-collapse: collapse; font-size: .9em; margin: 4px 0 8px; }
-.report table.past th, .report table.past td { padding: 3px 10px 3px 0; text-align: left;
-  vertical-align: top; border-bottom: 1px solid var(--hair); }
-.report table.past thead th { font-size: .85em; font-weight: 600; color: var(--muted); }
-.report table.past :is(th, td):nth-child(n+3) { white-space: nowrap; }
-.report table.past .floor { display: block; white-space: normal; max-width: 22em;
-  color: var(--muted); font-size: .9em; }
 .report .change-note { border-left: 3px solid #2e7d4f; padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
 .report table.changed { border-collapse: collapse; font-size: .9em; margin: 4px 0 8px; }
 .report table.changed th, .report table.changed td { padding: 3px 10px 3px 0; text-align: left;
   vertical-align: top; border-bottom: 1px solid var(--hair); }
 .report table.changed thead th { font-size: .85em; font-weight: 600; color: var(--muted); }
-.report table.changed td:nth-child(3) { white-space: nowrap; }
-.report details.past-all summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
-.report svg.past-chart { display: block; width: 100%; max-width: 520px; height: auto; font-size: 12px; }
-.report svg.past-chart text { fill: var(--muted); }
-.report svg.past-chart .grid { stroke: var(--hair); }
-.report svg.past-chart .base { stroke: var(--line); }
-.report svg.past-chart .cut { stroke: var(--muted); stroke-dasharray: 3 3; }
-.report svg.past-chart polyline { fill: none; stroke-width: 2.5; }
-.report svg.past-chart polyline.bike { stroke: var(--accent); }
-.report svg.past-chart circle.bike { fill: var(--accent); }
-.report svg.past-chart circle.car { fill: #8a959c; }
-.report svg.past-chart polyline.car { stroke: #8a959c; stroke-dasharray: 6 3; }
-.report svg.past-chart text.bike-label { fill: var(--accent); font-weight: 600; }
-/* The counts stay on one line only where the table has room for them. */
-@media (max-width: 720px) {
-  .report table.past :is(th, td):nth-child(n+3) { white-space: normal; }
-}
 @media (max-width: 480px) {
   .report li.corner { flex-direction: column; }
   .report a.pic img { width: 100%; }
@@ -627,8 +600,6 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   .report :is(p, ul, ol) { max-width: none; }
   .report ul:not(.stats, .headline), .report ol:not(.corners) { margin: 2px 0; padding-left: 16px; }
   main.report + footer { display: none; }
-  /* Paper keeps the table of the corners with most crashes; the web version lists all. */
-  .report details.past-all { display: none; }
   .report .band { margin: 0 0 6px; padding: 8px 12px; border-top-width: 4px; }
   .report .band .kicker { font-size: 7pt; }
   /* The QR code to the web version, top right of the band, about 3/4 inch. */

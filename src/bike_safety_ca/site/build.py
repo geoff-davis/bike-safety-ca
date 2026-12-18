@@ -47,7 +47,7 @@ import yaml
 
 from bike_safety_ca import links
 from bike_safety_ca.checks import reporting
-from bike_safety_ca.config import PRINTED_PLACES, Print, past_note_of, prints_of
+from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import changed, ranking
@@ -203,8 +203,6 @@ class City:
     # True: its briefing leaves out each place's details (what is mapped there, the
     # plan's line, kept notes) while a person checks them against their sources.
     hold_brief_details: bool = False
-    # Its config's ``past_changes_note``: shown in the report's section on past changes.
-    past_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -356,7 +354,6 @@ def load(path: Path, root: Path) -> Site:
             prints=prints_of(path.parent / c["config"]) if c.get("config") else None,
             report=_switch(path, c, "report"),
             hold_brief_details=_switch(path, c, "hold_brief_details"),
-            past_note=past_note_of(path.parent / c["config"]) if c.get("config") else "",
         )
         for c in raw["cities"]
     )
@@ -1088,9 +1085,8 @@ def _unusual(site: Site, city: City) -> str:
         f"<tbody>{''.join(rows)}</tbody></table></div>"
         if rows
         else (
-            "<p>Every intersection that met this test was changed by the city lately or has had"
-            " fewer bike crashes since a change, so none is listed here; the crash map shows"
-            " them as changed corners, still watching.</p>"
+            "<p>Every intersection that met this test has been changed by the city, so none is"
+            " listed here; the crash map shows them as changed corners, still watching.</p>"
             if watched_all
             else "<p>No intersection in the city has more crashes than similar intersections by"
             " this test.</p>"

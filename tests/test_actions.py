@@ -538,46 +538,13 @@ def test_redesign_periods(tmp_path: Path) -> None:
         "crashes": [{"month": "2017-06", **one}, {"month": "2019-03", **one}],
         "known": True,
     }
+    # The report gives the changes and their dates only: no counts before, between or
+    # since them, and no list of the crashes since (Geoff, 2026-12-18).
     page = city_report.body(found, "December 2026")
-    assert "<p>Recorded since Jun 2017:</p>" in page
-    assert "<li>Mar 2019: other visible injury, side-impact (broadside) crash</li>" in page
-
-    # The Jun 2017 crash came before the second change: no claim that all came after.
-    def claims(text: str) -> bool:
-        return any(x in text for x in ("came after", "were recorded", "was recorded"))
-
     told = page[page.index('<div class="redesign">') :]
-    assert not claims(told[: told.index("</div>")])
-    # Only the Mar 2019 crash, with a planned last change: placed against its planned
-    # month only, never said to come after a change not known to be done (CR-04).
-    later = {**redesign["since"], "crashes": redesign["since"]["crashes"][1:]}
-    record = {**redesign, "since": later, "changes": [*redesign["changes"]]}
-    said = city_report._since(record)
-    assert "<p>It was recorded in or after Jan 2018, the last change's planned date;" in said
-    assert "when it was finished is not confirmed" in said and "came after" not in said
-    # With a likely finish from the sources, it is counted from then.
-    record["changes"][-1] = {**record["changes"][-1], "likely_done_by": "2018-06"}
-    said = city_report._since(record)
-    assert "It was recorded after Jun 2018, by when the last change was likely finished" in said
-    assert "came after" not in said
-    # CRF-11: a crash in the stated finish month is not after it.
-    record["changes"][-1]["likely_done_by"] = "2019-03"
-    assert not claims(city_report._since(record))
-    # CRF-14: three or more are "all of them", no count made on the page.
-    three = {**record["since"], "crashes": record["since"]["crashes"] * 3}
-    record["changes"][-1]["likely_done_by"] = "2018-06"
-    assert "<p>All of them were recorded after" in city_report._since({**record, "since": three})
-    # A crash before that likely finish leaves the claim out.
-    record["changes"][-1]["likely_done_by"] = "2019-06"
-    assert not claims(city_report._since(record))
-    # One change alone: nothing to add.
-    assert not claims(city_report._since({**record, "changes": record["changes"][:1]}))
-    # Both changes confirmed: then the crashes did come after both.
-    done = [
-        {k: v for k, v in c.items() if k != "likely_done_by"} | {"cutoff": "confirmed"}
-        for c in record["changes"]
-    ]
-    assert "<p>It came after both changes.</p>" in city_report._since({**record, "changes": done})
+    told = told[: told.index("</div>")]
+    assert "<strong>Changed recently.</strong>" in told and "Jun 2017" in told
+    assert not any(x in told for x in ("Recorded", "Mar 2019", "bike crash", "Too few"))
     assert "Too few crashes" in redesign["caution"]
     assert sum("recent_redesigns" in e for e in found["entries"]) == 1
     note = P.summary(P.check(found, [], found_standouts(city)))
@@ -741,17 +708,14 @@ def test_crashes_since_a_change_only_in_covered_months(tmp_path: Path) -> None:
     assert entry["recent_redesigns"][0]["since"] is None
     page = city_report.body(found, "December 2026")
     assert "No bike crash recorded there since" not in page and "Recorded since" not in page
-    # Records that do cover the change but hold no crash after it say so.
+    # Records that do cover the change but hold no crash after it say so in the facts.
     empty = F._since(crashes, "2020-01", ("2015-01", "2024-11"))
     assert empty == {"from": "2020-01", "crashes": [], "known": True}
-    assert "No bike crash recorded there since Jan 2020." in city_report._since({"since": empty})
     # CRF-02, round 3: with the months unknown, crashes are listed but none is no claim.
     unknown = F._since(crashes, "2025-01", None)
     assert unknown == {"from": "2025-01", "crashes": [], "known": False}
-    assert city_report._since({"since": unknown}) == ""
     listed = F._since(crashes, "2019-01", None)
     assert listed is not None and [c["month"] for c in listed["crashes"]] == ["2019-03"]
-    assert "Mar 2019" in city_report._since({"since": listed})
 
 
 NOTE = (
@@ -1406,7 +1370,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert 'class="sev"><b>' not in city_report._headline(city_report.Facts(trimmed))
     assert "Places to watch" in page and "Ash Street / Birch Street" in page
     assert "Changed recently." in page and "planned date" in page
-    assert "Too few crashes to tell" in page
+    assert "Too few crashes to tell" not in page  # no counts, so nothing to caution
     # The school routes are said on each card, so there is no section of them.
     routed = city_report.body(held, "December 2026", has_routes=True)
     assert "Children's routes" not in page and "Children's routes" not in routed
@@ -2463,10 +2427,10 @@ def test_residents_report_lists_no_crash_on_its_own(tmp_path: Path) -> None:
     found = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
     staff = city_report.body(found, "December 2026")
     page = A.body(found, "December 2026", WHO)
-    # The staff report lists the crashes since the redesign; the residents' keeps the
-    # counts before and after it, and the facts it was given are left as they were.
-    assert "Recorded since Jun 2017:" in staff and "Recorded since" not in page
-    assert "Changed recently." in page and "Too few crashes to tell" in page
+    # Neither report lists the crashes since the redesign or counts them before and
+    # after it, and the facts the residents' was given are left as they were.
+    assert "Recorded since" not in staff and "Recorded since" not in page
+    assert "Changed recently." in page and "Too few crashes to tell" not in page
     assert any(r.get("since") for x in found["entries"] for r in x.get("recent_redesigns", []))
 
 

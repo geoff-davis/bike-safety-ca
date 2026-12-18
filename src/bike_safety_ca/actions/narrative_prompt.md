@@ -72,8 +72,8 @@ Write only from the fact file. Follow these rules:
 7. Never assign fault or blame, never say what caused a crash, and never
    describe the people involved beyond what the fact names (for example "a
    child cyclist").
-8. For a past change to a street, give its dates and the crash counts before and
-   after. Never say whether the change worked.
+8. For a past change to a street, give what was changed and its dates only: no
+   crash counts before, after or since it, and never say whether the change worked.
 9. Next steps describe a process (who to bring the intersection to, what to
    check, what to apply for). Never name a specific design such as a lane, a
    signal or a crossing. Each next step cites the id of one of the file's
@@ -109,8 +109,7 @@ Write only from the fact file. Follow these rules:
     same years", which includes the intersection's own crashes, so never set
     it beside a similar intersection's figure as the same thing; a pattern's count
     `{pattern.2.crashes}` brings its time or kind ("5 bike crashes from 3 to 7
-    pm"); a redesign period's count brings its dates, so write no month, season
-    or "before", "after" or "since" in a sentence with one; `{corner.3}`,
+    pm"); a redesign period's count is never written (rule 8); `{corner.3}`,
     `{watch.1}`, `{risk.2}` or `{routes.place.1}` becomes the place's name; a
     year is `{city.first_year}` or `{city.last_year}` (a place's own years are
     those of its first and last crash: not slots); a plan is `{corner.3.plan}`

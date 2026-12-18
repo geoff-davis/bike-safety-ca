@@ -11,12 +11,9 @@ of its bike crashes, the changes recorded there, and what the crashes have in co
 from __future__ import annotations
 
 import hashlib
-import json
 import math
-import re
 from collections import Counter
 from html import escape as e
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -25,22 +22,6 @@ from bike_safety_ca.report import changed, ranking
 from bike_safety_ca.site import build, corner_history
 
 FOLDER = "corner"
-
-
-def complete_to(city: Any) -> str | None:
-    """The last month the city's records are complete in ("YYYY-MM"), from the changed
-    corners' screen (``checks.rough_change``'s ``records_through``), or None without it."""
-    folder = getattr(city, "folder", None)
-    if folder is None:
-        return None
-    try:
-        path = Path(folder) / "rough_change.json"
-        value = json.loads(path.read_text()).get("records_through")
-    except OSError, ValueError, AttributeError:
-        return None
-    return (
-        value if isinstance(value, str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value) else None
-    )
 
 
 def _key(name: str, lat: float, lon: float) -> tuple[str, float, float]:
@@ -116,7 +97,6 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                 corner["unusual"] = number
             if state is not None and state.get("state") in ("noted", "watching"):
                 corner["change"] = changed.note(state)
-                corner["change_brief"] = changed.note(state, rates=False).strip()
             corner["stands_out"] = ranking.stands_out(row, years)
     # A corner whose streets have no names gets no page: "unnamed" says nothing to share.
     kept = [c for c in found.values() if c["name"] != ranking.label(pd.Series(dtype=object))]
@@ -218,13 +198,8 @@ def page(
     # close on the place, naming no corner. The crash history's link goes there too.
     opens = f"?corner={place}" if place else f"#{at},18"
     crash_map = f"../../crash-map.html{opens}"
-    story = corner_history.section(
-        held(city, site) if data is None else data, corner, crash_map, complete_to(city)
-    )
-    # With the crash history on the page, the change note says where the corner stands
-    # but not the ranking's rates or direction: those count the change's own month as
-    # since, the history leaves it out, and two sets of figures would disagree (CC-08).
-    change = corner.get("change_brief" if story else "change") or corner.get("change")
+    story = corner_history.section(held(city, site) if data is None else data, corner, crash_map)
+    change = corner.get("change")
     body = (
         f"<h1>{e(corner['name'])}</h1>"
         f'<p class="lead">{e(said[0])}</p>'

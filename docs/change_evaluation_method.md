@@ -35,16 +35,22 @@ Berkeley, Cupertino, Palo Alto and Los Altos. For each we do three things.
    reporting does not make the corner look safer or worse. If the share is lower by more
    than a tenth since the change, or the change is less than two years old, the corner moves to a section
    called "Changed, still watching". Otherwise, or when there is too little record to
-   tell, it stays on the list with a dated note.
+   tell, it stays on the list with a dated note. Readers see only where the corner is
+   and what was changed and when, not the shares or counts the rule used.
 2. **Add up the changed corners across the city.** We compare the bike crashes at those
    corners since their changes with the number we would expect if nothing had changed.
    We work out "expected" in two ways and report both: a simple one that follows the
    citywide trend, and a more detailed one that also uses similar corners and each
    corner's own history. Each way adds up the crashes it can use and compares them with
    its own estimate, so the two can cover different changes.
-3. **Show each changed corner's bike crashes before and since** in the full city report,
-   without a verdict. The year-by-year chart of all the changed corners against the rest
-   of the city is no longer shown (December 2026): see "Checks of the San Francisco drop".
+3. **Show readers what was changed and when, and no crash counts before and since.**
+   Since December 2026 no page gives a changed corner's crashes before and since, a rate,
+   a share or a word on how the change has gone. One corner has too few crashes for its
+   counts to mean much, and the checks of all the changed corners together so far show
+   no clear effect (see "What we found"). Each corner's crash timeline stays on its
+   page and on the crash map, with the change marked as a date. The checks still run,
+   as tools, and the counts could come back for a test that pools enough corners and
+   comes out clear.
 
 ### What we found
 
@@ -203,14 +209,15 @@ appeared on the ranked list.
 
 #### The rough test, and the wording of the note
 
-The note on a corner with a lower share also draws on a rough test. The rough test works
+The rough test is no longer shown to readers (December 2026); it is kept as a tool.
+It used to set the wording of the note on a corner with a lower share. The rough test works
 out how the corner's bike crashes would split between before and since with no change,
 given its police agency's bike crashes across the city each year. It leaves out the
 month of the change, the month after, and the 12 months before, because corners are
 often fixed after a bad run.
 
 Where a count as low as the corner's would happen less than 1 time in 20 with no change,
-the note says "Lower share so far". Otherwise it says "Lower share so far, but too few
+the note said "Lower share so far". Otherwise it said "Lower share so far, but too few
 crashes to tell". The test does not move a corner on or off the list.
 
 #### How to read the result
@@ -218,8 +225,9 @@ crashes to tell". The test does not move a corner on or off the list.
 Read the result as a rough way to order the list, not a finding that a project worked.
 The rule compares a corner with its own past, so a corner picked after a bad stretch
 will tend to read lower with no change at all (regression to the mean). A few
-years of crashes at one corner can rise or fall by chance. "Changed, still watching" is
-worded to avoid calling a corner fixed, and the section says so.
+years of crashes at one corner can rise or fall by chance. That is why readers are not
+shown it: "Changed, still watching" lists what was changed and when, and says the corners
+are not called fixed.
 
 ### The two city totals
 
@@ -301,21 +309,25 @@ The 1.08 is not shown to be too high or too low.
 
 ### What the city report shows
 
-The full city report has a section, "How past changes have gone", that *describes* and
-does not judge. It shows:
+Since December 2026 the city report, the city page, the corner pages and the crash map
+show changed corners this way:
 
-- each changed corner's bike crashes in up to 48 months before its first confirmed
-  change, and from two months after its last;
-- a caution that these counts alone cannot show whether the changes made a difference,
-  because streets are often changed where and when other things change too;
-- the city's own note, where its config has a `past_changes_note`.
+- a corner that stays on the list has a note saying what was changed and when, with its
+  source, and "(paint only)" or "(the project ends here)" where that applies;
+- "Changed, still watching" lists the corners off the list for now, with what was
+  changed and when, and says they are not called fixed;
+- a corner's crash timeline marks each change as a date, with nothing shaded or counted
+  before and after it;
+- "Changed recently" under a corner gives the changes and their dates.
 
-It no longer shows the year-by-year picture (December 2026). `checks.past_changes` still
-writes it for checks: the changed corners' bike crashes against the rest of the city,
-from four years before the first change through the fifth year after it (years -4 to
-+4, nine in all), where at least 10 corners have records for all nine, with the pooled
-comparison over years 0 to +3 and the same picture for car crashes. "Year-by-year
-profile" below has the San Francisco figures.
+No page gives crash counts before and since a change, rates, shares or words such as
+"fewer so far" or "too soon to tell". The section "How past changes have gone" is gone,
+and the written summary is not given those counts. `checks.past_changes` still writes
+its counts and its year-by-year picture for checks: the changed corners' bike crashes
+against the rest of the city, from four years before the first change through the fifth
+year after it (years -4 to +4, nine in all), where at least 10 corners have records for
+all nine, with the pooled comparison over years 0 to +3 and the same picture for car
+crashes. "Year-by-year profile" below has the San Francisco figures.
 
 ### Police reporting gaps
 
@@ -537,10 +549,9 @@ with the late months.
 
 Where the rule is used:
 
-- The list check, the report section "How past changes have gone" and the per-corner
-  test count crashes only to that month.
+- The list check, the past-changes counts and the per-corner test count crashes only to
+  that month.
 - The list check's "too soon" age is measured to it.
-- Corner pages end their "since" counts there and say so.
 
 #### The effect
 
@@ -689,12 +700,11 @@ The same checks in Oakland show the changed corners' share rising rather than fa
 changed corner with all nine years. Neither city's report shows the profile: the
 past-changes counts (`checks.past_changes`) have not been run for either.
 
-So the report no longer draws the chart or its pooled figure in any city
-(`city_report.SHOW_PROFILE`). San Francisco was the only city where it showed, and there
-it read as a benefit the counts cannot show. `checks.past_changes` still writes the
-profile for checks like these. The San Francisco report says in two sentences why no
-overall figure is drawn: the city config's `past_changes_note`, shown in the section on
-past changes.
+So the report no longer draws the chart or its pooled figure in any city. San Francisco
+was the only city where it showed, and there it read as a benefit the counts cannot
+show. Soon after, the counts before and since each change came off every page as well
+("What the city report shows"). `checks.past_changes` still writes the profile for
+checks like these.
 
 #### Traffic and exposure
 
