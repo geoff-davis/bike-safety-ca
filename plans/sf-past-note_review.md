@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (accepted round 3)
+- Status: complete (sf-past-note-2 accepted round 2)
 - Next action: merge when Geoff says
 - Base commit: `fcc1a18`; snapshot: `/tmp/bsc-review/sf-past-note-r1/`
 - Open findings: none
@@ -93,4 +93,55 @@ The snapshot tree matches 0a8cc08b043a7fb99fcadeb88b127cd76415a82d. All 316 focu
 
 - SFN-01 resolved. The methods distinguish the 144-corner chart from the pooled check of the 161 listed corners and give the declining counts for years +4 through +7. The earliest listed change allows a complete eighth year but no complete ninth year by October 2026. The public note now identifies the changed corners and the declining coverage.
 - The tree matches b0307841152f1466a9038440ce044204091a48fd. Both config readers agreed, and the San Francisco note appeared after the synthetic chart and disappeared without a profile. All 316 focused tests passed. I checked internal consistency against the supplied aggregates without independently recomputing the record-derived counts. No open findings.
+- Verdict: accepted
+
+## Loop sf-past-note-2
+
+- Loop ID and round: `sf-past-note-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Expires (UTC): `2026-12-18T16:13:17Z`
+- Base commit: `8331cb6` (the accepted sf-past-note-1 change)
+
+## Handoff, sf-past-note-2 round 1
+
+- Tree: `959ce1adc52cadb2f5dad11653d6e775ac59506b`
+- Snapshot: `/tmp/bsc-review/sf-past-note-2-r1/` (the staged diff is against the accepted commit above)
+- What: Geoff asked to drop the San Francisco chart because its "about a fifth lower" reads
+  as a benefit the counts cannot show. `city_report.SHOW_PROFILE = False` turns the
+  year-by-year chart and its pooled before/after figure off in every city (SF was the only
+  city with a profile). The section keeps the per-corner before/since counts and the
+  plain lead, which now carries the general caution. The city's `past_changes_note` is
+  shown in the section whether or not the chart is. SF's note now says in two sentences why
+  no overall figure is drawn. The write-up says the chart is off and why. The briefing and
+  decks never quoted the figure (checked: only `city_report` reads the profile).
+- Tests: the pooled-section test runs with the chart on (monkeypatched) and then checks the
+  default: no chart, no "23% lower", the counts, the caution and the note kept.
+- Verification: `make check` on the staged tree: 2205 passed.
+
+## Verdict, sf-past-note-2, round 1
+
+The tree matches 959ce1adc52cadb2f5dad11653d6e775ac59506b. All 316 focused tests passed. With the actual default unchanged and synthetic inputs both with and without a profile, the report omitted the chart and pooled comparison and retained the table and San Francisco note.
+
+- SFN-05 (confirmed, blocking for the requested write-up), docs/change_evaluation_method.md:302–315. “What the city report shows” still says the full report displays the bike and car series when at least ten corners qualify. A qualifying San Francisco profile now displays neither series. This contradicts the new explanation at lines 689–693. Update the report description to cover the per-corner counts, caution and optional note. Attribute the ten-corner threshold and pooled years to the analysis still produced by checks.past_changes.
+- Nonblocking test suggestion, tests/test_past_changes.py:241–248. The default-off assertions explicitly set SHOW_PROFILE to False, so changing the production default back to True would pass. Scope the True override to the chart-on test and exercise the actual default separately.
+
+- Verdict: changes required
+
+## Handoff, sf-past-note-2 round 2
+
+- Tree: `8c52d4f0d19eae6af9541654fcd12c2a2a55c46e`
+- Snapshot: `/tmp/bsc-review/sf-past-note-2-r2/`
+- SFN-05: "What the city report shows" now lists the per-corner counts, the caution and
+  the optional note, and says the year-by-year picture is no longer shown but still
+  written by `checks.past_changes` (with its ten-corner rule and pooled years).
+- Test suggestion taken: the chart-on part uses the monkeypatch; the default part undoes
+  it, asserts `SHOW_PROFILE is False` and checks the real default.
+- Checks: `make lint`, `make typecheck`; `tests/test_past_changes.py` and
+  `tests/test_site.py`: 191 passed.
+
+## Verdict, sf-past-note-2, round 2
+
+- SFN-05 resolved. The report description now matches the visible counts, caution and optional note. The separate analysis description matches the ten-corner minimum, years −4 through +4 and pooled years 0 through +3.
+- Verified tree 8c52d4f0d19eae6af9541654fcd12c2a2a55c46e. The revised test checks the actual default. Independent synthetic renders with and without a profile kept the San Francisco note and table and omitted the chart and pooled comparison. All 316 focused tests passed. No open findings.
 - Verdict: accepted

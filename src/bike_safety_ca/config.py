@@ -115,9 +115,9 @@ class Config:
     # by crashes a year, which are shown alongside for reference.
     flagged_years: str = "leave_out"
     judge_by_share: bool = True
-    # Optional: a few plain sentences shown under the report's year-by-year chart of past
-    # changes (``checks.past_changes``), for what the counts alone cannot say about this
-    # city, such as when and where most changes were made.
+    # Optional: a few plain sentences shown in the full report's section on past changes
+    # (``checks.past_changes``), for what the counts alone cannot say about this city,
+    # such as when and where most changes were made.
     past_changes_note: str = ""
     # Optional framings of the crash map to print with ``report map --pdf``.
     prints: tuple[Print, ...] = ()

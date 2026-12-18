@@ -42,8 +42,9 @@ Berkeley, Cupertino, Palo Alto and Los Altos. For each we do three things.
    citywide trend, and a more detailed one that also uses similar corners and each
    corner's own history. Each way adds up the crashes it can use and compares them with
    its own estimate, so the two can cover different changes.
-3. **Show the changed corners' bike crashes year by year** in the full city report,
-   without a verdict.
+3. **Show each changed corner's bike crashes before and since** in the full city report,
+   without a verdict. The year-by-year chart of all the changed corners against the rest
+   of the city is no longer shown (December 2026): see "Checks of the San Francisco drop".
 
 ### What we found
 
@@ -305,13 +306,16 @@ does not judge. It shows:
 
 - each changed corner's bike crashes in up to 48 months before its first confirmed
   change, and from two months after its last;
-- a year-by-year picture of those corners' bike crashes against the rest of the city,
-  from four years before the first change through the fifth year after it (years -4 to
-  +4, nine in all), shown only where at least 10 corners have records for all nine; the
-  pooled comparison uses years 0 to +3;
-- the same picture for car crashes, as a check on reporting and traffic.
+- a caution that these counts alone cannot show whether the changes made a difference,
+  because streets are often changed where and when other things change too;
+- the city's own note, where its config has a `past_changes_note`.
 
-"Year-by-year profile" below has the San Francisco figures.
+It no longer shows the year-by-year picture (December 2026). `checks.past_changes` still
+writes it for checks: the changed corners' bike crashes against the rest of the city,
+from four years before the first change through the fifth year after it (years -4 to
++4, nine in all), where at least 10 corners have records for all nine, with the pooled
+comparison over years 0 to +3 and the same picture for car crashes. "Year-by-year
+profile" below has the San Francisco figures.
 
 ### Police reporting gaps
 
@@ -685,8 +689,12 @@ The same checks in Oakland show the changed corners' share rising rather than fa
 changed corner with all nine years. Neither city's report shows the profile: the
 past-changes counts (`checks.past_changes`) have not been run for either.
 
-The San Francisco report gives the plain reading of these checks under its chart: the
-city config's `past_changes_note`.
+So the report no longer draws the chart or its pooled figure in any city
+(`city_report.SHOW_PROFILE`). San Francisco was the only city where it showed, and there
+it read as a benefit the counts cannot show. `checks.past_changes` still writes the
+profile for checks like these. The San Francisco report says in two sentences why no
+overall figure is drawn: the city config's `past_changes_note`, shown in the section on
+past changes.
 
 #### Traffic and exposure
 

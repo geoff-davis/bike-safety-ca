@@ -2518,6 +2518,14 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     )
 
 
+# The year-by-year chart of the changed corners against the rest of the city, with its
+# pooled before-and-after figure, is off in every city (Geoff, 2026-12-18): in San
+# Francisco, the one city it showed for, its fall came mostly from where and when the
+# corners were changed, and similar unchanged corners fell almost as much, so the figure
+# read as a benefit it could not show. ``checks.past_changes`` still writes the profile.
+SHOW_PROFILE = False
+
+
 def _past_changes(held: Mapping[str, Any]) -> str:
     """How the city's past street changes have gone: counts only, no verdict (the
     methods review, ``docs/change_evaluation_method.md``); "" without any."""
@@ -2532,18 +2540,21 @@ def _past_changes(held: Mapping[str, Any]) -> str:
     total = len(rows)
     years = sorted({c["month"][:4] for r in rows for c in r["changes"]})
     span = f"from {years[0]} to {years[-1]}" if years[0] != years[-1] else f"in {years[0]}"
-    profile = past.get("profile")
+    profile = past.get("profile") if SHOW_PROFILE else None
     note = str(past.get("note") or "")
     if profile:
         lead = _change_profile(profile, total, span)
-        if note:
-            lead += f'<p class="past-note">{e(note)}</p>'
     else:
         lead = (
             f"<p>{'One corner has' if total == 1 else f'{total} corners have'} a confirmed change so"
             f" far, {span}. These counts alone cannot show whether"
-            f" {'it' if total == 1 else 'the changes'} made a difference.</p>"
+            f" {'it' if total == 1 else 'the changes'} made a difference: streets are often"
+            " changed where, and when, other things are changing too, and similar corners"
+            " with no change can rise or fall as much.</p>"
         )
+    if note:
+        lead += f'<p class="past-note">{e(note)}</p>'
+
     shown, rest = rows[:SHOWN_CHANGES], rows[SHOWN_CHANGES:]
     table = (
         ("<h3>Corners with the most bike crashes before</h3>" if rest else "")

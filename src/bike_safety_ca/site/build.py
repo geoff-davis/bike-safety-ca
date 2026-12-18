@@ -203,7 +203,7 @@ class City:
     # True: its briefing leaves out each place's details (what is mapped there, the
     # plan's line, kept notes) while a person checks them against their sources.
     hold_brief_details: bool = False
-    # Its config's ``past_changes_note``: shown under the report's chart of past changes.
+    # Its config's ``past_changes_note``: shown in the report's section on past changes.
     past_note: str = ""
 
 
