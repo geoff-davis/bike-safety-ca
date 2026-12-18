@@ -42,16 +42,22 @@ Berkeley, Cupertino, Palo Alto and Los Altos. For each we do three things.
    citywide trend, and a more detailed one that also uses similar corners and each
    corner's own history. Each way adds up the crashes it can use and compares them with
    its own estimate, so the two can cover different changes.
-3. **Show the changed corners' bike crashes year by year** in the full city report,
-   without a verdict.
+3. **Show each changed corner's bike crashes before and since** in the full city report,
+   without a verdict. The year-by-year chart of all the changed corners against the rest
+   of the city is no longer shown (December 2026): see "Checks of the San Francisco drop".
 
 ### What we found
 
 At the corners changed by San Francisco's quick-build projects, there were about a fifth
 fewer bike crashes in the four years after the changes than in the four years before,
-compared with the rest of the city. A bad stretch before the corners were picked,
-local changes in riding or reporting, or the projects themselves could each explain that
-drop, and the counts can't tell them apart.
+compared with the rest of the city. Checks made in December 2026 ("Checks of the San
+Francisco drop" below) point mostly to timing and place. Most of these corners are
+downtown, and most changes were made from 2019 to 2021, so the four years after fall
+mostly in the pandemic years. Corners with no listed change in the same part of the
+city and with as many bike crashes early on fell almost as much. Pooled over the later
+years the records reach so far, the fifth to eighth after the changes, the changed
+corners' share was back where it was before. The counts can't show that the projects lowered crashes, and they can't rule out a modest
+effect either.
 
 The more detailed way of working out "expected" gives a total for the same projects
 close to "no change". That can't be read as a verdict either way.
@@ -300,13 +306,16 @@ does not judge. It shows:
 
 - each changed corner's bike crashes in up to 48 months before its first confirmed
   change, and from two months after its last;
-- a year-by-year picture of those corners' bike crashes against the rest of the city,
-  from four years before the first change through the fifth year after it (years -4 to
-  +4, nine in all), shown only where at least 10 corners have records for all nine; the
-  pooled comparison uses years 0 to +3;
-- the same picture for car crashes, as a check on reporting and traffic.
+- a caution that these counts alone cannot show whether the changes made a difference,
+  because streets are often changed where and when other things change too;
+- the city's own note, where its config has a `past_changes_note`.
 
-"Year-by-year profile" below has the San Francisco figures.
+It no longer shows the year-by-year picture (December 2026). `checks.past_changes` still
+writes it for checks: the changed corners' bike crashes against the rest of the city,
+from four years before the first change through the fifth year after it (years -4 to
++4, nine in all), where at least 10 corners have records for all nine, with the pooled
+comparison over years 0 to +3 and the same picture for car crashes. "Year-by-year
+profile" below has the San Francisco figures.
 
 ### Police reporting gaps
 
@@ -637,6 +646,55 @@ give the first per 1,000 of the second.
 
 This profile is a description, not a test. It shows the pattern a matched comparison
 would have to explain.
+
+#### Checks of the San Francisco drop
+
+In December 2026 we ran five checks on the profile, as counts only. Each ratio is the
+share after divided by the share before. A ratio below 1 means a smaller share of the
+city's bike crashes.
+
+- **Longer before.** With six or eight years before in place of four, the ratio is 0.80
+  in place of 0.77. A bad stretch just before the changes explains little of the drop.
+- **Later years.** The records reach year +7 at most: no listed change is old enough
+  for year +8. Each later year is held by fewer corners: +4 by 159 of the 161 listed
+  corners, +5 by 123, +6 by 53 and +7 by 15, with 170 crashes in all. Pooled, those
+  years against years −4 to −1 for the same list give 1.01: the share comes back. Year +4
+  alone, the chart's last year, is still about a tenth below. The
+  rough check is a different measure. It sets the crashes since each change against
+  those expected from the corner's own history and the city's trend. It leaves out the
+  change's month and the next, and the 12 months just before. It gave 0.97 (430
+  crashes since against 442 expected). Its period since runs through October 2026, so it
+  takes in the later years, which is part of why it shows no clear change.
+- **Look-alike corners.** These are corners with no listed change in the same part of
+  the city (inside the downtown box below, or outside it) with the same bike crashes in years −4 and −3, up to five for each changed
+  corner. From years −2 and −1 to years 0 to +3, they fell to 0.82 of their figure. The
+  changed corners fell to 0.77.
+- **Downtown.** 109 of the 161 corners lie in a box over the Financial District, SoMa,
+  the Tenderloin and Market Street. Those 109 carry the whole drop (0.71, 319 crashes
+  before against 180 after). The other 52 rose, from 21 crashes to 31.
+- **Timing and kind.**
+  - Corners first changed before 2020 gave 0.75, and those changed from 2020 on gave
+    0.79.
+  - We sorted the 30 projects from SFMTA's quick-build updates and project pages:
+    - 19 substantial: concrete or K-rail separation, bike signals, fewer traffic lanes,
+      turn bans, Market Street's car ban, boarding islands.
+    - 8 light: posts or parking protection.
+    - 3 paint or markings only.
+  - The 86 corners of substantial projects gave 0.75 against 0.88 for their look-alikes.
+    In years +4 to +7 they gave 1.10, and the rough check gave 0.98.
+  - The 32 light corners gave 0.67 against 0.60 for their look-alikes.
+
+The same checks in Oakland show the changed corners' share rising rather than falling:
+1.44 for the 376 corners with all nine years, from 70 crashes to 71. Berkeley has no
+changed corner with all nine years. Neither city's report shows the profile: the
+past-changes counts (`checks.past_changes`) have not been run for either.
+
+So the report no longer draws the chart or its pooled figure in any city
+(`city_report.SHOW_PROFILE`). San Francisco was the only city where it showed, and there
+it read as a benefit the counts cannot show. `checks.past_changes` still writes the
+profile for checks like these. The San Francisco report says in two sentences why no
+overall figure is drawn: the city config's `past_changes_note`, shown in the section on
+past changes.
 
 #### Traffic and exposure
 

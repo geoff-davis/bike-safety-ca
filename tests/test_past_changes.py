@@ -190,7 +190,8 @@ def test_the_section_gives_rates_only_where_the_counts_bear_them() -> None:
     assert city_report._past_changes({}) == ""
 
 
-def test_the_section_pools_the_corners_with_every_year() -> None:
+def test_the_section_pools_the_corners_with_every_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(city_report, "SHOW_PROFILE", True)
     years = [
         {"year": t, "bike": b, "car": 0.7}
         for t, b in zip(range(-4, 5), [1.3, 1.6, 1.4, 1.6, 1.2, 1.2, 1.1, 1.1, 1.3], strict=True)
@@ -229,6 +230,23 @@ def test_the_section_pools_the_corners_with_every_year() -> None:
     assert "<summary>The other 2 changed corners</summary>" in page
     assert page.index("Corner 11") < page.index("Corner 2") < page.index("<details")
     assert page.index("Corner 1<") > page.index("<details")
+    assert "similar corners with no change can rise or fall as much" in page
+    assert "past-note" not in page
+    # The city's own note, as text, under the chart.
+    many["past_changes"]["note"] = "Most are <downtown> & changed in 2020."
+    noted = city_report._past_changes(many)
+    shown = '<p class="past-note">Most are &lt;downtown&gt; &amp; changed in 2020.</p>'
+    assert shown in noted
+    assert noted.index('<svg class="past-chart"') < noted.index(shown)
+    # Off by default, as in every city now: no chart and no pooled figure, the counts and
+    # the note kept.
+    monkeypatch.undo()
+    assert city_report.SHOW_PROFILE is False
+    plain = city_report._past_changes(many)
+    assert "past-chart" not in plain and "23% lower" not in plain
+    assert "12 corners have a confirmed change so far" in plain
+    assert "similar corners with no change can rise or fall as much" in plain
+    assert shown in plain and "Corner 11" in plain
 
 
 def test_facts_carry_the_summary_from_the_output_folder(tmp_path: Path) -> None:
@@ -236,8 +254,34 @@ def test_facts_carry_the_summary_from_the_output_folder(tmp_path: Path) -> None:
     assert F.past_changes(city) is None
     (tmp_path / F.PAST_CHANGES).write_text(json.dumps(_held()["past_changes"]))
     assert F.past_changes(city) == _held()["past_changes"]
+    noted = build.City("town", "Town", "county", tmp_path, "town", "town", past_note="Why.")
+    assert F.past_changes(noted) == {**_held()["past_changes"], "note": "Why."}
     (tmp_path / F.PAST_CHANGES).write_text(json.dumps({"corners": []}))
     assert F.past_changes(city) is None
+    assert F.past_changes(noted) is None
+
+
+def test_a_city_config_note_is_text_and_reaches_the_site_city(tmp_path: Path) -> None:
+    from bike_safety_ca.config import past_note_of
+
+    config = tmp_path / "town.yaml"
+    config.write_text("past_changes_note: >-\n  Most changes were\n  made in 2020.\n")
+    assert past_note_of(config) == "Most changes were made in 2020."
+    config.write_text("city: Town\n")
+    assert past_note_of(config) == ""
+    config.write_text("past_changes_note: [a list]\n")
+    with pytest.raises(ValueError, match="past_changes_note: must be text"):
+        past_note_of(config)
+    cities = tmp_path / "cities.yaml"
+    config.write_text("past_changes_note: Most changes were made in 2020.\n")
+    folder = tmp_path / "out"
+    folder.mkdir()
+    cities.write_text(
+        "title: T\nintro: I\nstate_reports: []\ncounties:\n  - {id: c, name: C County}\n"
+        "cities:\n  - {id: town, name: Town, county: c, folder: out, files: town,"
+        " summary: town, config: town.yaml}\n"
+    )
+    assert build.load(cities, tmp_path).cities[0].past_note == "Most changes were made in 2020."
     assert pc.FILE == F.PAST_CHANGES
 
 
