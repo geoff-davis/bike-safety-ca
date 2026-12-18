@@ -1,0 +1,45 @@
+# Oakland: projects left out of oakland_projects.yaml, with the reason.
+unsure:
+  - city: "Oakland"
+    street: "Various (16th Ave, E 12th St, Market St)"
+    from: "Green conflict zones"
+    to: "16th Ave, E 12th St, Market St"
+    month: "2021-12"
+    precision: "month, per the Oakland Bikeway Projects dataset"
+    what: "green conflict-zone paint at spots on existing bike lanes"
+    kind: "other"
+    sources:
+      - url: "https://data.oaklandca.gov/resource/wsr6-nipq.json?id=472"
+        quote: "Dataset record id 472: status \"Completed\", yeardone 2021, monthdone 12, street \"Various\", beginning \"Green conflict zones\", ending \"16th Ave, E 12th St, Market St\", bikeway_ty \"lanes\", projecttyp \"upgrade\", category \"bikeway striping\", lanemiles 0.5"
+    overlaps: []
+    reason: "The date is confirmed but the extent is not: spot treatments at unnamed locations on three streets."
+  - city: "Oakland"
+    street: "Lakeshore Ave"
+    from: "E 18th St"
+    to: "MacArthur Blvd / El Embarcadero (sources differ)"
+    month: null
+    precision: "not built in the study window"
+    what: "two-way separated bike lane on the lake side"
+    kind: "protected_bike_lane"
+    sources:
+      - url: "https://sf.streetsblog.org/2026/06/23/oakland-update-heavy-construction-finally-starts-on-lakeshore-avenue-protected-bike-lane"
+        quote: "(2026-06-23, search summary) heavy construction starting; completion delayed to spring 2027"
+      - url: "https://cal.streetsblog.org/2025/07/25/lakeshore-protected-bikeway-breaks-ground"
+        quote: "(2025-07-25) Lakeshore protected bikeway breaks ground"
+    overlaps: []
+    reason: "Groundbreaking July 2025, still under construction in mid-2026. Not built. The dataset's only Lakeshore rows are 2014 sharrows (Lake Park Ave to Mandana Blvd) and a 2021-05 bike boulevard on Lakeshore Ave from 1st Ave to its cul-de-sac (included as confirmed)."
+  - city: "Oakland"
+    street: "Telegraph Ave"
+    from: "37th St"
+    to: "52nd St"
+    month: "2020-10 (dataset) vs by 2020-08-31 (Streetsblog)"
+    precision: "month uncertain by about two months"
+    what: "protected bike lanes and pedestrian crossings with 2020 repaving"
+    kind: "protected_bike_lane"
+    sources:
+      - url: "https://data.oaklandca.gov/resource/wsr6-nipq.json?id=388"
+        quote: "Dataset record id 388: yeardone 2020, monthdone 10, beginning \"37th St\", ending \"52nd St\", bikeway_ty \"separated\""
+      - url: "https://sf.streetsblog.org/2020/08/31/eyes-on-the-street-upper-telegraph-gets-its-makeover/"
+        quote: "(2020-08-31, search summary) Telegraph Avenue in Temescal, between 51st and MacArthur, now has protected bike lanes"
+    overlaps: []
+    reason: "NOT excluded: this row is also in oakland_projects.yaml at 2020-10. It is listed here only because the date and extent disagree: protected lanes were on the ground (at least MacArthur to 51st) by 2020-08-31, and the city's repaving note gives 37th to 52nd. Use 2020-08 to 2020-10 as the change window."
