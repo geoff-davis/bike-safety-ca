@@ -62,7 +62,10 @@ def test_notes_say_too_soon_and_floors() -> None:
         _row([0, 0], "watching", "fewer", by_share=True, word="no clear change")
         | {"rate": {"before": {"share": 20.0}, "since": {"share": 8.0}}}
     )
-    assert "Share of the police's bike crashes in the city: 2% before, 0.8% since." in share
+    assert (
+        "Share of the police's bike crashes in the city, which decides: 2% before, 0.8% since."
+        in share
+    )
     assert "Lower share so far, but too few crashes to tell." in share
     assert "Fewer" not in share
     assert "a year" not in share
@@ -205,6 +208,26 @@ def test_an_unmeasured_change_says_so_plainly_and_stays_listed() -> None:
     # Years of short police reporting left out can leave too few months since to measure.
     row = _row([0, 0], "noted", "unmeasured")
     for said in (changed.note(row), changed.note(row, rates=False)):
-        assert "Too little usable police record since the change to tell" in said
+        assert "Too little usable police record before or since the change to tell" in said
         assert "it stays on the list." in said and "  " not in said
     assert "Too little" not in changed.note(_row([0, 0], "noted", "no_lower"), rates=False)
+
+
+def test_a_share_shows_crashes_a_year_beside_it_for_reference():
+    row = _row([0, 0], "watching", "fewer", by_share=True, word="fewer") | {
+        "rate": {
+            "before": {"share": 20.0, "per_year": 3.0},
+            "since": {"share": 8.0, "per_year": 1.5},
+        }
+    }
+    shown = changed.note(row)
+    assert "which decides: 2% before, 0.8% since." in shown
+    assert "Bike crashes a year over the months used, for reference: 3 before, 1.5 since." in shown
+
+
+def test_a_share_the_rule_did_not_compare_is_not_said_to_decide():
+    rate = {"before": {"share": 83.0, "per_year": 2.0}, "since": {"share": 42.0, "per_year": 1.0}}
+    paint = _row([0, 0], "noted", "paint_only", by_share=True) | {"rate": rate}
+    assert "which decides" not in changed.note(paint)
+    lower = _row([0, 0], "watching", "fewer", by_share=True, word="fewer") | {"rate": rate}
+    assert "which decides" in changed.note(lower)

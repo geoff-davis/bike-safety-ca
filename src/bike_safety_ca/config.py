@@ -110,9 +110,11 @@ class Config:
     # What the before/after tools do with the years a department's reports ran short
     # (``before_after.flagged_years``): leave them out (``leave_out``), or keep them, the
     # counts then a floor (``keep``); and whether a change is judged by its share of the
-    # department's bike crashes rather than by counts (``judge_by_share``).
+    # department's bike crashes (``judge_by_share``, every city since 2026-12-17: a fall in
+    # reporting across the city then does not read as a fall at the corner) rather than
+    # by crashes a year, which are shown alongside for reference.
     flagged_years: str = "leave_out"
-    judge_by_share: bool = False
+    judge_by_share: bool = True
     # Optional framings of the crash map to print with ``report map --pdf``.
     prints: tuple[Print, ...] = ()
     # Optional: draw the crash map's streets and crashes only within this many metres
@@ -341,7 +343,7 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
         raise ValueError(
             f"{path}: flagged_years: must be leave_out or keep, not {raw['flagged_years']!r}"
         )
-    if not isinstance(raw.get("judge_by_share", False), bool):
+    if not isinstance(raw.get("judge_by_share", True), bool):
         raise ValueError(
             f"{path}: judge_by_share: must be true or false, without quotes,"
             f" not {raw['judge_by_share']!r}"

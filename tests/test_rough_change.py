@@ -346,7 +346,7 @@ def test_standing_compares_counts_not_rounded_rates() -> None:
     # 1 in 60 months and 1 in 61 both print as 0.2 a year: still fewer since (CS-01).
     rate = rc.per_year(np.array([5, 70]), np.arange(0, 121), 60)
     assert rate["before"]["per_year"] == rate["since"]["per_year"]
-    assert rc.standing([{"month": "2020-01"}], rate, 61) == (rc.WATCHING, "fewer")
+    assert rc.standing([{"month": "2020-01"}], rate, 61, margin=0) == (rc.WATCHING, "fewer")
 
 
 def test_the_share_counts_only_the_same_agency_at_the_corner() -> None:
@@ -427,3 +427,52 @@ def test_complete_through_leaves_out_at_most_a_year() -> None:
 def test_complete_through_leaves_sparse_records_alone() -> None:
     months = dict.fromkeys(range(300, 330), 5) | {328: 0, 329: 1}
     assert ba.complete_through(ba.month_of(_dates(months)), 329) == 329
+
+
+def test_a_share_only_a_hair_lower_stays_on_the_list() -> None:
+    # One crash before and one since; the agency's total a little higher since: a share
+    # about 1% lower is within the margin, so the corner stays (no lower).
+    built = [{"month": "2020-01"}]
+    rate = {
+        "before": {"months": 60, "agency_crashes": 1, "city": 97},
+        "since": {"months": 81, "agency_crashes": 1, "city": 98},
+    }
+    assert rc.standing(built, rate, 81, by_share=True) == (rc.NOTED, "no_lower")
+    assert rc.standing(built, rate, 81, by_share=True, margin=0) == (rc.WATCHING, "fewer")
+    # Lower by more than the margin (1 in 97 before, 1 in 120 since: about 19% lower).
+    rate["since"]["city"] = 120
+    assert rc.standing(built, rate, 81, by_share=True) == (rc.WATCHING, "fewer")
+
+
+def test_a_fall_of_exactly_the_margin_is_not_more_than_it() -> None:
+    # 3 of 27 before, 9 of 90 since: the share falls by exactly 10% (SE-05).
+    built = [{"month": "2020-01"}]
+    rate = {
+        "before": {"months": 48, "agency_crashes": 3, "city": 27},
+        "since": {"months": 48, "agency_crashes": 9, "city": 90},
+    }
+    assert rc.standing(built, rate, 48, by_share=True) == (rc.NOTED, "no_lower")
+    rate["since"]["city"] = 91  # a hair more than 10% lower
+    assert rc.standing(built, rate, 48, by_share=True) == (rc.WATCHING, "fewer")
+
+
+def test_a_margin_outside_zero_to_one_is_refused(tmp_path) -> None:
+    import pytest
+
+    rate = {"before": {"months": 48, "crashes": 1}, "since": {"months": 48, "crashes": 1}}
+    for bad in (-0.1, 1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="margin"):
+            rc.standing([{"month": "2020-01"}], rate, 48, margin=bad)
+    with pytest.raises(SystemExit):
+        rc.main(
+            [
+                "--config",
+                "x.yaml",
+                "--processed",
+                str(tmp_path),
+                "--out",
+                str(tmp_path),
+                "--margin",
+                "-0.1",
+            ]
+        )

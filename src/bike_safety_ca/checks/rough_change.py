@@ -53,6 +53,7 @@ import argparse
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -126,17 +127,33 @@ def per_year(
     return found
 
 
+# How much lower a corner's figure since its change must be than before for it to leave
+# the list: 10%, so a call does not turn on a hair (a 10.3 vs 10.2 per 1,000 share, from
+# one crash before and one since) or on which month the records end.
+LOWER_MARGIN = 0.10
+
+
+def check_margin(margin: float) -> float:
+    """``margin`` if it is a finite fraction from 0 up to (not including) 1; else an error."""
+    if not (math.isfinite(margin) and 0 <= margin < 1):
+        raise ValueError(f"margin must be a fraction from 0 up to 1, not {margin}")
+    return margin
+
+
 def standing(
     changes: Sequence[Mapping[str, Any]],
     rate: Mapping[str, Any],
     age: int,
     by_share: bool = False,
+    margin: float = LOWER_MARGIN,
 ) -> tuple[str, str]:
     """``(state, reason)`` for a corner with confirmed ``changes``; ``rate`` from
-    ``per_year`` at the change that sets its clock, ``age`` months since that change.  Where
-    the city's police reporting was flagged as unusual, ``by_share`` judges by the
-    corner's share of the agency's bike crashes, which a fall on every street alike
-    leaves alone (issue 414, Palo Alto and Los Altos).  Fewer than ``MIN_SINCE``
+    ``per_year`` at the change that sets its clock, ``age`` months since that change.
+    ``by_share`` (every city's setting, issue 414) judges by the corner's share of the
+    agency's bike crashes, which a fall in reporting on every street alike leaves alone;
+    without it, by bike crashes a year.  "Lower" means lower by more than ``margin`` of
+    the before figure: one a hair lower (one crash before and one since, the city's
+    total a little higher) stays, the cautious side, which hides nothing.  Fewer than ``MIN_SINCE``
     months left since, once flagged years are out, cannot be judged: the corner stays,
     with its note."""
     counted = [c for c in changes if not c.get("note_only")]
@@ -152,7 +169,10 @@ def standing(
     before, since = rate["before"], rate["since"]
     if not before.get(base) or not since.get(base) or top not in before:
         return NOTED, "unmeasured"
-    fewer = since[top] * before[base] < before[top] * since[base]
+    # Exact: the margin as a decimal fraction, the counts as integers, so a fall of exactly
+    # the margin is not "more than" it (SE-05).
+    keep = 1 - Fraction(str(check_margin(margin)))
+    fewer = Fraction(since[top]) * before[base] < keep * before[top] * since[base]
     return (WATCHING, "fewer") if fewer else (NOTED, "no_lower")
 
 
@@ -293,6 +313,7 @@ def study(
     drop: int = DROP,
     rho: float | None = None,
     by_share: bool = False,
+    margin: float = LOWER_MARGIN,
 ) -> dict[str, Any]:
     """Each changed corner's counts and word, the city line, and ``rho``.
 
@@ -373,7 +394,7 @@ def study(
             else np.array([], dtype=int)
         )
         rate = per_year(crashes, months, month, by_agency.get(agency), same)
-        state, reason = standing(corner["changes"], rate, last - month, by_share)
+        state, reason = standing(corner["changes"], rate, last - month, by_share, margin)
         found = split(crashes, months, weights, month, drop)
         bad = sorted(y for a, y in flagged if a == agency and y >= month // 12 + 2000)
         row: dict[str, Any] = {
@@ -386,6 +407,7 @@ def study(
             "state": state,
             "reason": reason,
             "by_share": by_share,
+            "margin": margin,
             "flagged_since": bad,
         }
         since, total, share, before_months, since_months = found
@@ -446,11 +468,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         " Altos, whose remaining reports look evenly spread, December 2026)",
     )
     parser.add_argument(
-        "--by-share",
+        "--margin",
+        type=float,
+        default=LOWER_MARGIN,
+        help="how much lower, as a fraction of the before figure, a changed corner's"
+        f" figure since must be for it to leave the list (default {LOWER_MARGIN})",
+    )
+    parser.add_argument(
+        "--by-rate",
         action="store_true",
-        help="judge whether a changed corner stays ranked by its share of the police"
-        " agency's bike crashes, not its crashes a year (used for Palo Alto and Los Altos,"
-        " whose police reporting was flagged as unusual, issue 414)",
+        help="judge whether a changed corner stays ranked by its bike crashes a year, not"
+        " its share of the police agency's bike crashes (the city's judge_by_share, on in"
+        " every city since 2026-12-17, issue 414); for comparison",
     )
     parser.add_argument(
         "--area-crashes",
@@ -460,6 +489,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         " city's own, which a city-only table cannot judge)",
     )
     args = parser.parse_args(argv)
+    try:
+        check_margin(args.margin)
+    except ValueError as error:
+        parser.error(str(error))
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
     if args.scatter is not None and not (math.isfinite(args.scatter) and 0 <= args.scatter < 1):
@@ -500,7 +533,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         marked,
         args.drop,
         args.scatter,
-        by_share=args.by_share or config.judge_by_share,
+        by_share=config.judge_by_share and not args.by_rate,
+        margin=args.margin,
     )
     to_ll = Transformer.from_crs(config.crs, "EPSG:4326", always_xy=True)
     for row in found["corners"]:
