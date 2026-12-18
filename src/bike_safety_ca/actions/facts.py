@@ -2032,11 +2032,10 @@ def standing(corner: Corner, states: Sequence[Mapping[str, Any]]) -> dict[str, A
 
 
 def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
-    """What a report says of a changed corner: its changes, why it stands where it does
-    and the figures the standing was decided on, over the same months: bike crashes a
-    year, or with ``by_share`` the corner's share of its police's bike crashes, with its
-    bike crashes a year beside it for reference (counts in flagged reporting years are at
-    least the numbers shown)."""
+    """What a report says of a changed corner: its changes, why it stands where it does,
+    the "still seeing crashes" flag and the years of serious crashes since. The old
+    before-and-since figures (bike crashes a year, or with ``by_share`` the corner's share
+    of its police's bike crashes) are kept for checks; no page shows them."""
     rate = row.get("rate") or {}
     key = "share" if row.get("by_share") else "per_year"
     return {
@@ -2076,9 +2075,9 @@ def facts(
     uses = route_use(studies, [(float(c.row.latitude), float(c.row.longitude)) for c in found])
     for corner, use in zip(found, uses, strict=True):
         corner.routes = use
-    # Changed corners (issue 414): a corner strong enough to rank that was changed too
-    # lately to tell, or has had fewer bike crashes since, leaves the ranked list, and the
-    # places below it move up; only those the list would have shown are named under
+    # Changed corners (issue 414, watching rule 2026-12-18): a corner strong enough to
+    # rank with a physical change in its watching years leaves the ranked list, and the
+    # places below it move up; a cleared one leaves it with no mark; only those the list would have shown are named under
     # "Changed, still watching" (CS-07: none is promoted into the list in their place).
     # Any other keeps its place with a dated note. A place to watch stays a place to
     # watch, with the note: that list is not ranked.

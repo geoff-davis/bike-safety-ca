@@ -30,6 +30,9 @@ Months are left out as in ``checks.corner_change``:
 - the ``DROP`` months before the change, because corners are often fixed after a
   bad run.
 
+Which corners are listed is set by ``watch`` (below): the words and the city line are
+figures for checks, and no page shows them.
+
 A corner reads "fewer" or "more" when a count that far from the expected one would
 happen less than ``TAIL`` of the time with no change (each side). A change under
 ``TOO_SOON`` months old reads "too soon". Corners need about 6 bike crashes before a
@@ -84,11 +87,13 @@ FILE = "rough_change.json"
 
 FEWER, MORE, UNCLEAR, SOON, NONE = "fewer", "more", "no clear change", "too soon", "nothing to test"
 
-# Where a listed corner stands (issue 414, settled 2026-12-17): a change under
-# ``TOO_SOON`` months old takes the corner off the ranked list as too soon to tell; an
-# older one does too when its bike crashes a year since are lower than before, and
-# otherwise the corner stays ranked with a dated note. A change marked ``note_only``
-# (paint alone, or a project that only ends at the corner) never takes it off.
+# Where a listed corner stands, before the watching rule (issue 414, 2026-12-17): a
+# change under ``TOO_SOON`` months old took the corner off the ranked list as too soon to
+# tell; an older one did too when its figure since was lower than before by more than
+# the margin (``LOWER_MARGIN``, 10%), with at least ``MIN_SINCE`` usable months since. ``standing``
+# still works this out, kept as ``share_state``; ``watch`` sets the list now. A change
+# marked ``note_only`` (paint alone, or a project that only ends at the corner) never
+# takes the corner off.
 NOTED, WATCHING = "noted", "watching"
 
 
@@ -434,8 +439,8 @@ def study(
     them, judged from their latest confirmed physical change (the first change when
     every one is note-only), with each earlier physical one in ``history``; ``unchanged``: the sites with no
     recorded change, planned or built, to estimate ``rho`` from, unless ``rho`` is
-    given.  Each corner's ``state`` and ``reason`` follow ``standing``, by share of
-    its agency's bike crashes when ``by_share``."""
+    given.  Without ``ranking``, ``state`` and ``reason`` follow ``standing``, by
+    share of its agency's bike crashes when ``by_share``."""
     if drop < 0:
         raise ValueError("drop must be 0 or more months")
     if watch_months < 0:
@@ -630,14 +635,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         type=float,
         default=LOWER_MARGIN,
         help="how much lower, as a fraction of the before figure, a changed corner's"
-        f" figure since must be for it to leave the list (default {LOWER_MARGIN})",
+        " figure since must be in the old share comparison (share_state, for checks;"
+        f" it does not set the list) (default {LOWER_MARGIN})",
     )
     parser.add_argument(
         "--by-rate",
         action="store_true",
-        help="judge whether a changed corner stays ranked by its bike crashes a year, not"
-        " its share of the police agency's bike crashes (the city's judge_by_share, on in"
-        " every city since 2026-12-17, issue 414); for comparison",
+        help="in the old share comparison (share_state, for checks; it does not set the"
+        " list), use bike crashes a year, not the share of the police agency's bike"
+        " crashes (the city's judge_by_share)",
     )
     parser.add_argument(
         "--area-crashes",

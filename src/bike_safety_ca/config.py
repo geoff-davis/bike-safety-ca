@@ -109,10 +109,10 @@ class Config:
     synthetic: bool = False
     # What the before/after tools do with the years a department's reports ran short
     # (``before_after.flagged_years``): leave them out (``leave_out``), or keep them, the
-    # counts then a floor (``keep``); and whether a change is judged by its share of the
-    # department's bike crashes (``judge_by_share``, every city since 2026-12-17: a fall in
-    # reporting across the city then does not read as a fall at the corner) rather than
-    # by crashes a year, which are shown alongside for reference.
+    # counts then a floor (``keep``); and whether ``rough_change``'s old before-and-since
+    # comparison uses the corner's share of the department's bike crashes
+    # (``judge_by_share``) rather than crashes a year. Since the watching rule
+    # (2026-12-18) that comparison is a figure for checks only: it does not set the list.
     flagged_years: str = "leave_out"
     judge_by_share: bool = True
     # Optional framings of the crash map to print with ``report map --pdf``.
