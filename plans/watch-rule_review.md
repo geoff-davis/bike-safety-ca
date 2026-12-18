@@ -111,3 +111,20 @@ All 543 focused tests passed across watch_rule, rough_change, corner_change, act
 - WR-06 resolved. I reran the projected-coordinate example in both ranking orders. Both selected the exact match over the point 20 m away and returned noted/listed_since. Equidistant candidates gave the same result in both orders. Matches at 30 m were accepted, those at 30.01 m were excluded, and a missing fit kept the older corner watching/no_record.
 - Verified snapshot tree 10dee3eb395c7337494b6ddf5d180b38c3a91b57. All 562 focused tests passed across the eight files, including the separately run synthetic briefing print test. No open findings.
 - Verdict: accepted
+
+## Loop watch-rule-merge-1, round 1 (bsc-implementer-3): the merge of main
+
+- New loop (loop watch-rule-1 ended accepted in round 3; this checks only the later merge with main, as the merge script requires). Limits: 3 rounds, expires 2026-12-18T18:48:11Z. Standing yes for changed-corners Codex loops; Geoff typed "merge 435" at 17:34Z.
+
+- Tree: 09e16aea545d435337d2929ec47ad71b8338a787
+- Snapshot: `/tmp/bsc-review/watch-rule-r4/` (tree/ is HEAD 30baea9; merge.diff is the accepted tree 10dee3e against it)
+- Why: #434 was squash-merged into main, so this stacked branch conflicted with main in every file it shares with #434. 30baea9 merges main and resolves each conflict to this branch's side, except plans/no-before-after_review.md, which takes main's (it has #434's round 3). The merge script will not take a hand-resolved merge without a review of the result.
+- Please check: merge.diff holds only plans/no-before-after_review.md (main's copy), uv.lock (Dependabot #354-#357, as on main) and this handoff; nothing of the rule was lost.
+- Checks: make check on 30baea9, 2210 passed.
+
+## Verdict, watch-rule-merge-1, round 1
+
+- Tree: 09e16aea545d435337d2929ec47ad71b8338a787
+- Verified the merged snapshot hash. Reversing merge.diff in memory reproduced the accepted round 3 tree 10dee3eb395c7337494b6ddf5d180b38c3a91b57 exactly. All watch-rule code and tests are unchanged.
+- Only the two review records and four type stub updates in uv.lock differ. No findings. I did not rerun tests for this merge-only review.
+- Verdict: accepted
