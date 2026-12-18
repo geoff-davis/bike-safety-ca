@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: accepted (change-states-2, round 1)
+- Status: in review (loop change-states-main, merge of main after #423)
 - Base commit: `13321ac` (origin/rough-change-test); snapshot: `/tmp/bsc-review/change-states-2-r1/`
 - Open findings: none blocking; CS-09 (a test gap, nonblocking) and the CS-01 display rounding left as noted
 - Decisions needed from the user: none
@@ -358,3 +358,29 @@
 - In 24 synthetic corner page cases, each applicable note and caution appeared once, with the change note first. Both pinned links opened recorded crashes at zoom 18 in the JavaScript fixture with the expected boundary and interior filters. Unpinned links retained the coordinate fallback.
 - All 798 non-slow tests across 12 targeted files passed, including the reporting cutoff, history and watching regressions. I did not repeat visual browser checks. No open merge findings.
 - Verdict: accepted
+
+## Loop change-states-main (merge of main after #423 and #426 merged, 2026-12-18)
+
+- Loop: `change-states-main`, round 1 of at most 3, expires 2026-12-18T03:19Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: 85071d9 (accepted in change-states-merge). Merged: #423's final head 15e120e
+  (its tree is main's d115104 exactly), committed locally as d51d69f, then origin/main
+  (staged; its tree equals d51d69f's).
+- Snapshot: `/tmp/bsc-review/change-states-main-r1`: `since-accepted.diff` (85071d9 to the merged tree),
+  `over-main.diff` (what #428 now adds to main) and `accepted-over-423.diff` (what
+  #428 added over #423 as accepted, for comparison).
+- Tree: `1815bd77cb36fe898cb4e98150acd5f7e3e2c2ca`
+- Main now holds #426's corner history, so a corner page had #428's change note with
+  the ranking's rates above #426's history with its own rates: CC-08 from
+  changed-corners-with428 (accepted there in round 3). The same fix is ported here:
+  `changed.note(row, rates=False)` (no rates, no direction) used on a corner page
+  when the history section shows; its tests in test_changed_marks.py and test_site.py.
+  `corner_pages.py` resolution: both imports; #426's `section(...)` call (without
+  #427's `complete_to`) computed once as `story`.
+- Other conflicts (add/add from squashed history: change lists, rough_change, past
+  changes, facts, city_report, style.css, tests): resolved by merging 15e120e first,
+  which needed only corner_pages.py by hand; rough_change.py and test_rough_change.py
+  took this branch's side since main's copies equal 15e120e's.
+- Please check: `over-main.diff` against `accepted-over-423.diff` differs only by the
+  CC-08 port and #426's history wiring; nothing of main's lost.
+- Checks: `make check` passed on the merged tree (2158 tests).

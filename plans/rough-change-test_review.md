@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop rough-change-test-2 accepted in round 1)
+- Status: complete (loop rough-change-test-3 accepted in round 1)
 - Next action: none
 - Base commit: `fbd6d53` (branch `southbay-changes`, PR #421); snapshot: `/tmp/bsc-review/rough-change-test-r1/`
 - Open findings: none (RC-01 to RC-06 fixed; the round 3 wording note on "about 6" is left for a follow-up)
@@ -166,4 +166,26 @@ The diff reversed cleanly in check mode. All 23 targeted tests passed. Verificat
 - Snapshot reviewed: /tmp/bsc-review/rough-change-test-2-r1 (tree 12e10d9027dbd0a70209e5daab4a2e179ffb87b6)
 - Both diffs passed the reverse check. All 25 paths in staged.diff and all three in over-421.diff matched their recorded post-merge blob hashes. The path sets are disjoint. Relative to c97d36e, #423 adds only rough_change.py, test_rough_change.py and its handoff. No lost edits, reversions or conflict markers found.
 - The 12-month minimum and --keep-flagged option remain in place. CLI help loaded and all 72 targeted tests passed against the snapshot across rough_change, past_changes, corner_change, reporting_caution and change_lists. I did not repeat the full suite.
+- Verdict: accepted
+
+## Loop rough-change-test-3 (merge of the updated #421, after #420 merged, 2026-12-18)
+
+- Loop: `rough-change-test-3`, round 1 of at most 3, expires 2026-12-18T02:41Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 69cb519 (accepted in rough-change-test-2) merged with southbay-changes de66b88
+  (#421 with main after #420 and #426, accepted in southbay-changes-3). Committed
+  locally as ab8cdd4, not pushed.
+- Snapshot: `/tmp/bsc-review/rough-change-test-3-r1`: `merge.diff` (69cb519 to the merged head), `over-421.diff` (the
+  merged head against #421: what #423 adds) and `own-change-before.diff` (#423 against
+  #421 as accepted before). The last two should match apart from this record.
+- Tree: `92ad5037becd7eeccd1a46bbb02438e32ee39262`
+- Conflict: `plans/southbay-changes_review.md` only, #421's newer copy taken.
+- Checks: `make check` passed on the merged tree (2124 tests).
+
+## Verdict, rough-change-test-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/rough-change-test-3-r1 (tree 92ad5037becd7eeccd1a46bbb02438e32ee39262)
+- over-421.diff matches own-change-before.diff byte for byte. All three diffs passed the reverse check. I verified the merged and parent blob hashes or prior absence for the seven incoming files and three #423 files. The path sets are disjoint. The South Bay handoff retains the accepted southbay-changes-3 verdict. No lost edits or conflict markers found.
+- All 206 tests passed across rough_change, change_lists, corner_history and site. I did not repeat the full suite. No open findings.
 - Verdict: accepted

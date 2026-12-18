@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop changed-corners-with428 accepted in round 3)
+- Status: complete (loop changed-corners-main accepted in round 1)
 - Next action: reviewer reviews round 1
 - Base commit: `6537e1a` (#423 rough-change-test with #426 corner-history merged in); snapshot: `/tmp/bsc-review/changed-corners-r1/`
 - Open findings: none
@@ -285,4 +285,29 @@ Limits: 3 rounds, 60 minutes from the first request. Implementer: bsc-implemente
 - CC-08 resolved. I reran both examples from study through the rendered page. The May 2021 history shows zero since without a competing 1.09 annual rate. The August 2022 history shows 2.5 rising to 2.6 a year while the note gives the watching status without claiming a decline.
 - Across 12 synthetic pages covering both measurement methods, three ranking cases and history present or absent, the brief notes preserved the applicable status and follow-up date. Pages without history retained the full notes. The change note preceded the reporting caution.
 - Both diffs passed the reverse check. All 666 targeted tests across eight files passed. No open findings.
+- Verdict: accepted
+
+## Loop changed-corners-main (the updated #428 merged in, 2026-12-18)
+
+- Loop: `changed-corners-main`, round 1 of at most 3, expires 2026-12-18T03:21Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 140f01e (accepted in changed-corners-with428 round 3) merged with
+  change-states 6626c0c (#428 with main after #423 and #426 merged in, and the CC-08
+  fix ported; under review as change-states-main). Not yet committed.
+- Snapshot: `/tmp/bsc-review/changed-corners-main-r1`: `staged.diff` (the merge against 140f01e) and `over-428.diff`
+  (the merged tree against 6626c0c: what #427 adds).
+- Tree: `82d4559517365d826665e80ef781aece57c40d3e`
+- Conflicts: `site/corner_history.py`, `tests/test_corner_history.py` (add/add with
+  main's #426 copy, which this branch extends) and `site/corner_pages.py`: this
+  branch's side, with #428's CC-08 comment wording. `over-428.diff` holds only #427's
+  own additions (listed changes, complete-to month, events, their tests, this record).
+- Checks: `make check` passed on the merged tree (2168 tests).
+
+## Verdict, changed-corners-main, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/changed-corners-main-r1 (tree 82d4559517365d826665e80ef781aece57c40d3e)
+- Both diffs passed the reverse check. I verified the merged and parent blob hashes or prior absence for all four incoming paths and six paths relative to #428. The only source change from accepted #427 is the CC-08 comment in corner_pages.py. The history module and its tests are unchanged from #427, and #428's brief-note logic remains intact. No lost edits or conflict markers found.
+- A synthetic page using #428's filename and month formatter with a mocked JSON read counted December 2023 and excluded January 2024 in both since counts at a December cutoff. The brief note preceded the caution with history, and the full note returned without history.
+- All 308 targeted tests across rough_change, changed_marks, corner_history, timeline_events, site and reporting_caution passed. I did not repeat the full suite. No open findings.
 - Verdict: accepted

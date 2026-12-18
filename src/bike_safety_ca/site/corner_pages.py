@@ -222,8 +222,8 @@ def page(
         held(city, site) if data is None else data, corner, crash_map, complete_to(city)
     )
     # With the crash history on the page, the change note says where the corner stands
-    # but not the ranking's rates: those count the change's own month as since, the
-    # history leaves it out, and two sets of figures would disagree (CC-08).
+    # but not the ranking's rates or direction: those count the change's own month as
+    # since, the history leaves it out, and two sets of figures would disagree (CC-08).
     change = corner.get("change_brief" if story else "change") or corner.get("change")
     body = (
         f"<h1>{e(corner['name'])}</h1>"
