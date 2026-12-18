@@ -605,10 +605,11 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     assert held["risk.standout"]["value"] == sum(r["standout"] for r in risky)
     page = city_report.body(found, "December 2026")
     assert "Where the model expects the most bike crashes" in page
-    # CRF-01: each opens the map's risky view, where the corner is ranked.
+    # Each opens the corner's recorded crashes, its collision diagrams drawn (it once
+    # opened the risky view, CRF-01; Geoff, 2026-12-17).
     first = risky[0]
     pin = f"{first['lat']:.5f},{first['lon']:.5f}"
-    assert f"crash-map.html?view=risk&amp;corner={pin}#{pin}" in page
+    assert f'crash-map.html?corner={pin}"' in page
     # CRF-04: the recorded count names the ranking's years, beside the model's estimate
     # over the same years (one lead line). CR-01: that estimate takes in the corner's own
     # record, so it is never called the typical count the corners above are given.
@@ -1661,7 +1662,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert "../crash-map.html" not in page and 'href="../' not in page
     printed = "bikesafetyca.org/town/crash-map.html?view=unusual"
     assert f">{printed}</a>" in page
-    assert f'href="https://{printed}&amp;corner=37.' in page
+    assert 'href="https://bikesafetyca.org/town/crash-map.html?corner=37.' in page
     lane = (
         "https://bikesafetyca.org/town/routes-town-schools/map.html"
         "#37.00000,-122.00200,17,bike-kid,b:bike_lane:1"
@@ -2933,16 +2934,16 @@ def test_a_place_with_crashes_beyond_the_line_opens_the_map_with_its_margin() ->
     assert city_report.area({"crashes_beyond_line": True}) == "area=all"
     facts = city_report.Facts({"city": {"id": "town"}, "numbers": {}})
     link = city_report.crash_link(facts, 37.4, -122.1, place=beyond)
-    assert link.endswith(
-        "/town/crash-map.html?view=unusual&amp;corner=37.40000,-122.10000&amp;area=all"
-        "#37.40000,-122.10000,18"
-    )
+    # A corner's link: its recorded crashes, unframed, so the map frames it close enough
+    # for the collision diagrams, with the margin where it has crashes there.
+    assert link.endswith("/town/crash-map.html?corner=37.40000,-122.10000&amp;area=all")
     plain = city_report.crash_link(facts, 37.4, -122.1, place={"corners": [{}]})
-    assert plain.endswith(
-        "/town/crash-map.html?view=unusual&amp;corner=37.40000,-122.10000#37.40000,-122.10000,18"
-    )
+    assert plain.endswith("/town/crash-map.html?corner=37.40000,-122.10000")
     bare = city_report.crash_link(facts, 37.4, -122.1, page="crash-map.html", place=beyond)
-    assert "/town/crash-map.html?corner=37.40000,-122.10000&amp;area=all#" in bare
+    assert bare.endswith("/town/crash-map.html?corner=37.40000,-122.10000&amp;area=all")
+    # A link naming no corner keeps its view and framing.
+    wide = city_report.crash_link(facts, 37.4, -122.1, place=beyond, zoom=14)
+    assert wide.endswith("/town/crash-map.html?view=unusual&amp;area=all#37.40000,-122.10000,14")
     # A picture's address: the margin where needed, and the cities across for the line's
     # names (empty when none is known, which still has the line drawn to be read).
     # The first corner's neighbours only: the picture is centred there (CTM-02).
@@ -2954,7 +2955,7 @@ def test_a_place_with_crashes_beyond_the_line_opens_the_map_with_its_margin() ->
     # The modelled-risk rows carry the flag too (LT-02), and their links use it.
     row = {"lat": 37.4, "lon": -122.1, "crashes_beyond_line": True}
     risk = city_report.crash_link(facts, 37.4, -122.1, city_report.RISK_MAP, place=row)
-    assert "crash-map.html?view=risk&amp;corner=37.40000,-122.10000&amp;area=all#" in risk
+    assert risk.endswith("crash-map.html?corner=37.40000,-122.10000&amp;area=all")
 
 
 def test_the_risk_rows_know_the_intersections_with_crashes_beyond_the_line(
@@ -3088,7 +3089,7 @@ def test_a_corridor_lists_each_corner_with_its_own_counts(tmp_path: Path) -> Non
     )
     assert intro in page and page.index(intro) < page.index("at these 3 intersections")
     for c in corners:
-        assert city_report.view(c["lat"], c["lon"]) in table
+        assert f"crash-map.html?corner={c['lat']:.5f},{c['lon']:.5f}" in table
     brief = city_report.briefing(found, "December 2026")
     assert (
         f"This place is 3 intersections on Main Street. From {words}: {names[0]}, {names[1]} and"
@@ -3731,29 +3732,37 @@ def test_a_findings_plan_slide_counts_the_places_past_its_dots(tmp_path: Path) -
     assert "Places 11 to 11 are in the full report: the plan names 1 of them." in page
 
 
-def test_a_listed_place_s_link_opens_its_corner_s_pop_up() -> None:
+def test_a_listed_place_s_link_opens_its_corner_s_collision_diagrams() -> None:
     # Geoff, 2026-12-16: "See each crash on the crash map" for a corridor opened the
-    # stand-out view with nothing open. A corner's link and a corridor's both name the
-    # corner whose pop-up opens; a corridor's view still frames all its corners.
+    # stand-out view with nothing open; 2026-12-17: open them on the diagrams. A
+    # corner's link opens its recorded crashes; a corridor's, its first corner's.
     from bike_safety_ca.site import city_report
 
     facts = city_report.Facts({"city": {"id": "town"}, "numbers": {}})
     one = {"kind": "corner", "corners": [{"lat": 37.4, "lon": -122.1}]}
     assert city_report.place_link(facts, one).endswith(
-        "/town/crash-map.html?view=unusual&amp;corner=37.40000,-122.10000#37.40000,-122.10000,18"
+        "/town/crash-map.html?corner=37.40000,-122.10000"
     )
+    # A corridor's lands on its first corner's diagrams: its corners together fit only
+    # at a zoom with none.
     corners = [{"lat": 37.41, "lon": -122.1}, {"lat": 37.4, "lon": -122.1}]
     corridor = {"kind": "corridor", "corners": corners}
     link = city_report.place_link(facts, corridor)
-    lat, lon, zoom = city_report.stretch(corners)
-    assert link.endswith(f"?view=unusual&amp;corner=37.41000,-122.10000#{lat:.5f},{lon:.5f},{zoom}")
+    assert link.endswith("/town/crash-map.html?corner=37.41000,-122.10000")
+    # RD-01: the corner as the map keys it, a tie rounded away from zero as JavaScript's
+    # toFixed does (Python's own formatting writes 34.01562), for a corner and a
+    # corridor's first alike: with no framing, a key the map does not know opens the city.
+    tie = {"kind": "corner", "corners": [{"lat": 34.015625, "lon": -118.04}]}
+    assert city_report.place_link(facts, tie).endswith("?corner=34.01563,-118.04000")
+    ties = {"kind": "corridor", "corners": [*tie["corners"], {"lat": 34.02, "lon": -118.04}]}
+    assert city_report.place_link(facts, ties).endswith("?corner=34.01563,-118.04000")
     # With the margin, where a crash at one of its corners is beyond the city line.
     beyond = {
         "kind": "corner",
         "corners": [{"lat": 37.4, "lon": -122.1, "crashes_beyond_line": True}],
     }
-    assert "?view=unusual&amp;corner=37.40000,-122.10000&amp;area=all#" in city_report.place_link(
-        facts, beyond
+    assert city_report.place_link(facts, beyond).endswith(
+        "?corner=37.40000,-122.10000&amp;area=all"
     )
 
 

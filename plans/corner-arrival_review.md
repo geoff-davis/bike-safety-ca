@@ -92,3 +92,19 @@
 - I passed both generated links through the synthetic map JavaScript fixture. Both opened recorded crashes at zoom 18 without a popup. The boundary corner included the crash beyond the city line. The interior corner kept the city filter and showed both crashes. The site tests cover the coordinate fallback.
 - All 513 site, share and movement page tests passed. No open findings.
 - Verdict: accepted
+
+## Loop corner-arrival-4 (main merged in after #412 and #424)
+
+- Loop: `corner-arrival-4`, round 1 of at most 3, expires 2026-12-17T21:37Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: `origin/main` (now with #412 squashed as e95026d and #424) merged into the accepted head 9b39adc. The one conflict was `plans/email-text_review.md` (#412's review record), resolved to main's copy. `over-main.diff` is the whole PR against main now: this branch's own change only (corner_pages.py, test_site.py, this record).
+- Checks: the commit's hooks passed (lint, types, tests).
+- Snapshot: `/tmp/bsc-review/corner-arrival-4-r1`
+- Tree: `debbbdd7bfeb2397818504ae97172ac171d55266`
+
+## Verdict, corner-arrival-4, round 1
+
+- The diff against main passed the reverse check. Only the corner link, its site tests and this review record differ from main. No open findings.
+- Both generated links opened recorded crashes at zoom 18 without a popup in the synthetic map fixture. The boundary corner showed the crash across the city line. The interior corner kept the city filter and showed both crashes. Site tests also verified the coordinate fallback without a pin.
+- All 513 site, share and movement page tests passed. I did not repeat the browser checks this round.
+- Verdict: accepted

@@ -150,7 +150,8 @@
 
 - ET-03, ET-04: `share.city_letter(city, comparison, schools)` now names only what the page has: crashes always; the comparison with similar intersections only where `shows_unusual(city)`; children's school routes only where the city's route studies include schools (`_study_kinds`). Station-only or no-study cities get no route clause. Tests in `tests/test_share.py` cover all three lists.
 - Checks: `make lint`, `make typecheck`, `tests/test_share.py` and `tests/test_site.py` (175) pass.
-- Snapshot: `/tmp/bsc-review/email-text-2-r2`; Tree: `558ae618fe59655ff9f1e65e4a20c68ab1c6441f`
+- Snapshot: `/tmp/bsc-review/email-text-2-r2`
+- Tree: `558ae618fe59655ff9f1e65e4a20c68ab1c6441f`
 
 ## Verdict, email-text-2, round 2
 
