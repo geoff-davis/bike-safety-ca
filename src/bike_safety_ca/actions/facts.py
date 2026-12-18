@@ -2009,7 +2009,7 @@ def redesigns(
 
 def change_states(city: build.City) -> list[dict[str, Any]]:
     """Each changed corner's standing (``checks.rough_change``: ``state``, ``reason``,
-    its changes, crashes a year before and since, ``at``); none without that file."""
+    its changes, ``at``); none without that file."""
     path = city.folder / CHANGE_STATES
     if not path.exists():
         return []
@@ -2033,11 +2033,8 @@ def standing(corner: Corner, states: Sequence[Mapping[str, Any]]) -> dict[str, A
 
 def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
     """What a report says of a changed corner: its changes, why it stands where it does,
-    the "still seeing crashes" flag and the years of serious crashes since. The old
-    before-and-since figures (bike crashes a year, or with ``by_share`` the corner's share
-    of its police's bike crashes) are kept for checks; no page shows them."""
-    rate = row.get("rate") or {}
-    key = "share" if row.get("by_share") else "per_year"
+    the "still seeing crashes" flag and the years of serious crashes since; no crash
+    counts before and since (Geoff, 2026-12-18)."""
     return {
         "state": row["state"],
         "reason": row["reason"],
@@ -2046,16 +2043,6 @@ def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
             {k: c[k] for k in ("month", "label", "source", "note_only") if c.get(k)}
             for c in row.get("changes", [])
         ],
-        "by_share": bool(row.get("by_share")),
-        "margin": row.get("margin"),  # None from a check run before the margin
-        "word": row.get("word"),
-        "history": list(row.get("history") or []),
-        "at_least": bool(row.get("flagged_since")),
-        "before": (rate.get("before") or {}).get(key),
-        "after": (rate.get("since") or {}).get(key),
-        # Bike crashes a year, shown beside a share for reference: the share decides.
-        "per_year_before": (rate.get("before") or {}).get("per_year"),
-        "per_year_after": (rate.get("since") or {}).get("per_year"),
         # The watching rule's flag and dated line (Geoff, 2026-12-18): no counts.
         "still_seeing": bool(row.get("still_seeing")),
         "serious_years": [int(y) for y in row.get("serious_years") or []],

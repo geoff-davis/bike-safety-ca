@@ -18,8 +18,8 @@ those alone) changes it somewhat. A city with fewer than ``MIN_SCATTER`` such co
 or an estimate outside 0 to ``MAX_SCATTER``, uses ``DEFAULT_SCATTER`` instead.
 
 Months are left out as in ``checks.corner_change``:
-- every crash in a flagged agency-year (``before_after.flags`` and
-  ``past_changes.between_falls``), whoever reported it, before anything is counted;
+- every crash in a flagged agency-year (``before_after.flagged_years``), whoever
+  reported it, before anything is counted;
   then the corner agency's flagged years, and any month its agency recorded no bike
   crash in that year, from the corner's months and crashes alike;
 - the month of the change and ``GAP_MONTHS`` after it;
@@ -56,7 +56,6 @@ import argparse
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -87,98 +86,10 @@ FILE = "rough_change.json"
 
 FEWER, MORE, UNCLEAR, SOON, NONE = "fewer", "more", "no clear change", "too soon", "nothing to test"
 
-# Where a listed corner stands, before the watching rule (issue 414, 2026-12-17): a
-# change under ``TOO_SOON`` months old took the corner off the ranked list as too soon to
-# tell; an older one did too when its figure since was lower than before by more than
-# the margin (``LOWER_MARGIN``, 10%), with at least ``MIN_SINCE`` usable months since. ``standing``
-# still works this out, kept as ``share_state``; ``watch`` sets the list now. A change
-# marked ``note_only`` (paint alone, or a project that only ends at the corner) never
-# takes the corner off.
+# Where a listed corner stands under the watching rule (``watch``). A change marked
+# ``note_only`` (paint alone, or a project that only ends at the corner) never takes the
+# corner off the list.
 NOTED, WATCHING = "noted", "watching"
-
-
-def per_year(
-    crash_months: np.ndarray,
-    months: np.ndarray,
-    month: int,
-    agency_months: np.ndarray | None = None,
-    own_agency: np.ndarray | None = None,
-) -> dict[str, Any]:
-    """Bike crashes and observed months before and since ``month`` (the change's own
-    month counts as since), crashes a year in each, and, given the months of the
-    agency's bike crashes, the corner's share of them per 1,000; months already without
-    the left-out ones, and no months dropped around the change."""
-    found: dict[str, Any] = {}
-    for label, before in (("before", True), ("since", False)):
-
-        def inside(m: np.ndarray, before: bool = before) -> np.ndarray:
-            return np.isin(m, months) & ((m < month) if before else (m >= month))
-
-        n, span = int(inside(crash_months).sum()), int(inside(months).sum())
-        found[label] = {
-            "crashes": n,
-            "months": span,
-            "per_year": round(12 * n / span, 2) if span else None,
-        }
-        if agency_months is not None:
-            # The share's top is the corner's crashes the same agency reported (CS-02).
-            mine = n if own_agency is None else int(inside(own_agency).sum())
-            city = int(inside(agency_months).sum())
-            found[label] |= {
-                "agency_crashes": mine,
-                "city": city,
-                "share": round(1000 * mine / city, 1) if city else None,
-            }
-    return found
-
-
-# How much lower a corner's figure since its change must be than before for it to leave
-# the list: 10%, so a call does not turn on a hair (a 10.3 vs 10.2 per 1,000 share, from
-# one crash before and one since) or on which month the records end.
-LOWER_MARGIN = 0.10
-
-
-def check_margin(margin: float) -> float:
-    """``margin`` if it is a finite fraction from 0 up to (not including) 1; else an error."""
-    if not (math.isfinite(margin) and 0 <= margin < 1):
-        raise ValueError(f"margin must be a fraction from 0 up to 1, not {margin}")
-    return margin
-
-
-def standing(
-    changes: Sequence[Mapping[str, Any]],
-    rate: Mapping[str, Any],
-    age: int,
-    by_share: bool = False,
-    margin: float = LOWER_MARGIN,
-) -> tuple[str, str]:
-    """``(state, reason)`` for a corner with confirmed ``changes``; ``rate`` from
-    ``per_year`` at the change that sets its clock, ``age`` months since that change.
-    ``by_share`` (every city's setting, issue 414) judges by the corner's share of the
-    agency's bike crashes, which a fall in reporting on every street alike leaves alone;
-    without it, by bike crashes a year.  "Lower" means lower by more than ``margin`` of
-    the before figure: one a hair lower (one crash before and one since, the city's
-    total a little higher) stays, the cautious side, which hides nothing.  Fewer than ``MIN_SINCE``
-    months left since, once flagged years are out, cannot be judged: the corner stays,
-    with its note."""
-    counted = [c for c in changes if not c.get("note_only")]
-    if not counted:
-        return NOTED, str(changes[0]["note_only"])
-    if age < TOO_SOON:
-        return WATCHING, "too_soon"
-    if rate["since"]["months"] < MIN_SINCE:
-        return NOTED, "unmeasured"
-    # Counts over their denominators, compared by cross-multiplying: rounded rates can tie
-    # where the counts differ (CS-01).
-    base, top = ("city", "agency_crashes") if by_share else ("months", "crashes")
-    before, since = rate["before"], rate["since"]
-    if not before.get(base) or not since.get(base) or top not in before:
-        return NOTED, "unmeasured"
-    # Exact: the margin as a decimal fraction, the counts as integers, so a fall of exactly
-    # the margin is not "more than" it (SE-05).
-    keep = 1 - Fraction(str(check_margin(margin)))
-    fewer = Fraction(since[top]) * before[base] < keep * before[top] * since[base]
-    return (WATCHING, "fewer") if fewer else (NOTED, "no_lower")
 
 
 def agency_rates(
@@ -422,25 +333,21 @@ def study(
     flagged: set[tuple[str, int]],
     drop: int = DROP,
     rho: float | None = None,
-    by_share: bool = False,
-    margin: float = LOWER_MARGIN,
-    ranking: Mapping[Any, tuple[float, float, float]] | None = None,
+    *,
+    ranking: Mapping[Any, tuple[float, float, float]],
     watch_months: int = 12 * WATCH_YEARS,
 ) -> dict[str, Any]:
     """Each changed corner's counts and word, the city line, and ``rho``.
 
-    ``ranking``, by site: the ranking's background bike crashes over its years and the
-    prior shape, for the watching rule (``watch``), which then sets ``state`` and
-    ``reason``; the share test's verdict is kept as ``share_state`` and
-    ``share_reason``, a tool's figures that no page shows.
+    ``ranking``, by site: the ranking's background bike crashes over its years, the
+    prior shape and the spread power, for the watching rule (``watch``), which sets
+    ``state`` and ``reason``; a corner with no fit in it stays watched (``no_record``).
 
     ``events``: placed crashes with ``site``, ``month``, ``agency`` and ``bike``
     (``corner_change.load``); ``changed``: corners as ``past_changes.corners`` gives
     them, judged from their latest confirmed physical change (the first change when
-    every one is note-only), with each earlier physical one in ``history``; ``unchanged``: the sites with no
-    recorded change, planned or built, to estimate ``rho`` from, unless ``rho`` is
-    given.  Without ``ranking``, ``state`` and ``reason`` follow ``standing``, by
-    share of its agency's bike crashes when ``by_share``."""
+    every one is note-only); ``unchanged``: the sites with no recorded change, planned
+    or built, to estimate ``rho`` from, unless ``rho`` is given."""
     if drop < 0:
         raise ValueError("drop must be 0 or more months")
     if watch_months < 0:
@@ -461,7 +368,6 @@ def study(
         else events.iloc[:0]
     )
     serious_months = {site: g.month.to_numpy(int) for site, g in worst.groupby("site")}
-    by_agency = {str(a): g.month.to_numpy(int) for a, g in bike.groupby(bike.agency.astype(str))}
 
     def series(site: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
         own = by_site.get(site)
@@ -493,8 +399,7 @@ def study(
     rows = []
     for corner in changed:
         # The latest confirmed physical change sets the clock (paint-only and ends-here
-        # changes do not); an earlier one is kept as history, with bike crashes a year
-        # before it and from it until the latest (Geoff's default, 2026-12-17).
+        # changes do not; Geoff's default, 2026-12-17).
         # With only note-only changes, the first of them dates the corner, as before (CS-10).
         physical = [
             month_number(str(c["month"])) for c in corner["changes"] if not c.get("note_only")
@@ -505,43 +410,24 @@ def study(
             else min(month_number(str(c["month"])) for c in corner["changes"])
         )
         crashes, months, weights, agency = series(corner["site"])
-        until = months < month
-        history = [
-            {"month": month_text(m0)}
-            | {
-                side: {k: v for k, v in r.items() if k in ("crashes", "months", "per_year")}
-                for side, r in per_year(crashes[crashes < month], months[until], m0).items()
-            }
-            for m0 in sorted(set(physical) - {month})
-        ]
-        own = by_site.get(corner["site"])
-        same = (
-            own[own.agency.astype(str) == agency].month.to_numpy(int)
-            if own is not None
-            else np.array([], dtype=int)
-        )
-        rate = per_year(crashes, months, month, by_agency.get(agency), same)
-        state, reason = standing(corner["changes"], rate, last - month, by_share, margin)
-        share_state, share_reason, still = state, reason, False
-        if ranking is not None:
-            after = months > month + GAP_MONTHS
-            fit = ranking.get(corner["site"])
-            whole = float(weights.sum())
-            # The list's own test on the months since: the background scaled to them by
-            # the agency's share of bike crashes in them, and the prior shape the ranking
-            # gives a background that size (``background ** (2 - p) / alpha``), as it
-            # would for any corner with that record.
-            part = float(weights[after].sum()) / whole if whole > 0 else 0.0
-            since_bits = (
-                (
-                    int((crashes > month + GAP_MONTHS).sum()),
-                    fit[0] * part,
-                    fit[1] * part ** (2 - fit[2]),
-                )
-                if fit is not None and after.any() and part > 0
-                else None
+        after = months > month + GAP_MONTHS
+        fit = ranking.get(corner["site"])
+        whole = float(weights.sum())
+        # The list's own test on the months since: the background scaled to them by the
+        # agency's share of bike crashes in them, and the prior shape the ranking gives a
+        # background that size (``background ** (2 - p) / alpha``), as it would for any
+        # corner with that record.
+        part = float(weights[after].sum()) / whole if whole > 0 else 0.0
+        since_bits = (
+            (
+                int((crashes > month + GAP_MONTHS).sum()),
+                fit[0] * part,
+                fit[1] * part ** (2 - fit[2]),
             )
-            state, reason, still = watch(corner["changes"], last - month, since_bits, watch_months)
+            if fit is not None and after.any() and part > 0
+            else None
+        )
+        state, reason, still = watch(corner["changes"], last - month, since_bits, watch_months)
         # A fatal or severe-injury bike crash since the change gets a dated line of its
         # own, whatever the counts say (Geoff, 2026-12-18); not the "still seeing" flag.
         serious = sorted(
@@ -553,18 +439,12 @@ def study(
             "site": corner["site"],
             "name": corner["name"],
             "month": month_text(month),
-            "history": history,
             "changes": list(corner["changes"]),
-            "rate": rate,
             "state": state,
             "reason": reason,
             "still_seeing": still,
             "serious_years": serious,
-            "watch_years": watch_months // 12 if ranking is not None else None,
-            "share_state": share_state,
-            "share_reason": share_reason,
-            "by_share": by_share,
-            "margin": margin,
+            "watch_years": watch_months // 12,
             "flagged_since": bad,
         }
         since, total, share, before_months, since_months = found
@@ -631,21 +511,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         " Altos, whose remaining reports look evenly spread, December 2026)",
     )
     parser.add_argument(
-        "--margin",
-        type=float,
-        default=LOWER_MARGIN,
-        help="how much lower, as a fraction of the before figure, a changed corner's"
-        " figure since must be in the old share comparison (share_state, for checks;"
-        f" it does not set the list) (default {LOWER_MARGIN})",
-    )
-    parser.add_argument(
-        "--by-rate",
-        action="store_true",
-        help="in the old share comparison (share_state, for checks; it does not set the"
-        " list), use bike crashes a year, not the share of the police agency's bike"
-        " crashes (the city's judge_by_share)",
-    )
-    parser.add_argument(
         "--area-crashes",
         type=Path,
         help="the crash folder whose table, with the neighbouring cities, the flagged"
@@ -653,16 +518,25 @@ def main(argv: Sequence[str] | None = None) -> None:
         " city's own, which a city-only table cannot judge)",
     )
     args = parser.parse_args(argv)
-    try:
-        check_margin(args.margin)
-    except ValueError as error:
-        parser.error(str(error))
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
     if args.watch_years < 1:
         parser.error("--watch-years must be 1 or more")
     if args.scatter is not None and not (math.isfinite(args.scatter) and 0 <= args.scatter < 1):
         parser.error("--scatter must be at least 0 and below 1")
+    # The watching rule tests each changed corner's record since on the ranking's fit.
+    ranked = args.out / RANKING
+    if not ranked.exists():
+        parser.error(
+            f"no ranking at {ranked}: run the ranking for this city first; the watching rule"
+            " needs it"
+        )
+    fit = ranking_fit(ranked)
+    if not fit:
+        parser.error(
+            f"the ranking at {ranked} gives no usable fit: run the ranking for this city"
+            " again; the watching rule needs it"
+        )
     config = load_config(args.config)
     sites, _, events = load(config, args.processed)
     marked = flagged_years(
@@ -699,10 +573,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         marked,
         args.drop,
         args.scatter,
-        by_share=config.judge_by_share and not args.by_rate,
-        margin=args.margin,
         ranking=by_site(
-            ranking_fit(args.out / RANKING),
+            fit,
             {
                 c["site"]: (float(sites.geometry[c["site"]].x), float(sites.geometry[c["site"]].y))
                 for c in changed

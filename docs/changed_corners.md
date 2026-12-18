@@ -315,9 +315,11 @@ Francisco drop" on the [method page](change_evaluation_method.md).
 - `python -m bike_safety_ca.checks.rough_change` decides each corner's state
   (`watching`, `noted` or `cleared`) and writes `rough_change.json` in the city's output
   folder. `--watch-years` (default 4) sets the watch, and `--keep-flagged` keeps the
-  short years (Los Altos). `--by-rate` changes only the old before-and-since comparison,
-  which the file still records.
+  short years (Los Altos). It needs the city's ranking
+  (`ranking/intersection_ranking.csv` in the same folder) and stops with an error
+  without it.
 - `report/changed.py` turns that file into the map's marks and notes.
   `actions/facts.py` drops the corners that have left the list and gathers the watched
   ones for the report.
-- `checks/past_changes.py` reads the change lists and matches them to intersections.
+- `checks/past_changes.py` reads the change lists and matches them to intersections;
+  it no longer counts crashes or writes a file.

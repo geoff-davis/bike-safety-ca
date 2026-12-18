@@ -13,10 +13,10 @@
 # A date known only to the year cannot bound a corner's before and since periods,
 # so a corner with such a project is left out, with any month-dated work there.
 # Kept apart from changes.yaml, which the city reports read; the format is the same.
-# For the per-corner test and the report's past-changes section, e.g.:
-#   python -m bike_safety_ca.checks.past_changes --config config/berkeley.yaml \
+# For the list check (it needs the city's ranking in the output folder), e.g.:
+#   python -m bike_safety_ca.checks.rough_change --config config/berkeley.yaml \
 #     --processed data/processed/berkeley --changes config/streets/berkeley_changes.yaml \
-#     --source "City of Berkeley project pages" --out output/<the city's site folder>
+#     --out output/<the city's site folder>
 # Not here: projects the map could not match to an intersection, and corners with
 # a project dated to the year only:
 #   Ninth St pathway (Phase II) (9th St terminus to Murray St / Emeryville Greenway (crossing Ashby Ave)), 2021: no line

@@ -52,4 +52,3 @@ prints:
 timeline_events: streets/changes.yaml
 
 flagged_years: keep
-judge_by_share: true

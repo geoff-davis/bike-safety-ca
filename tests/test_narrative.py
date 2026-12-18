@@ -1756,3 +1756,11 @@ def test_each_kind_of_estimate_says_which_it_is() -> None:
     )
     refused = slotted_in(facts, "There were {street.1.typical_crashes}.")[1]
     assert any("{street.1.typical_crashes} is not in the facts" in p for p in refused)
+
+
+def test_an_old_facts_files_past_changes_never_reaches_the_writer() -> None:
+    # Facts written before 2026-12-18 can still hold "past_changes" (null or counts):
+    # the writer's input, and so a saved draft's digest, is the same as without it.
+    plain = nv.writer_input(made_up(), {})
+    for legacy in (None, {"corners": [{"name": "Elm Road / Oak Street", "before": 4, "since": 1}]}):
+        assert nv.writer_input(made_up() | {"past_changes": legacy}, {}) == plain

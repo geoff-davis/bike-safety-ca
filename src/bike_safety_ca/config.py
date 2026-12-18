@@ -109,12 +109,8 @@ class Config:
     synthetic: bool = False
     # What the before/after tools do with the years a department's reports ran short
     # (``before_after.flagged_years``): leave them out (``leave_out``), or keep them, the
-    # counts then a floor (``keep``); and whether ``rough_change``'s old before-and-since
-    # comparison uses the corner's share of the department's bike crashes
-    # (``judge_by_share``) rather than crashes a year. Since the watching rule
-    # (2026-12-18) that comparison is a figure for checks only: it does not set the list.
+    # counts then a floor (``keep``).
     flagged_years: str = "leave_out"
-    judge_by_share: bool = True
     # Optional framings of the crash map to print with ``report map --pdf``.
     prints: tuple[Print, ...] = ()
     # Optional: draw the crash map's streets and crashes only within this many metres
@@ -342,11 +338,6 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
     if raw.get("flagged_years", "leave_out") not in ("leave_out", "keep"):
         raise ValueError(
             f"{path}: flagged_years: must be leave_out or keep, not {raw['flagged_years']!r}"
-        )
-    if not isinstance(raw.get("judge_by_share", True), bool):
-        raise ValueError(
-            f"{path}: judge_by_share: must be true or false, without quotes,"
-            f" not {raw['judge_by_share']!r}"
         )
     if not isinstance(raw.get("synthetic", False), bool):
         raise ValueError(
