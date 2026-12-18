@@ -62,6 +62,8 @@ from bike_safety_ca.report import codes, kinds, movement, ranking, study_streets
 from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
 
+PAST_CHANGES = "past_changes.json"  # checks.past_changes.FILE, in the city's output folder
+
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
 SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
@@ -2004,6 +2006,16 @@ def redesigns(
     return found
 
 
+def past_changes(city: build.City) -> dict[str, Any] | None:
+    """How the city's past street changes have gone, as ``checks.past_changes`` wrote it
+    in the city's output folder; None without that file, or with no changed corner."""
+    path = city.folder / PAST_CHANGES
+    if not path.exists():
+        return None
+    held = json.loads(path.read_text())
+    return held if held.get("corners") else None
+
+
 def facts(
     city: build.City,
     most: int = MOST,
@@ -2196,6 +2208,7 @@ def facts(
         "streets_method": streets_method(city),
         "patterns": found_patterns,
         "next_steps": next_steps,
+        "past_changes": past_changes(city),
         "numbers": numbers.held,
         "credits": credits,
     }
