@@ -3826,6 +3826,21 @@ def test_changed_corners_leave_the_list_or_keep_a_note(tmp_path: Path) -> None:
     assert before["changed_watching"] == []
 
 
+def test_a_cleared_corner_leaves_the_list_altogether(tmp_path: Path) -> None:
+    # Geoff, 2026-12-18: past its watching years with a record since that does not stand
+    # out, a changed corner is neither ranked nor watched, and the rest move up.
+    city = _city(tmp_path)
+    before = F.facts(city)
+    spot = {c["name"]: [c["lat"], c["lon"]] for e in before["entries"] for c in e["corners"]}
+    rows = [_changed(spot["Cedar Street / Fir Street"], "cleared", "not_since")]
+    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    found = F.facts(city)
+    names = [c["name"] for e in found["entries"] for c in e["corners"]]
+    assert "Cedar Street / Fir Street" not in names
+    assert found["changed_watching"] == []
+    assert [e["place"] for e in found["entries"]] == list(range(1, len(found["entries"]) + 1))
+
+
 def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: Path) -> None:
     # CS-04: the places to watch are not ranked, so a changed one keeps its place there,
     # with what is known so far, and is not moved to "Changed, still watching".

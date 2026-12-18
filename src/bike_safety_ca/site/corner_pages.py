@@ -90,7 +90,8 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
             state = changed.at(states, lat, lon)
-            watched = state is not None and state.get("state") == "watching"
+            # Watched or cleared: off the numbered list (``changed.split``).
+            watched = state is not None and state.get("state") in changed.UNLISTED
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
             if not watched:
                 number += 1

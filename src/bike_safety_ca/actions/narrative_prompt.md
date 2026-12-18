@@ -74,6 +74,10 @@ Write only from the fact file. Follow these rules:
    child cyclist").
 8. For a past change to a street, give what was changed and its dates only: no
    crash counts before, after or since it, and never say whether the change worked.
+   For a changed corner still being watched (state `watching`): when it has
+   `still_seeing`, you may say it is still seeing crashes; when it has
+   `serious_years`, you may say a serious crash was recorded there in those years.
+   Neither with a count, and neither for any other corner.
 9. Next steps describe a process (who to bring the intersection to, what to
    check, what to apply for). Never name a specific design such as a lane, a
    signal or a crossing. Each next step cites the id of one of the file's

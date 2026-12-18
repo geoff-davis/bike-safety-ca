@@ -2057,6 +2057,10 @@ def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
         # Bike crashes a year, shown beside a share for reference: the share decides.
         "per_year_before": (rate.get("before") or {}).get("per_year"),
         "per_year_after": (rate.get("since") or {}).get("per_year"),
+        # The watching rule's flag and dated line (Geoff, 2026-12-18): no counts.
+        "still_seeing": bool(row.get("still_seeing")),
+        "serious_years": [int(y) for y in row.get("serious_years") or []],
+        "watch_years": row.get("watch_years"),
     }
 
 
@@ -2080,6 +2084,9 @@ def facts(
     # watch, with the note: that list is not ranked.
     states = change_states(city)
     stood = {id(c): standing(c, states) for c in found}
+    # A corner past its watching years whose record since the change does not stand out
+    # is off the list altogether (Geoff, 2026-12-18): not ranked, not watched.
+    found = [c for c in found if (stood[id(c)] or {}).get("state") != "cleared"]
     ranked = {id(c) for c in choose(found, most)[0]}
     held_back = [
         c

@@ -28,15 +28,15 @@ Counting the crashes before and after is not enough, for three reasons:
 Six cities so far have a list of confirmed street changes: San Francisco, Oakland,
 Berkeley, Cupertino, Palo Alto and Los Altos. For each we do three things.
 
-1. **Check each changed corner on the city's "More crashes than similar intersections"
-   list** (the numbered places in the city report and on the city page). We compare the
-   corner's share of the city's bike crashes before its latest physical change with its
-   share since. Using the share means a citywide rise or fall in riding or police
-   reporting does not make the corner look safer or worse. If the share is lower by more
-   than a tenth since the change, or the change is less than two years old, the corner moves to a section
-   called "Changed, still watching". Otherwise, or when there is too little record to
-   tell, it stays on the list with a dated note. Readers see only where the corner is
-   and what was changed and when, not the shares or counts the rule used.
+1. **Watch each changed corner on the city's "More crashes than similar intersections"
+   list** (the numbered places in the city report and on the city page). For four years
+   after its latest physical change the corner leaves the list for a section called
+   "Changed, still watching". It is flagged "Still seeing crashes" if its bike crashes
+   since the change would put it on the list by themselves, and a fatal or
+   severe-injury bike crash since the change gets a dated line of its own. After four
+   years the corner is ranked again on its crashes since the change alone: it goes back
+   on the list with a dated note if they stand out, and leaves the list if not. Readers
+   see only what was changed and when, the flag and the dated line, never the counts.
 2. **Add up the changed corners across the city.** We compare the bike crashes at those
    corners since their changes with the number we would expect if nothing had changed.
    We work out "expected" in two ways and report both: a simple one that follows the
@@ -146,88 +146,68 @@ confirmed change stays on the "More crashes than similar intersections" list (th
 numbered places in the city report, and the stand-out corners on the city page and crash
 map). In this part "the ranked list" means that list. The "Risky intersections" list is
 not changed, and a corner among the places to watch (few crashes, none serious) stays
-there. The check compares the corner only with its own past.
+there. The project owner settled the rule on 2026-12-18; it replaced a comparison of
+the corner's share of the city's bike crashes before and since the change, which a
+corner picked after a bad stretch passes by chance (regression to the mean).
 
-The list check is separate from the per-corner test described under "The two city
-totals". The project owner settled its rules on 2026-12-17.
+#### Why a watching period
 
-#### The measure
-
-In every city the measure is the corner's share of the bike crashes reported by its
-main police agency, the one that files most of its reports. It is worked out over the
-usable months since the corner's latest physical change, and again over the usable
-months before it. If riding or reporting rises or falls by the same proportion at the
-corner and across the agency, the share does not change. Bike crashes a year over the
-same months are shown beside the share for reference, and do not decide.
-
-Hayward, Alameda, Santa Clara and Santa Rosa have gaps in reporting but no change list
-yet, so the check does not run there. If one gets a list, the share is only safe where
-the reports that remain are spread evenly across the city; in Hayward they are not
-("Other cities" below).
-
-Which months are usable:
-
-- The month of the change counts as after the change, and no months around the change
-  are dropped.
-- Years in which a police department's reporting is flagged as unusual ("How a year is
-  flagged" below) are left out, except in Los Altos ("Palo Alto and Los Altos" below).
-- The latest month, and any months before it that look short of reports, are left out
-  ("Late filing" below).
-- A year in which the corner's main police department recorded no bike crashes anywhere
-  in the city is left out, since the corner's crashes cannot be weighed against it. So a
-  change more than two years old can still have under 12 usable months since.
+A corner reaches the list on years of crashes, so a corner the city has just rebuilt
+would stay listed for years on crashes from before the work. Ranking it on its record
+since the change alone would take it off at once, since it takes years for any corner
+to build a record that stands out. The rule does neither: the corner is watched for a
+set time (`WATCH_YEARS`, four; `--watch-years` in `checks.rough_change`), then judged on
+the record since. Four years was picked from a check on unchanged corners in 22
+cities' records (December 2026), judging each short window against the corner's other
+years. Among busy corners (a background of at least 0.25 bike crashes a year), 15% of
+those a four-year window listed were ordinary in the other years, against 20 to 24%
+for three years, six years, a watch that runs until a set number of crashes is expected
+at similar corners, or a length set by the city's crash rate. Quiet corners are judged
+poorly at every length (about half of those listed were ordinary otherwise): even eight
+years gives them under half a crash expected. Watching them longer put more of them
+back on the list without judging them better, and tilted the list toward them.
 
 #### Which change counts
 
 - A paint-only change, or a project that only ends at the corner, gets a dated note and
   never takes the corner off the list.
-- A place changed only in part counts as changed, and the rule below decides.
+- A place changed only in part counts as changed.
 - With several changes, the latest confirmed physical change sets the clock. Paint-only
-  and ends-here changes do not reset it. Earlier changes are shown as history.
+  and ends-here changes do not reset it.
+
+#### The test on the record since
+
+The test is the list's own (`crash_history.unusual`): at least two bike crashes, and a
+chance of 0.90 or more that the corner's underlying rate is above that of similar
+intersections. The corner's background (what similar intersections see) comes from the
+ranking, matched to the corner by place. It is scaled down to the usable months since
+the change by the share of the police agency's bike crashes that fell in them, so a
+citywide rise or fall in riding or reporting is allowed for. The pull toward similar
+intersections is the one the ranking gives any corner with a background that size
+(`background ** (2 - p) / alpha`), so the bar is exactly the list's own: a quiet corner
+needs a bigger multiple of its background than a busy one, as on the list. Usable months leave out
+the change month and the month after, years in which the police department's reporting
+is flagged as unusual ("How a year is flagged" below; except in Los Altos), and the
+latest months that look short of reports ("Late filing" below).
 
 #### The rule, in order
 
-For a corner with a physical change, in order:
+For a corner with a physical change:
 
-1. Under 24 months since the change, it is too soon to tell. The corner leaves the
-   ranked list for a section called "Changed, still watching". The age is measured to
-   the last month before those that look short of reports ("Late filing" below).
-2. A corner can't be judged (the tool's word is "unmeasured") if it has under 12 months
-   of usable records since the change, or if its main police agency recorded no bike
-   crashes anywhere in the city before the change, or none since. Such a corner stays
-   on the list, with a dated note.
-3. Otherwise the check compares the corner's share since the change with its share
-   before. If it is lower by more than a tenth of the before share, the corner moves to
-   "Changed, still watching" and the places below it move up. If not, the corner stays
-   on the list with a dated note. The margin (`LOWER_MARGIN`, 10%) keeps a call from
-   turning on a hair: a corner with one bike crash before and one since can read a
-   little lower only because the city's total grew. Staying on the list is the cautious
-   side, since it hides nothing.
+1. Under four years since the change (measured to the last month before those that look
+   short of reports): the corner leaves the ranked list for "Changed, still watching",
+   and the places below it move up. It is flagged "Still seeing crashes" when its record
+   since passes the test. A fatal or severe-injury bike crash recorded after the change
+   month adds "A serious crash was recorded here in <year>.", counted from every year on
+   record, flagged or late ones included. These do not put it back on the list.
+2. Four years or more since the change, with no usable month since or no ranking figure
+   for the corner: it stays on "Changed, still watching".
+3. Otherwise, if the record since passes the test, the corner is back on the list with
+   a dated note; if not, it is cleared and leaves the list, with no note.
 
 The "Changed, still watching" section names only corners that would otherwise have
-appeared on the ranked list.
-
-#### The rough test, and the wording of the note
-
-The rough test is no longer shown to readers (December 2026); it is kept as a tool.
-It used to set the wording of the note on a corner with a lower share. The rough test works
-out how the corner's bike crashes would split between before and since with no change,
-given its police agency's bike crashes across the city each year. It leaves out the
-month of the change, the month after, and the 12 months before, because corners are
-often fixed after a bad run.
-
-Where a count as low as the corner's would happen less than 1 time in 20 with no change,
-the note said "Lower share so far". Otherwise it said "Lower share so far, but too few
-crashes to tell". The test does not move a corner on or off the list.
-
-#### How to read the result
-
-Read the result as a rough way to order the list, not a finding that a project worked.
-The rule compares a corner with its own past, so a corner picked after a bad stretch
-will tend to read lower with no change at all (regression to the mean). A few
-years of crashes at one corner can rise or fall by chance. That is why readers are not
-shown it: "Changed, still watching" lists what was changed and when, and says the corners
-are not called fixed.
+appeared on the ranked list. The earlier share comparison still runs as a tool; its
+verdict is kept as `share_state` and `share_reason` and no page shows it.
 
 ### The two city totals
 
@@ -315,7 +295,9 @@ show changed corners this way:
 - a corner that stays on the list has a note saying what was changed and when, with its
   source, and "(paint only)" or "(the project ends here)" where that applies;
 - "Changed, still watching" lists the corners off the list for now, with what was
-  changed and when, and says they are not called fixed;
+  changed and when, "Still seeing crashes" where that applies and the year of any
+  serious crash since, and says they are not called fixed;
+- a corner cleared after its watching years is not listed;
 - a corner's crash timeline marks each change as a date, with nothing shaded or counted
   before and after it;
 - "Changed recently" under a corner gives the changes and their dates.
@@ -551,7 +533,7 @@ Where the rule is used:
 
 - The list check, the past-changes counts and the per-corner test count crashes only to
   that month.
-- The list check's "too soon" age is measured to it.
+- The list check's watching age is measured to it.
 
 #### The effect
 
