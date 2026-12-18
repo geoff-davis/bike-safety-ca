@@ -217,6 +217,8 @@ limits on using the data near a lawsuit.
   the formula, how it was tested, and the data behind it.
 - [How counties are compared](docs/county_rates_method.md): the hospital
   report's method.
+- [Corners the city has changed](docs/changed_corners.md): how a rebuilt
+  intersection is watched, then ranked again.
 - [Case study: Los Altos](docs/case_study_los_altos.md).
 
 ## Development
