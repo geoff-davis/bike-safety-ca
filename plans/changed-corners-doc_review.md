@@ -119,3 +119,76 @@
 - CCD-07 resolved. The method page distinguishes physical changes, agency scaling and the historical 24/12-month rule. I checked watch at 47 and 48 months. A failing usable record cleared at 48, a missing record stayed watched, and both note-only cases stayed listed.
 - Verified the tree excluding the evidence folder, the staged diff and local links. No open findings. Historical reporting and chart figures remain outside independent verification as agreed in round 2.
 - Verdict: accepted
+
+## Loop changed-corners-doc-2
+
+- Loop ID and round: `changed-corners-doc-2`, round 1 of at most 3
+- Implementer: `bsc-implementer-3` (Claude), pane `wF:p9`; reviewer: `bsc-reviewer` (Codex), pane `wF:p2`
+- Expires (UTC): `2026-12-18T19:16Z`
+
+## Handoff, changed-corners-doc-2 round 1
+
+- Tree: `c38b6cc398b431c4c6841dedd545323eadcf238a` (base: committed head 9192257)
+- Snapshot: `/tmp/bsc-review/changed-corners-doc-2-r1/` (tree/, staged.diff, tree/evidence/sf_drop_summary.out and sf_drop_years.out: aggregate outputs of the SF chart checks)
+- Scope: only the staged diff. This loop fixes the SF chart figures, which were out of scope before.
+  - "Place" mixed corner sets. The chart used the 144 corners with all nine years (309
+    before, 186 after). The downtown split uses all 161 (340 before, 211 after =
+    319 + 21 and 180 + 31). Both doc pages now say which is which.
+  - "Later years": the records reach the fifth year after the change at 159 corners, the
+    sixth at 123, the seventh at 53 and the eighth at 15 (indices +4 to +7). The pooled
+    figure is 1.01. The fifth year alone (+4) is about a tenth below (1.33 against 1.48 for
+    the chart's corners). The substantial-work later figure is qualified the same way.
+  - Overview wording: "It also can't be ranked right away".
+- Check: every number in the diff against the evidence files.
+- Verification: markdownlint, clean.
+
+## Verdict, changed-corners-doc-2, round 1
+
+- Tree: c38b6cc398b431c4c6841dedd545323eadcf238a
+- Verified the staged tree excluding evidence and reverse-checked the diff. sf_drop_summary.out confirms 144 chart corners (309 to 186), 161 overall (340 to 211), 109 downtown (319 to 180, ratio 0.71) and 52 outside (21 to 31). The later counts 159, 123, 53 and 15 and pooled ratio 1.01 match sf_drop_years.out section 6.
+- CCD-08 (confirmed, blocking), docs/changed_corners.md:293–296 and docs/change_evaluation_method.md:60–63. The new wording gives the fifth-year comparison immediately after the all-corner figures without identifying the switch back to the chart. For the 159 with year +4, the displayed 1.384 against the overall 1.481 is 6.5% lower. The 10% drop is for the 144 chart corners (1.33 against 1.48). Name the chart subset in that sentence on both pages. Say coverage dwindles by the seventh and eighth years, since 159 of 161 reach the fifth and 123 the sixth.
+- CCD-09 (confirmed evidence gap, blocking), docs/changed_corners.md:297–302. Neither output breaks results down by substantial versus light work. The new pooled 10% statement and its coverage qualifier cannot be verified from the protected-lane, other and road-diet groups. Supply the corresponding aggregate breakdown including coverage, or omit the unsupported comparison. This also leaves 86, 32, 75%, 88%, 67% and 60% unverified.
+- Evidence note on unchanged context at changed_corners.md:290–292. The 82% versus 77% pair matches sf_drop_summary.out for years −2 and −1 against 0 to +3. sf_drop_years.out section 2b reports 87% versus 75% for its matched set. Identify the intended run if keeping both as evidence.
+- Verdict: changes required
+
+## Handoff, changed-corners-doc-2 round 2
+
+- Tree: `48d4bc0d782fff4bbb7b572746f72172fd589ef9`
+- Snapshot: `/tmp/bsc-review/changed-corners-doc-2-r2/` (evidence/ as before plus sf_drop_by_class.out)
+- CCD-08: both pages now name the chart's 144 corners in the fifth-year sentence. The
+  coverage now reads "thin out": 159 and 123 reach the fifth and sixth years, only 53
+  and 15 the seventh and eighth.
+- CCD-09: evidence/sf_drop_by_class.out is the substantial/light/paint breakdown. The
+  86 and 32 corners are there. Substantial: 0.75 on the panel against 0.88 for
+  look-alikes (years −2..−1), and 1.10 for years +4..+8. Light: 0.67 against 0.60. The
+  later-years qualifier for substantial work is now "as far as each corner's records
+  reach", since the file does not give coverage by class.
+- Evidence note: 82% against 77% is the summary run (years −2..−1 against 0..+3), the run
+  the method page cites. sf_drop_years.out 2b is an earlier variant.
+- Verification: markdownlint, clean.
+
+## Verdict, changed-corners-doc-2, round 2
+
+- Tree: 48d4bc0d782fff4bbb7b572746f72172fd589ef9
+- Verified the staged tree excluding evidence and reverse-checked the diff. CCD-08 resolved. Both pages now identify the 144-corner chart for the fifth-year decline (1.33 versus 1.48). The counts, downtown split, later coverage and pooled ratios 1.01 overall and 1.10 for substantial work check out.
+- CCD-09 (confirmed, blocking), docs/changed_corners.md:298–303 and docs/change_evaluation_method.md:619–621. The new sf_drop_by_class.out shows the 75% figure belongs to 76 panel corners. All 86 substantial corners give 76%. The comparison also mixes baseline periods. The 88% and 60% look-alike figures use years −2 to −1, while 75% and 67% use −4 to −1. To compare like periods for the stated groups, use the “just before” and “look-alike −2..−1 vs 0..3” rows. For years −2 to −1 versus 0 to +3, the 86 substantial corners give 76% against 88%, and the 32 light corners give 64% against 60%. State those periods on both pages and keep the later 10% increase explicitly relative to the four years before.
+- Verdict: changes required
+
+## Handoff, changed-corners-doc-2 round 3
+
+- Tree: `92b0f0f4f0d2a3c009e3261f9543a28b2ee64279`
+- Snapshot: `/tmp/bsc-review/changed-corners-doc-2-r3/` (evidence/ as in round 2)
+- CCD-09: both pages now compare like periods, years −2..−1 against 0..+3 ("just
+  before" and "look-alike −2..−1" rows, all corners of each class). Substantial (86): 76%
+  against 88%. Light (32): 64% against 60%. The later 10% rise is stated against the four
+  years before (−4..−1), and the method page says the same.
+- The look-alike 82% against 77% line on the new page now states its period too (the same
+  rows in sf_drop_summary.out).
+- Verification: markdownlint, clean.
+
+## Verdict, changed-corners-doc-2, round 3
+
+- Tree: 92b0f0f4f0d2a3c009e3261f9543a28b2ee64279
+- CCD-09 resolved. For years −2 and −1 versus 0 to +3, sf_drop_by_class.out confirms 76% versus 88% for the 86 substantial corners and 64% versus 60% for the 32 light corners. The later 1.10 uses years −4 to −1 as its baseline. The separate rough check gives 302 / 307.2, or 0.98.
+- Verified the staged tree excluding evidence and reverse-checked the diff. The summary confirms 82% for look-alikes versus 77% for changed corners. The chart subset, downtown totals and later coverage still match. No open findings.
+- Verdict: accepted

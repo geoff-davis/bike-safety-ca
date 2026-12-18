@@ -27,7 +27,7 @@ bike lane, a new signal or a turn ban. What a reader sees depends on the change.
   list.
 
 A rebuilt corner should not stay on the list for years because of crashes from before
-the work. Nor can it be ranked at once on its crashes since the change, because it takes
+the work. It also can't be ranked right away on its crashes since the change, because it takes
 years of crashes for any corner to stand out, and nearly every changed corner would
 drop off.
 Four years of watching gives the record since the change time to build up.
@@ -277,25 +277,33 @@ project failed.
 Francisco's quick-build projects. For each year it divided their bike crashes by those
 at the city's intersections with no listed change, and showed the result per 1,000. In
 the four years after the changes that figure was about a fifth lower than in the four
-years before, which read as a benefit of the projects. Checks in December 2026 pointed
+years before (309 bike crashes before and 186 after, at the 144 of the 161 changed
+corners with all nine years on record), which read as a benefit of the projects. Checks in December 2026 pointed
 mostly to other causes.
 
 - **Timing.** Most of the changes were made from 2019 to 2021, so the four years after
   fell mostly in the pandemic years.
-- **Place.** 109 of the 161 corners are downtown (the Financial District, SoMa, the
-  Tenderloin and Market Street), and they account for the whole drop, from 319 bike
-  crashes before to 180 after. The other 52 went from 21 to 31.
+- **Place.** Counting all 161 changed corners, bike crashes went from 340 in the four
+  years before to 211 in the four years after. 109 of the corners are downtown (the
+  Financial District, SoMa, the Tenderloin and Market Street), and they account for the
+  whole drop, from 319 to 180. The other 52 went from 21 to 31.
 - **Similar corners.** Corners with no listed change, in the same part of the city and
   with as many bike crashes in the third and fourth years before, fell almost as much.
-  Their figure fell to 82% of its earlier level, against 77% for the changed corners.
-- **Later years.** Pooled over the fifth to eighth years after the changes, as far as
-  the records reach, the changed corners' figure was back where it had been before.
-- **Substantial against light work.** The 86 corners of substantial projects (concrete
-  or K-rail separation, bike signals, fewer traffic lanes, turn bans, boarding islands,
-  Market Street's car ban) fell to 75% of their earlier figure, against 88% for their
-  similar corners. In the fifth to eighth years after the changes they were 10% above
-  their earlier figure. The 32 corners of light projects (posts or parking protection)
-  fell to 67%, and their similar corners fell further, to 60%.
+  From the two years before the changes to the four years after, their figure fell to
+  82% of its earlier level, against 77% for the changed corners.
+- **Later years.** Pooled over the fifth to eighth years after the changes, the
+  changed corners' figure was back where it had been before. The records thin out over
+  those years: 159 of the 161 corners reach the fifth year and 123 the sixth, but only
+  53 reach the seventh and 15 the eighth. For the chart's 144 corners, the fifth year
+  alone was still about a tenth below the years before.
+- **Substantial against light work.** From the two years before the changes to the
+  four years after, the 86 corners of substantial projects (concrete or K-rail
+  separation, bike signals, fewer traffic lanes, turn bans, boarding islands, Market
+  Street's car ban) fell to 76% of their earlier figure, against 88% for their similar
+  corners. Pooled over the fifth to eighth years after, as far as each corner's records
+  reach, they were 10% above their figure in the four years before. Over the same two
+  years before and four after, the 32 corners of light projects (posts or parking
+  protection) fell to 64%, and their similar corners fell further, to 60%.
 
 The report no longer draws the chart in any city. The figures are in "Checks of the San
 Francisco drop" on the [method page](change_evaluation_method.md).

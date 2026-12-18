@@ -58,7 +58,10 @@ downtown, and most changes were made from 2019 to 2021, so the four years after 
 mostly in the pandemic years. Corners with no listed change in the same part of the
 city and with as many bike crashes early on fell almost as much. Pooled over the later
 years the records reach so far, the fifth to eighth after the changes, the changed
-corners' share was back where it was before. The counts can't show that the projects lowered crashes, and they can't rule out a modest
+corners' share was back where it was before. The records thin out over those years
+(159 of 161 corners reach the fifth year and 123 the sixth, but only 53 the seventh and
+15 the eighth), and for the chart's 144 corners the fifth year alone was still about a
+tenth below. The counts can't show that the projects lowered crashes, and they can't rule out a modest
 effect either.
 
 The more detailed way of working out "expected" gives a total for the same projects
@@ -600,9 +603,11 @@ city's bike crashes.
   the city (inside the downtown box below, or outside it) with the same bike crashes in years −4 and −3, up to five for each changed
   corner. From years −2 and −1 to years 0 to +3, they fell to 0.82 of their figure. The
   changed corners fell to 0.77.
-- **Downtown.** 109 of the 161 corners lie in a box over the Financial District, SoMa,
-  the Tenderloin and Market Street. Those 109 carry the whole drop (0.71, 319 crashes
-  before against 180 after). The other 52 rose, from 21 crashes to 31.
+- **Downtown.** These figures use all 161 corners, which had 340 bike crashes in years
+  −4 to −1 and 211 in years 0 to +3 (the chart's 144 corners with all nine years had 309
+  and 186). 109 of the 161 lie in a box over the Financial District, SoMa, the
+  Tenderloin and Market Street. Those 109 carry the whole drop (0.71, 319 crashes before
+  against 180 after). The other 52 rose, from 21 crashes to 31.
 - **Timing and kind.**
   - Corners first changed before 2020 gave 0.75, and those changed from 2020 on gave
     0.79.
@@ -611,9 +616,11 @@ city's bike crashes.
       turn bans, Market Street's car ban, boarding islands.
     - 8 light: posts or parking protection.
     - 3 paint or markings only.
-  - The 86 corners of substantial projects gave 0.75 against 0.88 for their look-alikes.
-    In years +4 to +7 they gave 1.10, and the rough check gave 0.98.
-  - The 32 light corners gave 0.67 against 0.60 for their look-alikes.
+  - From years −2 and −1 to years 0 to +3, the 86 corners of substantial projects gave
+    0.76 against 0.88 for their look-alikes. Years +4 to +7 against years −4 to −1 gave
+    1.10, and the rough check gave 0.98.
+  - Over the same years, the 32 light corners gave 0.64 against 0.60 for their
+    look-alikes.
 
 The same checks in Oakland show the changed corners' share rising rather than falling:
 1.44 for the 376 corners with all nine years, from 70 crashes to 71. Berkeley has no
