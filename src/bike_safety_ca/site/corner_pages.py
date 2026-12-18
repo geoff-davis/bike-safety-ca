@@ -11,9 +11,12 @@ of its bike crashes, the changes recorded there, and what the crashes have in co
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import re
 from collections import Counter
 from html import escape as e
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -22,6 +25,22 @@ from bike_safety_ca.report import changed, ranking
 from bike_safety_ca.site import build, corner_history
 
 FOLDER = "corner"
+
+
+def complete_to(city: Any) -> str | None:
+    """The last month the city's records are complete in ("YYYY-MM"), from the changed
+    corners' screen (``checks.rough_change``'s ``records_through``), or None without it."""
+    folder = getattr(city, "folder", None)
+    if folder is None:
+        return None
+    try:
+        path = Path(folder) / "rough_change.json"
+        value = json.loads(path.read_text()).get("records_through")
+    except OSError, ValueError, AttributeError:
+        return None
+    return (
+        value if isinstance(value, str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value) else None
+    )
 
 
 def _key(name: str, lat: float, lon: float) -> tuple[str, float, float]:
@@ -141,11 +160,17 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
-def held(city: build.City) -> dict[str, Any]:
-    """What the city's crash map embeds for the corner pages' crash history; nothing
-    without a map."""
+def held(city: build.City, site: build.Site | None = None) -> dict[str, Any]:
+    """What the city's crash map embeds for the corner pages' crash history, nothing
+    without a map; with the site, the changes its dated street change lists give the
+    city as well (``corner_history.listed_changes``), so a change on a list shows on the
+    page before the map is made again."""
     found = build.found(city, "crash-map.html")
-    return corner_history.map_data(found.read_text()) if found is not None else {}
+    data = corner_history.map_data(found.read_text()) if found is not None else {}
+    if data and site is not None and site.repo is not None:
+        listed = corner_history.listed_changes(site.repo / "config" / "streets", city.name)
+        data["EVENTS"] = corner_history.merged(data.get("EVENTS") or [], listed)
+    return data
 
 
 def page(
@@ -193,7 +218,9 @@ def page(
     # close on the place, naming no corner. The crash history's link goes there too.
     opens = f"?corner={place}" if place else f"#{at},18"
     crash_map = f"../../crash-map.html{opens}"
-    story = corner_history.section(held(city) if data is None else data, corner, crash_map)
+    story = corner_history.section(
+        held(city, site) if data is None else data, corner, crash_map, complete_to(city)
+    )
     # With the crash history on the page, the change note says where the corner stands
     # but not the ranking's rates or direction: those count the change's own month as
     # since, the history leaves it out, and two sets of figures would disagree (CC-08).
@@ -220,7 +247,7 @@ def page(
 
 def pages(site: build.Site, city: build.City) -> dict[str, str]:
     """The city's corner pages, by their path under the city's folder."""
-    data = held(city)
+    data = held(city, site)
     return {
         f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, data)
         for corner in listed(city)

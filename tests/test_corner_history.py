@@ -129,3 +129,135 @@ def test_change_numbers_that_would_touch_share_one_label() -> None:
     svg = ch.picture(rows, held["TIMELINE"], ch.changes(held, CORNER))
     assert ">1</text>" in svg and ">2</text>" in svg
     assert ch._numbers([1, 3, 4, 5, 6]) == "1,3–6"
+
+
+def test_a_change_within_30_m_is_the_corner_s_and_one_further_is_not() -> None:
+    near = [37.5002, -122.1, "2021-05", None, "Near", "https://example.org/n"]  # about 22 m
+    far = [37.5004, -122.1, "2021-05", None, "Far", "https://example.org/f"]  # about 45 m
+    labels = [c["label"] for c in ch.changes(_held([], [near, far]), CORNER)]
+    assert labels == ["Near"]
+
+
+def test_listed_changes_join_the_map_s_once(tmp_path) -> None:
+    (tmp_path / "testville_changes.yaml").write_text(
+        "- city: testville\n"
+        "  streets: [A St, B St]\n"
+        "  at: [37.5, -122.1]\n"
+        "  changes:\n"
+        "    - month: 2021-05\n"
+        "      cutoff: confirmed\n"
+        "      kind: protected_bike_lane\n"
+        "      label: A long label for the report\n"
+        "      map_label: Protected bike lane\n"
+        "      source: https://example.org/a\n"
+    )
+    listed = ch.listed_changes(tmp_path, "Testville")
+    assert [e[2] for e in listed] == ["2021-05"]
+    both = ch.merged([CHANGE_TOO], listed)
+    assert len(ch.merged(both, listed)) == len(both)
+    (tmp_path / "testville_changes.yaml").write_text(
+        "- city: testville\n  streets: [A, B]\n  at: [37.5, -122.1]\n  changes: 3\n"
+    )
+    (tmp_path / "changes.yaml").mkdir()  # a list that cannot be read at all
+    assert ch.listed_changes(tmp_path, "Testville") == []  # logged, not raised (CC-02)
+
+
+def test_the_map_s_snapped_copy_of_a_listed_change_shows_once_at_the_listed_place() -> None:
+    from bike_safety_ca.report import events
+
+    for lat, shown in ((37.5002, 1), (37.50032, 0)):  # about 22 m and 36 m from the corner
+        listed = [[lat, -122.1, "2021-05", None, "New signal", "https://example.org/s"]]
+        event = events.Event("A / B", lat, -122.1, "2021-05", None, "New signal", "signal", "x")
+        snapped = events.attach((event,), [(37.5, -122.1)])
+        assert snapped and snapped[0][:2] == [37.5, -122.1]
+        both = ch.merged(snapped, listed)
+        assert len(both) == 1 and both[0][0] == lat
+        html = ch.section(_held([_row("Jun 2016")], both), CORNER, "m")
+        assert html.count("</strong> New signal") == shown  # listed once, if near enough
+    # A different change near by, and one only on the map, both stay.
+    other = [[37.5002, -122.1, "2021-05", None, "Crosswalk", "https://example.org/c"]]
+    only_map = [37.5, -122.1, "2019-01", None, "Paint", "https://example.org/p"]
+    assert len(ch.merged([only_map, *other], listed)) == 3
+
+
+def test_a_map_change_without_a_place_is_skipped_and_its_neighbour_kept() -> None:
+    bad = [None, -122.1, "2021-05", None, "Broken", "https://example.org/b"]
+    assert ch.merged([bad, CHANGE_TOO], []) == [CHANGE_TOO]
+
+
+def test_a_change_on_both_lists_shows_once_and_map_changes_keep_their_corners(tmp_path) -> None:
+    entry = (
+        "- city: testville\n  streets: [A St, B St]\n  at: [37.5, -122.1]\n  changes:\n"
+        "    - month: 2021-05\n      cutoff: confirmed\n      kind: signal\n"
+        "      label: New signal\n      map_label: New signal\n"
+        "      source: https://example.org/s\n"
+    )
+    (tmp_path / "changes.yaml").write_text(entry)
+    (tmp_path / "testville_changes.yaml").write_text(entry)
+    listed = ch.listed_changes(tmp_path, "Testville")
+    assert len(listed) == 2 and len(ch.merged([], listed)) == 1  # CC-04
+    # Two map signals at corners 36 m apart, none listed: both stay, either order (CC-05).
+    a = [37.5, -122.1, "2021-05", None, "New signal", "https://example.org/a"]
+    b = [37.50032, -122.1, "2021-05", None, "New signal", "https://example.org/b"]
+    assert len(ch.merged([a, b], [])) == 2 and len(ch.merged([b, a], [])) == 2
+    # One listed at the first corner: only its own copy goes, in either order.
+    for order in ([a, b], [b, a]):
+        assert ch.merged(order, [list(a)]) == sorted([a, b], key=lambda e: str(e[0]))
+
+
+def test_a_tie_in_distance_goes_to_the_copy_with_the_listed_source() -> None:
+    a = [37.49968, -122.1, "2021-05", None, "New signal", "https://example.org/A"]
+    b = [37.50032, -122.1, "2021-05", None, "New signal", "https://example.org/B"]
+    listed = [[37.5, -122.1, "2021-05", None, "New signal", "https://example.org/A"]]
+    for order in ([a, b], [b, a]):
+        kept = ch.merged(order, listed)
+        assert b in kept and a not in kept
+
+
+def test_a_full_tie_is_decided_by_the_changes_own_fields_not_their_order() -> None:
+    # Two map copies of one listed change, the same distance off on either side and with
+    # the same source: whichever order the map gives them, the same one is dropped.
+    url = "https://example.org/A"
+    a = [37.49968, -122.1, "2021-05", None, "New signal", url]
+    b = [37.50032, -122.1, "2021-05", None, "New signal", url]
+    listed = [[37.5, -122.1, "2021-05", None, "New signal", url]]
+    first, second = ch.merged([a, b], listed), ch.merged([b, a], listed)
+    assert first == second and len(first) == 2 and listed[0] in first
+    # An end month that matches the listed one wins before the fields do.
+    ended = [37.50032, -122.1, "2021-05", "2021-09", "New signal", url]
+    with_end = [[37.5, -122.1, "2021-05", "2021-09", "New signal", url]]
+    for order in ([a, ended], [ended, a]):
+        kept = ch.merged(order, with_end)
+        assert a in kept and ended not in kept
+
+
+def test_counts_since_stop_where_the_records_are_complete() -> None:
+    rows = [_row("Jun 2016"), _row("Jun 2022"), _row("Jun 2024")]
+    plain = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html")
+    cut = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html", through="2023-12")
+    assert "Since (3.6 years): 2 bike crashes" in plain
+    assert "Since (2.6 years): 1 bike crash," in cut
+    assert "Counts since run to Dec 2023: police reports for the months after it" in cut
+    assert "Counts since run to" not in plain
+    # What the crashes share counts since only to the cut too (CC-06).
+    assert "(1 before the change, 2 since)" in plain and "(1 before the change, 1 since)" in cut
+    # The span of reports still coming in begins after the cut, so it is not said too.
+    assert "still coming in since then" in plain and "still coming in since then" not in cut
+
+
+def test_the_complete_month_comes_from_the_changed_corners_screen(tmp_path) -> None:  # noqa: ANN001
+    from types import SimpleNamespace
+
+    from bike_safety_ca.site import corner_pages
+
+    city = SimpleNamespace(folder=tmp_path)
+    assert corner_pages.complete_to(city) is None
+    (tmp_path / "rough_change.json").write_text('{"records_through": "2026-03"}')
+    assert corner_pages.complete_to(city) == "2026-03"
+    (tmp_path / "rough_change.json").write_text('{"records_through": "March"}')
+    assert corner_pages.complete_to(city) is None
+    for bad in ("2023-00", "2023-13"):
+        (tmp_path / "rough_change.json").write_text(f'{{"records_through": "{bad}"}}')
+        assert corner_pages.complete_to(city) is None
+    (tmp_path / "rough_change.json").write_text("[1]")
+    assert corner_pages.complete_to(city) is None
