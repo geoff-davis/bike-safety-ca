@@ -73,7 +73,8 @@ Palo Alto and Los Altos.
 The changes come from lists in `config/streets/`, one per city or source.
 
 - **San Francisco.** SFMTA's quick-build updates and project pages. Each change is dated
-  to the month a source gives for the end of the work.
+  to the month a source gives for the end of the work. Three projects are marked paint
+  only: Brannan Street, California Street and Mission Street/Geneva Avenue.
 - **Oakland.** The City of Oakland's "Oakland Bikeway Projects" open dataset, dated to
   the month each project was done. Many of these projects were striped as part of
   repaving, and most are paint.
@@ -225,10 +226,11 @@ So the watch is four years, for every corner.
 ### The effect in December 2026
 
 Across the six cities, 18 changed corners that stood out on crashes over the whole
-record were off the lists (14 in San Francisco, 2 in Berkeley and 2 in Oakland), 11 were
-back on (9 in San Francisco, 1 in Berkeley and 1 in Cupertino), and 9 were watched (3 in
+record were off the lists (14 in San Francisco, 2 in Berkeley and 2 in Oakland), 10 were
+back on (8 in San Francisco, 1 in Berkeley and 1 in Cupertino), and 9 were watched (3 in
 Berkeley, 3 in Oakland, 2 in Palo Alto and 1 in Los Altos). Compared with the rule this
-one replaced, 3 corners that were on the list are now watched. One watched corner
+one replaced, 3 corners that were on the list are now watched. Until these changes,
+San Francisco's report applied neither rule: its changed corners kept their places. One watched corner
 is marked "Still seeing crashes", Casita Way at Jardin Drive in Los Altos. These counts
 leave out corners with a paint-only or ends-here change, since the rule leaves them on
 the list.
