@@ -858,7 +858,7 @@ format, with made-up places:
 | `source` | A web address where anyone can check the change |
 
 The file may instead be `streets/changes.yaml`, the known street redesigns
-the city reports count crashes around, so a change is written down once for
+the city reports name, so a change is written down once for
 both. The city's own entries are read (`city: los-altos` for `city: Los
 Altos`). An entry is drawn when it gives `at`, and each of its changes then
 needs a `kind` and a `map_label` of at most 80 characters (the report's
@@ -1366,9 +1366,11 @@ hand-kept list of street redesigns with their public sources, also gets its
 crashes counted before, between and after the changes (`recent_redesigns`, a
 list with a record for each such corner), with a caution that a few crashes
 cannot show a change in the rate. Each crash from the first change on is listed
-on its own (`since`): its month, severity and kind, nothing more. When there was more than one change and every one of those crashes came after
-the last, the report says so; a planned last change counts from
-`likely_done_by` where the sources suggest when it was done.
+on its own (`since`): its month, severity and kind, nothing more. These counts stay in `facts.json` for checks: the report shows only what was
+changed and when (since 2026-12-18).
+A planned change's crashes are split at its planned `month`; `likely_done_by`,
+where the sources suggest when it was done, is kept with it and sets the end of
+the change's mark on the crash map.
 An item of that file with `notes` in place of `changes` is context for a corner
 with no dated change to count around (painted lanes only, say, or a project
 planned but not funded): each note is a sentence with its public source, shown

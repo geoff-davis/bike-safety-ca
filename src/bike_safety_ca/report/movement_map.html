@@ -875,7 +875,7 @@ if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;
 // views the recorded crashes (every one on this map) and the other model layer are off as the page opens. Rings and frames are
 // outlines, so nothing under them is hidden. The filters choose the crashes, never the marks. The address keeps a choice that
 // differs from the opening one (marks=risk,unusual, or marks=none).
-// Changed corners (issue 414): a stand-out corner the city changed lately, or with fewer bike crashes a year since, is still
+// Changed corners (issue 414, watching rule 2026-12-18): a stand-out corner with a physical change in its watching years is
 // being watched: off the numbered list, a dashed grey ring with no number (on as the page opens). One that keeps its place has a
 // green tick by its ring and the dated note in its pop-up.
 const MKALL=["crashes","risk","unusual","streets","kinds","changed"],MKDEF={crashes:["unusual","changed"],risk:[],unusual:["kinds","changed"],streets:["crashes"],kinds:[],changed:[]};

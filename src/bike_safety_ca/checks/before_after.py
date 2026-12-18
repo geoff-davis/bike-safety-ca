@@ -292,8 +292,8 @@ def at_place(crashes: pd.DataFrame, place: Place, project: Any, radius: float) -
 def flagged_years(crash_folder: Path, config: Any, keep: bool = False) -> set[tuple[str, int]]:
     """(agency, year) pairs whose reports ran short (``reporting.department_short_years``
     on the crash folder's table): the one set of flagged years the caution reads too.  What
-    a tool does with them (leave them out, keep them, judge by share) is the city's
-    ``flagged_years`` and ``judge_by_share`` settings."""
+    a tool does with them (leave them out or keep them) is the city's ``flagged_years``
+    setting."""
     from bike_safety_ca.checks import reporting
 
     if keep or config.flagged_years == "keep":
