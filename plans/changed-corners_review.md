@@ -191,3 +191,28 @@ Limits: 3 rounds, 60 minutes from the first request. Implementer: bsc-implemente
 - CC-07 resolved. Of the 100 two-digit month values tested, complete_to accepted exactly 01 through 12.
 - The staged diff passed the reverse check. I ran the cutoff regression and synthetic boundary probes in isolation with stubbed dependencies. The snapshot's rough_change.py still lacks the PR 428 producer field, so I simulated its output. I relied on the implementer's 255 passing tests for broader coverage. No open findings.
 - Verdict: accepted
+
+## Loop changed-corners-merge (bring #427 up to date for Geoff's merge word, 2026-12-18)
+
+- Loop: `changed-corners-merge`, round 1 of at most 3, expires 2026-12-18T02:09Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 9fb459a (accepted head). Merged in: the updated #423 (rough-change-test
+  69cb519, which carries #418–#421 and main as merged into them and accepted in their
+  own loops today) and the updated #426 (corner-history cbbaa8f, accepted in corner-history-3).
+  Committed locally as f91e3a3, not pushed.
+- Snapshot: `/tmp/bsc-review/changed-corners-merge-r1`: `merge.diff` (9fb459a to the merged head) and `over-423.diff`
+  (the merged head against #423's branch: what #427 adds).
+- Tree: `e34e29f33c0c039e2bd64b4f1b0bba90fa1c7b5d`
+- Conflicts: `site/corner_pages.py` and `tests/test_site.py` (the same hunks as in corner-history-3: this branch's crash-history side kept, main's caution block merged in untouched); `plans/corner-arrival_review.md` and `plans/email-text_review.md` took main's final copies. The later merge of the updated #426 then brought in only its review record.
+- Expected: `over-423.diff` holds only #427's own change as accepted.
+- Please check: nothing from either side lost or reverted.
+- Checks: `make check` passed on the merged tree.
+
+### Verdict, changed-corners-merge, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/changed-corners-merge-r1 (tree e34e29f33c0c039e2bd64b4f1b0bba90fa1c7b5d)
+- Both diffs reversed cleanly. I matched every merged blob and reconstructed the prior blobs or confirmed new files for all 25 paths in merge.diff and 9 in over-423.diff. Relative to #423 the nine paths cover #426 and #427. The corner-arrival and email-text records match #423. No conflict markers or lost edits found.
+- The only production change to the accepted #427 corner page is the reporting caution. With a synthetic warning and history, pinned and unpinned pages each showed one warning and two matching map links. The site tests retain the warning assertions and the history link checks.
+- All 287 tests across corner_history, timeline_events, site, reporting_caution and rough_change passed. I did not rerun the full suite. As previously noted, the records_through producer belongs to #428 and remains outside this snapshot.
+- Verdict: accepted
