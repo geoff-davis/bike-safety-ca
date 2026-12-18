@@ -3,6 +3,9 @@
 #   python -m bike_safety_ca.checks.corner_change --config config/san_francisco.yaml \
 #     --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml
 # Kept apart from changes.yaml, which the city reports read; the format is the same.
+# note_only (2026-12-18): the three projects the method page counts as paint or
+# markings only (Brannan, California, Mission/Geneva; SFMTA's quick-build update in
+# each `source`) are paint_only: a dated note, and the corner stays ranked.
 # Gathered December 2026. Each month is the month a source gives the work as
 # completed (SFMTA's quick-build updates list "Completed M/YYYY"; Turk, Masonic and
 # Valencia from the pages named in `source`). Valencia is a judgment: substantially
@@ -141,6 +144,7 @@
   - -122.39432
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -283,6 +287,7 @@
   - -122.39878
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -445,6 +450,7 @@
   - -122.40323
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -623,6 +629,7 @@
   - -122.38805
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -637,6 +644,7 @@
   - -122.38985
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -651,6 +659,7 @@
   - -122.39209
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -665,6 +674,7 @@
   - -122.39655
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -679,6 +689,7 @@
   - -122.401
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -693,6 +704,7 @@
   - -122.40541
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -707,6 +719,7 @@
   - -122.407
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -721,6 +734,7 @@
   - -122.4079
   changes:
   - month: 2019-11
+    note_only: paint_only
     cutoff: confirmed
     kind: protected_bike_lane
     map_label: Brannan Street (Embarcadero to Division)
@@ -735,6 +749,7 @@
   - -122.45921
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -749,6 +764,7 @@
   - -122.46033
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -763,6 +779,7 @@
   - -122.46139
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -777,6 +794,7 @@
   - -122.46246
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -791,6 +809,7 @@
   - -122.46352
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -805,6 +824,7 @@
   - -122.46458
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -819,6 +839,7 @@
   - -122.46564
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -833,6 +854,7 @@
   - -122.46671
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -847,6 +869,7 @@
   - -122.46779
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -861,6 +884,7 @@
   - -122.46886
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -875,6 +899,7 @@
   - -122.46992
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -889,6 +914,7 @@
   - -122.471
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -903,6 +929,7 @@
   - -122.47207
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -917,6 +944,7 @@
   - -122.47314
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -931,6 +959,7 @@
   - -122.4726
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -945,6 +974,7 @@
   - -122.47426
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -959,6 +989,7 @@
   - -122.47539
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -973,6 +1004,7 @@
   - -122.47646
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -987,6 +1019,7 @@
   - -122.47753
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: road_diet
     map_label: California Street (Arguello to 18th)
@@ -1829,6 +1862,7 @@
   - -122.42917
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1843,6 +1877,7 @@
   - -122.43131
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1857,6 +1892,7 @@
   - -122.43364
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1871,6 +1907,7 @@
   - -122.43242
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1885,6 +1922,7 @@
   - -122.43486
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1899,6 +1937,7 @@
   - -122.43603
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1913,6 +1952,7 @@
   - -122.43538
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1927,6 +1967,7 @@
   - -122.43717
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1941,6 +1982,7 @@
   - -122.43835
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1955,6 +1997,7 @@
   - -122.43953
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1969,6 +2012,7 @@
   - -122.44044
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1983,6 +2027,7 @@
   - -122.44106
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
@@ -1997,6 +2042,7 @@
   - -122.43197
   changes:
   - month: 2020-07
+    note_only: paint_only
     cutoff: confirmed
     kind: other
     map_label: Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague)
