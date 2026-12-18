@@ -106,8 +106,7 @@ def _without(value: Any, key: str) -> Any:
 def residents_facts(held: Mapping[str, Any]) -> dict[str, Any]:
     """The facts as the residents' version reads them; ``held`` is left as it is.
 
-    - No crash is listed on its own: a redesigned corner keeps its counts before and
-      after the change, not the list of crashes since it.
+    - No crash is listed on its own.
     - No street design: the route studies' barrier changes (a bike lane or a crosswalk
       they model, and the people it would help) are left out; what the studies
       observed stays.

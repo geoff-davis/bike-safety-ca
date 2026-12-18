@@ -26,7 +26,6 @@ from bike_safety_ca.model import crash_history
 from bike_safety_ca.model.ranking import LINE_M
 from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
-from bike_safety_ca.report import changed as changed_corners
 from bike_safety_ca.report.movement import conflict_clause
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
@@ -217,26 +216,6 @@ def _month(month: str | None) -> str:
     return datetime.strptime(month, "%Y-%m").strftime("%b %Y") if month else ""
 
 
-def _period(period: Mapping[str, Any]) -> str:
-    start, end = period.get("from"), period.get("before")
-    if start and end:
-        return f"{_month(start)} to before {_month(end)}"
-    if end:
-        return f"before {_month(end)}"
-    return f"from {_month(start)}"
-
-
-def _counted(period: Mapping[str, Any]) -> str:
-    """Which months a period's count covers, when not all of it."""
-    covered = str(period.get("covered", ""))
-    found = re.fullmatch(r"(\d{4}-\d{2}) to (\d{4}-\d{2}) only", covered)
-    if found:
-        return f" (records {_month(found.group(1))} to {_month(found.group(2))})"
-    if covered == "unknown":
-        return " (months covered unknown)"
-    return ""
-
-
 def _crashes(facts: Facts, n: str) -> str:
     """One crash or several, in the facts' words."""
     return f"{facts.text(n)} bike crash{'' if facts.value(n) == 1 else 'es'}"
@@ -248,26 +227,17 @@ def _redesign(facts: Facts, record: Mapping[str, Any]) -> str:
         f' {e(c["label"])} <a href="{e(c["source"])}">Source</a>'
         for c in record["changes"]
     )
-    periods = []
-    for period in record["periods"]:
-        if period.get("covered") == "none" or "crashes" not in period:
-            periods.append(f"{_period(period)}: no records")
-        else:
-            periods.append(
-                f"{_period(period)}: {_crashes(facts, period['crashes'])}{_counted(period)}"
-            )
     planned = any(c["cutoff"] == "planned" for c in record["changes"])
+    # What was changed and when, and no counts before and since (Geoff, 2026-12-18).
     return (
         f'<div class="redesign"><p><strong>Changed recently.</strong> {e(record["what"])}'
-        f" {changes}</p><p>Recorded at {e(record['corner'])}: "
-        + "; ".join(periods)
-        + ". Too few crashes to tell whether the changes made a difference."
+        f" {changes}"
         + (
             " A planned date is when the work was meant to be done, not a confirmed finish."
             if planned
             else ""
         )
-        + f"</p>{_since(record)}</div>"
+        + "</p></div>"
     )
 
 
@@ -379,59 +349,6 @@ def _lead(facts: Facts, crashes: str, typical: str | None, more: str = "") -> st
     if typical is not None:
         line += f" {_usual(facts, typical)}"
     return line
-
-
-def _since(record: Mapping[str, Any]) -> str:
-    """The crashes recorded since the first change, one a line: month, severity, kind."""
-    since = record.get("since")
-    if since is None:  # the records do not reach the first change
-        return ""
-    first = _month(since["from"])
-    if not since["crashes"]:
-        # Only where the records' months are known to reach the period.
-        return f"<p>No bike crash recorded there since {first}.</p>" if since["known"] else ""
-    rows = "".join(
-        f"<li>{_month(c['month'])}: {e(c['severity'])}"
-        + (f", {e(c['kind'])}" if c["kind"] else "")
-        + "</li>"
-        for c in since["crashes"]
-    )
-    return f'<p>Recorded since {first}:</p><ul class="since">{rows}</ul>{_after_all(record)}'
-
-
-def _after_all(record: Mapping[str, Any]) -> str:
-    """Whether every crash since came after the last change too, said plainly when there
-    was more than one change; a planned last change counts from when it was likely done
-    by, if the sources say, else from its planned month."""
-    changes, crashes = record.get("changes", []), record["since"]["crashes"]
-    if len(changes) < 2:
-        return ""
-    last = changes[-1]
-    end = last.get("likely_done_by") or last["month"]
-    # After a stated finish month means the month after it; a planned month alone is
-    # when the change starts, so a crash in it counts as after.
-    if not all(
-        c["month"] > end if last.get("likely_done_by") else c["month"] >= end for c in crashes
-    ):
-        return ""
-    who = "It" if len(crashes) == 1 else "Both" if len(crashes) == 2 else "All of them"
-    what = "both changes" if len(changes) == 2 else "every change"
-    if last["cutoff"] != "planned":
-        return f"<p>{who} came after {what}.</p>"
-    # A planned last change is not known to be done, so the crashes are placed against
-    # its dates only, never said to come after it (CR-04).
-    were = "was" if len(crashes) == 1 else "were"
-    if last.get("likely_done_by"):
-        line = (
-            f"{who} {were} recorded after {_month(end)}, by when the last change was likely"
-            " finished; its finish is not confirmed"
-        )
-    else:
-        line = (
-            f"{who} {were} recorded in or after {_month(end)}, the last change's planned"
-            " date; when it was finished is not confirmed"
-        )
-    return f"<p>{line}.</p>"
 
 
 def _says(written: str, text: str, words: str) -> bool:
@@ -2121,240 +2038,7 @@ CHOSEN = (
 )
 
 
-SHOWN_CHANGES = 10  # changed corners in the table; the rest under "All ... corners"
-
-
-def _span_words(months: int) -> str:
-    """A period's length: "15 months", "4 years", "8½ years" (to the half year)."""
-    if months < 24:
-        return f"{months} month{'' if months == 1 else 's'}"
-    years, half = divmod(round(months / 6), 2)
-    return f"{years}{'½' if half else ''} years"
-
-
-def _change_counts(period: Mapping[str, Any] | None, rate: bool, missing: str) -> str:
-    """One period's bike crashes: "3.5 (14 in 4 years)" with a rate a year, "2 in 4
-    years" without one, or ``missing`` when the records hold no month of it. Years left
-    out for a change in police reporting are named."""
-    if period is None:
-        return missing
-    n, months = int(period["crashes"]), int(period["months"])
-    left = period.get("years_left_out") or []
-    floor = period.get("at_least")
-    if left and floor:
-        # Police records only ever miss crashes, so the whole span's recorded count is a
-        # floor; whether the flagged years are complete is not known.
-        years = _and([str(y) for y in left])
-        # The exact span: a floor rounded to a shorter one could claim the crashes for it.
-        span = int(floor["months"])
-        exact = _span_words(span) if span < 24 or span % 12 == 0 else f"{span} months"
-        whole = f"at least {int(floor['crashes'])} in {exact}"
-        flagged = (
-            f'<span class="floor">{whole} on record; police reporting in {years} was'
-            " flagged as unusual, so the count for those years is uncertain</span>"
-        )
-        if rate and months:
-            return (
-                f"{12 * n / months:.1f} ({n} in {_span_words(months)}, leaving out {years})"
-                + flagged
-            )
-        return whole + flagged.replace(f"{whole} on record; p", "On record; p", 1)
-    if not months:
-        return f"none counted: {_and([str(y) for y in left])} left out"
-    words = f"{n} in {_span_words(months)}"
-    if left:
-        words += f", leaving out {_and([str(y) for y in left])}"
-    return f"{12 * n / months:.1f} ({words})" if rate and months else words
-
-
-def _rated(record: Mapping[str, Any], least: int) -> bool:
-    """Whether a corner's two periods hold enough crashes between them for rates."""
-    before, since = record.get("before"), record.get("since")
-    return (
-        before is not None
-        and since is not None
-        and before["months"] > 0
-        and since["months"] > 0
-        and before["crashes"] + since["crashes"] >= least
-    )
-
-
-def _change_row(record: Mapping[str, Any], least: int) -> str:
-    changes = "; ".join(
-        f"{_month(c['month'])}: {_linked(e(c['source']), e(c['label']))}" for c in record["changes"]
-    )
-    planned = record.get("planned", [])
-    later = (
-        f'<br><span class="note">Also planned: {e(_and([_month(m) for m in planned]))};'
-        " not confirmed as finished, so it does not change the periods.</span>"
-        if planned
-        else ""
-    )
-    rate = _rated(record, least)
-    return (
-        f"<tr><td>{e(record['corner'])}</td><td>{changes}{later}</td>"
-        f"<td>{_change_counts(record.get('before'), rate, 'no records')}</td>"
-        f"<td>{_change_counts(record.get('since'), rate, 'no months yet')}</td></tr>"
-    )
-
-
-def _change_table(rows: Sequence[Mapping[str, Any]], least: int) -> str:
-    return (
-        '<table class="past"><thead><tr><th>Corner</th><th>Changed</th>'
-        "<th>Per year before</th><th>Per year since</th></tr></thead><tbody>"
-        + "".join(_change_row(r, least) for r in rows)
-        + "</tbody></table>"
-    )
-
-
-def _change_chart(profile: Mapping[str, Any]) -> str:
-    """The profile's two lines, bike and car-only, each set to 100 for its years before."""
-    years = profile["years"]
-    width, height, left, right, top, bottom = 420, 200, 34, 8, 14, 34
-    lines = {"bike": profile["bike_before"], "car": profile["car_before"]}
-    values = [100 * y[k] / v for k, v in lines.items() if v for y in years if y[k] is not None]
-    low = min(50.0, math.floor(min(values, default=50) / 10) * 10)
-    high = max(150.0, math.ceil(max(values, default=150) / 10) * 10)
-    first, last = years[0]["year"], years[-1]["year"]
-
-    def x(t: float) -> float:
-        return left + (t - first) * (width - left - right) / (last - first)
-
-    def y(v: float) -> float:
-        return top + (high - v) * (height - top - bottom) / (high - low)
-
-    parts = []
-    for v in range(int(low), int(high) + 1, 25):
-        parts.append(
-            f'<line x1="{left}" x2="{width - right}" y1="{y(v):.1f}" y2="{y(v):.1f}"'
-            f' class="{"base" if v == 100 else "grid"}"/>'
-            f'<text x="{left - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{v}</text>'
-        )
-    for row in years:
-        parts.append(
-            f'<text x="{x(row["year"]):.1f}" y="{height - bottom + 16}"'
-            f' text-anchor="middle">{row["year"]:+d}</text>'.replace("+0<", "0<")
-        )
-    edge = x(-0.5)
-    parts.append(
-        f'<line x1="{edge:.1f}" x2="{edge:.1f}" y1="{top}" y2="{height - bottom}" class="cut"/>'
-        f'<text x="{edge + 4:.1f}" y="{top + 10}">change</text>'
-        f'<text x="{(left + width - right) / 2:.0f}" y="{height - 2}" text-anchor="middle">'
-        "years from the first change</text>"
-    )
-    for key, label in (("bike", "Bike"), ("car", "Car-only")):
-        base = lines[key]
-        if not base:
-            continue
-        held = [r for r in years if r[key] is not None]
-        if not held:
-            continue
-        # A year with nothing to compare with breaks the line there.
-        runs: list[list[Mapping[str, Any]]] = [[]]
-        for r in years:
-            if r[key] is None:
-                runs.append([])
-            else:
-                runs[-1].append(r)
-        for run in runs:
-            if len(run) == 1:
-                parts.append(
-                    f'<circle cx="{x(run[0]["year"]):.1f}"'
-                    f' cy="{y(100 * run[0][key] / base):.1f}" r="2.5" class="{key}"/>'
-                )
-            elif run:
-                points = " ".join(f"{x(r['year']):.1f},{y(100 * r[key] / base):.1f}" for r in run)
-                parts.append(f'<polyline points="{points}" class="{key}"/>')
-        end = held[-1]
-        parts.append(
-            f'<text x="{x(end["year"]) - 4:.1f}" y="{y(100 * end[key] / base) - 6:.1f}"'
-            f' text-anchor="end" class="{key}-label">{label}</text>'
-        )
-    return (
-        f'<svg class="past-chart" viewBox="0 0 {width} {height}" role="img"'
-        ' aria-label="Bike and car-only crashes at the changed corners, year by year,'
-        ' against the rest of the city">' + "".join(parts) + "</svg>"
-    )
-
-
-def _percent(ratio: float) -> str:
-    """ "23% lower", "8% higher" or "about the same" (within 5%)."""
-    if abs(ratio - 1) < 0.05:
-        return "about the same"
-    return f"{abs(round(100 * (ratio - 1)))}% {'lower' if ratio < 1 else 'higher'}"
-
-
-def _per_thousand(value: float | None) -> str:
-    return "none to compare with" if value is None else f"{value:.2f}"
-
-
-def _change_profile(profile: Mapping[str, Any], total: int, span: str) -> str:
-    before, after = profile["bike_before"], profile["bike_after"]
-    years = profile["years"]
-    cars = [r["car"] for r in years if r["car"] is not None]
-    compared = (
-        f"were {_percent(after / before)} in the first four years after than in the four"
-        " years before"
-        if before and after is not None
-        else "can't be given as a change, because one side has nothing to compare with"
-    )
-    told = (
-        f"<p>The listed changes reached {total} corner{'' if total == 1 else 's'} {span}."
-        f" At the {profile['corners']} with enough records, bike injury crashes {compared},"
-        " compared with the rest of the city. This does not show that the changes caused"
-        " the difference: streets are often changed where, and when, other things are"
-        " changing too, and similar corners with no change can rise or fall as much.</p>"
-        "<p>How this is measured: each corner's bike injury crashes are set against the"
-        " bike crashes at the city's intersections with no listed change in the same"
-        " months, using corners with records from four years before their first change to"
-        " five years after. The four years after run from two months after the change."
-        f" That came to {_per_thousand(before)} and then {_per_thousand(after)} for every"
-        " 1,000 bike crashes at those intersections."
-        + (
-            " Car-only crashes at the same corners, measured the same way, were between"
-            f" {min(cars):.2f} and {max(cars):.2f} per 1,000 in every year shown."
-            if cars
-            else ""
-        )
-        + "</p>"
-    )
-    earliest = years[0]["bike"]
-    before_years = [r["bike"] for r in years if r["year"] < 0]
-    later = before_years[1:]
-    if (
-        earliest
-        and after is not None
-        and later
-        and None not in later
-        and sum(later) / len(later) > 1.05 * earliest
-    ):
-        told += (
-            "<p>The bike figure was higher in the three years just before the changes than"
-            f" four years before. Set against that earlier year alone, the four years after"
-            f" were {_percent(after / earliest)}.</p>"
-        )
-    later_work = int(profile.get("later_work", 0))
-    return (
-        told
-        + "<h3>Year by year, against the rest of the city</h3>"
-        + _change_chart(profile)
-        + '<p class="note">Each line is the '
-        + f"{profile['corners']} corners with records in all nine years, from four years"
-        " before the first change through the fifth year after: their crashes for every"
-        " 1,000 at the city's intersections with no listed change in the same months, set"
-        " to 100 for the four years before, pooled. Year 0 starts two months after each"
-        " corner's first change. A year with nothing to compare with is left off its line."
-        + (
-            f" {later_work} of these corners had later listed work inside the nine years."
-            if later_work
-            else ""
-        )
-        + "</p>"
-    )
-
-
 NOTE_ONLY_WORDS = {"paint_only": "paint only", "ends_here": "the project ends here"}
-TOO_SOON_MONTHS = 24  # checks.rough_change.TOO_SOON: a change this old gets a word
 
 
 def _changed_what(line: Mapping[str, Any]) -> str:
@@ -2367,91 +2051,29 @@ def _changed_what(line: Mapping[str, Any]) -> str:
     )
 
 
-def _rates(line: Mapping[str, Any]) -> str:
-    """The figures a changed corner's standing was decided on, over the same months, or
-    "" without both: bike crashes a year, or the corner's share of its police's bike
-    crashes, which decides, with its bike crashes a year beside it for reference."""
-    before, after = line.get("before"), line.get("after")
-    if before is None or after is None:
-        return ""
-    floor = "at least" if line.get("at_least") else "about"
-    if line.get("by_share"):
-        a, b = line.get("per_year_before"), line.get("per_year_after")
-        # Over the months used, flagged years already out: no "at least" (SE-02).
-        also = (
-            f" (for reference, about {a:g} bike crashes a year before, about {b:g} since,"
-            " over the months used)"
-            if a is not None and b is not None
-            else ""
-        )
-        # The share decides only where the rule compared it (SE-01).
-        decides = ", which decides," if line.get("reason") in changed_corners.DECIDED else ""
-        return (
-            f"its share of the police's bike crashes in the city{decides} was"
-            f" {before / 10:.2g}% before, {after / 10:.2g}% since{also}"
-        )
-    return f"about {before:g} bike crashes a year before, {floor} {after:g} since"
+# Readers get what was changed and when, and no crash counts before and since, no rates
+# and no word on how a change has gone (Geoff, 2026-12-18): one corner's crashes are too
+# few to tell, and the pooled checks so far show no clear effect. ``checks.rough_change``
+# still decides which changed corners stay on the list, and the checks still run as tools.
 
 
 def _change_note(line: Mapping[str, Any], corner: str = "") -> str:
     """The dated note under a ranked corner with a listed change (issue 414)."""
     if line.get("state") != "noted":
         return ""
-    rates = _rates(line)
-    reason = line.get("reason")
-    # In the margin the call used (SE-06); none, from a check run before it, is "lower".
-    margin = line.get("margin")
-    by = f"fallen by more than {100 * float(margin):g}%" if margin else "been lower"
-    fallen = (
-        f"Its share of the police's bike crashes has not {by} since"
-        if line.get("by_share")
-        else f"Bike crashes a year have not {by} since"
-    )
-    why = {
-        "no_lower": f"{fallen}, so it stays on the list.",
-        "paint_only": "The change was paint only, so the corner stays on the list.",
-        "ends_here": "The project only ends at this corner, so the corner stays on the list.",
-        "unmeasured": (
-            "Too little usable police record before or since the change to measure, so it"
-            " stays on the list."
-        ),
-    }.get(str(reason), "")
+    return _plain_change(line, corner)
+
+
+def _plain_change(line: Mapping[str, Any], corner: str = "") -> str:
     return (
         f'<p class="change-note"><strong>Changed{f" at {e(corner)}" if corner else ""}'
-        f":</strong> {_changed_what(line)}."
-        f"{f' {rates[0].upper()}{rates[1:]}.' if rates else ''} {why}{_earlier(line)}</p>"
+        f":</strong> {_changed_what(line)}.</p>"
     )
-
-
-def _earlier(line: Mapping[str, Any]) -> str:
-    """Bike crashes a year around a corner's earlier changes, before the latest one."""
-    said = changed_corners.history(line.get("history") or [], str(line.get("month", "")))
-    return f" {e(said)}" if said else ""
-
-
-def _so_far(line: Mapping[str, Any]) -> str:
-    """What a corner off the list for fewer crashes since shows so far, in the terms it
-    was decided on: its share of the police's bike crashes, or bike crashes a year."""
-    lower = "Lower share" if line.get("by_share") else "Fewer"
-    if line.get("word") == "fewer":
-        return f"{lower} so far"
-    return f"{lower} so far, but too few crashes to tell"
 
 
 def _watch_change(line: Mapping[str, Any]) -> str:
-    """The note on a place to watch with a listed change: the dated note, or for one
-    changed lately or with fewer crashes since, what is known so far (issue 414)."""
-    if line.get("state") != "watching":
-        return _change_note(line)
-    if line.get("reason") == "too_soon":
-        so_far = f"Too soon to tell; check again from {_check_from(line['month'])}."
-    else:
-        rates = _rates(line)
-        so_far = (f"{rates[0].upper()}{rates[1:]}. " if rates else "") + f"{_so_far(line)}."
-    return (
-        f'<p class="change-note"><strong>Changed:</strong> {_changed_what(line)}. {so_far}'
-        f" Not called fixed.{_earlier(line)}</p>"
-    )
+    """The dated note on a place to watch with a listed change (issue 414)."""
+    return _plain_change(line)
 
 
 def _change_notes(entry: Mapping[str, Any]) -> str:
@@ -2463,173 +2085,23 @@ def _change_notes(entry: Mapping[str, Any]) -> str:
     )
 
 
-def _check_from(month: str) -> str:
-    year, number = (int(x) for x in month.split("-"))
-    later = year * 12 + number - 1 + TOO_SOON_MONTHS
-    return _month(f"{later // 12}-{later % 12 + 1:02d}")
-
-
 def _changed_watching(held: Mapping[str, Any]) -> str:
-    """Listed corners the city changed lately, or that have had fewer bike crashes a
-    year since: off the ranked list, not called fixed (issue 414)."""
+    """Listed corners the city has changed that are off the ranked list for now, with
+    what was changed and when (issue 414)."""
     rows = held.get("changed_watching") or []
     if not rows:
         return ""
-    body = []
-    for row in rows:
-        if row["reason"] == "too_soon":
-            rate = "—"
-            so_far = f"Too soon to tell; check again from {_check_from(row['month'])}"
-        else:
-            before, after = row.get("before"), row.get("after")
-            floor = "at least " if row.get("at_least") else ""
-            if before is None or after is None:
-                rate = "—"
-            elif row.get("by_share"):
-                rate = f"{before / 10:.2g}% → {after / 10:.2g}% of the police's bike crashes"
-                a, b = row.get("per_year_before"), row.get("per_year_after")
-                if a is not None and b is not None:
-                    rate += f" ({a:g} → {b:g} a year over the months used)"
-            else:
-                rate = f"{before:g} → {floor}{after:g}"
-            so_far = _so_far(row)
-        body.append(
-            f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}{_earlier(row)}</td>"
-            f"<td>{rate}</td><td>{so_far}</td></tr>"
-        )
+    body = "".join(
+        f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}</td></tr>" for row in rows
+    )
     return (
         '<section class="changed-watching"><h2>Changed, still watching</h2>'
-        "<p>Corners the city has rebuilt, taken off the ranked list while there is too"
-        " little record to judge, or because their bike crashes (or their share of them)"
-        " have been lower since. They are"
-        " not called fixed: a few years of crashes at one corner can rise or fall by"
-        " chance. A change under two years old is too soon to tell. "
-        + (
-            "Each corner is judged by its share of the bike crashes recorded by the police"
-            " agency that files most of its reports, so a fall in reporting across the city"
-            " does not read as a fall at the corner; its bike crashes a year are shown in"
-            " brackets for reference.</p>"
-            if any(row.get("by_share") for row in rows)
-            else "The figures are bike crashes a year.</p>"
-        )
-        + '<table class="changed"><thead><tr><th>Intersection</th>'
-        "<th>What was built, and when</th><th>Before → since</th>"
-        f"<th>So far</th></tr></thead><tbody>{''.join(body)}</tbody></table></section>"
-    )
-
-
-# The year-by-year chart of the changed corners against the rest of the city, with its
-# pooled before-and-after figure, is off in every city (Geoff, 2026-12-18): in San
-# Francisco, the one city it showed for, its fall came mostly from where and when the
-# corners were changed, and similar unchanged corners fell almost as much, so the figure
-# read as a benefit it could not show. ``checks.past_changes`` still writes the profile.
-SHOW_PROFILE = False
-
-
-def _past_changes(held: Mapping[str, Any]) -> str:
-    """How the city's past street changes have gone: counts only, no verdict (the
-    methods review, ``docs/change_evaluation_method.md``); "" without any."""
-    past = held.get("past_changes")
-    if not past or not past.get("corners"):
-        return ""
-    rows = sorted(
-        past["corners"],
-        key=lambda r: (-int((r.get("before") or {}).get("crashes", 0)), str(r["corner"])),
-    )
-    least = int(past.get("rate_min", 10))
-    total = len(rows)
-    years = sorted({c["month"][:4] for r in rows for c in r["changes"]})
-    span = f"from {years[0]} to {years[-1]}" if years[0] != years[-1] else f"in {years[0]}"
-    profile = past.get("profile") if SHOW_PROFILE else None
-    note = str(past.get("note") or "")
-    if profile:
-        lead = _change_profile(profile, total, span)
-    else:
-        lead = (
-            f"<p>{'One corner has' if total == 1 else f'{total} corners have'} a confirmed change so"
-            f" far, {span}. These counts alone cannot show whether"
-            f" {'it' if total == 1 else 'the changes'} made a difference: streets are often"
-            " changed where, and when, other things are changing too, and similar corners"
-            " with no change can rise or fall as much.</p>"
-        )
-    if note:
-        lead += f'<p class="past-note">{e(note)}</p>'
-
-    shown, rest = rows[:SHOWN_CHANGES], rows[SHOWN_CHANGES:]
-    table = (
-        ("<h3>Corners with the most bike crashes before</h3>" if rest else "")
-        + _change_table(shown, least)
-        + (
-            f'<details class="past-all"><summary>The other {len(rest)} changed corners</summary>'
-            + _change_table(rest, least)
-            + "</details>"
-            if rest
-            else ""
-        )
-    )
-    before = _span_words(int(past.get("before_months", 48)))
-    settle = int(past.get("settle_months", 2))
-    sources = past.get("sources") or []
-    unplaced = int(past.get("unplaced", 0))
-    notes = (
-        f'<p class="note">“Before” covers up to {before} before the first change, as far'
-        f" back as the records go ({_month(past['records_from'])}). “Since” runs from"
-        f" {settle} months after the last change through {_month(past['records_through'])};"
-        " the latest month, still filling in, is left out."
-        f" A corner with fewer than {least} bike crashes in the two periods together gets"
-        " plain counts, not a rate a year: so few crashes give no steady rate."
-        + (
-            " Police records miss crashes, so a count on record is a floor. Where the police"
-            " agency’s reporting was flagged as unusual in some years, those years are left"
-            " out of a corner’s rate, and its count over the whole period is given as"
-            " “at least”."
-            if any(
-                (c.get(k) or {}).get("at_least")
-                for c in past.get("corners", [])
-                for k in ("before", "since")
-            )
-            else ""
-        )
-        + (
-            f" {unplaced} listed change{' was' if unplaced == 1 else 's were'} not at a single"
-            " intersection on the map and " + ("is" if unplaced == 1 else "are") + " left out."
-            if unplaced
-            else ""
-        )
-        + (f" Changes from {e(_and(list(sources)))}." if sources else "")
-        + "</p>"
-    )
-    limits = (
-        "<h3>What these counts can't tell you</h3><ul>"
-        "<li><strong>Why crashes rose or fell.</strong> Corners are often picked after a bad"
-        " few years, and a bad stretch tends to ease on its own. Changes in riding or"
-        " reporting near these corners could also play a part.</li>"
-        "<li><strong>Risk per rider.</strong> There are no counts of riders at each corner."
-        " A protected lane draws riders, and more riders can mean more crashes even when"
-        " each trip is safer.</li>"
-        + (
-            "<li><strong>Changes in reporting or traffic at these corners only.</strong>"
-            " A change across the city that raises or lowers crashes everywhere by the same"
-            " share moves the rest of the city too, so it cancels out in the comparison"
-            " above; one that falls unevenly does not. The car-only line is a check, not"
-            " proof: changes in traffic and in risk can offset each other.</li>"
-            if profile
-            else "<li><strong>Changes in reporting or traffic.</strong> These counts are not"
-            " set against the rest of the city, so a citywide rise or fall in crashes or in"
-            " police reporting shows in them too. Years when a police agency's reporting"
-            " changed are left out, and named.</li>"
-        )
-        + "<li><strong>Whether one corner's change worked.</strong> A few crashes at one"
-        " corner can rise or fall by chance, so no corner is marked as better or"
-        " worse.</li></ul>"
-    )
-    return (
-        '<section class="past-changes"><h2>How past changes have gone</h2>'
-        + lead
-        + table
-        + notes
-        + limits
-        + "</section>"
+        "<p>Corners the city has rebuilt, taken off the ranked list for now so that it"
+        " does not keep naming a place the city has already worked on. They are not called"
+        " fixed, and no crash counts before and since are given: a few years of crashes at"
+        " one corner can rise or fall by chance.</p>"
+        '<table class="changed"><thead><tr><th>Intersection</th>'
+        f"<th>What was built, and when</th></tr></thead><tbody>{body}</tbody></table></section>"
     )
 
 
@@ -3040,7 +2512,6 @@ def body(
         f"{_street_list(facts)}"
         f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
         f"{_changed_watching(held)}"
-        f"{_past_changes(held)}"
         f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'

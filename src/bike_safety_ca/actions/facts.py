@@ -62,7 +62,6 @@ from bike_safety_ca.report import codes, kinds, movement, ranking, study_streets
 from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
 
-PAST_CHANGES = "past_changes.json"  # checks.past_changes.FILE, in the city's output folder
 CHANGE_STATES = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
 CHANGE_M = 30.0  # a changed corner's intersection within this of a ranked one is that corner
 
@@ -2008,20 +2007,6 @@ def redesigns(
     return found
 
 
-def past_changes(city: build.City) -> dict[str, Any] | None:
-    """How the city's past street changes have gone, as ``checks.past_changes`` wrote it
-    in the city's output folder; None without that file, or with no changed corner."""
-    path = city.folder / PAST_CHANGES
-    if not path.exists():
-        return None
-    held = json.loads(path.read_text())
-    if not held.get("corners"):
-        return None
-    if city.past_note:
-        held["note"] = city.past_note
-    return held
-
-
 def change_states(city: build.City) -> list[dict[str, Any]]:
     """Each changed corner's standing (``checks.rough_change``: ``state``, ``reason``,
     its changes, crashes a year before and since, ``at``); none without that file."""
@@ -2309,7 +2294,6 @@ def facts(
         "streets_method": streets_method(city),
         "patterns": found_patterns,
         "next_steps": next_steps,
-        "past_changes": past_changes(city),
         "changed_watching": watching,
         "numbers": numbers.held,
         "credits": credits,

@@ -66,16 +66,6 @@ def test_the_timeline_draws_a_dot_a_crash_worst_on_top_and_the_spans() -> None:
     assert ch.picture([], held["TIMELINE"], []) == ""
 
 
-def test_before_and_since_count_a_year_at_a_time_without_the_change_month() -> None:
-    rows = [_row("Jun 2016"), _row("May 2021"), _row("Jan 2022"), _row("Jan 2023")]
-    held = _held(rows, [CHANGE_TOO])
-    change = ch.changes(held, CORNER)[0]
-    assert ch.before_since(rows, held["TIMELINE"], change) == (
-        "Before (6.3 years of records): 1 bike crash, about 0.2 a year."
-        " Since (3.6 years): 2 bike crashes, about 0.6 a year."
-    )
-
-
 def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
     rows = [
         _row("Jun 2016", "2", child=True),
@@ -88,11 +78,10 @@ def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
     )
     assert "<h2>Changes here</h2>" in html and "Elsewhere" not in html
     assert "<strong>May 2021:</strong> Protected bike lane" in html
-    assert (
-        "Counts since may be low: the city&#x27;s records show reports still coming in since then"
-        in html
-    )
-    assert "3 of the 4 were broadside collisions (2 before the change, 1 since)." in html
+    # The change is dated, with no counts before and since it (Geoff, 2026-12-18).
+    assert "Before (" not in html and "Since (" not in html and "Counts since" not in html
+    assert "3 of the 4 were broadside collisions." in html and "before the change" not in html
+    assert "the page gives no counts before and since it" in html
     assert "2 of the 4 killed someone or seriously injured them." in html
     assert "2 of the 4 involved a child." in html
     assert "2 of the 4 happened in the dark." in html
@@ -112,7 +101,8 @@ def test_a_map_missing_its_crashes_gives_no_history_but_an_empty_list_is_none() 
     assert ch.section({k: v for k, v in held.items() if k != "TIMELINE"}, CORNER, "m") == ""
     empty = ch.section(_held([], [CHANGE_TOO]), CORNER, "m")
     assert "No bike crash at this intersection is on the crash map." in empty
-    assert "0 bike crashes" in empty
+    assert "<strong>May 2021:</strong> Protected bike lane" in empty
+    assert "0 bike crashes" not in empty  # no counts before and since a change
 
 
 def test_change_numbers_that_would_touch_share_one_label() -> None:
@@ -229,35 +219,3 @@ def test_a_full_tie_is_decided_by_the_changes_own_fields_not_their_order() -> No
     for order in ([a, ended], [ended, a]):
         kept = ch.merged(order, with_end)
         assert a in kept and ended not in kept
-
-
-def test_counts_since_stop_where_the_records_are_complete() -> None:
-    rows = [_row("Jun 2016"), _row("Jun 2022"), _row("Jun 2024")]
-    plain = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html")
-    cut = ch.section(_held(rows, [CHANGE_TOO]), CORNER, "m.html", through="2023-12")
-    assert "Since (3.6 years): 2 bike crashes" in plain
-    assert "Since (2.6 years): 1 bike crash," in cut
-    assert "Counts since run to Dec 2023: police reports for the months after it" in cut
-    assert "Counts since run to" not in plain
-    # What the crashes share counts since only to the cut too (CC-06).
-    assert "(1 before the change, 2 since)" in plain and "(1 before the change, 1 since)" in cut
-    # The span of reports still coming in begins after the cut, so it is not said too.
-    assert "still coming in since then" in plain and "still coming in since then" not in cut
-
-
-def test_the_complete_month_comes_from_the_changed_corners_screen(tmp_path) -> None:  # noqa: ANN001
-    from types import SimpleNamespace
-
-    from bike_safety_ca.site import corner_pages
-
-    city = SimpleNamespace(folder=tmp_path)
-    assert corner_pages.complete_to(city) is None
-    (tmp_path / "rough_change.json").write_text('{"records_through": "2026-03"}')
-    assert corner_pages.complete_to(city) == "2026-03"
-    (tmp_path / "rough_change.json").write_text('{"records_through": "March"}')
-    assert corner_pages.complete_to(city) is None
-    for bad in ("2023-00", "2023-13"):
-        (tmp_path / "rough_change.json").write_text(f'{{"records_through": "{bad}"}}')
-        assert corner_pages.complete_to(city) is None
-    (tmp_path / "rough_change.json").write_text("[1]")
-    assert corner_pages.complete_to(city) is None

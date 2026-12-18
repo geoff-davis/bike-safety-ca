@@ -176,10 +176,54 @@ def _strip(value: Any) -> Any:
     return value
 
 
+CHANGE_KEEP = ("name", "state", "month", "changes")  # a change note's what and when
+
+
+def _no_before_after(held: dict[str, Any]) -> dict[str, Any]:
+    """The facts without crash counts before and since a street change, which readers
+    are not given (Geoff, 2026-12-18): a change note keeps what was changed and when, a
+    redesign its changes, and the counts its periods name leave the numbers too."""
+    held.pop("past_changes", None)
+    gone: set[str] = set()
+
+    def plain(note: Any) -> Any:
+        return (
+            {k: v for k, v in note.items() if k in CHANGE_KEEP} if isinstance(note, dict) else note
+        )
+
+    def redesigns(owner: dict[str, Any]) -> None:
+        for r in owner.get("recent_redesigns") or []:
+            if isinstance(r, dict):
+                for period in r.pop("periods", None) or []:
+                    if isinstance(period, dict) and isinstance(period.get("crashes"), str):
+                        gone.add(period["crashes"])
+                r.pop("since", None)
+                # The crash months and the caution's "say whether crashes were recorded
+                # after it" would let the writer give a count after the change (NBA-01).
+                r.pop("crash_months", None)
+                r.pop("caution", None)
+
+    for entry in held.get("entries") or []:
+        if not isinstance(entry, dict):
+            continue
+        redesigns(entry)
+        for spot in entry.get("corners") or []:
+            if isinstance(spot, dict) and "change_note" in spot:
+                spot["change_note"] = plain(spot["change_note"])
+    for place in held.get("watch") or []:
+        if isinstance(place, dict) and "change_note" in place:
+            place["change_note"] = plain(place["change_note"])
+    if isinstance(held.get("changed_watching"), list):
+        held["changed_watching"] = [plain(r) for r in held["changed_watching"]]
+    if gone and isinstance(held.get("numbers"), dict):
+        held["numbers"] = {k: v for k, v in held["numbers"].items() if k not in gone}
+    return held
+
+
 def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str, Any]:
     """What the model is given: the facts, each listed corner's plan reference, and the
     corners whose children's routes lead the summary."""
-    held = _strip({k: v for k, v in facts.items() if k != "credits"})
+    held = _no_before_after(_strip({k: v for k, v in facts.items() if k != "credits"}))
     numbers = dict(held.get("numbers", {}))
     numbers["city.records_through"] = {"text": facts.get("records_through", "")}
     numbers["city.years"] = {"text": facts.get("years", "")}
@@ -858,6 +902,20 @@ def check(
     # A next step repeats its cited step's own words ("the other side of the boundary").
     if field != "next_steps":
         problems += _boundary_ok(sentence, cited, index)
+    # No crash count is set before, after or since a street change (Geoff, 2026-12-18):
+    # "After the redesign, Elm had 5 bike crashes" gives an all-years count as an after
+    # count (NBA-02).
+    counted = any("crash" in k for k in cited) or re.search(
+        r"\b\d+(?:\.\d+)?\s+(?:\w+\s+){0,2}crash", sentence, flags=re.I
+    )
+    if (
+        counted
+        and re.search(r"\b(?:after|since|before|following|until)\b", sentence, flags=re.I)
+        and re.search(
+            r"\b(?:redesign\w*|chang\w*|rebuil\w*|project\w*|work)\b", sentence, flags=re.I
+        )
+    ):
+        problems.append("a crash count set against a street change")
     # A comparison ("fewer bike crashes") needs the numbers it compares, or a cited
     # typical count to compare with.
     # Each "fewer/more/less" must say what it is compared with: "than" and a number or
