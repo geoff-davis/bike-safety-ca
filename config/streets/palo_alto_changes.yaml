@@ -1,0 +1,394 @@
+# Palo Alto bikeway projects completed 2015-2024, mapped to intersections, from
+# palo_alto_projects.yaml, where each date carries its source and quote. The
+# November 2020 stop-control changes are mapped to the four intersections they
+# name (Ross Road at Meadow Drive; Louis Road at Moreno Avenue, Fielding Drive and
+# Amarillo Avenue), each with its own part of the change. Phase 3 of the
+# Charleston/Arastradero corridor (July 2024) is mapped along East Charleston Road
+# from Middlefield Road to San Antonio Road, and at the corners of its other part
+# (Los Palos Avenue along Arastradero and West Charleston to Alma Street) that are
+# on these lists: Arastradero at Los Palos and at Clemo Avenue, and Charleston at
+# Alma. That part runs through El Camino Real, which is not in the street table,
+# so no line is drawn for it. The
+# Moreno Avenue bike boulevard's ends (Ross Road to Louis Road) are assumed; the
+# source gives none.
+# Crash reporting by Palo Alto police has run far below its earlier level since
+# 2023, so counts there from 2023 on are uncertain.
+# Projects left out as unsure, with the reason: palo_alto_unsure.yaml.
+# One item per intersection, its changes in date order. Each project is mapped to
+# the intersections along it: the line of the project (Oakland's dataset
+# geometry, else a straight line between the intersections of its street with its
+# two end streets) and every intersection on the project's street within 20 m of
+# that line. Projects finished in the same month at one intersection are one
+# change, their labels joined with " + ".
+# A date known only to the year cannot bound a corner's before and since periods,
+# so a corner with such a project is left out, with any month-dated work there.
+# Kept apart from changes.yaml, which the city reports read; the format is the same.
+# For the per-corner test and the report's past-changes section, e.g.:
+#   python -m bike_safety_ca.checks.past_changes --config config/palo_alto.yaml \
+#     --processed data/processed/palo_alto --changes config/streets/palo_alto_changes.yaml \
+#     --source "City of Palo Alto project pages" --out output/<the city's site folder>
+# Not here: projects the map could not match to an intersection, and corners with
+# a project dated to the year only:
+#   California Avenue (El Camino Real to Park Boulevard), 2015-05: no line
+#   Middlefield Road (Forest Avenue to Menlo Park city limit (San Francisquito Creek)), 2017-06: no line
+#   Middlefield Road (Forest Avenue to Menlo Park city limit), 2021-03: no line
+#   Highway 101 bike/ped overcrossing at Adobe Creek (West Bayshore Road (East Meadow Dr trailhead) to East Bayshore Road / Baylands), 2021-11: no line
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Oregon Avenue
+  at:
+  - 37.438157
+  - -122.130649
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Garland Drive
+  at:
+  - 37.438909
+  - -122.132082
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Marshall Drive
+  at:
+  - 37.435973
+  - -122.127037
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Rosewood Drive
+  at:
+  - 37.436363
+  - -122.12755
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Moreno Avenue
+  at:
+  - 37.436785
+  - -122.128387
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3) + Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic
+      calming (part of NTSBB segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Louis Road
+  at:
+  - 37.425061
+  - -122.10655
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
+    label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic
+      circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB
+      segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Moreno Avenue
+  - Marshall Drive
+  at:
+  - 37.43744
+  - -122.127726
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming\
+      \ (part\u2026"
+    label: 'Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming
+      (part of NTSBB segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Moreno Avenue
+  - Fielding Drive
+  at:
+  - 37.438063
+  - -122.127121
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming\
+      \ (part\u2026"
+    label: 'Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming
+      (part of NTSBB segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+- city: palo-alto
+  streets:
+  - Moreno Avenue
+  - Louis Road
+  at:
+  - 37.43908
+  - -122.12591
+  changes:
+  - month: 2018-04
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming\
+      \ (part\u2026"
+    label: 'Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming
+      (part of NTSBB segments 1-3)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+  - month: 2018-07
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections\u2026"
+    label: 'Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections
+      at Moreno and at Amarillo/Fielding (NTSBB segment 4)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+  - month: 2020-11
+    cutoff: confirmed
+    kind: other
+    map_label: "Louis Road (at Moreno Avenue): stop-control changes at the two Moreno\
+      \ Avenue\u2026"
+    label: 'Louis Road (at Moreno Avenue): stop-control changes at the two Moreno
+      Avenue corners (a three-way stop at one, stops removed at the other)'
+    source: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+- city: palo-alto
+  streets:
+  - Louis Road
+  - Fielding Drive
+  at:
+  - 37.438666
+  - -122.125239
+  changes:
+  - month: 2018-07
+    cutoff: confirmed
+    kind: bike_boulevard
+    map_label: "Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections\u2026"
+    label: 'Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections
+      at Moreno and at Amarillo/Fielding (NTSBB segment 4)'
+    source: https://www.paloalto.gov/civicax/filebank/documents/66090
+  - month: 2020-11
+    cutoff: confirmed
+    kind: other
+    map_label: "Louis Road (at Fielding Drive): stop-control change: stops removed\
+      \ at Fielding\u2026"
+    label: 'Louis Road (at Fielding Drive): stop-control change: stops removed at
+      Fielding Drive'
+    source: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+- city: palo-alto
+  streets:
+  - Arastradero Road
+  - Foothill Expressway
+  at:
+  - 37.398832
+  - -122.134699
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild\
+      \ - bike\u2026"
+    label: 'Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild
+      - bike lane upgrades, crosswalks, wider sidewalks, signals, medians'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Arastradero Road
+  - Los Palos Avenue
+  at:
+  - 37.40679
+  - -122.125908
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild\
+      \ - bike\u2026"
+    label: 'Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild
+      - bike lane upgrades, crosswalks, wider sidewalks, signals, medians'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+  - month: 2024-07
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Arastradero Road (at Los Palos Avenue): remaining corridor rebuild\
+      \ - bike\u2026"
+    label: 'Arastradero Road (at Los Palos Avenue): remaining corridor rebuild - bike
+      lanes, crosswalks, wider sidewalks, signals, public art'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Arastradero Road
+  - Clemo Avenue
+  at:
+  - 37.407349
+  - -122.125528
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild\
+      \ - bike\u2026"
+    label: 'Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild
+      - bike lane upgrades, crosswalks, wider sidewalks, signals, medians'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+  - month: 2024-07
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Arastradero Road (at Clemo Avenue): remaining corridor rebuild - bike\
+      \ lanes,\u2026"
+    label: 'Arastradero Road (at Clemo Avenue): remaining corridor rebuild - bike
+      lanes, crosswalks, wider sidewalks, signals, public art'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Charleston Road
+  - Alma Street
+  at:
+  - 37.414785
+  - -122.118455
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
+      \ - bike lane\u2026"
+    label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
+      bike lane upgrades, crosswalks, signals'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+  - month: 2024-07
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (at Alma Street): remaining corridor rebuild - bike\
+      \ lanes,\u2026"
+    label: 'Charleston Road (at Alma Street): remaining corridor rebuild - bike lanes,
+      crosswalks, wider sidewalks, signals, public art'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Charleston Road
+  - Nelson Drive
+  at:
+  - 37.419185
+  - -122.111557
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
+      \ - bike lane\u2026"
+    label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
+      bike lane upgrades, crosswalks, signals'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Charleston Road
+  - Middlefield Road
+  at:
+  - 37.419964
+  - -122.110105
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
+      \ - bike lane\u2026"
+    label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
+      bike lane upgrades, crosswalks, signals'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+  - month: 2024-07
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\
+      \ corridor\u2026"
+    label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor
+      rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - Ross Road
+  - Meadow Drive
+  at:
+  - 37.42603
+  - -122.111435
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: other
+    map_label: "Ross Road (at Meadow Drive): stop-control change: two-way stop at\
+      \ East Meadow\u2026"
+    label: 'Ross Road (at Meadow Drive): stop-control change: two-way stop at East
+      Meadow Drive'
+    source: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+- city: palo-alto
+  streets:
+  - Louis Road
+  - Amarillo Avenue
+  at:
+  - 37.438506
+  - -122.124976
+  changes:
+  - month: 2020-11
+    cutoff: confirmed
+    kind: other
+    map_label: "Louis Road (at Amarillo Avenue): stop-control change: three-way stop\
+      \ at\u2026"
+    label: 'Louis Road (at Amarillo Avenue): stop-control change: three-way stop at
+      Amarillo Avenue'
+    source: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+- city: palo-alto
+  streets:
+  - Charleston Road
+  - San Antonio Avenue
+  at:
+  - 37.421873
+  - -122.101757
+  changes:
+  - month: 2024-07
+    cutoff: confirmed
+    kind: bike_lane
+    map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\
+      \ corridor\u2026"
+    label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor
+      rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+    source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
