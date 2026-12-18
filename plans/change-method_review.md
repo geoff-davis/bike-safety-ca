@@ -551,7 +551,8 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 
 - Loop: `change-method-7`, round 1 of at most 3, expires 2026-12-18T00:56Z
 - Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
-- Base: d11c2fb. Snapshot: `/tmp/bsc-review/change-method-7-r1` (`staged.diff` since d11c2fb). Tree: `927f2d67d2c7b5b6cadeea396921f75a167b133a`
+- Base: d11c2fb. Snapshot: `/tmp/bsc-review/change-method-7-r1` (`staged.diff` since d11c2fb).
+- Tree: `927f2d67d2c7b5b6cadeea396921f75a167b133a`
 - Includes everything change-method-6 reviewed (accepted through round 2) plus:
   - CM-14 (change-method-6 round 3): the share explanation now reads "When reporting
     drops, a corner can look safer even if its crashes have not fallen. So in cities
@@ -583,7 +584,8 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 - Base: e53900a merged with origin/main 3b710b3 (merge not yet committed). Snapshot:
   `/tmp/bsc-review/change-method-8-r1`: `staged.diff` (the merge against e53900a, that
   is what main brings in) and `main_to_branch.diff` (the merged tree against main, that
-  is what #418 adds). Tree: `4f57023c93ef761641e166c544d0c86f2077d924`
+  is what #418 adds).
+- Tree: `4f57023c93ef761641e166c544d0c86f2077d924`
 - Why: #416 and #417, which this branch was stacked on, were squash-merged into main, so
   the branch conflicted with main in `checks/corner_change.py`,
   `tests/test_corner_change.py`, `docs/guide.md` and `plans/sf-quick-builds_review.md`.
