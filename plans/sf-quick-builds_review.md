@@ -60,3 +60,19 @@
 - SFQB-02 resolved. Market at Sansome and Market at Franklin are both absent, and the regression test covers both exclusions. SFQB-01 remains resolved. The 2019 Valencia pilot at 15th ends in August 2023.
 - I verified that the staged diff reverses cleanly against the snapshot and the parser returns 186 changes at 161 distinct coordinates. All 21 tests in `tests/test_corner_change.py` passed. No open findings. GIS matches were outside the snapshot review.
 - Verdict: accepted
+
+## Loop sf-quick-builds-2 (main merged in after #416)
+
+- Loop: `sf-quick-builds-2`, round 1 of at most 3, expires 2026-12-17T21:52Z
+- Implementer: `bsc-implementer-3` (pane wF:p9); Reviewer: `bsc-reviewer` (Codex)
+- What changed: #416 was squash-merged, so `origin/main` was merged into this branch's accepted head. Conflicts: `tests/test_corner_change.py` (add/add; main's copy is #416's, so this branch's copy was kept), and `docs/guide.md` (this branch's quick-build paragraph kept after main's text). `over-main.diff` is the whole PR against main now: the quick-build list, the guide paragraph, its tests and this record.
+- Checks: the commit's hooks passed (lint, types, tests).
+- Snapshot: `/tmp/bsc-review/sf-quick-builds-2-r1`
+- Tree: `25dd9277c30d39c12149e13878dacb107583d30f`
+
+## Verdict, sf-quick-builds-2, round 1
+
+- The diff against main passed the reverse check. The merge preserved main’s tests and guide text. The additions cover the separate quick-build list, its regression test, the guide paragraph and the review record. No open findings.
+- All 21 corner-change tests passed. The parser returned 186 changes across 161 distinct coordinates and 161 distinct street pairs. The Valencia pilot at 15th still ends in August 2023. Market at Franklin and Market at Sansome are absent in either street order.
+- This merge review did not repeat the source spot checks or verify GIS matches.
+- Verdict: accepted

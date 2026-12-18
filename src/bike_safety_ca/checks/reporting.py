@@ -719,6 +719,63 @@ def _year(value: object) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _number(value: object) -> float | None:
+    """A table cell as a number; None when it is blank or not one."""
+    try:
+        number = float(str(value))
+    except ValueError:
+        return None
+    return None if math.isnan(number) else number
+
+
+def caution(drops: pd.DataFrame, city: str) -> str | None:
+    """The one sentence every page with the city's crash figures carries when
+    ``city_drops`` found a fall in its police reporting; None when it found none.
+
+    It names the years ("for 2023–2025" for a fall that ended, "since 2025" for one
+    that has not) and how much of one agency's reports appear to be missing, from the
+    table's levels before and after, in coarse words: the levels are not adjusted for
+    the area's own trend, so a finer figure would claim more than they show.  The
+    counts are called a floor, never incomplete as a fact (#414 wording)."""
+    clauses: list[str] = []
+    for row in drops.to_dict("records"):
+        start = _year(row.get("from_year"))
+        until = _year(row.get("until_year"))
+        if start is None:
+            to = str(row.get("to_month") or "")
+            if not re.fullmatch(r"\d{4}-\d{2}", to):
+                continue
+            start = (pd.Timestamp(f"{to}-01") - pd.DateOffset(months=11)).year
+        if until is None:
+            span = f"since {start}"
+        else:
+            span = f"for {start}–{until}" if until > start else f"for {start}"
+        before, after = _number(row.get("before")), _number(row.get("after"))
+        gone = 1 - after / before if before and before > 0 and after is not None else None
+        if gone is None:
+            amount = "some"
+        elif after == 0:
+            amount = "all"
+        elif gone >= 0.9:
+            amount = "nearly all"
+        elif gone >= 0.4:
+            amount = "perhaps half or more"
+        else:
+            amount = "some"
+        clause = (
+            f"{span} ({amount} of one police agency's crash reports there appear to be"
+            " missing from the state records)"
+        )
+        if clause not in clauses:
+            clauses.append(clause)
+    if not clauses:
+        return None
+    return (
+        f"Police crash reporting in {city} was flagged as unusual {' and '.join(clauses)},"
+        " so crash counts for those years are at least the numbers shown."
+    )
+
+
 def stopped(drops: pd.DataFrame, records_end: str) -> bool:
     """Whether to point out a stopped department beside the city's records-end month.
 

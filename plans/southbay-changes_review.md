@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (accepted in round 2)
+- Status: in review (loop southbay-changes-2, merge of the updated #420)
 - Next action: none
 - Base commit: `769e71e` (branch `eastbay-changes`, PR #420); snapshot: `/tmp/bsc-review/southbay-changes-r1/`
 - Open findings: none yet
@@ -50,3 +50,16 @@ The staged diff reversed cleanly in check mode and all 17 change-list and past-c
 - SB-02 resolved. At Los Palos, Clemo and Alma, the per-corner reader ends the November 2020 episode at July 2024 and the report reader uses July 2024 as the last change.
 - Both readers agreed on the ordered dates at all 24 Cupertino and 19 Palo Alto coordinates. Each date and source matched the project inventory. The staged diff reversed cleanly in check mode, and all 17 change-list and past-changes tests passed. I used exact coordinates as site keys and did not independently verify GIS matches, external sources or crash totals. No open findings.
 - Verdict: accepted
+
+## Loop southbay-changes-2 (merge of the updated #420, 2026-12-18)
+
+- Loop: `southbay-changes-2`, round 1 of at most 3, expires 2026-12-18T02:00Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: fbd6d53 (accepted) merged with origin/eastbay-changes b21747b (#420 with the
+  updated #419 in it, accepted in eastbay-changes-2). Git merged it with no conflict.
+- Snapshot: `/tmp/bsc-review/southbay-changes-2-r1`: `staged.diff` (the merge against
+  fbd6d53) and `over-420.diff` (the merged tree against #420's branch: what #421 adds).
+- Tree: `4e1bae58230fdb064f6fe4d46c95653c90207cdd`
+- Expected: `over-420.diff` holds only #421's own change as accepted.
+- Please check: nothing from either side lost or reverted.
+- Checks: `make check` passed on the merged tree (2090 tests).
