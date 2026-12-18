@@ -1,0 +1,83 @@
+# Cupertino: projects left out of cupertino_projects.yaml, with the reason.
+- city: Cupertino
+  street: Cristo Rey Drive
+  from: unknown
+  to: unknown
+  date: "2024"
+  kind: bike_lane
+  change: Class II bike lanes (Midpen 50% funded)
+  reason: city StoryMap says only "Completed in 2024"; no month, no extent found
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Cristo Rey Drive Completed in 2024"
+- city: Cupertino
+  street: Bike boulevards Phase 1 (Portal Ave/Amherst Dr, Merritt Dr; boulevards #1, #3, #5 except Meteor)
+  from: unknown
+  to: unknown
+  date: "before 2021-04"
+  kind: bike_boulevard
+  change: interim flexible posts at intersections, permanent speed tables
+  reason: April 2021 city presentation says Phase 1 completed, no date; 2019-03 design plans; WBC says all bike boulevard work complete by July 2024. Phase 2 (Meteor, Kim/Kirwin) and Phase 3 (#4,6,7) undated.
+  sources:
+    - url: https://walkbikecupertino.org/wp-content/uploads/2021/04/WBC-presentation.pdf
+      quote: "Phase 1 (interim improvements) completed, using flexible posts at intersections and permanent speed tables"
+    - url: https://walkbikecupertino.org/projects-and-funding/bike-boulevard-projects/
+      quote: "All planned Bike Boulevard work is complete."
+- city: Cupertino
+  street: Stevens Creek Boulevard Phase 2A
+  from: Wolfe Road
+  to: De Anza Boulevard
+  date: "2026 (substantially complete per 2026-09-10 update)"
+  kind: protected_bike_lane
+  reason: outside 2015-2024 window; update does not name phase
+  sources:
+    - url: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/Stevens-Creek-Boulevard-Class-IV-Bikeways
+      quote: "Construction for the Stevens Creek Boulevard Class IV Bikeways is substantially complete."
+- city: Cupertino
+  street: Rodrigues Avenue (curved segment)
+  date: "2025"
+  kind: buffered_bike_lane
+  reason: outside window; year only
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Rodrigues Avenue Completed in 2025"
+- city: Cupertino
+  street: Lawson Middle School two-way bikeway (Bubb Rd? frontage)
+  date: "2025"
+  kind: protected_bike_lane
+  reason: outside window; year only
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Lawson Middle School Bikeway Completed in 2025"
+- city: Cupertino
+  street: Regnart Creek Trail (Torre Ave/Pacifica Dr to East Estates Dr)
+  date: "2023"
+  kind: other
+  reason: off-street trail, year only
+  sources:
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Regnart Creek Trail Completed in 2023"
+- city: Cupertino
+  street: Linda Vista Trail
+  date: "2021 summer (WBC) vs 2024 (city StoryMap)"
+  kind: other
+  reason: sources conflict; pedestrian trail
+  sources:
+    - url: https://walkbikecupertino.org/2021/12/2021-recap-much-progress-even-with-the-pandemic/
+      quote: "Linda Vista Trail is completed and is open for use, with an opening ceremony this past summer."
+    - url: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
+      quote: "Linda Vista Trail Completed in 2024"
+- city: Cupertino
+  street: Bicycle wayfinding signage (Portal Ave and Foothill bikeways)
+  date: "before 2021-04"
+  kind: other
+  reason: signs only, no date
+  sources:
+    - url: https://walkbikecupertino.org/wp-content/uploads/2021/04/WBC-presentation.pdf
+      quote: "Portal Ave and Foothill Bikeways complete"
+- city: Cupertino
+  street: Bollinger Road
+  reason: only a corridor safety study (Cupertino/San Jose); no build found; WBC June 2025 says study cancelled
+  sources:
+    - url: https://walkbikecupertino.org/2025/06/major-bike-ped-projects-targeted-for-defunding/
+      quote: "Stevens Creek lanes move forward while Bolllinger Road study is cancelled (headline)"

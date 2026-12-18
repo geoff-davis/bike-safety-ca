@@ -194,7 +194,7 @@ def test_each_crash_is_a_dot_at_its_month_and_crashes_of_one_month_stack() -> No
     # Same month: same place along the line, one above the other, the worse injury lowest.
     assert dots["2"][0] == dots["3"][0] and dots["2"][1] > dots["3"][1]
     assert dots["4"][0] > dots["2"][0]
-    assert 'aria-label="Bike crashes at this corner by year: 2019: 2; 2025: 1."' in svg
+    assert 'aria-label="Bike crashes at this intersection by year: 2019: 2; 2025: 1."' in svg
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")

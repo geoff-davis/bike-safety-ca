@@ -16,17 +16,24 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 - the city's walkbike-routes studies: each destination's routes under its
   mode's first route model, the study's priority places, and its barrier screen
   (where a change would open new routes), which its route map page carries.
+- corners where one kind of crash stands out against the city's other corners
+  (``crash_kinds``), from the same crash map;
+- the streets the corridor model expects the most bike crashes on, from the table
+  ``checks.corridors --out <city folder>/corridors`` writes, where it has been run.
 
 Corners are compared within the city only, never across cities. Each is scored
 by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
 serious-injury or fatal crash; every record is an injury crash, so the weight
 goes to the most severe. A corner whose standing rests on ``FEW`` crashes or
 fewer is not listed unless one was serious or fatal: up to ``WATCH`` of those are
-places to watch, those with the most potential walking and cycling first. One is
+places to watch, those with the most people on modeled routes to one destination in
+one mode first (``RouteUse.busiest``), but only
+where fewer than ``ROOM`` corners have stronger evidence. One is
 heavily used when its potential trips are at least the median over all the city's
 stand-out corners (within the city only). Use by school routes only
-breaks ties. At most ``MOST`` corners are kept, and ``CORRIDOR`` or more of them
-on one street become one corridor entry.
+breaks ties. ``CORRIDOR`` or more kept corners on one street, each within
+``CORRIDOR_M`` of another, become one corridor entry, and at most ``MOST`` places
+(a corridor counting as one) are kept.
 """
 
 from __future__ import annotations
@@ -49,9 +56,14 @@ import yaml
 from shapely.geometry import Point
 
 from bike_safety_ca.actions import facilities
+from bike_safety_ca.model import crash_history
 from bike_safety_ca.network.junctions import street_key
-from bike_safety_ca.report import codes, movement, ranking
+from bike_safety_ca.report import codes, kinds, movement, ranking, study_streets
+from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
+
+CHANGE_STATES = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
+CHANGE_M = 30.0  # a changed corner's intersection within this of a ranked one is that corner
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
@@ -61,13 +73,28 @@ SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
 SEVERE_WEIGHT = 1.0
 FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
-MOST = 10  # the most corners a report lists
+MOST = 25  # the most corners a full report lists; the briefing lists its first ten
+ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
+# One kind of crash standing out at a corner (Highway Safety Manual's "excess proportion"
+# screen, Geoff 2026-12-14): a corner with at least KIND_LEAST bike crashes, KIND_MATCH or
+# more of one conflict, whose share of that conflict the rest of the city's corners make
+# unlikely, with the false discovery rate over every pair tested held to KIND_FDR.
+KIND_LEAST = kinds.LEAST
+KIND_MATCH = kinds.MATCH
+KIND_FDR = kinds.FDR
+KIND_TOP = kinds.TOP  # the most such corners a report lists, strongest evidence first
+STREET_TOP = study_streets.TOP  # the streets the corridor model expects the most crashes on
 CORRIDOR = 3  # this many kept corners on one street make a corridor entry
+CORRIDOR_M = 800  # ...each within this of another of them: about half a mile (Geoff, 2026-12-14)
 NEAR_M = 30.0  # a route or priority place this close to a corner is at it
 SITE_M = 15.0  # the crash map's intersection and the ranked corner must be this close
 SHOWN_PATTERNS = 8  # the patterns a report lists, most widely shared first; the rest are counted
 KID_PEOPLE = 5  # potential trips to a school through a corner for it to count as a school route
+# The fewest modeled trips a day a report gives as a number, by mode, and that a route
+# study's city-wide finding must serve: fewer is a family or two's routes, within the
+# model's noise (Geoff, 2026-12-14).
+SHOWN_TRIPS = 10
 # Modeled school walking plus cycling trips a day that mark a corner as heavily used by
 # children: the one rule for the badge, the opening paragraph and the written passages.
 HEAVY_SCHOOL_TRIPS = 50
@@ -99,40 +126,56 @@ PRIORITY_POINTS = 3.0
 ALREADY = {"signal": ("signal",), "crosswalk": ("signal", "marked_crossings")}
 
 # The steps a report may suggest, and nothing else: process steps a resident, an
-# advocate or staff can take, never a particular engineering treatment.
+# advocate or staff can take, never a particular engineering treatment. Each reads on
+# its own, for one place or several; the report's page leads each with the places it
+# covers (``city_report.STEP_WORDS``).
 STEPS = {
-    "corridor_study": "Ask the city for a corridor safety study along the street.",
+    "corridor_study": (
+        "Ask the city for a safety study of the whole street (a corridor safety study) at"
+        " each place that is a group of intersections along one street."
+    ),
     "srts_funding": (
-        "Bring the corner to the schools' Safe Routes to School team and include it in the"
-        " city's next Safe Routes to School or Active Transportation Program application."
+        "Bring each of these intersections to the schools' Safe Routes to School team."
+        " Include each in the city's next Safe Routes to School or Active Transportation"
+        " Program application."
     ),
-    "safety_study": "Ask the city for a traffic safety study of the corner.",
+    "safety_study": "Ask the city for a traffic safety study of each of these intersections.",
     "severe_crash_review": (
-        "Ask city staff to review the police reports of the serious-injury or fatal crashes here."
+        "Ask city staff to review the police reports of the serious or fatal crashes at each"
+        " of these places."
     ),
-    "pattern_review": "Ask city staff to look at the crash pattern repeated here.",
+    "pattern_review": (
+        "Ask city staff to look at the kind of crash that repeats at each of these places."
+    ),
     "plan_check": (
-        "Check the list against the city's adopted active transportation plan and capital"
-        " improvement program, and ask how each corner is covered."
+        "Compare the list with the city's adopted active transportation plan and capital"
+        " improvement program. Ask how each place is covered."
     ),
     "walk_audit": (
-        "Ask city staff to include the hard crossings the route studies found in the next"
-        " Safe Routes to School walk audit, and to say whether each is already in the"
-        " city's adopted plans."
+        "Ask city staff to include the difficult crossings the route studies found in the"
+        " next Safe Routes to School walk audit. Ask whether each is already in the city's"
+        " adopted plans."
     ),
     "watch_recheck": (
-        "Look at the places to watch again when new crash records arrive, and move any"
-        " that gain crashes into the main list."
+        "Look at the places to watch again when new crash records arrive. Move any that"
+        " gain crashes into the main list."
     ),
-    "watch_visit": "Ask for an early site visit at the places to watch heavily used by children.",
+    "watch_visit": (
+        "Ask for an early site visit at the places to watch on an estimated busy school route."
+    ),
     "risk_review": (
         # Every one of them may already have crashes recorded, so not "before crashes
         # happen" (CR-12).
-        "Consider the crash model's riskiest corners for a safety review to prevent further"
-        " crashes, in the city's Local Road Safety Plan or another systemic safety review."
+        "Consider the intersections where the crash model expects the most bike crashes for"
+        " a safety review to prevent further crashes. This could be in the city's Local"
+        " Road Safety Plan or another review of the whole street network (a systemic"
+        " review)."
     ),
     # Geoff, 2026-12-11: a fix at a corner on the city line may need both cities.
-    "city_line": ("Ask who shares the corners on the city line: a fix there may need both sides."),
+    "city_line": (
+        "Ask who is responsible for the other side of the boundary at each place on it. A"
+        " change there may need work from both sides."
+    ),
 }
 
 # Hours of the day, as bands a reader knows.
@@ -162,8 +205,31 @@ class Numbers:
 
 
 def about(value: float) -> str:
-    """An estimate as the pages write it: "under 0.1", else "about" and one decimal."""
-    return ranking.shown(value)
+    """An estimate as a report writes it: a whole number from 10 up ("about 53"), else
+    as every page does ("about 3.2", "under 0.1"). The report's page says "fewer than 1"
+    before one these words put below 1 (``city_report._small``, which reads the words).
+
+    The words are made once, from the estimate as it was computed, and its stored value
+    is that same unrounded estimate (RPW-04): 10.54 stored as 10.5 read "about 11" in
+    its entry and "about 10" in a total, and 0.951 stored as 0.95 read "fewer than 1
+    (about 1.0)"."""
+    return f"about {value:.0f}" if round(value, 1) >= 10 else ranking.shown(value)
+
+
+KM_PER_MILE = study_streets.KM_PER_MILE
+
+
+def miles(km: float) -> str:
+    """A length in miles, as a report gives it: "6.9 miles"."""
+    return f"{km / KM_PER_MILE:.1f} miles"
+
+
+def severe_words() -> str:
+    """How a serious or fatal crash counts in the order, as a sentence: "counts double"
+    only while it adds exactly one more (``SEVERE_WEIGHT``)."""
+    if SEVERE_WEIGHT == 1:
+        return "Each serious or fatal crash counts double."
+    return f"Each serious or fatal crash adds {SEVERE_WEIGHT:g} more."
 
 
 def count(n: int, one: str, many: str) -> str:
@@ -216,12 +282,16 @@ def hour_band(hour: Any) -> str:
     return next((label for hours, label in HOURS if hour in hours), "")
 
 
+# A police collision type a reader may not know, with plain words before it.
+COLLISION_WORDS = {"broadside": "side-impact (broadside)"}
+
+
 # What a crash may share with others, for the patterns: (kind, label) pairs.
 def traits(crash: dict[str, Any]) -> list[tuple[str, str]]:
     found = []
     # "other" and "not stated" say nothing a reader can act on.
     if crash.get("coll") and crash["coll"] not in ("not stated", "other"):
-        found.append(("type", f"{crash['coll']} crash"))
+        found.append(("type", f"{COLLISION_WORDS.get(crash['coll'], crash['coll'])} crash"))
     conflict = movement.conflict(str(crash.get("pk") or ""))
     if conflict:
         found.append(("conflict", conflict))
@@ -261,6 +331,9 @@ class RouteUse:
     destinations: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict)
     names: dict[tuple[str, str], str] = field(default_factory=dict)
     kinds: dict[tuple[str, str], str] = field(default_factory=dict)  # school, downtown, ...
+    # A study's ``nearest`` group: each home in it goes to its nearest member only, so
+    # the members' people can be added up without counting anyone twice.
+    groups: dict[tuple[str, str], str] = field(default_factory=dict)
     schools: set[tuple[str, str]] = field(default_factory=set)  # those of them that count
     priority: list[dict[str, Any]] = field(default_factory=list)
     barriers: list[dict[str, Any]] = field(default_factory=list)
@@ -278,22 +351,42 @@ class RouteUse:
     def school_names(self) -> set[str]:
         return {self.names[key] for key in self.schools}
 
+    def busiest(self) -> tuple[float, str, list[tuple[str, str]]]:
+        """The most people whose modeled routes to one destination, or to one ``nearest``
+        group of them, in one mode, pass through the corner: (people, "walk" or "bike",
+        the destinations), or (0.0, "", []).
+
+        A study models the same residents once walking and once cycling, and a home near
+        several destinations once for each, unless the destinations share a ``nearest``
+        group (each home then goes to its nearest member). So modes are never added, and
+        destinations only within a group: the largest is a floor nobody is counted twice
+        in (Geoff, 2026-12-14). A tie goes to the destination met first, then walking."""
+        groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
+        for key in self.destinations:
+            group = (key[0], f"group:{self.groups[key]}") if key in self.groups else key
+            groups.setdefault(group, []).append(key)
+        best: tuple[float, str, list[tuple[str, str]]] = (0.0, "", [])
+        for members in groups.values():
+            for mode in ("walk", "bike"):
+                people = sum(self.destinations[k].get(mode, 0.0) for k in members)
+                if people > best[0]:
+                    went = [k for k in members if self.destinations[k].get(mode, 0.0) > 0]
+                    best = (people, mode, went)
+        return best
+
     @property
     def demand(self) -> float:
-        """Potential walking and cycling trips through the corner, to every destination."""
-        return self.people("walk") + self.people("bike")
+        """The most people on modeled routes through the corner to one destination (or
+        ``nearest`` group) in one mode (``busiest``): the figure corners are ordered and
+        judged heavily used by."""
+        return self.busiest()[0]
 
     @property
     def kid_people(self) -> float:
-        return self.people("walk", True) + self.people("bike", True)
-
-
-def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
-    """Distance between two (lat, lon) points, near enough at a city's scale."""
-    lat = math.radians((a[0] + b[0]) / 2)
-    dy = (a[0] - b[0]) * 111_320
-    dx = (a[1] - b[1]) * 111_320 * math.cos(lat)
-    return math.hypot(dx, dy)
+        """Students on modeled routes to school through the corner, in the mode with
+        more: the schools' attendance areas hold different homes, so schools add up, but
+        modes model the same students (``busiest``)."""
+        return max(self.people("walk", True), self.people("bike", True))
 
 
 def _segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -458,6 +551,8 @@ def route_use(
                     found[i].destinations.setdefault(key, {})[mode] = people
                     found[i].names[key] = str(dest.get("name") or dest.get("id"))
                     found[i].kinds[key] = str(dest.get("kind") or "other")
+                    if dest.get("nearest"):
+                        found[i].groups[key] = str(dest["nearest"])
                     if dest.get("kind") == "school" and people >= KID_PEOPLE:
                         found[i].schools.add(key)
                         found[i].studies[str(folder)] = {
@@ -535,30 +630,44 @@ class Corner:
 
 def choose(
     corners: Iterable[Corner], most: int = MOST
-) -> tuple[list[Corner], list[Corner], list[dict[str, str]]]:
+) -> tuple[list[Corner], list[Corner], list[dict[str, Any]]]:
     """The corners a report lists, best first; the places to watch (corners resting on
     ``FEW`` crashes or fewer, none severe), most walking and cycling first; and those
-    left out of both with why."""
+    left out of both with why. A weak corner left out is marked ``weak``: the report
+    names only the stronger ones it leaves out."""
     if not 1 <= most <= MOST:
         raise ValueError(f"a report lists 1 to {MOST} corners, not {most}")
     kept: list[Corner] = []
     weak: list[Corner] = []
-    left: list[dict[str, str]] = []
+    left: list[dict[str, Any]] = []
     for corner in corners:
         (weak if corner.bike <= FEW and corner.severe == 0 else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
     weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
-    for corner in kept[most:]:
-        left.append({"name": corner.name, "why": f"below the first {most}"})
-    for corner in weak[WATCH:]:
+    cut = _places_cut(kept, most)
+    for corner in kept[cut:]:
+        left.append({"name": corner.name, "why": f"below the first {most} places"})
+    # Places to watch only where few corners have stronger evidence: with more, weak
+    # ones would be named in place of strong ones (Geoff, 2026-12-14).
+    enough = min(ROOM, most)
+    room = len(kept) < enough
+    watch = weak[:WATCH] if room else []
+    for corner in weak[len(watch) :]:
+        why = (
+            f"is not among the {WATCH} places to watch"
+            if room
+            else f"and {enough} or more intersections have stronger evidence"
+        )
         left.append(
             {
                 "name": corner.name,
-                "why": f"rests on {count(corner.bike, 'crash', 'crashes')}, none severe,"
-                f" and is not among the {WATCH} places to watch",
+                "why": (
+                    f"had {count(corner.bike, 'crash', 'crashes')}, none serious or fatal, {why}"
+                ),
+                "weak": True,
             }
         )
-    return kept[:most], weak[:WATCH], left
+    return kept[:cut], watch, left
 
 
 def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner]]:
@@ -568,13 +677,25 @@ def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner
     for corner in kept:
         for street in corner.streets:
             on.setdefault(street, []).append(corner)
+    order = {id(c): n for n, c in enumerate(kept)}
     taken: set[int] = set()
     groups: dict[int, list[Corner]] = {}
-    for _street, members in sorted(on.items(), key=lambda kv: -len(kv[1])):
-        free = [c for c in members if id(c) not in taken]
-        if len(free) >= least:
-            taken.update(id(c) for c in free)
-            groups[id(free[0])] = free
+    while True:
+        # Only corners near one another: two miles of one street are two places, not
+        # one (Geoff, 2026-12-14). Each is within CORRIDOR_M of another in its group.
+        # The largest such group on any street goes first, then its corners are taken
+        # and every street's groups are drawn again from the corners still free.
+        found = [
+            (near, street)
+            for street, members in on.items()
+            for near in _near_groups([c for c in members if id(c) not in taken])
+            if len(near) >= least
+        ]
+        if not found:
+            break
+        near, _street = min(found, key=lambda f: (-len(f[0]), order[id(f[0][0])], f[1]))
+        taken.update(id(c) for c in near)
+        groups[id(near[0])] = near
     entries = []
     for corner in kept:
         if id(corner) in groups:
@@ -582,6 +703,63 @@ def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner
         elif id(corner) not in taken:
             entries.append([corner])
     return entries
+
+
+def _near_groups(corners: Sequence[Corner]) -> list[list[Corner]]:
+    """Corners in groups joined by gaps of at most ``CORRIDOR_M``, each group in the
+    corners' order (best first)."""
+    point = {id(c): (float(c.row.latitude), float(c.row.longitude)) for c in corners}
+    groups: list[list[Corner]] = []
+    for corner in corners:
+        # By identity: a corner's equality compares its row, which is not a yes or no.
+        near = [
+            n
+            for n, g in enumerate(groups)
+            if any(metres(point[id(corner)], point[id(o)]) <= CORRIDOR_M for o in g)
+        ]
+        merged = [c for n in near for c in groups[n]] + [corner]
+        groups = [g for n, g in enumerate(groups) if n not in near] + [merged]
+    order = {id(c): n for n, c in enumerate(corners)}
+    return [sorted(g, key=lambda c: order[id(c)]) for g in groups]
+
+
+def _places_cut(kept: Sequence[Corner], most: int) -> int:
+    """How many of the best corners make at most ``most`` places, a corridor being one
+    place: the list holds ``most`` places, not ``most`` corners (Geoff, 2026-12-14)."""
+    # The longest prefix that fits: a corner that completes a corridor can bring the
+    # count back down, so the first prefix over ``most`` does not end the search.
+    # Corners joined by a shared street within CORRIDOR_M can only share a place, so
+    # a prefix with more than ``most`` such clusters cannot fit and is not drawn.
+    least = min(most, len(kept))
+    clusters = _clusters(kept)
+    for n in range(len(kept), least, -1):
+        if clusters[n] <= most and len(corridors(kept[:n])) <= most:
+            return n
+    return least
+
+
+def _clusters(kept: Sequence[Corner]) -> list[int]:
+    """For each n, how many clusters the first n corners make, two corners being in
+    one cluster when a chain of shared streets within ``CORRIDOR_M`` joins them."""
+    point = [(float(c.row.latitude), float(c.row.longitude)) for c in kept]
+    parent = list(range(len(kept)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    counts, count = [0], 0
+    for i, corner in enumerate(kept):
+        count += 1
+        for j in range(i):
+            near = metres(point[i], point[j]) <= CORRIDOR_M
+            if near and set(corner.streets) & set(kept[j].streets) and root(i) != root(j):
+                parent[root(j)] = root(i)
+                count -= 1
+        counts.append(count)
+    return counts
 
 
 def shared_street(members: Sequence[Corner]) -> str:
@@ -629,6 +807,40 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
     return found, years
 
 
+def _one_corner(numbers: Numbers, key: str, corner: Corner) -> dict[str, str]:
+    """One corner of a corridor: its bike crashes, serious or fatal ones, typical count
+    and, where its routes reach schools, its modeled school trips a day."""
+    ids = {
+        "bike_crashes": numbers.add(
+            f"{key}.bike_crashes",
+            corner.bike,
+            unit="bike crashes recorded by police at this intersection",
+        ),
+        "severe_crashes": numbers.add(
+            f"{key}.severe_crashes", corner.severe, unit="serious or fatal crashes"
+        ),
+        "typical_crashes": numbers.add(
+            f"{key}.typical_crashes",
+            corner.typical,
+            about(corner.typical).removeprefix("about "),
+            unit="bike crashes a similar intersection would usually have over the same years",
+        ),
+    }
+    # Counted as a single corner's are (_school_facts): the mode with more, where it has
+    # SHOWN_TRIPS or more.
+    # The cutoff before rounding, as for the corner's own school facts: 9.9 is not shown.
+    kept = [p for m in ("walk", "bike") if (p := corner.routes.people(m, True)) >= SHOWN_TRIPS]
+    trips = round(max(kept, default=0.0))
+    if kept:
+        ids["school_trips"] = numbers.add(
+            f"{key}.school_trips",
+            trips,
+            unit="students whose estimated routes to school pass through it a school day,"
+            " walking or cycling, whichever has more (modeled, not counted)",
+        )
+    return ids
+
+
 def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> dict[str, str]:
     crashes = [c for m in members for c in m.crashes]
     child = sum(bool(c.get("child")) for c in crashes)
@@ -636,7 +848,7 @@ def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> di
         "bike_crashes": numbers.add(
             f"{key}.bike_crashes",
             sum(m.bike for m in members),
-            unit="police-recorded bike crashes in the ranking's years",
+            unit="bike crashes recorded by police in the ranking's years",
         ),
         "injury_crashes": numbers.add(
             f"{key}.injury_crashes", sum(m.injury for m in members), unit="of them injury crashes"
@@ -644,7 +856,7 @@ def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> di
         "severe_crashes": numbers.add(
             f"{key}.severe_crashes",
             sum(m.severe for m in members),
-            unit="serious-injury or fatal crashes",
+            unit="serious or fatal crashes",
         ),
         "fatal_crashes": numbers.add(
             f"{key}.fatal_crashes", sum(m.fatal for m in members), unit="fatal crashes"
@@ -656,16 +868,17 @@ def _corner_figures(numbers: Numbers, key: str, members: Sequence[Corner]) -> di
     typical = sum(m.typical for m in members)
     ids["typical_crashes"] = numbers.add(
         f"{key}.typical_crashes",
-        round(typical, 2),
+        typical,
         about(typical),
-        unit="bike crashes typical for corners like these over the same years",
+        unit="bike crashes similar intersections would usually have over the same years"
+        + (", in total over this place's intersections" if len(members) > 1 else ""),
     )
     excess = sum(m.excess for m in members)
     ids["extra_crashes"] = numbers.add(
         f"{key}.extra_crashes",
-        round(excess, 2),
+        excess,
         about(excess),
-        unit="bike crashes recorded beyond the typical count",
+        unit="bike crashes recorded above the figure for similar intersections",
     )
     if crashes:
         ids["first_year"] = numbers.add(
@@ -744,7 +957,7 @@ def _place(numbers: Numbers, key: str, p: dict[str, Any], osm: dict[str, Any] | 
         "people": numbers.add(
             f"{key}.people",
             int(p["people"] or 0),
-            unit="potential trips on the routes using it (modeled, not counted)",
+            unit="potential trips on the estimated routes that use it (modeled, not counted)",
         ),
     }
     # Where the study says no crosswalk is mapped, and at every walking crossing: one it
@@ -776,7 +989,7 @@ def _barrier(
         "helped": numbers.add(
             f"{key}.helped",
             round(b["helped"]),
-            unit="people whose modeled route the change would make easier (modeled, not counted)",
+            unit="people whose estimated route the change would make easier (modeled, not counted)",
         ),
     }
     if b["key"] in ALREADY:
@@ -854,6 +1067,9 @@ def _route_items(
     for u in uses:
         for b in u.barriers:
             said = (b["study"], b["run"], b["key"], b["rank"])
+            # A change easing fewer than SHOWN_TRIPS people's routes is not offered.
+            if b["helped"] < SHOWN_TRIPS:
+                continue
             if said not in seen and not already_there(b, osm):
                 seen.add(said)
                 found.append(b)
@@ -900,6 +1116,9 @@ def route_findings(
             # and the next of the study's places takes its turn.
             if not still_priority(found, osm):
                 continue
+            # One serving fewer than SHOWN_TRIPS people's routes is not a finding to list.
+            if int(place.get("people") or 0) < SHOWN_TRIPS:
+                continue
             # By mode too: a study can list all its walking places before its cycling ones.
             if taken[kind, place.get("mode")] >= TOP_PLACES:
                 continue
@@ -915,6 +1134,9 @@ def route_findings(
         for b in sorted(barriers(study, first_runs(study)), key=lambda b: b["rank"]):
             # An unranked change (rank 0) never takes a ranked one's turn.
             if b["rank"] < 1 or (b["run"], b["key"]) in first:
+                continue
+            # Nor a change making routes easier for fewer than SHOWN_TRIPS people.
+            if b["helped"] < SHOWN_TRIPS:
                 continue
             if not already_there(b, osm):
                 first[b["run"], b["key"]] = b
@@ -951,10 +1173,12 @@ def route_findings(
         "places": out_places,
         "barriers": out_barriers,
         "rule": (
-            "From each route study: its first priority crossing and its first priority street"
-            " for walking and for cycling, in the study's own order, and the change of each"
-            " kind that would make routes easier for the most people, most first. The studies"
-            " do not rank one kind of change against another."
+            "This section lists, from each route study, its top-ranked crossing and its"
+            " top-ranked street for walking and for cycling, in the study's own order. It"
+            " also lists, for each kind of change, the one that would make routes easier for"
+            " the most people, largest first. Each item is on the estimated routes of at"
+            f" least {SHOWN_TRIPS} people. The studies do not rank one kind of change against"
+            " another."
         ),
     }
 
@@ -1001,8 +1225,9 @@ def _school_facts(
     at: Sequence[tuple[float, float]] = (),
     names: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """The schools a corner's modeled routes lead to, its modeled school trips a day by
-    mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more).
+    """The schools a corner's modeled routes lead to, its students on them a school day
+    by mode, and whether it is heavily used by children (``HEAVY_SCHOOL_TRIPS`` or more
+    in the mode with more).
     ``at``: each use's corner, (lat, lon); with it, a corner heavily used by children
     names the route map that shows the most of its school trips (``school_map``).
     ``names``: each use's corner name; with more than one corner, the one the school
@@ -1010,76 +1235,119 @@ def _school_facts(
     schools = sorted({s for u in uses for s in u.school_names})
     out: dict[str, Any] = {"schools": schools, "kid_route": bool(schools)}
     # One corner's trips, the one with the most to school (a corridor's corners are not
-    # mixed mode by mode), so they never come to more than the trips in all through that
-    # corner or the corridor's busiest (CR-02). The total is rounded once and each mode
-    # rounded to add up to it.
+    # mixed mode by mode). Each mode models the same students, so the two are never
+    # added: the count is the larger (Geoff, 2026-12-14).
     pick = max(range(len(uses)), key=lambda i: uses[i].kid_people, default=None)
     busiest = None if pick is None else uses[pick]
     kept = {
-        mode: people
+        mode: round(people)
         for mode in ("walk", "bike")
-        if busiest is not None and (people := busiest.people(mode, True)) >= KID_PEOPLE
+        if busiest is not None and (people := busiest.people(mode, True)) >= SHOWN_TRIPS
     }
-    parts = _rounded_parts(kept)
-    total = sum(parts.values())
-    if parts and len(uses) > 1 and pick is not None and pick < len(names):
+    if kept and len(uses) > 1 and pick is not None and pick < len(names):
         out["school_corner"] = names[pick]
     for mode, word in (("walk", "walking"), ("bike", "cycling")):
-        if mode in parts:
+        if mode in kept:
             out[f"school_{mode}_trips"] = numbers.add(
                 f"{key}.school_{mode}_trips",
-                parts[mode],
-                unit=f"potential {word} trips to school through it a school day (modeled, not counted)",
+                kept[mode],
+                unit=f"students whose estimated {word} routes to school pass through it a"
+                " school day (modeled, not counted)",
             )
+    # The larger mode; a tie goes to walking.
+    top = max(kept, key=lambda m: (kept[m], m == "walk"), default=None)
+    total = kept[top] if top else 0
     out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
     if out["heavy_children"]:
         out["school_trips"] = numbers.add(
             f"{key}.school_trips",
             total,
-            unit="modeled walking and cycling trips to school a school day (modeled, not counted)",
+            unit=f"students whose estimated {MODE_WORDS[str(top)]} routes to school pass"
+            " through it a school day, more than by the other way of travelling (modeled, not"
+            " counted)",
         )
+        out["school_mode"] = MODE_WORDS[str(top)]
         # The map from the same corner the count is from (RRF-02).
         shown = (
-            _school_map([uses[pick]], [at[pick]]) if pick is not None and pick < len(at) else None
+            _school_map([uses[pick]], [at[pick]], str(top))
+            if pick is not None and pick < len(at)
+            else None
         )
         if shown:
             out["school_map"] = shown
     return out
 
 
-def busiest_trips(uses: Sequence[RouteUse]) -> tuple[float, list[str], int | None]:
-    """A corridor's trips in all, from its busiest corner, the kinds of destination
-    those trips go to, from that same corner (RRF-01), and which corner it is (its index):
-    (0.0, [], None) with none."""
+@dataclass(frozen=True)
+class Busiest:
+    """The most people on modeled routes to one destination, or one ``nearest`` group,
+    in one mode, at a place's busiest corner (``RouteUse.busiest``)."""
+
+    people: float = 0.0
+    mode: str = ""  # "walk" or "bike"
+    names: tuple[str, ...] = ()  # the destinations' names
+    kinds: tuple[str, ...] = ()  # school, downtown, ...
+    corner: int | None = None  # which of the uses it is at (its index)
+
+
+def busiest_trips(uses: Sequence[RouteUse]) -> Busiest:
+    """A place's trips: the most people on modeled routes to one destination (or group)
+    in one mode, at whichever of its corners has the most (RRF-01, RRF-03);
+    ``Busiest()`` with none."""
     i = max(range(len(uses)), key=lambda i: uses[i].demand, default=None)
     if i is None:
-        return 0.0, [], None
-    top = uses[i]
-    return top.demand, sorted({top.kinds.get(k, "other") for k in top.destinations}), i
+        return Busiest()
+    use = uses[i]
+    people, mode, keys = use.busiest()
+    if not keys:
+        return Busiest()
+    names = tuple(sorted({use.names.get(k, k[1]) for k in keys}))
+    kinds = tuple(sorted({use.kinds.get(k, "other") for k in keys}))
+    return Busiest(people, mode, names, kinds, i)
 
 
-def _rounded_parts(parts: Mapping[str, float]) -> dict[str, int]:
-    """Whole numbers for ``parts`` that add up to their rounded total: each rounded down,
-    and the ones left over to the largest fractions (largest remainder)."""
-    whole = {k: math.floor(v) for k, v in parts.items()}
-    left = round(sum(parts.values())) - sum(whole.values())
-    for k in sorted(parts, key=lambda k: parts[k] - whole[k], reverse=True)[:left]:
-        whole[k] += 1
-    return whole
+MODE_WORDS = {"walk": "walking", "bike": "cycling"}
+TRIPS_UNIT = (
+    "people whose estimated {mode} routes to {name} pass through it a day, the most to one"
+    " destination, or one group of destinations where each home goes to the nearest, by"
+    " one way of travelling (modeled, not counted)"
+)
+
+
+def _trips_facts(numbers: Numbers, key: str, top: Busiest) -> dict[str, Any]:
+    """A place's trips (``busiest_trips``) as facts: the count, its mode and its
+    destinations; nothing where no route passes."""
+    if top.people <= 0:
+        return {}
+    mode = MODE_WORDS[top.mode]
+    to = top.names[0] if len(top.names) == 1 else f"{len(top.names)} destinations"
+    return {
+        "trips": numbers.add(
+            f"{key}.trips",
+            round(top.people),
+            unit=TRIPS_UNIT.format(mode=mode, name=to),
+        ),
+        "trips_mode": mode,
+        "trips_to": list(top.names),
+        "destination_kinds": list(top.kinds),
+    }
 
 
 def _school_map(
-    uses: Sequence[RouteUse], at: Sequence[tuple[float, float]]
+    uses: Sequence[RouteUse], at: Sequence[tuple[float, float]], only: str | None = None
 ) -> dict[str, Any] | None:
     """The route map showing the most of a corner's school trips: the study, the mode's
     first route model and the corner, for the study whose school routes carry the most
-    trips through it in one mode; None without a corner's place or a study's name."""
+    trips through it in one mode (``only``: that mode, the one whose count is given);
+    None without a corner's place or a study's name."""
     best: tuple[float, str, str, int] | None = None
     for i, use in enumerate(uses):
         if i >= len(at):
             break
         for folder, study in use.studies.items():
             for mode, run in study["runs"].items():
+                if only is not None and mode != only:
+                    continue
                 people = sum(
                     modes.get(mode, 0.0)
                     for k, modes in use.destinations.items()
@@ -1106,7 +1374,7 @@ def heavy_use(demand: Sequence[float]) -> float | None:
 
 
 def city_demand(city: build.City, studies: Sequence[dict[str, Any]]) -> list[float]:
-    """The potential walking and cycling trips a day through each of the city's ranked
+    """The modeled trips a day (``RouteUse.demand``) through each of the city's ranked
     intersections, from the route studies (``route_use``)."""
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not studies or not path.exists():
@@ -1128,7 +1396,6 @@ def _watch(
     that mark heavy use (``heavy_use``)."""
     key = f"watch.{n}"
     use = corner.routes
-    kinds = sorted({use.kinds.get(k, "other") for k in use.destinations})
     out: dict[str, Any] = {
         "id": key,
         "place": n,
@@ -1137,7 +1404,7 @@ def _watch(
         "lon": round(float(corner.row.longitude), 6),
         "intersection": int(corner.row.intersection),
         "bike_crashes": numbers.add(
-            f"{key}.bike_crashes", corner.bike, unit="police-recorded bike crashes"
+            f"{key}.bike_crashes", corner.bike, unit="bike crashes recorded by police"
         ),
         "child_crashes": numbers.add(
             f"{key}.child_crashes",
@@ -1146,11 +1413,10 @@ def _watch(
         ),
         "typical_crashes": numbers.add(
             f"{key}.typical_crashes",
-            round(corner.typical, 2),
+            corner.typical,
             about(corner.typical),
-            unit="bike crashes typical for a corner like this over the same years",
+            unit="bike crashes a similar intersection would usually have over the same years",
         ),
-        "destination_kinds": kinds,
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
         **_city_line(corner),
@@ -1160,12 +1426,7 @@ def _watch(
         out["existing"] = existing
     out["routes"] = _school_facts(numbers, key, [use], [(out["lat"], out["lon"])])
     out.update(_route_items(numbers, key, [use], osm))
-    if use.destinations:
-        out["trips"] = numbers.add(
-            f"{key}.trips",
-            round(use.demand),
-            unit="potential walking and cycling trips through it a day (modeled, not counted)",
-        )
+    out.update(_trips_facts(numbers, key, busiest_trips([use])))
     return out
 
 
@@ -1217,21 +1478,23 @@ def patterns(
                 "kind": kind,
                 "label": label,
                 "corners": numbers.add(
-                    f"{key}.corners", len(at[trait]), unit="of the listed corners have one"
+                    f"{key}.corners", len(at[trait]), unit="of the listed intersections have one"
                 ),
                 "crashes": numbers.add(
-                    f"{key}.crashes", crashes[trait], unit="of the listed corners' bike crashes"
+                    f"{key}.crashes",
+                    crashes[trait],
+                    unit="of the listed intersections' bike crashes",
                 ),
                 "share": numbers.add(
                     f"{key}.share",
                     round(crashes[trait] / total, 3) if total else 0.0,
                     f"{round(100 * crashes[trait] / total) if total else 0}%",
-                    unit="of the listed corners' bike crashes",
+                    unit="of the listed intersections' bike crashes",
                 ),
                 "at": sorted({k.split(":")[0] for k in at[trait]}, key=_order),
             }
         )
-    numbers.add("patterns.total_crashes", total, unit="bike crashes at the listed corners")
+    numbers.add("patterns.total_crashes", total, unit="bike crashes at the listed intersections")
     numbers.add(
         "patterns.left",
         max(0, len(found) - SHOWN_PATTERNS),
@@ -1287,7 +1550,7 @@ def modelled_risk(
             "bike_crashes": numbers.add(
                 f"{key}.bike_crashes",
                 int(row.observed_bike_crashes),
-                unit="police-recorded bike crashes in the ranking's years",
+                unit="bike crashes recorded by police in the ranking's years",
             ),
             "standout": int(row.intersection) in standout,
             "listed": int(row.intersection) in listed,
@@ -1302,24 +1565,170 @@ def modelled_risk(
         if whole is not None:
             item["typical_crashes"] = numbers.add(
                 f"{key}.typical_crashes",
-                round(whole, 2),
+                whole,
                 about(whole),
-                unit="bike crashes the model estimates for this corner over the ranking's years, its"
-                " own record included (not the typical count for a corner like it)",
+                unit="bike crashes the model estimates for this intersection over the ranking's"
+                " years, its own crashes included (not the figure for a similar intersection)",
             )
         if expected is not None:
             item["expected"] = numbers.add(
                 f"{key}.expected",
                 expected,
                 ranking.shown(expected),
-                unit=f"bike crashes expected at a corner like this {ranking.unit(years)}",
+                unit="bike crashes the model estimates for this intersection, its own crashes"
+                f" included, {ranking.unit(years)}",
             )
         out.append(item)
     numbers.add(
         "risk.standout",
         sum(1 for r in out if r["standout"]),
-        unit="of the model's riskiest intersections in the report that are stand-out corners",
+        unit="of the intersections where the model expects the most bike crashes that also"
+        f" met the test the main list is drawn by: at least {crash_history.UNUSUAL_CRASHES}"
+        " bike crashes, and more of them than chance is likely to explain at a similar"
+        " intersection (an intersection with more crashes than a similar one can still"
+        " fail it)",
     )
+    return out
+
+
+excess_kinds = kinds.excess  # one test for the report and the crash map (``report.kinds``)
+
+
+def crash_kinds(
+    numbers: Numbers,
+    city: build.City,
+    years: tuple[int, int] | None,
+    grouped: Sequence[tuple[str, Sequence[Corner]]],
+    n: int = KIND_TOP,
+    beyond: Collection[int] = (),
+) -> list[dict[str, Any]]:
+    """Corners in the city where one kind of crash stands out (``excess_kinds``), from
+    the crash map's crashes in the ranking's years at the ranking's corners inside the
+    city. The kind is the conflict the report's patterns use (``movement.conflict``),
+    which points to a fix. Each says whether the report's entries list it, and whether
+    a crash counted there is beyond the city line (``beyond``, see ``beyond_line``), so
+    its link opens the map with the margin."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    page = build.found(city, "crash-map.html")
+    if page is None or not path.exists():
+        return []
+    # In the city or on its line, as the ranking's own lists count a corner.
+    table = ranking._in_city(ranking.read(path))
+    rows = {int(r.intersection): r for _, r in table.iterrows()}
+    sites = map_sites(page)
+    checked: set[int] = set()
+    crashes = map_crashes(page)
+    for crash in crashes:
+        site = crash.get("si")
+        if site is None or int(site) not in rows:
+            continue
+        # The map numbers its intersections afresh each build: a crash counts for a ranked
+        # corner only when the map's intersection is at it, as ``candidates`` checks (SCR-02).
+        if int(site) not in checked:
+            row = rows[int(site)]
+            at = sites.get(int(site))
+            if at is None or metres(at, (float(row.latitude), float(row.longitude))) > SITE_M:
+                raise ValueError(
+                    f"{city.name}: {ranking.label(row)}: the crash map's intersection"
+                    f" {int(site)} is not at the ranked corner; the map and the ranking"
+                    " were made from different builds: remake one"
+                )
+            checked.add(int(site))
+    listed = {int(c.row.intersection): key for key, members in grouped for c in members}
+    out = []
+    found = kinds.tallies(crashes, rows, years)
+    for place, (_, site, kind, x, total, share) in enumerate(excess_kinds(found)[:n], 1):
+        row = rows[site]
+        key = f"kind.{place}"
+        out.append(
+            {
+                "id": key,
+                "name": ranking.label(row),
+                "lat": round(float(row.latitude), 6),
+                "lon": round(float(row.longitude), 6),
+                "kind": kind,
+                "crashes": numbers.add(
+                    f"{key}.crashes", x, unit="bike crashes of this kind at the intersection"
+                ),
+                "of": numbers.add(
+                    f"{key}.of",
+                    total,
+                    unit="bike crashes at the intersection where police recorded how the"
+                    " crash happened",
+                ),
+                "city_share": numbers.add(
+                    f"{key}.city_share",
+                    round(share, 3),
+                    f"{round(100 * share)}%",
+                    unit="share of this kind among bike crashes at the city's other intersections",
+                ),
+                "listed": site in listed,
+                "entry": listed.get(site),
+                "crashes_beyond_line": site in beyond,
+            }
+        )
+    return out
+
+
+def streets_method(city: build.City) -> dict[str, bool] | None:
+    """Whether the street table's figures for all cyclists are the model's, at corners
+    and between them (``study_streets.method``; SCR-03). None without the file."""
+    return study_streets.method(city.folder)
+
+
+def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) -> list[dict]:
+    """The streets the corridor model (``checks.corridors``, run with ``--out`` into the
+    city's folder as ``corridors/``) expects the most bike crashes on in the city,
+    at corners and between them, most first. Empty when the city has no such table."""
+    table = study_streets.table(city.folder, n)
+    if table.empty:
+        return []
+    # The table names a street by its tidied name where its spellings differ ("Mary"):
+    # the ranking's commonest full name for it, as the crash map names it.
+    full = study_streets.full_names(city.folder / "ranking" / "intersection_ranking.csv")
+    out = []
+    for place, (name, row) in enumerate(table.iterrows(), start=1):
+        key = f"street.{place}"
+        expected, between = float(row["expected"]), float(row["between corners"])
+        out.append(
+            {
+                "id": key,
+                # The table names the city's piece of a street: "Mary (Sunnyvale)".
+                "name": study_streets.full_name(study_streets.label(name), full),
+                "km": numbers.add(
+                    f"{key}.km", float(row["km"]), f"{float(row['km']):.1f} km", unit="long"
+                ),
+                # The same length as a report gives it: the street's length in the
+                # city, a divided street's two one-way halves counted once
+                # (``corridors.piece_lengths``).
+                "miles": numbers.add(
+                    f"{key}.miles",
+                    round(float(row["km"]) / KM_PER_MILE, 1),
+                    miles(float(row["km"])),
+                    unit="along the street in the city, the two sides of a divided street"
+                    " counted once",
+                ),
+                "past": numbers.add(
+                    f"{key}.past",
+                    int(row["past crashes"]),
+                    unit="bike crashes recorded by police on the street, at intersections and"
+                    " between them",
+                ),
+                "expected": numbers.add(
+                    f"{key}.expected",
+                    round(expected, 1),
+                    about(expected),
+                    unit="bike crashes the street model gives the street, its own crashes included"
+                    " (its recorded count for a part the model fell back on, ``streets_method``)",
+                ),
+                "between": numbers.add(
+                    f"{key}.between",
+                    round(between, 1),
+                    about(between),
+                    unit="of those expected between intersections rather than at them",
+                ),
+            }
+        )
     return out
 
 
@@ -1480,7 +1889,11 @@ def _since(
                 "month": month,
                 "severity": codes.SEVERITY.get(str(crash.get("sv")), "severity not recorded"),
                 "kind": conflict
-                or (f"{kind} crash" if kind and kind not in ("not stated", "other") else ""),
+                or (
+                    f"{COLLISION_WORDS.get(kind, kind)} crash"
+                    if kind and kind not in ("not stated", "other")
+                    else ""
+                ),
             }
         )
     # ``known``: the records' months are known, so an empty list means none was recorded.
@@ -1594,6 +2007,59 @@ def redesigns(
     return found
 
 
+def change_states(city: build.City) -> list[dict[str, Any]]:
+    """Each changed corner's standing (``checks.rough_change``: ``state``, ``reason``,
+    its changes, crashes a year before and since, ``at``); none without that file."""
+    path = city.folder / CHANGE_STATES
+    if not path.exists():
+        return []
+    return [r for r in json.loads(path.read_text()).get("corners", []) if r.get("at")]
+
+
+def _metres(a: Sequence[float], b: Sequence[float]) -> float:
+    dy = (a[0] - b[0]) * 111_195.0
+    dx = (a[1] - b[1]) * 111_195.0 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(dx, dy)
+
+
+def standing(corner: Corner, states: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The changed-corner row at ``corner``'s intersection, the nearest within
+    ``CHANGE_M``; None where no listed change is."""
+    here = (float(corner.row.latitude), float(corner.row.longitude))
+    near = [(_metres(here, r["at"]), i) for i, r in enumerate(states)]
+    near = [n for n in near if n[0] <= CHANGE_M]
+    return dict(states[min(near)[1]]) if near else None
+
+
+def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
+    """What a report says of a changed corner: its changes, why it stands where it does
+    and the figures the standing was decided on, over the same months: bike crashes a
+    year, or with ``by_share`` the corner's share of its police's bike crashes, with its
+    bike crashes a year beside it for reference (counts in flagged reporting years are at
+    least the numbers shown)."""
+    rate = row.get("rate") or {}
+    key = "share" if row.get("by_share") else "per_year"
+    return {
+        "state": row["state"],
+        "reason": row["reason"],
+        "month": row["month"],
+        "changes": [
+            {k: c[k] for k in ("month", "label", "source", "note_only") if c.get(k)}
+            for c in row.get("changes", [])
+        ],
+        "by_share": bool(row.get("by_share")),
+        "margin": row.get("margin"),  # None from a check run before the margin
+        "word": row.get("word"),
+        "history": list(row.get("history") or []),
+        "at_least": bool(row.get("flagged_since")),
+        "before": (rate.get("before") or {}).get(key),
+        "after": (rate.get("since") or {}).get(key),
+        # Bike crashes a year, shown beside a share for reference: the share decides.
+        "per_year_before": (rate.get("before") or {}).get("per_year"),
+        "per_year_after": (rate.get("since") or {}).get("per_year"),
+    }
+
+
 def facts(
     city: build.City,
     most: int = MOST,
@@ -1606,27 +2072,65 @@ def facts(
     uses = route_use(studies, [(float(c.row.latitude), float(c.row.longitude)) for c in found])
     for corner, use in zip(found, uses, strict=True):
         corner.routes = use
-    kept, weak, left = choose(found, most)
+    # Changed corners (issue 414): a corner strong enough to rank that was changed too
+    # lately to tell, or has had fewer bike crashes since, leaves the ranked list, and the
+    # places below it move up; only those the list would have shown are named under
+    # "Changed, still watching" (CS-07: none is promoted into the list in their place).
+    # Any other keeps its place with a dated note. A place to watch stays a place to
+    # watch, with the note: that list is not ranked.
+    states = change_states(city)
+    stood = {id(c): standing(c, states) for c in found}
+    ranked = {id(c) for c in choose(found, most)[0]}
+    held_back = [
+        c
+        for c in found
+        if (stood[id(c)] or {}).get("state") == "watching" and not (c.bike <= FEW and c.severe == 0)
+    ]
+    watching = [
+        {
+            "name": c.name,
+            "lat": round(float(c.row.latitude), 6),
+            "lon": round(float(c.row.longitude), 6),
+            "intersection": int(c.row.intersection),
+            **_change_line(stood[id(c)] or {}),
+        }
+        for c in held_back
+        if id(c) in ranked
+    ]
+    watching.sort(key=lambda w: (w["month"], w["name"]))
+    back = {id(c) for c in held_back}
+    kept, weak, left = choose([c for c in found if id(c) not in back], most)
+    # One below the list's cut is still said to be left out, with why.
+    left += [
+        {"name": c.name, "why": "changed by the city; still watching", "watching": True}
+        for c in held_back
+        if id(c) not in ranked
+    ]
     osm = facilities.load(city.folder)
     if osm is not None and local:
         osm = {**osm, "local": list(local)}
     numbers = Numbers()
-    numbers.add("city.standout_corners", len(found), unit="stand-out corners in the city")
-    numbers.add("city.listed", len(kept), unit="corners in the report")
+    numbers.add(
+        "city.standout_corners",
+        len(found),
+        unit="intersections in the city with more bike crashes than similar intersections",
+    )
+    numbers.add("city.listed", len(kept), unit="intersections in the report")
     numbers.add(
         "city.listed_places",
         len(corridors(kept)),
-        unit="places in the report: its corners, three or more on one street as one corridor",
+        unit="places in the report: its intersections, three or more close together on one"
+        " street as one place",
     )
     numbers.add(
         "city.listed_bike_crashes",
         sum(c.bike for c in kept),
-        unit="police-recorded bike crashes at the corners in the report",
+        unit="bike crashes recorded by police at the intersections in the report",
     )
     numbers.add(
         "city.listed_severe_crashes",
         sum(c.severe for c in kept),
-        unit="serious-injury or fatal bike crashes at the corners in the report",
+        unit="serious or fatal bike crashes at the intersections in the report",
     )
     if years:
         numbers.add("city.first_year", years[0], str(years[0]))
@@ -1659,6 +2163,11 @@ def facts(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
                     **_city_line(m),
+                    **(
+                        {"change_note": _change_line(stood[id(m)] or {})}
+                        if stood.get(id(m))
+                        else {}
+                    ),
                 }
                 for m in members
             ],
@@ -1667,6 +2176,11 @@ def facts(
             "shared_conflict": None,
             "_severe": sum(m.severe for m in members) > 0,
         }
+        if corridor:
+            # Each corner's own counts, so a corridor's table tells its corners apart
+            # (Geoff, 2026-12-14).
+            for i, (spot, m) in enumerate(zip(entry["corners"], members, strict=True), 1):
+                spot["figures"] = _one_corner(numbers, f"{key}.corner.{i}", m)
         for spot in entry["corners"]:
             existing = _existing(osm, spot["lat"], spot["lon"])
             if existing is not None:
@@ -1681,7 +2195,9 @@ def facts(
             entry["shared_conflict"] = {
                 "conflict": conflict,
                 "crashes": numbers.add(
-                    f"{key}.shared_conflict_crashes", shared, unit="of its bike crashes share it"
+                    f"{key}.shared_conflict_crashes",
+                    shared,
+                    unit="of its bike crashes are of this kind",
                 ),
             }
         entries.append(entry)
@@ -1690,34 +2206,34 @@ def facts(
         numbers.add(
             "city.heavy_use_trips",
             round(heavy),
-            unit="potential walking and cycling trips a day that mark heavy use: the top"
-            " quarter of the city's corners on the route studies' routes (modeled, not counted)",
+            unit="people a day on estimated routes to one destination (or one group where"
+            " each home goes to the nearest) by one way of travelling that mark heavy use: the"
+            " top quarter of the city's intersections on the route studies' routes (modeled,"
+            " not counted)",
         )
     for entry, (_, members) in zip(entries, grouped, strict=True):
         # A corridor's corners share their trips, so its busiest corner speaks for it.
-        busiest, kinds, top = busiest_trips([m.routes for m in members])
-        if busiest > 0:
-            entry["trips"] = numbers.add(
-                f"{entry['id']}.trips",
-                round(busiest),
-                unit="potential walking and cycling trips a day through it, or its busiest"
-                " corner (modeled, not counted)",
-            )
-            # The kinds of destination those trips go to, from the same corner as the
-            # count, so the page names only those (not "other destinations" when only
-            # schools were studied; CR-02, RRF-01).
-            entry["destination_kinds"] = kinds
-            # A corridor names the corner the count is from, which need not be the one its
-            # school trips are counted at (RRF-03).
-            if len(members) > 1 and top is not None:
-                entry["trips_corner"] = members[top].name
+        top = busiest_trips([m.routes for m in members])
+        entry.update(_trips_facts(numbers, entry["id"], top))
+        # A corridor names the corner the count is from, which need not be the one its
+        # school trips are counted at (RRF-03).
+        if top.people > 0 and len(members) > 1 and top.corner is not None:
+            entry["trips_corner"] = members[top.corner].name
+        busiest = top.people
         entry["heavy_use"] = heavy is not None and busiest > 0 and busiest >= heavy
-    watch = [_watch(numbers, n, corner, heavy, osm) for n, corner in enumerate(weak, start=1)]
+    watch = [
+        _watch(numbers, n, corner, heavy, osm)
+        | ({"change_note": _change_line(stood[id(corner)] or {})} if stood.get(id(corner)) else {})
+        for n, corner in enumerate(weak, start=1)
+    ]
     spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
     spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
-    risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond_line(city, years))
+    beyond = beyond_line(city, years)
+    risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond)
+    stand_out_kinds = crash_kinds(numbers, city, years, grouped, beyond=beyond)
+    to_study = streets_to_study(numbers, city)
     next_steps = steps(entries, watch, findings, risk)
     for entry in entries:
         del entry["_severe"]
@@ -1735,20 +2251,28 @@ def facts(
         "child_max_age": map_child_age(build.found(city, "crash-map.html")),
         "years": ranking._period(years),
         "rule": (
-            f"Stand-out corners in {city.name} only, never compared with other cities, in"
-            " order of their extra bike crashes (recorded minus typical for a corner like"
-            f" them) plus {SEVERE_WEIGHT:g} for each serious-injury or fatal crash. Corners"
-            f" with {FEW} bike crashes or fewer are not listed unless one was serious or fatal"
-            " (see the places to watch)."
-            " Use by school routes only breaks ties."
+            f"The list covers {city.name} only. Intersections are compared with other"
+            f" intersections in {city.name}, never with other cities. An intersection is"
+            " listed when it had more bike crashes than a similar intersection would usually"
+            f" have. The order is by how many more. {severe_words()} An intersection with"
+            f" {FEW} bike crashes or fewer is listed only if one was serious or fatal"
+            + (" (see the places to watch)." if watch else ".")
+            + " Where two intersections are equal, the one with more students on estimated"
+            " school routes comes first."
         ),
         "entries": entries,
         "watch": watch,
         "watch_rule": (
-            f"Corners that also stood out but rest on {FEW} bike crashes or fewer, none"
-            f" serious or fatal: weaker evidence on its own. Up to {WATCH}, those with the most"
-            " potential walking and cycling trips through them first (modeled routes to"
-            " schools and other destinations)."
+            "These intersections also had more bike crashes than similar intersections. But"
+            f" each had {FEW} bike crashes or fewer, and none was serious or fatal. That is"
+            " weaker evidence, because so few crashes can happen by chance."
+        ),
+        # How the places to watch are picked and ordered: the full report says it, the
+        # briefing leaves it to the full report.
+        "watch_order": (
+            f"The list has up to {WATCH} intersections. Those on the most people's estimated"
+            " walking or cycling routes come first (modeled, not counted). The list appears"
+            f" only where fewer than {ROOM} intersections have stronger evidence."
         ),
         "left_out": left,
         "osm_facilities": (
@@ -1765,8 +2289,12 @@ def facts(
         ],
         "route_findings": findings,
         "modelled_risk": risk,
+        "crash_kinds": stand_out_kinds,
+        "streets_to_study": to_study,
+        "streets_method": streets_method(city),
         "patterns": found_patterns,
         "next_steps": next_steps,
+        "changed_watching": watching,
         "numbers": numbers.held,
         "credits": credits,
     }

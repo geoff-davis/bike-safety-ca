@@ -29,8 +29,8 @@ from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
+from bike_safety_ca.report import changed, movement, ranking, study_streets, summary
 from bike_safety_ca.report import crashes as crash_table
-from bike_safety_ca.report import movement, ranking, summary
 
 STEPS = ["summary", "map"]
 
@@ -213,6 +213,22 @@ def _keep(record: Path, places: dict[str, str]) -> None:
     draft.replace(record)
 
 
+def _feet(metres: float) -> str:
+    """A margin as the site's pages give a distance: "about 490 feet (150 m)", to the
+    nearest 10 feet (100 from 1,000; 5 under 100 and 1 under 10, so a short margin is
+    not rounded up to 10 feet), one that rounds to no feet as "less than 1 foot", and
+    none as "0 feet (0 m)". The crash map rounds its own the same way (``FEET`` there),
+    halves upward as JavaScript does."""
+    if metres == 0:
+        return "0 feet (0 m)"
+    feet = metres * 3.28084
+    step = 1 if feet < 10 else 5 if feet < 100 else 10 if feet < 1000 else 100
+    shown = math.floor(feet / step + 0.5) * step
+    if shown == 0:
+        return f"less than 1 foot ({metres:g} m)"
+    return f"about {shown:,} {'foot' if shown == 1 else 'feet'} ({metres:g} m)"
+
+
 def area_label(
     city: str,
     *,
@@ -223,19 +239,25 @@ def area_label(
 ) -> str:
     """The crash map's name for its wider area, the area menu's second choice.
 
-    A map drawn to a margin (``map_margin_m``) is the city and that margin.  Where the
+    A map drawn to a margin (``map_margin_m``) is the city and that margin.  A margin
+    of 0 adds nothing around the city, but the choice still differs from the first,
+    which keeps only crashes filed under the city: it takes every crash inside the city
+    limits, whichever agency filed it, and is named so (MWP-03).  Where the
     outline is the city limit (``on_line``) the wider area adds only the crashes on its
     line.  An outline that is the city and ``area_margin_m`` around it (``from_margin``,
     see ``_city_and_margin``) is named as the methods page names it; any other, such as
     an area given with --area or the config's ``area_file`` (CLN-04), keeps the plain
     "whole area".
     """
-    if map_margin_m is not None:
-        return f"{city} and {map_margin_m:g} m around it"
+    within = f"All crashes within the {city} city limits"
+    if map_margin_m:
+        return f"{city} and {_feet(map_margin_m)} around it"
+    if map_margin_m is not None:  # 0: the map is drawn to the city itself
+        return within
     if on_line:
-        return f"{city}, with corners on the city line"
+        return f"{city}, with intersections on the city boundary"
     if area_margin_m is not None and from_margin:
-        return f"{city} and {area_margin_m:g} m around it"
+        return f"{city} and {_feet(area_margin_m)} around it" if area_margin_m else within
     return "whole area"
 
 
@@ -279,7 +301,8 @@ def main() -> None:
         "--ranking",
         type=Path,
         help="the model's intersection_ranking.csv: adds a switch to its top corners on the"
-        " map and writes top_corners.md beside it, and unusual_list.md if any corner stands out",
+        " map and writes top_corners.md beside it, and unusual_list.md if any intersection"
+        " has more crashes than similar ones",
     )
     parser.add_argument(
         "--facts",
@@ -324,20 +347,22 @@ def main() -> None:
     # (``checks.reporting.city_drops``): written with the summary, and warned of on the
     # map.  None without the merged crash table.
     merged = args.crashes / f"crashes_merged_{crs_tag(config.crs)}.parquet"
-    drops = (
-        reporting.city_drops(
-            reporting.load(
-                args.crashes,
-                config.crs,
-                config.first_year,
-                unknown=True,
-                columns=reporting.DROP_FIELDS,
-            ),
-            config.city,
+    reported = (
+        reporting.load(
+            args.crashes, config.crs, config.first_year, unknown=True, columns=reporting.DROP_FIELDS
         )
         if merged.exists()
         else None
     )
+    drops = None if reported is None else reporting.city_drops(reported, config.city)
+    # Years the city's police reports run short of its neighbours' trend
+    # (``checks.reporting.short_years``): the caution names them.
+    short = None if reported is None else reporting.short_years(reported, config.city)
+    caution = None
+    if short is not None and drops is not None:
+        caution = reporting.short_caution(short, config.city) or reporting.caution(
+            drops, config.city
+        )
     if "summary" in steps:
         scopes = {"area": crashes, config.city.lower().replace(" ", "_"): crashes[crashes.in_city]}
         for scope, rows in scopes.items():
@@ -358,6 +383,11 @@ def main() -> None:
         if drops is not None:
             path = args.out / "summary" / f"{config.city.lower().replace(' ', '_')}_reporting.csv"
             drops.to_csv(path, index=False)
+            logging.info("wrote %s", path)
+        if short is not None:
+            stem = config.city.lower().replace(" ", "_")
+            path = args.out / "summary" / f"{stem}_reporting_years.csv"
+            short.to_csv(path, index=False)
             logging.info("wrote %s", path)
     top = ranking.top(args.ranking, args.top) if args.ranking else None
     # None with no crashes to date them: the map is then the streets alone.
@@ -397,6 +427,18 @@ def main() -> None:
             from_margin=_from_margin(config, args.area, city, outline),
         )
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
+        # Changed corners (issue 414): those still being watched leave the stand-out list.
+        standouts, changed_marks = changed.split(standouts, changed.load(args.out / changed.FILE))
+        # The streets to study, from the city's corridor table beside its ranking folder,
+        # drawn inside the city (the piece the table counts) as the report lists them.
+        study, study_how = None, None
+        if args.ranking is not None:
+            folder = args.ranking.parent.parent
+            area = city.intersection(outline) if city is not None else outline
+            study = study_streets.lines(
+                study_streets.table(folder), ways, area, study_streets.full_names(args.ranking)
+            )
+            study_how = study_streets.method(folder)
         written = movement.build(
             shown,
             parties[movement.PARTY_COLUMNS],
@@ -409,12 +451,22 @@ def main() -> None:
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
             unusual=standouts,
+            changed=changed_marks,
+            study=study,
+            study_how=study_how,
+            # The ranking's corners in the city, for the kinds of crash that stand out.
+            kind_corners=ranking._in_city(ranking.read(args.ranking)) if args.ranking else None,
+            kind_years=ranked_years,
             view=view,
             view_label=view_label,
             margin_m=config.map_margin_m if view is not None else None,
             line=city if city is not None else outline,
             line_is_city=city is not None,
-            warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
+            # The site's one sentence on the reporting first (``short_caution``, else ``caution``),
+            # then the check's detail.
+            warnings=[]
+            if drops is None
+            else ([caution] if caution else []) + reporting.drop_notes(drops, config.city),
             drops=drops,
         )
         logging.info("wrote %s", written)
@@ -442,7 +494,10 @@ def main() -> None:
     if top is not None:
         for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
             logging.info("wrote %s", written)
-        odd_list = ranking.unusual(args.ranking)
+        # Without the changed corners still being watched, numbered as the map numbers them.
+        odd_list = changed.unwatched(
+            ranking.unusual(args.ranking), changed.load(args.out / changed.FILE)
+        )
         # What each corner's crashes share, as the map just written holds it.
         page = args.out / "crash_movement_map.html"
         on_map = ranking.held_unusual(page.read_text()) if page.is_file() else []

@@ -22,6 +22,18 @@ checks passed there.
 the same day and both serve the site over HTTPS. `www` serves a second copy
 and does not redirect to the bare domain.
 
+City reports were live from 2026-12-14 to 2026-12-16. Four publishes
+(deployments `4d272b63`, `4178121b`, `cb8b124c` and `eb11a691`, from `main`
+at `ed43493` to `c7f7807`) deployed a build made with `--reports`, so each
+city with `report: true` had its report, residents' page and briefing PDF at
+`<city>/report/`, linked from the city page and listed in the sitemap, all
+served with `noindex`. On 2026-12-16 at 21:54 UTC `main` at `99946a6` was
+published from `make site` (no `--reports`) as deployment `d4c5bfd9`: the
+site deck and the city decks went live, and the reports and the findings decks
+(`<city>/report/slides/`) stayed off. About ten minutes later every report
+address returned 404. Reports and findings decks stay private: publish only
+the `make site` build until that is decided otherwise.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates

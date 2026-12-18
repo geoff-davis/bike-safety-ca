@@ -608,18 +608,18 @@ def _vehicle_line(vehicle: pd.DataFrame) -> str:
     far, near = _ends(vehicle)
     if near and far:
         return (
-            f"- **A motor vehicle was involved most often at ages {near[0]}** ({near[1]} of "
-            f"injuries treated) and least often at ages {far[0]} ({far[1]})."
+            f"- **A motor vehicle was involved most often at ages {near[0]}:** {near[1]} of "
+            f"injuries treated. It was involved least often at ages {far[0]}: {far[1]}."
         )
     if near:
         return (
-            f"- **A motor vehicle was involved most often at ages {near[0]}** ({near[1]} of "
-            "injuries treated); no age group clearly had one involved least often."
+            f"- **A motor vehicle was involved most often at ages {near[0]}:** {near[1]} of "
+            "injuries treated. No age group clearly had one involved least often."
         )
     if far:
         return (
-            f"- **A motor vehicle was involved least often at ages {far[0]}** ({far[1]} of "
-            "injuries treated); no age group clearly had one involved most often."
+            f"- **A motor vehicle was involved least often at ages {far[0]}:** {far[1]} of "
+            "injuries treated. No age group clearly had one involved most often."
         )
     return "- **No age group clearly had a motor vehicle involved most or least often.**"
 

@@ -34,10 +34,10 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from bike_safety_ca.actions import narrative_slots as slots
-from bike_safety_ca.actions.facts import HEAVY_SCHOOL_TRIPS
+from bike_safety_ca.actions.facts import HEAVY_SCHOOL_TRIPS, about
 
 MODEL = "claude-opus-5-5"
-PROMPT_VERSION = 7
+PROMPT_VERSION = 8
 PROMPT = Path(__file__).with_name("narrative_prompt.md")
 REVISE = Path(__file__).with_name("narrative_revise.md")
 REVIEWER = Path(__file__).with_name("narrative_reviewer.md")
@@ -149,7 +149,8 @@ def plan_refs(
 
 def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
     key = entry["id"]
-    return sum(
+    # The modes model the same students, so the larger, never the two added.
+    return max(
         float(numbers.get(f"{key}.{n}", {}).get("value", 0))
         for n in ("school_walk_trips", "school_bike_trips")
     )
@@ -157,7 +158,7 @@ def school_trips(entry: Mapping[str, Any], numbers: Mapping[str, Any]) -> float:
 
 def children_first(facts: Mapping[str, Any]) -> list[str]:
     """Listed corners heavily used by children: at least ``HEAVY_SCHOOL_TRIPS``
-    modeled school walking and cycling trips a day (the facts' ``heavy_children``)."""
+    students on modeled routes to school in one mode (the facts' ``heavy_children``)."""
     numbers = facts.get("numbers", {})
     return [
         e["id"]
@@ -175,10 +176,54 @@ def _strip(value: Any) -> Any:
     return value
 
 
+CHANGE_KEEP = ("name", "state", "month", "changes")  # a change note's what and when
+
+
+def _no_before_after(held: dict[str, Any]) -> dict[str, Any]:
+    """The facts without crash counts before and since a street change, which readers
+    are not given (Geoff, 2026-12-18): a change note keeps what was changed and when, a
+    redesign its changes, and the counts its periods name leave the numbers too."""
+    held.pop("past_changes", None)
+    gone: set[str] = set()
+
+    def plain(note: Any) -> Any:
+        return (
+            {k: v for k, v in note.items() if k in CHANGE_KEEP} if isinstance(note, dict) else note
+        )
+
+    def redesigns(owner: dict[str, Any]) -> None:
+        for r in owner.get("recent_redesigns") or []:
+            if isinstance(r, dict):
+                for period in r.pop("periods", None) or []:
+                    if isinstance(period, dict) and isinstance(period.get("crashes"), str):
+                        gone.add(period["crashes"])
+                r.pop("since", None)
+                # The crash months and the caution's "say whether crashes were recorded
+                # after it" would let the writer give a count after the change (NBA-01).
+                r.pop("crash_months", None)
+                r.pop("caution", None)
+
+    for entry in held.get("entries") or []:
+        if not isinstance(entry, dict):
+            continue
+        redesigns(entry)
+        for spot in entry.get("corners") or []:
+            if isinstance(spot, dict) and "change_note" in spot:
+                spot["change_note"] = plain(spot["change_note"])
+    for place in held.get("watch") or []:
+        if isinstance(place, dict) and "change_note" in place:
+            place["change_note"] = plain(place["change_note"])
+    if isinstance(held.get("changed_watching"), list):
+        held["changed_watching"] = [plain(r) for r in held["changed_watching"]]
+    if gone and isinstance(held.get("numbers"), dict):
+        held["numbers"] = {k: v for k, v in held["numbers"].items() if k not in gone}
+    return held
+
+
 def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str, Any]:
     """What the model is given: the facts, each listed corner's plan reference, and the
     corners whose children's routes lead the summary."""
-    held = _strip({k: v for k, v in facts.items() if k != "credits"})
+    held = _no_before_after(_strip({k: v for k, v in facts.items() if k != "credits"}))
     numbers = dict(held.get("numbers", {}))
     numbers["city.records_through"] = {"text": facts.get("records_through", "")}
     numbers["city.years"] = {"text": facts.get("years", "")}
@@ -197,7 +242,8 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
     numbers["city.heavy_school_trips"] = {
         "value": HEAVY_SCHOOL_TRIPS,
         "text": str(HEAVY_SCHOOL_TRIPS),
-        "unit": "modeled school walking and cycling trips a day that mark a heavy children's route",
+        "unit": "students on estimated routes to school a school day, by one way of travelling,"
+        " that mark an estimated busy school route (modeled, not counted)",
     }
     # Counts the summary leads with: the typical count over the listed corners, how
     # many have heavy children's routes, and how many places to watch.
@@ -206,8 +252,11 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         for e in held.get("entries", [])
     ]
     if typical and all(isinstance(t, int | float) for t in typical):
-        total = round(sum(typical), 1)
-        numbers["city.listed_typical_crashes"] = {"value": total, "text": f"about {total:g}"}
+        # Summed as stored and worded once, by the rule each place's own figure is
+        # worded by: a total rounded first read "about 10" beside a single place's
+        # "about 11" (RPW-04).
+        total = float(sum(typical))
+        numbers["city.listed_typical_crashes"] = {"value": total, "text": about(total)}
     if held["children_first"]:
         n = len(held["children_first"])
         numbers["city.children_first_corners"] = {"value": n, "text": str(n)}
@@ -220,7 +269,7 @@ def writer_input(facts: Mapping[str, Any], plans: Mapping[str, Any]) -> dict[str
         if entry["id"] in held["children_first"]:
             entry["heavy_school_route"] = f"{entry['id']}.heavy_school_route"
             numbers[entry["heavy_school_route"]] = {
-                "text": "heavily used by children, by modeled school trips a day",
+                "text": "on an estimated busy school route (modeled, not counted)",
             }
     return held
 
@@ -284,7 +333,7 @@ MEASURES = [
     (r"injur", ("injury_crashes",)),
     (r"walk", ("walk_trips", "school_walk_trips")),
     (r"cycling trip|bike trip|riding", ("bike_trips", "school_bike_trips")),
-    (r"combined trips", (".trips",)),
+    (r"combined trips|routes to one destination", (".trips",)),
 ]
 # Words after a number that say what it counts.
 COUNTED = (
@@ -311,15 +360,20 @@ STREET = re.compile(
 )
 # Lower-case words before a street type that make it an ordinary noun ("a hard street").
 COMMON = set(
-    "a an the this that these those its each every any some same hard busy side"
+    "a an the this that these those its each every any some same hard difficult busy side"
     " cross city school local quiet nearby other one two of on at to from along priority"
     " first second third cycling walking".split()
 )
 # Words a next step may use besides its cited step's own words and place names.
 STEP_WORDS = set(
     "and or for with its their city city's staff also both these corners corner them"
-    " here there bike crash crashes involved where repeated pattern next application".split()
+    " here there bike crash crashes involved where repeated pattern next application"
+    " intersection intersections place places".split()
 )
+# A sentence that puts a place on the edge of the city. "boundary" is not a general
+# word: it is lent by a cited place the facts mark on the city line (``Index.names``),
+# and every place the sentence cites must be one (``_boundary_ok``, RPW-02).
+BOUNDARY = r"\bboundar(?:y|ies)\b|\bcity\s+(?:line|limits?)\b"
 # Words any other sentence may use besides the cited facts' own words and names. A
 # sentence is built from these and the facts, so a claim the facts cannot support (what
 # a change did, how safe a street is) has no words to be written in.
@@ -329,7 +383,8 @@ GENERAL = set(
     " almost nearly total together another per after before since until through between"
     " among across against into over day days year years month months time times"
     " january february march april may june july august september october november december"
-    " bike crash crashes corner corners street streets road roads crossing crossings route"
+    " bike crash crashes corner corners intersection intersections street streets road roads"
+    " crossing crossings route difficult usually model estimate estimates"
     " routes trip trips study study's studies child children children's cyclist cyclists"
     " injury injuries injured serious fatal severe police recorded documented records"
     " reports listed list places place watch weak weaker evidence own rest line lie lies lying"
@@ -418,6 +473,11 @@ class Index:
                 conflict = item.get("shared_conflict")
                 if isinstance(conflict, Mapping):
                     out.append(str(conflict.get("conflict", "")))
+                # A place on the city line lends the words for it, and its neighbours.
+                across = _across_line(item)
+                if across is not None:
+                    out.append("on the city boundary")
+                    out.extend(f"on the boundary with {name}" for name in across)
             if key.startswith("routes."):
                 out.append(self.routes.get(".".join(key.split(".")[:3]), ""))
             n = self.numbers.get(key, {})
@@ -452,6 +512,36 @@ class Index:
             label = str(self.items.get(key.removesuffix(".crashes"), {}).get("label", ""))
             return bool(re.search(words, label.lower()))
         return False
+
+
+def _across_line(item: Mapping[str, Any]) -> list[str] | None:
+    """The cities across the city line from a listed place or place to watch: each one
+    its intersections on the line are shared with, none named where the facts name none,
+    and None when no intersection of the place is on the line (``facts._city_line``)."""
+    corners = [c for c in _listed(item.get("corners")) if isinstance(c, Mapping)] or [item]
+    on_line = [c for c in corners if c.get("on_city_line") is True]
+    if not on_line:
+        return None
+    return list(dict.fromkeys(str(n) for c in on_line for n in _listed(c.get("shared_with"))))
+
+
+def _boundary_ok(sentence: str, cited: Sequence[str], index: Index) -> list[str]:
+    """Why a sentence may not say a place is on the city boundary: it must cite a listed
+    place or place to watch, and the facts must mark every such place it cites on the
+    city line. A sentence that cites one place on the line and one off it could be
+    about either, so it is refused too."""
+    if not re.search(BOUNDARY, sentence, flags=re.I):
+        return []
+    places = {
+        str(owner["id"]): owner
+        for k in cited
+        if (owner := index.owner(k))
+        and str(owner.get("id", "")).startswith(("corner.", "corridor.", "watch."))
+    }
+    off = [str(p.get("name", i)) for i, p in places.items() if _across_line(p) is None]
+    if not places:
+        return ["says a place is on the city boundary without citing the place"]
+    return [f"puts {name} on the city boundary: the facts do not" for name in off]
 
 
 def _route_streets(name: str) -> list[str]:
@@ -623,7 +713,7 @@ def _direction_ok(word: str, before: str, rest: str, cited: Sequence[str], index
     if not counts:
         return False
     after = re.search(
-        r"\bthan\s+(?:the\s+|about\s+)*(?:(?:typical|expected)\s+)?(\d[\d,]*(?:\.\d+)?)",
+        r"\bthan\s+(?:the\s+|about\s+)*(?:(?:typical|expected|similar)\s+)?(\d[\d,]*(?:\.\d+)?)",
         rest,
         flags=re.I,
     )
@@ -809,15 +899,35 @@ def check(
         problems.append(f"count in words ({m.group(0)}): write it in digits")
     problems += _measured(sentence, cited, index)
     problems += _route_places_ok(sentence, cited, index)
+    # A next step repeats its cited step's own words ("the other side of the boundary").
+    if field != "next_steps":
+        problems += _boundary_ok(sentence, cited, index)
+    # No crash count is set before, after or since a street change (Geoff, 2026-12-18):
+    # "After the redesign, Elm had 5 bike crashes" gives an all-years count as an after
+    # count (NBA-02).
+    counted = any("crash" in k for k in cited) or re.search(
+        r"\b\d+(?:\.\d+)?\s+(?:\w+\s+){0,2}crash", sentence, flags=re.I
+    )
+    if (
+        counted
+        and re.search(r"\b(?:after|since|before|following|until)\b", sentence, flags=re.I)
+        and re.search(
+            r"\b(?:redesign\w*|chang\w*|rebuil\w*|project\w*|work)\b", sentence, flags=re.I
+        )
+    ):
+        problems.append("a crash count set against a street change")
     # A comparison ("fewer bike crashes") needs the numbers it compares, or a cited
     # typical count to compare with.
     # Each "fewer/more/less" must say what it is compared with: "than" and a number or
-    # the typical count ("more than typical"); "5 fewer after the redesign" is a claim.
+    # the typical count ("more than typical", "more than a similar intersection would
+    # usually have"); "5 fewer after the redesign" is a claim.
     if field != "next_steps":
         for m in re.finditer(r"\b(?:fewer|more|less)\b", sentence, flags=re.I):
             rest = re.split(r"[;,]", sentence[m.end() :])[0]
             if not re.search(
-                r"\bthan\s+(?:the\s+|about\s+)*(?:\d|typical|expected)", rest, flags=re.I
+                r"\bthan\s+(?:the\s+|about\s+|an?\s+|at\s+)*(?:\d|typical|expected|similar)",
+                rest,
+                flags=re.I,
             ):
                 problems.append("a comparison without the counts it compares")
                 break

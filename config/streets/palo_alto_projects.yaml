@@ -1,0 +1,153 @@
+# Palo Alto bikeway projects with a confirmed completion date, December 2026: each
+# with its source and the words that date it. Mapped to intersections in
+# palo_alto_changes.yaml.
+- id: pa-cal-ave-streetscape
+  city: Palo Alto
+  street: California Avenue
+  from: El Camino Real
+  to: Park Boulevard
+  month: "2015-05"
+  precision: month (completion celebration reported 2015-05-07); extent is the business district, not stated in the quoted article
+  change: road diet 4->2 lanes, bike lanes, crosswalks, plazas, wider sidewalks
+  kind: road_diet
+  sources:
+    - url: https://www.paloaltoonline.com/news/2015/05/07/city-celebrates-revamped-california-avenue
+      quote: "to celebrate the completion of a streetscape project that has been six years in the making ... included reduction of lanes from four to two"
+  overlaps: []
+  note: part later closed to cars (Car-Free Streets, 2020 on); lane diet itself dates earlier (pilot ~2013), so 2015-05 is completion of the streetscape, not first lane change.
+- id: pa-middlefield-north-pilot
+  city: Palo Alto
+  street: Middlefield Road
+  from: Forest Avenue
+  to: Menlo Park city limit (San Francisquito Creek)
+  month: "2017-06"
+  precision: month
+  change: road diet - one travel lane each way removed, 5 ft paved shoulders, two-way left-turn lane; right-turn-only at Hawthorne and Everett
+  kind: road_diet
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Middlefield-Road-North
+      quote: "construction was completed in June 2017"
+  overlaps: [pa-middlefield-north-permanent]
+- id: pa-middlefield-north-permanent
+  city: Palo Alto
+  street: Middlefield Road
+  from: Forest Avenue
+  to: Menlo Park city limit
+  month: "2021-03"
+  precision: month
+  change: pilot made permanent with concrete islands and fixed traffic posts
+  kind: road_diet
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Middlefield-Road-North
+      quote: "This project was completed in March 2021 with installation of concrete islands and fixed traffic posts."
+  overlaps: []
+- id: pa-ross-rd-ntsbb
+  city: Palo Alto
+  street: Ross Road
+  from: Garland Drive
+  to: Louis Road (city collision table's extent; work also at Ross/E. Meadow Dr, so may reach East Meadow Drive)
+  month: "2018-04"
+  precision: month approx - 'substantially complete' by 2018-04-06; punch list Apr-Jun 2018; FAQ of 2018-05-09 says construction completed
+  change: bike boulevard - roundabouts/traffic circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB segments 1-3)
+  kind: bike_boulevard
+  sources:
+    - url: https://www.paloalto.gov/civicax/filebank/documents/66090
+      quote: "On March 28, 2018, staff directed the construction contractor to suspend all work ... At that point in time ... All elements along Ross Road and Moreno Avenue were substantially complete."
+    - url: https://www.paloalto.gov/files/assets/public/v/1/transportation/projects/ntsbb/ntsbb-faqs-final-5.9.18.pdf
+      quote: "Construction is completed on Ross Road (NTSBB Segments 1, 2 and 3)."
+  overlaps: [pa-ntsbb-nov2020-mods]
+- id: pa-moreno-ntsbb
+  city: Palo Alto
+  street: Moreno Avenue
+  from: Ross Road (assumed)
+  to: Louis Road (assumed)
+  month: "2018-04"
+  precision: month approx (same staff report as Ross Rd); extent not stated
+  change: bike boulevard traffic calming (part of NTSBB segments 1-3)
+  kind: bike_boulevard
+  sources:
+    - url: https://www.paloalto.gov/civicax/filebank/documents/66090
+      quote: "All elements along Ross Road and Moreno Avenue were substantially complete."
+  overlaps: [pa-ntsbb-nov2020-mods]
+- id: pa-louis-ntsbb
+  city: Palo Alto
+  street: Louis Road
+  from: Moreno Avenue
+  to: Amarillo Avenue / Fielding Drive
+  month: "2018-07"
+  precision: month - complete except pavement artwork scheduled 2018-07-23..27
+  change: raised (enhanced) intersections at Moreno and at Amarillo/Fielding (NTSBB segment 4)
+  kind: bike_boulevard
+  sources:
+    - url: https://www.paloalto.gov/civicax/filebank/documents/66090
+      quote: "Segment 4 (Louis Road from Moreno Avenue to Amarillo Avenue) – Now complete, with the exception of installing pavement artwork in late July, decorative steel bollards, and any punch list items."
+  overlaps: [pa-ntsbb-nov2020-mods]
+- id: pa-ntsbb-nov2020-mods
+  city: Palo Alto
+  street: Ross Road / Louis Road intersections
+  from: Ross Rd & E. Meadow Dr; Louis Rd at Moreno (both), Fielding, Amarillo
+  to: ""
+  month: "2020-11"
+  precision: month
+  change: stop-control changes (E. Meadow two-way stop; Louis 3-way stops at Moreno west and Amarillo; Louis stops removed at Moreno east and Fielding)
+  kind: other
+  sources:
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects/Phase-1-of-Neighborhood-Traffic-Safety-Bicycle-Boulevard-Projects
+      quote: "In November 2020, the following improvements were made:"
+  overlaps: []
+  note: Ross Rd traffic-circle median modifications were scheduled Dec 2021-Jan 2022, slipped to March/April 2022 - completion not confirmed (see unsure).
+- id: pa-char-arastradero-ph1
+  city: Palo Alto
+  street: Arastradero Road
+  from: Foothill Expressway
+  to: Clemo Avenue
+  month: "2020-11"
+  precision: month
+  change: corridor rebuild - bike lane upgrades, crosswalks, wider sidewalks, signals, medians
+  kind: bike_lane
+  sources:
+    - url: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+      quote: "Roadway improvements have been constructed on Arastradero Road from Foothill Expressway to Clemo Avenue. Phase 1 was completed in November 2020."
+  overlaps: []
+  note: the road diet on Arastradero dates from a 2010 trial, before this window; this is the permanent rebuild.
+- id: pa-char-arastradero-ph2
+  city: Palo Alto
+  street: East Charleston Road
+  from: Alma Street
+  to: Middlefield Road
+  month: "2020-11"
+  precision: month
+  change: corridor rebuild - bike lane upgrades, crosswalks, signals
+  kind: bike_lane
+  sources:
+    - url: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+      quote: "Roadway improvements have been constructed on E. Charleston Road from Alma Street to Middlefield Road. Phase 2 was completed in November 2020."
+  overlaps: []
+- id: pa-char-arastradero-ph3
+  city: Palo Alto
+  street: Arastradero Road / W. Charleston Road / E. Charleston Road
+  from: Los Palos Avenue (Arastradero) ... Alma Street; and Middlefield Road
+  to: Alma Street (via El Camino Real); and San Antonio Road
+  month: "2024-07"
+  precision: month (substantial completion 2024-07-24); segments within phase 3 may have finished earlier, dates not found
+  change: remaining corridor rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art
+  kind: bike_lane
+  sources:
+    - url: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+      quote: "Phase 3 of construction will be the remaining sections of the corridor between Los Palos Avenue to Alma Street ... Middlefield Road to San Antonio Road. ... All remaining construction activities were finished in July 2024."
+    - url: https://www.paloalto.gov/News-Articles/City-Manager/City-Celebrates-CharlestonArastradero-Corridor-Completion
+      quote: "Substantially completed in July of 2024"
+  overlaps: []
+- id: pa-us101-adobe-bridge
+  city: Palo Alto
+  street: Highway 101 bike/ped overcrossing at Adobe Creek
+  from: West Bayshore Road (East Meadow Dr trailhead)
+  to: East Bayshore Road / Baylands
+  month: "2021-11"
+  precision: day (2021-11-20)
+  change: new Class I bike/ped bridge over US-101 (replaces seasonal Lefkowitz underpass); Adobe Reach Trail W. Bayshore-E. Meadow opened 2021-10-22
+  kind: other
+  sources:
+    - url: https://www.paloalto.gov/Departments/Public-Works/Engineering-Services/Engineering-Projects/Highway-101-Pedestrian-Bike-Bridge-Project
+      quote: "The project was opened to the public on November 20, 2021 with a ribbon-cutting ceremony plus a community celebration."
+  overlaps: []

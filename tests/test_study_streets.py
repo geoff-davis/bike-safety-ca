@@ -1,0 +1,92 @@
+"""The streets to study, as the crash map draws them (made-up streets)."""
+
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+
+import geopandas as gpd
+import pandas as pd
+from shapely.geometry import LineString, box
+
+from bike_safety_ca.report import study_streets
+
+# California Albers (metres): two pieces of Main Street, one of Oak Avenue, an unnamed way.
+WAYS = gpd.GeoDataFrame(
+    {"name": ["Main Street", "Main Street", "Oak Avenue", None]},
+    geometry=[
+        LineString([(0, 0), (500, 0), (1000, 1)]),
+        LineString([(0, 2000), (800, 2000)]),
+        LineString([(5000, 0), (5000, 900)]),
+        LineString([(0, 0), (0, 900)]),
+    ],
+    crs=3310,
+)
+ROWS = pd.DataFrame(
+    {
+        "km": [2.04, 1.0, 0.9],
+        "past crashes": [7, 3, 2],
+        "expected": [5.26, 2.0, 1.1],
+        "between corners": [2.04, 0.5, 0.4],
+    },
+    index=["Main (Town)", "Elm (Town)", "Oak (Town)"],
+)
+
+
+def test_each_street_is_drawn_inside_the_city_under_its_full_name() -> None:
+    area = box(-10, -10, 900, 2100)  # cuts Main Street's first piece; Oak Avenue lies outside
+    full = Counter({("Main", "Main Street"): 3, ("Main", "Main St"): 1})
+    [main] = study_streets.lines(ROWS, WAYS, area, full)
+    # Its number is its place in the table, kept when a street before or after it is
+    # left out (Elm has no line, Oak none inside the city), so the map and report agree.
+    assert {k: main[k] for k in ("n", "name", "km", "mi", "past", "exp", "btw")} == {
+        "n": 1,
+        "name": "Main Street",
+        "km": 2.0,
+        "mi": 1.3,  # 2.04 km; the 2.0 km shown would make 1.2
+        "past": 7,
+        "exp": 5.3,
+        "btw": 2.0,
+    }
+    # Two parts, as (lat, lon) points, the first cut at the city's edge.
+    first, second = main["l"]
+    expected = gpd.GeoSeries(
+        [LineString([(0, 0), (900, 0)]).simplify(study_streets.SIMPLIFY_M)], crs=3310
+    ).to_crs(4326)
+    lon, lat = expected.iloc[0].coords[0]
+    assert len(main["l"]) == 2
+    assert [round(lat, 5), round(lon, 5)] in first + second
+    assert all(-90 < p[0] < 90 and -180 < p[1] < 180 for part in main["l"] for p in part)
+
+
+def test_a_street_s_miles_come_from_its_length_before_the_km_are_rounded() -> None:
+    # MWP-01: 1.36 km is 0.8 miles, as the city's report says (facts.miles); the map
+    # worked its miles from the 1.4 km it shows, which made 0.9.
+    from bike_safety_ca.actions import facts
+
+    rows = ROWS.head(1).assign(km=1.36)
+    [main] = study_streets.lines(rows, WAYS, box(-10, -10, 900, 2100), Counter())
+    assert (main["km"], main["mi"]) == (1.4, 0.8)
+    assert facts.miles(1.36) == "0.8 miles" and facts.miles(main["km"]) == "0.9 miles"
+    assert facts.KM_PER_MILE == study_streets.KM_PER_MILE
+
+
+def test_a_street_keeps_its_name_when_the_ranking_has_no_fuller_one() -> None:
+    assert study_streets.full_name("Main", Counter()) == "Main"
+    assert study_streets.label("Mary (Sunnyvale)") == "Mary"
+    [main] = study_streets.lines(ROWS.head(1), WAYS, box(-10, -10, 900, 2100), Counter())
+    assert main["name"] == "Main"
+
+
+def test_the_method_says_which_figures_the_model_fitted(tmp_path: Path) -> None:
+    assert study_streets.method(tmp_path) is None  # no file: not said
+    (tmp_path / "corridors").mkdir()
+    pd.DataFrame(
+        {
+            "outcome": ["bike crashes, cyclists 17 or under", "bike crashes, all cyclists"],
+            "at corners": ["fitted", "past crashes"],
+            "between corners": ["past crashes", "fitted"],
+        }
+    ).to_csv(tmp_path / "corridors" / "corridor_forecast_methods.csv", index=False)
+    # The children's row is passed over; all cyclists' corners fell back on the record.
+    assert study_streets.method(tmp_path) == {"corners": False, "between": True}

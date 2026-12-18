@@ -30,6 +30,10 @@ KINDS = (
     "construction",
     "other",
 )
+# Street change lists name more kinds than the timeline draws: these are drawn as the
+# kind given, and any other unknown kind as "other", with a warning, so one new kind does
+# not keep a whole list off the map and the corner pages.
+ALIASES = {"buffered_bike_lane": "bike_lane", "bike_boulevard": "traffic_calming"}
 REQUIRED = ("corner", "at", "date", "label", "kind", "source")
 KEYS = frozenset((*REQUIRED, "until"))
 LABEL_MAX = 80
@@ -244,13 +248,24 @@ def from_changes(raw: list[Any], path: str | Path, city: str) -> list[dict[str, 
                 "at": item["at"],
                 "date": start,
                 "label": change["map_label"],
-                "kind": change["kind"],
+                "kind": drawn_kind(change["kind"], where),
                 "source": change.get("source"),
             }
             if change.get("likely_done_by") is not None:
                 event["until"] = change["likely_done_by"]
             found.append(event)
     return found
+
+
+def drawn_kind(kind: object, where: str) -> str:
+    """A street change list's ``kind`` as the timeline draws it: one of ``KINDS``, its
+    ``ALIASES`` entry, or else "other", with a warning naming the change."""
+    if kind in KINDS:
+        return str(kind)
+    if kind in ALIASES:
+        return ALIASES[str(kind)]
+    logging.warning("%s: kind %r is not one the timeline draws; drawn as other", where, kind)
+    return "other"
 
 
 def load_entries(

@@ -32,7 +32,7 @@ def test_an_edit_takes_the_writer_s_place_with_numbers_from_the_facts(tmp_path: 
     kept, notes = re_.apply(WRITER, facts, folder, root)
     assert kept is not None
     line = kept["corners"]["corner.1"]
-    assert line["text"].startswith("Elm Road / Oak Street had 5 police-recorded bike crashes")
+    assert line["text"].startswith("Elm Road / Oak Street had 5 bike crashes recorded by police")
     assert "corner.1.typical_crashes" in line["slots"]
     assert notes == ["testville.yaml, corner.1: not yet checked against the facts (run stamp)"]
 
@@ -105,11 +105,14 @@ def test_a_change_in_the_facts_behind_an_edit_is_reported(tmp_path: Path) -> Non
     assert notes == []
     facts["numbers"]["corner.1.bike_crashes"] = {"value": 6, "text": "6"}
     kept, notes = re_.apply(WRITER, facts, folder, root)
-    assert kept is not None and "6 police-recorded" in kept["corners"]["corner.1"]["text"]
+    assert (
+        kept is not None
+        and "6 bike crashes recorded by police" in kept["corners"]["corner.1"]["text"]
+    )
     assert notes == [
         "testville.yaml, corner.1: facts changed since it was checked; read it again:",
-        "    corner.1.bike_crashes: 5 police-recorded bike crashes then, 6 police-recorded bike"
-        " crashes now",
+        "    corner.1.bike_crashes: 5 bike crashes recorded by police then, 6 bike crashes"
+        " recorded by police now",
     ]
 
 

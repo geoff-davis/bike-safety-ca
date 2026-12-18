@@ -14,6 +14,8 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from bike_safety_ca.report.movement import conflict_clause
+
 SLOT = re.compile(r"\{([a-z_]+(?:\.[a-z0-9_]+)*)\}")
 DIGIT = re.compile(r"\d")
 NUMBER_WORDS = re.compile(
@@ -40,106 +42,141 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (
         r"^city\.listed_typical_crashes$",
         (
-            "bike crash typical for corners like these",
-            "bike crashes typical for corners like these",
+            "bike crash that similar intersections would usually have in total",
+            "bike crashes that similar intersections would usually have in total",
         ),
     ),
     (r"\.period\.\d+\.crashes$", ("bike crash", "bike crashes")),
     (r"^pattern\.\d+\.crashes$", ("bike crash", "bike crashes")),
     (
         r"^pattern\.\d+\.corners$",
-        ("of the listed corners with bike crashes", "of the listed corners with bike crashes"),
+        (
+            "of the listed intersections with bike crashes",
+            "of the listed intersections with bike crashes",
+        ),
     ),
     (
         r"^pattern\.\d+\.share$",
-        ("of the listed corners' bike crashes", "of the listed corners' bike crashes"),
+        ("of the listed intersections' bike crashes", "of the listed intersections' bike crashes"),
     ),
     (
         r"^patterns\.total_crashes$",
-        ("bike crash at the listed corners", "bike crashes at the listed corners"),
+        ("bike crash at the listed intersections", "bike crashes at the listed intersections"),
+    ),
+    # Three different estimates share the id's ending (RPW-03), so each says which it
+    # is: a group's is the sum over its intersections; the second list's is the model's
+    # estimate for the intersection itself, its own crashes included; the rest are one
+    # similar intersection's (a single place, a group's member, a place to watch). Any
+    # other id with the ending has no label, so its slot is refused.
+    (
+        r"^corridor\.\d+\.typical_crashes$",
+        (
+            "bike crash that similar intersections would usually have in total",
+            "bike crashes that similar intersections would usually have in total",
+        ),
     ),
     (
-        r"typical_crashes$",
+        r"^risk\.\d+\.typical_crashes$",
         (
-            "bike crash typical for a corner like this",
-            "bike crashes typical for a corner like this",
+            "bike crash in the model's estimate for this intersection over the same years",
+            "bike crashes in the model's estimate for this intersection over the same years",
+        ),
+    ),
+    (
+        r"^(?:corner\.\d+|corridor\.\d+\.corner\.\d+|watch\.\d+)\.typical_crashes$",
+        (
+            "bike crash that a similar intersection would usually have",
+            "bike crashes that a similar intersection would usually have",
         ),
     ),
     (
         r"\.expected$",
         (
-            "bike crash expected at a corner like this per 10 years",
-            "bike crashes expected at a corner like this per 10 years",
+            "bike crash in the model's estimate for this intersection per 10 years",
+            "bike crashes in the model's estimate for this intersection per 10 years",
         ),
     ),
     (
         r"extra_crashes$",
-        ("bike crash beyond the typical count", "bike crashes beyond the typical count"),
+        (
+            "bike crash above the figure for similar intersections",
+            "bike crashes above the figure for similar intersections",
+        ),
     ),
     (
         r"^city\.listed_bike_crashes$",
         (
-            "police-recorded bike crash at the corners in the report",
-            "police-recorded bike crashes at the corners in the report",
+            "bike crash recorded by police at the intersections in the report",
+            "bike crashes recorded by police at the intersections in the report",
         ),
     ),
     (
         r"^city\.listed_severe_crashes$",
         (
-            "serious or fatal bike crash at the corners in the report",
-            "serious or fatal bike crashes at the corners in the report",
+            "serious or fatal bike crash at the intersections in the report",
+            "serious or fatal bike crashes at the intersections in the report",
         ),
     ),
     (r"severe_crashes$", ("serious or fatal bike crash", "serious or fatal bike crashes")),
     (r"fatal_crashes$", ("fatal bike crash", "fatal bike crashes")),
     (r"injury_crashes$", ("bike crash with injuries", "bike crashes with injuries")),
     (r"child_crashes$", ("bike crash with a child cyclist", "bike crashes with a child cyclist")),
-    (r"shared_conflict_crashes$", ("bike crash involving a", "bike crashes involving a")),
-    (r"bike_crashes$", ("police-recorded bike crash", "police-recorded bike crashes")),
+    # Followed by the conflict as a clause of its own (``movement.conflict_clause``).
+    (r"shared_conflict_crashes$", ("bike crash in which", "bike crashes in which")),
+    (r"bike_crashes$", ("bike crash recorded by police", "bike crashes recorded by police")),
     (
         r"school_walk_trips$",
         (
-            "modeled walking trip to school a school day",
-            "modeled walking trips to school a school day",
+            "student on estimated walking routes to school a school day (modeled, not counted)",
+            "students on estimated walking routes to school a school day (modeled, not counted)",
         ),
     ),
     (
         r"school_bike_trips$",
         (
-            "modeled cycling trip to school a school day",
-            "modeled cycling trips to school a school day",
+            "student on estimated cycling routes to school a school day (modeled, not counted)",
+            "students on estimated cycling routes to school a school day (modeled, not counted)",
         ),
     ),
     (
         r"heavy_school_trips$",
         (
-            "modeled school trip a day for a heavy children's route",
-            "modeled school trips a day for a heavy children's route",
+            "student a school day on estimated routes to school by one way of travelling, for"
+            " a busy school route (modeled, not counted)",
+            "students a school day on estimated routes to school by one way of travelling, for"
+            " a busy school route (modeled, not counted)",
         ),
     ),
     (
         r"heavy_use_trips$",
         (
-            "modeled walking and cycling trip a day for heavy use",
-            "modeled walking and cycling trips a day for heavy use",
+            "person a day on estimated routes to one destination or one group of destinations,"
+            " for heavy use (modeled, not counted)",
+            "people a day on estimated routes to one destination or one group of destinations,"
+            " for heavy use (modeled, not counted)",
         ),
     ),
     (
         r"\.trips$",
-        ("modeled walking and cycling trip a day", "modeled walking and cycling trips a day"),
+        (
+            "person a day on estimated routes to one destination or one group of destinations"
+            " (modeled, not counted)",
+            "people a day on estimated routes to one destination or one group of destinations"
+            " (modeled, not counted)",
+        ),
     ),
     (
         r"\.people$",
         (
-            "potential trip on the modeled routes using it",
-            "potential trips on the modeled routes using it",
+            "potential trip on the estimated routes that use it (modeled, not counted)",
+            "potential trips on the estimated routes that use it (modeled, not counted)",
         ),
     ),
     (
         r"\.helped$",
         (
-            "person whose modeled route it would make easier",
-            "people whose modeled routes it would make easier",
+            "person whose estimated route it would make easier (modeled, not counted)",
+            "people whose estimated routes it would make easier (modeled, not counted)",
         ),
     ),
     (
@@ -148,14 +185,18 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     ),
     (
         r"^city\.standout_corners$",
-        ("stand-out corner in the city", "stand-out corners in the city"),
+        (
+            "intersection in the city with bike crashes above the figure for similar intersections",
+            "intersections in the city with bike crashes above the figure for similar"
+            " intersections",
+        ),
     ),
-    (r"^city\.listed$", ("corner in the report", "corners in the report")),
+    (r"^city\.listed$", ("intersection in the report", "intersections in the report")),
     (
         r"^city\.children_first_corners$",
         (
-            "of the corners in the report, on heavy children's routes,",
-            "of the corners in the report, on heavy children's routes,",
+            "of the intersections in the report, on an estimated busy school route,",
+            "of the intersections in the report, on estimated busy school routes,",
         ),
     ),
     (r"^city\.watch_places$", ("place to watch", "places to watch")),
@@ -163,8 +204,10 @@ LABELS: list[tuple[str, tuple[str, str]]] = [
     (
         r"^risk\.standout$",
         (
-            "of the model's riskiest corners that is a stand-out corner",
-            "of the model's riskiest corners that are stand-out corners",
+            "of the intersections where the model expects the most bike crashes that also had"
+            " bike crashes above the figure for similar intersections",
+            "of the intersections where the model expects the most bike crashes that also had"
+            " bike crashes above the figure for similar intersections",
         ),
     ),
     (r"^patterns\.left$", ("more pattern", "more patterns")),
@@ -213,6 +256,8 @@ def _scope(owner: Mapping[str, Any]) -> str:
         return f"from {tag}"
     if kind in ("party", "severity"):
         return f"with a {tag}"
+    if kind == "conflict":
+        return f"in which {conflict_clause(tag)}"
     return f"in the pattern \u201c{tag}\u201d"
 
 
@@ -243,7 +288,8 @@ def label(key: str, fact: Mapping[str, Any], owner: Mapping[str, Any] | None) ->
     )
     out = f"{text} {words}{scope}"
     if key.endswith("shared_conflict_crashes"):
-        out += f" {(owner.get('shared_conflict') or {}).get('conflict') or 'shared conflict'}"
+        shared = str((owner.get("shared_conflict") or {}).get("conflict") or "")
+        out += f" {conflict_clause(shared)}" if shared else " they share a kind"
     if ".period." in key:
         when = _period(key, owner)
         out += f" {when}" if when else ""
@@ -258,8 +304,8 @@ def render(
 ) -> tuple[str, list[str], list[str]]:
     """The text with every slot filled in, the slots it could not fill, and what each
     slot was filled with. ``names``
-    maps an item id (``corner.3``) to its name; a text fact (a plan, a heavy
-    children's route) shows its text."""
+    maps an item id (``corner.3``) to its name; a text fact (a plan, an estimated
+    busy school route) shows its text."""
     missing: list[str] = []
     fills: list[str] = []
 
