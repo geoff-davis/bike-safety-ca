@@ -63,11 +63,11 @@ from bike_safety_ca.checks.before_after import (
     GAP_MONTHS,
     RADIUS_M,
     complete_through,
-    flags,
+    flagged_years,
     month_number,
     month_of,
     month_text,
-    reporting_tables,
+    reporting_assessed,
 )
 from bike_safety_ca.checks.corner_change import unflagged
 
@@ -425,7 +425,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     from pyproj import Transformer
 
     from bike_safety_ca.checks.corner_change import load, nearest_site
-    from bike_safety_ca.checks.past_changes import between_falls, corners, start_month
+    from bike_safety_ca.checks.past_changes import corners, start_month
     from bike_safety_ca.config import load as load_config
     from bike_safety_ca.io import crs_tag
 
@@ -452,6 +452,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         " agency's bike crashes, not its crashes a year (used for Palo Alto and Los Altos,"
         " whose police reporting was flagged as unusual, issue 414)",
     )
+    parser.add_argument(
+        "--area-crashes",
+        type=Path,
+        help="the crash folder whose table, with the neighbouring cities, the flagged"
+        " reporting years are judged from: the one the report's caution reads (default: the"
+        " city's own, which a city-only table cannot judge)",
+    )
     args = parser.parse_args(argv)
     if args.drop < 0:
         parser.error("--drop must be 0 or more")
@@ -459,10 +466,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--scatter must be at least 0 and below 1")
     config = load_config(args.config)
     sites, _, events = load(config, args.processed)
-    marked: set[tuple[str, int]] = set()
-    for path in reporting_tables(args.processed / "crashes", args.processed):
-        table = pd.read_csv(path, dtype={"reporting_agency": str})
-        marked |= flags(table) | between_falls(table)
+    marked = flagged_years(
+        args.area_crashes or args.processed / "crashes", config, keep=args.keep_flagged
+    )
     to_xy = Transformer.from_crs("EPSG:4326", config.crs, always_xy=True)
 
     def site_at(lat: float, lon: float) -> Any:
@@ -491,10 +497,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         [s for s in sites.index if s not in near_any],
         start,
         last,
-        set() if args.keep_flagged else marked,
+        marked,
         args.drop,
         args.scatter,
-        by_share=args.by_share,
+        by_share=args.by_share or config.judge_by_share,
     )
     to_ll = Transformer.from_crs(config.crs, "EPSG:4326", always_xy=True)
     for row in found["corners"]:
@@ -506,6 +512,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     found["records_through"] = month_text(last)
     found["months_still_filling"] = latest - last
     found["radius_m"] = RADIUS_M
+    found["reporting"] = reporting_assessed(config, keep=args.keep_flagged)
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / FILE
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False, allow_nan=False) + "\n")

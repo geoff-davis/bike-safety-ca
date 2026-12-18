@@ -73,11 +73,11 @@ from bike_safety_ca.checks.before_after import (
     MIN_BEFORE,
     RADIUS_M,
     complete_through,
-    flags,
+    flagged_years,
     month_number,
     month_text,
     pooled,
-    reporting_tables,
+    reporting_assessed,
 )
 from bike_safety_ca.model.crash_history import fit_street_model
 
@@ -437,8 +437,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--placebo-top", type=int, default=50)
     parser.add_argument("--too-soon", type=int, default=TOO_SOON, help="months (default 36)")
-    parser.add_argument("--reporting", type=Path, nargs="+", help="agency reporting tables")
     parser.add_argument("--out", type=Path, help="CSV of the per-corner rows")
+    parser.add_argument(
+        "--area-crashes",
+        type=Path,
+        help="the crash folder whose table, with the neighbouring cities, the flagged"
+        " reporting years are judged from: the one the report's caution reads (default: the"
+        " city's own, which a city-only table cannot judge)",
+    )
     args = parser.parse_args(argv)
     config = load_config(args.config)
     sites, streets, events = load(config, args.processed)
@@ -456,15 +462,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 print(f"no intersection within {RADIUS_M:.0f} m: {name}")
             else:
                 changes.append(Change(name, site, month, until))
-    tables = args.reporting or reporting_tables(args.processed / "crashes", args.processed)
-    if not tables:
-        raise SystemExit(
-            "no agency reporting table (crashes_merged_agency_reporting.csv): build the crash"
-            " tables, or give --reporting"
-        )
-    marked: set[tuple[str, int]] = set()
-    for path in tables:
-        marked |= flags(pd.read_csv(path, dtype={"reporting_agency": str}))
+    marked = flagged_years(args.area_crashes or args.processed / "crashes", config)
+    print(f"reporting years: {reporting_assessed(config)}")
     sets = {"changes": changes}
     if args.placebo:
         sets["pretend changes"] = placebo(
