@@ -126,14 +126,116 @@ def street_labels(names: pd.Series) -> dict[str, str]:
     return labels
 
 
-def streets_by_name(lines: gpd.GeoDataFrame) -> dict[str, list[str]]:
-    """The mapped streets (street keys) under each name (``road_key``), longest first."""
-    from bike_safety_ca.network.junctions import road_key, street_key
+def _ends(line: BaseGeometry) -> tuple[np.ndarray, np.ndarray] | None:
+    """A way's first and last two points, or None for one with no line to it."""
+    xy = [
+        np.asarray(part.coords, dtype=float)[:, :2]
+        for part in getattr(line, "geoms", [line])
+        if not part.is_empty and part.geom_type == "LineString" and len(part.coords) >= 2
+    ]
+    return (xy[0][:2], xy[-1][-2:]) if xy else None
+
+
+def stretches(
+    geometry: gpd.GeoSeries, group: Sequence[str] | np.ndarray, partner: pd.Series
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each way's stretch of divided road (-1 for none) and side of it (0 or 1).
+
+    OSM maps a road with a median as two one-way halves (``partner``, from
+    ``junctions.partners``, aligned with ``geometry``), each often split into
+    several ways.  Ways of the same group (equal ``group``) are joined into
+    stretches: a way and its partner run opposite ways, so they are on two sides,
+    and a paired way that starts where another ends, heading on the same way, is
+    the same side carried on (where a stretch ends, one side ends where the other
+    starts, turned back).  Judged on the whole ways, before any clipping, so a
+    piece cut out of a stretch keeps its side (DKM-04, DKM-05).
+    """
+    n = len(geometry)
+    group = np.asarray(group, dtype=object)
+    other = [
+        int(j) for j in geometry.index.get_indexer(pd.Index(partner.reindex(geometry.index)))
+    ]  # -1: none here
+    ends = {i: e for i, e in enumerate(map(_ends, geometry)) if e is not None}
+    linked: dict[int, list[tuple[int, int]]] = {}  # way: (way, 1 if the other side)
+    for i, j in enumerate(other):
+        if j >= 0 and j != i and group[i] and group[i] == group[j] and i in ends and j in ends:
+            linked.setdefault(i, []).append((j, 1))
+            linked.setdefault(j, []).append((i, 1))
+    starts: dict[tuple[object, float, float], list[int]] = {}
+    for i in linked:
+        first = ends[i][0][0]
+        starts.setdefault((group[i], round(first[0], 2), round(first[1], 2)), []).append(i)
+    for i in list(linked):
+        tail = ends[i][1]
+        for j in starts.get((group[i], round(tail[1][0], 2), round(tail[1][1], 2)), []):
+            nxt = ends[j][0]
+            if j != i and (tail[1] - tail[0]) @ (nxt[1] - nxt[0]) > 0:
+                linked[i].append((j, 0))
+                linked[j].append((i, 0))
+    stretch, side = np.full(n, -1), np.zeros(n, dtype=int)
+    for first in linked:
+        if stretch[first] >= 0:
+            continue
+        stretch[first], todo = first, [first]
+        while todo:
+            i = todo.pop()
+            for j, flip in linked[i]:
+                if stretch[j] < 0:
+                    stretch[j], side[j] = first, side[i] ^ flip
+                    todo.append(j)
+    return stretch, side
+
+
+def road_length(
+    geometry: gpd.GeoSeries,
+    keys: Sequence[str] | np.ndarray,
+    stretch: np.ndarray,
+    side: np.ndarray,
+) -> np.ndarray:
+    """Length of each way in ``geometry``, a divided road's two halves counted once.
+
+    ``stretch`` and ``side`` come from ``stretches`` on the whole ways.  The ways
+    of one stretch under one key are as long as their longer side; each way's
+    length is scaled by that over both sides together, so a stretch adds up to its
+    longer side however either side is split, and a half whose other side lies
+    elsewhere, or under another key, keeps all of its own (DKM-01, DKM-02).
+    """
+    metres = geometry.length.to_numpy(dtype=float)
+    table = pd.DataFrame({"stretch": stretch, "key": list(keys), "side": side, "m": metres})[
+        stretch >= 0
+    ]
+    sums = table.pivot_table(
+        index=["stretch", "key"], columns="side", values="m", aggfunc="sum", fill_value=0.0
+    ).reindex(columns=[0, 1], fill_value=0.0)
+    scale = (sums.max(axis=1) / sums.sum(axis=1)).fillna(1.0)
+    out = metres.copy()
+    at = pd.MultiIndex.from_arrays([table["stretch"], table["key"]])
+    out[stretch >= 0] *= scale.reindex(at).to_numpy(dtype=float)
+    return out
+
+
+def _roads(lines: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The named ways that are roads: OSM also names a street's sidewalks, paths,
+    driveways and ramps after it, and those would add to its length (and a sidewalk
+    on each side would double it).  Lines without ``highway`` are taken as roads."""
+    from bike_safety_ca.network.junctions import HIGHWAY_RANK
 
     named = lines[lines["name"].notna()]
-    metres = pd.Series(
-        named.geometry.length.to_numpy(), index=named["name"].map(street_key).to_numpy()
-    )
+    if "highway" not in named:
+        return named
+    kind = named["highway"].astype("string")
+    return named[kind.isin(list(HIGHWAY_RANK)) & ~kind.str.endswith("_link").fillna(False)]
+
+
+def streets_by_name(lines: gpd.GeoDataFrame) -> dict[str, list[str]]:
+    """The mapped streets (street keys) under each name (``road_key``), longest first,
+    a divided street's two halves counted once (``road_length``; DKM-03)."""
+    from bike_safety_ca.network.junctions import partners, road_key, street_key
+
+    named = _roads(lines)
+    keys = named["name"].map(street_key).to_numpy()
+    stretch, side = stretches(named.geometry, keys, partners(named))
+    metres = pd.Series(road_length(named.geometry, keys, stretch, side), index=keys)
     metres = metres[metres.index != ""].groupby(level=0).sum()
     table = pd.DataFrame(
         {"key": metres.index, "name": metres.index.map(road_key), "metres": metres.to_numpy()}
@@ -173,24 +275,27 @@ def piece_lengths(
 
     The street lines are clipped to the outline and then split by the limit,
     so a street along the boundary is counted once, on the inside (as corners
-    and crashes on the boundary are).
+    and crashes on the boundary are).  A divided road is mapped as two one-way
+    halves, so the two halves of one piece count once (``road_length``).  Only
+    roads count (``_roads``), not the sidewalks and paths named after them.
     """
-    from bike_safety_ca.network.junctions import street_key
+    from bike_safety_ca.network.junctions import partners, street_key
 
-    named = lines[lines["name"].notna()]
+    named = _roads(lines)
     names = [labels.get(street_key(n), "") for n in named["name"]]
+    stretch, side = stretches(named.geometry, names, partners(named))
     clipped = named.geometry.intersection(outline)
     parts = (
         [(True, clipped.intersection(limit)), (False, clipped.difference(limit))]
         if limit is not None
         else [(False, clipped)]
     )
+    pieces = [
+        (geometry, [key(n, inside) if n else "" for n in names]) for inside, geometry in parts
+    ]
     km = pd.concat(
-        pd.Series(
-            (geometry.length / 1000).to_numpy(),
-            index=[key(n, inside) if n else "" for n in names],
-        )
-        for inside, geometry in parts
+        pd.Series(road_length(geometry, keys, stretch, side) / 1000, index=keys)
+        for geometry, keys in pieces
     )
     return km[(km.index != "") & (km > 0)].groupby(level=0).sum().sort_index()
 

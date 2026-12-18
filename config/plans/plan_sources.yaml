@@ -8,6 +8,12 @@
 #
 # pdf: the plan's PDF in the main checkout (not committed), which
 # `python -m bike_safety_ca.plan_items extract <city>` reads.
+#
+# first_page: for a PDF cut from a longer plan, the page of the plan (as its url
+# opens it) on which the cut PDF begins, so items cite the plan's own pages.
+#
+# draft: true for a plan not yet adopted; the reports then call it a draft and
+# never say the city has adopted or agreed what it proposes.
 
 - city: mountain-view
   name: Mountain View Active Transportation Plan (September 2026)
@@ -36,21 +42,110 @@
     B52: 198   # Table 16, bikeway network: Foothill, Edith to Saint Joseph
 
 - city: palo-alto
-  name: Palo Alto Bicycle and Pedestrian Transportation Plan (August 2026)
-  # The adopted plan's PDF on the city's site (the file name says August 2026; the plan
-  # was adopted by the City Council on June 15, 2026), the file data/plans/palo_alto_2026.pdf
-  # was downloaded from. Its plan page is https://www.paloalto.gov/bikepedplan.
-  # Pages count from the PDF's first page (130 pages). Projects whose ends the plan
-  # gives only on its network map (SB_10, BLVD_10, SB_13a/SB_13b) have no page here,
-  # so a corner placed by them gets no plan reference.
-  url: "https://www.paloalto.gov/files/assets/public/v/1/transportation/bicycling-walking/bptp-update-2024/adopted-final-plan/palo-alto_2026-bptp_august-2026.pdf"
+  name: Palo Alto Bicycle and Pedestrian Transportation Plan (2026), Appendix A
+  # Appendix A, the adopted plan's complete project list (39 pages, September 2026),
+  # a PDF of its own on the city's site: each project with its number, limits,
+  # cost and the plan's near-term priority. It replaces the main plan PDF
+  # (data/plans/palo_alto_2026.pdf, 130 pages), whose project pages give fewer
+  # limits (Geoff, 2026-12-15). Its plan page is https://www.paloalto.gov/bikepedplan.
+  url: "https://www.paloalto.gov/files/assets/public/v/1/transportation/bicycling-walking/bptp-update-2024/adopted-final-plan/appendix-a_2026-bptp-project-list_20260901.pdf"
   # The url opens the PDF itself, so a report links "#page=N" to a page of it.
   page_links: true
-  pdf: data/plans/palo_alto_2026.pdf
-  pages:
-    BLVD_16: 117          # Table 10: Colorado Avenue bike boulevard, Bryant to Middlefield
-    BLVD_CROSSING_3: 86   # project list: Wilkie Way crossing of West Charleston Road
-    SB_11c: 115           # Table 10: Middlefield Road separated bikeway
-    SB_21b: 88            # project list: East Charleston Road, Middlefield to Alma
-    INTERSECTION_4: 87    # project list: Greer Road and Oregon Expressway intersection
-    INTERSECTION_11: 87   # project list: Quarry Road and Arboretum Road
+  pdf: data/plans/palo_alto_bptp_2026_appendix_a.pdf
+
+- city: sunnyvale
+  name: Sunnyvale Active Transportation Plan (2020)
+  # The city's document center copy of the plan adopted in 2020 (330 pages).
+  url: "https://www.sunnyvale.ca.gov/home/showdocument/2844"
+  page_links: true
+  pdf: data/plans/sunnyvale_atp_2020.pdf
+
+- city: oakland
+  name: Let's Bike Oakland, Oakland Bike Plan (2019)
+  # The plan's proposed bikeway projects spreadsheet (May 2019): every proposed
+  # segment with its start and end streets, short-term or vision, and the plan's
+  # priority flag, and the 88 intersections it ranks. Its PDF names corridors only.
+  # Read with `plan_items table oakland` (no model, no cost); it replaces the 2022
+  # Local Roadway Safety Plan here, whose pipeline names whole streets (Geoff,
+  # 2026-12-15). The two CSV files are the spreadsheet's two sheets, as saved.
+  url: "https://www.oaklandca.gov/files/assets/city/v/1/transportation/documents/walking-and-biking-in-oakland/bicycle-planning-amp-evaluation/oakland-bicycle-plan/proposed-project-list-public-version.xls"
+  table:
+    type: bike
+    # The map's spelling of streets the spreadsheet spells otherwise, so their rows
+    # can be placed: Martin Luther King Jr Way in six spellings, and typos.
+    names:
+      "MLK Jr Way": Martin Luther King Junior Way
+      "MLK Jr Wy": Martin Luther King Junior Way
+      "Martin Luther King Jr Way": Martin Luther King Junior Way
+      "Martin Luther King Jr Wy": Martin Luther King Junior Way
+      "Martin Luther King Jr. Way": Martin Luther King Junior Way
+      "MARTIN LUTHER KING JR WY": Martin Luther King Junior Way
+      "E 12 ST": E 12th St
+      "73th Ave": 73rd Ave
+      "Alacatraz Ave": Alcatraz Ave
+      "Lakside Dr": Lakeside Dr
+      "Hudon St": Hudson St
+      "Belleview Ave": Bellevue Ave
+      "Yuerba Buena": Yerba Buena Ave
+    segments:
+      title: proposed bikeway projects
+      file: data/plans/oakland_bike_2019_segments.csv
+      id: ID
+      street: ROADWAY
+      cross_a: BEGINNING
+      cross_b: ENDING
+      use: Recommendation
+      status: Vision Status
+      priority: Priority Status
+      # A segment the plan leaves as it is proposes nothing.
+      skip: ["None"]
+    spots:
+      title: priority intersections
+      file: data/plans/oakland_bike_2019_intersections.csv
+      id: ID
+      street: Cross Street A
+      cross_a: Cross Street B
+      priority: Priority Rating
+
+- city: san-francisco
+  name: San Francisco Biking and Rolling Plan, Appendix (March 2025)
+  # SFMTA's copy of the plan's 445-page appendix, which names the places; the
+  # 48-page main plan (www.sfmta.com/media/41810/download) names almost none.
+  url: "https://www.sfmta.com/media/41946/download?inline"
+  page_links: true
+  pdf: data/plans/san_francisco_brp_2025_appendix.pdf
+
+- city: berkeley
+  name: Berkeley Bicycle Plan (2026)
+  # The city's copy of the 2026 plan (128 pages); its updated bikeway network is in
+  # Appendix D, a separate file.
+  url: "https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026.pdf"
+  page_links: true
+  pdf: data/plans/berkeley_bike_2026.pdf
+
+- city: cupertino
+  name: Cupertino Active Transportation Plan (2026)
+  # The final draft in the city's Legistar meeting files (380 pages), which the City
+  # Council adopted on 2026-12-01 (https://www.cupertino.gov/atp). The city's page
+  # links this file and names no changes at adoption; no separate adopted copy is posted.
+  url: "https://cupertino.legistar.com/View.ashx?M=F&ID=16161335&GUID=8B568945-A794-4BB0-A1E7-868DDD60CC18"
+  page_links: true
+  pdf: data/plans/cupertino_atp_draft_2026.pdf
+
+- city: menlo-park
+  name: Menlo Park Transportation Master Plan (2020), Appendix V
+  # Appendix V, "Prioritized Project List" (30 pages): every Tier 1 and Tier 2
+  # project, cut from the city's copy of the November 2020 plan, where it starts
+  # on PDF page 290. It replaces the 2024 Vision Zero Action Plan here.
+  url: "https://menlopark.gov/files/sharedassets/public/public-works/documents/transportation/transportation-projects/2020-transportation-master-plan.pdf"
+  page_links: true
+  pdf: data/plans/menlo_park_tmp_2020_appendix_v.pdf
+  first_page: 290
+
+- city: san-mateo
+  name: San Mateo Bicycle Master Plan (2020)
+  # The city's document center copy of the 2020 plan (80 pages); its appendices are
+  # a separate file.
+  url: "https://www.cityofsanmateo.org/DocumentCenter/View/85445"
+  page_links: true
+  pdf: data/plans/san_mateo_bmp_2020.pdf

@@ -371,8 +371,8 @@ uv run python -m bike_safety_ca.checks.holdout --config config/davis.yaml \
     --processed data/processed/davis --crashes data/processed/davis/crashes
 ```
 
-A second check follows the stand-out corners (the site's "More crashes than
-similar corners") into the later
+A second check follows the intersections the site lists under "More crashes
+than similar intersections" into the later
 years. For each window it picks them from the early years by the site's rule and
 compares the bike crashes recorded at them afterwards with what their
 backgrounds and the model's estimates would each give. It takes the same
@@ -483,9 +483,9 @@ rank first.
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
 | `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
-| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar corners". Empty when the blend was used |
+| `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar intersections". Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
-| `unusual` | Whether the site lists it under "More crashes than similar corners": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
+| `unusual` | Whether the site lists it under "More crashes than similar intersections": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
 | `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
 | `spread_power` | The spread power the model was fitted with (1); empty for the blend |
@@ -554,6 +554,111 @@ so they are smaller than the sum of the corridor counts.
 `--out` also writes forecast tables for the whole area and the city, for all
 cyclists and for children. These are totals per street, with rates left empty
 for pieces shorter than 0.5 km.
+
+A city's action report lists its first five streets as "Streets to study" when
+the table is in the city's output folder: run the check with the city's own
+tables (`--processed data/processed/<name> --crashes data/processed/<name>/crashes`,
+else it reads the default tables) and `--out <city's output folder>/corridors`.
+
+## Did crashes fall after a street change?
+
+```bash
+uv run python -m bike_safety_ca.checks.before_after --config config/los_altos.yaml \
+  --processed data/processed/los_altos
+```
+
+compares the bike injury crashes at each dated change in
+`config/streets/changes.yaml` (items with `at`) before and after it with the
+crashes elsewhere in the city over the same months, and pools the changes into
+one index (below 1: fewer crashes than expected without the changes).
+`--corridors <file.csv>` adds changed street stretches, one row each with
+`street, from_lat, from_lon, to_lat, to_lon, month`; a crash counts on a
+stretch when it lies within `--radius` metres (30) of the line between the ends
+and its report names the street.
+
+Reporting changes are allowed for: only injury crashes count, the comparison
+is with the same police department, years flagged as a reporting fall or rise
+(see "Check for changes in police reporting first") are left out of both
+periods, and the latest month is left out. The month of a change and the month
+after it count in neither period, a later change at the same place ends the
+period after an earlier one, and a change needs 12 months after it. Only
+changes a source confirms as built (`cutoff: confirmed`) are studied; a planned
+change is skipped. One place rarely has enough crashes to tell; read the pooled
+index and its interval.
+
+## Did one corner change?
+
+The method, its checks and its limits are written up in
+[How we judge whether a street change worked](change_evaluation_method.md).
+
+```bash
+uv run python -m bike_safety_ca.checks.corner_change --config config/los_altos.yaml \
+  --processed data/processed/los_altos --placebo 2021-01
+```
+
+gives each confirmed change at a corner in `config/streets/changes.yaml` one
+label: "fewer than expected since the change", "no clear change yet", "more
+than expected", or "too soon to tell" while fewer than 36 months of records
+(`--too-soon`) follow the change. It is an empirical Bayes before/after study
+(the Highway Safety Manual's method). The before/after study above compares a
+corner with its own past. When a corner is picked after a bad stretch, its
+count can fall even without a project. Here the count expected since the change, with no change, blends what
+the rankings' model gives corners like it with the corner's own crashes before,
+and follows the trend of the same police agency's other intersections. Once 36
+months have passed, "fewer than expected" or "more than expected" needs a count
+since that would happen fewer than 1 time in 40 with no change, by the model's
+own tails; before that, the corner reads "too soon to tell" whatever its count. Each corner's line gives the counts, the
+expected count, its usual range, and what the plain comparison with the
+corner's own past would have expected. Two exceptions: a change is skipped,
+with the reason, when the police agency recorded fewer than 20 bike crashes at
+its other intersections before it; and when it recorded fewer than 20 since
+(or no month has passed), the corner reads "too soon to tell" with its counts
+but no expected count, whatever the months since.
+
+`--placebo YYYY-MM` adds a pretend change in that month at the corners with the
+most bike crashes before it (`--placebo-top`, 50). They are picked by their
+crashes alone, without checking the change list, so some may have changed. Nearly
+all should read "no clear change yet", and their pooled index should be near 1,
+but this is a rough check, not a measure of how often the labels are wrong. The
+labels and the pooled figure are for screening only: see the method's review. Reporting changes are handled as in the before/after
+study.
+
+`config/streets/sf_quick_builds.yaml` lists San Francisco's quick-build
+corridors completed 2018 to early 2022, corner by corner, with their sources;
+give it with `--changes`. It is kept out of `changes.yaml`, so the city reports
+do not read it. Its header says how it was made and what it leaves out.
+
+## Past changes: counts for checks
+
+```bash
+uv run python -m bike_safety_ca.checks.past_changes --config config/san_francisco.yaml \
+  --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml \
+  --source "SFMTA project pages" --out output/<the city's site folder>
+```
+
+writes `past_changes.json` into the city's output folder (the `folder` that
+`site/cities.yaml` names), for checks only: since December 2026 no page shows these
+counts (see "What the city report shows" in `docs/change_evaluation_method.md`). Each
+changed corner gets its bike crashes in up to four years before its first
+confirmed change and since two months after its last, as a rate a year only
+where the two periods hold 10 or more crashes between them (`RATE_MIN`), as
+plain counts otherwise. Each period keeps to the months the records hold, and
+leaves out the years in which the police agency that recorded most of the
+corner's bike crashes in its two periods (counting only crashes outside flagged
+agency-years; the city's, if the corner has none) changed its reporting (as the per-corner test does); the
+file names them. A year an agency's reporting table marks only as a possible
+fall (or rise) between two certain ones is left out with them. A period with
+years left out also shows its recorded count over the whole span as "at least
+N": police records only ever miss crashes, so that count is a floor. Where 10 or more corners have records from four years before
+their first change through the fifth year after, the file adds their crashes
+per 1,000 at the city's intersections with no listed change in the same months,
+year by year, for bike crashes and for car-only crashes as a check, pooled over
+the four years before and the first four after (year 0 starts two months after
+the change and counts as a year). A citywide change that raises or lowers
+crashes everywhere by the same share moves both sides of that measure and
+cancels; an uneven one does not. Crashes in agency-years marked as a reporting
+change are left out everywhere, and so is the latest month. Planned changes are
+noted only. Give `--changes` the city's own list: `changes.yaml` by default.
 
 ## The same checks over many cities
 
@@ -664,12 +769,13 @@ has corners with unusually many crashes, `unusual_list.md`, a list of those
 (it can run onto a second page when the crash patterns are long). With `--pdf` it prints `top_corners.pdf`, `predicted_risk.pdf` (the risk
 view with its list) and, for those corners, `unusual_corners.pdf` (that view
 with its list) and `unusual_list.pdf`; this needs Google Chrome or Chromium. The
-site publishes the last two as "Stand-out corners map" and "Stand-out corners
-list" (the list is "More crashes than similar corners" on the city page). Opening the map with `?view=risk` after
+site publishes the last two as "More crashes than similar intersections: map"
+and "More crashes than similar intersections: list", the name the list has on
+the city page. Opening the map with `?view=risk` after
 its file name starts it on risky intersections, framed on those corners.
 
 With a ranking that has a background (the fitted model's), the map's **Show**
-menu has a third choice, stand-out corners: a circle for
+menu has a third choice, **More crashes than similar intersections**: a circle for
 each corner of the city's list (`ranking.unusual`), the bigger for the more
 extra crashes and the darker where the excess is very likely more than
 chance, with the list in the panel. A corner's pop-up gives its record, the
@@ -686,6 +792,40 @@ The shared conflict is worked out when the map is made (`movement.shared`)
 and kept with each corner in the page (`p` in `UNUSUAL`). The site reads it
 from there for the city page's list, so the page and the map say the same;
 a corner is matched by its number in the list and its streets.
+
+When the city's output folder (the one above `ranking/`) has the street model's table
+(`corridors/corridor_forecast_cyclists_city.csv`, from `checks.corridors`),
+the menu has a fourth choice, streets to study: the city's top five streets
+from that table, drawn as numbered lines inside the city, with a table of
+each street's length, crashes on record, the crashes the model expects and
+those between corners. They are the report's "Streets to study", read the same
+way and in the same order (`report.study_streets`), so the map and the report
+agree. The Layers menu can draw the same lines, without numbers, over any other
+view. `?view=streets` starts the map on them.
+
+With a ranking, the map also marks the corners where one kind of crash is
+unusually common: the report's list of them, from the same test (`report.kinds`: the
+ranking's corners in the city, the ranking's years, Benjamini-Hochberg at a 10%
+false discovery rate). Each has a green diamond, on by default in the view of
+more crashes than similar intersections and offered in the Layers menu on the
+others. That view's list ends with a table of them, and the pop-up of a corner
+in that list names its kind. "See these
+crashes" in a pop-up or the table opens the corner's crashes with the ones of
+that kind picked out and the rest drawn faint, until the filters or the view
+change.
+
+The Layers menu of the two model views can also draw the recorded
+crashes (every one on the map, whatever the filters), as a dot per place
+under the model's circles. Zoomed in to collision-diagram zoom, each of those
+crashes is its collision diagram instead, laid out as on the recorded crashes
+view, so a corner's crashes can be read one by one inside its ring or square;
+a click on one opens its record. The view's own corners get the ring or square
+there too, since the diagrams cover their circles.
+
+A ring, square or diamond drawn without a number takes a click anywhere on
+its white band, not only on its thin coloured line, and opens what its own
+view says of the corner. A pop-up too tall for its room scrolls; while more
+lies below, its foot fades and says "More below".
 
 ### Changes at a corner
 
@@ -1119,6 +1259,43 @@ Cloudflare Pages serves: `los-altos/index.html` is `/los-altos/`, and
 page gets no link, because it is served at any address. A page that already
 has a canonical link stops the build.
 
+Every page with the site's bar, the maps and the decks included, has a Share
+button (`site/share.py`). On a phone with a share sheet it opens the sheet;
+elsewhere it opens a menu with the page's link to copy, a link to email it,
+and a QR code of the page's address. The QR code is drawn when the site is
+built, from the address under `url` (a build without `url` has none), so the
+page fetches nothing from another site. The link and the email take the
+address in the browser, so a map shared from the menu keeps its view. The
+button is hidden in print.
+
+Each corner a city page lists, on either of its two lists, also has a page of
+its own at a short address, `<city>/corner/<streets>/` (for example
+`palo-alto/corner/colorado-avenue-middlefield-road/`), made by
+`site/corner_pages.py`. It is the link to send someone about one intersection.
+It says what the city page says about the corner, with its place on each
+list and a button that opens it on the crash map, and holds no crash record.
+A corner whose streets have no names gets no page. Where the city's ranking
+has more than one corner with the same streets, each such address ends in a
+short tag for the corner's place, so it keeps naming the same corner however
+the ranks change. The city page's tables link to
+each corner's page under its name.
+
+A city page's Share menu also offers "Share this page with city staff": a
+short, plain message to edit in the sender's own email app, under the subject
+"A bike safety map of <city> that may be useful". It says what the page shows
+(the comparison with similar intersections and children's school routes only where
+the page has them), gives its link,
+gives an address for corrections, and
+thanks staff for their work. It names no corner and asks for nothing. The
+wording is in `share.CITY_LETTER` and `share.CITY_SUBJECT`, to edit in one
+place. The page carries it in `<meta name="share-letter">` and
+`<meta name="share-letter-subject">` tags in its head, which `share.fill`
+reads; a page without them has no such item. The city page also shows the
+same draft as a small link in its text (`share.STAFF_SLOT`), since on a
+phone Share opens the phone's own share sheet instead of the menu. A corner's
+own page has no such message: one about a single corner can read as a
+complaint.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash
@@ -1202,9 +1379,20 @@ read it before passing it on.
 
 Corners that also stand out but rest on two crashes or fewer, none fatal or
 serious, are listed apart as places to watch (`watch` in the file): up to five,
-those with the most potential walking and cycling trips through them first,
-from the city's route studies. One with at least as many trips as half of the
-city's stand-out corners is marked as heavily used.
+those with the most modeled trips through them first, from the city's route
+studies. One with at least as many trips as half of the city's stand-out
+corners is marked as heavily used.
+
+A corner's modeled trips are the most people whose routes to one destination,
+in one mode, pass through it. A route study models the same people once
+walking and once cycling, and a home near several destinations once for each,
+so the modes are never added, nor destinations whose homes overlap. The
+exception is a study's `nearest` group, such as its BART stations, where each
+home goes to its nearest member: those destinations add up (once the study's
+site export names the group). The count is a floor that counts nobody twice.
+School counts work the same way: the schools add up, since their attendance
+areas hold different homes, and the larger mode is the count, so 50 or more
+students in one mode marks a heavy children's route.
 
 So that a report never implies a corner lacks a crosswalk or bike lane that is
 there, the facts say what OpenStreetMap already shows at each listed corner and
@@ -1250,7 +1438,12 @@ nothing off the study's map, and each place's link opens the map there.
 
 The report's links are full `https://bikesafetyca.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with
-its stand-out corners shown (`crash-map.html?view=unusual`).
+its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
+corner, in the report, the briefing, the residents' version or the findings
+slides, opens the map on that corner's recorded crashes with their collision
+diagrams drawn (`crash-map.html?corner=<lat>,<lon>`), as the corner pages do.
+A corridor's link opens on its first corner the same way: its corners
+together fit only at a zoom too far out for the diagrams.
 
 The site build turns the facts into a printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says

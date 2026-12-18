@@ -686,6 +686,72 @@ def conflict(pattern: str) -> str:
     return f"cyclist {move}; {other}"
 
 
+# A conflict as a clause of its own, for a report's sentences ("In 5 of them, a car or
+# truck was turning left."): the other party with its article, and each movement as a verb.
+ALONE_CLAUSE = "no other person or vehicle was involved, such as a fall or hitting an object"
+PARTY_WORDS = {
+    codes.BICYCLE: "another cyclist",
+    codes.PEDESTRIAN: "a pedestrian",
+    codes.CAR: "a car or truck",
+    codes.MOTORCYCLE: "a motorcycle",
+    codes.OTHER: "a bus or other vehicle",
+}
+MOVE_WORDS = {
+    "A": "was stopped",
+    "B": "was going straight",
+    "C": "ran off the road",
+    "D": "was turning right",
+    "E": "was turning left",
+    "F": "was making a U-turn",
+    "G": "was backing up",
+    "H": "was slowing or stopping",
+    "I": "was passing",
+    "J": "was changing lanes",
+    "K": "was parking",
+    "L": "was entering traffic",
+    "M": "was making an unsafe turn",
+    "N": "crossed into the opposing lane",
+    "O": "was parked",
+    "P": "was merging",
+    "Q": "was traveling the wrong way",
+    "R": "was making another kind of movement",
+}
+WAY_WORDS = {
+    "same direction": " in the same direction",
+    "opposite direction": " in the opposite direction",
+    "crossing": " across the cyclist's path",
+}
+
+
+def _moving(words: str) -> str:
+    """A movement in ``conflict``'s words ("left turn") as a verb ("was turning left");
+    "" when it is not one of the movements."""
+    return next((MOVE_WORDS[k] for k, v in codes.MOVES.items() if v == words and k != "-"), "")
+
+
+def conflict_clause(conflict: str) -> str:
+    """A conflict (``conflict``) as a clause a sentence can end with: "a car or truck was
+    turning left", "the cyclist was turning left and a car or truck was going straight",
+    "no other person or vehicle was involved, such as a fall or hitting an object". The
+    conflict's own words stay the key everywhere else. Words that are not a conflict's
+    are given as they are, after "the crash was of this kind:"."""
+    if conflict == ALONE_SHARED:
+        return ALONE_CLAUSE
+    head, _, other = conflict.rpartition("; ")
+    rider = _moving(head.removeprefix("cyclist ")) if head.startswith("cyclist ") else ""
+    other, _, way = other.partition(", ")
+    for party, words in PARTY_WORDS.items():
+        moving = _moving(other.removeprefix(party + " ")) if other.startswith(party + " ") else ""
+        if moving and (rider or not head) and (not way or way in WAY_WORDS):
+            said = f"{words} {moving}{WAY_WORDS.get(way, '')}"
+            if rider:
+                return f"the cyclist {rider} and {said}"
+            # With only the other party named, a direction says whose it is set against.
+            against = {"same direction": " as the cyclist", "opposite direction": " to the cyclist"}
+            return said + against.get(way, "")
+    return f"the crash was of this kind: {conflict}"
+
+
 def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     """What the bike crashes at one intersection on the map have most in common.
 
@@ -843,6 +909,7 @@ def page(
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
+    changed: list[dict[str, Any]] | None = None,
     view_label: str = "whole area",
     margin_m: float | None = None,
     records_to: str = "",
@@ -851,6 +918,9 @@ def page(
     line_is_city: bool = True,
     marks: dict[str, Any] | None = None,
     events: list[list[Any]] | None = None,
+    study: list[dict[str, Any]] | None = None,
+    study_how: dict[str, bool] | None = None,
+    kinds: list[dict[str, Any]] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -863,10 +933,14 @@ def page(
     ``warnings`` are lasting falls in police reporting, shown under the year filter.
     Each corner of ``unusual`` gains what its crashes on the map share (``p``, see
     ``shared``), for its pop-up and its row here and for the city's page on the site.
+    ``changed`` marks the stand-out corners with a listed change (``report.changed``).
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
     ``events`` the changes at listed corners drawn on it (``events.attach``).
+    ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
+    ``study_how`` says which of their figures are the model's (``study_streets.method``);
+    ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
     """
 
     def compact(value: Any) -> str:
@@ -892,7 +966,11 @@ def page(
         "/*CRASH_DOC*/": links.CRASH_DOC,
         "/*SITES*/": compact(sites or []),
         "/*RANKED*/": compact(ranked or []),
+        "/*STUDY*/": compact(study or []),
+        "/*STUDYHOW*/": compact(study_how),
+        "/*KINDS*/": compact(kinds or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
+        "/*CHANGED*/": compact(changed or []),
         "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
         "/*SEVERITY*/": compact(codes.SEVERITY),
         "/*LIGHT*/": compact(codes.LIGHTING),
@@ -934,6 +1012,21 @@ def inline_leaflet(html_text: str) -> str:
     return html_text.replace(LEAFLET_JS, f"<script>{js}</script>", 1)
 
 
+def _kinds(
+    rows: list[dict[str, Any]],
+    sites: list[dict[str, Any]],
+    corners: pd.DataFrame | None,
+    years: tuple[int, int] | None,
+) -> list[dict[str, Any]] | None:
+    """The corners where one kind of crash stands out (``kinds.for_map``), or None
+    without the ranking's corners."""
+    if corners is None:
+        return None
+    from bike_safety_ca.report import kinds  # it reads this module's conflicts
+
+    return kinds.for_map(rows, sites, corners, years)
+
+
 def build(
     crashes: gpd.GeoDataFrame,
     parties: pd.DataFrame,
@@ -946,6 +1039,11 @@ def build(
     ranked: list[dict[str, Any]] | None = None,
     circles: dict[str, Any] | None = None,
     unusual: dict[str, Any] | None = None,
+    changed: list[dict[str, Any]] | None = None,
+    study: list[dict[str, Any]] | None = None,
+    study_how: dict[str, bool] | None = None,
+    kind_corners: pd.DataFrame | None = None,
+    kind_years: tuple[int, int] | None = None,
     view: BaseGeometry | None = None,
     view_label: str = "whole area",
     margin_m: float | None = None,
@@ -1017,6 +1115,7 @@ def build(
         offline=offline,
         ranked=ranked,
         unusual=unusual,
+        changed=changed,
         circles=circles,
         view_label=view_label,
         margin_m=margin_m,
@@ -1026,6 +1125,9 @@ def build(
         line_is_city=line_is_city,
         marks=marks,
         events=events,
+        study=study,
+        study_how=study_how,
+        kinds=_kinds(rows, sites, kind_corners, kind_years),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

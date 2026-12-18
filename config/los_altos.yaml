@@ -50,3 +50,6 @@ prints:
 # Known street changes at corners, drawn on the crash map timelines; the city
 # reports count crashes around the same entries (see the file).
 timeline_events: streets/changes.yaml
+
+flagged_years: keep
+judge_by_share: true

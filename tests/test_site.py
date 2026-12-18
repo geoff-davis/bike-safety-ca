@@ -17,10 +17,12 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import yaml
 
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build as site
+from bike_safety_ca.site import city_report, findings_deck, share
 
 CONFIG = """
 title: Bike safety in Exampleton
@@ -145,6 +147,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "404.html",
         "style.css",
         "search.js",  # the home page's search, and its index
+        "home.js",  # the home page's map, task menus and folding counties
+        "leaflet/leaflet.js",  # the map library the home page's map draws with
+        "leaflet/leaflet.css",
+        "leaflet/LEAFLET_LICENSE",
         "search.json",
         "logo.svg",  # the site's mark, and its two renderings for browsers and phones
         "favicon.ico",
@@ -159,30 +165,46 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "state/hospital_profile_california.html",
         "state/hospital_profile_california.pdf",
         "county/example/index.html",
-        "county/example/report.pdf",
+        "county/example/example-county-bike-injuries.pdf",
         "exampleton/index.html",
+        # A page for each listed corner (corner_pages).
+        "exampleton/corner/oak-avenue-main-street/index.html",
+        "exampleton/corner/elm-street-main-street/index.html",
+        "exampleton/deck/index.html",  # the city's slide deck (site/deck.py)
         "exampleton/crash-map.html",
-        "exampleton/exampleton-city.pdf",
+        "exampleton/exampleton-crash-map.pdf",
         "exampleton/exampleton-corner-1.pdf",
         "exampleton/exampleton-old_town.pdf",
         "exampleton/exampleton-night.pdf",
         "exampleton/routes-exampleton-schools/map.html",
         "plainville/index.html",
+        "plainville/deck/index.html",
+        "deck/index.html",
         "plainville/crash-map.html",
-        "plainville/plainville-city.pdf",
-        "plainville/plainville-risky-intersections.pdf",
-        "plainville/plainville-unusual-corners.pdf",
-        "plainville/plainville-unusual-corners-list.pdf",
+        "plainville/plainville-crash-map.pdf",
+        "plainville/plainville-risky-intersections-map.pdf",
+        "plainville/plainville-stand-out-corners-map.pdf",
+        "plainville/plainville-stand-out-corners-list.pdf",
         "plainville/plainville-corner-1.pdf",
         "plainville/plainville-corner-12.pdf",
     }  # no logs, tables or parquet files
-    assert len(built) == 10  # the seven city, county and state pages, the cities side by side,
-    # methods and 404.html
-    # The risk map was published as "predicted risk" until December 2026: the old address
-    # goes on to the new one.
+    assert 'href="deck/index.html"' in (out / "index.html").read_text()
+    assert len(built) == 15  # the seven city, county and state pages, the cities side by side,
+    # methods, 404.html, each city's slide deck and the site's, and Exampleton's two corner pages
+    # Each print's former address goes on to the name that says what it is (December
+    # 2026); the risk map was also published as "predicted risk" before that.
     assert (out / "_redirects").read_text() == (
+        "/exampleton/exampleton-city.pdf /exampleton/exampleton-crash-map.pdf 301\n"
+        "/plainville/plainville-city.pdf /plainville/plainville-crash-map.pdf 301\n"
+        "/plainville/plainville-risky-intersections.pdf"
+        " /plainville/plainville-risky-intersections-map.pdf 301\n"
         "/plainville/plainville-predicted-risk.pdf"
-        " /plainville/plainville-risky-intersections.pdf 301\n"
+        " /plainville/plainville-risky-intersections-map.pdf 301\n"
+        "/plainville/plainville-unusual-corners.pdf"
+        " /plainville/plainville-stand-out-corners-map.pdf 301\n"
+        "/plainville/plainville-unusual-corners-list.pdf"
+        " /plainville/plainville-stand-out-corners-list.pdf 301\n"
+        "/county/example/report.pdf /county/example/example-county-bike-injuries.pdf 301\n"
     )
     city = (out / "exampleton" / "index.html").read_text()
     # The city's figures in cards, under the title.
@@ -218,8 +240,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # are folded.
     assert "Highest predicted risk" not in city
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-        in city
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+        " intersection</a></td>" in city
     )
     # The table holds every top corner, more than the list above it, and says so.
     assert re.search(r"<summary>The top \d+, and why</summary>", city)
@@ -248,7 +271,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     meeting = city[city.index('<details class="meeting">') :]
     meeting = meeting[: meeting.index("</details>")]
     assert meeting.startswith(
-        '<details class="meeting"><summary>Preparing for a meeting?</summary><ul><li>'
+        '<details class="meeting"><summary>Preparing for a meeting</summary><ul><li>'
     )
     assert '<li><a href="#cite">Credit this page: a line to paste</a></li>' in meeting
     assert "briefing" not in meeting and "report/index.html" not in meeting  # none built
@@ -268,7 +291,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     # What "draft" means is said once, where the studies start.
     assert city.count("A study marked draft is not final") == 1
     # The config's framings, in its order, labelled from it.
-    assert city.index("exampleton-city.pdf") < city.index("exampleton-old_town.pdf")
+    assert city.index("exampleton-crash-map.pdf") < city.index("exampleton-old_town.pdf")
     # Named by place, not rank, and with its size, under a heading of its own.
     assert re.search(
         r'>Map of Elm Street / Oak Avenue</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
@@ -293,28 +316,35 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
     assert "Risky intersections map" in plain
     assert (
-        '<a href="plainville-unusual-corners.pdf">Stand-out corners map</a> <span class="sub">PDF, '
+        '<a href="plainville-stand-out-corners-map.pdf">More crashes than similar intersections: map</a>'
+        ' <span class="sub">PDF, '
     ) in plain
-    # Site review 3: the stand-out corners have a printed list, as the risky ones do.
-    assert '<a href="plainville-unusual-corners-list.pdf">Stand-out corners list</a>' in plain
+    # Site review 3: these intersections have a printed list, as the risky ones do. The
+    # files keep the names they were published under.
+    assert (
+        '<a href="plainville-stand-out-corners-list.pdf">More crashes than similar intersections: list</a>'
+    ) in plain
     assert "county/other" not in plain  # a county with no hospital report gets no link
     home = (out / "index.html").read_text()
     county = (out / "county" / "example" / "index.html").read_text()
     assert home.index("Example County") < home.index("Other County")
-    # One table: a heading row for each county, with its hospital figures' link, then a
+    # One table: a heading row for each county, with how many cities it has, then a
     # row for each of its cities. The crash map's link opens the map itself; the others
     # open the matching part of the city's page. Each says what it is on hover.
     assert home.count('<table class="index">') == 1
-    # Each county is its own row group, so its heading's scope covers its cities alone;
-    # the state's figures are a group of their own.
-    assert home.count('<tbody><tr class="county">') == 3
+    # Each county is its own row group, so its heading's scope covers its cities alone.
+    # Its hospital figures are not in it (they count residents, not a city's crashes).
+    assert home.count('<tbody><tr class="county">') == 2
+    assert '<h3>Example County <span class="sub count">· 1 city</span></h3>' in home
+    table = home[home.index('<table class="index">') : home.index("</table>")]
+    assert "hospital" not in table.lower()
     assert (
         '<td><a href="exampleton/index.html#routes" title="Likely walking and cycling routes'
         ' to schools and other places, and where they meet traffic">Routes</a></td>'
     ) in home
     assert (
-        '<td><a href="exampleton/index.html#model" title="The corners where the crash model'
-        ' expects the most bike crashes">Intersections</a></td>'
+        '<td><a href="exampleton/index.html#model" title="The intersections where the crash'
+        ' model expects the most bike crashes">Intersections</a></td>'
     ) in home
     assert (
         '<td><a href="exampleton/crash-map.html" title="Every police-recorded bike crash in'
@@ -323,20 +353,35 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert 'href="plainville/index.html#model"' not in home  # no ranking
     plain_row = home[home.index('<a href="plainville/index.html">') :]
     plain_row = plain_row[: plain_row.index("</tr>")]
-    # Said in full, as on a phone the column headings are not shown (#225).
-    assert '<span class="sub">Intersections not yet ranked</span>' in plain_row
-    assert '<span class="sub">Routes not yet studied</span>' in plain_row
+    # A dash that says what it stands for on hover and to a screen reader; said in full
+    # on a phone, where the column headings are not shown (#225).
+    for words in ("Intersections not yet ranked", "No routes yet"):
+        assert (
+            f'<span class="sub none" title="{words}"><span aria-hidden="true">–</span>'
+            f'<span class="vh">{words}</span></span>'
+        ) in plain_row
+    # The index's heading and what it holds, counted, with the way to the hospital
+    # figures (one link for a wide screen, one for a phone).
+    assert '<h2 id="cities">Cities</h2>' in home and "Cities and counties" not in home
     assert (
-        home.index("<h3>Example County</h3>")
-        < home.index(
-            '<a href="county/example/index.html">Bike injuries treated in hospital,'
-            " Example County</a>"
-        )
+        "2 cities, grouped by county. Bike injury crashes police recorded in each city, with"
+        " its crash map, for 1 city, risky intersections and, for 1 city, walking and"
+        " cycling routes."
+    ) in home
+    assert home.count('href="#hospital"') == 2
+    hospital = home[home.index('<section class="hospital"') : home.index('<h2 id="about">')]
+    assert '<h2 id="hospital">' in hospital and "not by city." in hospital
+    # California first, then each county with a report; Other County has none.
+    assert hospital.index('<a class="pill" href="state/index.html">California</a>') < (
+        hospital.index('<a class="pill" href="county/example/index.html">Example County</a>')
+    )
+    assert "county/other" not in hospital
+    assert (
+        home.index('<h3>Example County <span class="sub count">')
         # The city's row in the table (the tasks above link its page too, #306).
         < home.index('<th scope="row"><a href="exampleton/index.html">')
-        < home.index("<h3>Other County</h3>")
-        < home.index('<h3 id="hospital">California</h3>')
-        < home.index('<a href="state/index.html">Bike injuries treated in hospital, California</a>')
+        < home.index('<h3>Other County <span class="sub count">')
+        < home.index('<section class="hospital"')
     )
     # The headline figures, counted at build time.
     assert '<div class="figure"><b>2</b><span>cities</span></div>' in home
@@ -412,7 +457,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
     assert "header, div.crumbs, nav.actions { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
-    assert '<em>This chart is in the <a href="report.pdf">PDF</a>.</em>' in county
+    assert (
+        '<em>This chart is in the <a href="example-county-bike-injuries.pdf">PDF</a>.</em>'
+        in county
+    )
     assert pdf.CREDIT in county
 
 
@@ -525,6 +573,193 @@ def test_a_site_address_with_a_path_or_without_https_is_refused(tmp_path: Path, 
     config = _outputs(tmp_path)
     config.write_text(CONFIG + f"url: {url}\n")
     with pytest.raises(ValueError, match="url must be the site's address"):
+        site.load(config, tmp_path)
+
+
+SHARE = (
+    "share:\n  title: Example share title\n  description: Where to fix streets & corners first.\n"
+    "  image: images/share.png\n  alt: A made-up card\n"
+)
+
+
+def test_the_home_page_carries_its_share_card(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share.png").write_bytes(b"png")
+    config.write_text(CONFIG + "url: https://example.org\n" + SHARE)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    assert '<meta name="description" content="Where to fix streets &amp; corners first.">' in home
+    assert '<meta property="og:title" content="Example share title">' in home
+    assert '<meta property="og:image" content="https://example.org/images/share.png">' in home
+    assert '<meta property="og:url" content="https://example.org/">' in home
+    assert '<meta name="twitter:card" content="summary_large_image">' in home
+    assert (out / "images" / "share.png").read_bytes() == b"png"
+    assert '"@type": "WebSite", "name": "' in home and '"url": "https://example.org/"' in home
+    # Another page's card has its own title, description and address, and the picture.
+    city = (out / "exampleton" / "index.html").read_text()
+    assert '<meta property="og:title" content="Exampleton">' in city
+    assert '<meta property="og:url" content="https://example.org/exampleton/">' in city
+    assert '<meta property="og:image" content="https://example.org/images/share.png">' in city
+    assert "Example share title" not in city and "application/ld+json" not in city
+    described = re.search(r'<meta name="description" content="([^"]*)">', city)
+    assert described and f'<meta property="og:description" content="{described[1]}">' in city
+    for page in (home, city):
+        assert '<link rel="apple-touch-icon" href="' in page
+        assert '<meta name="theme-color" content="#17643a">' in page
+    # Search engines get the list of pages and leave to fetch them; not the 404 page.
+    pages = (out / "sitemap.xml").read_text()
+    assert "<loc>https://example.org/</loc>" in pages
+    assert "<loc>https://example.org/exampleton/crash-map</loc>" in pages
+    assert "404" not in pages
+    assert (out / "robots.txt").read_text() == (
+        "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n"
+    )
+
+
+def test_a_share_picture_s_address_is_the_one_its_copy_is_served_at(tmp_path: Path) -> None:
+    """SC-01: a name with a # or a space is written as its address escapes it."""
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share #1.png").write_bytes(b"png")
+    config.write_text(
+        CONFIG + "url: https://example.org\n"
+        'share:\n  title: T\n  description: D\n  image: "images/share #1.png"\n  alt: A\n'
+    )
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    home = (out / "index.html").read_text()
+    assert 'content="https://example.org/images/share%20%231.png"' in home
+    assert (out / "images" / "share #1.png").read_bytes() == b"png"
+
+
+def test_a_share_card_without_the_site_address_has_no_picture(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    (config.parent / "images").mkdir(exist_ok=True)
+    (config.parent / "images" / "share.png").write_bytes(b"png")
+    config.write_text(CONFIG + SHARE)
+    tags = site.share_tags(site.load(config, tmp_path))
+    assert "og:image" not in tags and "og:url" not in tags
+    assert '<meta name="twitter:card" content="summary">' in tags
+
+
+def test_a_site_without_its_address_has_no_sitemap(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    site.build(site.load(_outputs(tmp_path), tmp_path), out, thumbnails=False)
+    assert not (out / "sitemap.xml").exists() and not (out / "robots.txt").exists()
+
+
+def test_a_route_map_is_named_described_and_shared_as_a_page_of_the_site(
+    tmp_path: Path,
+) -> None:
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page = tmp_path / "map.html"
+    page.write_text("<html><head><title>Oak School · route map</title></head><body></body></html>")
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert "<title>Oak School · route map | Example site</title>" in text
+    assert '<meta property="og:title" content="Oak School · route map">' in text
+    assert f'<meta name="description" content="{site.ROUTE_MAP_DESCRIPTION}">' in text
+    assert '<link rel="icon" href="../../logo.svg"' in text
+    # A map that describes itself keeps its own description, and its card says nothing.
+    page.write_text(
+        '<html><head><title>M</title><meta name="description" content="Own words."></head></html>'
+    )
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert text.count('name="description"') == 1 and "og:description" not in text
+
+
+def test_a_map_s_title_and_description_are_read_as_a_browser_reads_them(
+    tmp_path: Path,
+) -> None:
+    """PM-02 (Codex, page-meta round 1): not from a script or a comment, and a title
+    with attributes is still the title."""
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page = tmp_path / "map.html"
+    page.write_text(
+        '<html><head><script>const s="<title>Sample</title>";</script>'
+        '<!-- <meta name="description" content="Old"> -->'
+        '<title lang="en">Oak &amp; Elm</title></head><body></body></html>'
+    )
+    site.dress_map(page, "../../", shared)
+    text = page.read_text()
+    assert 'const s="<title>Sample</title>";' in text
+    assert '<title lang="en">Oak &amp; Elm | Example site</title>' in text
+    assert '<meta property="og:title" content="Oak &amp; Elm">' in text
+    assert f'<meta name="description" content="{site.ROUTE_MAP_DESCRIPTION}">' in text
+    # The crash map names the site for its own script, which retitles the tab.
+    crashes = tmp_path / "crash-map.html"
+    crashes.write_text("<html><head><title>Bike crashes, C</title></head><body></body></html>")
+    site.dress_crash_map(crashes, shared, "C")
+    assert '<meta name="crash-map-site" content="Example site">' in crashes.read_text()
+
+
+def test_website_data_cannot_close_its_script() -> None:
+    data = site.website_data(site.Site("A </script> site", "", (), {}, ()))
+    assert "</script>" not in data.removesuffix("</script>")
+
+
+def test_a_crash_map_title_is_escaped_with_the_site_name(tmp_path: Path) -> None:
+    page = tmp_path / "crash-map.html"
+    page.write_text("<html><head><title>Bike crashes, A &amp; B</title></head><body></body></html>")
+    site.dress_crash_map(page, site.Site("Example site", "", (), {}, ()), "A & B")
+    text = page.read_text()
+    assert "<title>Bike crashes, A &amp; B | Example site</title>" in text
+    assert '<meta property="og:title"' not in text  # no share card configured
+    assert 'content="A map of the bike crashes police recorded in A &amp; B' in text
+    shared = site.Site(
+        "Example site",
+        "",
+        (),
+        {},
+        (),
+        share=site.Share("T", "D", "images/s.png", "A"),
+        url="https://x.org",
+    )
+    page.write_text("<html><head><title>Bike crashes, C</title></head><body></body></html>")
+    site.dress_crash_map(page, shared, "C")
+    text = page.read_text()
+    assert '<meta property="og:title" content="Bike crashes, C">' in text
+    assert '<meta property="og:image" content="https://x.org/images/s.png">' in text
+    assert text.count('<meta name="description"') == 1 and text.count('rel="icon"') == 1
+
+
+@pytest.mark.parametrize(
+    ("block", "said"),
+    [
+        ("share:\n  title: T\n", "needs a title and a description"),
+        ("share:\n  title: T\n  description: D\n  image: ../x.png\n  alt: A\n", "must be under"),
+        (
+            "share:\n  title: T\n  description: D\n  image: images/none.png\n  alt: A\n",
+            "no picture",
+        ),
+        ("share:\n  title: T\n  description: D\n  colour: red\n", "takes title"),
+        ("share:\n  title: T\n  description: D\n  image: images/s.gif\n  alt: A\n", "PNG, JPEG"),
+        ("share:\n  title: T\n  description: D\n  image: images/s.svg\n  alt: A\n", "PNG, JPEG"),
+    ],
+)
+def test_a_share_card_that_cannot_work_is_refused(tmp_path: Path, block: str, said: str) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + block)
+    with pytest.raises(ValueError, match=said):
         site.load(config, tmp_path)
 
 
@@ -674,7 +909,8 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert '<link rel="icon" href="../logo.svg" type="image/svg+xml">' in city
-    assert "mailto:" not in city and city.count("</footer>") == 1  # no contact: none shown
+    # No contact: none shown (the share control's email link names no address).
+    assert "mailto:" not in city.replace("mailto:?", "") and city.count("</footer>") == 1
     # At the root, where a browser looks for an icon on a page that names none.
     assert (out / "logo.svg").read_text().startswith("<svg ")
     assert (out / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
@@ -691,7 +927,8 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
     config.write_text(CONFIG + "contact: Made by A & B, of Exampleton\n")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
-    assert " Made by A &amp; B, of Exampleton</footer>" in home and "mailto:" not in home
+    assert " Made by A &amp; B, of Exampleton</footer>" in home
+    assert "mailto:" not in home.replace("mailto:?", "")  # the share control names no one
 
 
 def _stored(page: str) -> str:
@@ -746,8 +983,11 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         "<title>Bicycle injuries: California &amp; beyond, 2023–2024 | Bike safety in Exampleton"
-        '</title><link rel="icon" href="../logo.svg" type="image/svg+xml"><style>'
+        '</title><meta name="description" content="'
     )
+    # What a search result or a shared link shows of it: its first paragraph.
+    assert re.search(r'<meta name="description" content="[^"]{20,}">', report)
+    assert '<link rel="icon" href="../logo.svg" type="image/svg+xml"><style>' in report
     # The bar, then the report as the page's main part, then the site's footer.
     assert (
         '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-nav">'
@@ -796,8 +1036,11 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     assert report.count(site.STACKED) == 1
     assert '</svg></div><div class="panels"><svg viewBox="0 0 362 ' in report
     assert "</svg></div><figcaption><em>The same, none left out.</em></figcaption>" in report
-    # Two whole charts with two panels each, and the chart of one panel.
-    assert report.count("<svg") == 7 and report.count('<div class="chart">') == 1
+    # Two whole charts with two panels each, and the chart of one panel (in the page's
+    # main part: the bar's share control has a picture of its own).
+    assert (
+        report.split("<main", 1)[1].count("<svg") == 7 and report.count('<div class="chart">') == 1
+    )
     assert report.count(">Treated<") == 5 and report.count(">Admitted<") == 4
     assert '<div class="wide"><table>' in report and report.count("</table></div>") == 1
     # The same page whichever way the report was stored.
@@ -807,7 +1050,10 @@ def test_a_hospital_report_is_a_page_of_the_site_laid_out_for_the_screen(
     # A report with only its Markdown gets the same, with its PDF under its own name.
     county = (out / "county" / "example" / "index.html").read_text()
     assert "<title>Example County | Bike safety in Exampleton</title>" in county
-    assert '<a class="pdf-link" href="report.pdf">Download this report (PDF)</a>' in county
+    assert (
+        '<a class="pdf-link" href="example-county-bike-injuries.pdf">Download this report (PDF)</a>'
+        in county
+    )
     assert '<link rel="icon" href="../../logo.svg" type="image/svg+xml">' in county
 
 
@@ -826,7 +1072,7 @@ def test_a_report_page_leads_with_its_scope_and_findings() -> None:
     assert (
         '<p class="scope">Bike injuries of people who live in Example County, treated in an'
         " emergency department or admitted to hospital, 2023–2024. Rates are per 100,000"
-        " residents a year; the share admitted is of the injuries treated.</p>"
+        " residents a year, and the share admitted is of the injuries treated.</p>"
     ) in lead
     assert re.findall(r"<li>(.*?)</li>", lead) == [
         'Teens were hurt <b>most</b>. <a href="#by-age">By age</a>',
@@ -1153,6 +1399,9 @@ def test_a_framing_named_like_the_risk_map_is_refused(tmp_path: Path) -> None:
     (tmp_path / "exampleton.yaml").write_text("prints:\n  - name: top-corners\n")
     with pytest.raises(ValueError, match="framing 'top-corners'"):
         site.load(config, tmp_path)
+    (tmp_path / "exampleton.yaml").write_text("prints:\n  - name: stand-out-corners-map\n")
+    with pytest.raises(ValueError, match="framing 'stand-out-corners-map'"):
+        site.load(config, tmp_path)
 
 
 @pytest.mark.parametrize("framings", ["prints: []\n", "city: Exampleton\n"])
@@ -1225,7 +1474,7 @@ def test_a_top_corner_print_is_named_by_its_printed_place(tmp_path: Path) -> Non
     # named as a saved framing, until the next print run replaces it.
     (folder / "corner-1.pdf").write_bytes(b"%PDF-1.4")
     page = built()
-    assert "exampleton-corner-1.pdf" in page and ">Map of corner view 1</a>" in page
+    assert "exampleton-corner-1.pdf" in page and ">Map of intersection view 1</a>" in page
     # Named by the place recorded beside the print by the run that printed it.
     (folder / "printed_places.json").write_text('{"corner-1.pdf": "Birch Street / Pine Road"}')
     page = built()
@@ -1253,7 +1502,9 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     # A ranking that records no years: no dates claimed for it.
-    assert "expected over the years used at a corner" in city and "at the rate of" not in city
+    assert (
+        "expected over the years used at an intersection" in city and "at the rate of" not in city
+    )
 
     # The summary runs 2020–2021; a ranking built on 2019–2020 is dated by its own years.
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -1262,7 +1513,7 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "Crash data 2020–2021" in city
-    assert "expected per 10 years at a corner like it, from its car crashes" in city
+    assert "expected per 10 years at an intersection like it, from its car crashes" in city
     assert "all recorded in 2019–2020." in city and "in 2020–2021." not in city
 
 
@@ -1356,7 +1607,7 @@ def test_a_corner_is_written_as_the_crash_map_writes_it() -> None:
 def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path: Path) -> None:
     """The regional page (#228) lists each city's top corners under its own name, linked
     to the city and, where its crash map holds the corner, to that corner on the map;
-    it puts no corners of different cities in one order."""
+    it does not rank one city's intersections against another's."""
     config = _outputs(tmp_path)
     out = tmp_path / "site"
     crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
@@ -1375,15 +1626,22 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     ) in region
     # The second corner is not on the map under its number and streets: named, not linked.
     assert "<li>Elm Street / Main Street</li>" in region
-    assert "puts no corners of different cities in one order" in region
+    assert "does not rank one city's intersections against another's" in region
     # The two rankings defined as on the city page, the guide and the map (#308).
-    assert '</span></p><p class="def"><b>Risky intersections:</b> the corners where' in region
-    assert '<p class="def"><b>Stand-out corners:</b> more bike crashes on record' in region
+    assert '</span></p><p class="def"><b>Risky intersections:</b> where the crash' in region
+    assert (
+        '<p class="def"><b>More crashes than similar intersections:</b> more bike crashes on record'
+        in region
+    )
     assert "hand-built blend" not in region  # every list here is the fitted model's
     assert "TIMS" in region
-    # The home page leads there from under the table of cities.
+    # The home page leads there from under the table of cities and its note on what the
+    # crash counts cover.
     home = (out / "index.html").read_text()
-    assert "</table></div><p>To compare the cities' top intersections, see" in home
+    under = home[home.index("</table></div>") :]
+    assert under.index('<p class="sub coverage-note">') < under.index(
+        "</p><p>To compare the cities' top intersections, see"
+    )
     assert '<a href="region/index.html">cities side by side</a>.</p>' in home
 
 
@@ -1416,7 +1674,7 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     elm = {"r": 3, "c": 2, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
     stands = {"c": 1, "n": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
     city = page([oak, elm], {"y": "2019–2020", "c": [stands]})
-    title = ' title="Open this corner on the crash map"'
+    title = ' title="Open this intersection on the crash map"'
     to_oak = (
         f'<a href="crash-map.html?view=risk&amp;corner=37.00100,-122.00100"{title}>'
         "Oak Avenue / Main Street</a>"
@@ -1425,20 +1683,29 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         f'<a href="crash-map.html?view=risk&amp;corner=37.00000,-122.00000"{title}>'
         "Elm Street / Main Street</a>"
     )
+    # Each with a link to its own page (corner_pages).
+    page_of = (
+        '<a class="sub corner-page" href="corner/{}/index.html">Page for this intersection</a>'
+    )
+    oak_page = page_of.format("oak-avenue-main-street")
+    elm_page = page_of.format("elm-street-main-street")
     # In the table and in the table of what the model saw, and the page says so.
     assert (
-        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak}</td>'
+        f'<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">{to_oak} {oak_page}</td>'
         in city
     )
-    assert f"<tr><td class='n'>1</td><td>{to_oak}</td>" in city
-    assert f"<tr><td class='n'>2</td><td>{to_elm}</td>" in city
+    assert f"<tr><td class='n'>1</td><td>{to_oak} {oak_page}</td>" in city
+    assert f"<tr><td class='n'>2</td><td>{to_elm} {elm_page}</td>" in city
     assert "not verdicts. An intersection's name opens it on the map.</p>" in city
     # The corners with unusually many crashes open the map's view of those.
     assert (
         f'<td data-label="Intersection"><a href="crash-map.html?view=unusual&amp;corner=37.00000,-122.00000"{title}>'
         "Elm Street / Main Street</a>"
     ) in city
-    assert "See these corners on the map</a>. An intersection's name opens it on the map. " in city
+    assert (
+        "See these intersections on the map</a>. An intersection's name opens it on the map. "
+        in city
+    )
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {
         "risk": {
             (1, "Oak Avenue / Main Street"): "37.00100,-122.00100",
@@ -1462,10 +1729,11 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
         old = page([oak, elm], {"y": "2019–2020", "c": [stands]}, marker=before)
         assert "corner=" not in old and "name opens it" not in old
         assert (
-            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-            in old
+            '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+            '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+            " intersection</a></td>" in old
         )
-        assert "See these corners on the map</a>. Listed:" in old
+        assert "See these intersections on the map</a>. An intersection is listed when" in old
     assert site.map_places(site.load(config, tmp_path).cities[0]) == {"risk": {}, "unusual": {}}
 
     # A place held at an exact tie is named as the map's own key has it (rounded away
@@ -1495,8 +1763,9 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     )
     assert "corner=" not in moved and "name opens it" not in moved
     assert (
-        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street</td>'
-        in moved
+        '<tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Oak Avenue / Main Street '
+        '<a class="sub corner-page" href="corner/oak-avenue-main-street/index.html">Page for this'
+        " intersection</a></td>" in moved
     )
     assert "See the risky intersections on the map</a>" in moved
     # A map that says nothing usable about where a corner is gives no link either.
@@ -1536,7 +1805,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # A ranking with no background has no such list, and no card for it. Its years are
     # not recorded, so its estimates are over the years used, not per 10 years (RC-001).
     first = (out / "exampleton" / "index.html").read_text()
-    assert "similar corners" not in first and "stand-out" not in first.lower()
+    assert "similar intersections" not in first and "stand-out" not in first.lower()
     assert "by bike crashes expected over the years used." in first
 
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -1549,41 +1818,44 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     table.to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert '<h3 id="unusual" title="Corners with more bike crashes on record than' in city
+    assert '<h3 id="unusual" title="Intersections with more bike crashes on record than' in city
     assert (
         "by bike crashes expected per 10 years, beside the bike crashes recorded there in"
         " 2019–2020." in city
     )
     assert '<th class="n">Expected per 10 years</th>' in city
-    assert ">More crashes than similar corners</h3>" in city
+    assert ">More crashes than similar intersections</h3>" in city
     # The page's wording changed with #308: each list opens on the one-line definition the
     # region page, the guide and the crash map share, and the stand-out list's years follow.
-    assert "Their bike crashes on record, 2019–2020, are set against what is typical" in city
+    assert "Their bike crashes on record, 2019–2020, are set against what a similar" in city
     for text in (ranking.RISKY_DEF, ranking.STANDOUT_DEF):
         name, _, rest = text.partition(": ")
         assert f'<p class="def"><b>{name}:</b> {html.escape(rest, quote=False)}</p>' in city
     assert city.index("<b>Risky intersections:</b>") < city.index('<th class="n">Rank</th>')
-    assert city.index("<b>Stand-out corners:</b>") > city.index('<h3 id="unusual"')
+    assert city.index("<b>More crashes than similar intersections:</b>") > city.index(
+        '<h3 id="unusual"'
+    )
     # The counts cover two years and the estimates ten, said beside the table.
     assert (
-        '</table></div><p class="sub">The crash counts cover 2019–2020, 2 years; the estimates'
-        " are per 10 years, so the two do not compare as they stand: over the count's 2 years"
-        " an estimate comes to 0.2 times the figure shown.</p>"
+        '</table></div><p class="sub">The crash counts cover 2019–2020, which is 2 years, and'
+        " the estimates are per 10 years. The two cover different spans, so they do not compare"
+        " as they stand: over the count's 2 years an estimate comes to 0.2 times the figure"
+        " shown.</p>"
     ) in city
     # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
-        ' risky intersection</span></td><td class="n" data-label="Recorded">2</td>'
-        '<td class="n" data-label="Typical for a corner like it">about&nbsp;0.2</td>'
-        '<td data-label="Could it be chance?">Very unlikely</td></tr></tbody>'
+        ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">2</td>'
+        '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
+        '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
-    assert "corners with 2 or more bike crashes on record and at least a 90% chance" in city
+    assert "when it has 2 or more bike crashes on record and at least a 90% chance" in city
     assert "are listed, of" not in city
     # A crash map made before it could show these corners is not linked for them, nor is
     # one that holds none; one that holds them is.
-    link = '<a href="crash-map.html?view=unusual">See these corners on the map</a>'
+    link = '<a href="crash-map.html?view=unusual">See these intersections on the map</a>'
     assert link not in city
     crash_map = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
     for held, linked in (('{"y":"","c":[]}', False), ('{"y":"2019–2020","c":[{"c":1}]}', True)):
@@ -1602,7 +1874,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        '<td data-label="Could it be chance?">Very unlikely</td>'
+        '<td data-label="Chance alone">Very unlikely</td>'
         f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
     )
     found = with_corner(elm | {"p": [2, 3, hook]})
@@ -1613,8 +1885,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # column. A corner the map holds under no matching number and streets is not said to
     # share nothing, nor to be missing from the map, which may list it under another
     # number (RC-003): its pattern is not available.
-    alone = '<td data-label="Could it be chance?">Very unlikely</td></tr>'
-    absent = '<td data-label="Could it be chance?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
+    alone = '<td data-label="Chance alone">Very unlikely</td></tr>'
+    absent = '<td data-label="Chance alone">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
     for corner, row in (
         (elm, alone),
         (elm | {"c": 2, "p": [2, 3, hook]}, absent),
@@ -1633,7 +1905,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
     assert (
-        '<td data-label="Could it be chance?">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
+        '<td data-label="Chance alone">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
         in page
     )
     assert "Not on the crash map" not in page
@@ -1661,11 +1933,14 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     table.assign(chance_above_background=[0.5, 0.6]).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert "No corner in the city stands out this way." in city
+    assert (
+        "No intersection in the city has more crashes than similar intersections by this test."
+        in city
+    )
     # A list with no corner in it is a figure all the same: zero (RC-002).
     assert (
-        "<b>0</b><span>stand-out corners: more bike crashes recorded there than is typical"
-        " for corners like them" in city
+        "<b>0</b><span>intersections with more bike crashes recorded than similar"
+        " intersections would usually have" in city
     )
     # So is a column of young cyclists that counts none; with no such column, no card.
     summary = tmp_path / "out" / "exampleton" / "summary" / "exampleton_crashes_by_year.csv"
@@ -1703,7 +1978,9 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
     # Every page's bar links it, from wherever the page sits: the city pages, the crash
     # map, a route map, the hospital reports and the page for an address the site lacks.
     assert (out / "exampleton" / "routes-exampleton-schools" / "map.html").is_file()
-    pages = sorted(out.rglob("*.html"))
+    # A city's slide deck has no bar: its slides fill the window, with a link back to
+    # the city's page beside the slide buttons (site/deck.py).
+    pages = sorted(p for p in out.rglob("*.html") if p.parent.name != "deck")
     assert len(pages) > 9
     for page in pages:
         up = "../" * (len(page.relative_to(out).parts) - 1)
@@ -1719,20 +1996,92 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
         ), page
     # The home page says what it is for, under its opening words.
     home = (out / "index.html").read_text()
-    assert 'New here? <a href="how-to/index.html">How to use this site</a>' in home
-    assert home.index("New here?") < home.index("<h2")
+    assert 'Start with <a href="how-to/index.html">How to use this site</a>, which' in home
+    assert home.index("Start with <a") < home.index("<h2")
+
+
+def test_the_street_data_page_sits_under_the_guide_and_the_credits_link_it(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    (tmp_path / "street-data.md").write_text("# Street data\n\nShare yours.\n")
+    # With no guide to put it under, there is no page and no link to one.
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    assert not (out / "how-to").exists()
+    assert "street-data" not in (out / "credits" / "index.html").read_text()
+
+    (tmp_path / "how-to.md").write_text("# Finding your way\n\nStart here.\n")
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "how-to" / "street-data.html").read_text()
+    assert "<title>Street data | " in page and "<p>Share yours.</p>" in page
+    assert '<a href="index.html">Finding your way</a> › <b>Street data</b></nav>' in page
+    # The bar marks the guide as the part of the site it is in, not as the page itself.
+    assert '<a href="../how-to/index.html" aria-current="true">How to use</a>' in page
+    credits = (out / "credits" / "index.html").read_text()
+    assert '<a href="../how-to/street-data.html">How a city can share' in credits
+
+    # Without its file, no page and no link, guide or not: not even the guide's card
+    # for it, which the guide's Markdown carries.
+    (tmp_path / "how-to.md").write_text(
+        "# Finding your way\n\nPick what you came to do:\n\n"
+        "- **[Check a street](#check-a-street):** what has happened there.\n"
+        "- **[Improve the street data](street-data.html):** share a city's data.\n\n"
+        "## Check a street\n\nOpen the map.\n"
+    )
+    (tmp_path / "street-data.md").unlink()
+    loaded = site.load(config, tmp_path)
+    pages = site.build(loaded, out, thumbnails=False)
+    assert not (out / "how-to" / "street-data.html").exists()
+    assert "street-data" not in (out / "credits" / "index.html").read_text()
+    guide = (out / "how-to" / "index.html").read_text()
+    assert "street-data" not in guide and "Check a street</span>" in guide
+    assert site.check(out, pages, loaded) == []
+
+    # A link to a method page the site lacks is left as words; one it has stays a link.
+    (tmp_path / "street-data.md").write_text(
+        "# Street data\n\nSee [the crash map method](../methods/crashes.html) and"
+        " [the hospital method](../methods/hospital.html#counts).\n"
+    )
+    (tmp_path / "methods").mkdir()
+    (tmp_path / "methods" / "crashes.md").write_text("# How the crash map is made\n")
+    loaded = site.load(config, tmp_path)
+    pages = site.build(loaded, out, thumbnails=False)
+    page = (out / "how-to" / "street-data.html").read_text()
+    assert '<a href="../methods/crashes.html">the crash map method</a>' in page
+    assert " the hospital method." in page and "methods/hospital" not in page
+    assert '<a class="task" href="street-data.html">' in (out / "how-to" / "index.html").read_text()
+    assert site.check(out, pages, loaded) == []
+
+
+def test_the_street_data_page_names_the_site_s_contact_and_crash_credits() -> None:
+    """The page asks cities to write in: it must give the address the site's foot gives,
+    credit the crash records as the site does, and be linked from the guide."""
+    folder = Path(__file__).parents[1] / "site"
+    text = (folder / site.STREET_DATA).read_text()
+    contact = yaml.safe_load((folder / "cities.yaml").read_text())["contact"]
+    assert contact and f"mailto:{contact}" in text
+    assert site.CRASH_CREDIT in text
+    assert "](street-data.html)" in (folder / site.GUIDE).read_text()
 
 
 def test_phones_show_each_city_s_years_on_a_line_of_their_own() -> None:
     """Phones hid the years, so a city whose records end early looked current (#225).
-    They get their own line under the name, sharing no column with a link."""
+    They lead the line under the name, before the links."""
     style = (Path(site.__file__).parent / "style.css").read_text()
     row = "table.index tbody tr:not(.county) > "
-    years = style[style.index(row + ":nth-child(3)") :]
-    years = years[: years.index("}")]
-    assert "display: none" not in years
-    assert "grid-row: 2; grid-column: 1 / 5;" in years
-    assert row + ":nth-child(n+4) { grid-row: 3;" in style
+    # No rule of its own, so nothing hides it.
+    assert row + ":nth-child(3)" not in style
+    # The name and crashes come first, the line break (the row's ::after) third, and
+    # the years then the links, in their own order, after it.
+    assert (
+        'table.index tbody tr:not(.county)::after { content: ""; order: 3; flex-basis: 100%; }'
+        in style
+    )
+    assert row + ":nth-child(1) { order: 1;" in style
+    assert row + ":nth-child(2) { order: 2;" in style
+    cells = style[style.index(row + "* {") :]
+    assert "order: 4;" in cells[: cells.index("}")]
 
 
 def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box() -> None:
@@ -1741,7 +2090,15 @@ def test_a_narrow_screen_keeps_a_table_s_headings_and_scrolls_it_in_its_own_box(
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert ".wide { overflow-x: auto; }" in style
     narrow = style[style.index("@media (max-width: 640px)") :]
-    assert "display: none" not in narrow[: narrow.index("@media print")]
+    narrow = narrow[: narrow.index("@media print")]
+    # A phone hides only a task's description, never a table's cells or its headings
+    # (the home page's counties no longer fold). The words for a phone alone are hidden
+    # at every width but a phone's, by a rule that falls in this stretch of the sheet.
+    hidden = [line.split("{")[0].strip() for line in narrow.splitlines() if "display: none" in line]
+    # A slide deck's card drops its line under the title, as a task does its description.
+    assert sorted(hidden) == sorted(
+        ["section.task > p:not(.sub):not(.also)", ".phone-only", "a.deck-card .says"]
+    )
     assert "td, th { display: block; }" not in style
     assert site._render("| a | b |\n| --- | --- |\n| 1 | 2 |").startswith(
         '<div class="wide"><table>'
@@ -1768,7 +2125,7 @@ def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path
     look = site.Glance(years=(2015, 2026), cyclist=484)
     assert site._on_map(city, look, 489, 5) == (
         " The map shows 489: it adds 5 recorded in Exampleton at intersections on the city"
-        " line, placed just outside it."
+        " boundary, placed just outside it."
     )
     assert "it adds 1 recorded in Exampleton at an intersection on" in site._on_map(
         city, look, 485, 1
@@ -1784,7 +2141,7 @@ def test_the_city_page_says_why_its_map_counts_a_few_more_crashes(tmp_path: Path
     # Three more and one of them at the edge: the total, and only what is counted.
     assert site._on_map(city, look, 487, 1) == (
         " The map shows 487, 1 of them recorded in Exampleton at an intersection on the city"
-        " line, placed just outside it."
+        " boundary, placed just outside it."
     )
 
 
@@ -2312,9 +2669,10 @@ def test_the_maps_guide_is_a_site_page_and_the_maps_link_it(tmp_path: Path) -> N
     ]
     assert (folder / "destination-map.html").is_file()
     # Written back so that no string can end the script block; the bar is untouched. The
-    # third script end is the bar's block of links to the crash map.
+    # third script end is the bar's share control, the fourth its block of links to the
+    # crash map.
     text = (folder / "map.html").read_text()
-    assert "Ends <\\/script> here" in text and text.count("</script>") == 3
+    assert "Ends <\\/script> here" in text and text.count("</script>") == 4
     assert text.count('id="host-links"') == 1
     assert text.count('<div id="site-bar"><style>') == 1
 
@@ -2566,11 +2924,14 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     from bike_safety_ca import links
 
     page = tmp_path / "crash-map.html"
-    new, old = "#56-more-crashes-than-similar-corners", "#56-corners-with-unusually-many-crashes"
+    new = "#56-more-crashes-than-similar-intersections"
+    older, old = "#56-more-crashes-than-similar-corners", "#56-corners-with-unusually-many-crashes"
     page.write_text(
         f'<a href="{links.MODEL_DOC}">How the model works</a>'
-        f'<a href="{links.MODEL_DOC}{new}">How these corners</a>'
-        # A map made before the section was renamed (#132) links to its old heading.
+        f'<a href="{links.MODEL_DOC}{new}">How these intersections</a>'
+        # A map made before either renaming of the section (#132, then "intersections" for
+        # "corners") links to the heading it had then.
+        f'<a href="{links.MODEL_DOC}{older}">How these corners</a>'
         f'<a href="{links.MODEL_DOC}{old}">How these corners</a>'
     )
     before = page.read_text()
@@ -2579,8 +2940,8 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
     text = page.read_text()
     assert links.MODEL_DOC not in text
     assert 'href="../methods/risky-intersections.html"' in text
-    there = 'href="../methods/risky-intersections.html#more-crashes-than-similar-corners"'
-    assert text.count(there) == 2
+    there = 'href="../methods/risky-intersections.html#more-crashes-than-similar-intersections"'
+    assert text.count(there) == 3
     # Links to the section's old id, on the site and in the write-up, still find it.
     from html.parser import HTMLParser
 
@@ -2594,18 +2955,24 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
 
     ids = Ids()
     ids.feed(site._render(methods))
-    held = [tag for tag, id_ in ids.found if id_ == "corners-with-unusually-many-crashes"]
-    assert held == ["span"] and ("h2", "more-crashes-than-similar-corners") in ids.found
+    old_ids = ("corners-with-unusually-many-crashes", "more-crashes-than-similar-corners")
+    held = [tag for tag, id_ in ids.found if id_ in old_ids]
+    assert held == ["span", "span"]
+    assert ("h2", "more-crashes-than-similar-intersections") in ids.found
     # Raw HTML in a page's Markdown is still shown as text, not made an element.
-    assert "&lt;a id=" in site._render('<a id="x"></a>\n\n## More crashes than similar corners\n')
+    assert "&lt;a id=" in site._render(
+        '<a id="x"></a>\n\n## More crashes than similar intersections\n'
+    )
     write_up = (Path(__file__).parents[1] / "docs/forecasting_model.md").read_text()
     assert '<a id="56-corners-with-unusually-many-crashes"></a>' in write_up
+    assert '<a id="56-more-crashes-than-similar-corners"></a>' in write_up
+    assert "### 5.6 More crashes than similar intersections\n" in write_up
     # A methods page without the section: that link keeps going to the write-up's,
     # rather than to a place on the page that is not there.
     for source in (
         "# Ranking\n\n## The idea\n",
         # A bare "##" before the words is an empty heading, not this section.
-        "# Ranking\n\n##\nMore crashes than similar corners\n",
+        "# Ranking\n\n##\nMore crashes than similar intersections\n",
     ):
         page.write_text(before)
         site.local_model_links(page, "../", source)
@@ -2614,8 +2981,8 @@ def test_the_crash_map_s_model_links_go_to_the_site_s_methods_page(tmp_path: Pat
         assert f'href="{links.MODEL_DOC}{new}"' in text and f'href="{links.MODEL_DOC}{old}"' in text
     # The heading written another way, with the same id once published, is found.
     for source in (
-        "# Ranking\n\nMore crashes than similar corners\n-----\n",
-        "# Ranking\n\n## More crashes than *similar* corners\n",
+        "# Ranking\n\nMore crashes than similar intersections\n-----\n",
+        "# Ranking\n\n## More crashes than *similar* intersections\n",
     ):
         page.write_text(before)
         site.local_model_links(page, "../", source)
@@ -2656,10 +3023,10 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     undated.to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert ">More crashes than similar corners</h3>" in city
+    assert ">More crashes than similar intersections</h3>" in city
     assert "not the risky intersections' figure" not in city
     # The hospital figures follow the crash counts, and say so.
-    assert "not to be added to the police counts above." in city
+    assert "should not be added to the police counts above." in city
     # The hand-built blend gives no expected count, and the page promises none.
     table.assign(expected_bike_crashes=float("nan")).to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
@@ -2697,11 +3064,20 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     tasks = home[home.index('<h2 id="tasks">') : home.index('<h2 id="cities">')]
     titles = re.findall(r"<h3>([^<]+)</h3>", tasks)
     assert titles == [title for _, title, _ in site.HOME_TASKS]
-    assert '<a href="region/index.html">Cities side by side</a>' in tasks
-    assert '<a href="state/index.html">California</a>' in tasks
-    # Only Exampleton has a route study; Plainville is not listed for routes.
-    assert '<a href="exampleton/index.html#routes">Exampleton</a>' in tasks
+    assert 'Or compare <a href="region/index.html">cities side by side</a>' in tasks
+    # Each task has its picture and a menu of where it starts, which with no script
+    # leads to the table of cities.
+    assert tasks.count('<div class="task-ic"><svg ') == 4
+    assert tasks.count('<form class="pick" action="#cities">') == 4
+    assert '<select aria-label="Choose a county"><option value="">Choose a county</option>' in tasks
+    assert '<option value="state/index.html">California</option>' in tasks
+    # Every city has a crash map; only Exampleton is ranked and has a route study.
+    assert '<option value="exampleton/crash-map.html">Exampleton</option>' in tasks
+    assert '<option value="plainville/crash-map.html">Plainville</option>' in tasks
+    assert tasks.count('<option value="exampleton/index.html#model">Exampleton</option>') == 1
+    assert '<option value="exampleton/index.html#routes">Exampleton</option>' in tasks
     assert "plainville/index.html#routes" not in tasks
+    assert "plainville/index.html#model" not in tasks
     # Each task leads to its part of the guide when the guide has one.
     for section, _, _ in site.HOME_TASKS:
         assert (f'href="how-to/index.html#{section}"' in tasks) == site._in_guide(
@@ -2709,9 +3085,15 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
         )
     # Between the figures and the table: the search stays first.
     assert home.index('<form class="find"') < home.index('<div class="tasks">')
-    # What the headline total covers, and that hospital figures count residents.
-    assert '<p class="sub coverage">The crash total counts bike injury crashes police' in home
-    assert "Hospital figures count each county's residents, wherever they were hurt." in home
+    # What the headline total covers, in one line under the figures, and in full over the
+    # table of cities.
+    assert (
+        '<p class="sub coverage">Records run to 2021; hospital figures count each county\'s'
+        ' residents. <a href="#cities">More</a></p>'
+    ) in home
+    table = home[home.index('<h2 id="cities">') :]
+    assert "The crash total counts bike injury crashes police" in table
+    assert "Hospital figures count each county's residents, wherever they were hurt." in table
 
 
 def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
@@ -2727,11 +3109,11 @@ def test_the_home_page_figures_stand_beside_its_opening_at_a_desktop_width(
     intro = opening[: opening.index('<div class="at-a-glance">')]
     assert '<div class="intro"><h1>' in intro and '<form class="find"' in intro
     side = opening[opening.index('<div class="at-a-glance">') :]
-    assert side.startswith('<div class="at-a-glance"><div class="figures">')
+    assert '<div class="figures">' in side
     assert '<p class="sub coverage">' in side
     css = (out / "style.css").read_text()
-    wide = css[css.index("@media (min-width: 960px) {\n  div.opening") :]
-    assert "grid-template-columns: minmax(0, 1fr) 19rem" in wide[: wide.index("\n}")]
+    wide = css[css.index("@media (min-width: 860px) {\n  div.opening") :]
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr)" in wide[: wide.index("\n}")]
     # The site's other "glance" box (a city's) keeps its own look.
     assert ".glance {" in css and "div.glance" not in css
 
@@ -3060,9 +3442,13 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     why = (
-        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span><b>Why this chart is'
-        " here:</b> police reporting in Exampleton appears to have changed. Fewer crashes in"
-        " these counts can mean fewer reports, not safer streets.</span></p>"
+        # The site's one sentence on the reporting leads (checks.reporting.caution): 120 a
+        # year to 9 is a fall of over 90%, so "nearly all".
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
+        " in Exampleton was flagged as unusual since 2021 (nearly all of one police agency&#x27;s"
+        " crash reports there appear to be missing from the state records), so crash counts for"
+        " those years are at least the numbers shown. Fewer crashes in these counts can mean"
+        " fewer reports, not safer streets.</span></p>"
         '<figure class="years"><figcaption>Police-reported injury crashes involving all road'
         " users in Exampleton, by year</figcaption><svg"
     )
@@ -3081,6 +3467,18 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     assert 'class="warn"' not in city
     assert "2020: 15, 2021: 18." in city
     assert 'class="reporting"' not in (out / "plainville" / "index.html").read_text()
+    # Short years with no department's lasting fall still give the block, with the
+    # caution and no agency detail (RW-01).
+    pd.DataFrame({"year": [2022], "level": [0.2], "tier": ["short"]}).to_csv(
+        tmp_path / "out" / "plainville" / "summary" / "plainville_reporting_years.csv", index=False
+    )
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    plain = (out / "plainville" / "index.html").read_text()
+    assert (
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
+        " in Plainville was flagged as unusual in 2022"
+    ) in plain
+    assert 'class="detail"' not in plain
     # With no yearly table, no chart: the line does not point to one, and the agency's
     # detail is still there (RC-01).
     (folder / "exampleton_crashes_by_year.csv").unlink()
@@ -3088,8 +3486,11 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     city = (out / "exampleton" / "index.html").read_text()
     assert "Why this chart" not in city and '<figure class="years">' not in city
     assert (
-        f'<p class="why">{site.WARN_ICON}<span>Police reporting in Exampleton appears to have'
-        " changed. Fewer recorded crashes can mean fewer reports, not safer streets.</span></p>"
+        f'<p class="why">{site.WARN_ICON}<span>Police crash reporting in Exampleton was flagged'
+        " as unusual since 2021 (nearly all of one police agency&#x27;s crash reports there appear"
+        " to be missing from the state records), so crash counts for those years are at least"
+        " the numbers shown. Fewer recorded crashes can mean fewer reports, not safer"
+        " streets.</span></p>"
         '<p class="detail">Police reporting appears to have changed around 2021.'
     ) in city
 
@@ -3146,14 +3547,14 @@ def test_a_published_crash_map_takes_the_site_s_link_colour(tmp_path: Path) -> N
     """RT-002 (Codex, restyle-tokens round 1): the map's own links, not only its bar."""
     page = tmp_path / "crash-map.html"
     page.write_text("<html><head><style>:root{--link:#1a5fb4}</style></head><body></body></html>")
-    site.dress_crash_map(page)
+    site.dress_crash_map(page, site.Site("Example site", "", (), {}, ()), "Exampleton")
     text = page.read_text()
     assert (
         text.index("--link:#1a5fb4") < text.index(":root{--link:#17643a}") < text.index("</head>")
     )
     headless = tmp_path / "bare.html"
     headless.write_text("<p>no head</p>")
-    site.dress_crash_map(headless)
+    site.dress_crash_map(headless, site.Site("Example site", "", (), {}, ()), "Exampleton")
     assert headless.read_text() == "<p>no head</p>"
 
 
@@ -3355,13 +3756,15 @@ def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
 def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> None:
     # The why says "under 0.1" for a tiny estimate, as the map's table does (REW-01).
     why = "Main roads meet. Recorded in 2015–2024: 0 bike crashes and 3 car-only crashes."
-    assert site._counted(why + " Expected at a corner like this: under 0.1 bike crashes") == (
+    assert site._counted(
+        why + " Expected at an intersection like this: under 0.1 bike crashes"
+    ) == (
         "0",
         "under 0.1",
     )
-    assert site._counted(why + " Expected at a corner like this: about 2.6 bike crashes")[1] == (
-        "about 2.6"
-    )
+    assert site._counted(why + " Expected at an intersection like this: about 2.6 bike crashes")[
+        1
+    ] == ("about 2.6")
 
 
 def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
@@ -3424,11 +3827,13 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     box = city[city.index('<section class="reports"') : city.index("</section>")]
     assert '<a href="report/index.html">Full report</a>' in box
     assert '<a href="report/advocate.html">For residents</a>' in box
+    # No slides written (the stand-in report has none), none offered.
+    assert "slides" not in box
     assert city.index('class="reports"') < city.index('id="sections"')
-    assert '<li><a href="#reports">The reports on its priority corners</a>' in city
+    assert '<li><a href="#reports">The reports on where to start</a>' in city
     prints = city[city.index('id="prints"') :]
     assert "Printable reports, maps and lists" in prints
-    assert prints.index("Full report on its priority corners") < prints.index(".pdf")
+    assert prints.index("Full report on where to start") < prints.index(".pdf")
     other = (out / "exampleton" / "index.html").read_text()
     assert "advocate.html" not in other and 'class="reports"' not in other
     assert "Printable maps and lists" in other
@@ -3458,10 +3863,8 @@ def test_draft_reports_are_labelled_in_the_city_pages_box(
     site.build(loaded, out, thumbnails=False, reports=True)
     city = (out / "plainville" / "index.html").read_text()
     box = city[city.index('<section class="reports"') : city.index("</section>")]
-    assert (
-        '<h2 id="reports">Reports on its priority corners <span class="draft">Draft</span>' in box
-    )
-    assert "<p>Drafts for comment: tell us what is unclear, missing or wrong." in box
+    assert '<h2 id="reports">Reports on where to start <span class="draft">Draft</span>' in box
+    assert "<p>These are drafts for comment. Tell us what is unclear, missing or wrong." in box
     assert 'Write to <a href="mailto:info@example.org">info@example.org</a>.' in box
     # RD-01: a blank contact line (YAML null) leaves the label, with no address to write to.
     config.write_text(
@@ -3500,15 +3903,15 @@ def test_a_city_page_offers_the_two_page_briefing(
     assert '<a class="button quiet" href="report/briefing.html">Print the two-page briefing' in text
     # The meeting list points to the reports box rather than repeating its links.
     assert "Print the two-page briefing on its priority" not in text
-    assert '<li><a href="#reports">The reports on its priority corners</a>' in text
+    assert '<li><a href="#reports">The reports on where to start</a>' in text
     # No residents' version written, none offered; the briefing's page is in the box
     # and first among the prints, as a page to print.
     assert "advocate.html" not in text
     box = text[text.index('<section class="reports"') : text.index("</section>")]
     assert '<a href="report/briefing.html">Two-page briefing</a>' in box
     prints = text[text.index('id="prints"') :]
-    assert prints.index("Two-page briefing on its priority corners") < prints.index(
-        "Full report on its priority corners"
+    assert prints.index("Two-page briefing on where to start") < prints.index(
+        "Full report on where to start"
     )
     printed: list[str] = []
 
@@ -3525,12 +3928,17 @@ def test_a_city_page_offers_the_two_page_briefing(
     assert printed[-1].endswith("/plainville/report/briefing.html")
     # Printed, the PDF is offered with its size.
     assert (
-        'href="report/briefing.pdf">Two-page briefing</a> <span class="sub">PDF, 1 KB</span>'
+        'href="report/plainville-briefing.pdf">Two-page briefing</a> <span class="sub">PDF, 1 KB</span>'
         in (out / "plainville" / "index.html").read_text()
     )
     assert (
-        'href="report/briefing.pdf">Print the two-page briefing'
+        'href="report/plainville-briefing.pdf">Print the two-page briefing'
         in (out / "plainville" / "index.html").read_text()
+    )
+    # The briefing was printed as report/briefing.pdf: that address goes on to the new name.
+    assert (
+        "/plainville/report/briefing.pdf /plainville/report/plainville-briefing.pdf 301\n"
+        in (out / "_redirects").read_text()
     )
     monkeypatch.setattr("bike_safety_ca.plan_items.pdf_pages", lambda _p: ["1", "2", "3"])
     with pytest.raises(SystemExit, match="prints on 3 pages, not 2"):
@@ -3636,15 +4044,15 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     whole = site.Site(title="t", intro="", state_reports=(), counties={}, cities=cities)
     alpha, beta = cities
     assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
-        ' <span class="tag line">City line · Beta (#2 there)</span>'
+        ' <span class="tag line">On the boundary with Beta (#2 there)</span>'
     )
     assert site.line_note(whole, alpha, "risk", 4, "Elm Street / Line Road") == ""
     assert site.line_note(whole, beta, "risk", 2, "Line Road / Elm St") == (
-        ' <span class="tag line">City line · Alpha (#1 there)</span>'
+        ' <span class="tag line">On the boundary with Alpha (#1 there)</span>'
     )
     # Not on Beta's list; Gamma is not a city on the site.
     assert site.line_note(whole, alpha, "risk", 3, "Pine Street / Line Road") == (
-        ' <span class="tag line">City line · Beta · Gamma</span>'
+        ' <span class="tag line">On the boundary with Beta and Gamma</span>'
     )
     # Inside the city, or not the list's corner of that number: nothing.
     assert site.line_note(whole, alpha, "risk", 2, "Oak Avenue / Main Street") == ""
@@ -3666,7 +4074,7 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     _line_ranking(tmp_path / "b", [("Line Road / Elm St", 9, "Alpha", 37.0), beta_rows[0]])
     os.utime(path, ns=(path.stat().st_mtime_ns + 10**9,) * 2)
     assert site.line_note(whole, alpha, "risk", 1, "Elm Street / Line Road") == (
-        ' <span class="tag line">City line · Beta (#1 there)</span>'
+        ' <span class="tag line">On the boundary with Beta (#1 there)</span>'
     )
 
 
@@ -3692,6 +4100,8 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
     monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     took = iter([True, False])
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: next(took))
@@ -3756,6 +4166,8 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
     monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     monkeypatch.setattr(site, "plan_lines", lambda *_a, **_k: lines)
@@ -3782,6 +4194,62 @@ def test_the_residents_report_lists_the_places_the_plan_lines_name(
         "name": "Town Active Plan",
         "url": "https://example.org/plan.pdf",
     }
+
+
+@pytest.mark.parametrize("matched", [True, False])
+def test_a_draft_plan_is_called_a_draft_with_or_without_its_matched_items(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, matched: bool
+) -> None:
+    # RF-01: plan_sources.yaml's draft flag reaches all three reports whether the saved
+    # items' edition was matched (plan lines) or not (none saved, or another PDF).
+    from bike_safety_ca.actions import facts as action_facts
+    from bike_safety_ca.actions import report_edits
+    from bike_safety_ca.site import advocate_report, city_report
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    assert loaded.repo is not None
+    sources = loaded.repo / "config" / "plans" / "plan_sources.yaml"
+    sources.parent.mkdir(parents=True, exist_ok=True)
+    sources.write_text(
+        f"- {{city: {city.id}, name: Town Plan (draft), url: 'https://example.org/p.pdf',"
+        " draft: true}\n"
+    )
+    held: dict[str, Any] = {"entries": []}
+    lines = {"plan": {"plan": "Town Plan (draft)", "url": "https://example.org/p.pdf"}}
+    monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<p>report</p>")
+    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<p>briefing</p>")
+    # The slides read the full facts; these held facts are the report's stand-ins.
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    monkeypatch.setattr(
+        site, "plan_lines", lambda *_a, **_k: {**lines, "entries": {}} if matched else None
+    )
+    monkeypatch.setattr(advocate_report, "contacts", lambda *_a, **_k: {"name": "Town"})
+    monkeypatch.setattr(advocate_report, "plan_refs", lambda *_a, **_k: {})
+    given: dict[str, Any] = {}
+
+    class Given(Exception):
+        pass
+
+    def body(*_a: object, **k: Any) -> str:
+        given.update(k)
+        raise Given
+
+    monkeypatch.setattr(advocate_report, "body", body)
+    with pytest.raises(Given):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert given["plan_source"]["draft"] is True
+    assert held["plan_draft"] is True  # what the report's and briefing's steps read
+    assert held["plan_name"] == "Town Plan (draft)"  # named in the plan-check step
+    sources.write_text(sources.read_text().replace(", draft: true", ""))
+    with pytest.raises(Given):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert "draft" not in given["plan_source"] and held["plan_draft"] is False
 
 
 def test_the_young_cyclists_card_gives_a_share_only_where_it_means_one() -> None:
@@ -3883,3 +4351,342 @@ def test_every_site_page_opens_with_a_link_past_the_bar_to_its_content(tmp_path:
     assert missing.count('<main id="main"') == 1
     css = (out / "style.css").read_text()
     assert ".skip:focus" in css and ".skip { display: none; }" in css[css.index("@media print {") :]
+
+
+def test_the_approach_page_leads_the_methods(tmp_path: Path) -> None:
+    folder = tmp_path / "methods"
+    folder.mkdir()
+    (folder / "approach.md").write_text("# How we pick places, and why\n")
+    (folder / "crashes.md").write_text("# How the crash map is made\n")
+    loaded = site.Site("Example site", "", (), {}, (), methods=folder)
+    index = site.methods_index(loaded)
+    assert index.index("approach.html") < index.index("crashes.html")
+    assert site._how_link(loaded, "approach", "How we pick places, and why", "") == (
+        '<a href="methods/approach.html">How we pick places, and why</a>'
+    )
+
+
+def test_the_approach_page_s_links_and_figures_match_the_methods() -> None:
+    """Its links within the methods open pages that are there, and the figures it and
+    the reports' short version quote are the ones the model's methods page gives."""
+    methods = Path(site.__file__).parents[3] / "site" / "methods"
+    text = (methods / "approach.md").read_text()
+    for target in re.findall(r"\]\(([a-z-]+\.html)\)", text):
+        assert (methods / target.replace(".html", ".md")).is_file(), target
+    model = (methods / "risky-intersections.md").read_text()
+    for figure in ("29.3%", "21.3%", "28.3%", "41%", "20%", "37 "):
+        assert figure in model and figure in text, figure
+    assert "37 California cities" in city_report.CHOSEN
+    assert city_report.APPROACH.endswith("/methods/approach.html")
+
+
+def test_the_home_page_maps_each_city_as_a_dot_sized_by_its_crashes(tmp_path: Path) -> None:
+    # Home page idea 1: a dot for each city at the middle of the crashes its crash map
+    # places in it, with its count and its page, drawn by home.js with the site's copy
+    # of Leaflet. A city whose map places no crash has no dot.
+    config = _outputs(tmp_path)
+    built = site.load(config, tmp_path)
+    rows = [{"lat": 37.1, "lon": -122.1, "la": 1}, {"lat": 37.3, "lon": -122.3, "la": 1}]
+    page = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    page.write_text(f"<html><body><script>const DATA={json.dumps(rows)};</script></body></html>")
+    home = site.home_page(built)
+    data = home[home.index('<script type="application/json" id="bay-dots">') :]
+    data = data[data.index(">") + 1 : data.index("</script>")]
+    exampleton = next(c for c in built.cities if c.id == "exampleton")
+    assert json.loads(data) == [
+        {
+            "name": "Exampleton",
+            "n": site.glance(exampleton).cyclist,
+            "ll": [37.2, -122.2],
+            "href": "exampleton/index.html",
+        }
+    ]
+    assert '<script src="leaflet/leaflet.js" defer></script>' in home
+    assert home.index("leaflet/leaflet.js") < home.index('<script src="home.js" defer></script>')
+    assert '<p class="sub dotnote">Each dot is a city' in home
+    # With no city placed, no map and no note about its dots.
+    page.write_text("<html><body>map</body></html>")
+    bare = site.home_page(built)
+    assert 'id="bay"' not in bare and "dotnote" not in bare
+    assert '<script src="home.js" defer></script>' in bare
+
+
+def test_a_city_s_dot_sits_at_the_middle_of_its_own_crashes(tmp_path: Path) -> None:
+    rows = [
+        {"lat": 37.0, "lon": -122.0, "la": 1},
+        {"lat": 37.2, "lon": -122.4, "la": 1},
+        {"lat": 37.1, "lon": -122.1, "la": 1},
+        {"lat": 40.0, "lon": -120.0, "la": 0},  # shown on the map, but not in the city
+        {"lat": "x", "lon": -122.1, "la": 1},  # cannot be placed
+    ]
+    (tmp_path / "crash_movement_map.html").write_text(f"const DATA={json.dumps(rows)};")
+    city = site.City("t", "T", "x", tmp_path, "t", "t")
+    assert site.city_point(city) == (37.1, -122.1)
+    (tmp_path / "crash_movement_map.html").write_text("<html>no table</html>")
+    assert site.city_point(city) is None
+
+
+def test_the_search_suggests_a_corner_of_two_streets_without_their_kinds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def city(name: str, crashes: int, corners: list[str]) -> types.SimpleNamespace:
+        return types.SimpleNamespace(name=name, n=crashes, corners=corners)
+
+    made = [
+        city("Smallton", 10, ["Elm Street / Oak Avenue"]),
+        city(
+            "Bigton",
+            99,
+            [
+                "A Street / B Street / C Street",
+                "Long Name Road / Main Street",
+                "First Avenue / Pine Way",
+            ],
+        ),
+    ]
+    monkeypatch.setattr(site, "glance", lambda c: site.Glance(years=(2020, 2021), cyclist=c.n))
+    monkeypatch.setattr(site, "corners", lambda c, n=site.TOP: [{"n": x} for x in c.corners])
+    assert site._example(made) == "Try Bigton, or First and Pine"  # type: ignore[arg-type]
+    made[1].corners = ["A Street / B Street / C Street"]
+    assert site._example(made) == "Try Bigton, or Elm and Oak"  # type: ignore[arg-type]
+    assert site._example(made[1:]) == "Try Bigton"  # type: ignore[arg-type]
+    assert site._example([]) == ""
+
+
+def test_a_deck_shape_is_its_slides_and_its_cover_picture() -> None:
+    cover = '<section class="slide cover" aria-label="Cover"><img src="stand-out.webp" alt="">'
+    later = '<section class="slide " aria-label="Map"><img src="crash-map.webp" alt="">'
+    assert site.deck_shape(cover + later + later) == (3, "stand-out.webp")
+    # A cover with no picture gives none, not a later slide's.
+    assert site.deck_shape('<section class="slide cover">' + later) == (2, "")
+    assert site.deck_shape("<main></main>") == (0, "")
+
+
+def test_a_deck_card_links_the_deck_with_its_cover() -> None:
+    card = site.deck_card("deck/index.html", "A & B in 9 slides", "Why.", "deck/x.webp")
+    assert card.startswith('<a class="deck-card" href="deck/index.html">')
+    assert '<img src="deck/x.webp" alt=""' in card and "A &amp; B in 9 slides" in card
+    assert "<img" not in site.deck_card("deck/index.html", "T", "S")
+
+
+def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    page = (out / "exampleton" / "index.html").read_text()
+    text = (out / "exampleton" / "deck" / "index.html").read_text()
+    count = text.count('<section class="slide')
+    # A card under the page's buttons, before the reports; no longer a meeting link.
+    card = re.search(r'<a class="deck-card" href="deck/index\.html">.*?</a>', page)
+    assert card and f"A quick tour, in {count} slides" in card.group()
+    assert "What this site&#x27;s maps show for Exampleton" in card.group()
+    assert "View slides" in card.group() and "<img" not in card.group()  # no pictures taken
+    # Plainville's deck has no stand-out slide, so no card promises one (DCARD-01).
+    other = (out / "plainville" / "index.html").read_text()
+    plain = re.search(r'<a class="deck-card".*?</a>', other)
+    assert plain and "stand out" not in plain.group()
+    assert page.index("lead-actions") < card.start()
+    assert "A short slide deck to show city staff" not in page
+    home = (out / "index.html").read_text()
+    whole = (out / "deck" / "index.html").read_text().count('<section class="slide')
+    assert f"New here? Take a quick tour in {whole} slides" in home
+    assert "Showing the site to someone?" not in home
+    assert home.index("deck-card") < home.index('id="cities"')
+    assert "What the maps show for Exampleton" in text
+    assert "A quick tour of " in text  # a tour of the tools, not findings
+    assert '<a href="../index.html">Exampleton</a>' in text  # back to the city's page
+    # Printed, one slide to a page; with no browser, no pictures.
+    assert "@page{size:11in 6.1875in;margin:0}" in text and "break-after:page" in text
+    assert "<img" not in text
+
+
+def test_the_reports_box_offers_the_findings_as_slides_where_they_were_written() -> None:
+    box = site._reports_box("report/briefing.html", "", "", findings="report/slides/index.html")
+    assert '<a href="report/slides/index.html">Slides</a>' in box
+    assert box.index("Two-page briefing") < box.index("Slides") < box.index("Full report")
+    assert "Slides" not in site._reports_box("report/briefing.html", "", "")
+
+
+def test_every_page_of_a_build_has_one_share_control_but_the_missing_page(
+    tmp_path: Path,
+) -> None:
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG + "url: https://example.org\n")
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    pages = {p.relative_to(out).as_posix(): p.read_text() for p in out.rglob("*.html")}
+    assert pages
+    for rel, text in pages.items():
+        assert share.SLOT not in text, rel
+        # A page with the site's bar or a deck's has the control there; a route map
+        # written before it left room for the bar has neither.
+        barred = "</header>" in text or 'id="site-bar"' in text or 'class="deck"' in text
+        expected = 1 if barred and rel != "404.html" else 0
+        assert text.count('<details class="share-it"') == expected, rel
+    for rel in ("index.html", "exampleton/crash-map.html", "deck/index.html", "methods/index.html"):
+        assert '<details class="share-it"' in pages[rel], rel
+    city = pages["exampleton/index.html"]
+    assert 'value="https://example.org/exampleton/"' in city
+    assert 'aria-label="QR code for this page"' in city
+
+
+def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path: Path) -> None:
+    # A page per listed corner, at a short address of its own: what someone sends a
+    # council member. It says what the lists say and opens the corner on the crash map.
+    config = _outputs(tmp_path)
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    pd.read_csv(ranked).assign(
+        background_bike_crashes=[0.2, 2.4],
+        chance_above_background=[0.96, 0.6],
+        first_year=2019,
+        last_year=2020,
+    ).to_csv(ranked, index=False)
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    folder = out / "exampleton" / "corner"
+    pages = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("index.html"))
+    assert pages == ["elm-street-main-street/index.html", "oak-avenue-main-street/index.html"]
+    elm = (folder / "elm-street-main-street" / "index.html").read_text()
+    # On both lists: one page, both ranks, the stand-out sentence leading.
+    assert "<h1>Elm Street / Main Street</h1>" in elm
+    assert "<strong>Risky intersection #" in elm and "<strong>More crashes than similar" in elm
+    assert "<p>What the crash model saw: " in elm
+    # No message to city staff on a corner's page: that is the city page's alone.
+    assert "share-letter" not in elm and "share-staff" not in elm
+    assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
+    assert "<title>Elm Street / Main Street, Exampleton | " in elm
+    assert '<meta name="description" content="2 bike crashes recorded' in elm
+    # The recorded crashes, close on the corner (this map has no pin for it to name).
+    assert 'href="../../crash-map.html#37.00000,-122.00000,18"' in elm
+    assert html.escape(site.CRASH_CREDIT) in elm
+    city = (out / "exampleton" / "index.html").read_text()
+    # The city page's message to city staff says what the page offers and names no
+    # corner (Geoff, 2026-12-17); a small link on the page opens it too (for phones).
+    told = html.unescape(share.LETTER.search(city).group(1))  # type: ignore[union-attr]
+    assert told.startswith("Hello,\n\nI came across bikesafetyca.org, which maps reported")
+    assert "Elm Street" not in told and "Exampleton page shows" in told
+    assert "A bike safety map of Exampleton that may be useful" in city
+    assert '<a class="share-staff-here" href="mailto:?subject=' in city
+    assert share.STAFF_SLOT not in city
+    # In both risky tables (the list, what the model saw) and the stand-out table.
+    assert city.count('href="corner/elm-street-main-street/index.html"') == 3
+    assert 'href="corner/oak-avenue-main-street/index.html"' in city
+
+
+def test_two_corners_of_one_name_keep_their_own_addresses_whatever_their_ranks() -> None:
+    # CP-01: corners that share streets anywhere in the ranking carry a tag for their
+    # place, so a saved link names the same corner when the ranks swap.
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    class Town:
+        name = "Town"
+
+    a = {"n": "A St / B St", "lat": 37.1, "lon": -122.1, "w": "x"}
+    b = {"n": "A St / B St", "lat": 37.2, "lon": -122.2, "w": "y"}
+
+    def slugs(rows: list[dict[str, object]]) -> dict[float, str]:
+        ranked = [{**row, "c": i} for i, row in enumerate(rows, start=1)]
+        with (
+            mock.patch.object(corner_pages.build, "corners", return_value=ranked),
+            mock.patch.object(corner_pages.build, "unusual", return_value=None),
+            mock.patch.object(corner_pages.build, "ranked_years", return_value=None),
+            mock.patch.object(corner_pages, "_shared", return_value={"a-st-b-st"}),
+        ):
+            return {c["lat"]: c["slug"] for c in corner_pages.listed(Town())}  # type: ignore[arg-type]
+
+    first, swapped, alone = slugs([a, b]), slugs([b, a]), slugs([b])
+    assert first == swapped and alone[37.2] == first[37.2]
+    assert first[37.1] != first[37.2] and all(s.startswith("a-st-b-st-") for s in first.values())
+
+
+def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
+    # CP-02: the map holds the corner only as a stand-out; the button opens its pop-up there.
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    class Town:
+        name = "Town"
+
+    corner = {
+        "name": "Elm St / Main St",
+        "lat": 37.0,
+        "lon": -122.0,
+        "risk": 2,
+        "why": "w",
+        "unusual": 1,
+        "stands_out": "s",
+        "slug": "elm",
+    }
+    held = {"risk": {}, "unusual": {(1, "Elm St / Main St"): "37.00000,-122.00000"}}
+    with (
+        mock.patch.object(corner_pages.build, "map_places", return_value=held),
+        mock.patch.object(corner_pages.build, "line_note", return_value=""),
+        mock.patch.object(corner_pages.build, "road_note", return_value=""),
+        mock.patch.object(corner_pages.build, "shell", side_effect=lambda *a, **k: a[2]),
+    ):
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
+        # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
+        assert 'crash-map.html?corner=37.00000,-122.00000"' in body
+        # The crash history's link goes there too (CH-01).
+        crash = {"ym": "Jun 2016", "sv": "3", "si": None, "lat": 37.0, "lon": -122.0}
+        mapped = {"DATA": [crash], "TIMELINE": {"a": "2015-01", "b": "2024-12"}, "SITES": []}
+        body = corner_pages.page(None, Town(), corner, mapped)  # type: ignore[arg-type]
+        assert body.count('href="../../crash-map.html?corner=37.00000,-122.00000"') == 2
+        assert "See each crash on the crash map" in body
+        # A changed corner's page gives what was changed and when, and no crash figures
+        # before and since it (Geoff, 2026-12-18).
+        from bike_safety_ca.report import changed
+
+        state = {
+            "month": "2022-08",
+            "changes": [{"month": "2022-08", "label": "Protected bike lane"}],
+            "rate": {"before": {"per_year": 2.51}, "since": {"per_year": 2.48}},
+            "state": "watching",
+            "reason": "fewer",
+            "word": "fewer",
+            "history": [],
+        }
+        for shown in (mapped, {}):
+            body = corner_pages.page(None, Town(), corner | {"change": changed.note(state)}, shown)  # type: ignore[arg-type]
+            assert (
+                "Changed, still watching: Protected bike lane, August 2022."
+                " Off the ranked list for now.</p>" in body
+            )
+            assert "Fewer so far" not in body and "2.48" not in body
+        # A risky pin of the same number and streets somewhere else is another corner's,
+        # from a map made before the ranks moved: the stand-out pin is used.
+        held["risk"] = {(2, "Elm St / Main St"): "37.10000,-122.00100"}
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
+        # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
+        assert 'crash-map.html?corner=37.00000,-122.00000"' in body
+        # With no pin in the right place, the map opens close on the corner, naming none.
+        held["unusual"] = {(1, "Elm St / Main St"): "37.10000,-122.00100"}
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
+        assert 'crash-map.html#37.00000,-122.00000,18"' in body
+        assert "corner=" not in body
+
+
+def test_corner_addresses_stay_with_their_corners_when_their_ranks_swap(tmp_path: Path) -> None:
+    # CP-01 on a real ranking: two spellings that make one address both take a place
+    # tag, and each corner keeps its address when the two swap ranks.
+    from bike_safety_ca.site import corner_pages
+
+    config = _outputs(tmp_path)
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked).assign(streets=["A-Street / B Street", "A Street / B Street"])
+
+    def slugs(rows: pd.DataFrame) -> dict[tuple[float, float], str]:
+        rows.to_csv(ranked, index=False)
+        city = site.load(config, tmp_path).cities[0]
+        return {(c["lat"], c["lon"]): c["slug"] for c in corner_pages.listed(city)}
+
+    first = slugs(table)
+    moved = ["streets", "latitude", "longitude"]
+    swapped = table.copy()
+    swapped[moved] = table[moved].iloc[::-1].to_numpy()
+    assert len(set(first.values())) == 2
+    assert all(s.startswith("a-street-b-street-") for s in first.values())
+    assert slugs(swapped) == first

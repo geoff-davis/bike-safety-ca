@@ -1,0 +1,114 @@
+"""Changed corners on the crash map (issue 414).
+
+``checks.rough_change`` writes where each corner with a listed change stands: a
+change under two years old, or one with fewer bike crashes a year since, puts the
+corner on "Changed, still watching"; any other keeps its place with a dated note.
+On the map a stand-out corner that is still being watched leaves the numbered list
+(the ones below it move up) and gets a dashed grey ring with no number; one that
+keeps its place gets a tick by its ring and the dated note in its pop-up.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+FILE = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
+NEAR_M = 30.0  # a changed intersection within this of a stand-out corner is that corner
+NOTE_ONLY = {"paint_only": "paint only", "ends_here": "the project ends here"}
+
+
+def load(path: Path) -> list[dict[str, Any]]:
+    """The changed corners ``checks.rough_change`` wrote, with a place; none without it."""
+    if not path.exists():
+        return []
+    return [r for r in json.loads(path.read_text()).get("corners", []) if r.get("at")]
+
+
+def _metres(a: Sequence[float], b: Sequence[float]) -> float:
+    dy = (a[0] - b[0]) * 111_195.0
+    dx = (a[1] - b[1]) * 111_195.0 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(dx, dy)
+
+
+def _month(text: str) -> str:
+    return datetime.strptime(text, "%Y-%m").strftime("%B %Y")
+
+
+def _what(row: Mapping[str, Any]) -> str:
+    return "; ".join(
+        f"{c.get('label') or 'a street change'}, {_month(str(c['month']))}"
+        + (f" ({NOTE_ONLY[c['note_only']]})" if c.get("note_only") in NOTE_ONLY else "")
+        for c in row.get("changes", [])
+    )
+
+
+def note(row: Mapping[str, Any]) -> str:
+    """What the map and a corner page say of a changed corner: what was changed and
+    when, and no crash counts before and since, no rates and no word on how the change
+    has gone (Geoff, 2026-12-18): one corner's crashes are too few to tell."""
+    if row["state"] == "watching":
+        return f"Changed, still watching: {_what(row)}. Off the ranked list for now."
+    return f"Changed: {_what(row)}."
+
+
+def at(rows: Sequence[Mapping[str, Any]], lat: float, lon: float) -> Mapping[str, Any] | None:
+    """The changed corner nearest (``lat``, ``lon``), within ``NEAR_M``; None if none."""
+    near = sorted((_metres((lat, lon), r["at"]), i) for i, r in enumerate(rows))
+    return rows[near[0][1]] if near and near[0][0] <= NEAR_M else None
+
+
+def split(
+    standouts: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The stand-out corners without those still being watched, numbered again, and a
+    mark for each changed stand-out corner: ``s`` "noted" or "watching", ``t`` its note."""
+    if not standouts or not rows:
+        return (dict(standouts) if standouts else None), []
+    kept: list[dict[str, Any]] = []
+    marks: list[dict[str, Any]] = []
+    for corner in standouts.get("c", []):
+        row = at(rows, float(corner["lat"]), float(corner["lon"]))
+        if row is not None and row.get("state") in ("noted", "watching"):
+            marks.append(
+                {
+                    "lat": corner["lat"],
+                    "lon": corner["lon"],
+                    "n": corner.get("n", ""),
+                    "s": row["state"],
+                    "m": str(row["month"]),
+                    "t": note(row),
+                }
+            )
+        if row is None or row.get("state") != "watching":
+            kept.append(dict(corner) | {"c": len(kept) + 1})
+    return dict(standouts) | {"c": kept}, marks
+
+
+def watched(lat: float, lon: float, rows: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether the corner at (``lat``, ``lon``) is a changed one still being watched."""
+    row = at(rows, lat, lon)
+    return row is not None and row.get("state") == "watching"
+
+
+def unwatched(table: pd.DataFrame | None, rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame | None:
+    """The stand-out table without the corners still being watched, so a list numbered
+    from it matches the map's numbers (``split``)."""
+    if table is None or table.empty or not rows:
+        return table
+    where = zip(
+        pd.to_numeric(table.latitude, errors="coerce"),
+        pd.to_numeric(table.longitude, errors="coerce"),
+        strict=True,
+    )
+    keep = [
+        not (math.isfinite(lat) and math.isfinite(lon) and watched(lat, lon, rows))
+        for lat, lon in where
+    ]
+    return table[keep].reset_index(drop=True)

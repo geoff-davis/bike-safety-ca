@@ -779,11 +779,24 @@ def test_an_area_given_with_area_is_not_named_for_the_configured_margin() -> Non
             from_margin=from_margin,
         )
 
-    assert label() == "Alder and 150 m around it"
+    assert label() == "Alder and about 490 feet (150 m) around it"
     assert label(from_margin=False) == "whole area"
-    assert label(on_line=True) == "Alder, with corners on the city line"
+    assert label(on_line=True) == "Alder, with intersections on the city boundary"
     assert label(area_margin_m=None) == "whole area"
-    assert label(from_margin=False, map_margin_m=150.0) == "Alder and 150 m around it"
+    assert label(from_margin=False, map_margin_m=150.0) == (
+        "Alder and about 490 feet (150 m) around it"
+    )
+    # MWP-02: a margin of 0 is valid and adds nothing around the city, so the label does
+    # not say "about 10 feet (0 m) around it"; 1 m is 3 feet, not rounded up to 10.
+    # MWP-03: nor is it just "Alder", the first choice's name, since this choice also
+    # takes crashes inside the city filed by another agency; and with the city as the
+    # outline it adds no intersections on the boundary. Both outlines read the same.
+    within = "All crashes within the Alder city limits"
+    assert label(from_margin=False, map_margin_m=0) == within
+    assert label(on_line=True, map_margin_m=0) == within
+    assert label(area_margin_m=0) == within
+    assert label(map_margin_m=1) == "Alder and about 3 feet (1 m) around it"
+    assert label(area_margin_m=1.0) == "Alder and about 3 feet (1 m) around it"
     alder = box(0, 0, 1000, 1000)
     # The margin clipped on one side (a neighbour not listed) is still the margin outline.
     clipped = alder.buffer(150).intersection(box(-500, -500, 1000, 1500)).union(alder)

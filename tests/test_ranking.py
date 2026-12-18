@@ -464,7 +464,7 @@ def test_the_stand_out_list_gives_the_crash_maps_pattern_where_it_has_one(tmp_pa
     patterns = report_ranking.shared_patterns(report_ranking.held_unusual(page))
     assert patterns == {(1, names[0]): (2, 3, "right turns")}
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns)
-    assert "| Chance alone? | Pattern on the crash map |" in text
+    assert "| Chance alone | Pattern on the crash map |" in text
     assert "| 3 | about 0.4 | Very unlikely | 2 of 3: right turns |" in text
     assert "| 4 | under 0.1 | Unlikely | None repeated |" in text
     # A corner the map does not hold is "Not available", as on the city page (R3T-02).

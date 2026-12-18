@@ -365,6 +365,55 @@ def test_a_report_shows_items_in_plan_and_only_confirmed_nearer_looks() -> None:
     assert PI.report_lines(found, [other])["entries"]["corner.2"] == []
 
 
+def test_a_report_says_the_plan_names_a_street_with_no_limits() -> None:
+    # Geoff, 2026-12-14: an item naming a place's street with no limits at all is given
+    # under "street" (the plan names the street, not where along it). One whose limits
+    # could not be placed still waits for a person, and a place with items has no need.
+    whole = dict(GOOD, id="P9", street="Birch Lane", cross_a="", cross_b="", page=4)
+    found = PI.match(_facts(), RANKING, _items(GOOD, SIDEWALK, whole))
+    lines = PI.report_lines(found, [])
+    assert lines["entries"]["corner.2"] == []
+    assert [m["id"] for m in lines["street"]["corner.2"]] == ["P9"]
+    assert "corner.1" not in lines["street"]
+    sure = PI.report_lines(found, [_sure("Birch Lane / Pine Street", (37.41, -122.105), SIDEWALK)])
+    assert "corner.2" not in sure["street"]
+    assert (
+        "corner.2" not in PI.report_lines(PI.match(_facts(), RANKING, _items(GOOD)), [])["street"]
+    )
+    # PS-01: by the full name: an abbreviation is the same street, another street type
+    # or another direction is not (it still waits for a person to look).
+    for street, said in [
+        ("Birch Ln", True),
+        ("Birch Court", False),
+        ("Birch Lane", True),
+    ]:
+        other = dict(whole, street=street)
+        lines = PI.report_lines(PI.match(_facts(), RANKING, _items(GOOD, other)), [])
+        assert ("corner.2" in lines["street"]) is said, street
+    assert PI._named_alike(["South Birch Lane"], "S Birch Ln")
+    assert not PI._named_alike(["South Birch Lane"], "North Birch Lane")
+    south = json.loads(json.dumps(_facts()).replace("Birch Lane", "South Birch Lane"))
+    north = dict(whole, street="North Birch Lane")
+    assert PI.report_lines(PI.match(south, RANKING, _items(north)), [])["street"] == {}
+    same = dict(whole, street="S Birch Ln")
+    assert "corner.2" in PI.report_lines(PI.match(south, RANKING, _items(same)), [])["street"]
+    # Every type the road key strips is a type here too (round 2).
+    for short in ("Birch Expwy", "Birch Bl", "Birch Expr", "Birch Exp", "Birch Ex"):
+        assert not PI._named_alike(["Birch Lane"], short), short
+    assert PI._named_alike(["Birch Expressway"], "Birch Expwy")
+    assert PI._named_alike(["Birch Boulevard"], "Birch Bl")
+    lines = PI.report_lines(
+        PI.match(_facts(), RANKING, _items(dict(whole, street="Birch Expwy"))), []
+    )
+    assert "corner.2" not in lines["street"]
+    # A direction on one side only is no conflict: "Birch Lane" may be its north part.
+    assert PI._named_alike(["Birch Lane"], "North Birch Lane")
+    assert PI._named_alike(["Birch"], "Birch Court")  # no type given: not a conflict
+    court = dict(whole, street="Maple Court")
+    lines = PI.report_lines(PI.match(_facts(), RANKING, _items(court)), [])
+    assert "watch.1" not in lines["street"]
+
+
 def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
     tmp_path: Path,
 ) -> None:
@@ -409,6 +458,30 @@ def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
     lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
     assert lines is not None and lines["plan"]["url"] == "https://example.org/plan.pdf"
     assert lines["plan"]["page_links"] is True
+    # The same PDF under a new title (a draft adopted as it stood) is cited by the new
+    # title, with its page links, in the report and in the residents' plan step.
+    saved.write_text(
+        json.dumps(
+            dict(
+                _items(GOOD, SIDEWALK),
+                plan="Made-up Town Active Plan (draft)",
+                url="https://example.org/landing",
+                **edition,
+            )
+        )
+    )
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and lines["plan"]["plan"] == "Made-up Town Active Plan"
+    assert lines["plan"]["page_links"] is True
+    assert build.lined_plans(lines)[1] == {
+        "name": "Made-up Town Active Plan",
+        "url": "https://example.org/plan.pdf",
+    }
+    from bike_safety_ca.site import city_report
+
+    cited = city_report._plan_ref(lines["plan"], 2)
+    assert "Made-up Town Active Plan, page 2" in cited and "plan.pdf#page=2" in cited
+    assert "draft" not in cited
     # A revision under the same title, at another path or replacing the same file, is
     # not the edition the items' pages come from: the saved url, with no page links.
     revised = sources.read_text()
@@ -610,3 +683,187 @@ def test_an_unplaced_item_on_another_street_type_is_not_a_route_streets_look() -
     rows = {f["id"]: f for f in PI.match(facts, RANKING, _items(court, avenue))["findings"]}
     look = [m["id"] for m in rows[PI.route_id(barrier)]["needs_a_human_look"]]
     assert look == ["W8"]
+
+
+def test_a_walking_crossing_near_a_cycling_project_is_not_said_to_be_on_its_street() -> None:
+    # STF-01: a crossing's item can be within the match distance on another street, so a
+    # cycling item at a walking crossing is "near", never "on this street".
+    from bike_safety_ca.site import city_report
+
+    facts = _facts()
+    facts["route_findings"] = {
+        "places": [
+            {
+                "study": "S",
+                "mode": "walk",
+                "tag": "C1",
+                "kind": "crossing",
+                "where": "Pine Street and Elm Lane",
+                "why": "",
+                "lat": 37.4003,
+                "lon": -122.105,
+            }
+        ],
+        "barriers": [],
+    }
+    facts["plan_lines"] = PI.report_lines(PI.match(facts, RANKING, _items(GOOD)), [])
+    entries = [{"kind": "corner", **x} for x in facts["entries"]]
+    shown = city_report._finding_lists(city_report.Facts({**facts, "entries": entries}), {})
+    assert "Near a cycling project in the city" in shown
+    assert "on this street" not in shown and "In the city" not in shown
+
+
+# --- a plan's own project tables (made-up rows in the shape of Oakland's spreadsheet) ---
+
+SEGMENTS = (
+    "ID,ROADWAY,BEGINNING,ENDING,Recommendation,Vision Status,Priority Status\n"
+    "3007.0,Maple Avenue,Oak Street,Elm Road,Class IV Separated Bikeway,Short Term,Yes\n"
+    "3008.0,Birch Lane,Pine St,Maple Av,None,Short Term,No\n"
+    "3009.0,Birch Lane,Pine Street,Mpl Ave,Class III Bicycle Boulevard,Vision,No\n"
+)
+SPOTS = "ID,Cross Street A,Cross Street B,Priority Rating\n12.0,OAK ST,MAPLE AV,Highest\n"
+TABLE = {
+    "type": "bike",
+    "names": {"Mpl Ave": "Maple Avenue"},
+    "segments": {
+        "title": "proposed projects",
+        "file": "segments.csv",
+        "id": "ID",
+        "street": "ROADWAY",
+        "cross_a": "BEGINNING",
+        "cross_b": "ENDING",
+        "use": "Recommendation",
+        "status": "Vision Status",
+        "priority": "Priority Status",
+        "skip": ["None"],
+    },
+    "spots": {
+        "title": "priority intersections",
+        "file": "spots.csv",
+        "id": "ID",
+        "street": "Cross Street A",
+        "cross_a": "Cross Street B",
+        "priority": "Priority Rating",
+    },
+}
+
+
+def _table(tmp_path: Path) -> Path:
+    (tmp_path / "segments.csv").write_text(SEGMENTS)
+    (tmp_path / "spots.csv").write_text(SPOTS)
+    sources = tmp_path / "plan_sources.yaml"
+    sources.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "city": "made-up-town",
+                    "name": "Made-up Town Bike Plan (2019)",
+                    "url": "https://example.org/projects.xls",
+                    "table": TABLE,
+                }
+            ]
+        )
+    )
+    return sources
+
+
+def test_a_plans_project_tables_are_its_items_without_a_model(tmp_path: Path) -> None:
+    out = PI.from_table(
+        "made-up-town", root=tmp_path, sources=_table(tmp_path), today=dt.date(2026, 12, 15)
+    )
+    record = json.loads(out.read_text())
+    assert record["cost_usd"] == 0 and record["plan"] == "Made-up Town Bike Plan (2019)"
+    assert set(record["tables"]) == {"segments", "spots"}
+    by_id = {m["id"]: m for m in record["items"]}
+    # A row that proposes nothing ("None") is not an item.
+    assert set(by_id) == {"3007", "3009", "12"}
+    seg, spot = by_id["3007"], by_id["12"]
+    assert seg["kind"] == "segment" and seg["page"] is None and seg["type"] == "bike"
+    assert seg["row"] == "proposed projects, ID 3007" and seg["priority"] == "Yes"
+    assert seg["project"] == "Class IV Separated Bikeway" and seg["status"] == "Short Term"
+    # A street in capitals is written as a report writes it.
+    assert (spot["kind"], spot["street"], spot["cross_a"]) == ("spot", "Oak St", "Maple Av")
+    assert spot["row"] == "priority intersections, ID 12"
+    # ``names`` gives the map's spelling to place the row; the quote keeps the table's.
+    assert by_id["3009"]["cross_b"] == "Maple Avenue" and "Mpl Ave" in by_id["3009"]["quote"]
+    found = PI.match(_facts(), RANKING, record)
+    rows = {f["id"]: f for f in found["findings"]}
+    assert found["placed"] == 3
+    assert {m["id"] for m in rows["watch.1"]["items"]} == {"3007", "12"}
+    assert rows["watch.1"]["items"][0]["row"]
+    assert "[proposed projects, ID 3007](https://example.org/projects.xls)" in PI.summary(found)
+
+
+def test_a_table_without_a_table_source_stops(tmp_path: Path) -> None:
+    sources = tmp_path / "plan_sources.yaml"
+    sources.write_text(yaml.safe_dump([{"city": "made-up-town", "name": "P", "url": "u"}]))
+    with pytest.raises(SystemExit, match="gives no table"):
+        PI.from_table("made-up-town", root=tmp_path, sources=sources)
+
+
+def test_a_street_type_a_plan_gives_must_be_the_junctions() -> None:
+    from bike_safety_ca.actions.plan_check import locate
+
+    places = [
+        ({"26TH STREET", "27TH STREET"}, (1.0, 1.0)),
+        ({"26TH AVENUE", "E 27TH STREET"}, (2.0, 2.0)),
+        ({"BROADWAY", "23RD STREET"}, (3.0, 3.0)),
+        ({"BROADWAY", "BROADWAY TERRACE"}, (4.0, 4.0)),
+    ]
+    # A numbered avenue is not the numbered street of the same number.
+    assert locate("E 27th St", "26th Ave", places) == (2.0, 2.0)
+    assert locate("27th St", "26th St", places) == (1.0, 1.0)
+    # Two names of one key are two streets of the junction, not one street twice.
+    assert locate("Broadway Ter", "Broadway", places) == (4.0, 4.0)
+    # A name or a key with no type still meets either (a map's "BROADWAY" has none,
+    # so a plan's "Broadway Ter" at a corner of Broadway alone is still taken there).
+    assert locate("Broadway Ter", "23rd St", places) == (3.0, 3.0)
+    assert locate("Broadway", "23rd", places) == (3.0, 3.0)
+    assert locate("Maple", "Oak", [({"MAPLE", "OAK"}, (5.0, 5.0))]) == (5.0, 5.0)
+
+
+def test_a_column_the_table_lacks_stops_the_run(tmp_path: Path) -> None:
+    sources = _table(tmp_path)
+    (tmp_path / "segments.csv").write_text(SEGMENTS.replace("Recommendation", "Recommendation "))
+    with pytest.raises(SystemExit, match="no column 'Recommendation'"):
+        PI.from_table("made-up-town", root=tmp_path, sources=sources)
+
+
+def test_first_page_gives_each_item_its_page_in_the_whole_plan(town: Path) -> None:
+    sources = town / "sources.yaml"
+    sources.write_text(sources.read_text() + "  first_page: 71\n")
+    out = _extract(town, FakeClient([{"items": [GOOD, BAD]}]), yes=True)
+    assert out is not None
+    got = json.loads(out.read_text())
+    # GOOD is on page 2 of the PDF read, so page 72 of the plan its url opens.
+    assert [(i["id"], i["page"]) for i in got["items"]] == [("B1", 72)]
+    assert got["dropped"][0]["page"] == 72 and got["first_page"] == 71
+    # The reason gives the plan's pages too.
+    assert got["dropped"][0]["reason"] == "quote not on page 72"
+
+
+@pytest.mark.parametrize("yes", [False, True])
+def test_a_bad_first_page_stops_before_anything_is_sent(town: Path, yes: bool) -> None:
+    sources = town / "sources.yaml"
+    sources.write_text(sources.read_text() + "  first_page: 0\n")
+    client = FakeClient([{"items": [GOOD]}])
+    with pytest.raises(SystemExit):
+        _extract(town, client, yes=yes)
+    assert client.calls == []
+    assert not (town / "data" / "plans" / "made_up_town_plan_items.json").exists()
+
+
+def test_a_quote_elsewhere_is_said_in_the_plans_pages() -> None:
+    moved = dict(GOOD, page=3)
+    kept, dropped = PI.verify([moved], PAGES, shift=70)
+    assert not kept and dropped[0]["reason"] == "quote not on page 73 (it is on page 72)"
+
+
+@pytest.mark.parametrize("raw", [0, -3, "73", True, 1.5])
+def test_first_page_not_a_page_number_stops(raw: object) -> None:
+    with pytest.raises(SystemExit):
+        PI.first_page({"first_page": raw}, "made-up-town")
+
+
+def test_first_page_defaults_to_the_first() -> None:
+    assert PI.first_page({}, "made-up-town") == 1

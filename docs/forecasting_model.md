@@ -71,7 +71,7 @@ corner like this one? It answers in two steps.
 The result is the estimate the corners are ranked by, and two lists are
 read from it. The **ranking** puts first the corners with the highest
 estimates, which are mostly the busy ones. The list of **more crashes than
-similar corners** (the stand-out corners) names those whose own record is well above their
+similar intersections** names those whose own record is well above their
 background, busy or not.
 
 An example with made-up numbers: a corner whose streets and car crashes
@@ -133,7 +133,7 @@ formulas and the reason for each choice (11, 12 and the appendix).
   state's move from SWITRS to CCRS, and changes in how departments report,
   move counts by more than safety does. A reporting check is run before any
   comparison of years or cities (section 7).
-- **More crashes than similar corners.** The ranking is led by busy
+- **More crashes than similar intersections.** The ranking is led by busy
   corners. A second list names the corners whose own record is well above
   their background: two or more bike crashes and a chance of at least 90%
   that the corner's rate is above it (section 11.10). On the development
@@ -774,8 +774,9 @@ the 54 windows (21 cities) where both came from a fitted model, it loses
 where later serious ones happen, and the ranking keeps them.
 
 <a id="56-corners-with-unusually-many-crashes"></a>
+<a id="56-more-crashes-than-similar-corners"></a>
 
-### 5.6 More crashes than similar corners
+### 5.6 More crashes than similar intersections
 
 The ranking orders corners by the estimate $\hat\lambda_i$, the background
 blended with the corner's own count, and the background dominates: the top

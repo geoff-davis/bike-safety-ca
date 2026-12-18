@@ -3,8 +3,10 @@
 city: San Mateo
 county: San Mateo
 crash_source: tims+ccrs
-# TIMS no longer offers 2014.
-first_year: 2015
+# TIMS no longer offers 2014, and the city police's bike crashes of 2015 and
+# 2016 are missing from the state's records (6 and 13 crashes of any kind,
+# against 248 in 2017), so the years start at 2017.
+first_year: 2017
 child_max_age: 18
 holdout_windows:
   - [2018, 2019, 2022]

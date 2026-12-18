@@ -45,7 +45,7 @@ def made_up() -> dict[str, Any]:
             "corner.1.bike_crashes": {"value": 5, "text": "5"},
             "corner.1.typical_crashes": {"value": 0.48, "text": "about 0.5"},
             "corner.2.bike_crashes": {"value": 3, "text": "3"},
-            "corner.2.school_walk_trips": {"value": 40, "text": "40"},
+            "corner.2.school_walk_trips": {"value": 55, "text": "55"},
             "corner.2.school_bike_trips": {"value": 25, "text": "25"},
             "pattern.1.crashes": {"value": 3, "text": "3"},
             "pattern.1.share": {"value": 0.6, "text": "60%"},
@@ -136,7 +136,7 @@ def test_plan_references_need_an_address_a_page_and_a_corner_in_the_plan() -> No
 
 
 def test_children_first_takes_kid_routes_and_busy_school_routes() -> None:
-    assert nv.children_first(made_up()) == ["corner.2"]  # 40 + 25 school trips
+    assert nv.children_first(made_up()) == ["corner.2"]  # 55 walking (or 25 cycling), never added
 
 
 def test_accept_keeps_what_passes_and_says_why_the_rest_was_left_out() -> None:
@@ -669,7 +669,17 @@ def test_a_written_corner_line_keeps_the_typical_count_and_the_conflict() -> Non
         "shared_conflict": {"conflict": "car or truck left turn", "crashes": "c.conflict"},
     }
     page = city_report._figures(facts, entry, "Elm Road / Oak Street had 5 bike crashes.")
-    assert "about 0.5" in page and "4 of the bike crashes involved a car or truck left turn" in page
+    # The kind of crash is a clause of its own, whatever its words (2026-12-14).
+    assert (
+        "about 0.5" in page and "In 4 of the bike crashes, a car or truck was turning left." in page
+    )
+    # With no passage, the whole lead: the crashes the kind is counted in are named,
+    # since the sentence before it is about a similar intersection.
+    assert (
+        "<p>Police recorded 5 bike crashes here. A similar intersection would usually have fewer"
+        " than 1 (about 0.5) over the same years. In 4 of the bike crashes here, a car or truck"
+        " was turning left.</p>"
+    ) in city_report._figures(facts, entry)
     full = (
         "Elm Road / Oak Street had 5 bike crashes, where about 0.5 would be typical;"
         " 4 involved a car or truck left turn."
@@ -677,11 +687,13 @@ def test_a_written_corner_line_keeps_the_typical_count_and_the_conflict() -> Non
     assert "<p>" not in city_report._figures(facts, entry, full)
     # NAR-09, round 2: an injury count of 3 is not a typical count of about 3.
     facts.numbers["c.typical"]["text"] = "about 3"  # type: ignore[index]
+    # The value with its words: the page reads it to say "fewer than 1" before a small one.
+    facts.numbers["c.typical"]["value"] = 3.0  # type: ignore[index]
     facts.numbers["c.injury"]["text"] = "3"  # type: ignore[index]
     page = city_report._figures(
         facts, entry, "Elm Road / Oak Street had 5 bike crashes, with 3 injury crashes."
     )
-    assert "typically see about 3" in page
+    assert "would usually have about 3" in page
 
 
 @pytest.mark.parametrize(
@@ -899,14 +911,14 @@ def test_the_report_keeps_the_typical_count_unless_given_as_such() -> None:
         "Elm Road / Oak Street had 5 bike crashes, of which 3 were injury crashes at a corner"
         " expected to see fewer."
     )
-    assert "typically see about 3" in city_report._figures(facts, entry, written)
+    assert "would usually have about 3" in city_report._figures(facts, entry, written)
     # NAR-09, narrative-3: a difference of 3 is not the typical count of about 3.
     facts.numbers["c.bike"]["value"] = 6  # type: ignore[index]
     facts.numbers["c.bike"]["text"] = "6"  # type: ignore[index]
     difference = "Elm Road / Oak Street had 3 more crashes than expected."
-    assert "typically see about 3" in city_report._figures(facts, entry, difference)
+    assert "would usually have about 3" in city_report._figures(facts, entry, difference)
     later = "Elm Road / Oak Street was expected to have 3 fewer bike crashes than were recorded."
-    assert "typically see about 3" in city_report._figures(facts, entry, later)
+    assert "would usually have about 3" in city_report._figures(facts, entry, later)
     # NAR-09, round 3: the baseline named in a comparison is given.
     named = "At Elm Road / Oak Street the 6 recorded crashes were more than the expected 3."
     assert "<p>" not in city_report._figures(facts, entry, named)
@@ -917,13 +929,13 @@ def test_the_report_keeps_the_typical_count_unless_given_as_such() -> None:
     assert "<p>" not in city_report._figures(facts, entry, named)
     # NAR-09, narrative-4 round 2: an injury count beside "typical", and "3.0" for "about 3".
     injuries = "Elm Road / Oak Street had 3 injury crashes at this typical corner."
-    assert "typically see about 3" in city_report._figures(facts, entry, injuries)
+    assert "would usually have about 3" in city_report._figures(facts, entry, injuries)
     decimal = "Elm Road / Oak Street had 6 bike crashes, where about 3.0 would be typical."
     assert "<p>" not in city_report._figures(facts, entry, decimal)
     # NAR-09, narrative-9: a slotted passage gives the typical count only by its slot.
     slotted = "Elm Road / Oak Street had 6 bike crashes and the study expected 3 bike crashes."
     shown = city_report._figures(facts, entry, slotted, ["c.bike", "c.injury"])
-    assert "typically see about 3" in shown
+    assert "would usually have about 3" in shown
     assert "<p>" not in city_report._figures(facts, entry, slotted, ["c.bike", "c.typical"])
     group = (
         "Elm Road / Oak Street had 6 bike crashes, where the typical total for a similar"
@@ -1448,7 +1460,7 @@ def test_a_heavy_childrens_route_is_a_fact_the_writer_can_cite() -> None:
     assert given["children_first"][0] == first
     key = f"{first}.heavy_school_route"
     assert given["numbers"][key]["text"] == (
-        "heavily used by children, by modeled school trips a day"
+        "on an estimated busy school route (modeled, not counted)"
     )
     assert given["numbers"]["city.heavy_school_trips"]["value"] == nv.HEAVY_SCHOOL_TRIPS
     index = nv.Index(given)
@@ -1467,8 +1479,8 @@ def test_slots_are_filled_in_with_the_number_and_what_it_counts() -> None:
     )
     assert found == []
     assert shown == (
-        "Elm Road / Oak Street had 5 police-recorded bike crashes, against about 0.5 bike"
-        " crashes typical for a corner like this."
+        "Elm Road / Oak Street had 5 bike crashes recorded by police, against about 0.5 bike"
+        " crashes that a similar intersection would usually have."
     )
     assert slotted("{pattern.2.crashes}.")[0] == "3 bike crashes in the pattern “3 to 7 pm”."
 
@@ -1521,14 +1533,13 @@ def slotted_in(facts: dict[str, Any], text: str, line: str = "") -> tuple[str, l
 def test_narrative_9_round_1() -> None:
     # NAR-03: a pattern's corner count and share carry the pattern's own scope.
     assert slotted("{pattern.2.corners} had bike crashes.")[0] == (
-        "2 of the listed corners with bike crashes in the pattern \u201c3 to 7 pm\u201d had bike"
-        " crashes."
+        "2 of the listed intersections with bike crashes in the pattern \u201c3 to 7 pm\u201d"
+        " had bike crashes."
     )
-    # NAR-08: a redesign count's period comes from its slot alone, dates included.
+    # NAR-08: a redesign's period counts are not the writer's to give (Geoff, 2026-12-18).
     facts = redesigned()
-    shown, found = slotted_in(facts, "{corner.1} had {corner.1.redesign.1.period.1.crashes}.")
-    assert found == [] and shown.endswith("4 bike crashes before Aug 2023.")
     for text in (
+        "{corner.1} had {corner.1.redesign.1.period.1.crashes}.",
         "After the redesign, {corner.1} had {corner.1.redesign.1.period.1.crashes}.",
         "{corner.1} had {corner.1.bike_crashes} in August.",
     ):
@@ -1545,13 +1556,36 @@ def test_narrative_9_round_1() -> None:
         },
         nv.writer_input(facts, {}),
     )
-    assert "corner.1" in kept.get("corners", {}), left
+    # The writer is given no counts before and since a redesign (Geoff, 2026-12-18), so
+    # a sentence citing one is turned away.
+    assert "corner.1" not in kept.get("corners", {})
+    assert "corner.1.redesign.1.period.1.crashes" not in nv.writer_input(facts, {})["numbers"]
+    # NBA-01: nor the crash months or a caution that asks for crashes after it.
+    given = nv.writer_input(facts, {})
+    for entry in given["entries"]:
+        for r in entry.get("recent_redesigns", []):
+            assert set(r) <= {"changes", "corner", "what", "street", "name"}, set(r)
+    # NBA-02: an all-years count is not given as a count after the change.
+    for text, ok in (
+        ("After the redesign, {corner.1} had {corner.1.bike_crashes}.", False),
+        ("Since the change, {corner.1} had {corner.1.bike_crashes}.", False),
+        ("{corner.1} had {corner.1.bike_crashes}.", True),
+    ):
+        kept, left = nv.accept(
+            {"corners": [{"id": "corner.1", "text": text, "facts": ["corner.1"]}]}, given
+        )
+        assert ("corner.1" in kept.get("corners", {})) is ok, (text, left)
     # NAR-12: a count followed by two places is given for both.
     assert slotted("There were {corner.1.bike_crashes} at {corner.1} and {corner.2}.")[1]
     # NAR-13: the heavy-route mark reads as a mark, not as a count.
     assert slotted("The city had {city.heavy_school_trips}.")[1]
     shown, found = slotted("{corner.2} is above {city.heavy_school_trips}.")
-    assert found == [] and "above the mark of 50 modeled school trips a day for a heavy" in shown
+    assert (
+        found == []
+        and "above the mark of 50 students a school day on estimated routes to school by one way"
+        " of travelling, for a busy school route"
+        in shown
+    )
     # NAR-14: a route place has a name slot.
     shown, found = slotted("{routes.place.1} had {routes.place.1.people}.")
     assert found == [] and shown.startswith("Maple Road from Cedar Avenue to Larch Street had")
@@ -1605,7 +1639,7 @@ def test_narrative_9_round_3() -> None:
     assert slotted("There were {corner.1.bike_crashes} at {corner.1} and also at {corner.2}.")[1]
     # NAR-16: a route place's count is potential trips, as the facts give it.
     assert (
-        "190 potential trips on the modeled routes using it"
+        "190 potential trips on the estimated routes that use it (modeled, not counted)"
         in slotted("{routes.place.1} had {routes.place.1.people}.")[0]
     )
 
@@ -1615,5 +1649,110 @@ def test_the_listed_corners_total_says_it_is_the_listed_corners() -> None:
     facts["numbers"]["city.listed_bike_crashes"] = {"value": 8, "text": "8"}
     shown, found = slotted_in(facts, "There were {city.listed_bike_crashes}.")
     assert found == [] and shown == (
-        "There were 8 police-recorded bike crashes at the corners in the report."
+        "There were 8 bike crashes recorded by police at the intersections in the report."
     )
+
+
+def boundary_facts(on_line: bool, shared: list[str]) -> dict[str, Any]:
+    """The made-up city's first place and its place to watch, on the city line or off
+    it, and no busy school route for the summary to lead with."""
+    facts = made_up()
+    for mode in ("walk", "bike"):
+        del facts["numbers"][f"corner.2.school_{mode}_trips"]
+    facts["entries"][0]["corners"][0].update(on_city_line=on_line, shared_with=shared)
+    facts["watch"][0].update(on_city_line=on_line, shared_with=shared)
+    return facts
+
+
+def test_a_place_is_on_the_boundary_only_where_the_facts_put_it() -> None:
+    """RPW-02: "boundary" is lent by a cited place the facts mark on the city line, and
+    every place the sentence cites must be one."""
+
+    def summary(text: str, facts: dict[str, Any], cited: list[str]) -> tuple[dict, list[dict]]:
+        draft = {"summary": [{"text": text, "facts": cited}]}
+        return nv.accept(draft, nv.writer_input(facts, {}))
+
+    said = "{corner.1} is on the city boundary."
+    kept, left = summary(said, boundary_facts(False, []), ["corner.1"])
+    assert "summary" not in kept
+    reasons = " | ".join(left[0]["reasons"])
+    assert "puts Elm Road / Oak Street on the city boundary: the facts do not" in reasons
+    assert "words the facts do not give: boundary" in reasons
+    kept, left = summary(said, boundary_facts(True, []), ["corner.1"])
+    assert left == []
+    assert kept["summary"][0]["text"] == "Elm Road / Oak Street is on the city boundary."
+    # The neighbour is the one the facts name.
+    town = boundary_facts(True, ["Elmtown"])
+    kept, left = summary("{corner.1} is on the boundary with Elmtown.", town, ["corner.1"])
+    assert left == [] and kept["summary"][0]["text"].endswith("on the boundary with Elmtown.")
+    kept, left = summary("{corner.1} is on the boundary with Oakton.", town, ["corner.1"])
+    assert "summary" not in kept and "oakton" in " ".join(left[0]["reasons"])
+    # A second place off the line: the sentence could be about either.
+    both = "{corner.1} and {corner.2} are on the city boundary."
+    kept, left = summary(both, town, ["corner.1", "corner.2"])
+    assert "summary" not in kept
+    assert "puts Pine Avenue / Ash Lane on the city boundary" in " ".join(left[0]["reasons"])
+    # "City line" is the same claim, and a place to watch is checked the same way.
+    index = nv.Index(nv.writer_input(boundary_facts(False, []), {}))
+    line = "Elm Road / Oak Street is on the city line."
+    assert any("on the city boundary" in p for p in nv.check(line, ["corner.1"], index, "corners"))
+    watch = "Birch Way / Fir Drive is on the city boundary, on weaker evidence."
+    assert any("puts Birch Way" in p for p in nv.check(watch, ["watch.1"], index, "watch"))
+    index = nv.Index(nv.writer_input(town, {}))
+    assert nv.check(line, ["corner.1"], index, "corners") == []
+    assert nv.check(watch, ["watch.1"], index, "watch") == []
+    # No place cited: nothing says which place is meant.
+    assert any(
+        "without citing the place" in p
+        for p in nv.check("It is on the city boundary.", ["pattern.1"], index, "patterns")
+    )
+
+
+def test_each_kind_of_estimate_says_which_it_is() -> None:
+    """RPW-03: a group's figure is the sum over its intersections, and the second list's
+    is the model's estimate for the intersection itself; neither is worded as one
+    similar intersection's count. Any other estimate has no label and is refused."""
+    facts = narrative_3_facts()
+    facts["entries"].append(
+        {
+            "id": "corridor.3",
+            "place": 3,
+            "kind": "corridor",
+            "name": "Maple Road",
+            "corners": [{"name": f"Maple Road / {x} Street"} for x in ("First", "Second", "Third")],
+        }
+    )
+    facts["numbers"].update(
+        {
+            "corridor.3.bike_crashes": {"value": 20, "text": "20"},
+            "corridor.3.typical_crashes": {"value": 10.54, "text": "about 11"},
+            "corridor.3.corner.1.typical_crashes": {"value": 3.6, "text": "3.6"},
+            "watch.1.typical_crashes": {"value": 0.4, "text": "about 0.4"},
+            "risk.1.typical_crashes": {"value": 3.2, "text": "about 3.2"},
+            "street.1.typical_crashes": {"value": 2.0, "text": "about 2.0"},
+        }
+    )
+    shown, found = slotted_in(
+        facts, "{corridor.3} had {corridor.3.bike_crashes}, against {corridor.3.typical_crashes}."
+    )
+    assert found == [] and shown == (
+        "Maple Road had 20 bike crashes recorded by police, against about 11 bike crashes"
+        " that similar intersections would usually have in total."
+    )
+    shown, found = slotted_in(facts, "There were {risk.1.typical_crashes}.")
+    assert shown == (
+        "There were about 3.2 bike crashes in the model's estimate for this intersection"
+        " over the same years."
+    )
+    assert "similar intersection" not in shown
+    # One intersection's: a single place, a group's member, a place to watch.
+    one = "bike crashes that a similar intersection would usually have"
+    for key in ("corner.1", "corridor.3.corner.1", "watch.1"):
+        assert slotted_in(facts, f"{{{key}.typical_crashes}}.", "corner.1")[0].endswith(f"{one}.")
+    # The total over the listed places is a sum too.
+    facts["numbers"]["city.listed_typical_crashes"] = {"value": 11.0, "text": "about 11"}
+    assert slotted_in(facts, "{city.listed_typical_crashes}.")[0] == (
+        "about 11 bike crashes that similar intersections would usually have in total."
+    )
+    refused = slotted_in(facts, "There were {street.1.typical_crashes}.")[1]
+    assert any("{street.1.typical_crashes} is not in the facts" in p for p in refused)
