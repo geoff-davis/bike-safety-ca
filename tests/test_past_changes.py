@@ -406,10 +406,13 @@ def test_a_ranked_changed_corner_gets_a_dated_note() -> None:
     assert "About 0.8 bike crashes a year before, about 1.1 since." in note
     # The rough test's count is over other months than the decision, so it is not said.
     assert "expect" not in note
-    assert "Bike crashes have not been lower since" in note
-    share = city_report._change_note(_line(by_share=True, before=12.0, after=15.0))
-    assert "share of the police's bike crashes in the city was 1.2% before, 1.5% since" in share
-    assert "share of the police's bike crashes has not been lower since" in share
+    assert "Bike crashes a year have not been lower since" in note
+    share = city_report._change_note(_line(by_share=True, before=12.0, after=15.0, margin=0.2))
+    assert (
+        "share of the police's bike crashes in the city, which decides, was 1.2% before, 1.5% since"
+        in share
+    )
+    assert "share of the police's bike crashes has not fallen by more than 20% since" in share
     assert "bike crashes a year" not in share
     paint = _line(
         reason="paint_only",
@@ -442,7 +445,7 @@ def test_the_watching_section_says_too_soon_and_fewer_so_far() -> None:
     share |= {"before": 12.0, "after": 6.0, "word": "fewer"}
     shared = city_report._changed_watching({"changed_watching": [share]})
     assert "1.2% → 0.6% of the police's bike crashes" in shared
-    assert "each corner's share of the bike crashes recorded by the" in shared
+    assert "Each corner is judged by its share of the bike crashes recorded by the police" in shared
     assert "Lower share so far" in shared
     # A share city with only a corner too soon to judge (its share rose): the section
     # says too soon, and claims neither missing reports nor a lower share.
@@ -482,3 +485,15 @@ def test_an_earlier_change_shows_in_the_report_too() -> None:
     page = city_report._changed_watching({"changed_watching": [row]})
     assert "Before the December 2017 change, about 1.5 bike crashes a year" in page
     assert "Before the December 2017 change" in city_report._change_note(_line(history=[old]))
+
+
+def test_a_report_shows_crashes_a_year_beside_the_deciding_share():
+    line = _line(by_share=True, before=12.0, after=15.0) | {
+        "per_year_before": 2.0,
+        "per_year_after": 2.5,
+    }
+    note = city_report._change_note(line)
+    assert (
+        "(for reference, about 2 bike crashes a year before, about 2.5 since, over the months used)"
+        in note
+    )

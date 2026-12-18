@@ -2369,16 +2369,26 @@ def _changed_what(line: Mapping[str, Any]) -> str:
 def _rates(line: Mapping[str, Any]) -> str:
     """The figures a changed corner's standing was decided on, over the same months, or
     "" without both: bike crashes a year, or the corner's share of its police's bike
-    crashes where that police's reporting was flagged as unusual."""
+    crashes, which decides, with its bike crashes a year beside it for reference."""
     before, after = line.get("before"), line.get("after")
     if before is None or after is None:
         return ""
-    if line.get("by_share"):
-        return (
-            f"its share of the police's bike crashes in the city was {before / 10:.2g}% before,"
-            f" {after / 10:.2g}% since"
-        )
     floor = "at least" if line.get("at_least") else "about"
+    if line.get("by_share"):
+        a, b = line.get("per_year_before"), line.get("per_year_after")
+        # Over the months used, flagged years already out: no "at least" (SE-02).
+        also = (
+            f" (for reference, about {a:g} bike crashes a year before, about {b:g} since,"
+            " over the months used)"
+            if a is not None and b is not None
+            else ""
+        )
+        # The share decides only where the rule compared it (SE-01).
+        decides = ", which decides," if line.get("reason") in changed_corners.DECIDED else ""
+        return (
+            f"its share of the police's bike crashes in the city{decides} was"
+            f" {before / 10:.2g}% before, {after / 10:.2g}% since{also}"
+        )
     return f"about {before:g} bike crashes a year before, {floor} {after:g} since"
 
 
@@ -2388,16 +2398,22 @@ def _change_note(line: Mapping[str, Any], corner: str = "") -> str:
         return ""
     rates = _rates(line)
     reason = line.get("reason")
+    # In the margin the call used (SE-06); none, from a check run before it, is "lower".
+    margin = line.get("margin")
+    by = f"fallen by more than {100 * float(margin):g}%" if margin else "been lower"
     fallen = (
-        "Its share of the police's bike crashes has not been lower since"
+        f"Its share of the police's bike crashes has not {by} since"
         if line.get("by_share")
-        else "Bike crashes have not been lower since"
+        else f"Bike crashes a year have not {by} since"
     )
     why = {
         "no_lower": f"{fallen}, so it stays on the list.",
         "paint_only": "The change was paint only, so the corner stays on the list.",
         "ends_here": "The project only ends at this corner, so the corner stays on the list.",
-        "unmeasured": "Too few months of police records since to measure, so it stays on the list.",
+        "unmeasured": (
+            "Too little usable police record before or since the change to measure, so it"
+            " stays on the list."
+        ),
     }.get(str(reason), "")
     return (
         f'<p class="change-note"><strong>Changed{f" at {e(corner)}" if corner else ""}'
@@ -2470,6 +2486,9 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
                 rate = "—"
             elif row.get("by_share"):
                 rate = f"{before / 10:.2g}% → {after / 10:.2g}% of the police's bike crashes"
+                a, b = row.get("per_year_before"), row.get("per_year_after")
+                if a is not None and b is not None:
+                    rate += f" ({a:g} → {b:g} a year over the months used)"
             else:
                 rate = f"{before:g} → {floor}{after:g}"
             so_far = _so_far(row)
@@ -2485,8 +2504,10 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
         " not called fixed: a few years of crashes at one corner can rise or fall by"
         " chance. A change under two years old is too soon to tell. "
         + (
-            "Here the figures are each corner's share of the bike crashes recorded by the"
-            " police agency that files most of its reports, not bike crashes a year.</p>"
+            "Each corner is judged by its share of the bike crashes recorded by the police"
+            " agency that files most of its reports, so a fall in reporting across the city"
+            " does not read as a fall at the corner; its bike crashes a year are shown in"
+            " brackets for reference.</p>"
             if any(row.get("by_share") for row in rows)
             else "The figures are bike crashes a year.</p>"
         )

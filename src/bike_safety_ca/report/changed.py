@@ -62,12 +62,22 @@ def figures(row: Mapping[str, Any]) -> str:
     before, since = _rates(row)
     if before is None or since is None:
         return ""
-    if row.get("by_share"):
-        return (
-            "Share of the police's bike crashes in the city:"
-            f" {before / 10:.2g}% before, {since / 10:.2g}% since."
-        )
     floor = "at least " if row.get("flagged_since") else ""
+    if row.get("by_share"):
+        rate = row.get("rate") or {}
+        a, b = ((rate.get(k) or {}).get("per_year") for k in ("before", "since"))
+        # Over the months used, flagged years already out: no "at least" (SE-02).
+        also = (
+            f" Bike crashes a year over the months used, for reference: {a:g} before, {b:g} since."
+            if a is not None and b is not None
+            else ""
+        )
+        # The share decides only where the rule compared it (SE-01).
+        decides = ", which decides" if row.get("reason") in DECIDED else ""
+        return (
+            f"Share of the police's bike crashes in the city{decides}:"
+            f" {before / 10:.2g}% before, {since / 10:.2g}% since.{also}"
+        )
     return f"Bike crashes a year: {before:g} before, {floor}{since:g} since."
 
 
@@ -94,7 +104,10 @@ def check_from(month: str) -> str:
     return _month(f"{later // 12}-{later % 12 + 1:02d}")
 
 
-UNMEASURED = " Too little usable police record since the change to tell; it stays on the list."
+UNMEASURED = (
+    " Too little usable police record before or since the change to tell; it stays on the list."
+)
+DECIDED = ("fewer", "no_lower")  # the reasons the rule compared the corner's figures
 
 
 def _unmeasured(row: Mapping[str, Any]) -> str:

@@ -2045,8 +2045,9 @@ def standing(corner: Corner, states: Sequence[Mapping[str, Any]]) -> dict[str, A
 def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
     """What a report says of a changed corner: its changes, why it stands where it does
     and the figures the standing was decided on, over the same months: bike crashes a
-    year, or with ``by_share`` the corner's share of its police's bike crashes (counts in
-    flagged reporting years are at least the numbers shown)."""
+    year, or with ``by_share`` the corner's share of its police's bike crashes, with its
+    bike crashes a year beside it for reference (counts in flagged reporting years are at
+    least the numbers shown)."""
     rate = row.get("rate") or {}
     key = "share" if row.get("by_share") else "per_year"
     return {
@@ -2058,11 +2059,15 @@ def _change_line(row: Mapping[str, Any]) -> dict[str, Any]:
             for c in row.get("changes", [])
         ],
         "by_share": bool(row.get("by_share")),
+        "margin": row.get("margin"),  # None from a check run before the margin
         "word": row.get("word"),
         "history": list(row.get("history") or []),
         "at_least": bool(row.get("flagged_since")),
         "before": (rate.get("before") or {}).get(key),
         "after": (rate.get("since") or {}).get(key),
+        # Bike crashes a year, shown beside a share for reference: the share decides.
+        "per_year_before": (rate.get("before") or {}).get("per_year"),
+        "per_year_after": (rate.get("since") or {}).get("per_year"),
     }
 
 
