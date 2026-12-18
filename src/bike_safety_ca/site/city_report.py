@@ -26,6 +26,7 @@ from bike_safety_ca.model import crash_history
 from bike_safety_ca.model.ranking import LINE_M
 from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
+from bike_safety_ca.report import changed as changed_corners
 from bike_safety_ca.report.movement import conflict_clause
 
 ZOOM = 18  # the crash map's zoom for a corner's picture: the corner and its approaches
@@ -1228,7 +1229,8 @@ def _entry(
         f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}'
         f"{_city_lines(facts, entry)}</h3>{_corner_intro(entry)}"
         f"{written}{_figures(facts, entry, written, slots)}{corners}{_routes(facts, entry)}"
-        f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_notes(entry)}</div></li>"
+        f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_change_notes(entry)}"
+        f"{_notes(entry)}</div></li>"
     )
 
 
@@ -1547,6 +1549,8 @@ def _watch(facts: Facts) -> str:
             line += f" Mapped there: {_and(said)}."
         if _city_line(facts, w):
             line += f' <span class="tag">{_city_line(facts, w)}</span>'
+        if w.get("change_note"):
+            line += _watch_change(w["change_note"])
         found = [_found(_place(facts, x), x) for x in w.get("priority_places", [])]
         found += [_found(_barrier(facts, x), x) for x in w.get("barriers", [])]
         rows.append(
@@ -2296,19 +2300,22 @@ def _change_profile(profile: Mapping[str, Any], total: int, span: str) -> str:
     )
     told = (
         f"<p>The listed changes reached {total} corner{'' if total == 1 else 's'} {span}."
-        f" At the {profile['corners']} with records from four years before their first"
-        " change to five years after, bike injury crashes, measured against the city's"
-        f" intersections with no listed change, {compared}"
-        f" ({_per_thousand(before)} and then {_per_thousand(after)} for every 1,000 bike"
-        " crashes at those intersections in the same months; the four years after run"
-        " from two months after the change)."
+        f" At the {profile['corners']} with enough records, bike injury crashes {compared},"
+        " compared with the rest of the city. This does not show that the changes caused"
+        " the difference.</p>"
+        "<p>How this is measured: each corner's bike injury crashes are set against the"
+        " bike crashes at the city's intersections with no listed change in the same"
+        " months, using corners with records from four years before their first change to"
+        " five years after. The four years after run from two months after the change."
+        f" That came to {_per_thousand(before)} and then {_per_thousand(after)} for every"
+        " 1,000 bike crashes at those intersections."
         + (
             " Car-only crashes at the same corners, measured the same way, were between"
             f" {min(cars):.2f} and {max(cars):.2f} per 1,000 in every year shown."
             if cars
             else ""
         )
-        + " This does not show that the changes caused the difference.</p>"
+        + "</p>"
     )
     earliest = years[0]["bike"]
     before_years = [r["bike"] for r in years if r["year"] < 0]
@@ -2342,6 +2349,150 @@ def _change_profile(profile: Mapping[str, Any], total: int, span: str) -> str:
             else ""
         )
         + "</p>"
+    )
+
+
+NOTE_ONLY_WORDS = {"paint_only": "paint only", "ends_here": "the project ends here"}
+TOO_SOON_MONTHS = 24  # checks.rough_change.TOO_SOON: a change this old gets a word
+
+
+def _changed_what(line: Mapping[str, Any]) -> str:
+    """The confirmed changes at a corner, dated, each with its source."""
+    return "; ".join(
+        f"{e(c['label'] or 'a street change')}, {_month(c['month'])}"
+        + (f" ({NOTE_ONLY_WORDS[c['note_only']]})" if c.get("note_only") in NOTE_ONLY_WORDS else "")
+        + (f' <a href="{e(c["source"])}">Source</a>' if c.get("source") else "")
+        for c in line.get("changes", [])
+    )
+
+
+def _rates(line: Mapping[str, Any]) -> str:
+    """The figures a changed corner's standing was decided on, over the same months, or
+    "" without both: bike crashes a year, or the corner's share of its police's bike
+    crashes where that police's reporting was flagged as unusual."""
+    before, after = line.get("before"), line.get("after")
+    if before is None or after is None:
+        return ""
+    if line.get("by_share"):
+        return (
+            f"its share of the police's bike crashes in the city was {before / 10:.2g}% before,"
+            f" {after / 10:.2g}% since"
+        )
+    floor = "at least" if line.get("at_least") else "about"
+    return f"about {before:g} bike crashes a year before, {floor} {after:g} since"
+
+
+def _change_note(line: Mapping[str, Any], corner: str = "") -> str:
+    """The dated note under a ranked corner with a listed change (issue 414)."""
+    if line.get("state") != "noted":
+        return ""
+    rates = _rates(line)
+    reason = line.get("reason")
+    fallen = (
+        "Its share of the police's bike crashes has not been lower since"
+        if line.get("by_share")
+        else "Bike crashes have not been lower since"
+    )
+    why = {
+        "no_lower": f"{fallen}, so it stays on the list.",
+        "paint_only": "The change was paint only, so the corner stays on the list.",
+        "ends_here": "The project only ends at this corner, so the corner stays on the list.",
+        "unmeasured": "Too few months of police records since to measure, so it stays on the list.",
+    }.get(str(reason), "")
+    return (
+        f'<p class="change-note"><strong>Changed{f" at {e(corner)}" if corner else ""}'
+        f":</strong> {_changed_what(line)}."
+        f"{f' {rates[0].upper()}{rates[1:]}.' if rates else ''} {why}{_earlier(line)}</p>"
+    )
+
+
+def _earlier(line: Mapping[str, Any]) -> str:
+    """Bike crashes a year around a corner's earlier changes, before the latest one."""
+    said = changed_corners.history(line.get("history") or [], str(line.get("month", "")))
+    return f" {e(said)}" if said else ""
+
+
+def _so_far(line: Mapping[str, Any]) -> str:
+    """What a corner off the list for fewer crashes since shows so far, in the terms it
+    was decided on: its share of the police's bike crashes, or bike crashes a year."""
+    lower = "Lower share" if line.get("by_share") else "Fewer"
+    if line.get("word") == "fewer":
+        return f"{lower} so far"
+    return f"{lower} so far, but too few crashes to tell"
+
+
+def _watch_change(line: Mapping[str, Any]) -> str:
+    """The note on a place to watch with a listed change: the dated note, or for one
+    changed lately or with fewer crashes since, what is known so far (issue 414)."""
+    if line.get("state") != "watching":
+        return _change_note(line)
+    if line.get("reason") == "too_soon":
+        so_far = f"Too soon to tell; check again from {_check_from(line['month'])}."
+    else:
+        rates = _rates(line)
+        so_far = (f"{rates[0].upper()}{rates[1:]}. " if rates else "") + f"{_so_far(line)}."
+    return (
+        f'<p class="change-note"><strong>Changed:</strong> {_changed_what(line)}. {so_far}'
+        f" Not called fixed.{_earlier(line)}</p>"
+    )
+
+
+def _change_notes(entry: Mapping[str, Any]) -> str:
+    spots = entry.get("corners", [])
+    return "".join(
+        _change_note(s["change_note"], s["name"] if len(spots) > 1 else "")
+        for s in spots
+        if s.get("change_note")
+    )
+
+
+def _check_from(month: str) -> str:
+    year, number = (int(x) for x in month.split("-"))
+    later = year * 12 + number - 1 + TOO_SOON_MONTHS
+    return _month(f"{later // 12}-{later % 12 + 1:02d}")
+
+
+def _changed_watching(held: Mapping[str, Any]) -> str:
+    """Listed corners the city changed lately, or that have had fewer bike crashes a
+    year since: off the ranked list, not called fixed (issue 414)."""
+    rows = held.get("changed_watching") or []
+    if not rows:
+        return ""
+    body = []
+    for row in rows:
+        if row["reason"] == "too_soon":
+            rate = "—"
+            so_far = f"Too soon to tell; check again from {_check_from(row['month'])}"
+        else:
+            before, after = row.get("before"), row.get("after")
+            floor = "at least " if row.get("at_least") else ""
+            if before is None or after is None:
+                rate = "—"
+            elif row.get("by_share"):
+                rate = f"{before / 10:.2g}% → {after / 10:.2g}% of the police's bike crashes"
+            else:
+                rate = f"{before:g} → {floor}{after:g}"
+            so_far = _so_far(row)
+        body.append(
+            f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}{_earlier(row)}</td>"
+            f"<td>{rate}</td><td>{so_far}</td></tr>"
+        )
+    return (
+        '<section class="changed-watching"><h2>Changed, still watching</h2>'
+        "<p>Corners the city has rebuilt, taken off the ranked list while there is too"
+        " little record to judge, or because their bike crashes (or their share of them)"
+        " have been lower since. They are"
+        " not called fixed: a few years of crashes at one corner can rise or fall by"
+        " chance. A change under two years old is too soon to tell. "
+        + (
+            "Here the figures are each corner's share of the bike crashes recorded by the"
+            " police agency that files most of its reports, not bike crashes a year.</p>"
+            if any(row.get("by_share") for row in rows)
+            else "The figures are bike crashes a year.</p>"
+        )
+        + '<table class="changed"><thead><tr><th>Intersection</th>'
+        "<th>What was built, and when</th><th>Before → since</th>"
+        f"<th>So far</th></tr></thead><tbody>{''.join(body)}</tbody></table></section>"
     )
 
 
@@ -2797,8 +2948,9 @@ def body(
     spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     printed = _site(facts, CRASH_MAP)
     # Only the stronger corners left out are named: a weak one is a place to watch or
-    # not named at all, so it is never set beside them as their equal (WF-01).
-    left = [x for x in held.get("left_out", []) if not x.get("weak")]
+    # not named at all, so it is never set beside them as their equal (WF-01). One left
+    # out because the city changed it lately is not said to rank below (CS-08).
+    left = [x for x in held.get("left_out", []) if not x.get("weak") and not x.get("watching")]
     left_line = (
         f'<p class="sub">{"These intersections" if len(left) > 1 else "This intersection"} also'
         " had more bike crashes than similar intersections, but ranked below the"
@@ -2851,6 +3003,7 @@ def body(
         f"{_kinds(facts, names)}"
         f"{_street_list(facts)}"
         f"{_after_heading(_findings(facts, spots), told.get('routes', []), plans)}"
+        f"{_changed_watching(held)}"
         f"{_past_changes(held)}"
         f"{_after_heading(_steps(facts, names), told.get('next_steps', []), plans)}"
         f"{_limits(facts)}"

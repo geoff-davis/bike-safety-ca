@@ -33,6 +33,9 @@
 #   Middlefield Road (Forest Avenue to Menlo Park city limit (San Francisquito Creek)), 2017-06: no line
 #   Middlefield Road (Forest Avenue to Menlo Park city limit), 2021-03: no line
 #   Highway 101 bike/ped overcrossing at Adobe Creek (West Bayshore Road (East Meadow Dr trailhead) to East Bayshore Road / Baylands), 2021-11: no line
+# note_only (issue 414, 2026-12-17): paint_only for paint or markings alone, ends_here
+# where the project only ends at the intersection. Such a change gives the corner a
+# dated note in the reports and never takes it off the ranked list.
 - city: palo-alto
   streets:
   - Ross Road
@@ -58,6 +61,7 @@
   - -122.132082
   changes:
   - month: 2018-04
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_boulevard
     map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
@@ -123,6 +127,7 @@
   - -122.10655
   changes:
   - month: 2018-04
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_boulevard
     map_label: "Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic\u2026"
@@ -171,6 +176,7 @@
   - -122.12591
   changes:
   - month: 2018-04
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_boulevard
     map_label: "Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming\
@@ -179,6 +185,7 @@
       (part of NTSBB segments 1-3)'
     source: https://www.paloalto.gov/civicax/filebank/documents/66090
   - month: 2018-07
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_boulevard
     map_label: "Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections\u2026"
@@ -202,6 +209,7 @@
   - -122.125239
   changes:
   - month: 2018-07
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_boulevard
     map_label: "Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections\u2026"
@@ -225,6 +233,7 @@
   - -122.134699
   changes:
   - month: 2020-11
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild\
@@ -265,6 +274,7 @@
   - -122.125528
   changes:
   - month: 2020-11
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild\
@@ -289,6 +299,7 @@
   - -122.118455
   changes:
   - month: 2020-11
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
@@ -329,6 +340,7 @@
   - -122.110105
   changes:
   - month: 2020-11
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
@@ -337,6 +349,7 @@
       bike lane upgrades, crosswalks, signals'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
   - month: 2024-07
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\
@@ -385,6 +398,7 @@
   - -122.101757
   changes:
   - month: 2024-07
+    note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
     map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\

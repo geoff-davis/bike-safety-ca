@@ -2,12 +2,14 @@
 
 import json
 import math
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
 from scipy.stats import betabinom, binom
 
+from bike_safety_ca.checks import before_after as ba
 from bike_safety_ca.checks import rough_change as rc
 
 
@@ -270,3 +272,158 @@ def test_too_few_months_since_once_flagged_years_are_out_is_nothing_to_test():
     # Every year kept (the --keep-flagged reading): enough months, so a word.
     kept = rc.study(_events(rows), changed, [], 0, 71, set(), drop=0, rho=0.0)["corners"][0]
     assert kept["word"] != rc.NONE and kept["since"] == 1
+
+
+def test_per_year_counts_the_change_month_as_since() -> None:
+    months = np.arange(0, 48)
+    crashes = np.array([1, 5, 23, 24, 30])
+    rate = rc.per_year(crashes, months, 24)
+    assert rate["before"] == {"crashes": 3, "months": 24, "per_year": 1.5}
+    assert rate["since"] == {"crashes": 2, "months": 24, "per_year": 1.0}
+
+
+def _rate(before: float | None, since: float | None) -> dict[str, dict[str, Any]]:
+    def side(rate: float | None, months: int) -> dict[str, Any]:
+        if rate is None:
+            return {"per_year": None, "months": 0, "crashes": 0}
+        return {"per_year": rate, "months": months, "crashes": rate * months / 12}
+
+    return {"before": side(before, 40), "since": side(since, 30)}
+
+
+def test_standing_follows_the_settled_rule() -> None:
+    built = [{"month": "2020-05"}]
+    assert rc.standing(built, _rate(1.0, 2.0), 12) == (rc.WATCHING, "too_soon")
+    assert rc.standing(built, _rate(1.0, 0.5), 30) == (rc.WATCHING, "fewer")
+    assert rc.standing(built, _rate(1.0, 1.0), 30) == (rc.NOTED, "no_lower")
+    assert rc.standing(built, _rate(None, 1.0), 30) == (rc.NOTED, "unmeasured")
+    # The two-year line itself: 24 months is old enough to read.
+    assert rc.standing(built, _rate(1.0, 1.2), rc.TOO_SOON) == (rc.NOTED, "no_lower")
+
+
+def test_note_only_changes_never_take_a_corner_off() -> None:
+    paint = [{"month": "2025-01", "note_only": "paint_only"}]
+    assert rc.standing(paint, _rate(2.0, 0.0), 3) == (rc.NOTED, "paint_only")
+    # With a counted change too, the counted one decides.
+    both = [*paint, {"month": "2025-06"}]
+    assert rc.standing(both, _rate(2.0, 0.0), 3) == (rc.WATCHING, "too_soon")
+
+
+def test_standing_by_share_and_with_too_few_months_since() -> None:
+    built = [{"month": "2020-05"}]
+    # Fewer a year, but a larger share of the city's (falling) bike crashes: stays.
+    rate = {
+        "before": {
+            "per_year": 2.0,
+            "share": 10.0,
+            "months": 60,
+            "crashes": 10,
+            "agency_crashes": 10,
+            "city": 1000,
+        },
+        "since": {
+            "per_year": 1.0,
+            "share": 12.0,
+            "months": 30,
+            "crashes": 3,
+            "agency_crashes": 3,
+            "city": 250,
+        },
+    }
+    assert rc.standing(built, rate, 40, by_share=True) == (rc.NOTED, "no_lower")
+    assert rc.standing(built, rate, 40) == (rc.WATCHING, "fewer")
+    thin = {**rate, "since": {**rate["since"], "months": rc.MIN_SINCE - 1}}
+    assert rc.standing(built, thin, 40) == (rc.NOTED, "unmeasured")
+
+
+def test_per_year_gives_the_share_of_the_agency_crashes() -> None:
+    months = np.arange(0, 48)
+    rate = rc.per_year(np.array([1, 30]), months, 24, np.array([1, 2, 3, 4, 30, 31]))
+    assert rate["before"]["share"] == 250.0 and rate["since"]["share"] == 500.0
+
+
+def test_standing_compares_counts_not_rounded_rates() -> None:
+    # 1 in 60 months and 1 in 61 both print as 0.2 a year: still fewer since (CS-01).
+    rate = rc.per_year(np.array([5, 70]), np.arange(0, 121), 60)
+    assert rate["before"]["per_year"] == rate["since"]["per_year"]
+    assert rc.standing([{"month": "2020-01"}], rate, 61) == (rc.WATCHING, "fewer")
+
+
+def test_the_share_counts_only_the_same_agency_at_the_corner() -> None:
+    # CS-02: crashes another agency reported at the corner do not raise its share.
+    rate = rc.per_year(
+        np.array([1, 2, 3, 48, 49, 50, 51]),
+        np.arange(0, 96),
+        48,
+        np.arange(0, 96),
+        np.array([1, 2, 3, 48]),
+    )
+    assert rate["before"]["agency_crashes"] == 3 and rate["since"]["agency_crashes"] == 1
+    assert rc.standing([{"month": "2004-01"}], rate, 48, by_share=True) == (rc.WATCHING, "fewer")
+
+
+def test_the_latest_physical_change_sets_the_clock_and_earlier_ones_are_history():
+    # An old rebuild and a recent one at the same corner: the recent one is too soon to
+    # tell; the old one is kept with its crashes a year around it, up to the recent one.
+    # A later paint-only change does not reset the clock.
+    rows = [(f"bg{m % 40}", m, "A", True) for m in range(0, 120)]
+    rows += [("x", m, "A", True) for m in range(0, 12, 2)]  # 6 in the first year
+    rows += [("x", m, "A", True) for m in range(12, 96, 12)]  # 7 over the next 7 years
+    changes = [
+        {"month": "2001-01", "label": "cycle track"},
+        {"month": "2008-01", "label": "rebuild"},
+        {"month": "2009-01", "label": "green paint", "note_only": "paint_only"},
+    ]
+    changed = [{"site": "x", "name": "X at Y", "changes": changes, "planned": []}]
+    row = rc.study(_events(rows), changed, [], 0, 119, set(), drop=12, rho=0.0)["corners"][0]
+    assert row["month"] == "2008-01"
+    assert (row["state"], row["reason"]) == (rc.WATCHING, "too_soon")
+    (old,) = row["history"]
+    assert old["month"] == "2001-01"
+    assert old["before"] == {"crashes": 6, "months": 12, "per_year": 6.0}
+    assert old["since"] == {"crashes": 7, "months": 84, "per_year": 1.0}
+
+
+def test_note_only_changes_never_reset_the_clock():
+    # CS-10: a corner whose changes are all note-only is dated from the first, with no
+    # history, however many there are.
+    rows = [(f"bg{m % 40}", m, "A", True) for m in range(0, 120)]
+    rows += [("x", m, "A", True) for m in range(0, 96, 8)]
+    changes = [
+        {"month": "2003-01", "label": "ends here", "note_only": "ends_here"},
+        {"month": "2007-01", "label": "ends here too", "note_only": "ends_here"},
+    ]
+    changed = [{"site": "x", "name": "X at Y", "changes": changes, "planned": []}]
+    row = rc.study(_events(rows), changed, [], 0, 119, set(), drop=12, rho=0.0)["corners"][0]
+    assert row["month"] == "2003-01" and row["history"] == []
+
+
+def _dates(per_month: dict[int, int]) -> pd.Series:
+    """Made-up crash dates: ``per_month`` maps months since January 2000 to counts."""
+    days = [
+        pd.Timestamp(2000 + m // 12, m % 12 + 1, 1) for m, n in per_month.items() for _ in range(n)
+    ]
+    return pd.Series(pd.to_datetime(days))
+
+
+def test_complete_through_drops_thin_months_at_the_end() -> None:
+    months = dict.fromkeys(range(300, 330), 20)
+    months.update({326: 15, 327: 10, 328: 4, 329: 1})
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 325
+
+
+def test_complete_through_keeps_full_months_and_short_records() -> None:
+    full = dict.fromkeys(range(300, 330), 20)
+    assert ba.complete_through(ba.month_of(_dates(full)), 329) == 329
+    short = dict.fromkeys(range(310, 330), 20) | {329: 1}
+    assert ba.complete_through(ba.month_of(_dates(short)), 329) == 329
+
+
+def test_complete_through_leaves_out_at_most_a_year() -> None:
+    months = dict.fromkeys(range(290, 312), 20) | dict.fromkeys(range(312, 330), 2)
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 329 - ba.MAX_THIN
+
+
+def test_complete_through_leaves_sparse_records_alone() -> None:
+    months = dict.fromkeys(range(300, 330), 5) | {328: 0, 329: 1}
+    assert ba.complete_through(ba.month_of(_dates(months)), 329) == 329
