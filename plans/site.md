@@ -34,6 +34,16 @@ site deck and the city decks went live, and the reports and the findings decks
 address returned 404. Reports and findings decks stay private: publish only
 the `make site` build until that is decided otherwise.
 
+On 2026-12-18 at about 22:30 UTC `main` at `b357130` was published from
+`make site` (no `--reports`) as deployment `2182a40d`; the one before it,
+`d4c5bfd9`, is the rollback. It carries the four-year watching rule for changed
+corners (PRs 435 to 440) in all 22 cities, with San Francisco's paint-only
+projects marked. Checked before the upload: no `report/` pages or links,
+`public: false`, `X-Robots-Tag: noindex` in `_headers`. Checked live: the home
+page, the San Francisco and Berkeley pages and crash maps (watched and noted
+corners present), the street-data page's four-year wording, `noindex` sent, and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
