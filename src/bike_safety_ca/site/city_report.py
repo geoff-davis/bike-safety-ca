@@ -166,22 +166,32 @@ def crash_link(
     zoom: int = ZOOM,
     corner: tuple[float, float] | None = None,
 ) -> str:
-    """The crash map on the published site, at a place, with stand-out corners shown
-    (or with ``page``'s view, such as the risky intersections), and with the margin
-    beyond the city line where ``place`` has crashes counted there (``area``).
-
-    The pop-up of the corner at ``lat``, ``lon`` opens, or of ``corner`` (a
-    corridor's, whose view frames several), so the link lands on the place's crashes
-    and not on the map alone (``corner=`` in ``report/movement_map.html``: with the
-    address's view kept, the pop-up is put where it fits). A view zoomed out from
-    ``ZOOM`` without ``corner`` names none (Geoff, 2026-12-16)."""
+    """The crash map on the published site. Naming a corner (``lat``, ``lon`` at
+    ``ZOOM``, or ``corner``, a corridor's first), it opens on that corner's recorded
+    crashes with their collision diagrams drawn, whatever ``page``'s view, with the
+    margin beyond the city line where ``place`` has crashes counted there (``area``).
+    Otherwise it opens ``page`` (its view, such as the stand-out corners) framed at
+    ``lat``, ``lon`` and ``zoom``. A view zoomed out from ``ZOOM`` without ``corner``
+    names none (Geoff, 2026-12-16)."""
     pin = corner if corner is not None else (lat, lon) if zoom == ZOOM else None
-    if pin is not None:
-        page += ("&" if "?" in page else "?") + f"corner={float(pin[0]):.5f},{float(pin[1]):.5f}"
     wide = area(place) if place is not None else ""
+    if pin is not None:
+        # A corner's link lands on its recorded crashes, close enough for their collision
+        # diagrams, as "See this intersection's crashes" leaves it (Geoff, 2026-12-17: the
+        # corner pages' button does, #413): the recorded crashes' view, whatever ``page``'s,
+        # and no framing, so the map widens its area for a corner on the city line. A
+        # corridor's lands on its first corner: its corners together fit only at a zoom
+        # with no diagrams.
+        # The corner as the map keys it (``build.as_the_map``): with no framing to fall
+        # back on, a tie rounded another way would open the whole city (RD-01).
+        from bike_safety_ca.site.build import as_the_map
+
+        key = f"{as_the_map(float(pin[0]))},{as_the_map(float(pin[1]))}"
+        link = f"{page.split('?', 1)[0]}?corner={key}"
+        return e(_site(facts, link + (f"&{wide}" if wide else "")))
     if wide:
         page += ("&" if "?" in page else "?") + wide
-    return e(_site(facts, page) + view(lat, lon, zoom))
+    return e(_site(facts, page + view(lat, lon, zoom)))
 
 
 def routes_link(facts: Facts, item: Mapping[str, Any], place: str) -> str:
@@ -1223,8 +1233,8 @@ def _entry(
 
 
 def place_link(facts: Facts, entry: Mapping[str, Any]) -> str:
-    """The crash map at a listed place: at its corner, or framing a corridor's corners
-    with the pop-up of its first (best-ranked) corner open."""
+    """The crash map at a listed place: its corner's recorded crashes, a corridor's
+    first (best-ranked) corner's (``crash_link``)."""
     first = entry["corners"][0]
     if entry["kind"] == "corridor":
         lat, lon, zoom = stretch(entry["corners"])
