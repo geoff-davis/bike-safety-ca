@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: ready for reviewer
+- Status: complete (loop past-changes-3 accepted in round 1)
 - Next action: reviewer reviews loop past-changes-2, round 3
 - Base commit: `0b7caf5` (branch past-changes, PR 419); snapshot: `/tmp/bsc-review/past-changes-2-r3/`
 - Open findings: none yet
@@ -180,4 +180,28 @@ The staged diff reversed cleanly in check mode. All 13 targeted tests passed. I 
 - PC-11 resolved. I repeated the exact-width Chrome iframe check with both rated and unrated rows. The table fit at 390, 481, 510, 550, 600, 660, 720 and 768 CSS pixels.
 - PC-12 resolved. The synthetic August 2023 change with its only follow-up crash in October 2026 now displays “at least 1 in 37 months.” PC-09 and PC-10 remain resolved.
 - The staged diff reversed cleanly in check mode and all 13 past-changes tests passed. I used synthetic examples only. No open findings.
+- Verdict: accepted
+
+## Loop past-changes-3 (merge of the updated #418, for Geoff's merge word on #419, 2026-12-18)
+
+- Loop: `past-changes-3`, round 1 of at most 3, expires 2026-12-18T01:24Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: e20ddc1 (accepted in past-changes-2 round 3) merged with origin/change-method
+  6a4c109 (#418 after main was merged into it, accepted in change-method-8). Merge not
+  yet committed; git merged it with no conflict.
+- Snapshot: `/tmp/bsc-review/past-changes-3-r1`: `staged.diff` (the merge against
+  e20ddc1, that is what #418 and main bring in) and `branch_vs_418.diff` (the merged
+  tree against #418's branch, that is what #419 adds).
+- Tree: `72c3b4e33b0c36ac3c240d521e005b1d792f36e2`
+- Expected: `branch_vs_418.diff` carries only #419's own change as accepted in
+  past-changes-2 round 3; nothing from main or #418 lost.
+- Please check: no lost or reverted edits on either side, in particular in
+  `docs/guide.md` and `site/city_report.py`, which both sides touch.
+- Checks: `make check` passed on the merged tree (2086 tests).
+
+## Verdict, past-changes-3, round 1
+
+- Both diffs passed the reverse check. Every changed file matched the merged hash in its diff. I found no conflict markers or lost edits. Relative to updated PR 418, PR 419 adds lines in seven files with no deletions.
+- Only `docs/guide.md` and `site/city_report.py` changed on both sides. I reversed each side’s edits in memory and recovered all four expected parent hashes. The guide keeps the method link, quick-build notes, staff email and diagram instructions alongside the past-changes section. The renderer retains the diagram links and includes the past-changes section in the full report.
+- All 367 tests across past_changes, corner_change, site, actions, reporting_caution and share passed. I did not repeat the earlier browser width checks. No open findings.
 - Verdict: accepted

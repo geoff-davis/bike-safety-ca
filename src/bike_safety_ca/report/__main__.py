@@ -455,7 +455,12 @@ def main() -> None:
             margin_m=config.map_margin_m if view is not None else None,
             line=city if city is not None else outline,
             line_is_city=city is not None,
-            warnings=[] if drops is None else reporting.drop_notes(drops, config.city),
+            # The site's one sentence on the reporting first (``reporting.caution``),
+            # then the check's detail.
+            warnings=[]
+            if drops is None
+            else [said for said in [reporting.caution(drops, config.city)] if said]
+            + reporting.drop_notes(drops, config.city),
             drops=drops,
         )
         logging.info("wrote %s", written)

@@ -699,6 +699,35 @@ def reporting_notes(city: City) -> list[str]:
     return [] if drops is None else reporting.drop_notes(drops, city.name)
 
 
+def reporting_caution(city: City) -> str | None:
+    """The one sentence on the city's police reporting (``checks.reporting.caution``) that
+    every page with its crash figures carries; None when the reporting check found no fall
+    or the city has no report folder."""
+    if getattr(city, "folder", None) is None:
+        return None
+    drops = _drops(city)
+    return None if drops is None else reporting.caution(drops, city.name)
+
+
+def caution_block(city: City) -> str:
+    """``reporting_caution`` as a page's note, in the city page's reporting style."""
+    said = reporting_caution(city)
+    return (
+        f'<div class="reporting"><p class="why">{WARN_ICON}<span>{e(said)}</span></p></div>'
+        if said
+        else ""
+    )
+
+
+def with_caution(body: str, city: City) -> str:
+    """``body`` with ``caution_block`` after its first heading (at the top with none)."""
+    block = caution_block(city)
+    if not block:
+        return body
+    at = body.find("</h1>")
+    return body[: at + 5] + block + body[at + 5 :] if at >= 0 else block + body
+
+
 def reports_stopped(city: City) -> bool:
     """Whether the page's date line points out a department that stopped filing
     (``reporting.stopped``, #191)."""
@@ -1582,6 +1611,8 @@ def city_page(
         f"<h1>{e(city.name)}</h1>",
         f'<p class="lead">{lead}.</p>',
         f'<p class="sub">{e(county.name)} · {dates}</p>',
+        # The message to city staff, as a small link (``share.fill``), where it has one.
+        share.STAFF_SLOT,
     ]
     if cards:
         parts.append(
@@ -1662,6 +1693,7 @@ def city_page(
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
     notes = reporting_notes(city)
+    said = reporting_caution(city)
     # Why the chart is there comes first, then the counts, then the agency's detail (#309).
     # A fall in reported crashes is not said to be a fall in crashes.
     # With no yearly table there is no chart: then the line says what the change means
@@ -1670,8 +1702,14 @@ def city_page(
     reporting_note = (
         '<div class="reporting">'
         f'<p class="why">{WARN_ICON}<span>'
-        + ("This chart is here because police" if chart else "Police")
-        + f" reporting in {e(city.name)} appears to have changed."
+        # The site's one sentence on the reporting leads (``reporting_caution``), so the
+        # page gives one message; the check's detail follows it.
+        + (
+            e(said)
+            if said
+            else ("This chart is here because police" if chart else "Police")
+            + f" reporting in {e(city.name)} appears to have changed."
+        )
         + (" Fewer crashes in these counts" if chart else " Fewer recorded crashes")
         + " can mean fewer reports, not safer streets.</span></p>"
         + chart
@@ -4330,6 +4368,12 @@ def add_addresses(out: Path, url: str) -> None:
         page.write_text(text[: tag.end()] + link + text[tag.end() :])
 
 
+def _told(said: str, text: str, subject: str = "") -> str:
+    """The page with ``said`` in its head as its message to city staff, if any."""
+    tag = share.letter_tag(said, subject)
+    return text.replace("</head>", tag + "</head>", 1) if said else text
+
+
 def add_share(out: Path, url: str) -> None:
     """Put the share control (``share``) in every page that leaves a slot for it, with
     the page's address under ``url`` for its QR code. The page for a missing address is
@@ -4337,7 +4381,8 @@ def add_share(out: Path, url: str) -> None:
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
         text = page.read_text()
-        if share.SLOT not in text:
+        # A page may hold the on-page link to the message to city staff alone (ET-02).
+        if share.SLOT not in text and share.STAFF_SLOT not in text:
             continue
         if rel == "404.html":
             filled = text.replace(share.SLOT, "")
@@ -4427,7 +4472,7 @@ def city_report_page(
         site.built,
         credits,
         edits,
-        reporting_notes(city),
+        [said for said in [reporting_caution(city)] if said] + reporting_notes(city),
         draft=draft,
         pictures=pictures,
         details=not city.hold_brief_details,
@@ -4460,7 +4505,7 @@ def city_report_page(
     staff = shell(
         site,
         f"{city.name}: places to start",
-        body,
+        with_caution(body, city),
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", None)],
         kind="report",
@@ -4489,6 +4534,7 @@ def city_report_page(
         credits,
         draft=draft is not None,
         links=SOURCE_LINKS,
+        caution=reporting_caution(city),
     )
     slides_page = f"{findings_deck.FOLDER}/index.html"
     who = (
@@ -4782,22 +4828,32 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         briefing_size = _size(printed) if briefing.endswith(".pdf") and printed.is_file() else ""
         crash_map = out / city.id / "crash-map.html"
         map_text = crash_map.read_text() if crash_map.is_file() else ""
+        # What the Share menu's message to city staff says (``share.letter``).
+        subject, told = share.city_letter(
+            city.name,
+            comparison=shows_unusual(city),
+            schools="schools" in _study_kinds(route_studies(city)),
+        )
         page(
             f"{city.id}/index.html",
-            city_page(
-                site,
-                city,
-                thumb,
-                routes,
-                map_count(map_text),
-                map_at_edge(map_text),
-                report=report is not None,
-                briefing=briefing,
-                residents=residents,
-                briefing_size=briefing_size,
-                findings=findings,
-                slides=shapes[city.id][0],
-                cover=shapes[city.id][1],
+            _told(
+                told,
+                city_page(
+                    site,
+                    city,
+                    thumb,
+                    routes,
+                    map_count(map_text),
+                    map_at_edge(map_text),
+                    report=report is not None,
+                    briefing=briefing,
+                    residents=residents,
+                    briefing_size=briefing_size,
+                    findings=findings,
+                    slides=shapes[city.id][0],
+                    cover=shapes[city.id][1],
+                ),
+                subject,
             ),
         )
         for path, text in corner_pages.pages(site, city).items():

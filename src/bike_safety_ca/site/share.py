@@ -117,10 +117,87 @@ def qr(address: str) -> str:
     return svg.replace("<svg ", '<svg role="img" aria-label="QR code for this page" ', 1)
 
 
-def control(address: str, title: str) -> str:
+# A page with something to tell city staff (a city page) carries the message in its head
+# (``letter_tag``), and the menu offers it as a plain message to edit and send.
+LETTER = re.compile(r'<meta name="share-letter" content="([^"]*)">')
+SUBJECT = re.compile(r'<meta name="share-letter-subject" content="([^"]*)">')
+# Where the page's own address goes in the message.
+LINK = "{link}"
+# The label of the menu item and the page's link.
+STAFF_LABEL = "Share this page with city staff"
+# The city page's message to city staff: what the page offers, never a list of corners
+# or a request (Geoff, 2026-12-17).  Edit the wording here.
+CITY_SUBJECT = "A bike safety map of {city} that may be useful"
+# What the page shows, each named only where the city's page has it.
+CITY_SHOWS = "where bike crashes have been reported"
+CITY_SHOWS_COMPARISON = "which intersections have had more crashes than similar ones"
+CITY_SHOWS_SCHOOLS = "the routes children are likely to take to school"
+CITY_LETTER = (
+    "Hello,\n\n"
+    "I came across bikesafetyca.org, which maps reported bike crashes in {city} using the"
+    " state's public crash records. I thought it might be useful in your work on street"
+    " safety.\n\n"
+    "The {city} page shows {shows}.\n\n"
+    "{link}\n\n"
+    "If anything on it looks wrong or out of date, the"
+    " people who run it would like to know: info@bikesafetyca.org.\n\n"
+    "Thank you for your work on safer streets in {city}.\n"
+)
+
+
+def city_letter(city: str, comparison: bool, schools: bool) -> tuple[str, str]:
+    """The city page's message to city staff, (subject, body), its address left as
+    ``LINK``.  It names what the page shows: the comparison with similar intersections
+    only with ``comparison`` and children's school routes only with ``schools``."""
+    parts = [CITY_SHOWS]
+    parts += [CITY_SHOWS_COMPARISON] if comparison else []
+    parts += [CITY_SHOWS_SCHOOLS] if schools else []
+    shows = (
+        parts[0]
+        if len(parts) == 1
+        else ", ".join(parts[:-1]) + ("," if len(parts) > 2 else "") + " and " + parts[-1]
+    )
+    body = CITY_LETTER.format(city=city, shows=shows, link=LINK)
+    return CITY_SUBJECT.format(city=city), body
+
+
+def letter_tag(said: str, subject: str = "") -> str:
+    """The head tags that give a page's message to city staff, and its subject if any."""
+    tag = f'<meta name="share-letter" content="{html.escape(said)}">'
+    return tag + (
+        f'<meta name="share-letter-subject" content="{html.escape(subject)}">' if subject else ""
+    )
+
+
+def letter(said: str, address: str) -> str:
+    """The message with the page's address in place of ``LINK`` (its paragraph dropped
+    with no address).  Plain, so the sender edits it in their own email app."""
+    if address:
+        return said.replace(LINK, address)
+    return said.replace(LINK + "\n\n", "").replace(LINK, "")
+
+
+# Where a page wants the message to city staff in its own text too (a phone's Share
+# opens the phone's share sheet, not the menu): ``fill`` puts a small link there.
+STAFF_SLOT = "<!--share-staff-->"
+
+
+def staff_href(address: str, subject: str, said: str) -> str:
+    """The mailto link that opens the message to city staff (``letter``) to edit."""
+    return f"mailto:?subject={quote(subject)}&body={quote(letter(said, address))}"
+
+
+def control(address: str, title: str, said: str = "", subject: str = "") -> str:
     """The Share button and its menu, for a page at ``address`` (none: a build with no
-    address for the site, so no QR code) titled ``title``."""
+    address for the site, so no QR code) titled ``title``; with ``said``, also a message
+    to city staff about it, under ``subject`` (the title without one)."""
     mail = f"mailto:?subject={quote(title)}&body={quote(address)}"
+    staff = (
+        f'<a class="share-staff" href="{html.escape(staff_href(address, subject or title, said))}">'
+        f"{STAFF_LABEL}</a>"
+        if said
+        else ""
+    )
     scan = (
         f'<details class="share-qr"><summary>Show a QR code</summary>{qr(address)}'
         "<p>Scan it with a phone's camera to open this page.</p></details>"
@@ -135,7 +212,7 @@ def control(address: str, title: str) -> str:
         '<label for="share-url">Link to this page</label>'
         f'<input id="share-url" class="share-url" readonly value="{html.escape(address)}">'
         '<button type="button" class="share-copy" hidden>Copy link</button>'
-        f'<a class="share-mail" href="{html.escape(mail)}">Email the link</a>'
+        f'<a class="share-mail" href="{html.escape(mail)}">Email the link</a>{staff}'
         f'{scan}<p class="share-said" role="status"></p></div></details>{STYLE}{SCRIPT}'
     )
 
@@ -143,10 +220,19 @@ def control(address: str, title: str) -> str:
 def fill(text: str, address: str) -> str:
     """The page with its share control in its slot; one with no slot is unchanged."""
     count = text.count(SLOT)
-    if count == 0:
-        return text
     if count > 1:
         raise ValueError("a page has more than one slot for its share control")
     found = TITLE.search(text)
     title = html.unescape(found.group(1)).strip() if found else ""
-    return text.replace(SLOT, control(address, title), 1)
+    told = LETTER.search(text)
+    said = html.unescape(told.group(1)) if told else ""
+    named = SUBJECT.search(text)
+    subject = html.unescape(named.group(1)) if named else title
+    link = (
+        f'<p class="sub"><a class="share-staff-here" href="{html.escape(staff_href(address, subject, said))}">'
+        f"{STAFF_LABEL}</a></p>"
+        if said
+        else ""
+    )
+    text = text.replace(STAFF_SLOT, link)
+    return text.replace(SLOT, control(address, title, said, subject), 1) if count else text

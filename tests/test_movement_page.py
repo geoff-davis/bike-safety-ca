@@ -4610,7 +4610,12 @@ def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
         "const lowered=T_.ids.panel.innerHTML;open.add('warnmore');draw();"
         "console.log(JSON.stringify({shut:lowered,opened:T_.ids.panel.innerHTML}));",
     )
-    short = '<p class="wshort"><b>⚠ Crash counts may be incomplete.</b></p>'
+    # The lowered sheet's one line is short and whole (RC-01: the full caution was cut off
+    # in the 170 px sheet), and says counts are a floor, not incomplete as a fact.
+    short = (
+        '<p class="wshort"><b>⚠ Police reporting flagged as unusual: counts are at least the'
+        " numbers shown.</b></p>"
+    )
     assert short in found["shut"] and "changed by late 2025." in found["shut"]
     assert 'id="warnmore"' in found["shut"]
     assert short not in found["opened"] and "More." in found["opened"]

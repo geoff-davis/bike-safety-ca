@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (accepted in round 3)
+- Status: in review (loop rough-change-test-2, merge of the updated #421)
 - Next action: none
 - Base commit: `fbd6d53` (branch `southbay-changes`, PR #421); snapshot: `/tmp/bsc-review/rough-change-test-r1/`
 - Open findings: none (RC-01 to RC-06 fixed; the round 3 wording note on "about 6" is left for a follow-up)
@@ -145,3 +145,17 @@ The diff reversed cleanly in check mode. All 23 targeted tests passed. Verificat
 - Both follow-ups verified. In a synthetic CLI check with mocked inputs and output, 11 usable months retained the counts, returned “nothing to test” with null share and expectation, and excluded the corner from the city line. Exactly 12 months qualified. With `--keep-flagged`, the 11-month case regained both flagged years and the additional event, giving 35 months and inclusion in the city line.
 - All 26 tests in `tests/test_rough_change.py` passed. The staged diff reversed cleanly in check mode. No open findings.
 - Verdict: accepted
+
+## Loop rough-change-test-2 (merge of the updated #421, 2026-12-18)
+
+- Loop: `rough-change-test-2`, round 1 of at most 3, expires 2026-12-18T02:04Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 13321ac (accepted) merged with c97d36e, the merge of the updated #420 into
+  #421 (under review as southbay-changes-2 round 1, same tree as its snapshot). Git
+  merged it with no conflict; not yet committed.
+- Snapshot: `/tmp/bsc-review/rough-change-test-2-r1`: `staged.diff` (the merge against
+  13321ac) and `over-421.diff` (the merged tree against c97d36e: what #423 adds).
+- Tree: `12e10d9027dbd0a70209e5daab4a2e179ffb87b6`
+- Expected: `over-421.diff` holds only #423's own change as accepted.
+- Please check: nothing from either side lost or reverted.
+- Checks: `make check` passed on the merged tree (2116 tests).

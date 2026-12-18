@@ -686,7 +686,12 @@ def slides(
             '<p class="small">Free and open source, from public crash records. Police reports'
             " miss many crashes, so a finding is a place to look, not a design."
             f"{contact}</p>"
-            f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
+            + "".join(
+                f'<p class="small">{e(said)}</p>'
+                for said in [build.reporting_caution(city)]
+                if said
+            )
+            + f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
             + (f" {e(build.HOSPITAL_CREDIT)}" if h is not None else "")
             + "</p></div>",
             "cover end",
