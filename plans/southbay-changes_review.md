@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: in review (loop southbay-changes-2, merge of the updated #420)
+- Status: complete (loop southbay-changes-2 accepted in round 1)
 - Next action: none
 - Base commit: `769e71e` (branch `eastbay-changes`, PR #420); snapshot: `/tmp/bsc-review/southbay-changes-r1/`
 - Open findings: none yet
@@ -63,3 +63,10 @@ The staged diff reversed cleanly in check mode and all 17 change-list and past-c
 - Expected: `over-420.diff` holds only #421's own change as accepted.
 - Please check: nothing from either side lost or reverted.
 - Checks: `make check` passed on the merged tree (2090 tests).
+
+## Verdict, southbay-changes-2, round 1
+
+- Both diffs passed the reverse check. I verified the merged and parent blob hashes for all changed files, including absence on the parent side for new files. The 24 incoming paths and eight PR 421 paths are disjoint. The test update retains Oakland and Berkeley, adds Cupertino and Palo Alto, and checks city slugs. No lost edits or conflict markers found.
+- Both readers agreed on dates and follow-up cutoffs at all four cities’ coordinates. Cupertino has 27 changes at 24 corners and Palo Alto has 26 at 19, including the three later changes from SB-02. All South Bay date and source pairs matched their project inventories.
+- All 221 targeted tests passed across six files. I used exact coordinates as site keys and did not recheck GIS matches, external sources or crash totals. No open findings.
+- Verdict: accepted
