@@ -588,6 +588,9 @@ index and its interval.
 
 ## Did one corner change?
 
+The method, its checks and its limits are written up in
+[How we judge whether a street change worked](change_evaluation_method.md).
+
 ```bash
 uv run python -m bike_safety_ca.checks.corner_change --config config/los_altos.yaml \
   --processed data/processed/los_altos --placebo 2021-01
@@ -598,13 +601,13 @@ label: "fewer than expected since the change", "no clear change yet", "more
 than expected", or "too soon to tell" while fewer than 36 months of records
 (`--too-soon`) follow the change. It is an empirical Bayes before/after study
 (the Highway Safety Manual's method). The before/after study above compares a
-corner with its own past, and that past is why the corner was listed: a corner
-picked for a bad stretch tends to have fewer crashes afterwards with no change
-at all. Here the count expected since the change, with no change, blends what
+corner with its own past. When a corner is picked after a bad stretch, its
+count can fall even without a project. Here the count expected since the change, with no change, blends what
 the rankings' model gives corners like it with the corner's own crashes before,
-and follows the trend of the same police agency's other intersections. A label
-other than "no clear change yet" needs a count since that would happen fewer
-than 1 time in 40 with no change. Each corner's line gives the counts, the
+and follows the trend of the same police agency's other intersections. Once 36
+months have passed, "fewer than expected" or "more than expected" needs a count
+since that would happen fewer than 1 time in 40 with no change, by the model's
+own tails; before that, the corner reads "too soon to tell" whatever its count. Each corner's line gives the counts, the
 expected count, its usual range, and what the plain comparison with the
 corner's own past would have expected. Two exceptions: a change is skipped,
 with the reason, when the police agency recorded fewer than 20 bike crashes at
@@ -613,9 +616,11 @@ its other intersections before it; and when it recorded fewer than 20 since
 but no expected count, whatever the months since.
 
 `--placebo YYYY-MM` adds a pretend change in that month at the corners with the
-most bike crashes before it (`--placebo-top`, 50), where nothing is known to
-have changed: nearly all should read "no clear change yet", and their pooled
-index should be near 1. Reporting changes are handled as in the before/after
+most bike crashes before it (`--placebo-top`, 50). They are picked by their
+crashes alone, without checking the change list, so some may have changed. Nearly
+all should read "no clear change yet", and their pooled index should be near 1,
+but this is a rough check, not a measure of how often the labels are wrong. The
+labels and the pooled figure are for screening only: see the method's review. Reporting changes are handled as in the before/after
 study.
 
 `config/streets/sf_quick_builds.yaml` lists San Francisco's quick-build
