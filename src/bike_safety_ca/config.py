@@ -115,6 +115,10 @@ class Config:
     # by crashes a year, which are shown alongside for reference.
     flagged_years: str = "leave_out"
     judge_by_share: bool = True
+    # Optional: a few plain sentences shown under the report's year-by-year chart of past
+    # changes (``checks.past_changes``), for what the counts alone cannot say about this
+    # city, such as when and where most changes were made.
+    past_changes_note: str = ""
     # Optional framings of the crash map to print with ``report map --pdf``.
     prints: tuple[Print, ...] = ()
     # Optional: draw the crash map's streets and crashes only within this many metres
@@ -348,6 +352,7 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
             f"{path}: judge_by_share: must be true or false, without quotes,"
             f" not {raw['judge_by_share']!r}"
         )
+    _past_note(raw.get("past_changes_note", ""), path)
     if not isinstance(raw.get("synthetic", False), bool):
         raise ValueError(
             f"{path}: synthetic: must be true or false, without quotes, not {raw['synthetic']!r}"
@@ -359,6 +364,20 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
     if raw.get("osm_date") is not None:
         raw["osm_date"] = _osm_date(raw["osm_date"], path)
     return raw
+
+
+def _past_note(note: Any, path: str | Path) -> str:
+    if not isinstance(note, str):
+        raise ValueError(f"{path}: past_changes_note: must be text, not {note!r}")
+    return " ".join(note.split())
+
+
+def past_note_of(path: str | Path) -> str:
+    """Only the city config's ``past_changes_note``, checked as ``load`` checks it."""
+    raw = yaml.safe_load(Path(path).read_text())
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: a config is a mapping of keys")
+    return _past_note(raw.get("past_changes_note", ""), path)
 
 
 def prints_of(path: str | Path) -> tuple[Print, ...]:

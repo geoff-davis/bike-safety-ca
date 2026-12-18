@@ -2302,7 +2302,8 @@ def _change_profile(profile: Mapping[str, Any], total: int, span: str) -> str:
         f"<p>The listed changes reached {total} corner{'' if total == 1 else 's'} {span}."
         f" At the {profile['corners']} with enough records, bike injury crashes {compared},"
         " compared with the rest of the city. This does not show that the changes caused"
-        " the difference.</p>"
+        " the difference: streets are often changed where, and when, other things are"
+        " changing too, and similar corners with no change can rise or fall as much.</p>"
         "<p>How this is measured: each corner's bike injury crashes are set against the"
         " bike crashes at the city's intersections with no listed change in the same"
         " months, using corners with records from four years before their first change to"
@@ -2532,8 +2533,11 @@ def _past_changes(held: Mapping[str, Any]) -> str:
     years = sorted({c["month"][:4] for r in rows for c in r["changes"]})
     span = f"from {years[0]} to {years[-1]}" if years[0] != years[-1] else f"in {years[0]}"
     profile = past.get("profile")
+    note = str(past.get("note") or "")
     if profile:
         lead = _change_profile(profile, total, span)
+        if note:
+            lead += f'<p class="past-note">{e(note)}</p>'
     else:
         lead = (
             f"<p>{'One corner has' if total == 1 else f'{total} corners have'} a confirmed change so"

@@ -33,3 +33,12 @@ longitude: [-122.6, -122.3]
 prints:
   - {name: city}
   - {name: downtown, centre: [37.776, -122.418], zoom: 14}
+# Shown under the report's chart of past changes (checked December 2026, from the
+# quick-build list's counts: see docs/change_evaluation_method.md).
+past_changes_note: >-
+  Most of these corners are downtown, and most of the changes were made from 2019 to
+  2021, so their four years after fall mostly in the pandemic years. Corners with no
+  listed change in the same part of the city, which had as many bike crashes four and
+  three years before, fell almost as much over the same years. In the later years the
+  records reach so far, the fifth to eighth after the changes (for fewer of the changed
+  corners each year), the changed corners' share was back where it was before.

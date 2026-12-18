@@ -2015,7 +2015,11 @@ def past_changes(city: build.City) -> dict[str, Any] | None:
     if not path.exists():
         return None
     held = json.loads(path.read_text())
-    return held if held.get("corners") else None
+    if not held.get("corners"):
+        return None
+    if city.past_note:
+        held["note"] = city.past_note
+    return held
 
 
 def change_states(city: build.City) -> list[dict[str, Any]]:
