@@ -380,7 +380,9 @@ def _plan(facts: cr.Facts) -> str:
     )
 
 
-def _end(facts: cr.Facts, briefing: str, credits: Sequence[str], links: Any) -> str:
+def _end(
+    facts: cr.Facts, briefing: str, credits: Sequence[str], links: Any, caution: str | None = None
+) -> str:
     names = {x["id"]: str(x["place"]) for x in facts.held["entries"]}
     places = set(names.values())
     steps = [
@@ -408,7 +410,8 @@ def _end(facts: cr.Facts, briefing: str, credits: Sequence[str], links: Any) -> 
         f'<p class="small">Places are compared with others in the city only. The next steps are'
         " questions to ask, not designs: what each place needs is for the city's engineers to"
         " decide.</p>"
-        f'<p class="small">Sources: {sources}</p></div>',
+        + (f'<p class="small">{e(caution)}</p>' if caution else "")
+        + f'<p class="small">Sources: {sources}</p></div>',
         "Next steps",
         "end",
     )
@@ -470,6 +473,7 @@ def page(
     credits: Sequence[str],
     draft: bool = False,
     links: Any = None,
+    caution: str | None = None,
 ) -> str:
     """The report's findings as a deck, three folders below the site's root. ``pictures``:
     the report's, by entry id and ``city_report.BAND_MAP``, beside the report's page;
@@ -484,7 +488,7 @@ def page(
         *(_place(facts, x, diagrams) for x in shown(held)),
         _patterns(facts),
         _plan(facts),
-        _end(facts, briefing, credits, links),
+        _end(facts, briefing, credits, links, caution),
     ]
     title = f"Bike safety in {city}: places to start (slides)"
     described = (

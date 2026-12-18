@@ -1248,6 +1248,22 @@ short tag for the corner's place, so it keeps naming the same corner however
 the ranks change. The city page's tables link to
 each corner's page under its name.
 
+A city page's Share menu also offers "Share this page with city staff": a
+short, plain message to edit in the sender's own email app, under the subject
+"A bike safety map of <city> that may be useful". It says what the page shows
+(the comparison with similar intersections and children's school routes only where
+the page has them), gives its link,
+gives an address for corrections, and
+thanks staff for their work. It names no corner and asks for nothing. The
+wording is in `share.CITY_LETTER` and `share.CITY_SUBJECT`, to edit in one
+place. The page carries it in `<meta name="share-letter">` and
+`<meta name="share-letter-subject">` tags in its head, which `share.fill`
+reads; a page without them has no such item. The city page also shows the
+same draft as a small link in its text (`share.STAFF_SLOT`), since on a
+phone Share opens the phone's own share sheet instead of the menu. A corner's
+own page has no such message: one about a single corner can read as a
+complaint.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash
@@ -1390,7 +1406,12 @@ nothing off the study's map, and each place's link opens the map there.
 
 The report's links are full `https://bikesafetyca.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with
-its stand-out corners shown (`crash-map.html?view=unusual`).
+its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
+corner, in the report, the briefing, the residents' version or the findings
+slides, opens the map on that corner's recorded crashes with their collision
+diagrams drawn (`crash-map.html?corner=<lat>,<lon>`), as the corner pages do.
+A corridor's link opens on its first corner the same way: its corners
+together fit only at a zoom too far out for the diagrams.
 
 The site build turns the facts into a printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says

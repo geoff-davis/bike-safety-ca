@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop change-method-7 accepted in round 1)
+- Status: complete (loop change-method-8 accepted in round 1)
 - Next action: methods review, round 1
 - Base commit: `3680e2e` (branch sf-quick-builds, PR #417); snapshot: `/tmp/bsc-review/change-method-r1/`
 - Open findings: none yet
@@ -574,4 +574,33 @@ Content recheck of the restructured write-up. Base commit: 8c10495.
 - Snapshot reviewed: /tmp/bsc-review/change-method-7-r1 (tree 927f2d67d2c7b5b6cadeea396921f75a167b133a)
 - CM-14 resolved. The four passages now specify proportional loss. With agency reports falling from 100 to 50, a corner going from 4 to 2 holds its 4% share. A drop from 4 to 1 still illustrates the uneven-loss caveat retained in Part 2.
 - The staged diff passed the reverse check. I found no lost method rule, numerical result or material caveat in the cuts. I checked the wording against the snapshot and did not recompute the underlying city results.
+- Verdict: accepted
+
+## Loop change-method-8 (merge of main, for Geoff's merge word on #418, 2026-12-18)
+
+- Loop: `change-method-8`, round 1 of at most 3, expires 2026-12-18T01:08Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: e53900a merged with origin/main 3b710b3 (merge not yet committed). Snapshot:
+  `/tmp/bsc-review/change-method-8-r1`: `staged.diff` (the merge against e53900a, that
+  is what main brings in) and `main_to_branch.diff` (the merged tree against main, that
+  is what #418 adds). Tree: `4f57023c93ef761641e166c544d0c86f2077d924`
+- Why: #416 and #417, which this branch was stacked on, were squash-merged into main, so
+  the branch conflicted with main in `checks/corner_change.py`,
+  `tests/test_corner_change.py`, `docs/guide.md` and `plans/sf-quick-builds_review.md`.
+  Main's versions of the two code files equal this branch's 3680e2e (the #417 head), so
+  the branch side was kept for them and for the three `guide.md` hunks (the change-method
+  edits since 3680e2e); `sf-quick-builds_review.md` took main's side (its final record).
+- Expected: `main_to_branch.diff` touches only the five files #418 changes since 3680e2e
+  (`change_evaluation_method.md`, `guide.md`, `change-method_review.md`,
+  `corner_change.py`, `test_corner_change.py`), with the same content as reviewed in
+  earlier loops; main's other changes (#412, #413, #415, #424) are kept unchanged.
+- Please check: nothing from main lost or reverted, nothing of #418's lost, no
+  conflict marker left.
+- Checks: `make check` passed on the merged tree (2073 tests).
+
+## Verdict, change-method-8, round 1
+
+- Both diffs reversed cleanly and every changed file matched the merged blob hash in its diff. I found no conflict markers. Relative to main, only the five expected PR 418 files changed. Relative to e53900a, the method document, corner code and tests are unchanged. Main’s final SF quick-build review record is intact.
+- Only docs/guide.md appears in both diffs. Its three method edits remain alongside the quick-build paragraph, and main’s staff email and collision diagram instructions remain in separate sections. I found no lost edits from either side.
+- All 542 tests across corner_change, reporting_caution, share, site and movement_page passed. This review checked the supplied merge against both diffs and did not recompute city results. No open findings.
 - Verdict: accepted
