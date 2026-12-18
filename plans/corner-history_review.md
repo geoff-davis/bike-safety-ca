@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (accepted round 2)
+- Status: complete (loop corner-history-3 accepted in round 1)
 - Next action: reviewer reviews round 1
 - Base commit: `9b39adc` (PR #413, corner-diagrams); snapshot: `/tmp/bsc-review/corner-history-r2/`
 - Open findings: none
@@ -88,4 +88,31 @@
 - CH-02 resolved. Missing or invalid DATA, SITES or TIMELINE suppressed the history. A valid empty DATA list with a change retained the zero counts.
 - CH-03 resolved. The two May 2021 labels now render once as “1,2”. Adjacent and distant changes passed the grouping tests.
 - The staged diff passed the reverse check. All eight corner-history tests and the extra synthetic probes passed in isolation with stubbed movement and page dependencies. I relied on the implementer's integration checks and did not run a browser or the full suite. No open findings.
+- Verdict: accepted
+
+## Loop corner-history-3 (merge of main, 2026-12-18)
+
+- Loop: `corner-history-3`, round 1 of at most 3, expires 2026-12-18T01:46Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: fa40ce0 (accepted head) merged with origin/main ec806c0 (#412, #413, #415,
+  #416, #417, #418, #424 squashed in). Merge not yet committed.
+- Snapshot: `/tmp/bsc-review/corner-history-3-r1`: `staged.diff` (the merge against
+  fa40ce0) and `over-main.diff` (the merged tree against main: what #426 adds).
+- Tree: `76aa7752ad13e173ff069d4774738745978184e8`
+- Conflicts: `site/corner_pages.py` (two hunks: this branch's `crash_map` variable and
+  the history section vs main's unchanged link) and `tests/test_site.py` (the
+  `page(..., data)` calls) took this branch's side; main's `build.caution_block(city)`
+  line merged in untouched. `plans/corner-arrival_review.md` and
+  `plans/email-text_review.md` (#413's and #412's records) took main's final copies.
+- Expected: `over-main.diff` holds only #426's own change (corner_history.py, its
+  tests, corner_pages.py, style.css, test_site.py, this record).
+- Please check: nothing from main lost or reverted (in particular the caution block and
+  the collision-diagram link on corner pages), nothing of #426's lost.
+- Checks: `make check` passed on the merged tree (2081 tests).
+
+## Verdict, corner-history-3, round 1
+
+- Both diffs reversed cleanly and every changed file matched its merged hash. Reversing the edits to corner_pages.py and test_site.py in memory recovered both parent hashes for each file. The two earlier review records match main. Only the six expected files differ from main. No conflict markers or lost edits found.
+- I rendered three synthetic pages with history and a reporting warning. The warning appeared once per page. The button and history link agreed for risk, stand-out and unpinned corners. In the JavaScript map fixture the boundary and interior links opened recorded crashes at zoom 18 and drew the expected diagrams with the correct area filters. Both unpinned links retained the coordinate fallback at zoom 18.
+- All 527 tests across corner_history, site, reporting_caution, share and movement_page passed. I did not inspect browser layout. No open findings.
 - Verdict: accepted

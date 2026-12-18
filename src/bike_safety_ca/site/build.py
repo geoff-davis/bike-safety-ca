@@ -695,6 +695,35 @@ def reporting_notes(city: City) -> list[str]:
     return [] if drops is None else reporting.drop_notes(drops, city.name)
 
 
+def reporting_caution(city: City) -> str | None:
+    """The one sentence on the city's police reporting (``checks.reporting.caution``) that
+    every page with its crash figures carries; None when the reporting check found no fall
+    or the city has no report folder."""
+    if getattr(city, "folder", None) is None:
+        return None
+    drops = _drops(city)
+    return None if drops is None else reporting.caution(drops, city.name)
+
+
+def caution_block(city: City) -> str:
+    """``reporting_caution`` as a page's note, in the city page's reporting style."""
+    said = reporting_caution(city)
+    return (
+        f'<div class="reporting"><p class="why">{WARN_ICON}<span>{e(said)}</span></p></div>'
+        if said
+        else ""
+    )
+
+
+def with_caution(body: str, city: City) -> str:
+    """``body`` with ``caution_block`` after its first heading (at the top with none)."""
+    block = caution_block(city)
+    if not block:
+        return body
+    at = body.find("</h1>")
+    return body[: at + 5] + block + body[at + 5 :] if at >= 0 else block + body
+
+
 def reports_stopped(city: City) -> bool:
     """Whether the page's date line points out a department that stopped filing
     (``reporting.stopped``, #191)."""
@@ -1636,6 +1665,7 @@ def city_page(
     # A change in police reporting: a quiet note under the map's way in, with the yearly
     # counts beside it so the change can be seen, not a warning over the whole section.
     notes = reporting_notes(city)
+    said = reporting_caution(city)
     # Why the chart is there comes first, then the counts, then the agency's detail (#309).
     # A fall in reported crashes is not said to be a fall in crashes.
     # With no yearly table there is no chart: then the line says what the change means
@@ -1644,8 +1674,14 @@ def city_page(
     reporting_note = (
         '<div class="reporting">'
         f'<p class="why">{WARN_ICON}<span>'
-        + ("This chart is here because police" if chart else "Police")
-        + f" reporting in {e(city.name)} appears to have changed."
+        # The site's one sentence on the reporting leads (``reporting_caution``), so the
+        # page gives one message; the check's detail follows it.
+        + (
+            e(said)
+            if said
+            else ("This chart is here because police" if chart else "Police")
+            + f" reporting in {e(city.name)} appears to have changed."
+        )
         + (" Fewer crashes in these counts" if chart else " Fewer recorded crashes")
         + " can mean fewer reports, not safer streets.</span></p>"
         + chart
@@ -4408,7 +4444,7 @@ def city_report_page(
         site.built,
         credits,
         edits,
-        reporting_notes(city),
+        [said for said in [reporting_caution(city)] if said] + reporting_notes(city),
         draft=draft,
         pictures=pictures,
         details=not city.hold_brief_details,
@@ -4441,7 +4477,7 @@ def city_report_page(
     staff = shell(
         site,
         f"{city.name}: places to start",
-        body,
+        with_caution(body, city),
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", None)],
         kind="report",
@@ -4470,6 +4506,7 @@ def city_report_page(
         credits,
         draft=draft is not None,
         links=SOURCE_LINKS,
+        caution=reporting_caution(city),
     )
     slides_page = f"{findings_deck.FOLDER}/index.html"
     who = (
