@@ -4549,18 +4549,53 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
         mock.patch.object(corner_pages.build, "road_note", return_value=""),
         mock.patch.object(corner_pages.build, "shell", side_effect=lambda *a, **k: a[2]),
     ):
-        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
         # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
         assert 'crash-map.html?corner=37.00000,-122.00000"' in body
+        # The crash history's link goes there too (CH-01).
+        crash = {"ym": "Jun 2016", "sv": "3", "si": None, "lat": 37.0, "lon": -122.0}
+        mapped = {"DATA": [crash], "TIMELINE": {"a": "2015-01", "b": "2024-12"}, "SITES": []}
+        body = corner_pages.page(None, Town(), corner, mapped)  # type: ignore[arg-type]
+        assert body.count('href="../../crash-map.html?corner=37.00000,-122.00000"') == 2
+        assert "See each crash on the crash map" in body
+        # CC-08: with the crash history on the page, the change note gives the standing
+        # without the ranking's rates, which count the change's month as since.
+        noted = corner | {
+            "change": "Changed: lane, May 2021. Bike crashes a year: 0.6 before, 1.1 since.",
+            "change_brief": "Changed: lane, May 2021.",
+        }
+        body = corner_pages.page(None, Town(), noted, mapped)  # type: ignore[arg-type]
+        assert "Changed: lane, May 2021.</p>" in body and "1.1 since" not in body
+        body = corner_pages.page(None, Town(), noted, {})  # type: ignore[arg-type]
+        assert "1.1 since" in body
+        # A watching corner's note on such a page claims no direction either (CC-08).
+        from bike_safety_ca.report import changed
+
+        state = {
+            "month": "2022-08",
+            "changes": [{"month": "2022-08", "label": "Protected bike lane"}],
+            "rate": {"before": {"per_year": 2.51}, "since": {"per_year": 2.48}},
+            "state": "watching",
+            "reason": "fewer",
+            "word": "no clear change",
+            "history": [],
+        }
+        watched = corner | {
+            "change": changed.note(state),
+            "change_brief": changed.note(state, rates=False),
+        }
+        body = corner_pages.page(None, Town(), watched, mapped)  # type: ignore[arg-type]
+        assert "Changed, still watching: Protected bike lane, August 2022." in body
+        assert "Fewer so far" not in body and "2.48" not in body
         # A risky pin of the same number and streets somewhere else is another corner's,
         # from a map made before the ranks moved: the stand-out pin is used.
         held["risk"] = {(2, "Elm St / Main St"): "37.10000,-122.00100"}
-        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
         # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
         assert 'crash-map.html?corner=37.00000,-122.00000"' in body
         # With no pin in the right place, the map opens close on the corner, naming none.
         held["unusual"] = {(1, "Elm St / Main St"): "37.10000,-122.00100"}
-        body = corner_pages.page(None, Town(), corner)  # type: ignore[arg-type]
+        body = corner_pages.page(None, Town(), corner, {})  # type: ignore[arg-type]
         assert 'crash-map.html#37.00000,-122.00000,18"' in body
         assert "corner=" not in body
 

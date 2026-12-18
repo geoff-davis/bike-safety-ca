@@ -179,3 +179,23 @@ def test_an_earlier_change_is_told_as_history() -> None:
     assert "Before the December 2017 change, about 1.5 bike crashes a year;" in text
     assert "from it until August 2025, about 0.4." in text
     assert changed.history([{"month": "2017-12", "before": {}, "since": {}}], "2025-08") == ""
+
+
+def test_a_note_without_rates_keeps_the_standing_but_says_no_figures() -> None:
+    # CC-08: a corner page with its own crash history gives the standing only.
+    earlier = [{"month": "2019-03", "before": {"per_year": 2.0}, "since": {"per_year": 1.0}}]
+    row = _row([0, 0], "watching", "fewer", history=earlier)
+    full = changed.note(row)
+    assert "Bike crashes a year" in full and "Before the March 2019 change" in full
+    brief = changed.note(row, rates=False)
+    assert brief.startswith("Changed, still watching: Protected bike lane on Elm Street")
+    assert brief.endswith("Off the ranked list for now; not called fixed.")
+    assert "a year" not in brief and "Before the" not in brief and "  " not in brief
+    # No direction either: the ranking's months and the page's history can disagree.
+    assert "Fewer" not in brief and "Lower" not in brief
+    shared = changed.note(row | {"by_share": True, "word": "no clear change"}, rates=False)
+    assert "Lower" not in shared and "share" not in shared
+    soon = changed.note(_row([0, 0], "watching", "too_soon", month="2025-08"), rates=False)
+    assert "Too soon to tell; check again from August 2027." in soon
+    noted = changed.note(_row([0, 0], "noted", "no_lower"), rates=False)
+    assert noted == "Changed: Protected bike lane on Elm Street, May 2022."

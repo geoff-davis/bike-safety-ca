@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: in review (loop southbay-changes-2, merge of the updated #420)
+- Status: complete (loop southbay-changes-3 accepted in round 1)
 - Next action: none
 - Base commit: `769e71e` (branch `eastbay-changes`, PR #420); snapshot: `/tmp/bsc-review/southbay-changes-r1/`
 - Open findings: none yet
@@ -63,3 +63,33 @@ The staged diff reversed cleanly in check mode and all 17 change-list and past-c
 - Expected: `over-420.diff` holds only #421's own change as accepted.
 - Please check: nothing from either side lost or reverted.
 - Checks: `make check` passed on the merged tree (2090 tests).
+
+## Verdict, southbay-changes-2, round 1
+
+- Both diffs passed the reverse check. I verified the merged and parent blob hashes for all changed files, including absence on the parent side for new files. The 24 incoming paths and eight PR 421 paths are disjoint. The test update retains Oakland and Berkeley, adds Cupertino and Palo Alto, and checks city slugs. No lost edits or conflict markers found.
+- Both readers agreed on dates and follow-up cutoffs at all four cities’ coordinates. Cupertino has 27 changes at 24 corners and Palo Alto has 26 at 19, including the three later changes from SB-02. All South Bay date and source pairs matched their project inventories.
+- All 221 targeted tests passed across six files. I used exact coordinates as site keys and did not recheck GIS matches, external sources or crash totals. No open findings.
+- Verdict: accepted
+
+## Loop southbay-changes-3 (merge of main after #420 merged, 2026-12-18)
+
+- Loop: `southbay-changes-3`, round 1 of at most 3, expires 2026-12-18T02:37Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer-2.
+- Base: 4854fe0 (accepted in southbay-changes-2) merged with origin/main (#420 squashed
+  in as 3ad2c69). Not yet committed.
+- Snapshot: `/tmp/bsc-review/southbay-changes-3-r1`: `staged.diff` (the merge against 4854fe0), `over-main.diff`
+  (the merged tree against main) and `own-change.diff` (#421's own change, b21747b to
+  4854fe0, as accepted). The last two should match file for file.
+- Tree: `27bad48e3c1d11e4c5d17198398e36c11e4ad0b4`
+- Conflict: `tests/test_change_lists.py` (add/add, as #420 came in squashed): #421's
+  side kept (all four cities, and the city-slug check).
+- Checks: `make check` passed on the merged tree (2098 tests).
+
+## Verdict, southbay-changes-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/southbay-changes-3-r1 (tree 27bad48e3c1d11e4c5d17198398e36c11e4ad0b4)
+- over-main.diff is byte-for-byte identical to own-change.diff. All three diffs passed the reverse check. I verified the merged and parent blob hashes or prior absence for all six incoming paths and eight #421 paths. The two sets are disjoint. No lost edits or conflict markers found.
+- The resolution in tests/test_change_lists.py retains Oakland and Berkeley, adds Cupertino and Palo Alto, and checks the city slug for all four.
+- All 216 tests passed across change_lists, past_changes, corner_change, corner_history and site. I did not rerun the full suite. No open findings.
+- Verdict: accepted

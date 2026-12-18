@@ -94,8 +94,24 @@ def check_from(month: str) -> str:
     return _month(f"{later // 12}-{later % 12 + 1:02d}")
 
 
-def note(row: Mapping[str, Any]) -> str:
-    """What the map says of a changed corner, in plain words."""
+def note(row: Mapping[str, Any], rates: bool = True) -> str:
+    """What the map says of a changed corner, in plain words. Without ``rates`` the
+    figures, earlier changes and direction are left out, for a page that gives the
+    corner's crash history itself, counted over other months (CC-08)."""
+    if not rates:
+        # The standing only: no figures, and no direction, which the ranking's months
+        # might give one way and the page's history the other.
+        if row["state"] == "watching":
+            soon = (
+                f" Too soon to tell; check again from {check_from(str(row['month']))}."
+                if row["reason"] == "too_soon"
+                else ""
+            )
+            return (
+                f"Changed, still watching: {_what(row)}.{soon} Off the ranked list for now;"
+                " not called fixed."
+            )
+        return f"Changed: {_what(row)}."
     shown = figures(row)
     if row["state"] == "watching":
         if row["reason"] == "too_soon":

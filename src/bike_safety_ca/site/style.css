@@ -764,3 +764,12 @@ main.report { max-width: 960px; }
 .report .band:has(> figure.bmap) figure.qr { order: 3; }
 /* A briefing card with its picture needs the width of one: one card a row (RRS-01). */
 .report.briefing ol.corners:has(a.pic) { grid-template-columns: minmax(0, 1fr); }
+
+/* A corner page's crash history: the crash map pop-up's timeline, larger (corner_history.py). */
+figure.corner-history { margin: .4rem 0 1rem; max-width: 30em; }
+svg.corner-timeline { width: 100%; height: auto; display: block; }
+.tl-key { color: #5d646c; font-size: 13px; line-height: 1.5; margin: .3rem 0 0; }
+.tl-key span { white-space: nowrap; margin-right: .6em; }
+.tl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.tl-key i.span { width: 14px; height: 4px; border-radius: 0; vertical-align: 2px; }
+ol.corner-changes li { margin-bottom: .5rem; }
