@@ -289,6 +289,31 @@ def at_place(crashes: pd.DataFrame, place: Place, project: Any, radius: float) -
     return mask
 
 
+def flagged_years(crash_folder: Path, config: Any, keep: bool = False) -> set[tuple[str, int]]:
+    """(agency, year) pairs whose reports ran short (``reporting.department_short_years``
+    on the crash folder's table): the one set of flagged years the caution reads too.  What
+    a tool does with them (leave them out, keep them, judge by share) is the city's
+    ``flagged_years`` and ``judge_by_share`` settings."""
+    from bike_safety_ca.checks import reporting
+
+    if keep or config.flagged_years == "keep":
+        return set()  # flagged years kept (the city's setting or --keep-flagged): no table needed
+    crashes = reporting.load(
+        crash_folder, config.crs, config.first_year, unknown=True, columns=reporting.DROP_FIELDS
+    )
+    # Can the table judge the city's own police against its neighbours?  Judged on the
+    # same cities, peers and zero-filled base years as the flags themselves (SYP-04).
+    why = reporting.short_years(crashes, config.city).attrs.get("unjudged")
+    if why:
+        raise SystemExit(
+            f"{crash_folder}: cannot judge {config.city}'s reporting years ({why}); give"
+            " --area-crashes the area's crash folder (the report's), or keep flagged years"
+            " (the city's flagged_years: keep, or rough_change's --keep-flagged)"
+        )
+    found = reporting.department_short_years(crashes)
+    return {(str(a), int(y)) for a, y in zip(found.reporting_agency, found.year, strict=True)}
+
+
 def reporting_tables(crash_folder: Path, processed: Path) -> list[Path]:
     """The agency reporting tables for a build: the crash folder's own, else those of the
     county folders a combined build was made from."""
@@ -372,14 +397,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--crashes", type=Path, help="crash tables (default: <processed>/crashes)")
     parser.add_argument("--changes", type=Path, default=Path("config/streets/changes.yaml"))
     parser.add_argument("--corridors", type=Path, help="CSV of changed street stretches")
-    parser.add_argument(
-        "--reporting",
-        type=Path,
-        nargs="+",
-        help="agency reporting tables (default: the crash folder's, else each county folder's)",
-    )
     parser.add_argument("--radius", type=float, default=RADIUS_M)
     parser.add_argument("--out", type=Path, help="CSV of the per-place counts")
+    parser.add_argument(
+        "--area-crashes",
+        type=Path,
+        help="the crash folder whose table, with the neighbouring cities, the flagged"
+        " reporting years are judged from: the one the report's caution reads (default: the"
+        " city's own, which a city-only table cannot judge)",
+    )
     args = parser.parse_args(argv)
     config = load_config(args.config)
     places: list[Place] = []
@@ -393,15 +419,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     folder = args.crashes or args.processed / "crashes"
     crashes = load(config, args.processed, folder)
     to_xy = Transformer.from_crs("EPSG:4326", config.crs, always_xy=True)
-    tables = args.reporting or reporting_tables(folder, args.processed)
-    if not tables:
-        raise SystemExit(
-            "no agency reporting table (crashes_merged_agency_reporting.csv): build the crash"
-            " tables, or give --reporting"
-        )
-    marked: set[tuple[str, int]] = set()
-    for path in tables:
-        marked |= flags(pd.read_csv(path, dtype={"reporting_agency": str}))
+    marked = flagged_years(args.area_crashes or folder, config)
     table, total, skipped = run(
         crashes,
         places,

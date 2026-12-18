@@ -94,6 +94,14 @@ def check_from(month: str) -> str:
     return _month(f"{later // 12}-{later % 12 + 1:02d}")
 
 
+UNMEASURED = " Too little usable police record since the change to tell; it stays on the list."
+
+
+def _unmeasured(row: Mapping[str, Any]) -> str:
+    """The plain reason a changed corner could not be measured, or nothing."""
+    return UNMEASURED if row.get("reason") == "unmeasured" else ""
+
+
 def note(row: Mapping[str, Any], rates: bool = True) -> str:
     """What the map says of a changed corner, in plain words. Without ``rates`` the
     figures, earlier changes and direction are left out, for a page that gives the
@@ -111,7 +119,7 @@ def note(row: Mapping[str, Any], rates: bool = True) -> str:
                 f"Changed, still watching: {_what(row)}.{soon} Off the ranked list for now;"
                 " not called fixed."
             )
-        return f"Changed: {_what(row)}."
+        return f"Changed: {_what(row)}.{_unmeasured(row)}"
     shown = figures(row)
     if row["state"] == "watching":
         if row["reason"] == "too_soon":
@@ -131,7 +139,7 @@ def note(row: Mapping[str, Any], rates: bool = True) -> str:
             f" {history(row.get('history') or [], str(row['month']))}"
             " Off the ranked list for now; not called fixed."
         ).replace("  ", " ")
-    return f"Changed: {_what(row)}. {shown} {history(row.get('history') or [], str(row['month']))}".strip().replace(
+    return f"Changed: {_what(row)}.{_unmeasured(row)} {shown} {history(row.get('history') or [], str(row['month']))}".strip().replace(
         "  ", " "
     )
 

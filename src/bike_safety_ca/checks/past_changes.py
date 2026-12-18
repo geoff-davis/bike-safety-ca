@@ -39,11 +39,10 @@ import pandas as pd
 from bike_safety_ca.checks.before_after import (
     RADIUS_M,
     complete_through,
-    flags,
+    flagged_years,
     month_number,
     month_of,
     month_text,
-    reporting_tables,
 )
 
 BEFORE_MONTHS = 48  # the most months counted before a corner's first change
@@ -353,21 +352,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="changes files (the format of config/streets/changes.yaml)",
     )
     parser.add_argument("--out", type=Path, required=True, help="the city's output folder")
-    parser.add_argument("--reporting", type=Path, nargs="+", help="agency reporting tables")
     parser.add_argument(
         "--source",
         action="append",
         default=[],
         help="who the changes come from, for the report's credits (repeatable)",
     )
+    parser.add_argument(
+        "--area-crashes",
+        type=Path,
+        help="the crash folder whose table, with the neighbouring cities, the flagged"
+        " reporting years are judged from: the one the report's caution reads (default: the"
+        " city's own, which a city-only table cannot judge)",
+    )
     args = parser.parse_args(argv)
     config = load_config(args.config)
     sites, _, events = load(config, args.processed)
-    tables = args.reporting or reporting_tables(args.processed / "crashes", args.processed)
-    marked: set[tuple[str, int]] = set()
-    for path in tables:
-        table = pd.read_csv(path, dtype={"reporting_agency": str})
-        marked |= flags(table) | between_falls(table)
+    marked = flagged_years(args.area_crashes or args.processed / "crashes", config)
     to_xy = Transformer.from_crs("EPSG:4326", config.crs, always_xy=True)
 
     def site_at(lat: float, lon: float) -> Any:

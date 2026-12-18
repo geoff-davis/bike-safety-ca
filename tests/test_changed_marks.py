@@ -199,3 +199,12 @@ def test_a_note_without_rates_keeps_the_standing_but_says_no_figures() -> None:
     assert "Too soon to tell; check again from August 2027." in soon
     noted = changed.note(_row([0, 0], "noted", "no_lower"), rates=False)
     assert noted == "Changed: Protected bike lane on Elm Street, May 2022."
+
+
+def test_an_unmeasured_change_says_so_plainly_and_stays_listed() -> None:
+    # Years of short police reporting left out can leave too few months since to measure.
+    row = _row([0, 0], "noted", "unmeasured")
+    for said in (changed.note(row), changed.note(row, rates=False)):
+        assert "Too little usable police record since the change to tell" in said
+        assert "it stays on the list." in said and "  " not in said
+    assert "Too little" not in changed.note(_row([0, 0], "noted", "no_lower"), rates=False)

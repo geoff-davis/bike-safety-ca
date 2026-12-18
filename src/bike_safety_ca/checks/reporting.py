@@ -744,8 +744,45 @@ SHORT_COLUMNS = ["year", "level", "tier"]
 OUTSIDE = r"9\d{3}|\d{2}00"
 
 
-def short_years(crashes: pd.DataFrame, city: str) -> pd.DataFrame:
+def _complete_months(crashes: pd.DataFrame) -> int:
+    """How many months of the table's last year count: those before the latest month (cut
+    off mid-month) and before the months still filling in with late reports
+    (``before_after.complete_through``, judged from the injury crashes).  0 when none do."""
+    from bike_safety_ca.checks.before_after import complete_through, month_of
+
+    dates = pd.to_datetime(crashes.collision_date)
+    injury = pd.Series(True, index=crashes.index)
+    if "injury_crash" in crashes:
+        injury &= crashes.injury_crash.fillna(False).astype(bool)
+    if "possible_duplicate_of" in crashes:
+        injury &= crashes.possible_duplicate_of.isna()
+    end = complete_through(month_of(dates[injury]), int(month_of(dates).max()) - 1)
+    return max(0, end - (int(crashes.year.max()) - 2000) * 12 + 1)
+
+
+def _peer_trend(counts: pd.DataFrame, usual: pd.DataFrame) -> pd.Series:
+    """The area's trend for each year: the median of the peers' reports against their own
+    usual levels, leaving out a peer's own short years (under ``SHORT_CUT`` of the first
+    median and at most ``SHORT_P`` likely at it), so a peer whose police filed short does
+    not lower the bar for the city.  A year every peer was short in keeps the first median.
+    """
+    from scipy.stats import poisson
+
+    ratio = counts / usual.where(usual > 0)  # ``usual``: each peer's usual level, by year
+    first = ratio.median()
+    expected = usual * first
+    odds = pd.DataFrame(poisson.cdf(counts, expected), index=counts.index, columns=counts.columns)
+    short = ratio.lt(first * (SHORT_CUT - TINY)) & odds.le(SHORT_P)
+    return ratio.mask(short).median().fillna(first)
+
+
+def short_years(crashes: pd.DataFrame, city: str, by_agency: bool = False) -> pd.DataFrame:
     """Years the city's police reports run short of its neighbours' trend.
+
+    With ``by_agency``, ``city`` is a department's code instead, and the department's
+    reports anywhere in the table are judged against every other department's, the
+    Highway Patrol's and the sheriff's included, by the same rule, with no ``part`` year
+    (``department_short_years``).
 
     ``crashes`` is ``load``'s table for the area (with ``unknown`` reports).  A city's own
     police reports are every department's but the Highway Patrol's and the sheriff's
@@ -753,68 +790,151 @@ def short_years(crashes: pd.DataFrame, city: str) -> pd.DataFrame:
     city in the table filing at least ``SHORT_LEVEL`` a year then is a peer, and the
     area's trend for a year is the median of the peers' reports against their own usual
     levels, so one peer's own gap or a table that covers a peer only in part does not move
-    it.  ``level`` is the city's reports against its usual level times that trend (1 = as
-    usual).  A year is ``short`` when its level is under ``SHORT_CUT`` and a count so low
-    would come at most ``SHORT_P`` of the time (Poisson) at the trend.  It is ``part``
+    it, with each peer's own short years left out (``_peer_trend``).  ``level`` is the
+    city's reports against its usual level times that trend (1 = as usual), from the reports as filed.
+    A year is ``short`` when its level is under ``SHORT_CUT`` and a count so low would come at most ``SHORT_P`` of the time (Poisson) at the trend.  It is ``part``
     (partly short) when its level is under ``PART_CUT`` at the same odds, a neighbouring
     year is short, and the Highway Patrol's reports in the city did not fall alike (a
-    fall in both is fewer trips, as in 2020).  The last, unfinished year is judged as it
-    stands, the peers' as unfinished.  Only the years the table covers count, base years
-    included.  With fewer than ``SHORT_LEVEL`` Highway Patrol reports a year in the city,
-    no year is ``part``: there are too few to tell fewer trips from fewer reports.  Empty
+    fall in both is fewer trips, as in 2020).  The last year counts only its complete
+    months (``_complete_months``), each city's against the same months of its base years.
+    Only the years the table covers count, base years included; a base year is never
+    flagged, since a fall inside the years that set the usual level is a change of level,
+    not a gap.  A city with too few reports of its own police (policed by contract) takes
+    the sheriff's reports in the city as its own.  With fewer than ``SHORT_LEVEL``
+    Highway Patrol reports a year in the city, no year is ``part``: there are too few to tell fewer trips from fewer reports.  Empty
     with too few base years or reports, or fewer than two peers.
     """
     from scipy.stats import poisson
 
-    none = pd.DataFrame(columns=SHORT_COLUMNS)
-    if crashes.empty:
+    def unjudged(why: str) -> pd.DataFrame:
+        """No years, and why the city could not be judged (``attrs["unjudged"]``)."""
+        none = pd.DataFrame(columns=SHORT_COLUMNS)
+        none.attrs["unjudged"] = why
         return none
+
+    if crashes.empty:
+        return unjudged("no crash records")
     agency = crashes.reporting_agency.astype("string").fillna("")
     named = crashes.CITY.astype("string").str.upper().fillna("")
     police = agency.ne("") & ~agency.str.fullmatch(OUTSIDE).fillna(False)
+    if by_agency:
+        named, police = agency.str.upper(), agency.ne("")
     # Only the years the table covers: a base year before its first would count as none.
     years = list(range(max(SHORT_BASE[0], int(crashes.year.min())), int(crashes.year.max()) + 1))
     base = [y for y in SHORT_BASE if y in years]
     if len(base) < STEP_YEARS:
-        return none
-    counts = (
-        crashes[police & named.ne("")]
-        .groupby([named[police & named.ne("")], "year"])
-        .size()
-        .unstack(fill_value=0)
-        .reindex(columns=years, fill_value=0)
-        .astype(float)
-    )
+        return unjudged("too few base years")
+    if not by_agency:
+        # A city policed by contract (too few reports of its own police in the base years,
+        # which a later gap cannot change): the sheriff's reports in the city are its own.
+        own = police & named.eq(city.upper()) & crashes.year.isin(base)
+        if own.sum() < SHORT_LEVEL * len(base):
+            sheriff = agency.str.fullmatch(r"\d{2}00").fillna(False) & named.eq(city.upper())
+            police = police | sheriff
+    # The table's last calendar year counts only its complete months (``_complete_months``),
+    # against the same months of the base years: late filing leaves the latest months thin.
+    last_year = int(crashes.year.max())
+    through = _complete_months(crashes)
+    if through == 0:
+        years = [y for y in years if y != last_year]
+    if len(years) <= len(base):
+        return unjudged("no year after the base years")
+    partial = 0 < through < 12
+    moy = pd.to_datetime(crashes.collision_date).dt.month
+    kept = crashes.year.lt(last_year) | moy.le(through)
+
+    def tally(rows: pd.Series, by: pd.Series, columns: list[int]) -> pd.DataFrame:
+        return (
+            crashes[rows]
+            .groupby([by[rows], "year"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(columns=columns, fill_value=0)
+            .astype(float)
+        )
+
+    mask = police & named.ne("") & kept
+    counts = tally(mask, named, years)  # reports as filed, never scaled
     usual = counts[base].median(axis=1)
+    # Each year's usual level: the base median, the last year's over the same months only.
+    usual_by_year = pd.DataFrame(dict.fromkeys(years, usual))
+    if partial:
+        same = police & named.ne("") & moy.le(through)
+        usual_by_year[last_year] = tally(same, named, base).reindex(counts.index).median(axis=1)
     if city.upper() not in counts.index or usual[city.upper()] < SHORT_LEVEL:
-        return none
+        return unjudged("too few reports of its own police in the base years")
     peers = usual.index[usual.ge(SHORT_LEVEL) & usual.index.to_series().ne(city.upper())]
     if len(peers) < 2:
-        return none
-    trend = counts.loc[peers].div(usual[peers], axis=0).median()
-    mine = counts.loc[city.upper()]
-    expected = usual[city.upper()] * trend
-    level = mine / expected.where(expected > 0)
+        return unjudged("fewer than two neighbouring cities to compare with")
+    trend = _peer_trend(counts.loc[peers], usual_by_year.loc[peers])
+    mine = pd.Series(counts.loc[city.upper()], index=years, dtype=float)
+    expected = pd.Series(usual_by_year.loc[city.upper()] * trend, index=years, dtype=float)
+    level = mine / expected.where(expected.gt(0))  # NaN where the same months held none
     unlikely = pd.Series(
-        [bool(poisson.cdf(mine[y], expected[y]) <= SHORT_P) for y in years], index=years
+        [bool(expected[y] > 0 and poisson.cdf(mine[y], expected[y]) <= SHORT_P) for y in years],
+        index=years,
     )
-    short = level.lt(SHORT_CUT - TINY) & unlikely
-    chp = crashes.year[named.eq(city.upper()) & agency.str.fullmatch(r"9\d{3}").fillna(False)]
-    chp = chp.value_counts().reindex(years, fill_value=0).astype(float)
+    # A base year is never flagged, nor counts as the short year beside another (SYP-03).
+    short = level.lt(SHORT_CUT - TINY) & unlikely & ~level.index.isin(base)
+    patrol = named.eq(city.upper()) & agency.str.fullmatch(r"9\d{3}").fillna(False)
+    chp = crashes.year[patrol & kept].value_counts().reindex(years, fill_value=0).astype(float)
     chp_usual = float(chp[base].median())
+    chp_base = pd.Series(chp_usual, index=years)
+    if partial:
+        same_months = crashes.year[patrol & moy.le(through)].value_counts()
+        chp_base[last_year] = float(same_months.reindex(base, fill_value=0).median())
     # Too few Highway Patrol reports to tell fewer trips from fewer reports: no part year.
-    chp_level = chp / (chp_usual * trend) if chp_usual >= SHORT_LEVEL else None
+    chp_level = (
+        chp / (chp_base * trend).where(chp_base > 0)
+        if chp_usual >= SHORT_LEVEL and not by_agency
+        else None
+    )
     rows = []
     for year in years:
+        if year in base:
+            continue  # a fall inside the base years is a change of level, not a gap
         if short[year]:
             rows.append([year, round(float(level[year]), 3), "short"])
             continue
         beside = any(bool(short.get(y, False)) for y in (year - 1, year + 1))
         # A hair's tolerance, so a fall exactly CHP_ALIKE apart is not alike (RW-03).
-        alike = chp_level is None or chp_level[year] < level[year] + CHP_ALIKE - TINY
+        # Part only on a Highway Patrol level that held up: one missing (no reports in
+        # the same months of the base years) is no evidence that trips did not fall (SYP-07).
+        alike = chp_level is None or not chp_level[year] >= level[year] + CHP_ALIKE - TINY
         if beside and unlikely[year] and level[year] < PART_CUT - TINY and not alike:
             rows.append([year, round(float(level[year]), 3), "part"])
     return pd.DataFrame(rows, columns=SHORT_COLUMNS)
+
+
+DEPARTMENT_COLUMNS = ["reporting_agency", "year", "level", "tier"]
+
+
+def department_short_years(crashes: pd.DataFrame) -> pd.DataFrame:
+    """Every department's short years in the area's table: the one set of flagged years
+    the caution and the before/after tools read (``before_after.flagged_years``).
+
+    A city police department (any code but ``OUTSIDE``) takes its city's ``short_years``,
+    ``part`` years included, the city being where most of its reports are; the Highway
+    Patrol and the sheriffs are judged as departments (``short_years`` ``by_agency``).
+    """
+    if crashes.empty:
+        return pd.DataFrame(columns=DEPARTMENT_COLUMNS)
+    agency = crashes.reporting_agency.astype("string").fillna("")
+    named = crashes.CITY.astype("string").str.upper().fillna("")
+    frames = []
+    for code in sorted(set(agency[agency.ne("")])):
+        if re.fullmatch(OUTSIDE, code):
+            found = short_years(crashes, code, by_agency=True)
+        else:
+            home = named[agency.eq(code) & named.ne("")]
+            if home.empty:
+                continue
+            found = short_years(crashes, str(home.mode().iloc[0]))
+        if not found.empty:
+            frames.append(found.assign(reporting_agency=code)[DEPARTMENT_COLUMNS])
+    if not frames:
+        return pd.DataFrame(columns=DEPARTMENT_COLUMNS)
+    return pd.concat(frames, ignore_index=True)
 
 
 def _year_runs(years: list[int]) -> list[list[int]]:
