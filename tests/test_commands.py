@@ -1182,14 +1182,17 @@ def test_the_report_command_writes_the_summaries_and_the_map(
         "cyclists_by_age",
         "records",  # the months the crashes cover, for the site's "records to"
     ]
-    # The city alone also gets its departments' lasting falls in reporting: none here.
+    # The city alone also gets its departments' lasting falls in reporting and the
+    # years its own police appear to have filed short: none of either here.
     assert written == sorted(
         [
             *(f"{scope}_{name}.csv" for scope in ("alder", "area") for name in names),
             "alder_reporting.csv",
+            "alder_reporting_years.csv",
         ]
     )
     assert pd.read_csv(out / "summary" / "alder_reporting.csv").empty
+    assert pd.read_csv(out / "summary" / "alder_reporting_years.csv").empty
     span = pd.read_csv(out / "summary" / "area_records.csv", index_col=0, dtype=str)
     assert list(span.loc["all"]) == ["2020-02", "2024-06"]  # the made-up town's first and last
     child = "Cyclist 15 or under"  # the config's child age, not the 18 of the fixed names
@@ -1369,7 +1372,8 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     maps = [c[-1] for c in printed if "crash_movement_map.html" in c[-1]]
     urls = {u.split("crash_movement_map.html")[1] for u in maps}
     assert "" in urls and "?view=risk#34.05000,-118.05000,15" in urls
-    assert any(u.startswith("#") and u.endswith(",18") for u in urls)
+    # A framing at a corner asks for its title by name (the paper says which corner it is).
+    assert any(u.startswith("?place=") and "#" in u and u.endswith(",18") for u in urls)
     assert all((out / f"{n}.pdf").exists() for n in ("whole", "corner", "spot"))
 
     # A name that is not on the map stops the command before anything is printed.
@@ -1424,6 +1428,11 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
         out,
     )
     assert (out / "unusual_corners.pdf").exists()
+    # Its list is printed alone too (site review 3), with the corner's figures.
+    assert (out / "unusual_list.pdf").exists()
+    listed = (out / "unusual_list.md").read_text()
+    assert listed.startswith("# More crashes than similar intersections: ") and "| 1 | " in listed
+    assert "| 3 | about 0.4 | Very unlikely |" in listed
     odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
     assert "--virtual-time-budget=15000" in odd
     # Without --pdf the map still has the view, and nothing is printed.
@@ -1435,6 +1444,11 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
         '"c":[{"c":1,' in (out / "crash_movement_map.html").read_text().split("const UNUSUAL=")[1]
     )
     table.to_csv(ranked, index=False)
+    # Rerun with no corner standing out: the list an earlier run left is taken away, so
+    # the site does not publish it (R3T-01).
+    (out / "unusual_list.pdf").write_bytes(b"%PDF-1.4")
+    _run(monkeypatch, report_command.main, "map", *arguments, "--ranking", ranked, "--out", out)
+    assert not (out / "unusual_list.md").exists() and not (out / "unusual_list.pdf").exists()
 
     # With no ranked corner in the city the page has no risk view, so none is printed.
     printed.clear()

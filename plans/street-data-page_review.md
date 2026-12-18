@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: complete (accepted in street-data-page-2, round 1)
-- Next action: commit and open the PR (not merged, not published)
+- Status: complete (street-data-page-3 accepted round 1; SDP-04 nonblocking, left for a follow-up)
+- Next action: merge (Geoff, 2026-12-18)
 - Base commit: `c103cee`; snapshot: `/tmp/bsc-review/street-data-page-r3/`
 - Open findings: none (SDP-01 to SDP-03 closed)
 - Decisions needed from the user: none
@@ -102,3 +102,28 @@ Accepted for street-data-page-2, round 1.
 - **SDP-03 closed.** The staged copy now makes its missing-data claim conditional on the study having no city layer that shows the facility.
 
 All 115 tests in `tests/test_site.py` passed from the snapshot.
+
+## Loop street-data-page-3 (main merged in, for the merge Geoff asked for)
+
+- Loop ID and round: `street-data-page-3`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-sdp-merge`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-18T05:37:34Z`
+
+## Handoff, street-data-page-3, round 1
+
+- Tree: `7537fd9b44b47926ee306ff70ee3bccde6125718`
+- What: `origin/main` (855ddf5) merged into PR #256's branch (head 3b498d5), no rebase, no
+  conflicts. The snapshot's `against_main.diff` is the branch against main, so #256's own change,
+  accepted in street-data-page-2; this round checks the merge kept it and main intact
+  (`src/bike_safety_ca/site/build.py` and `tests/test_site.py` auto-merged), and that the page's
+  claims still hold against main (crash timeline pop-ups, change marks, corner pages, contact).
+- Verification: `make check` on the staged tree: 2183 passed (lint, typecheck ok).
+
+## Verdict, street-data-page-3, round 1
+
+- The diff against main reversed cleanly and contains only additions in the five expected files. SDP-01 through SDP-03 remain resolved. Synthetic builds using the staged task list and street-data copy passed link checks with the page absent and with zero, one or three linked methods available. The contact matches the configured footer and the crash credit matches the site.
+- SDP-04 (confirmed, nonblocking) — `site/street-data.md:35` describes a timeline for every ranked or stand-out corner. The synthetic ranked E / F popup has no recorded crash. With no dated crash, `report/movement_map.html:785–786` lists any changes and sources without drawing a chart, as the timeline test confirms. Qualify the sentence with “When the map has dated bike crashes at a ranked or stand-out corner” to cover this edge case. The dated changes and source links remain available.
+- All 611 tests across site, corner_history, timeline_events, changed_marks, movement_page and share passed. I reviewed the supplied snapshot against main. I did not recheck external sources or browser layout. No blocking findings.
+- Verdict: accepted

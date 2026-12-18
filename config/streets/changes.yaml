@@ -1,0 +1,59 @@
+# Known street redesigns at ranked corners, from public sources, for the city
+# action reports (python -m bike_safety_ca.actions). A corner whose streets
+# include every street named here gets a "recent_redesigns" fact: its crashes
+# counted before, between and after the changes. Each change starts on the first
+# of its month (YYYY-MM); cutoff is "confirmed" when a source says the change
+# was in place by then, "planned" when it gives only the planned window. Say
+# only what the sources say. A planned change may add likely_done_by (YYYY-MM):
+# the month by which its sources suggest it was done, though none confirms it.
+#
+# The crash map draws the same changes on the corner's timeline when the city's
+# config names this file (timeline_events: streets/changes.yaml) and the item
+# gives `at`, the corner's [latitude, longitude]. Each change then needs a
+# `kind` (the list in "Changes at a corner", docs/guide.md) and a `map_label`
+# of at most 80 characters; `from` (YYYY-MM) is when the work began, if before
+# `month`. A change is written down here once, for both.
+- city: los-altos
+  streets: [Casita Way, Jardin Drive]
+  what: Jardin Drive, beside Los Altos High School, was redesigned twice.
+  at: [37.3886, -122.1074]
+  changes:
+    - month: 2023-08
+      cutoff: confirmed
+      kind: protected_bike_lane
+      map_label: Jardin Dr reconfigured with a two-way protected bike lane
+      label: >-
+        First reconfiguration of Jardin Drive, in place when school reopened in
+        2023: a two-way protected bike lane, with parking.
+      source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
+    - month: 2024-08
+      cutoff: planned
+      from: 2024-06
+      likely_done_by: 2024-12
+      kind: other
+      map_label: Second Jardin Dr redesign, planned Jun-Aug 2024; likely done by Dec 2024
+      # No source found confirms when it was finished. The council accepted the
+      # 2024 street resurfacing project as complete on December 10, 2024, without
+      # naming its streets (minutes:
+      # https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf),
+      # so done by December 2024 is likely but unconfirmed.
+      label: >-
+        Second redesign, planned for June to August 2024 (final design dated June
+        25, 2024); when it was finished is not confirmed, though likely by
+        December 2024.
+      source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-
+# Homestead Road / Sweet Oak Street (Fallen Leaf Lane on the north side) has no
+# dated change to count around, so it gets notes only. Searched December 2026:
+# no source dates its painted bike lanes. Los Altos's Homestead Road Safety
+# Improvements (approved March 2013, completion accepted by Resolution 2014-25)
+# added a lighted crosswalk with flashing beacons at Fallen Leaf Lane before the
+# crash records begin (2015), so there is no before period to count.
+- city: los-altos
+  streets: [Homestead Road, Sweet Oak Street]
+  notes:
+    - text: >-
+        The bike lanes on Homestead Road here are painted, with nothing between
+        them and traffic. VTA's Homestead Safe Routes to School project plans a
+        traffic signal and separated bikeways at this corner; funding for its
+        final design and construction was not settled as of October 2025.
+      source: https://www.vta.org/sites/default/files/2025-10/FS-Homestead-SRTS.pdf

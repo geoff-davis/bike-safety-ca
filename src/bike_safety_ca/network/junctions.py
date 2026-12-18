@@ -102,6 +102,31 @@ def _joined(keys: Iterable[str]) -> dict[str, str]:
     return out
 
 
+def one_name_each(name: object) -> object:
+    """A corner's name with each street in it once.
+
+    OpenStreetMap can name one street two ways at a corner, as where "East
+    Homestead Road" becomes "Homestead Road"; both have one street key (see
+    ``_joined``), so one name stays: a name of the street's own type first, then
+    the one with fewest words, which drops the compass word.  The rest keep their
+    order.  Anything but a string comes back as it is.
+    """
+    if not isinstance(name, str):
+        return name
+    parts = list(dict.fromkeys(p.strip() for p in name.split(" / ") if p.strip()))
+    keys = {p: street_key(p) for p in parts}
+    joined = _joined(set(keys.values()) - {""})
+    best: dict[str, str] = {}
+    for p in parts:
+        street = joined.get(keys[p], "") or p
+        rank = (keys[p] != street, len(p.split()), p)
+        held = best.get(street)
+        if held is None or rank < (keys[held] != street, len(held.split()), held):
+            best[street] = p
+    kept = set(best.values())
+    return " / ".join(p for p in parts if p in kept)
+
+
 HIGHWAY_RANK = {
     "trunk": 5,
     "primary": 5,
@@ -133,19 +158,17 @@ WIDE = "4+"
 NOT_WIDE = "≤3 or untagged"
 
 
-def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
-    """Lanes of the whole road each way belongs to, both directions together.
+def partners(ways: gpd.GeoDataFrame) -> pd.Series:
+    """The other half of each divided road's way, by index, or missing.
 
-    OSM maps a road with a median as two one-way ways, each tagged with its own
-    lanes, so the tag alone gives half the road.  A one-way way gets the lanes of
-    the nearest same-named one-way way running the other direction within
-    ``PAIR_GAP_M`` added to its own.  Ways without such a partner (two-way roads,
-    true one-way streets) keep their tag; untagged ways stay missing.
+    OSM maps a road with a median as two one-way ways.  A named one-way way
+    (not a ``_link``) is paired with the nearest same-named one-way way running
+    the other direction within ``PAIR_GAP_M`` of its middle.  Two-way roads, true
+    one-way streets and ways without ``oneway`` have none.
     """
-    lanes = pd.to_numeric(ways.lanes.astype("string").str.extract(r"(\d+)")[0], errors="coerce")
-    lanes = lanes.astype(float)
+    found = pd.Series(pd.NA, index=ways.index, dtype="object")
     if "oneway" not in ways:
-        return lanes
+        return found
     half = ways[
         ways.oneway.astype("string").eq("yes")
         & ways.name.notna()
@@ -153,9 +176,8 @@ def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
         & ways.length.gt(0)
     ]
     if half.empty:
-        return lanes
+        return found
     road = half.name.map(street_key)  # Park Avenue is not the other half of Park Place
-    total = lanes.copy()
 
     def heading(line: BaseGeometry, at: float) -> np.ndarray:
         a, b = line.interpolate(max(at - 10, 0)), line.interpolate(min(at + 10, line.length))
@@ -180,8 +202,26 @@ def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
             if norm and mine @ theirs / norm < -0.5 and (best is None or gap < best[0]):
                 best = (gap, j)
         if best is not None:
-            partner = lanes.loc[best[1]]
-            total.loc[i] = lanes.loc[i] + (lanes.loc[i] if np.isnan(partner) else partner)
+            found.loc[i] = best[1]
+    return found
+
+
+def road_lanes(ways: gpd.GeoDataFrame) -> pd.Series:
+    """Lanes of the whole road each way belongs to, both directions together.
+
+    OSM maps a road with a median as two one-way ways, each tagged with its own
+    lanes, so the tag alone gives half the road.  A one-way way with a partner
+    (``partners``) gets the partner's lanes added to its own.  Ways without one
+    (two-way roads, true one-way streets) keep their tag; untagged ways stay
+    missing.
+    """
+    lanes = pd.to_numeric(ways.lanes.astype("string").str.extract(r"(\d+)")[0], errors="coerce")
+    lanes = lanes.astype(float)
+    total = lanes.copy()
+    paired = partners(ways).dropna()
+    for i, j in zip(paired.index, paired, strict=True):
+        own, partner = float(lanes.loc[i]), float(lanes.loc[j])
+        total.loc[i] = own + (own if np.isnan(partner) else partner)
     return total
 
 
@@ -365,7 +405,7 @@ def _build_junctions(
             # Unnamed ways (ramps) have no road to average over; named roads are
             # replaced below by their typical lane count near the intersection.
             "lanes": g.lanes[g.name.isna()].max(),
-            "name": " / ".join(names[:3]),
+            "name": " / ".join(str(one_name_each(" / ".join(names))).split(" / ")[:3]),
         }
 
     x = pd.DataFrame.from_dict(

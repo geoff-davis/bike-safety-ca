@@ -41,7 +41,10 @@ class Print:
 
     ``at`` names an intersection as the map names it; ``centre`` is (latitude, longitude).
     Either needs a ``zoom``; with neither, the map's opening view is printed.  ``view`` is
-    ``crashes`` (recorded crashes) or ``risk`` (risky intersections).
+    ``crashes`` (recorded crashes) or ``risk`` (risky intersections).  ``rank`` is set
+    instead for the city report's ``rank``-th place, ``corner-<rank>``, which an entry
+    ``{top: N}`` in the config stands for (one each for 1 to N): its corners and name are
+    the report's (``facts.json``) when the map is printed, so the prints follow it.
     """
 
     name: str
@@ -49,6 +52,15 @@ class Print:
     centre: tuple[float, float] | None = None
     zoom: float | None = None
     view: str = "crashes"
+    rank: int | None = None
+
+
+# Beside the prints, the place each ``{top: N}`` corner print shows, by file name, so the
+# site names a print by the place it was printed at, not by a later report.
+PRINTED_PLACES = "printed_places.json"
+# The zoom of a ``{top: N}`` print unless the entry gives its own (a few blocks), or a
+# place's corners need the map further out.
+TOP_ZOOM = 18.0
 
 
 @dataclass(frozen=True)
@@ -80,6 +92,10 @@ class Config:
     area_points: tuple[tuple[float, float], ...] = ()
     area_points_file: Path | None = None
     area_buffer_m: float | None = None
+    # Optional: make the area the city limit and this many metres beyond it, within
+    # the listed cities (``ccrs_cities``), whose crash tables cover it. Corners and
+    # crashes on a street that forms the city line then count from both sides.
+    area_margin_m: float | None = None
     # Optional OpenStreetMap snapshot time ("2026-08-22T23:47:01Z") to pin the streets.
     osm_date: str | None = None
     # Optional ready-made street extract (Overpass JSON, plain or gzipped) to
@@ -103,7 +119,7 @@ class Config:
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
-MADE_BY_PDF = frozenset({"predicted_risk", "top_corners", "unusual_corners"})
+MADE_BY_PDF = frozenset({"predicted_risk", "top_corners", "unusual_corners", "unusual_list"})
 
 
 def _prints(raw: object, path: str | Path) -> tuple[Print, ...]:
@@ -114,7 +130,10 @@ def _prints(raw: object, path: str | Path) -> tuple[Print, ...]:
         raise ValueError(f"{path}: prints: must be a list of framings")
     found: list[Print] = []
     for entry in raw:
-        _only(entry, {item.name for item in fields(Print)}, "prints", path)
+        if isinstance(entry, dict) and "top" in entry:
+            found += _top(entry, found, path)
+            continue
+        _only(entry, {item.name for item in fields(Print)} - {"rank"}, "prints", path)
         name = entry.get("name")
         if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
             raise ValueError(
@@ -158,6 +177,27 @@ def _prints(raw: object, path: str | Path) -> tuple[Print, ...]:
             )
         )
     return tuple(found)
+
+
+def _top(entry: dict[str, Any], found: list[Print], path: str | Path) -> list[Print]:
+    """The framings a ``{top: N, zoom: Z, view: V}`` entry stands for: ``corner-1`` to
+    ``corner-N``, the city report's first N places."""
+    _only(entry, {"top", "zoom", "view"}, "prints", path)
+    top, zoom, view = entry["top"], entry.get("zoom", TOP_ZOOM), entry.get("view", "crashes")
+    if not _whole(top, 1, 50):
+        raise ValueError(f"{path}: prints: top must be a whole number from 1 to 50, not {top!r}")
+    if not (_number(zoom) and 1 <= zoom <= 20):
+        raise ValueError(f"{path}: prints: top: zoom must be from 1 to 20, not {zoom!r}")
+    if view not in ("crashes", "risk"):
+        raise ValueError(f"{path}: prints: top: view must be crashes or risk, not {view!r}")
+    named = {p.name for p in found}
+    made = [
+        Print(name=f"corner-{n}", zoom=float(zoom), view=view, rank=n) for n in range(1, top + 1)
+    ]
+    for framing in made:
+        if framing.name in named:
+            raise ValueError(f"{path}: prints: {framing.name} is named twice")
+    return made
 
 
 def _whole(value: object, low: int, high: int) -> bool:
@@ -285,7 +325,7 @@ def _check(raw: object, path: str | Path) -> dict[str, Any]:
             f"{path}: ccrs_county_code: must be the county's number in CCRS, a whole number "
             f"from {COUNTIES[0]} to {COUNTIES[1]}, not {raw['ccrs_county_code']!r}"
         )
-    for key in ("area_buffer_m", "map_margin_m"):
+    for key in ("area_buffer_m", "area_margin_m", "map_margin_m"):
         buffer = raw.get(key)
         if not (buffer is None or (_number(buffer) and math.isfinite(buffer) and buffer >= 0)):
             raise ValueError(
@@ -367,6 +407,8 @@ def load(path: str | Path) -> Config:
     has_points = bool(config.area_schools or config.area_points or config.area_points_file)
     if has_points != (config.area_buffer_m is not None):
         raise ValueError("area_buffer_m goes with area_schools, area_points or area_points_file")
+    if config.area_margin_m is not None and config.area_buffer_m is not None:
+        raise ValueError("area_margin_m and area_buffer_m each make the area: give one")
     if config.crash_source not in CRASH_SOURCES:
         raise ValueError(
             f"crash_source must be {CRASH_SOURCES[0]!r}, not {config.crash_source!r}. "

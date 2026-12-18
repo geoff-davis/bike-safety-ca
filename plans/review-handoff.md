@@ -25,6 +25,7 @@ Updated in place each round.
 
 ## Handoff, round 1
 
+- Tree: `<git write-tree of the staged snapshot>` (the merge script checks the pushed commit against it)
 - Tier: Small | Standard | Critical
 - Intended behavior and acceptance criteria:
 - Changed areas and affected producers and consumers:

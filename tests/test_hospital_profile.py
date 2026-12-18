@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from bike_safety_ca.hospital import epicenter, population, profile, tables
+from bike_safety_ca.hospital import epicenter, pdf, population, profile, tables
 
 GROUPS = ["<1", "1-4", "5-9", "10-14", "15-19", "20-24", "25-44", "45-64", "65-84", "85+"]
 MVT, OTHER = epicenter.BIKE
@@ -146,6 +147,11 @@ def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch
     _residents(tmp_path / "pep", monkeypatch)
     text, drawn = profile.markdown(tmp_path / "state", tmp_path / "pep")
     assert "EpiCenter@cdph.ca.gov" in text
+    # Each panel is named by its title, not by where it sits, which a phone changes (#312).
+    assert "Left:" not in text and "Right:" not in text
+    assert "Unintentional bicycle injuries only. Injuries treated per 100,000 a year:" in text
+    assert "in admission counts once, as an admission). Share admitted: the share" in text
+    assert "E-bike share of injuries treated: of all bicycle injuries treated" in text
     assert set(drawn) == {
         "totals",
         "sexes",
@@ -411,16 +417,52 @@ def test_a_group_is_named_alone_only_when_its_range_clears_the_others():
     assert profile._pick(frame(a=(10, 12), b=(5, 9), c=(1, 2)), True, text) == ("a", "10-12")
     assert profile._pick(frame(a=(10, 12), b=(5, 9), c=(1, 2)), False, text) == ("c", "1-2")
     tied = profile._pick(frame(a=(10, 12), b=(4, 30), c=(1, 2)), True, text)
-    assert tied == ("b or a (too close to tell apart)", "4-30 and 10-12")
-    assert profile._names(tied) == ["b", "a"]
+    # Named in the frame's order, each figure with its group: neither is put first (#312).
+    assert tied == (
+        "a or b (their figures overlap: too close to tell apart)",
+        "10-12 at a and 4-30 at b",
+    )
+    assert profile._names(tied) == ["a", "b"]
     assert profile._pick(frame(a=(1, 9), b=(1, 9), c=(1, 9), d=(1, 9)), True, text) is None
     # C's top (6) is under A's bottom (10): C cannot be highest, though B overlaps both.
     overlapping = profile._pick(frame(a=(10, 12), b=(4, 30), c=(5, 6)), True, text)
-    assert overlapping is not None and profile._names(overlapping) == ["b", "a"]
+    assert overlapping is not None and profile._names(overlapping) == ["a", "b"]
     # Four could be highest though E is clearly lowest: the highest is unknown, not every age.
     leaders = frame(a=(10, 20), b=(11, 19), c=(12, 18), d=(13, 17), e=(1, 2))
     assert profile._pick(leaders, True, text) is None
     assert profile._pick(leaders, False, text) == ("e", "1-2")
+
+
+def test_groups_too_close_to_tell_apart_show_their_overlap_youngest_first():
+    # The youngest ages' hidden counts leave them 0 to 6%; 15-19 is 2%: either could be
+    # lowest. Both are named by age, each with its range, none as if it had won (#312).
+    share = pd.DataFrame(
+        {"0–9": (0.0, 0.06), "10–14": (0.03, 0.03), "15–19": (0.02, 0.02), "65+": (0.22, 0.25)},
+        index=["low", "high"],
+    ).T
+    line = profile._admitted_line(share, "about 9%")
+    assert line == (
+        "- **The share admitted was lowest at ages 0–9 or 15–19 (their figures overlap: too "
+        "close to tell apart) and highest at 65+:** 0 to 6% at 0–9 and 2% at 15–19 against "
+        "about 24%."
+    )
+
+
+def test_each_chart_links_to_its_table_in_the_appendix(tmp_path, monkeypatch):
+    _tables(tmp_path / "state")
+    _residents(tmp_path / "pep", monkeypatch)
+    text, drawn = profile.markdown(tmp_path / "state", tmp_path / "pep")
+    page = pdf.page(text, drawn)
+    links = re.findall(r'<a href="#([^"]+)">', page)
+    ids = re.findall(r'<h3 id="([^"]+)">', page)
+    # Every chart's note links its table, and every link lands on a heading in the appendix.
+    assert set(links) == set(ids) and len(ids) == len(set(ids))
+    assert {"table-totals", "table-sexes", "table-vehicle", "table-ebike", "table-admitted"} <= set(
+        ids
+    )
+    # The appendix heading stays with its table on the printed page.
+    kept = r'<div class="keep">(?:(?!</div>).)*<h3 id="table-totals">[^<]*</h3>\s*<table'
+    assert re.search(kept, page, re.S)
 
 
 @pytest.mark.parametrize("flip", [False, True])
@@ -434,21 +476,33 @@ def test_one_clear_end_is_named_when_the_other_is_not(flip):
     admitted = profile._admitted_line(frame, "ALL")
     vehicle = profile._vehicle_line(frame)
     if flip:
-        assert admitted.startswith("- **The share admitted was highest at ages e:** 98 to 99%")
+        assert admitted.startswith("- **The share admitted was highest at ages e:** about 98%")
         assert admitted.endswith("no age group clearly had the lowest.")
-        assert vehicle.startswith("- **A motor vehicle was involved most often at ages e**")
-        assert vehicle.endswith("no age group clearly had one involved least often.")
+        assert vehicle.startswith("- **A motor vehicle was involved most often at ages e:**")
+        assert vehicle.endswith("No age group clearly had one involved least often.")
     else:
-        assert admitted.startswith("- **The share admitted was lowest at ages e:** 1 to 2%")
+        assert admitted.startswith("- **The share admitted was lowest at ages e:** about 2%")
         assert admitted.endswith("no age group clearly had the highest.")
-        assert vehicle.startswith("- **A motor vehicle was involved least often at ages e**")
-        assert vehicle.endswith("no age group clearly had one involved most often.")
+        assert vehicle.startswith("- **A motor vehicle was involved least often at ages e:**")
+        assert vehicle.endswith("No age group clearly had one involved most often.")
     # Both ends clear, and neither.
     clear = pd.DataFrame({"x": (0.1, 0.2), "y": (0.5, 0.6)}, index=["low", "high"]).T
     assert "lowest at ages x and highest at y" in profile._admitted_line(clear, "ALL")
     blur = pd.DataFrame(dict.fromkeys("abcde", (0.1, 0.9)), index=["low", "high"]).T
     assert profile._admitted_line(blur, "ALL").startswith("- **No age group clearly had")
     assert profile._vehicle_line(blur).startswith("- **No age group clearly had")
+
+
+def test_the_opening_points_give_one_figure_for_each_range():
+    # The middle of a range, rounded as usual, with "about"; an exact figure stays as it is.
+    assert profile._point(120.6, 120.8, places=1) == "about 120.7"
+    assert profile._point(0.021, 0.027, 100, unit="%") == "about 2%"
+    assert profile._point(0.29, 0.29, 100, unit="%") == "29%"
+    assert profile._point(float("nan"), 1.0) == "none"
+    row = pd.Series({"low": 10.0, "high": 12.0, "suppressed": True})
+    assert profile._rate_point(row) == "about 11.0 (suppressed)"
+    # The tables keep the range.
+    assert profile._rate_text(row) == "10.0 to 12.0 (suppressed)"
 
 
 def test_the_e_bike_admission_point_says_when_it_cannot_tell():

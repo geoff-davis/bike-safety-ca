@@ -612,3 +612,14 @@ def test_a_separate_corner_beyond_the_edge_with_the_same_streets_keeps_its_crash
     assert len(sites) == 1 and len(wider) == 2
     crashes = _crashes([("at_elm", (30, 0), "MAIN ST", "ELM ST", "N", 300)])
     assert jn.assign_in_area(crashes, sites.geometry, streets, ways, area).empty
+
+
+def test_a_corner_names_each_street_once():
+    # One street under two names keeps one: its own type first, then the fewest words.
+    one = jn.one_name_each
+    assert one("East Elm Road / Elm Road / Pine Expressway") == "Elm Road / Pine Expressway"
+    assert one("North Oak Road / Oak Road / West Main Street") == "Oak Road / West Main Street"
+    assert one("Main / Main Street / Park Avenue") == "Main Street / Park Avenue"
+    # Two typed streets of one name are two streets, and names are not reordered.
+    assert one("Park Place / Park Avenue") == "Park Place / Park Avenue"
+    assert one("") == "" and one(None) is None

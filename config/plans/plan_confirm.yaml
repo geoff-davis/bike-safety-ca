@@ -1,0 +1,22 @@
+# Plan items a person has checked by hand at a report's place, by city id. A report
+# names a plan item at a place by itself only when the item lies within 50 m; an item
+# farther off, or one whose ends could not be placed ("needs a human look" in
+# plan_match.md), is named only once listed here. The place is given by its name as
+# plan_match.md gives it and where it is (within 25 m; not its number, which a new
+# ranking can change), the item by its page, the plan's words for where it is, its type,
+# kind and priority (not its id, which can change when the plan is read again). One that
+# fits more than one place or item confirms nothing.
+
+los-altos:
+  # The Springer Road walkway, Berry Avenue to the city limit north of Covington Road
+  # (Table 17, p.206), checked 2026-12-11.
+  - place: "Covington Road / South Springer Road"
+    at: [37.36509, -122.09610]
+    item:
+      page: 206
+      street: "Springer Rd"
+      cross_a: "Berry Ave"
+      cross_b: "Los Altos city limit (N of Covington Rd)"
+      type: walk
+      kind: segment
+      priority: Medium
