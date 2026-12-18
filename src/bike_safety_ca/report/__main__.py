@@ -29,8 +29,8 @@ from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
+from bike_safety_ca.report import changed, movement, ranking, study_streets, summary
 from bike_safety_ca.report import crashes as crash_table
-from bike_safety_ca.report import movement, ranking, study_streets, summary
 
 STEPS = ["summary", "map"]
 
@@ -427,6 +427,8 @@ def main() -> None:
             from_margin=_from_margin(config, args.area, city, outline),
         )
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
+        # Changed corners (issue 414): those still being watched leave the stand-out list.
+        standouts, changed_marks = changed.split(standouts, changed.load(args.out / changed.FILE))
         # The streets to study, from the city's corridor table beside its ranking folder,
         # drawn inside the city (the piece the table counts) as the report lists them.
         study, study_how = None, None
@@ -449,6 +451,7 @@ def main() -> None:
             ranked=ranking.markers(top, ranked_years) if top is not None else None,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
             unusual=standouts,
+            changed=changed_marks,
             study=study,
             study_how=study_how,
             # The ranking's corners in the city, for the kinds of crash that stand out.
@@ -491,7 +494,10 @@ def main() -> None:
     if top is not None:
         for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
             logging.info("wrote %s", written)
-        odd_list = ranking.unusual(args.ranking)
+        # Without the changed corners still being watched, numbered as the map numbers them.
+        odd_list = changed.unwatched(
+            ranking.unusual(args.ranking), changed.load(args.out / changed.FILE)
+        )
         # What each corner's crashes share, as the map just written holds it.
         page = args.out / "crash_movement_map.html"
         on_map = ranking.held_unusual(page.read_text()) if page.is_file() else []

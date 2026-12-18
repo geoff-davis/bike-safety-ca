@@ -1,0 +1,59 @@
+# Berkeley: projects left out of berkeley_projects.yaml, with the reason.
+unsure:
+  - city: "Berkeley"
+    street: "Delaware St (North Berkeley BART access improvements)"
+    from: "Acton St"
+    to: "Sacramento St"
+    month: null
+    precision: "sources conflict: AppD says 2024; BART announced completion on 2025-10-27"
+    what: "two-way separated bikeway on the north side of Delaware; two-way cycle tracks on the BART access roads; Ohlone Greenway widened from 10 ft to 18 ft (Virginia St to Virginia Gardens)"
+    kind: "protected_bike_lane"
+    sources:
+      - url: "https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf"
+        quote: "Delaware Street (Acton St to Sacramento St): a two-way separated bikeway on the north side of the street ... The project was completed in 2024."
+      - url: "https://www.bart.gov/news/articles/2025/news20251027"
+        quote: "(2025-10-27) New two-way cycle tracks along the BART access roads. (Delaware St not named)"
+    overlaps: []
+    reason: "Completion falls somewhere between 2024 and 2025-10, and the Delaware segment's own date is not stated. A BART Fall 2023 update still listed the cycle track as upcoming."
+  - city: "Berkeley"
+    street: "Tunnel Rd"
+    from: "unknown"
+    to: "Oakland border / SR 13 (unknown)"
+    month: null
+    precision: "none"
+    what: "upgraded bike lanes"
+    kind: "bike_lane"
+    sources:
+      - url: "https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf"
+        quote: "locations where new facilities were implemented that were not identified in the 2017 Bike Plan, such as upgraded bike lanes on Tunnel Road"
+      - url: "https://bikeeastbay.org/closing-gap-adding-improvements-tunnel-road"
+        quote: "(updated 2021-07-02, search summary) calls Berkeley's Tunnel Road lanes 'so-so bike lane improvements'"
+    overlaps:
+      - "Oakland dataset id 125: Tunnel Rd/Caldecott Ln, Berkeley line to the Highway 24 Kay overcrossing, buffered bike lanes upgrade, 2021-06 (Oakland side)"
+    reason: "Built, but no source gives a date or extent for the Berkeley side."
+  - city: "Berkeley"
+    street: "Sacramento St"
+    from: "Virginia St / Delaware St"
+    to: "University Ave / Addison St"
+    month: null
+    precision: "none"
+    what: "intersection safety improvements for pedestrians and bicyclists"
+    kind: "other"
+    sources:
+      - url: "https://berkeleyca.gov/your-government/our-work/capital-projects/sacramento-complete-streets-project"
+        quote: "(search summary) aimed at improving pedestrian and bicyclist safety at the intersections of Sacramento Street with Virginia Street, Delaware Street, University Avenue, and Addison Street"
+    overlaps: []
+    reason: "No completion date found; the page reads as a future project."
+  - city: "Berkeley"
+    street: "Gilman St"
+    from: "2nd St"
+    to: "4th St"
+    month: "2025"
+    precision: "year only"
+    what: "Class IV separated bikeway replacing the Class II lane, beside the new I-80 overcrossing"
+    kind: "protected_bike_lane"
+    sources:
+      - url: "https://berkeleyca.gov/sites/default/files/2026-07/Berkeley%20Bicycle%20Plan%202026%20Appendix%20D%20Updated%20Bikeway%20Network_0.pdf"
+        quote: "the adjacent bikeways were completed in 2025 ... a 0.12 Class IV Separated Bikeway on Gilman Street (2nd Street to 4th Street)"
+    overlaps: []
+    reason: "Confirmed built, but only to the year and after the 2015-2024 window. Too recent for a before/after study."

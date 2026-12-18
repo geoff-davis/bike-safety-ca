@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: complete (accepted round 3)
-- Next action: reviewer reviews round 1
+- Status: complete (reporting-widen-2 accepted round 1)
+- Next action: none
 - Base commit: `7de0e65` (PR #424, branch reporting-caution); snapshot: `/tmp/bsc-review/reporting-widen-r1/`
 - Open findings: none
 - Decisions needed from the user: none
@@ -92,4 +92,40 @@
 - RW-05 resolved. With 100 expected, only 59 of 59, 60 and 61 triggered short. With 400 expected beside a short year, only 337 of 337, 338 and 339 triggered part. Exact equality at the 0.15 Highway Patrol margin still qualifies, and a smaller margin does not.
 - RW-01 through RW-04 remain resolved. I rechecked the late baseline start, sparse Highway Patrol counts, and matching city and corner warnings with an empty legacy drops table.
 - The staged diff passed the reverse check. All 258 non-slow tests across the five targeted files passed. Verification used synthetic inputs only. No open findings.
+- Verdict: accepted
+
+## Loop reporting-widen-2 (main merged in)
+
+- Loop ID and round: `reporting-widen-2`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-reporting-widen`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-18T05:12:38Z`
+
+## Handoff, reporting-widen-2, round 1
+
+- Tree: `169ff3938de015a7759826662c35f4a214cb4c39`
+- What: `origin/main` (20ea73e, with #418-#428 squash-merged, #424 among them) merged into this
+  branch, no rebase. The snapshot's `against_main.diff` is the branch against main, so this PR's
+  own change; `staged.diff` is the whole merge against the old head 90d6c9d.
+- Conflicts and how each was settled:
+  - `checks/reporting.py`: both sides had #424's `_number` and `caution`; kept this branch's
+    short-years block (`SHORT_*`, `short_years`, `short_caution`) ahead of main's `caution`.
+  - `report/__main__.py`: kept the branch's `warnings=` built from the local `caution`
+    (`short_caution`, else main's `reporting.caution`), then `drop_notes`.
+  - `site/build.py`: kept the branch's `reporting_caution` (short-years table first, else main's
+    `caution` from the falls table).
+  - `site/corner_pages.py`: took main's line, the CC-08 `change-note` paragraph, which this
+    branch never had.
+- Please check main's merged behaviour still holds next to this change: the late-filing trim
+  (months still filling left out) and share handling (`by_share` notes, Share button), and that
+  the city page, report and corner page carry the same one caution sentence.
+- Verification: `make check` on the staged tree: 2181 passed (lint, typecheck ok).
+
+## Verdict, reporting-widen-2, round 1
+
+- Both diffs passed the reverse check. I verified the merged and parent blob hashes or prior absence for all 56 incoming paths and seven paths relative to main. The merge keeps main’s corner page, late-filing trim, share handling and CC-08 logic. No lost edits or conflict markers found.
+- With synthetic short and partly short years and an empty legacy falls table, the same caution appeared exactly once on the city page, full report, corner page, briefing and findings slides. The city, report and corner pages retained the Share control. Only the city page offered the staff draft.
+- I also combined a short-year caution with a share-based ranking and an August 2024 reporting cutoff. The ranking and both history comparisons included August and excluded September. The report and full note retained the lower-share wording. The brief note with history made no directional claim.
+- All 847 non-slow tests across 13 targeted files passed. I used synthetic inputs and did not repeat the full suite. No open findings.
 - Verdict: accepted

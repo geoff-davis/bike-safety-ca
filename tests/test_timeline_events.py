@@ -504,3 +504,20 @@ def test_an_events_file_that_is_not_a_list_says_so(tmp_path: Path) -> None:
     path.write_text("42\n")
     with pytest.raises(ValueError, match="list"):
         local.load(path, city="Example Town")
+
+
+def test_a_change_list_kind_the_timeline_does_not_draw_is_drawn_plain(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A buffered lane is drawn as a bike lane and a bike boulevard as traffic calming; any
+    other kind as "other", with a warning, and the rest of the list still reads."""
+    path = tmp_path / "changes.yaml"
+    text = CHANGES.replace("kind: protected_bike_lane", "kind: buffered_bike_lane")
+    path.write_text(text)
+    assert [e.kind for e in local.load(path, city="Example Town")] == ["bike_lane", "other"]
+    path.write_text(text.replace("kind: buffered_bike_lane", "kind: bike_boulevard"))
+    assert local.load(path, city="Example Town")[0].kind == "traffic_calming"
+    path.write_text(text.replace("kind: buffered_bike_lane", "kind: sharrows"))
+    with caplog.at_level("WARNING"):
+        assert [e.kind for e in local.load(path, city="Example Town")] == ["other", "other"]
+    assert "'sharrows' is not one the timeline draws" in caplog.text

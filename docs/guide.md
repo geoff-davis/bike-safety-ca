@@ -581,8 +581,88 @@ is with the same police department, years flagged as a reporting fall or rise
 (see "Check for changes in police reporting first") are left out of both
 periods, and the latest month is left out. The month of a change and the month
 after it count in neither period, a later change at the same place ends the
-period after an earlier one, and a change needs 12 months after it. One place
-rarely has enough crashes to tell; read the pooled index and its interval.
+period after an earlier one, and a change needs 12 months after it. Only
+changes a source confirms as built (`cutoff: confirmed`) are studied; a planned
+change is skipped. One place rarely has enough crashes to tell; read the pooled
+index and its interval.
+
+## Did one corner change?
+
+The method, its checks and its limits are written up in
+[How we judge whether a street change worked](change_evaluation_method.md).
+
+```bash
+uv run python -m bike_safety_ca.checks.corner_change --config config/los_altos.yaml \
+  --processed data/processed/los_altos --placebo 2021-01
+```
+
+gives each confirmed change at a corner in `config/streets/changes.yaml` one
+label: "fewer than expected since the change", "no clear change yet", "more
+than expected", or "too soon to tell" while fewer than 36 months of records
+(`--too-soon`) follow the change. It is an empirical Bayes before/after study
+(the Highway Safety Manual's method). The before/after study above compares a
+corner with its own past. When a corner is picked after a bad stretch, its
+count can fall even without a project. Here the count expected since the change, with no change, blends what
+the rankings' model gives corners like it with the corner's own crashes before,
+and follows the trend of the same police agency's other intersections. Once 36
+months have passed, "fewer than expected" or "more than expected" needs a count
+since that would happen fewer than 1 time in 40 with no change, by the model's
+own tails; before that, the corner reads "too soon to tell" whatever its count. Each corner's line gives the counts, the
+expected count, its usual range, and what the plain comparison with the
+corner's own past would have expected. Two exceptions: a change is skipped,
+with the reason, when the police agency recorded fewer than 20 bike crashes at
+its other intersections before it; and when it recorded fewer than 20 since
+(or no month has passed), the corner reads "too soon to tell" with its counts
+but no expected count, whatever the months since.
+
+`--placebo YYYY-MM` adds a pretend change in that month at the corners with the
+most bike crashes before it (`--placebo-top`, 50). They are picked by their
+crashes alone, without checking the change list, so some may have changed. Nearly
+all should read "no clear change yet", and their pooled index should be near 1,
+but this is a rough check, not a measure of how often the labels are wrong. The
+labels and the pooled figure are for screening only: see the method's review. Reporting changes are handled as in the before/after
+study.
+
+`config/streets/sf_quick_builds.yaml` lists San Francisco's quick-build
+corridors completed 2018 to early 2022, corner by corner, with their sources;
+give it with `--changes`. It is kept out of `changes.yaml`, so the city reports
+do not read it. Its header says how it was made and what it leaves out.
+
+## How past changes have gone, in the full report
+
+```bash
+uv run python -m bike_safety_ca.checks.past_changes --config config/san_francisco.yaml \
+  --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml \
+  --source "SFMTA project pages" --out output/<the city's site folder>
+```
+
+writes `past_changes.json` into the city's output folder (the `folder` that
+`site/cities.yaml` names), and the full report then has a section "How past
+changes have gone". Without the file, the report has no such section. It is
+descriptive: no corner gets a label, and nothing says a change worked. Each
+changed corner gets its bike crashes in up to four years before its first
+confirmed change and since two months after its last, as a rate a year only
+where the two periods hold 10 or more crashes between them (`RATE_MIN`), as
+plain counts otherwise. Each period keeps to the months the records hold, and
+leaves out the years in which the police agency that recorded most of the
+corner's bike crashes in its two periods (counting only crashes outside flagged
+agency-years; the city's, if the corner has none) changed its reporting (as the per-corner test does); the
+report names them. A year an agency's reporting table marks only as a possible
+fall (or rise) between two certain ones is left out with them. A period with
+years left out also shows its recorded count over the whole span as "at least
+N": police records only ever miss crashes, so that count is a floor. The report
+says reporting in those years was flagged as unusual and their count is
+uncertain; it does not say the records are missing, or in which direction
+reporting changed. Where 10 or more corners have records from four years before
+their first change through the fifth year after, the section adds their crashes
+per 1,000 at the city's intersections with no listed change in the same months,
+year by year, for bike crashes and for car-only crashes as a check, pooled over
+the four years before and the first four after (year 0 starts two months after
+the change and counts as a year). A citywide change that raises or lowers
+crashes everywhere by the same share moves both sides of that measure and
+cancels; an uneven one does not. Crashes in agency-years marked as a reporting
+change are left out everywhere, and so is the latest month. Planned changes are
+noted only. Give `--changes` the city's own list: `changes.yaml` by default.
 
 ## The same checks over many cities
 
@@ -1204,6 +1284,22 @@ short tag for the corner's place, so it keeps naming the same corner however
 the ranks change. The city page's tables link to
 each corner's page under its name.
 
+A city page's Share menu also offers "Share this page with city staff": a
+short, plain message to edit in the sender's own email app, under the subject
+"A bike safety map of <city> that may be useful". It says what the page shows
+(the comparison with similar intersections and children's school routes only where
+the page has them), gives its link,
+gives an address for corrections, and
+thanks staff for their work. It names no corner and asks for nothing. The
+wording is in `share.CITY_LETTER` and `share.CITY_SUBJECT`, to edit in one
+place. The page carries it in `<meta name="share-letter">` and
+`<meta name="share-letter-subject">` tags in its head, which `share.fill`
+reads; a page without them has no such item. The city page also shows the
+same draft as a small link in its text (`share.STAFF_SLOT`), since on a
+phone Share opens the phone's own share sheet instead of the menu. A corner's
+own page has no such message: one about a single corner can read as a
+complaint.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash
@@ -1346,7 +1442,12 @@ nothing off the study's map, and each place's link opens the map there.
 
 The report's links are full `https://bikesafetyca.org` addresses, so they work
 in a saved PDF. On paper the one address printed is the city's crash map with
-its stand-out corners shown (`crash-map.html?view=unusual`).
+its stand-out corners shown (`crash-map.html?view=unusual`). A link to one
+corner, in the report, the briefing, the residents' version or the findings
+slides, opens the map on that corner's recorded crashes with their collision
+diagrams drawn (`crash-map.html?corner=<lat>,<lon>`), as the corner pages do.
+A corridor's link opens on its first corner the same way: its corners
+together fit only at a zoom too far out for the diagrams.
 
 The site build turns the facts into a printable report at
 `<city>/report/`, for a city whose entry in `site/cities.yaml` says

@@ -17,7 +17,8 @@ Reporting changes are handled as follows (see ``checks.reporting``):
 - months in an agency-year that the agency reporting table
   (``crashes_merged_agency_reporting.csv``) marks as a certain fall or rise are
   left out of both periods, for the place and the comparison group alike;
-- the latest month, which reports are still reaching, is left out, and a
+- the latest month, which reports are still reaching, is left out (with any thin
+  months before it, judged from all the city's injury crashes: ``records_through``), and a
   change needs ``MIN_AFTER`` months after it.
 
 Places come from ``config/streets/changes.yaml`` (items with ``at``: crashes
@@ -25,8 +26,9 @@ within ``--radius`` metres of the corner) and, with ``--corridors``, from a CSV
 of street stretches (``street, from_lat, from_lon, to_lat, to_lon, month``:
 crashes within ``--radius`` metres of the straight line between the ends whose
 report names the street).  The month of the change and the month after it are
-left out, so work in progress counts in neither period.  A planned change with
-no confirmed month uses ``likely_done_by``, and is skipped without one.
+left out, so work in progress counts in neither period.  Only changes a source
+confirms as built count (``cutoff: confirmed``): a planned change is skipped, and
+does not end the after period of the change before it.
 
 All output is counts per place and pooled figures, not individual records.
 Too few crashes at one place make its own index meaningless; read the pooled
@@ -68,6 +70,57 @@ def month_number(text: str) -> int:
     """``YYYY-MM`` as months since January 2000."""
     year, month = (int(x) for x in str(text).split("-")[:2])
     return (year - 2000) * 12 + month - 1
+
+
+THIN = 0.8  # a month under this share of its level a year before is still filling in
+MAX_THIN = 12  # months at most left out at the end of the records that way
+MIN_LEVEL = 10  # injury crashes in a usual month, below which months are too noisy to judge
+
+
+def month_of(dates: pd.Series) -> pd.Series:
+    """Dates as months since January 2000."""
+    return (dates.dt.year - 2000) * 12 + dates.dt.month - 1
+
+
+def complete_through(months: pd.Series, last: int) -> int:
+    """The last month (months since January 2000) before the records thin out.
+
+    ``months`` are the injury crashes' months, ``last`` the latest month to count.  Police
+    file late, so the latest months of a download hold too few reports: in December 2026
+    Oakland's injury crashes on record ran at about 70% of their usual level from April and
+    about half from July.  Walking back from ``last``, a month counts as still filling in
+    while it holds under ``THIN`` of the median month in the year before the latest 12, and
+    at most ``MAX_THIN`` months are left out this way.  Without a full year before that,
+    or with a median month under ``MIN_LEVEL`` crashes, ``last``.
+    """
+    if months.empty or last - 23 < int(months.min()):
+        return last
+    counts = months.value_counts()
+    level = float(np.median([int(counts.get(m, 0)) for m in range(last - 23, last - 11)]))
+    if level < MIN_LEVEL:
+        return last
+    end = last
+    while end > last - MAX_THIN and counts.get(end, 0) < THIN * level:
+        end -= 1
+    return end
+
+
+def records_through(crash_folder: Path, crs: str) -> int:
+    """The last month to count in a crash table: all but the latest month, and the months
+    before it that are still filling in (``complete_through``), judged from every injury
+    crash in the table, duplicates out."""
+    from bike_safety_ca.io import crs_tag
+
+    table = pd.read_parquet(
+        crash_folder / f"crashes_merged_{crs_tag(crs)}.parquet",
+        columns=["collision_date", "injury_crash", "possible_duplicate_of"],
+    )
+    dates = pd.to_datetime(table.collision_date)
+    if dates.dropna().empty:
+        return 0  # no records: ``run`` finds nothing to count (CS-12)
+    latest = int(month_of(dates.dropna()).max()) - 1
+    injury = table.injury_crash.astype(bool) & table.possible_duplicate_of.isna()
+    return complete_through(month_of(dates[injury].dropna()), latest)
 
 
 def month_text(n: int) -> str:
@@ -188,27 +241,22 @@ def pooled(rows: Iterable[Mapping[str, Any]]) -> dict[str, float]:
 
 
 def places_from_changes(items: Sequence[Mapping[str, Any]], city: str) -> list[Place]:
-    """The changes file's dated items with ``at`` for one city (its slug, as in the file)."""
+    """The changes file's confirmed changes with ``at`` for one city (its slug, as in
+    the file)."""
     found = []
     for item in items:
         if item.get("city") != city or "at" not in item:
             continue
-        dated = list(item.get("changes", []))
+        dated = [c for c in item.get("changes", []) if c.get("cutoff") == "confirmed"]
         for n, change in enumerate(dated):
-            note = ""
             following = dated[n + 1]["month"] if n + 1 < len(dated) else None
             month = str(change["month"])
-            if change.get("cutoff") != "confirmed":
-                if not change.get("likely_done_by"):
-                    continue
-                month, note = str(change["likely_done_by"]), "planned; likely done by this month"
             lat, lon = item["at"]
             found.append(
                 Place(
                     name=f"{' / '.join(item['streets'])}: {change.get('map_label', '')}".strip(),
                     month=month_number(month),
                     points=((float(lat), float(lon)),),
-                    note=note,
                     until=month_number(str(following)) if following else None,
                 )
             )
@@ -290,11 +338,16 @@ def run(
     project: Any,
     flagged: set[tuple[str, int]],
     radius: float = RADIUS_M,
+    last: int | None = None,
 ) -> tuple[pd.DataFrame, dict[str, float], list[str]]:
     """Per-place counts, the pooled index, and the places skipped. ``flagged``: the
-    (agency, year) pairs to leave out (``flags``)."""
-    last = int(crashes.month.max()) - 1 if not crashes.empty else 0
-    crashes = crashes[crashes.month <= last]  # the latest month is still filling in
+    (agency, year) pairs to leave out (``flags``). ``last``: the last month to count,
+    from all the city's injury crashes (``records_through``), since ``crashes`` are bike
+    crashes alone and must not choose their own months (CS-11); without it, all but the
+    latest month, which is still filling in."""
+    if last is None:
+        last = int(crashes.month.max()) - 1 if not crashes.empty else 0
+    crashes = crashes[crashes.month <= last]
     if crashes.empty:
         return pd.DataFrame(), pooled([]), [place.name for place in places]
     rows, skipped = [], []
@@ -350,7 +403,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     for path in tables:
         marked |= flags(pd.read_csv(path, dtype={"reporting_agency": str}))
     table, total, skipped = run(
-        crashes, places, lambda lat, lon: to_xy.transform(lon, lat), marked, args.radius
+        crashes,
+        places,
+        lambda lat, lon: to_xy.transform(lon, lat),
+        marked,
+        args.radius,
+        records_through(folder, config.crs),
     )
     for r in table.to_dict("records"):
         print(
