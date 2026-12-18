@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: in review (loop rough-change-test-2, merge of the updated #421)
+- Status: complete (loop rough-change-test-2 accepted in round 1)
 - Next action: none
 - Base commit: `fbd6d53` (branch `southbay-changes`, PR #421); snapshot: `/tmp/bsc-review/rough-change-test-r1/`
 - Open findings: none (RC-01 to RC-06 fixed; the round 3 wording note on "about 6" is left for a follow-up)
@@ -159,3 +159,11 @@ The diff reversed cleanly in check mode. All 23 targeted tests passed. Verificat
 - Expected: `over-421.diff` holds only #423's own change as accepted.
 - Please check: nothing from either side lost or reverted.
 - Checks: `make check` passed on the merged tree (2116 tests).
+
+## Verdict, rough-change-test-2, round 1 (merge of updated #421)
+
+- Reviewer: bsc-reviewer-2
+- Snapshot reviewed: /tmp/bsc-review/rough-change-test-2-r1 (tree 12e10d9027dbd0a70209e5daab4a2e179ffb87b6)
+- Both diffs passed the reverse check. All 25 paths in staged.diff and all three in over-421.diff matched their recorded post-merge blob hashes. The path sets are disjoint. Relative to c97d36e, #423 adds only rough_change.py, test_rough_change.py and its handoff. No lost edits, reversions or conflict markers found.
+- The 12-month minimum and --keep-flagged option remain in place. CLI help loaded and all 72 targeted tests passed against the snapshot across rough_change, past_changes, corner_change, reporting_caution and change_lists. I did not repeat the full suite.
+- Verdict: accepted
