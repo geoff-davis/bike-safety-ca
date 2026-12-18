@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: in review (loop change-states-main, merge of main after #423)
+- Status: complete (loop change-states-main accepted in round 1)
 - Base commit: `13321ac` (origin/rough-change-test); snapshot: `/tmp/bsc-review/change-states-2-r1/`
 - Open findings: none blocking; CS-09 (a test gap, nonblocking) and the CS-01 display rounding left as noted
 - Decisions needed from the user: none
@@ -384,3 +384,10 @@
 - Please check: `over-main.diff` against `accepted-over-423.diff` differs only by the
   CC-08 port and #426's history wiring; nothing of main's lost.
 - Checks: `make check` passed on the merged tree (2158 tests).
+
+## Verdict, change-states-main, round 1
+
+- I verified the blob hashes in all three diffs. Reversing over-main directly recovered the same files as reversing since-accepted and then accepted-over-423 in memory. The historical comparison includes the old head’s absence of #426 and earlier review records. The merge restores main’s versions. The remaining edits match the CC-08 port, its tests and the corner history integration. No lost edits or conflict markers found.
+- Both CC-08 cases passed with #426’s history implementation. Across 12 synthetic pages the brief note retained the standing and any follow-up date without competing rates or direction. Pages without history retained full notes. The caution followed the note and both map links agreed where history appeared.
+- All 632 targeted tests across ten files passed. I did not rerun the full suite or inspect browser layout. No open findings.
+- Verdict: accepted
