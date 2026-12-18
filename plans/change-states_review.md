@@ -335,3 +335,26 @@
 - CS-13 resolved. I reran the rising-share case from study through the rendered table. The introduction gives the possible reasons conditionally, makes no claim about missing reports, and the row says “Too soon to tell”. I checked both recent and older changes under each measurement method. The older cases correctly distinguished a lower share from fewer crashes a year.
 - The staged diff passed the reverse check. All 211 tests across test_past_changes, test_rough_change and test_actions passed, including the briefing PDF test. No open findings for this loop.
 - Verdict: accepted
+
+## Loop change-states-merge (bring #428 up to date for Geoff's merge word, 2026-12-18)
+
+- Loop: `change-states-merge`, round 1 of at most 3, expires 2026-12-18T02:09Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: 3ec83d2 (accepted head). Merged in: the updated #423 (rough-change-test
+  69cb519, which carries #418–#421 and main as merged into them and accepted in their
+  own loops today).
+  Committed locally as 2ccda94, not pushed.
+- Snapshot: `/tmp/bsc-review/change-states-merge-r1`: `merge.diff` (3ec83d2 to the merged head) and `over-423.diff`
+  (the merged head against #423's branch: what #428 adds).
+- Tree: `7e3b7f3128dfb128097bee0e5dd4e10b832a0268`
+- Conflicts: `site/corner_pages.py`: this branch's change-note line and main's `build.caution_block(city)` line both kept, change note first.
+- Expected: `over-423.diff` holds only #428's own change as accepted.
+- Please check: nothing from either side lost or reverted.
+- Checks: `make check` passed on the merged tree.
+
+## Verdict, change-states-merge, round 1
+
+- Both diffs reversed cleanly. I verified the merged and parent blob hashes for all paths in both diffs and inspected the shared edits. No conflict markers or lost changes found. The report keeps both the change notes and the updated diagram links. The map receives both changed markers and reporting warnings.
+- In 24 synthetic corner page cases, each applicable note and caution appeared once, with the change note first. Both pinned links opened recorded crashes at zoom 18 in the JavaScript fixture with the expected boundary and interior filters. Unpinned links retained the coordinate fallback.
+- All 798 non-slow tests across 12 targeted files passed, including the reporting cutoff, history and watching regressions. I did not repeat visual browser checks. No open merge findings.
+- Verdict: accepted
