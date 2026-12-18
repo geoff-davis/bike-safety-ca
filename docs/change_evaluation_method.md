@@ -146,8 +146,7 @@ confirmed change stays on the "More crashes than similar intersections" list, is
 or leaves it. [Corners the city has changed](changed_corners.md) gives the rule, why the
 watch lasts four years, and the effect in December 2026. The rule replaced a comparison
 of the corner's share of the city's bike crashes before and since the change; that
-comparison still runs as a tool, its verdict kept as `share_state` and `share_reason`,
-and no page shows it.
+comparison has since been removed from the code.
 
 ### The two city totals
 
@@ -244,12 +243,11 @@ corners this way (the city page's list leaves watched corners out):
 
 No page gives crash counts before and since a change, rates, shares or words such as
 "fewer so far" or "too soon to tell". The section "How past changes have gone" is gone,
-and the written summary is not given those counts. `checks.past_changes` still writes
-its counts and its year-by-year picture for checks: the changed corners' bike crashes
-against the rest of the city, from four years before the first change through the fifth
-year after it (years -4 to +4, nine in all), where at least 10 corners have records for
-all nine, with the pooled comparison over years 0 to +3 and the same picture for car
-crashes. "Year-by-year profile" below has the San Francisco figures.
+and the written summary is not given those counts. The year-by-year picture, the
+changed corners' bike crashes against the rest of the city from four years before the
+first change through the fifth year after it (years -4 to +4, nine in all), where at
+least 10 corners had records for all nine, was worked out by a check since removed
+from the code. "Year-by-year profile" below has the San Francisco figures it gave.
 
 ### Police reporting gaps
 
@@ -472,8 +470,7 @@ with the late months.
 
 Where the rule is used:
 
-- The list check, the past-changes counts and the per-corner test count crashes only to
-  that month.
+- The list check and the per-corner test count crashes only to that month.
 - The list check's watching age is measured to it.
 
 #### The effect
@@ -624,14 +621,13 @@ city's bike crashes.
 
 The same checks in Oakland show the changed corners' share rising rather than falling:
 1.44 for the 376 corners with all nine years, from 70 crashes to 71. Berkeley has no
-changed corner with all nine years. Neither city's report shows the profile: the
-past-changes counts (`checks.past_changes`) have not been run for either.
+changed corner with all nine years. Neither city's report showed the profile.
 
 So the report no longer draws the chart or its pooled figure in any city. San Francisco
 was the only city where it showed, and there it read as a benefit the counts cannot
 show. Soon after, the counts before and since each change came off every page as well
-("What the city report shows"). `checks.past_changes` still writes the profile for
-checks like these.
+("What the city report shows"). The check that wrote the profile has since been
+removed from the code.
 
 #### Traffic and exposure
 
@@ -896,9 +892,8 @@ For those who want to run the checks or read the code.
 - The list check: `python -m bike_safety_ca.checks.rough_change`.
   - It watches each physically changed corner for four years, then applies the list's
     test to its record since the change ([Corners the city has changed](changed_corners.md)).
-  - It also still records the old before-and-since comparison, by the corner's share of
-    its main police agency's bike crashes (`judge_by_share`); `--by-rate` makes that
-    comparison use bike crashes a year instead. Neither changes what is listed.
+  - It needs the city's ranking (`ranking/intersection_ranking.csv` in the city's
+    output folder) and stops with an error without it.
   - `--keep-flagged` keeps the flagged years (Los Altos).
 - The per-corner test: `python -m bike_safety_ca.checks.corner_change`. In code its
   function is `corner_change.run`, which pools the same changes as the command line.

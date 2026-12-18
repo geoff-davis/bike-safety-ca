@@ -127,8 +127,6 @@ def test_study_decides_by_the_record_since_once_the_watching_years_are_over() ->
     assert _study(_city([]), ranking=fit, watch_months=120)["still_seeing"] is False
     # No fit for the corner: nothing to test it on, so it stays watched.
     assert _study(_city([]), ranking={})["reason"] == "no_record"
-    # Without a ranking the share test still decides, as before.
-    assert _study(_city([]))["watch_years"] is None
 
 
 def test_the_record_since_gets_the_prior_shape_of_its_own_background() -> None:
@@ -162,7 +160,7 @@ def test_serious_crashes_since_the_change_give_their_years() -> None:
     assert _study(_events(rows), ranking={})["serious_years"] == []
     # Events without the column (an older table) give none.
     events = _city([70]).drop(columns="serious")
-    assert _study(events)["serious_years"] == []
+    assert _study(events, ranking={})["serious_years"] == []
 
 
 def _row(at: list[float], state: str, **over: Any) -> dict[str, Any]:

@@ -3794,7 +3794,6 @@ def _changed(at: list[float], state: str, reason: str, month: str = "2021-05") -
         "name": "a corner",
         "month": month,
         "changes": [{"month": month, "label": "protected bike lane", "source": ""}],
-        "rate": {"before": {"per_year": 1.5}, "since": {"per_year": 0.4}},
         "state": state,
         "reason": reason,
         "word": "fewer",
@@ -3820,7 +3819,7 @@ def test_changed_corners_leave_the_list_or_keep_a_note(tmp_path: Path) -> None:
     assert [e["place"] for e in found["entries"]] == list(range(1, len(names) + 1))
     (watched,) = found["changed_watching"]
     assert watched["name"] == "Cedar Street / Fir Street"
-    assert watched["reason"] == "fewer" and watched["before"] == 1.5
+    assert watched["reason"] == "fewer" and "before" not in watched
     (corner,) = found["entries"][1]["corners"]
     assert corner["change_note"]["state"] == "noted"
     assert before["changed_watching"] == []

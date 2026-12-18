@@ -628,38 +628,6 @@ corridors completed 2018 to early 2022, corner by corner, with their sources;
 give it with `--changes`. It is kept out of `changes.yaml`, so the city reports
 do not read it. Its header says how it was made and what it leaves out.
 
-## Past changes: counts for checks
-
-```bash
-uv run python -m bike_safety_ca.checks.past_changes --config config/san_francisco.yaml \
-  --processed data/processed/san_francisco --changes config/streets/sf_quick_builds.yaml \
-  --source "SFMTA project pages" --out output/<the city's site folder>
-```
-
-writes `past_changes.json` into the city's output folder (the `folder` that
-`site/cities.yaml` names), for checks only: since December 2026 no page shows these
-counts (see "What the city report shows" in `docs/change_evaluation_method.md`). Each
-changed corner gets its bike crashes in up to four years before its first
-confirmed change and since two months after its last, as a rate a year only
-where the two periods hold 10 or more crashes between them (`RATE_MIN`), as
-plain counts otherwise. Each period keeps to the months the records hold, and
-leaves out the years in which the police agency that recorded most of the
-corner's bike crashes in its two periods (counting only crashes outside flagged
-agency-years; the city's, if the corner has none) changed its reporting (as the per-corner test does); the
-file names them. A year an agency's reporting table marks only as a possible
-fall (or rise) between two certain ones is left out with them. A period with
-years left out also shows its recorded count over the whole span as "at least
-N": police records only ever miss crashes, so that count is a floor. Where 10 or more corners have records from four years before
-their first change through the fifth year after, the file adds their crashes
-per 1,000 at the city's intersections with no listed change in the same months,
-year by year, for bike crashes and for car-only crashes as a check, pooled over
-the four years before and the first four after (year 0 starts two months after
-the change and counts as a year). A citywide change that raises or lowers
-crashes everywhere by the same share moves both sides of that measure and
-cancels; an uneven one does not. Crashes in agency-years marked as a reporting
-change are left out everywhere, and so is the latest month. Planned changes are
-noted only. Give `--changes` the city's own list: `changes.yaml` by default.
-
 ## The same checks over many cities
 
 ```bash
