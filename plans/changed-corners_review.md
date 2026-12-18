@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete (loop changed-corners-main accepted in round 1)
+- Status: complete (loop changed-corners-final accepted in round 1)
 - Next action: reviewer reviews round 1
 - Base commit: `6537e1a` (#423 rough-change-test with #426 corner-history merged in); snapshot: `/tmp/bsc-review/changed-corners-r1/`
 - Open findings: none
@@ -310,4 +310,24 @@ Limits: 3 rounds, 60 minutes from the first request. Implementer: bsc-implemente
 - Both diffs passed the reverse check. I verified the merged and parent blob hashes or prior absence for all four incoming paths and six paths relative to #428. The only source change from accepted #427 is the CC-08 comment in corner_pages.py. The history module and its tests are unchanged from #427, and #428's brief-note logic remains intact. No lost edits or conflict markers found.
 - A synthetic page using #428's filename and month formatter with a mocked JSON read counted December 2023 and excluded January 2024 in both since counts at a December cutoff. The brief note preceded the caution with history, and the full note returned without history.
 - All 308 targeted tests across rough_change, changed_marks, corner_history, timeline_events, site and reporting_caution passed. I did not repeat the full suite. No open findings.
+- Verdict: accepted
+
+## Loop changed-corners-final (main merged in after #428 merged, 2026-12-18)
+
+- Loop: `changed-corners-final`, round 1 of at most 3, expires 2026-12-18T03:37Z
+- Implementer: bsc-implementer-3 (pane wF:p9). Reviewer: bsc-reviewer.
+- Base: c9676c2 (accepted in changed-corners-main). Merged #428's final head d550a38
+  (its tree is main's exactly; brought in only #428's review record), then origin/main
+  (staged): `corner_pages.py` conflicted from the squash and took this branch's side,
+  which already held d550a38's. The merged tree equals the previous commit's.
+- Snapshot: `/tmp/bsc-review/changed-corners-final-r1`: `since-accepted.diff` (c9676c2 to the merged tree: only
+  `plans/change-states_review.md`) and `over-main.diff` (what #427 adds to main).
+- Tree: `3219b34c08f36c6d2b72d5653aecd415274ded2d`
+- Checks: `make check` passed on the merged tree (2168 tests).
+
+## Verdict, changed-corners-final, round 1
+
+- Confirmed that only PR 428’s review record changed from accepted c9676c2. Both diffs reversed cleanly. I verified the merged and parent blob hashes or prior absence for all seven paths. The corner_pages.py resolution keeps main’s CC-08 note selection and PR 427’s change list and cutoff handling. No lost edits or conflict markers found.
+- With a synthetic December 2023 cutoff, both history comparisons included December and excluded January 2024. The brief note preceded the caution, both map links agreed and the full note returned without history.
+- All 308 targeted tests across six files passed. I did not rerun the full suite. No open findings.
 - Verdict: accepted
