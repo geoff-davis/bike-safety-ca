@@ -10,7 +10,7 @@
 
 ## Loop
 
-- Loop ID and round: `spread-fit-1`, round 2 of at most 3
+- Loop ID and round: `spread-fit-1`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-spread-fit`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -61,4 +61,20 @@
 - SF-04 resolved. The two-stage fit, varying weights and stronger shrinkage for short records are now described correctly.
 - SF-05 (confirmed, nonblocking), docs/forecasting_model.md:1941, 1958. With background 0.5, alpha 2/3 and three crashes, the chance is 0.93486254, which rounds to 0.93 at two decimals. The excess 0.84 is right with the unrounded weight, but 0.34 times 2.5 equals 0.85. Write 0.33565 times 2.5 ≈ 0.84. Neither rounding issue changes the classification.
 - Verified the tree and reverse-checked the staged diff. Across eight focused files, 159 tests passed and one required a Git checkout. The 22-city aggregates were outside this snapshot. The hold for Geoff’s city-by-city comparison remains in place.
+- Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `24b0f57958d710553477885eba8842fae5e4aa58`
+- Snapshot: `/tmp/bsc-review/spread-fit-r3/` (`staged.diff` against `origin/main` `e42c86d`)
+- Why: Geoff chose to keep the watch rule as merged ("model change only"). Removed from the change, restored exactly to `main`: `checks/rough_change.py` (the record since a change again gets the prior shape scaled to its share, `shape * part ** (2 - p)`, now with `p` = 1.4 from the ranking), `tests/test_watch_rule.py` and `docs/changed_corners.md`. Nothing else changed since round 2 (SF-05 left as a docs follow-up). The removed edit is kept on a local branch for a later methods review.
+- Requested: confirm the three files equal `main`'s, the watch rule still works with a 1.4 ranking, and no doc in the change still claims the unscaled shape. Verdict naming round 3 with this Tree.
+- Verification: `make check` | staged tree | pass, 2223 tests | bsc-implementer-3.
+
+## Verdict, spread-fit-1, round 3
+
+- Tree: 24b0f57958d710553477885eba8842fae5e4aa58
+- Verified the tree excluding the handoff and reverse-checked the diff. The blobs for checks/rough_change.py, tests/test_watch_rule.py and docs/changed_corners.md match the base IDs from round 1. Substituting only their round 2 contents in memory reproduced the accepted round 2 tree exactly.
+- Tested a synthetic ranking rounded to four decimals with power 1.4 and alpha 0.6. The watch rule scaled the background from 0.6 to 0.26791 and the shape from 1.22672 to 0.75622, matching the scaled background raised to 0.6 divided by alpha within 0.00001. Two crashes gave a chance of 0.88435 and the expected not_since result. No changed document claims the watch rule keeps the whole-record shape.
+- 159 focused tests passed. One test required a Git checkout and skipped. SF-05 remains a nonblocking documentation follow-up. The hold for Geoff’s city-by-city comparison remains in place.
 - Verdict: accepted

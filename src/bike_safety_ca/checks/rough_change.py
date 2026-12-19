@@ -227,7 +227,7 @@ def listed_since(observed: int, background: float, shape: float) -> bool:
     """Whether a record since a change passes the list's own test
     (``crash_history.unusual``): ``observed`` bike crashes against ``background``, the
     ranking's background for the corner scaled to the months since, with its prior
-    ``shape`` from the whole record, not scaled (see ``study``)."""
+    ``shape``."""
     from bike_safety_ca.model import crash_history
 
     if not (background > 0 and shape > 0):
@@ -414,16 +414,16 @@ def study(
         fit = ranking.get(corner["site"])
         whole = float(weights.sum())
         # The list's own test on the months since: the background scaled to them by the
-        # agency's share of bike crashes in them, and the corner's own prior shape from
-        # the ranking, unscaled.  The shape says how far a corner's own rate can sit from
-        # its background, which does not depend on how long the corner is watched: fitted
-        # on half the record, the shape came out near the whole record's (0.86 of it,
-        # median over 22 cities), not at half of it as scaling by the share would give
-        # (December 2026).  Scaling it widened the prior for short records and let a
-        # corner back on with too few crashes.
+        # agency's share of bike crashes in them, and the prior shape the ranking gives a
+        # background that size (``background ** (2 - p) / alpha``), as it would for any
+        # corner with that record.
         part = float(weights[after].sum()) / whole if whole > 0 else 0.0
         since_bits = (
-            (int((crashes > month + GAP_MONTHS).sum()), fit[0] * part, fit[1])
+            (
+                int((crashes > month + GAP_MONTHS).sum()),
+                fit[0] * part,
+                fit[1] * part ** (2 - fit[2]),
+            )
             if fit is not None and after.any() and part > 0
             else None
         )
