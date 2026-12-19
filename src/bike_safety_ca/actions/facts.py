@@ -391,6 +391,19 @@ class RouteUse:
         return max(self.people("walk", True), self.people("bike", True))
 
 
+def school_students(use: RouteUse) -> int:
+    """Students a school day on modeled routes to school through a corner, in the mode
+    with more (``RouteUse.kid_people``), as a report gives the number."""
+    return round(use.kid_people)
+
+
+def heavy_school(use: RouteUse) -> bool:
+    """Whether a corner is heavily used by children: ``HEAVY_SCHOOL_TRIPS`` or more
+    students in the mode with more. The one rule for the report's badge and passages and
+    the city page's weak corners kept for their school routes (Geoff, 2026-12-18)."""
+    return school_students(use) >= HEAVY_SCHOOL_TRIPS
+
+
 def _segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
     """Distance from ``p`` to the segment a-b, all (lat, lon), near enough at a city's scale."""
     scale = 111_320 * math.cos(math.radians(p[0]))
@@ -1259,7 +1272,8 @@ def _school_facts(
     # The larger mode; a tie goes to walking.
     top = max(kept, key=lambda m: (kept[m], m == "walk"), default=None)
     total = kept[top] if top else 0
-    out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
+    # The same as ``heavy_school(busiest)``: the larger mode, rounded, is ``total``.
+    out["heavy_children"] = busiest is not None and heavy_school(busiest)
     if out["heavy_children"]:
         out["school_trips"] = numbers.add(
             f"{key}.school_trips",
