@@ -28,8 +28,7 @@ fatal or severe-injury bike crashes in the ranking's years) and ``fatal`` (the f
 ones among them), which a page says after a weak corner's "too few to be sure", and
 ``weak`` (``crash_history.weak``), all three when the crashes were known; and
 ``school`` (students a school day on its modeled routes, for a weak corner heavily used
-by children), and ``score`` (recorded minus typical plus ``crash_history.SEVERE_WEIGHT``
-for each serious or fatal crash, the report's order). A corner within ``changed.NEAR_M`` of a listed
+by children). A corner within ``changed.NEAR_M`` of a listed
 change has the change's row as ``rough_change.json`` holds it (``change``), wherever
 the corner is in the ranking, as a page kept for a corner off the lists says it too.
 
@@ -129,7 +128,7 @@ def decide(
     crash map's bike crashes (``crashes``: ``si``, ``y``, ``sv`` each; ``None`` where
     there is no map to read them from: each corner is still judged for too few crashes,
     which needs only the ranking's count, but its serious and fatal crashes are not
-    known, so it has no ``severe``, ``fatal`` or ``score``), the ranking's ``years``, the listed
+    known, so it has no ``severe`` or ``fatal``), the ranking's ``years``, the listed
     changes (``changes``, ``changed.load``'s) and the students on modeled routes to
     school at the weak corners (``school``). ``changes_digest`` and ``routes`` record
     what the changes and the students were read from; ``risky_top`` is how many of the
@@ -165,15 +164,6 @@ def decide(
             entry["severe"] = int(severe.get(number, 0)) if number is not None else 0
             entry["fatal"] = int(fatal.get(number, 0)) if number is not None else 0
         entry["weak"] = crash_history.weak(int(row.observed_bike_crashes), entry.get("severe"))
-        if known:
-            # The report's order for the stronger corners (``ORDER``), kept so either
-            # side can take the other's.
-            entry["score"] = round(
-                float(row.observed_bike_crashes)
-                - float(row.background_bike_crashes)
-                + crash_history.SEVERE_WEIGHT * entry["severe"],
-                4,
-            )
         stand.append(entry)
     if school is not None:
         weak = [
@@ -236,24 +226,33 @@ def _site_number(site: Any) -> int | None:
 
 # How the stand-out corners are ordered, decided here alone and written in the file
 # (``order``), which every page and report reads. The stronger corners: by the model's
-# extra crashes on the site and the crash map ("extra", their ``standout`` place), by
-# recorded minus typical plus ``crash_history.SEVERE_WEIGHT`` for each serious or fatal
-# crash in the report ("score"). Geoff is deciding which both should use: changing
-# either side here is one line (2026-12-19). Those on too few crashes to be sure, on
+# extra crashes ("extra", their ``standout`` place), on the site, the crash map, the tour
+# deck and in every report alike. A serious crash is said at its corner but does not move
+# it up (Geoff, 2026-12-19, reversing the reports' "+1 per serious crash" of 2026-12-09);
+# a file written before then may still name a report order ("report"), which no reader
+# takes now (``strong_how``). Those on too few crashes to be sure, on
 # every page and in the report: those with a serious or fatal crash first, then the most
 # students on modeled school routes, then the most extra crashes (Geoff, 2026-12-19;
 # students against extra crashes may still change).
 ORDER: dict[str, Any] = {
-    "strong": {"site": "extra", "report": "score"},
+    "strong": {"site": "extra"},
     "few": ["serious", "school", "extra"],
 }
 
 
-def strong_key(how: str, *, extra: int, score: float) -> tuple[float, ...]:
-    """A stronger corner's sort key by ``how`` (``ORDER["strong"]``'s): "score" the
-    highest score first, else "extra" the most extra crashes first (``extra``, the
-    corner's place in that order, from 1). A side adds its own tie-breaks after."""
-    return (-score,) if how == "score" else (extra,)
+def strong_how(order: Mapping[str, Any]) -> str:
+    """How the stronger corners are ordered by a file's ``order`` (``ORDER``): the site's
+    order, which every page and report follows."""
+    return str(order["strong"]["site"])
+
+
+def strong_key(how: str, *, extra: int) -> tuple[float, ...]:
+    """A stronger corner's sort key by ``how`` (``strong_how``): "extra" the most extra
+    crashes first (``extra``, the corner's place in that order, from 1). A side adds its
+    own tie-breaks after."""
+    if how != "extra":
+        raise ValueError(f"no order of the stronger corners called {how!r}")
+    return (extra,)
 
 
 def few_key(order: Sequence[str], *, severe: int, school: int, extra: int) -> tuple[int, ...]:
@@ -274,8 +273,7 @@ def _listing(
     if corner.get("weak"):
         school, severe = int(corner.get("school", 0)), int(corner.get("severe", 0))
         return (1, *few_key(order["few"], severe=severe, school=school, extra=extra))
-    how = order["strong"]["site"]
-    return (0, *strong_key(how, extra=extra, score=float(corner.get("score", 0.0))), extra)
+    return (0, *strong_key(strong_how(order), extra=extra), extra)
 
 
 def write(path: Path, states: Mapping[str, Any]) -> Path:

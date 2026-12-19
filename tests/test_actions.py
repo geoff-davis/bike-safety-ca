@@ -462,15 +462,24 @@ def _corner(si: int, seen: int, typical: float, severe: int) -> F.Corner:
     return F.Corner(row, crashes)
 
 
-def test_a_serious_crash_does_not_outweigh_two_more_crashes() -> None:
-    # Four crashes beat three with one serious (3.8 against 3.7; at 2 a crash it would
-    # be 4.7 and the three would win); a serious crash still lifts an even count (4.9).
+def test_the_report_lists_the_stronger_corners_in_the_sites_order() -> None:
+    # Geoff, 2026-12-19: the site's order everywhere, by the model's extra crashes (the
+    # stand-out place); a serious crash no longer moves a corner up. Under the reports'
+    # old order (recorded minus typical, plus 1 a serious crash) Corner 3 (4.9) and
+    # Corner 2 (3.7) came before Corner 1 (3.8 would be second).
     four = _corner(1, 4, 0.2, 0)
     three_serious = _corner(2, 3, 0.3, 1)
     four_serious = _corner(3, 4, 0.1, 1)
-    kept, _, _ = F.choose([three_serious, four, four_serious])
-    assert [c.name for c in kept] == ["Corner 3", "Corner 1", "Corner 2"]
-    assert F.SEVERE_WEIGHT == 1.0
+    four.standout, three_serious.standout, four_serious.standout = 1, 2, 3
+    kept, _, _ = F.choose([four_serious, three_serious, four])
+    assert [c.name for c in kept] == ["Corner 1", "Corner 2", "Corner 3"]
+    # A states file written before the change, naming the reports' old order, is read
+    # with the site's order all the same.
+    old = {"strong": {"site": "extra", "report": "score"}, "few": ["serious", "school", "extra"]}
+    for corner in (four, three_serious, four_serious):
+        corner.order = old
+    kept, _, _ = F.choose([four_serious, three_serious, four])
+    assert [c.name for c in kept] == ["Corner 1", "Corner 2", "Corner 3"]
     # Two crashes, one serious, rest on too few to be sure: a place to watch, not a place
     # (Geoff, 2026-12-19).
     kept, watch, _ = F.choose([_corner(4, 2, 0.1, 1), four])
@@ -932,8 +941,8 @@ def test_the_reports_and_the_site_order_the_few_crash_corners_alike() -> None:
     other = {**corner_states.ORDER, "few": ["extra", "serious", "school"]}
     report, shown = both(other)
     assert report == shown == [4, 5, 1, 3, 2]
-    # The stronger corners keep each side's own order, written in the file too.
-    assert corner_states.ORDER["strong"] == {"site": "extra", "report": "score"}
+    # The stronger corners: the site's order, for the reports too (Geoff, 2026-12-19).
+    assert corner_states.ORDER["strong"] == {"site": "extra"}
 
 
 def test_a_place_to_watch_says_its_serious_crash_in_both_reports(tmp_path: Path) -> None:
@@ -4008,18 +4017,19 @@ def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
 
     # CS-07: with two strong corners in a row still being watched and room for one, the
     # first is named under "Changed, still watching" and the second is not moved up into
-    # the list in its place; it is left out, with why.
+    # the list in its place; it is left out, with why. The two are the places after the
+    # first, a group of three on Main Street, so room for two places leaves one for them.
     city = _city(tmp_path)
-    before = F.facts(city, most=1)
-    strong = [c for e in F.facts(city)["entries"] for c in e["corners"]][:2]
+    before = F.facts(city, most=2)
+    strong = [e["corners"][0] for e in F.facts(city)["entries"][1:3]]
     rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in strong]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
-    found = F.facts(city, most=1)
+    found = F.facts(city, most=2)
     assert [w["name"] for w in found["changed_watching"]] == [strong[0]["name"]]
     names = [c["name"] for e in found["entries"] for c in e["corners"]]
     assert strong[0]["name"] not in names and strong[1]["name"] not in names
     assert all("change_note" not in c for e in found["entries"] for c in e["corners"])
-    assert before["entries"][0]["corners"][0]["name"] == strong[0]["name"]
+    assert before["entries"][1]["corners"][0]["name"] == strong[0]["name"]
     # CS-08: the one below the cut is left out as watched, not as ranked below.
     (out,) = [x for x in found["left_out"] if x["name"] == strong[1]["name"]]
     assert out["watching"] is True

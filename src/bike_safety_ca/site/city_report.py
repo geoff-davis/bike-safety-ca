@@ -343,9 +343,10 @@ def order(facts: Facts) -> str:
     (CR-11): "most first" alone read as most crashes, and a place with fewer crashes can
     come first."""
     line = (
-        "The list is ordered by how many more bike crashes each place had than similar"
-        f" intersections would usually have. {facts_module.severe_words()} So a place with"
-        " fewer crashes can rank above one with more."
+        "The list is in the site's order: by how many more bike crashes the model expects"
+        " at each place than at a similar intersection. A serious or fatal crash is said at"
+        " its place but does not move it up. So a place with fewer crashes can rank above"
+        " one with more."
     )
     # A place listed for a group of corners takes the place of its highest-ranked
     # corner, not of its own totals (RW-01).

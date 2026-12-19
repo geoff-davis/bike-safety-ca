@@ -486,9 +486,10 @@ def test_the_list_says_how_it_is_ordered_and_who_is_a_child() -> None:
     held = made_up()
     said = c.order(c.Facts(held))
     assert said == (
-        "The list is ordered by how many more bike crashes each place had than similar"
-        " intersections would usually have. Each serious or fatal crash counts double. So a"
-        " place with fewer crashes can rank above one with more."
+        "The list is in the site's order: by how many more bike crashes the model expects"
+        " at each place than at a similar intersection. A serious or fatal crash is said at"
+        " its place but does not move it up. So a place with fewer crashes can rank above"
+        " one with more."
     )
     held["child_max_age"] = 18
     assert c.order(c.Facts(held)).endswith(
@@ -707,16 +708,6 @@ def test_estimates_and_distances_as_a_reader_expects_them() -> None:
         "0.5 miles",
     ]
     assert f.miles(11.1) == "6.9 miles"
-
-
-def test_the_order_says_how_a_serious_or_fatal_crash_counts(monkeypatch: Any) -> None:
-    """ "Counts double" only while a serious or fatal crash adds exactly one more."""
-    from bike_safety_ca.actions import facts as f
-
-    assert f.SEVERE_WEIGHT == 1
-    assert f.severe_words() == "Each serious or fatal crash counts double."
-    monkeypatch.setattr(f, "SEVERE_WEIGHT", 0.5)
-    assert f.severe_words() == "Each serious or fatal crash adds 0.5 more."
 
 
 def test_a_plan_is_named_with_the_before_it() -> None:
