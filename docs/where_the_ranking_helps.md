@@ -202,8 +202,8 @@ good.
   windows. Over all 27 cities the model's top 25 holds 1,923 later crashes
   and history's 1,685. The model's gain is mostly further down. (When the
   model fitted its spread power the list was Encinitas and Menlo Park, and
-  the total 1,946; see "The spread power, fixed at 1" in
-  [the model write-up](forecasting_model.md#122-the-spread-power-fixed-at-1).)
+  the total 1,946; see "The spread power: 1 for the background, 1.4 for the spread" in
+  [the model write-up](forecasting_model.md#122-the-spread-power-1-for-the-background-14-for-the-spread).)
 - **Very small cities.** Los Altos Hills (372 intersections) and East Palo
   Alto (279) have too few crashes to fit the model. East Palo Alto scores
   lowest, and Los Altos Hills has too few later crashes to be scored at all.

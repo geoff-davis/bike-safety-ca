@@ -103,7 +103,7 @@ def score_city(
     }
     fitted = dict.fromkeys(scores, True)
     for name, power in ((B, 1.0), (H, (1.0, 2.0))):
-        ranked = rank_intersections(early, car, streets, spread_power=power)
+        ranked = rank_intersections(early, car, streets, spread_power=power, mean_power=None)
         scores[name], fitted[name] = ranked["score"], ranked["fit"] is not None
     years = train_to - first_year + 1
     for name, with_streets in ((CONTEXT, streets), (PLAIN, None)):

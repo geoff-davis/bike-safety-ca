@@ -222,8 +222,17 @@ Reading the tables:
   closest standard method: the model is ahead by 0.6 points and in 23 of
   the 37 cities, so a standard method does nearly as well. Section 12.11
   describes both.
-- **The spread power** makes no difference: fixing it at 1, as the model
-  does, and fitting it give the same result to within 0.2 points.
+- **The spread power** makes no difference here: fixing it at 1, as the model
+  does for the background, and fitting it give the same result to within 0.2
+  points. Since December 2026 the spread of corners' rates around that
+  background uses a power of 1.4 for every city, fitted pooled over the 22 site
+  cities, with only its scale fitted per city. At 1 that spread was too wide at
+  quiet corners: it expected more of them to reach two bike crashes than did,
+  and corners listed on two crashes in one half of the record went on to fewer
+  crashes in the other than forecast. The backgrounds are unchanged, but the
+  blend, which this test scored at power 1, is not, so the order moves
+  slightly: on the two halves of the 22 cities the rank score changes by
+  +0.0004 on average (section 12.2).
 
 Which of these were claims and which are descriptions matters. Two claims
 were written down before the final test: that the model beats past bike
@@ -1539,7 +1548,8 @@ street is under-ranked. This has not been examined.
 - **Children.** No city here gains from a separate child ranking (section
   6.4); the all-cyclist ranking is used for children where there are fewer
   than 100 child crashes, and the choice should be stated.
-- **The spread power is fixed at 1 for the rankings** (section 12.2). The
+- **The background is fitted with the spread power at 1** (section 12.2),
+  and the spread around it then uses 1.4 for every city. The
   order barely differs from the one with the power fitted, but the top 25 is
   slightly worse on average, and in San Francisco, Long Beach and San Diego
   the counts fit clearly worse, so expected counts at their busiest corners
@@ -1633,8 +1643,8 @@ show where each is used.
    with the same surroundings do not share one rate:
    $\lambda_i \sim \text{Gamma}$ with mean $\mu_i$ and shape $s_i$, so that
    counts are negative binomial with variance
-   $\mu_i + \alpha\,\mu_i^{p}$. The rankings fix the power at $p = 1$
-   (section 12.2); 2 is the textbook case. If the true spread of rates has another shape, the blend in
+   $\mu_i + \alpha\,\mu_i^{p}$. The rankings fit $\mu_i$ with $p = 1$ and
+   then the spread around it with $p = 1.4$ (section 12.2); 2 is the textbook case. If the true spread of rates has another shape, the blend in
    section 11.6 is still a reasonable weighting but no longer the exact
    posterior mean.
 3. **The bike-crash rate is a product of powers of traffic.**
@@ -1772,8 +1782,9 @@ $\mu_i + \alpha\mu_i^{p}$, that is with gamma shape
 $s_i = \mu_i^{2-p}/\alpha$. For a given $p$, $(\gamma_0, b, a, \alpha)$ are
 fitted by maximum likelihood (L-BFGS-B, started from two values of $\alpha$,
 keeping the better; a failure to converge raises an error, and the fallback
-is used). The rankings set $p = 1$ (`SPREAD_POWER`; section 12.2). Asked to
-fit it (`spread_power=None`), the code chooses $p$ by a one-dimensional
+is used). The rankings fit $\mu_i$ with $p = 1$ (`MEAN_POWER`) and then refit
+only $\alpha$, with $\mu_i$ held, at $p = 1.4$ (`SPREAD_POWER`,
+`respread`; section 12.2). Asked to fit it (`spread_power=None`), the code chooses $p$ by a one-dimensional
 search over $[0.5, 2.5]$ that maximises the profile log-likelihood
 (`_fit_spread`).
 
@@ -1793,13 +1804,18 @@ $$
 \qquad w_i = \frac{s_i}{s_i + \mu_i}.
 $$
 
-With the rankings' $p = 1$ the shape is $s_i = \mu_i/\alpha$, and the
-weight is the same at every corner of one fit:
+With the rankings' spread power $p = 1.4$ the shape is
+$s_i = \mu_i^{0.6}/\alpha$, and the weight on the corner's own count is
+smaller where less is expected:
 
 $$
-\hat\lambda_i = \frac{\mu_i + \alpha\,y_i}{1 + \alpha}
-= (1 - u)\,\mu_i + u\,y_i, \qquad u = \frac{\alpha}{1 + \alpha}.
+\hat\lambda_i = (1 - u_i)\,\mu_i + u_i\,y_i, \qquad
+u_i = \frac{\alpha\mu_i^{0.4}}{1 + \alpha\mu_i^{0.4}}.
 $$
+
+With $p = 1$, as the rankings used until December 2026, the shape was
+$\mu_i/\alpha$ and the weight $u = \alpha/(1 + \alpha)$ the same at every
+corner of one fit.
 
 Both $\mu_i$ and $y_i$ are counts over the fitting years. For example, with
 a background of 0.5 crashes, two crashes on record and $u = 0.4$, the
@@ -1856,7 +1872,7 @@ are not the same operation, and the differences are deliberate.
 | What is noisy | Bike crashes at the street's other corners | The corner's own car count | The corner's own bike count |
 | Pulled toward | $t(n)$ for a street with that many intersections | The street car average (itself pulled toward $t^{\text{car}}(n)$) | The fitted expectation $\mu_i$ |
 | Corner's own count in it? | No | Yes | Yes |
-| Strength | $Q = 20$ imaginary corners | Street average: $Q^{\text{car}} = 1$. Blend: one gamma shape, about 0.25 | Shape $\mu_i/\alpha$ (the case $p = 1$) |
+| Strength | $Q = 20$ imaginary corners | Street average: $Q^{\text{car}} = 1$. Blend: one gamma shape, about 0.25 | Shape $\mu_i^{2-p}/\alpha$, at $p = 1.4$ $\mu_i^{0.6}/\alpha$ |
 | Role | A predictor in $\mu_i$ | A predictor in $\mu_i$ | The estimate ranked by |
 | Code | `street_length_average(bike, streets, pull)` | `street_length_average(car, streets, car_pull)`, `fit_shape`, `gamma_blend` | `gamma_blend` with `prior_shape` |
 
@@ -1918,23 +1934,28 @@ $$
 q_i = P(\lambda_i > \mu_i \mid y_i).
 $$
 
-With $p = 1$ the shape is $\mu_i/\alpha + y_i$ and the rate
-$(1 + \alpha)/\alpha$. A corner with no crash on record has $q_i$ below one
-half. For a background of 0.5 and $u = 0.4$ ($\alpha = 2/3$), two crashes
-on record give $q_i = 0.83$ and three give $q_i = 0.95$.
+With $p = 1.4$, as the rankings use, the shape is $\mu_i^{0.6}/\alpha + y_i$
+and the rate $\mu_i^{-0.4}/\alpha + 1$. A corner with no crash on record has
+$q_i$ below one half. For a background of 0.5 and $\alpha = 2/3$, the weight
+on the corner's own count is $u = 0.34$, and two crashes on record give
+$q_i = 0.81$ and three give $q_i = 0.94$. (At $p = 1$, as before December
+2026, the same corner had $u = 0.4$, and $q_i = 0.83$ and $0.95$.)
 
 A corner has **unusually many crashes** when $q_i \ge 0.90$ and
 $y_i \ge 2$ (`crash_history.unusual`). Such corners are listed in order of
 the extra crashes expected,
 
 $$
-\hat\lambda_i - \mu_i = u\,(y_i - \mu_i) \quad (p = 1),
+\hat\lambda_i - \mu_i = u_i\,(y_i - \mu_i), \qquad
+u_i = \frac{\alpha\mu_i^{p-1}}{1 + \alpha\mu_i^{p-1}},
 $$
 
 which is the excess expected crash frequency used to screen sites in road
-safety (Hauer 1997; Highway Safety Manual), and with $p = 1$ the same
-order as the recorded count less the background. In the example, three crashes give
-$0.4 \times 2.5 = 1.0$ extra crash. Section 5.6 gives the test of the rule
+safety (Hauer 1997; Highway Safety Manual). With $p = 1$ the weight $u$ is
+the same at every corner, so the order was that of the recorded count less
+the background; at $p = 1.4$ it is smaller where less is expected, so a
+quiet corner's excess counts for less. In the example, three crashes give
+$0.34 \times 2.5 = 0.84$ extra crash ($1.0$ at $p = 1$). Section 5.6 gives the test of the rule
 and the reason for the order.
 
 Like the estimate, $q_i$ is a plug-in figure: $\mu_i$ and $\alpha$ are
@@ -1959,7 +1980,7 @@ closed-form blend of section 11.6 and the negative binomial likelihood.
 This is the standard model for crash counts (Hauer 1997; Highway Safety
 Manual).
 
-### 12.2 The spread power, fixed at 1
+### 12.2 The spread power: 1 for the background, 1.4 for the spread
 
 How much the corner's own count should weigh depends on how the spread of
 rates grows with the expectation (appendix A.3):
@@ -1994,14 +2015,34 @@ The margins written down before the comparison were 0.005 of rank score and
 1 percentage point in the top 50 and the top 5% of corners. Drawing whole
 cities again with replacement 10,000 times, the all-cyclist rank-score
 change stays between −0.0007 and +0.0003 (5th to 95th percentile), and the
-top-25 change between −0.58 and +0.22 points. So the rankings use $p = 1$:
+top-25 change between −0.58 and +0.22 points. So the rankings used $p = 1$
+until December 2026 (below):
 one parameter fewer, no search over $p$, and a weight that can be stated in
 a sentence. These are the windows the model was developed on, and windows
 within a city overlap, so this shows average differences inside the margins
 here, not that the two are equivalent.
-`rank_intersections(..., spread_power=None)` still fits $p$. The corridor
-table (`model/corridors.py`) keeps the fitted power for its corner part; it
-has not been compared.
+`rank_intersections(..., spread_power=None, mean_power=None)` still fits $p$.
+The corridor table (`model/corridors.py`) keeps the fitted power for its
+corner part; it has not been compared.
+
+**Since December 2026 the spread around the background uses 1.4.** The
+background (the expectation $\mu$) is still fitted with $p = 1$, so every
+background is unchanged. Then only $\alpha$ is fitted again, with $\mu$ held,
+under $p = 1.4$ (`crash_history.respread`), and that gives the prior shape,
+the blend and the chance above the background. At $p = 1$ the prior was too
+wide where little is expected: over the 22 site cities it expected about 390
+corners with a background under 0.25 to reach two bike crashes where 288 did.
+Fitting the model on the first half of each record and forecasting the
+second, corners listed on two crashes went on to 0.73 of their forecast; with
+$p = 1.4$, 0.93 (0.90 counting both directions). The power is pooled: the
+best single value over the 22 cities with $\mu$ held is 1.4 (95% range 1.35
+to 1.45, and 1.45 and 1.4 on each half alone). Each city's own best ran from
+0.8 to 1.85, but the smaller cities' 95% ranges covered most of 0.8 to 2
+(Redwood City 0.8 to 1.2, Hayward 0.8 to 2), and a power fitted for each city
+forecast the other half of the record worse than the pooled one (held-out
+log-likelihood +49 against +111 over $p = 1$, and −16 in the cities under 400
+crashes). The ranking moves very little: on the two halves of the 22 cities
+the rank score changes by +0.0004 on average (−0.0014 to +0.0025).
 
 What fixing the power costs:
 
@@ -2365,11 +2406,14 @@ $$
 1 - w = \frac{\mu}{s + \mu} = \frac{\alpha\mu^{p-1}}{1 + \alpha\mu^{p-1}}.
 $$
 
-- $p = 1$ (the rankings): $1 - w = \alpha/(1 + \alpha)$ for every corner.
+- $p = 1$ (the rankings until December 2026): $1 - w = \alpha/(1 + \alpha)$
+  for every corner.
 - $p = 2$: $1 - w = \alpha\mu/(1 + \alpha\mu)$, which goes to zero as $\mu$
   falls: a corner with a low expectation is held at it.
 - $1 < p < 2$: in between. The weight is smaller at a corner with a lower
-  expectation, but less so than at $p = 2$.
+  expectation, but less so than at $p = 2$. The rankings use $p = 1.4$ for the
+  spread: at $\alpha = 1$ the weight is 0.365 at a background of 0.25, 0.5 at
+  1 and 0.635 at 4.
 
 The effect of one crash is the ratio of the estimates at $y = 1$ and
 $y = 0$:

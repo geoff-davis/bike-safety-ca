@@ -159,7 +159,9 @@ def score_windows(
             for name in names:
                 began = time.perf_counter()
                 if name in versions:
-                    ranked = rank_intersections(early, car, streets, spread_power=versions[name])
+                    ranked = rank_intersections(
+                        early, car, streets, spread_power=versions[name], mean_power=None
+                    )
                 elif years <= 0:
                     ranked = {
                         "score": early.astype(float),

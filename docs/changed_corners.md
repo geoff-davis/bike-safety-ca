@@ -132,8 +132,17 @@ A changed corner is judged by the same test, applied to its record since the cha
   raises or lowers the expected number along with the count.
 - **The bar.** The ranking does not take a corner's count at face value. It pulls each
   corner's estimate part of the way toward what similar intersections see. The record
-  since a change gets the same pull the ranking would give any corner expected to have
-  that many crashes. The test then asks for a chance of 9 in 10 that the corner's rate
+  since a change keeps the setting the ranking gives the corner over its whole record
+  for how far its own rate can sit from similar intersections' (the prior shape), since
+  that does not depend on how long it is watched. A shorter record then expects fewer
+  crashes, so the same setting pulls it harder toward similar intersections: a few
+  crashes since count for less than over the whole record. (Until December 2026 that
+  setting was shrunk for a shorter record too, as if the corner were a quieter one,
+  which weakened the pull and let a corner back on the list with too few crashes.
+  Fitted on half of each city's record, the setting came out close to the whole
+  record's, not shrunk.) How strong the pull is comes from one setting shared by every
+  city, fitted to all 22 cities' records together (see the ranking method page). The
+  test then asks for a chance of 9 in 10 that the corner's rate
   is higher than similar intersections'. A small count can be luck, so the fewer crashes
   expected, the more times that number a corner needs to reach that chance (see the
   example below), and it always needs at least 2.
@@ -166,7 +175,7 @@ similar intersections would have about 3.1. Since the change it has had 2 bike c
 where about 1.6 were expected over the same months. With that few expected, the test
 needed 5 crashes to pass, so the corner is off the list. Market Street at 7th Street,
 changed at the same time, has had 12 bike crashes since, where about 5.0 were expected.
-It needed 11, so it is back on the list with a note.
+It needed 10, so it is back on the list with a note.
 
 ### Short police reporting and late months
 

@@ -129,11 +129,11 @@ def test_study_decides_by_the_record_since_once_the_watching_years_are_over() ->
     assert _study(_city([]), ranking={})["reason"] == "no_record"
 
 
-def test_the_record_since_gets_the_prior_shape_of_its_own_background() -> None:
-    # A quiet corner: 2 crashes since against a small background passes the list's test
-    # with the shape the ranking gives a background that size (p = 1: half the
-    # background, half the shape), but not with the whole record's shape, which would
-    # pull it harder toward similar corners than the list pulls any corner.
+def test_the_record_since_keeps_the_whole_records_prior_shape() -> None:
+    # The background is scaled to the months since; the prior shape is not.  How far a
+    # corner's own rate sits from its background does not depend on how long it is
+    # watched, and scaling the shape by the share (as before December 2026) widened the
+    # prior for a short record, letting a quiet corner back on with too few crashes.
     captured: list[Any] = []
     real = rc.watch
 
@@ -143,13 +143,16 @@ def test_the_record_since_gets_the_prior_shape_of_its_own_background() -> None:
 
     rc.watch = spy
     try:
-        _study(_city([70, 80]), ranking={"x": (0.6, 3.0, 1.0)})
+        _study(_city([70, 80]), ranking={"x": (0.6, 1.0, 1.0)})
     finally:
         rc.watch = real
     ((n, background, shape),) = captured
     share = background / 0.6
     assert n == 2 and 0 < share < 1
-    assert shape == pytest.approx(3.0 * share)
+    assert shape == 1.0
+    # Scaled by the share, the same record would have passed; unscaled, it does not.
+    assert rc.listed_since(n, background, 1.0 * share)
+    assert not rc.listed_since(n, background, shape)
 
 
 def test_serious_crashes_since_the_change_give_their_years() -> None:
