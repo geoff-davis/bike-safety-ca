@@ -14,7 +14,13 @@ from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks import bike_routes
 from bike_safety_ca.checks.bike_routes import compare, flags, main, route_ways, routes, tagged_ways
 from bike_safety_ca.download import osm
-from bike_safety_ca.model.crash_history import fit_street_model
+from bike_safety_ca.model.crash_history import (
+    MEAN_POWER,
+    SPREAD_POWER,
+    fit_street_model,
+    rank_score,
+    top_share,
+)
 from bike_safety_ca.synthetic import make_city
 
 
@@ -93,6 +99,47 @@ def test_each_window_of_the_synthetic_city_is_compared() -> None:
     assert "later / expected, route, no lane" not in table
     # Over all groups, later crashes match the scaled expectation by construction.
     assert fitted["later / expected, lane"].gt(0).all()
+
+
+def test_the_flagged_fit_is_scored_with_the_ranking_s_own_spread() -> None:
+    # Built here independently: both fits at power 1, then a spread fitted at 1.4 by a
+    # plain grid search, so the flagged blend is scored as the ranking's is.
+    from scipy.stats import chi2, nbinom
+
+    city = make_city()
+    sites = city.sites.index
+    group = pd.Series("neither", index=sites)
+    group.iloc[::5] = "lane"
+    train_to, test_from, test_to = 2019, 2020, None
+    table = compare(city.crashes, sites, city.streets, group, [(train_to, test_from, test_to)])
+    row = table.iloc[0]
+    crashes = city.crashes
+
+    def count(groups: list[str], first: int, last: int | None) -> pd.Series:
+        years = crashes.year.ge(first) if last is None else crashes.year.between(first, last)
+        chosen = crashes[crashes.group.isin(groups) & years]
+        return chosen.groupby("site").size().reindex(sites, fill_value=0)
+
+    early, car = count(CYCLISTS, 0, train_to), count([CAR], 0, train_to)
+    later = count(CYCLISTS, test_from, test_to)
+    extra = pd.DataFrame({"lane": group.eq("lane").astype(float)}, index=sites)
+    base = fit_street_model(early, car, city.streets, spread_power=MEAN_POWER)
+    flagged = fit_street_model(early, car, city.streets, spread_power=MEAN_POWER, extra=extra)
+    observed = flagged["sites"].observed.to_numpy(float)
+    mean = flagged["sites"].predicted.to_numpy(float)
+
+    def loglik(alpha: float) -> float:
+        size = mean ** (2 - SPREAD_POWER) / alpha
+        return float(nbinom.logpmf(observed, size, size / (size + mean)).sum())
+
+    grid = np.exp(np.linspace(-6, 3, 4001))
+    alpha = float(grid[np.argmax([loglik(a) for a in grid])])
+    shape = mean ** (2 - SPREAD_POWER) / alpha
+    blend = pd.Series((shape + observed) / (shape / mean + 1), index=sites)
+    assert row["rank score, flags"] == pytest.approx(rank_score(blend, later), abs=2e-4)
+    assert row["top 100, flags"] == pytest.approx(top_share(blend, later, 100), abs=0.011)
+    gain = 2 * (flagged["log_likelihood"] - base["log_likelihood"])
+    assert row["p, flags"] == pytest.approx(float(chi2.sf(max(gain, 0.0), 1)))
 
 
 def _saved_download(folder: Path, box: list[float]) -> Path:

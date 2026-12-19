@@ -11,6 +11,7 @@ from bike_safety_ca.model.crash_history import (
     forecast,
     gamma_blend,
     rank_score,
+    respread,
     same_street_mean,
     shrink_to_street_mean,
     street_blend_score,
@@ -378,3 +379,29 @@ def test_the_chance_of_being_above_the_background_follows_the_count() -> None:
     # Two or more on record and a 90% chance: the one crash does not count, however sure.
     listed = unusual(pd.Series([0, 1, 5, 2]), pd.Series([0.2, 0.99, 0.97, 0.89]))
     assert listed.tolist() == [False, False, True, False]
+
+
+def test_respread_keeps_the_expectation_and_refits_only_alpha() -> None:
+    # Made-up corners whose rates spread around their means with power 1.4, alpha 0.5.
+    rng = np.random.default_rng(14)
+    mean = pd.Series(rng.gamma(0.6, 1.0, 40000) + 0.02)
+    shape = mean**0.6 / 0.5
+    count = pd.Series(rng.poisson(rng.gamma(shape, mean / shape)))
+    fit = {
+        "sites": pd.DataFrame(
+            {"observed": count, "predicted": mean, "prior_shape": mean, "eb": mean}
+        ),
+        "spread_power": 1.0,
+        "alpha": 1.0,
+        "log_likelihood": -1.0,
+    }
+    out = respread(fit, 1.4)
+    assert out["spread_power"] == 1.4 and out["alpha"] == pytest.approx(0.5, rel=0.1)
+    assert out["sites"].predicted.equals(mean) and out["mean_log_likelihood"] == -1.0
+    # The AIC belongs to the expectation's fit: kept as ``mean_aic``, none for the refit.
+    assert out["aic"] is None and out["mean_aic"] is None  # the made-up fit had none
+    assert respread(fit | {"aic": 12.5}, 1.4)["mean_aic"] == 12.5
+    sites = out["sites"]
+    assert np.allclose(sites.prior_shape, mean**0.6 / out["alpha"])
+    assert np.allclose(sites.eb, gamma_blend(count, mean, sites.prior_shape))
+    assert fit["alpha"] == 1.0  # the fit given is left as it was

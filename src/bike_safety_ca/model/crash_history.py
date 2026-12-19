@@ -207,8 +207,9 @@ def fit_street_model(
     ``expected + alpha * expected ** spread_power``; the power is fitted when
     not given (within ``POWER_BOUNDS``), or within the pair of bounds given.  At 2, the textbook case, the weight on a corner's own count,
     ``alpha * expected / (1 + alpha * expected)``, rises with what is expected
-    there; at 1, which the rankings use, it is ``alpha / (1 + alpha)`` at every
-    corner.  Each intersection's own bike count is then blended in with
+    there; at 1 it is ``alpha / (1 + alpha)`` at every corner.  (The rankings fit
+    the expectation at 1 and then the spread at ``SPREAD_POWER``: see
+    ``respread``.)  Each intersection's own bike count is then blended in with
     ``gamma_blend``.
 
     ``extra`` adds columns to the fit as they are (not logged), one row per
@@ -390,11 +391,60 @@ def street_blend_score(
 
 MIN_CRASHES = 100
 
-# The spread power the rankings are fitted with.  At 1 every corner's own count gets the
-# same weight, alpha / (1 + alpha).  Fitting the power instead (``None``) changed the
-# hold-out results by far less than the margins set beforehand
-# (``python -m bike_safety_ca.checks.candidates``).
-SPREAD_POWER: float | None = 1.0
+# The power the rankings fit their expectation (the background) with.  At 1 the fit gives
+# every corner's count the same weight; fitting the power instead changed the hold-out
+# results by far less than the margins set beforehand
+# (``python -m bike_safety_ca.checks.candidates``), so the backgrounds stay as they were.
+MEAN_POWER = 1.0
+
+# The spread power of the rates around that background, the same for every city: the
+# prior shape at a corner is ``background ** (2 - SPREAD_POWER) / alpha``, with only
+# ``alpha`` fitted per city (``respread``).  At 1 the prior was too wide at quiet
+# corners: over the record it expected about 390 corners with a background under 0.25
+# to reach two bike crashes where 288 did, and corners listed on two crashes in one half
+# of the record went on to about 0.75 of their forecast in the other.  1.4 is the power
+# that fits best pooled over the 22 site cities (95% range 1.35 to 1.45; 1.4 and 1.45 on
+# each half alone).  Each city's own best power ran from 0.8 to 1.85, but the small
+# cities' ranges spanned most of 0.8 to 2, and a power fitted per city forecast the other
+# half of the record worse than the pooled one did (December 2026).
+SPREAD_POWER = 1.4
+
+
+def respread(fit: dict[str, Any], spread_power: float) -> dict[str, Any]:
+    """``fit_street_model``'s result with its spread refitted at ``spread_power``.
+
+    The expectations (``predicted``) are kept as they are; only ``alpha`` is fitted
+    again, by maximum likelihood with variance ``predicted + alpha * predicted **
+    spread_power``, and the prior shape and blend follow from it.  The fit's own
+    log-likelihood stays as ``mean_log_likelihood`` and its AIC as ``mean_aic``, for tests
+    of the expectation's terms; ``aic`` is ``None``.  Raises ``RuntimeError`` when the
+    refit does not converge to a finite value.
+    """
+    sites = fit["sites"]
+    count = sites.observed.to_numpy(float)
+    mean = sites.predicted.to_numpy(float)
+
+    def loss(log_alpha: float) -> float:
+        size = mean ** (2 - spread_power) / np.exp(log_alpha)
+        return -float(nbinom.logpmf(count, size, size / (size + mean)).sum())
+
+    best = minimize_scalar(loss, bounds=(-12, 6), method="bounded", options={"xatol": 1e-6})
+    if not (best.success and np.isfinite(best.x) and np.isfinite(best.fun)):
+        raise RuntimeError(f"the spread refit at power {spread_power} did not converge")
+    alpha = float(np.exp(best.x))
+    prior_shape = sites.predicted ** (2 - spread_power) / alpha
+    return fit | {
+        "sites": sites.assign(
+            prior_shape=prior_shape, eb=gamma_blend(sites.observed, sites.predicted, prior_shape)
+        ),
+        "spread_power": spread_power,
+        "alpha": alpha,
+        "log_likelihood": -float(best.fun),
+        "mean_log_likelihood": fit["log_likelihood"],
+        # The criterion belongs to the expectation's fit, not to the refitted spread.
+        "aic": None,
+        "mean_aic": fit.get("aic"),
+    }
 
 
 def rank_intersections(
@@ -403,12 +453,15 @@ def rank_intersections(
     streets: Mapping[Any, Collection[str]],
     min_crashes: int = MIN_CRASHES,
     spread_power: float | tuple[float, float] | None = SPREAD_POWER,
+    mean_power: float | None = MEAN_POWER,
 ) -> dict[str, Any]:
     """Score every intersection, by the fitted model where there is enough to fit it.
 
-    ``spread_power`` is passed to ``fit_street_model``; ``None`` fits the power, as
-    the model did before it was fixed at ``SPREAD_POWER``, and a pair fits it
-    within those bounds.
+    By default the expectation is fitted at ``mean_power`` and the spread then at
+    ``spread_power`` (``respread``), as the rankings are.  With ``mean_power``
+    ``None``, ``spread_power`` goes to ``fit_street_model`` for both, as the model
+    comparisons use it: a number fixes the power, ``None`` fits it within
+    ``POWER_BOUNDS`` and a pair fits it within those bounds.
 
     With fewer than ``min_crashes`` bike crashes in all, or when the fit fails,
     the score is ``street_blend_score``, which needs no fitting.  On made-up
@@ -428,9 +481,19 @@ def rank_intersections(
         reason = f"{total} bike crashes, fewer than {min_crashes}"
     else:
         try:
-            fit = fit_street_model(bike, car, streets, spread_power=spread_power)
+            if mean_power is None:
+                fit = fit_street_model(bike, car, streets, spread_power=spread_power)
+            else:
+                if not isinstance(spread_power, (int, float)):
+                    raise TypeError("a spread fitted after the expectation needs a number")
+                mean_fit = fit_street_model(bike, car, streets, spread_power=mean_power)
+                fit = (
+                    respread(mean_fit, float(spread_power))
+                    if spread_power != mean_power
+                    else mean_fit
+                )
         except (RuntimeError, ValueError, FloatingPointError) as error:
-            reason = f"fit failed: {error}"
+            fit, reason = None, f"fit failed: {error}"
     if fit is not None and not bool(np.isfinite(fit["sites"].eb).all()):
         fit, reason = None, "fit gave values that are not finite"
     if fit is None:

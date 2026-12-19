@@ -20,7 +20,7 @@ from bike_safety_ca.checks.candidates import (
     score_windows,
     summarise,
 )
-from bike_safety_ca.model.crash_history import SPREAD_POWER, rank_intersections
+from bike_safety_ca.model.crash_history import MEAN_POWER, SPREAD_POWER, rank_intersections
 
 WINDOWS = [(2019, 2020, 2022), (2021, 2022, None)]
 
@@ -222,13 +222,22 @@ def test_rank_intersections_passes_the_spread_power_on(
     bike = hits[hits.group.ne(CAR)].groupby("site").size().reindex(sites, fill_value=0)
     car = hits[hits.group.eq(CAR)].groupby("site").size().reindex(sites, fill_value=0)
     fit = rank_intersections(bike, car, streets)["fit"]  # the rankings' own setting
-    assert fit["spread_power"] == SPREAD_POWER == 1.0
-    # With power 1 every corner's own count has the same weight, alpha / (1 + alpha).
+    assert fit["spread_power"] == SPREAD_POWER == 1.4 and MEAN_POWER == 1.0
+    # The expectation is the one fitted at power 1, unchanged; only the spread is refitted.
+    one = rank_intersections(bike, car, streets, spread_power=1.0)["fit"]
+    assert one["spread_power"] == 1.0
+    assert np.allclose(fit["sites"].predicted, one["sites"].predicted)
+    assert fit["mean_log_likelihood"] == one["log_likelihood"]
     table, alpha = fit["sites"], fit["alpha"]
-    expected = (table.predicted + alpha * table.observed) / (1 + alpha)
-    assert np.allclose(table.eb, expected)
-    # ``None`` still fits the power, for comparisons with the earlier model.
-    assert rank_intersections(bike, car, streets, spread_power=None)["fit"]["spread_power"] != 1.0
+    assert np.allclose(table.prior_shape, table.predicted**0.6 / alpha)
+    # At 1 every corner's own count has the same weight, alpha / (1 + alpha).
+    table, alpha = one["sites"], one["alpha"]
+    assert np.allclose(table.eb, (table.predicted + alpha * table.observed) / (1 + alpha))
+    # Without a power for the expectation, the spread power goes to the whole fit:
+    # ``None`` fits it, for comparisons with the earlier model.
+    free = rank_intersections(bike, car, streets, spread_power=None, mean_power=None)["fit"]
+    assert free["spread_power"] != 1.0
+    assert not np.allclose(free["sites"].predicted, one["sites"].predicted)
 
 
 def _table() -> pd.DataFrame:
@@ -329,3 +338,34 @@ def test_the_run_record_names_the_running_code_not_the_folder(
         pytest.skip("not run from a git checkout")
     monkeypatch.chdir(tmp_path)
     assert candidates._revision() == found.stdout.strip()
+
+
+def test_a_failed_spread_refit_falls_back_to_the_blend(
+    city: tuple[pd.DataFrame, pd.Index, dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from bike_safety_ca.model import crash_history
+
+    hits, sites, streets = city
+    bike = hits[hits.group.ne(CAR)].groupby("site").size().reindex(sites, fill_value=0)
+    car = hits[hits.group.eq(CAR)].groupby("site").size().reindex(sites, fill_value=0)
+
+    # The refit raising: the fit at power 1 that came before it is not kept.
+    def broken(fit: dict, power: float) -> dict:
+        raise RuntimeError("made-up failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(crash_history, "respread", broken)
+        ranked = rank_intersections(bike, car, streets)
+    assert ranked["fit"] is None and ranked["method"] == "hand-built blend"
+    assert ranked["reason"] == "fit failed: made-up failure"
+
+    # The optimiser giving up, with a value that is not finite: refused, not used.
+    def gave_up(*args: object, **kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(success=False, x=0.0, fun=float("nan"))
+
+    monkeypatch.setattr(crash_history, "minimize_scalar", gave_up)
+    ranked = rank_intersections(bike, car, streets)
+    assert ranked["fit"] is None and ranked["method"] == "hand-built blend"
+    assert "the spread refit at power 1.4 did not converge" in ranked["reason"]

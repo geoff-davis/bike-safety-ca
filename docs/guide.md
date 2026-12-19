@@ -488,7 +488,7 @@ rank first.
 | `unusual` | Whether the site lists it under "More crashes than similar intersections": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |
 | `unusual_very_likely` | Whether it is listed and its chance is 0.95 or more, which the site calls "very likely more than chance". Empty when the blend was used |
 | `method` | "street-length model" or "hand-built blend" |
-| `spread_power` | The spread power the model was fitted with (1); empty for the blend |
+| `spread_power` | The spread power of the rates around the background (1.4 for every city; the background itself is fitted at 1); empty for the blend |
 | `fallback_reason` | Why the blend was used; empty for the model |
 | `first_year`, `last_year` | The years of the crashes the ranking was built from, the same on every row. The last may be a part year |
 | `longitude`, `latitude` | The intersection's point |
