@@ -74,6 +74,26 @@ intersections"); the Merritt Court / North Gordon Way page; `noindex` sent; and
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
 corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-19 at about 17:57 UTC `main` at `6355218` was published with
+`make publish` (`make site`, no `--reports`) as deployment `48da63ea`; the one
+before it, `82d0027e`, is the rollback. It carries one stand-out order numbered
+1..N with no gap (PR 459: strong corners, then 2-crash corners on school routes
+used by 50 or more students a day, then the other 2-crash corners; the column is
+"Rank" again) and the folders rebuilt with it in the 22 cities (PR 460): 314
+pages, 240 of them corner pages. 22 corners change number, in Berkeley (2),
+Cupertino (7), Los Altos (5) and Oakland (8). Reports keep serious crashes first
+in their places to watch (Geoff's choice). Checked before the upload: no
+`report/`, `slides/`, briefing or residents' pages, `X-Robots-Tag: noindex` in
+`_headers`, all 240 earlier corner addresses present, every city's stand-out
+rows 1..N with no gap, each crash map's numbers matching its city table, and
+corner-page numbers and "still #N" lines matching. Checked live: the home,
+Los Altos, Oakland and Cupertino pages; Los Altos rows 1 to 10 and its crash map
+numbers in the new order; the Harwalt Drive / Oak Avenue page (#3), the Foothill
+Expressway / West Edith Avenue page ("still #6 of the 20 risky intersections")
+and the Merritt Court / North Gordon Way page; `noindex` sent; and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
+corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
