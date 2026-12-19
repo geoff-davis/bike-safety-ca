@@ -603,7 +603,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 /* On paper: US Letter, the page number and the site in the foot of each page. */
 @page report {
   size: letter; margin: 0.5in 0.55in 0.6in;
-  @bottom-left { content: "bikesafetyca.org · bike safety briefing"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
+  @bottom-left { content: "bikesafetyca.org · bike safety report"; font: 7pt "Public Sans", sans-serif; color: #55636e; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7pt "Public Sans", sans-serif; color: #55636e; }
 }
 @media print {
@@ -738,6 +738,8 @@ main.report { max-width: 960px; }
 }
 .report li.corner h3 { flex-wrap: nowrap; align-items: flex-start; }
 .report li.corner h3 .num { flex: none; }
+/* A place's site numbers stay with its name and never break inside the brackets. */
+.report .site-no { white-space: nowrap; font-weight: normal; color: #5d646c; font-size: .85em; }
 @media print {
   .report.briefing .cmp .row { grid-template-columns: .95in minmax(0, 1fr) .3in; }
   .report.briefing ul.stats { margin: 0 0 1px; }

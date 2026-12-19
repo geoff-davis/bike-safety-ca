@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+from importlib import resources
+from pathlib import Path
 from typing import Any
 
 from bike_safety_ca.site import city_report as c
@@ -157,7 +159,11 @@ def test_heavily_used_by_children_is_fifty_modelled_school_trips_a_day() -> None
 def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() -> None:
     from bike_safety_ca.actions import facts as F
 
-    entry: dict[str, Any] = {"id": "corner.1", "kind": "corner", "routes": {"kid_route": True}}
+    entry: dict[str, Any] = {
+        "id": "corner.1",
+        "kind": "corner",
+        "routes": {"kid_route": True, "heavy_children": True},
+    }
     entry |= {"_severe": False, "shared_conflict": False}
     watch = [
         {"id": "watch.1", "place": 1, "routes": {"heavy_children": False}},
@@ -165,7 +171,14 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     ]
     found = {"places": [{"kind": "crossing"}]}
     made = {s["step"]: s["for"] for s in F.steps([entry], watch, found, [{"id": "risk.1"}])}
-    assert made["srts_funding"] == ["corner.1"]  # still any modeled school route
+    assert made["srts_funding"] == ["corner.1"]
+    # The Safe Routes to School step is for the places on busy school routes, the ones the
+    # opening counts, a group among them; a quieter school route has the safety study.
+    quiet = {**entry, "id": "corner.2", "routes": {"kid_route": True, "heavy_children": False}}
+    group = {**entry, "id": "corridor.3", "kind": "corridor"}
+    some = {s["step"]: s["for"] for s in F.steps([entry, quiet, group])}
+    assert some["srts_funding"] == ["corner.1", "corridor.3"]
+    assert some["safety_study"] == ["corner.2"] and some["corridor_study"] == ["corridor.3"]
     assert made["walk_audit"] == ["route_findings"] and made["risk_review"] == ["modelled_risk"]
     assert made["watch_recheck"] == ["watch"] and made["watch_visit"] == ["watch.2"]
     held = made_up()
@@ -173,6 +186,15 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
         {"id": f"step.{k}", "step": k, "text": F.STEPS[k], "for": v} for k, v in made.items()
     ]
     page = c._steps(c.Facts(held), {"corner.1": "1"})
+    # A group of intersections alone on a busy route reads as a place too.
+    alone = [{**entry, "id": "corridor.3", "kind": "corridor"}]
+    steps = [
+        {"id": f"step.{s['step']}", "step": s["step"], "text": s["text"], "for": s["for"]}
+        for s in F.steps(alone)
+    ]
+    grouped = c._steps(c.Facts({**held, "next_steps": steps}), {"corridor.3": "3"})
+    assert "<strong>Place 3:</strong> bring this place to the schools" in grouped
+    assert "intersection to the schools" not in grouped
     # Each step starts with what it is for: the places by number, or a section by its heading.
     assert "<strong>Place to watch 2:</strong> ask for an early site visit." in page
     assert (
@@ -181,7 +203,7 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     )
     assert "<strong>Places to watch:</strong> look at them again" in page
     assert "<strong>Route-study findings:</strong> ask city staff to include" in page
-    assert "<strong>Place 1:</strong> bring this intersection to the schools" in page
+    assert "<strong>Place 1:</strong> bring this place to the schools" in page
     assert "<strong>All places:</strong> compare the list with" in page
     assert "<h2>Suggested next steps</h2>" in page
     # In the two-page briefing those sections may be cut to fit, so their steps point to
@@ -628,12 +650,23 @@ def test_the_plan_check_names_the_citys_plan() -> None:
     assert "adopted active transportation plan" in said
     held["plan_name"] = "Town Bicycle Master Plan (2020)"
     said = c._steps(c.Facts(held), {})
-    assert "plan, the Town Bicycle Master Plan (2020), and with its capital" in said
+    # The plan's name in a sentence of its own, so a name's own commas do not run into
+    # the step's.
+    assert "compare the list with the city&#x27;s plan and with its capital" in said
+    assert "covered. The plan is the Town Bicycle Master Plan (2020).</li>" in said
     held["plan_draft"] = True
     said = c._steps(c.Facts(held), {})
-    assert "Plan (2020), a draft, and with its capital" in said and "been adopted" in said
+    assert "city&#x27;s plan, a draft, and with its capital" in said and "been adopted" in said
     held["plan_name"] = "Town Plan (draft, 2026)"
-    assert "(draft, 2026), and with its capital" in c._steps(c.Facts(held), {})
+    said = c._steps(c.Facts(held), {})
+    assert (
+        "city&#x27;s plan and with its" in said
+        and "The plan is the Town Plan (draft, 2026)." in said
+    )
+    # A plan's own title ahead of what it is takes no "the".
+    held["plan_name"] = "Ride Town, Town Bike Plan (2019)"
+    held["plan_draft"] = False
+    assert "The plan is Ride Town, Town Bike Plan (2019).</li>" in c._steps(c.Facts(held), {})
     # A step with nothing it is for keeps the facts' own words, which read on their own.
     held["next_steps"][0]["for"] = []
     assert "<li>Compare the list with the city&#x27;s adopted" in c._steps(c.Facts(held), {})
@@ -757,3 +790,26 @@ def test_the_model_s_list_says_how_many_met_the_main_list_s_test() -> None:
     assert "at least 2 bike crashes" in none and "chance" in none
     assert c._also(3, "3").endswith("3 of the intersections below also met that test.")
     assert "had more bike crashes" not in none + c._also(3, "3")
+
+
+def test_a_long_list_of_school_route_places_is_counted_with_the_first_few() -> None:
+    # Report follow-up (2026-12-19): 17 names in one sentence did not read. Up to four are
+    # named; more are counted, with the first three named.
+    four = summary(made_up(corners=5, kids=4))
+    assert "4 of the intersections are on estimated busy school routes: Elm Road" in four
+    assert "Oak Street 4." in four
+    many = summary(made_up(corners=6, kids=5))
+    assert (
+        "5 of the intersections are on estimated busy school routes, among them Elm Road / Oak"
+        " Street 1, Elm Road / Oak Street 2 and Elm Road / Oak Street 3. The walking" in many
+    )
+    assert "Oak Street 4" not in many
+
+
+def test_the_full_reports_pages_are_footed_as_a_report() -> None:
+    # Report follow-up (2026-12-19): the full and residents' reports' page foot said
+    # "bike safety briefing".
+    css = Path(str(resources.files("bike_safety_ca.site").joinpath("style.css"))).read_text()
+    report = css[css.index("@page report") :]
+    report = report[: report.index("}\n")]
+    assert "bike safety report" in report and "briefing" not in report

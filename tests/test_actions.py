@@ -1647,7 +1647,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     ]
     lane = city_report.body(held, "December 2026")
     assert (
-        "The s route study estimates that a bike lane on the unnamed street between Elm Avenue"
+        "The s route study estimates that a bike lane on the street between Elm Avenue"
         " and Jay Street would make cycling routes easier for"
     ) in lane
     assert "secondary link" not in lane
@@ -2752,7 +2752,7 @@ def test_an_unnamed_street_is_named_by_its_ends() -> None:
 
     assert (
         _unnamed("unnamed secondary link (North El Monte Avenue to Jay Street (south))")
-        == "the unnamed street between North El Monte Avenue and Jay Street (south)"
+        == "the street between North El Monte Avenue and Jay Street (south)"
     )
     assert _unnamed("unnamed service road") == "an unnamed street"
     # RW-02: the "near" form keeps its place without the road class.
@@ -4214,3 +4214,147 @@ def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
     rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in every]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     assert "ranked below the 0" not in city_report.body(F.facts(city, most=1), "December 2026")
+
+
+def test_a_place_to_watch_shows_the_students_its_list_is_ordered_by(tmp_path: Path) -> None:
+    # Report follow-up (2026-12-19): the places to watch are ordered by their students on
+    # estimated school routes after a serious crash, so each entry gives that figure; a
+    # place whose only destinations are schools gave its trips (another count of the same
+    # students), so a place with more students could read as having fewer.
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    watch = held["watch"][0]
+    for k, v in {"students": 169, "trips": 142}.items():
+        held["numbers"][f"watch.{k}"] = {"value": v, "text": f"{v:,}"}
+    watch |= {
+        "students": "watch.students",
+        "trips": "watch.trips",
+        "trips_mode": "cycling",
+        "trips_to": ["Elm High School"],
+        "destination_kinds": ["school"],
+        "routes": {"heavy_children": True, "schools": ["Elm High School"]},
+    }
+
+    def item() -> str:
+        page = city_report.body(held, "December 2026")
+        found = page[page.index('<ol class="watch">') :]
+        return found[: found.index("</li>")]
+
+    said = (
+        "<strong>Estimated busy school route.</strong> The routes to school of an estimated"
+        " 169 students pass through this intersection each school day."
+    )
+    assert said in item() and "142" not in item()
+    # Other destinations studied: their trips are another figure, and both are given.
+    watch["destination_kinds"] = ["school", "downtown"]
+    assert said in item() and "At least 142 people" in item()
+    # Under 50 students: the figure without the badge.
+    held["numbers"]["watch.students"] = {"value": 30, "text": "30"}
+    watch["routes"] = {"heavy_children": False}
+    assert "busy school route" not in item()
+    assert "The routes to school of an estimated 30 students" in item()
+    # The briefing's one-line rows give the figure too, with the site's number.
+    brief = city_report.briefing(held, "December 2026")
+    row = brief[brief.index('<ol class="watch">') :]
+    row = row[: row.index("</li>")]
+    assert "On the routes to school of an estimated 30 students a day." in row
+    assert f"[site {watch['site_number']}]</span>:" in row
+
+
+def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
+    # Report follow-up (2026-12-19): a schools study and a downtown study flagging the same
+    # stretch for the same reasons read as one finding said twice. It is given once, with
+    # the larger count and both studies; one study's two alike spots stay two.
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    watch = held["watch"][0]
+    for k, v in {"few": 29, "many": 492}.items():
+        held["numbers"][f"watch.{k}"] = {"value": v, "text": f"{v:,}"}
+    street = {
+        "kind": "street",
+        "mode": "bike",
+        "where": "unnamed secondary link (Elm Avenue to Jay Street)",
+        "why": "high traffic stress",
+    }
+    watch["priority_places"] = [
+        {**street, "study": "Town schools", "people": "watch.few"},
+        {**street, "study": "Downtown Town", "people": "watch.many"},
+    ]
+    page = city_report.body(held, "December 2026")
+    found = page[page.index('<ol class="watch">') :]
+    found = found[: found.index("</li>")]
+    assert found.count("A difficult street for cycling on the street between Elm Avenue") == 1
+    assert "about 492 people" in found and "about 29 people" not in found
+    assert "(Town schools and Downtown Town route studies)" in found
+    # One study's two spots worded alike are two places.
+    watch["priority_places"] = [
+        {**street, "study": "Town schools", "people": "watch.few", "lat": 37.0, "lon": -122.0},
+        {**street, "study": "Town schools", "people": "watch.many", "lat": 37.1, "lon": -122.1},
+    ]
+    page = city_report.body(held, "December 2026")
+    found = page[page.index('<ol class="watch">') :]
+    found = found[: found.index("</li>")]
+    assert found.count("A difficult street for cycling") == 2
+    # A street one study found in two stretches and another in one of them is two
+    # findings: neither study is credited with a stretch it did not find.
+    for k, v in {"one": 100, "two": 200, "three": 300, "stretches": 2}.items():
+        held["numbers"][f"watch.{k}"] = {"value": v, "text": f"{v:,}"}
+    oak = {"kind": "street", "mode": "bike", "why": "high traffic stress"}
+    watch["priority_places"] = [
+        {
+            **oak,
+            "study": "Town schools",
+            "where": "Oak Street (Elm Street to Pine Street)",
+            "people": "watch.two",
+            "stretch_count": "watch.stretches",
+            "stretches": [
+                {"study": "Town schools", "where": "Oak Street (Elm Street to Pine Street)"},
+                {"study": "Town schools", "where": "Oak Street (Pine Street to Ash Street)"},
+            ],
+        },
+        {
+            **oak,
+            "study": "Downtown Town",
+            "where": "Oak Street (Elm Street to Pine Street)",
+            "people": "watch.three",
+        },
+    ]
+    page = city_report.body(held, "December 2026")
+    found = page[page.index('<ol class="watch">') :]
+    found = found[: found.index("</li>")]
+    assert "(Town schools route study)" in found and "(Downtown Town route study)" in found
+    assert "route studies)" not in found
+
+
+def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
+    # Report follow-up (2026-12-19): the report numbers its places for itself, so each
+    # gives its number on the site's stand-out list in square brackets, a group each
+    # corner's, and the list says so once where it starts.
+    from bike_safety_ca.site import city_report
+
+    held = F.facts(_city(tmp_path))
+    numbers = [c["site_number"] for e in held["entries"] for c in e["corners"]]
+    assert numbers == list(range(1, len(numbers) + 1))
+    assert held["watch"][0]["site_number"] == len(numbers) + 1
+    page = city_report.body(held, "December 2026")
+    assert page.count(city_report.SITE_NUMBERS) == 1
+    for entry in held["entries"]:
+        said = ", ".join(str(c["site_number"]) for c in entry["corners"])
+        assert f'<span class="site-no">[site {said}]</span>' in page
+    assert f"[site {len(numbers) + 1}]</span>:" in page
+    # The residents' report starts its list in its own words, and says it there too.
+    from bike_safety_ca.site import advocate_report
+
+    resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
+    assert resident.count(city_report.SITE_NUMBERS) == 1 and 'class="site-no"' in resident
+    # A corner off the site's list gives none, and with none at all the line goes.
+    for entry in held["entries"]:
+        for corner in entry["corners"]:
+            corner.pop("site_number")
+    held["watch"][0].pop("site_number")
+    page = city_report.body(held, "December 2026")
+    assert 'class="site-no"' not in page and city_report.SITE_NUMBERS not in page
+    resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
+    assert city_report.SITE_NUMBERS not in resident

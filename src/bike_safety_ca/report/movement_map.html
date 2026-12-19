@@ -734,8 +734,12 @@ const OFFSETS=(()=>{const o=[];for(let x=-40;x<=40;x+=.5)for(let y=-40;y<=40;y+=
 const numbers=(g,ks,rad,fill,minIn,circles,share)=>{g.clearLayers();const seen=[];
   for(const k of ks){const p=map.latLngToContainerPoint([k.lat,k.lon]),near=share&&seen.find(s=>Math.abs(s.p.x-p.x)<9&&Math.abs(s.p.y-p.y)<8);if(near)near.ns.push(k.c);else seen.push({k,p,ns:[k.c]});}
   const discs=[...circles.values()].map(c=>({p:map.latLngToContainerPoint(c.getLatLng()),r:c.getRadius(),key:c.corner})),boxes=[]; // in the order drawn
+  // In a report's picture a pill keeps off a still-watching ring wherever it can, as off a hundred circles: the caption names the
+  // ring, so a number drawn over it would hide the mark the caption speaks of. The site's own map is placed as before.
+  const lvl=level(),rings=Array.isArray(window.REPORT_MARKS)&&marked.has("changed")?CHW.map(k=>({p:map.latLngToContainerPoint([k.lat,k.lon]),
+      r:chRingR(lvl,shown()!=="crashes"&&marked.has("crashes")&&lvl===2)+4})):[];
   const onLabel=b=>boxes.some(o=>b.l<o.r&&b.r>o.l&&b.t<o.b&&b.b>o.t), // boxes: the numbers placed, inside or in pills
-    onCircles=b=>discs.filter(d=>touches(b,d)).length;
+    onCircles=b=>discs.filter(d=>touches(b,d)).length+100*rings.filter(d=>touches(b,d)).length;
   const label=(k,html)=>L_.marker([k.lat,k.lon],{interactive:false,keyboard:false,icon:L_.divIcon({className:"rkn",iconSize:[0,0],iconAnchor:[0,0],html})}).addTo(g);
   const touches=(b,d)=>{const x=Math.max(b.l,Math.min(d.p.x,b.r)),y=Math.max(b.t,Math.min(d.p.y,b.b));return (x-d.p.x)**2+(y-d.p.y)**2<d.r*d.r;};
   const EDGE=.9; // half a circle's 1.8px edge: its fill shows inside r-EDGE, and it covers out to r+EDGE
@@ -881,6 +885,8 @@ if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;
 // green tick by its ring and the dated note in its pop-up.
 const MKALL=["crashes","risk","unusual","streets","kinds","changed"],MKDEF={crashes:["unusual","changed"],risk:[],unusual:["kinds","changed"],streets:["crashes"],kinds:[],changed:[]};
 const CHW=CHANGED.filter(k=>k.s==="watching"),CHGREY="#5b6670",CHGREEN="#2e7d4f";
+// A still-watching ring's radius at a level (lv) and over the collision diagrams (dia): see drawMarks; a report's picture keeps its numbers off it (see numbers).
+const chRingR=(lv,dia)=>dia?32:lv===0?9:lv===1?13:32;
 const MKOK=v=>v==="changed"?CHW.length>0:v==="unusual"?UNUSUAL.c.length>0:v==="risk"?RANKED.length>0:v==="crashes"?DATA.length>0:v==="streets"?STUDY.length>0:v==="kinds"?KINDS.length>0:false,mkOf={};
 for(const v of MKALL)mkOf[v]=new Set(MKDEF[v].filter(MKOK));
 let marked=mkOf.crashes; // the view's own choice: see swap
@@ -970,7 +976,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
     L_.polygon(q,{renderer:mkLines,fill:false,color:"#fff",weight:8}).bindPopup(()=>kindPop(kd)).addTo(mkLayer); // the casing takes the click
     L_.polygon(q,{renderer:mkLines,fill:false,color:KCOL,weight:2.5,interactive:false}).addTo(mkLayer);}
   // Still watching: a dashed grey ring on a white band, no number; the band takes the click.
-  if(marked.has("changed"))for(const k of CHW){const r=dia?32:lv===0?9:lv===1?13:32;
+  if(marked.has("changed"))for(const k of CHW){const r=chRingR(lv,dia);
     L_.circleMarker([k.lat,k.lon],{renderer:mkLines,radius:r,fill:false,color:"#fff",weight:small?5:6}).bindPopup(()=>chPop(k)).addTo(mkLayer);
     L_.circleMarker([k.lat,k.lon],{renderer:mkLines,radius:r,fill:false,color:CHGREY,weight:2,dashArray:"5 4",interactive:false}).addTo(mkLayer);}
   // A changed corner that keeps its place: a green tick at the top right of its ring or circle. None in a report's picture, whose
@@ -1125,7 +1131,8 @@ const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
 // are drawn without one. Matched within about a metre, as the report rounds its places' positions. Never set on the site's map.
 const REPORTED=Array.isArray(window.REPORT_MARKS)?UNUSUAL.c.flatMap(k=>{const m=window.REPORT_MARKS.find(([la,lo])=>Math.abs(la-k.lat)<1e-5&&Math.abs(lo-k.lon)<1e-5);return m?[{...k,c:String(m[2])}]:[];}):null;
 // The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones, see unusualTable; in a report's picture its own places, see REPORTED).
-const renumber=()=>{const at=shown()+map.getZoom();if(at===numbersAt)return;numbersAt=at;
+// A report's picture places them again once its rings are on (see numbers): the map can be drawn before the address's marks are read.
+const renumber=()=>{const at=shown()+map.getZoom()+(REPORTED&&marked.has("changed")?"+rings":"");if(at===numbersAt)return;numbersAt=at;
   if(risk())numbers(rkNums,RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,rkAt,true);if(odd())numbers(unNums,REPORTED||UNUSUAL.c.slice(0,UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,unAt,false);};
 // In the key at half the map's size, which keeps the key small and the two sizes in proportion.
 const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};

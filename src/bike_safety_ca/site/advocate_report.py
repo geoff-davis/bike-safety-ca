@@ -360,7 +360,7 @@ def body(
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
         f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
-        " to the crash map there.</p>"
+        f" to the crash map there.{cr.site_numbers_said(facts)}</p>"
         f'{cr._plan_para(facts)}<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
         # Corners the city has rebuilt and still watches, as the staff report and the
