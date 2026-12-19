@@ -1347,13 +1347,19 @@ with no dated change to count around (painted lanes only, say, or a project
 planned but not funded): each note is a sentence with its public source, shown
 on the corner's card (`street_notes`), and nothing is counted. The rules for choosing and ordering corners
 are in the module's docstring (`src/bike_safety_ca/actions/facts.py`). Corners are compared within
-the city only. The file holds counts for single corners, like the crash map:
+the city only. Every report (the staff report, the briefing, the residents' report
+and the findings deck) lists the stronger corners in the site's order, by the
+model's extra crashes, as the city page, the crash map and the tour deck do. A
+serious or fatal crash is said at its corner but does not move it up (since
+2026-12-19; from 2026-12-09 each one had added 1 to a corner's score in the
+reports). Nearby corners on one street are still grouped into one place. The file holds counts for single corners, like the crash map:
 read it before passing it on.
 
-Corners that also stand out but rest on two crashes or fewer, none fatal or
-serious, are listed apart as places to watch (`watch` in the file): up to five,
-those with the most modeled trips through them first, from the city's route
-studies. One with at least as many trips as half of the city's stand-out
+Corners that also stand out but rest on two crashes or fewer, however serious,
+are listed apart as places to watch (`watch` in the file): up to five, in the
+order every page gives them (`corner_states.ORDER["few"]`): any with a serious or
+fatal crash first, then the most students on modeled school routes, then the
+most extra crashes. One with at least as many modeled trips as half of the city's stand-out
 corners is marked as heavily used.
 
 A corner's modeled trips are the most people whose routes to one destination,
