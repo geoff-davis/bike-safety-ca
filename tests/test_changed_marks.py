@@ -101,7 +101,7 @@ def test_the_site_list_leaves_out_watched_corners(tmp_path: Path, monkeypatch: A
     (tmp_path / "ranking" / "intersection_ranking.csv").write_text("made up\n")
     table = pd.DataFrame({"latitude": [37.0, 37.01], "longitude": [-122.0, -122.0]})
     monkeypatch.setattr(ranking, "unusual", lambda path: table)
-    city = cast(build.City, types.SimpleNamespace(folder=tmp_path))
+    city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
     every = build.unusual(city)
     assert every is not None and len(every) == 2  # no file: nothing changes
     rows = [_row([37.0, -122.0], "watching", "too_soon"), _row([37.01, -122.0], "noted", "x")]
@@ -143,7 +143,7 @@ def test_the_printed_list_and_the_road_notes_number_as_the_map_does(
     monkeypatch.setattr(build, "_ranked", lambda path: (table, table))
     monkeypatch.setattr(ranking, "label", lambda row: row["name"])
     monkeypatch.setattr(build, "road_owner", lambda keys: f"owner {keys}")
-    city = cast(build.City, types.SimpleNamespace(folder=tmp_path))
+    city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
     assert "owner b" in build.road_note(city, "unusual", 1, "C / D")
     assert build.road_note(city, "unusual", 1, "A / B") == ""
     assert "owner a" in build.road_note(city, "risk", 1, "A / B")
@@ -169,7 +169,7 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: P
     }.items():
         monkeypatch.setattr(build, name, lambda city, value=value: value)
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full if watched else full[:0])
-    city = cast(build.City, types.SimpleNamespace(folder=tmp_path))
+    city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
 
     def states(*pairs: str) -> None:
         rows = [_row([37.0 + i / 100, -122.0], s, "x") for i, s in enumerate(pairs)]

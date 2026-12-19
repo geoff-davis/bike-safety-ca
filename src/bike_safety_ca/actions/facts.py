@@ -67,11 +67,13 @@ CHANGE_M = 30.0  # a changed corner's intersection within this of a ranked one i
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
-SEVERE = ("1", "2")  # fatal, serious injury (``codes.SEVERITY``)
+SEVERE = crash_history.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
 # Added to a corner's score for each serious-injury or fatal crash: severity counts, but
 # one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
 SEVERE_WEIGHT = 1.0
-FEW = 2  # a corner with this many bike crashes or fewer needs a severe one to be kept
+# A corner with this many bike crashes or fewer needs a severe one to be kept: the rule
+# is ``crash_history.weak``, which the site and the crash map use too.
+FEW = crash_history.FEW
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
 MOST = 25  # the most corners a full report lists; the briefing lists its first ten
 ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
@@ -389,6 +391,19 @@ class RouteUse:
         return max(self.people("walk", True), self.people("bike", True))
 
 
+def school_students(use: RouteUse) -> int:
+    """Students a school day on modeled routes to school through a corner, in the mode
+    with more (``RouteUse.kid_people``), as a report gives the number."""
+    return round(use.kid_people)
+
+
+def heavy_school(use: RouteUse) -> bool:
+    """Whether a corner is heavily used by children: ``HEAVY_SCHOOL_TRIPS`` or more
+    students in the mode with more. The one rule for the report's badge and passages and
+    the city page's weak corners kept for their school routes (Geoff, 2026-12-18)."""
+    return school_students(use) >= HEAVY_SCHOOL_TRIPS
+
+
 def _segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
     """Distance from ``p`` to the segment a-b, all (lat, lon), near enough at a city's scale."""
     scale = 111_320 * math.cos(math.radians(p[0]))
@@ -641,7 +656,7 @@ def choose(
     weak: list[Corner] = []
     left: list[dict[str, Any]] = []
     for corner in corners:
-        (weak if corner.bike <= FEW and corner.severe == 0 else kept).append(corner)
+        (weak if crash_history.weak(corner.bike, corner.severe) else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
     weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
     cut = _places_cut(kept, most)
@@ -1257,7 +1272,8 @@ def _school_facts(
     # The larger mode; a tie goes to walking.
     top = max(kept, key=lambda m: (kept[m], m == "walk"), default=None)
     total = kept[top] if top else 0
-    out["heavy_children"] = total >= HEAVY_SCHOOL_TRIPS
+    # The same as ``heavy_school(busiest)``: the larger mode, rounded, is ``total``.
+    out["heavy_children"] = busiest is not None and heavy_school(busiest)
     if out["heavy_children"]:
         out["school_trips"] = numbers.add(
             f"{key}.school_trips",
@@ -2077,7 +2093,8 @@ def facts(
     held_back = [
         c
         for c in found
-        if (stood[id(c)] or {}).get("state") == "watching" and not (c.bike <= FEW and c.severe == 0)
+        if (stood[id(c)] or {}).get("state") == "watching"
+        and not crash_history.weak(c.bike, c.severe)
     ]
     watching = [
         {
