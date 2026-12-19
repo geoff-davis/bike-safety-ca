@@ -42,6 +42,32 @@
         25, 2024); when it was finished is not confirmed, though likely by
         December 2024.
       source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-
+# Santa Clara County's Foothill Expressway Pedestrian Sensors and Mast Arms
+# Installation Project. The county's project page scheduled construction for
+# December 2020 to March 2021 and, last updated February 19, 2021, said work had
+# begun at this intersection; Supervisor Simitian's release of September 23,
+# 2022 calls the phase complete. No source gives the month it was finished:
+# March 2021 is the scheduled finish (Geoff's decision, December 2026). The
+# project's other intersections (Main Street, which got the same mast arms;
+# Arastradero Road, Springer Road / Magdalena Avenue and Grant Road, sensors
+# only) are not recorded here.
+- city: los-altos
+  streets: [Foothill Expressway, West Edith Avenue]
+  what: >-
+    Santa Clara County upgraded the signal at Foothill Expressway and West Edith
+    Avenue.
+  at: [37.3813, -122.1213]
+  changes:
+    - month: 2021-03
+      cutoff: confirmed
+      from: 2020-12
+      kind: signal
+      map_label: County signal upgrade, scheduled to finish Mar 2021
+      label: >-
+        Santa Clara County installed pedestrian sensors, larger signal poles with
+        mast arms and replacement traffic cameras, in work scheduled for December
+        2020 to March 2021; the county called the work complete by September 2022.
+      source: https://countyroads.sccgov.org/foothill-expressway-pedestrian-sensors-and-mast-arms-installation-project
 # Homestead Road / Sweet Oak Street (Fallen Leaf Lane on the north side) has no
 # dated change to count around, so it gets notes only. Searched December 2026:
 # no source dates its painted bike lanes. Los Altos's Homestead Road Safety
