@@ -14,6 +14,7 @@ from html import unescape
 from typing import Any
 
 from bike_safety_ca.actions import facts as facts_module
+from bike_safety_ca.report import ranking
 from bike_safety_ca.site import build, deck
 from bike_safety_ca.site import city_report as cr
 
@@ -141,7 +142,7 @@ def _compared(facts: cr.Facts) -> str:
         else ""
     )
     words = (
-        '<div class="words"><h2>More bike crashes than similar intersections</h2>'
+        f'<div class="words"><h2>{e(ranking.UNUSUAL)}</h2>'
         f"{cr._headline(facts)}"
         '<p class="note">Each place listed had more bike crashes than a similar'
         f" intersection would usually have. {cr.SIMILAR}</p></div>"
@@ -237,7 +238,8 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
     words = (
         f'<div class="words"><p class="kicker">Place {e(str(entry["place"]))}</p>'
         f"<h2>{e(entry['name'])}</h2>{_pair(facts, entry, _top(facts, [entry]), name=False)}"
-        f"{hurt}{lines}{plan}{cr._city_lines(facts, entry)}</div>"
+        # A dated change note, as the reports give it (``city_report._change_notes``).
+        f"{hurt}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
     )
     src = diagrams.get(entry["id"])
     # A place of several intersections is pictured at its first (``diagram_view``): the

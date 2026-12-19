@@ -449,8 +449,9 @@ def severe_at(
 
 def school_words(students: Any) -> str:
     """The second line of a corner resting on too few crashes that is kept among the
-    first listed for its school routes (``corner_states``' ``school``)."""
-    return f"On school routes used by about {int(students)} students a day"
+    first listed for its school routes (``corner_states``' ``school``). The students are
+    on modeled routes, so it says so as the reports do: "(modeled, not counted)"."""
+    return f"On school routes used by about {int(students)} students a day (modeled, not counted)"
 
 
 def school_trips(row: pd.Series) -> int:

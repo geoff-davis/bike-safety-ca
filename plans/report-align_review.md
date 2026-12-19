@@ -1,0 +1,162 @@
+# Review: report-align
+
+The private city reports (staff report, briefing, residents' report, findings deck)
+say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself on PRs
+452 and 451.
+
+## Current state
+
+- Status: complete
+- Next action: commit and open the PR (not to be merged or published until Geoff says)
+- Base commit: `a3c73df6fffd30e951e0b126bf0b91f725be61be`; snapshot: `/tmp/bsc-review/report-align-r2/`
+- Open findings: none (RA-01, RA-02 fixed and confirmed in round 2)
+- Decisions needed from the user: none for the review (the strong stand-out order is left out, as the owner is deciding it)
+
+## Loop
+
+- Loop ID and round: `report-align-1`, round 2 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-align`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-19T10:48:00Z`
+
+## Handoff, round 1
+
+- Tree: `3a0a79e23da656ad7e1998f1aa8d311553563337`
+- Tier: Standard
+- Intended behavior and acceptance criteria (items as the task numbered them):
+  1. One reporting caution on every report. `build.with_caution` now wraps the briefing
+     and the residents' report too (the staff report had it); the briefing no longer
+     gets its own `notes` list. Where both reporting checks find something, the yearly
+     check (`short_years`/`short_caution`) sets the years everywhere and the fall check
+     (`city_drops`) keeps only its department and counts (`reporting.drop_details`),
+     without its own "fell in", "picked up again" or "by late" words. Used by the city
+     page (`build.reporting_notes`) and the `report` command (`reporting.notes`).
+     Why the yearly check: it judges every year against the area's trend, it is the set
+     of years the before/after tools exclude, and it already leads the caution; the
+     fall check dates a step in one department's counts from its window's first year
+     and to the year its counts rose again, which can still be short of the trend.
+  2. "Changed, still watching": `facts` adds `changed_watching_below` (strong watched
+     corners below the list's cut, counted, not named) and names watched corners on too
+     few crashes that are not places to watch (with "Only N crashes: too few to be
+     sure."), as the city page does; places to watch keep their own note (CS-04). The
+     section is in the residents' report too, and shows with a count alone.
+  3. Report headings use the site's list names: "Places to start: more crashes than
+     similar intersections" (`ranking.UNUSUAL`), "Risky intersections: where the model
+     expects the most bike crashes"; residents' "The places: more crashes than similar
+     intersections"; findings deck slide uses `ranking.UNUSUAL`. Tour deck: "More than
+     similar corners" in place of "More than expected" (#132).
+  4. Site: "On school routes used by about N students a day (modeled, not counted)";
+     the school-kept line says "modeled routes to school".
+  5. Site: "records into <month>" where the last month is partial (`Glance.partial`
+     from `records_partial`), in the city page's date line and the yearly chart's note.
+  6. Road-owner tags ("On a state highway", "On a county expressway", from
+     `build.road_owner`) on listed places (by corner for corridors), places to watch and
+     risky corners, in the full report, briefing and residents' report.
+  7. `shared_street` takes the street as a corner's name writes it ("8th Street"), else
+     title case with ordinals kept lower case; never "8Th Street".
+  8. Briefing: each place's chance line is a new optional part (`fill("chance")`), last
+     in `FILL`, so it takes only room nothing else wants; where it is cut, one line says
+     what being listed means (`instead`, unwrapped by `unfill`, dropped by `settle` while
+     the part is kept), joined to the "N more places" line when there is one. Findings
+     deck place slides carry the place's dated change note (`_change_notes`).
+  9. A risky corner's estimate over the record's years also gives the site's per-10-year
+     figure where it reads differently ("(about 4.8 per 10 years, as the site's risky
+     list gives it)"); the briefing says once in its risky list's intro why the site's
+     figures differ, to keep two pages. A count of places that groups intersections says
+     how many intersections ("25 places (28 intersections)") in the headline tile and
+     summary.
+- Changed areas and affected producers and consumers: `checks/reporting.py`
+  (`drop_details`, `notes`), `report/__main__.py` (warnings via `notes`),
+  `report/ranking.py` (`school_words`), `actions/facts.py` (`shared_street`,
+  `_road_owner`, watched few, `changed_watching_below`), `site/build.py` (caution
+  wiring, `reporting_notes`, `Glance.partial`, date line, chart note, school-kept line,
+  `print_briefing` calls `settle`), `site/city_report.py` (headings, tags, chance part,
+  `instead`/`settle`, `_per_ten`/`_risk_estimate`, `_corners_in`, `_changed_watching`),
+  `site/advocate_report.py`, `site/deck.py`, `site/findings_deck.py`; tests.
+- Pattern inventory: report headings "Where the model expects the most bike crashes"
+  (full report, briefing, step label) all changed; "Places to start" h2 (briefing) and
+  the staff report's list (new h2); "More ... than expected" in deck.py (both: tour key
+  and slide h2); `.title()` on street keys in facts.py (only `shared_street`).
+- Verification:
+  - `make check` | staged tree before the last docstring-only edit in reporting.py (a
+    made-up example in place of a real-looking one) | pass, 2296 tests | slow deselected | bsc-implementer-3
+  - `make lint` after that edit | pass
+  - New tests: `tests/test_report_align.py` (17, made-up data); updated
+    `tests/test_actions.py`, `test_city_summary.py`, `test_deck.py`, `test_school_kept.py`.
+  - Before/after of the 10 report cities, built into a temporary folder outside the
+    snapshot and deleted: each report has at most one caution block; the two-span
+    wording is gone from the city pages and briefings of the two cities that had it; the
+    ordinal bug is gone; every briefing still prints on two pages (measured with
+    `print_briefing`). Counts only; no record text here.
+  - Browser: a briefing (2 pages) and a city page printed and looked at: the road tags
+    render as the boundary tags do; the date line reads "records into December 2026".
+- Condition inventory:
+
+  | Condition | Test or probe | Caught / survived / not exercised | Note |
+  | --- | --- | --- | --- |
+  | yearly years flagged + falls | test_one_span_of_years... | caught | detail has no when-words |
+  | no yearly years | same test | caught | old caution + drop_notes |
+  | stop (after 0, to_month) | test_a_stop_keeps_its_counts... | caught | |
+  | to_date + city_month branch | none | not exercised | wording mirrors drop_notes |
+  | three reports, one block | test_every_report_carries_the_one_caution | caught | |
+  | below > 0 / rows empty | test_watched_corners_below_the_cut... | caught | |
+  | weak watched, not a place to watch | test_a_watched_corner_on_too_few... (render) | caught | facts side not exercised on made-up data |
+  | partial month | test_a_partial_last_month... | caught | |
+  | road owner corner / corridor | test_road_owners_are_tagged... | caught | |
+  | ordinal from name / from key | test_a_corridor_street_keeps... | caught | |
+  | chance kept / cut / joined to "more" | test_the_briefing_gives_each_places_chance... | caught | |
+  | per-10 differs / same / brief | test_the_risky_figure..., test_the_briefing_says_once... | caught | |
+  | places != intersections | test_places_that_group... | caught | |
+
+- Settled decisions (do not re-report):
+  - The yearly check's years win (item 1, reason above); the department detail stays on
+    the city page, not in the reports.
+  - Chance is last in `FILL` (placed second, it pushed the places to watch or risky
+    corners out of most briefings).
+  - The decks name no risky corner in text (the city deck's risky slide is a map
+    picture), so a risky corner's change note has no place there; the findings deck's
+    place slides carry their own dated change note instead.
+  - The strong stand-out order is out of scope (owner deciding).
+- Known limitations and out of scope:
+  - Briefing fit moved in some cities from the added tags, headings and the one chance
+    line (each still two pages): the parts kept differ in a few cities (named in the PR).
+  - A city with fall notes but no caution sentence would lose the notes in its briefing;
+    none can arise, since both come from the same table.
+
+## Verdict, report-align-1, round 1
+
+- Tree: 3a0a79e23da656ad7e1998f1aa8d311553563337
+- The staged diff passed the reverse check. All 440 focused tests passed, including the two-page print test on a separate rerun after Chrome exited with SIGTRAP in the sandbox. A synthetic watched two-crash corner outside the places to watch reached changed_watching with its warning.
+- RA-01 (confirmed, blocking, criterion 5). In src/bike_safety_ca/site/build.py:903, years_chart treats every December as a complete year. With two annual rows and area_records.csv ending 2024-12 and dated December 15, records_partial returned true but the chart had neither 2024* nor “into December 2024”. Include a partial December when the chart ends at the records month. Keep a completed December unmarked and preserve the distinct chart_to date for a reporting stop.
+- RA-02 (confirmed, blocking, criterion 9). In `src/bike_safety_ca/site/city_report.py:2354` and 2421 the singular branches skip `_corners_in`. Keeping just the first three ranked rows of `test_actions._city` gives one Main Street corridor. `_corners_in` returns “ (3 intersections)” but the headline says “1 place listed” and the summary says “at this place”, both missing the count. Include the count in both singular branches when one place groups multiple intersections. Retain the ordinary single-intersection wording.
+- Verdict: changes required
+
+## Handoff, round 2
+
+- Tree: `0acd82016c59e6acedaa3cada09b7b6f9ed32571`
+- Snapshot: `/tmp/bsc-review/report-align-r2/` (staged.diff is the whole change against the base, as in round 1)
+- RA-01 fixed: `years_chart` (build.py) marks the last year as part of one when the
+  records end in it before December, or in December where `records_partial` says the
+  records hold only part of that month (`inside`: `to` is the page's `records_to` and
+  the table was written in that month). Its line reads "2024 (January into December)"
+  and the note "the records run into December 2024". A December that was over stays
+  unmarked; a reporting stop's later `chart_to` month is not `records_to`, so it keeps
+  "through" and its old marking. Test: `test_a_partial_december_is_part_of_a_year_on_the_chart`.
+- RA-02 fixed: the singular headline tile ("place listed (3 intersections)") and the
+  singular summary ("at this place (3 intersections)") carry `_corners_in`; a single
+  intersection is unchanged (`_corners_in` gives "" when the counts match). Test:
+  `test_one_place_of_several_intersections_says_how_many` (the made-up town cut to
+  its three Main Street corners, one corridor).
+- Verification: `make lint` pass; `make typecheck` pass; `pytest tests/test_report_align.py
+  tests/test_site.py tests/test_actions.py` 354 passed (bsc-implementer-3). Full `make
+  check` runs again before the commit.
+
+## Verdict, report-align-1, round 2
+
+- Tree: 0acd82016c59e6acedaa3cada09b7b6f9ed32571
+- The staged diff passed the reverse check. All 442 focused tests passed across report_align, actions, city_summary, deck, school_kept, site and reporting, including the two-page Chrome print test run separately.
+- RA-01 resolved. A partial December now marks the year in both chart layouts and says “into December”. A complete December stays unmarked, and a later March chart endpoint retains “through March”.
+- RA-02 resolved. A single corridor with three intersections now gives that count in both the headline and summary. A single intersection retains its original wording.
+- No blocking findings remain.
+- Verdict: accepted

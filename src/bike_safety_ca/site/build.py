@@ -480,6 +480,9 @@ class Glance:
     child: int = 0
     child_label: str = ""
     to: str = ""  # the last month the records cover, as "September 2026"; "" if not known
+    # The records hold only part of that month (``records_partial``): "into" it, as the
+    # reports say, not "to" or "through".
+    partial: bool = False
 
 
 def records_to(city: City) -> str:
@@ -576,6 +579,7 @@ def glance(city: City) -> Glance:
         child=int(row[child_col]) if child_col else 0,
         child_label=str(child_col).removeprefix("Cyclist ") if child_col else "",
         to=records_to(city),
+        partial=records_partial(city),
     )
 
 
@@ -785,11 +789,27 @@ def _drops(city: City) -> pd.DataFrame | None:
     return pd.read_csv(path, dtype={"reporting_agency": str}) if path.exists() else None
 
 
+def _short_said(city: City) -> str | None:
+    """``checks.reporting.short_caution`` from the city's short years table (``report``
+    writes it), if it has one and it flags a year."""
+    if getattr(city, "folder", None) is None:
+        return None
+    path = city.folder / "summary" / f"{city.summary}_reporting_years.csv"
+    return reporting.short_caution(pd.read_csv(path), city.name) if path.exists() else None
+
+
 def reporting_notes(city: City) -> list[str]:
-    """Warnings of lasting falls in police reporting for the city (``report`` writes the
-    table, ``checks.reporting.drop_notes`` words them); none without the table."""
+    """The detail of lasting falls in police reporting for the city (``report`` writes the
+    table); none without the table. Where the yearly check flagged years, which
+    ``reporting_caution`` names, only the department and its counts
+    (``checks.reporting.drop_details``), so no page gives the city two spans; else the
+    falls check's own warnings (``drop_notes``)."""
     drops = _drops(city)
-    return [] if drops is None else reporting.drop_notes(drops, city.name)
+    if drops is None:
+        return []
+    if _short_said(city):
+        return reporting.drop_details(drops, city.name)
+    return reporting.drop_notes(drops, city.name)
 
 
 def reporting_caution(city: City) -> str | None:
@@ -799,11 +819,9 @@ def reporting_caution(city: City) -> str | None:
     or the city has no report folder."""
     if getattr(city, "folder", None) is None:
         return None
-    path = city.folder / "summary" / f"{city.summary}_reporting_years.csv"
-    if path.exists():
-        said = reporting.short_caution(pd.read_csv(path), city.name)
-        if said:
-            return said
+    said = _short_said(city)
+    if said:
+        return said
     drops = _drops(city)
     return None if drops is None else reporting.caution(drops, city.name)
 
@@ -879,10 +897,12 @@ def years_chart(city: City, to: str = "") -> str:
     top = max(n for _, n in counts) or 1
     width, height, gap = 36, 90, 8
     last = counts[-1][0]
-    # A year the records end inside is part of one; December ends it. Its bar is marked
-    # where it stands, and the month the records reach is said under the bars, so a short
-    # last bar is not read as a fall in crashes (#309).
-    part = end == last and not to.startswith("December")
+    # A year the records end inside is part of one; December ends it, unless the records
+    # hold only part of it (``records_partial``). Its bar is marked where it stands, and
+    # the month the records reach is said under the bars, so a short last bar is not read
+    # as a fall in crashes (#309).
+    inside = bool(to) and to == records_to(city) and records_partial(city)
+    part = end == last and (inside or not to.startswith("December"))
     star = {last: "*"} if part else {}
     bars = []
     for i, (year, n) in enumerate(counts):
@@ -897,7 +917,7 @@ def years_chart(city: City, to: str = "") -> str:
     # all of its reports, and a reader beside the page's bike count is told which (#220).
     # Said above the bars, so what is counted is known before the first count (#309).
     said = f"Police-reported injury crashes involving all road users in {city.name}, by year"
-    within = f"{last} (January to {to.split()[0]})" if part else ""
+    within = f"{last} (January {'into' if inside else 'to'} {to.split()[0]})" if part else ""
     words = ", ".join(f"{within or year if year == last else year}: {n}" for year, n in counts)
     # A phone's column is too narrow for the bars side by side at a size their figures
     # read at: there the same counts are a bar per line, the year and the count beside
@@ -913,7 +933,9 @@ def years_chart(city: City, to: str = "") -> str:
         + "</ol>"
     )
     note = (
-        f'<p class="part">*{last} is part of a year: the records run through {e(to)}.</p>'
+        f'<p class="part">*{last} is part of a year: the records run'
+        f" {'into' if inside else 'through'}"
+        f" {e(to)}.</p>"
         if part
         else ""
     )
@@ -1587,7 +1609,7 @@ def _unusual(site: Site, city: City) -> str:
                 else ""
             )
             + f" {'one' if schooled == 1 else schooled} with only {crash_history.FEW} bike"
-            " crashes on routes to school used by"
+            " crashes on modeled routes to school used by"
             f" {HEAVY_SCHOOL_TRIPS} or more students a day"
             + (
                 (
@@ -2243,7 +2265,7 @@ def city_page(
     studies = route_studies(city)
     odd = unusual(city)
     period = f"{look.years[0]}–{look.years[1]}" if look.years else ""
-    upto = f", records to {look.to}" if look.to else ""
+    upto = f", records {'into' if look.partial else 'to'} {look.to}" if look.to else ""
     # Records that end before a department's year without reports say, where the end is
     # given, that it stopped (a fact, not the cause of the end), linking to the warning.
     if upto and reports_stopped(city):
@@ -4560,6 +4582,8 @@ def print_briefing(page: Path, name: str = "") -> Path:
         for part in parts:
             if part not in kept:
                 shown = city_report.unfill(shown, part)
+        # What stands in for a part kept is dropped (``city_report.instead``).
+        shown = city_report.settle(shown)
         page.write_text(shown)
         target = pdf.print_url(
             page.resolve().as_uri(), page.with_name(name or city_report.BRIEFING_PDF)
@@ -5252,12 +5276,13 @@ def city_report_page(
         if site.repo
         else None
     )
+    # One reporting caution on every report, the city page's sentence in its block
+    # (``with_caution``); the department's detail is on the city's page.
     brief_body = city_report.briefing(
         held,
         site.built,
         credits,
         edits,
-        [said for said in [reporting_caution(city)] if said] + reporting_notes(city),
         draft=draft,
         pictures=pictures,
         details=not city.hold_brief_details,
@@ -5268,7 +5293,7 @@ def city_report_page(
     brief = shell(
         site,
         f"{city.name}: two-page briefing",
-        brief_body,
+        with_caution(brief_body, city),
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", "index.html"), ("Briefing", None)],
         kind="report",
@@ -5359,7 +5384,7 @@ def city_report_page(
         advocate_report.PAGE: shell(
             site,
             f"{city.name}: places to raise",
-            advocate,
+            with_caution(advocate, city),
             depth=2,
             trail=[(city.name, "../index.html"), ("For residents", None)],
             kind="report",

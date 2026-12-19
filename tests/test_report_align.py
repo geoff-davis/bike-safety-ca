@@ -1,0 +1,322 @@
+"""The city reports say what the public site says (one caution, its list names, its road
+tags, its watched corners), on made-up data (no real records)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import types
+from pathlib import Path
+from typing import Any, cast
+
+import pandas as pd
+import pytest
+from test_actions import _changed, _city
+from test_site import CONFIG, _outputs
+
+from bike_safety_ca.actions import facts as F
+from bike_safety_ca.checks import reporting
+from bike_safety_ca.report import ranking
+from bike_safety_ca.site import advocate_report, city_report, deck, findings_deck
+from bike_safety_ca.site import build as site
+
+# One department's reports fell for some years and came back; the yearly check flagged
+# a longer run around it. Made-up figures.
+DROPS = pd.DataFrame(
+    {
+        "reporting_agency": ["1001"],
+        "share": [0.7],
+        "from_year": [2023],
+        "until_year": [2025],
+        "before": [300.0],
+        "after": [20.0],
+    }
+)
+YEARS = pd.DataFrame(
+    {"year": [2022, 2023, 2024, 2025, 2026], "tier": ["short"] * 5, "level": [0.3] * 5}
+)
+
+
+def test_one_span_of_years_where_both_reporting_checks_found_something() -> None:
+    # The yearly check's years are said; the fall check's own "fell in", "picked up" or
+    # "by late" words on when are left out, its department and counts kept.
+    said = reporting.notes(DROPS, YEARS, "Town")
+    assert said[0] == reporting.short_caution(YEARS, "Town")
+    assert "2022" in said[0] and "2026" in said[0]
+    (detail,) = said[1:]
+    assert "Police agency 1001" in detail and "70%" in detail and "2023–2025" in detail
+    for word in ("fell", "fallen", "picked up", "by late", "changed"):
+        assert word not in detail
+    # No yearly flag: the fall check's caution and warnings, as before.
+    plain = reporting.notes(DROPS, YEARS.iloc[0:0], "Town")
+    assert plain == [reporting.caution(DROPS, "Town"), *reporting.drop_notes(DROPS, "Town")]
+    assert reporting.notes(None, None, "Town") == []
+
+
+def test_a_stop_keeps_its_counts_without_a_date_for_the_change() -> None:
+    stop = DROPS.drop(columns="until_year").assign(after=[0.0], to_month=["2026-10"])
+    (detail,) = reporting.drop_details(stop, "Town")
+    assert "filed none in Town in the 12 months to October 2026" in detail
+    assert "late" not in detail
+
+
+def test_every_report_carries_the_one_caution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The staff report, the briefing and the residents' report each carry the city page's
+    # one sentence, once, in its block.
+    from bike_safety_ca.actions import report_edits
+
+    config = _outputs(tmp_path)
+    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[1]
+    summary = city.folder / "summary"
+    summary.mkdir(parents=True, exist_ok=True)
+    YEARS.to_csv(summary / f"{city.summary}_reporting_years.csv", index=False)
+    DROPS.to_csv(summary / f"{city.summary}_reporting.csv", index=False)
+    said = site.reporting_caution(city)
+    assert said == reporting.short_caution(YEARS, city.name)
+    monkeypatch.setattr(F, "facts", lambda *_a, **_k: {"entries": []})
+    monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<h1>Report</h1><p>r</p>")
+    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<h1>Brief</h1><p>b</p>")
+    monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
+    monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
+    monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
+    monkeypatch.setattr(site, "plan_lines", lambda *_a, **_k: None)
+    monkeypatch.setattr(advocate_report, "contacts", lambda *_a, **_k: {"name": "Town"})
+    monkeypatch.setattr(advocate_report, "plan_refs", lambda *_a, **_k: {})
+    monkeypatch.setattr(advocate_report, "body", lambda *_a, **_k: "<h1>Yours</h1><p>a</p>")
+    staff, extra = site.city_report_page(loaded, city, tmp_path / "out", True)
+    block = site.caution_block(city)
+    for page in (staff, extra[city_report.BRIEFING], extra[advocate_report.PAGE]):
+        assert page.count(block) == 1
+        assert "picked up" not in page and "by late" not in page
+
+
+def _held_watching(tmp_path: Path) -> dict[str, Any]:
+    city = _city(tmp_path)
+    strong = [c for e in F.facts(city)["entries"] for c in e["corners"]][:2]
+    rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in strong]
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
+    return F.facts(city, most=1)
+
+
+def test_watched_corners_below_the_cut_are_counted_in_every_report(tmp_path: Path) -> None:
+    held = _held_watching(tmp_path)
+    assert held["changed_watching_below"] == 1
+    said = city_report._changed_watching(held)
+    assert "1 more intersection the city has rebuilt is still watched" in said
+    assert "below the" in said and "#watching" in said
+    page = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
+    assert "Changed, still watching" in page and "1 more intersection" in page
+    assert "Changed, still watching" in city_report.body(held, "December 2026")
+
+
+def test_a_watched_corner_on_too_few_crashes_is_named_as_on_the_city_page() -> None:
+    row = {
+        "name": "Ash Street / Birch Street",
+        "month": "2021-05",
+        "changes": [{"month": "2021-05", "label": "protected bike lane", "source": ""}],
+        "state": "watching",
+        "reason": "too_soon",
+        "few": "Only 2 crashes: too few to be sure.",
+        "severe_said": "",
+    }
+    said = city_report._changed_watching({"changed_watching": [row], "entries": []})
+    assert "Ash Street / Birch Street" in said
+    assert "Only 2 crashes: too few to be sure." in said
+    assert "too few to be sure</strong>" in said
+    # Nothing watched and none below: no section.
+    assert city_report._changed_watching({"changed_watching": [], "entries": []}) == ""
+
+
+def test_the_reports_use_the_sites_list_names(tmp_path: Path) -> None:
+    held = F.facts(_city(tmp_path))
+    full = city_report.body(held, "December 2026")
+    brief = city_report.briefing(held, "December 2026")
+    for page in (full, brief):
+        assert f"<h2>{city_report.LIST_HEADING}</h2>" in page
+        assert f"<h2>{city_report.RISK_HEADING}</h2>" in page
+    assert city_report.LIST_HEADING.endswith("more crashes than similar intersections")
+    assert city_report.RISK_HEADING.startswith("Risky intersections")
+    resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
+    assert f"<h2>The places: {city_report.LIST_NAME}</h2>" in resident
+    assert f"<h2>{ranking.UNUSUAL}</h2>" in findings_deck._compared(city_report.Facts(held))
+
+
+def test_the_tour_deck_keeps_expected_for_the_risky_list() -> None:
+    # #132: a stand-out corner has more crashes than similar corners; "expected" is the
+    # risky list's word.
+    assert "More than expected" not in deck._kinds("odd")
+    assert "More than similar corners" in deck._kinds("odd")
+
+
+def test_school_route_use_is_called_modeled() -> None:
+    said = ranking.school_words(120)
+    assert said == "On school routes used by about 120 students a day (modeled, not counted)"
+
+
+def test_a_partial_last_month_is_records_into_it(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    table = city.folder / "summary" / "area_records.csv"
+    (city.folder / "summary" / f"{city.summary}_crashes_by_year.csv").write_text(
+        "year,Cyclist 18 or older\n2024,3\nAll years,3\n"
+    )
+    # Written long after November 2024: the month was over.
+    old = time.mktime((2025, 3, 1, 0, 0, 0, 0, 0, -1))
+    os.utime(table, (old, old))
+    assert not site.records_partial(city) and not site.glance(city).partial
+    # Written during it: the records hold only part of it.
+    during = time.mktime((2024, 11, 20, 0, 0, 0, 0, 0, -1))
+    os.utime(table, (during, during))
+    look = site.glance(city)
+    assert look.partial and look.to == "November 2024"
+
+
+def test_road_owners_are_tagged_in_the_reports(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(path)
+    table.loc[table.intersection == 1, "street_keys"] = "ELM STREET; RT 82"
+    table.to_csv(path, index=False)
+    held = F.facts(city)
+    corners = {c["name"]: c for e in held["entries"] for c in e["corners"]}
+    assert corners["Elm Street / Main Street"]["road_owner"] == "On a state highway"
+    assert "road_owner" not in corners["Main Street / Oak Street"]
+    tag = "On a state highway (Elm Street / Main Street)"
+    for page in (city_report.body(held, "x"), city_report.briefing(held, "December 2026")):
+        assert tag in page or '<span class="tag">On a state highway</span>' in page
+
+
+def _corner(name: str, streets: list[str]) -> Any:
+    return types.SimpleNamespace(name=name, streets=streets, row={"streets": name})
+
+
+def test_a_corridor_street_keeps_its_ordinal_lower_case() -> None:
+    members = [
+        _corner("8th Street / Elm Street", ["8TH STREET", "ELM STREET"]),
+        _corner("8th Street / Oak Street", ["8TH STREET", "OAK STREET"]),
+    ]
+    assert F.shared_street(cast(Any, members)) == "8th Street"
+    # A key no corner's name writes: title case, ordinals lower case.
+    bare = [_corner("A / B", ["21ST AVENUE", "B"]), _corner("A / C", ["21ST AVENUE", "C"])]
+    assert F.shared_street(cast(Any, bare)) == "21st Avenue"
+    assert F.ORDINAL.sub(lambda m: m[1] + m[2].lower(), "3Rd 2Nd 1St 4Th") == "3rd 2nd 1st 4th"
+
+
+def test_the_briefing_gives_each_places_chance_or_one_line(tmp_path: Path) -> None:
+    held = F.facts(_city(tmp_path))
+    page = city_report.briefing(held, "December 2026")
+    assert "chance" in city_report.filled(page)
+    # Kept: each place's line, and not the line said in its place.
+    kept = city_report.settle(page)
+    assert 'class="sure"' in kept and city_report.CHANCE_CUT not in kept
+    # Cut: the one line instead.
+    cut = city_report.settle(city_report.unfill(page, "chance"))
+    assert 'class="sure"' not in cut and city_report.CHANCE_CUT in cut
+    assert "<!--else:" not in cut
+    # With more places than the briefing names, the line joins the "more places" line.
+    extra = [{**e, "place": 90 + n} for n, e in enumerate(held["entries"] * 5)]
+    longer = city_report.briefing({**held, "entries": extra}, "December 2026")
+    shorter = city_report.settle(city_report.unfill(longer, "chance"))
+    assert re.search(r"more places? in the full report\. Each is unlikely", shorter)
+
+
+def test_a_deck_place_carries_its_change_note(tmp_path: Path) -> None:
+    city = _city(tmp_path)
+    before = F.facts(city)
+    spot = {c["name"]: [c["lat"], c["lon"]] for e in before["entries"] for c in e["corners"]}
+    rows = [_changed(spot["Cedar Street / Elm Street"], "noted", "no_lower")]
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
+    held = F.facts(city)
+    (entry,) = [e for e in held["entries"] if e["name"] == "Cedar Street / Elm Street"]
+    note = city_report._change_notes(entry)
+    assert note and note in findings_deck._place(city_report.Facts(held), entry, {})
+
+
+def test_the_risky_figure_also_gives_the_sites_per_ten_years() -> None:
+    held = {
+        "numbers": {
+            "risk.1.typical": {"value": 9.6, "text": "about 9.6"},
+            "risk.1.expected": {"value": 4.8, "text": "about 4.8"},
+        }
+    }
+    facts = city_report.Facts(held)
+    r = {"typical_crashes": "risk.1.typical", "expected": "risk.1.expected"}
+    per = f"per {ranking.PER} years"
+    said = city_report._risk_estimate(facts, {**r, "per": per})
+    assert "about 9.6 over these years (about 4.8 per 10 years, as the site's" in said
+    brief = city_report._risk_estimate(facts, {**r, "per": per}, brief=True)
+    assert brief == " The model's estimate for this intersection is about 9.6."
+    # Over ten years the two are one figure, said once.
+    same = {**held["numbers"], "risk.1.expected": {"value": 9.6, "text": "about 9.6"}}
+    once = city_report._risk_estimate(city_report.Facts({"numbers": same}), {**r, "per": per})
+    assert once == " The model's estimate for this intersection is about 9.6."
+
+
+def test_places_that_group_intersections_say_how_many() -> None:
+    def held(corners: int) -> city_report.Facts:
+        return city_report.Facts(
+            {
+                "numbers": {
+                    "city.listed": {"value": corners, "text": str(corners)},
+                    "city.listed_places": {"value": 25, "text": "25"},
+                }
+            }
+        )
+
+    assert city_report._corners_in(held(28)) == " (28 intersections)"
+    assert city_report._corners_in(held(25)) == ""
+
+
+def test_the_briefing_says_once_why_the_sites_risky_figures_differ(tmp_path: Path) -> None:
+    held = F.facts(_city(tmp_path))
+    plain = city_report.briefing(held, "December 2026")
+    assert "so its numbers differ" not in plain  # ten years of records: one figure
+    first = held["modelled_risk"][0]
+    assert first["per"] == f"per {ranking.PER} years"
+    held["numbers"][first["expected"]] = {"value": 1.0, "text": "about 1.0"}
+    page = city_report.briefing(held, "December 2026")
+    assert page.count("so its numbers differ") == 1
+    assert "as the site's risky list gives it" not in page
+    assert "(about 1.0 per 10 years, as the site's risky list gives it)" in city_report.body(
+        held, "December 2026"
+    )
+
+
+def test_a_partial_december_is_part_of_a_year_on_the_chart(tmp_path: Path) -> None:
+    # RA-01: records tabled during December hold only part of it; a December that was
+    # over still ends the year, unmarked.
+    city = _city(tmp_path)
+    summary = city.folder / "summary"
+    (summary / f"{city.summary}_crashes_by_year.csv").write_text(
+        "year,Other\n2023,4\n2024,3\nAll years,7\n"
+    )
+    table = summary / "area_records.csv"
+    table.write_text("first,last\n2015-01,2024-12\n")
+    during = time.mktime((2024, 12, 15, 0, 0, 0, 0, 0, -1))
+    os.utime(table, (during, during))
+    chart = site.years_chart(city, "December 2024")
+    assert ">2024*</text>" in chart and "2024 (January into December): 3." in chart
+    assert "the records run into December 2024." in chart
+    after = time.mktime((2025, 2, 1, 0, 0, 0, 0, 0, -1))
+    os.utime(table, (after, after))
+    whole = site.years_chart(city, "December 2024")
+    assert "*" not in whole and 'class="part"' not in whole and "2024: 3." in whole
+
+
+def test_one_place_of_several_intersections_says_how_many(tmp_path: Path) -> None:
+    # RA-02: a single corridor is one place of several intersections: the count is said
+    # in the headline tile and the summary, as for several places.
+    city = _city(tmp_path)
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    pd.read_csv(path).head(3).to_csv(path, index=False)
+    held = F.facts(city)
+    (entry,) = held["entries"]
+    assert len(entry["corners"]) == 3
+    facts = city_report.Facts(held)
+    assert "1</b><span>place listed (3 intersections)</span>" in city_report._headline(facts)
+    assert "at this place (3 intersections)" in city_report._summary(facts)

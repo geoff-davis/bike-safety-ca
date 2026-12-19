@@ -396,11 +396,6 @@ def main() -> None:
     # Years the city's police reports run short of its neighbours' trend
     # (``checks.reporting.short_years``): the caution names them.
     short = None if reported is None else reporting.short_years(reported, config.city)
-    caution = None
-    if short is not None and drops is not None:
-        caution = reporting.short_caution(short, config.city) or reporting.caution(
-            drops, config.city
-        )
     if "summary" in steps:
         scopes = {"area": crashes, config.city.lower().replace(" ", "_"): crashes[crashes.in_city]}
         for scope, rows in scopes.items():
@@ -522,10 +517,8 @@ def main() -> None:
             line=city if city is not None else outline,
             line_is_city=city is not None,
             # The site's one sentence on the reporting first (``short_caution``, else ``caution``),
-            # then the check's detail.
-            warnings=[]
-            if drops is None
-            else ([caution] if caution else []) + reporting.drop_notes(drops, config.city),
+            # then the check's detail, its years the caution's (``reporting.notes``).
+            warnings=[] if drops is None else reporting.notes(drops, short, config.city),
             drops=drops,
         )
         logging.info("wrote %s", written)

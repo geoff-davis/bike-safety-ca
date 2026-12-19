@@ -630,6 +630,72 @@ def _around(month: pd.Timestamp) -> str:
     return f"{('early', 'mid', 'late')[(month.month - 1) // 4]} {month.year}"
 
 
+def drop_details(drops: pd.DataFrame, city: str) -> list[str]:
+    """For each fall ``city_drops`` found, only which department's reports fell and its
+    counts: what follows the caution when the yearly check (``short_years``) flagged
+    years, and so sets the years every page names.
+
+    The two checks read different things: ``short_years`` judges each year against the
+    area's trend, ``city_drops`` a step in one department's counts, from the first year
+    of its window (a fall that came "by" then may have come well before) to the year its
+    counts rose again (which can still be short of the trend). Said side by side, they
+    could give a city two spans (say "2020 to 2024" and "fallen in 2021–2023, picked up
+    again in 2024"), so where the yearly check has years the fall check's own words on when are
+    left out and its counts stay, each with the years or months they cover."""
+    out = []
+    for row in drops.to_dict("records"):
+        before, after = float(row["before"]), float(row["after"])
+        named = agency_name(row["reporting_agency"])
+        who = (
+            f"{named[:1].upper()}{named[1:]}, which filed {float(row['share']):.0%} of the"
+            " city's crash reports,"
+        )
+        was = f"against about {before:,.0f} a year before"
+        until = _year(row.get("until_year"))
+        to = str(row.get("to_month") or "")
+        if until is not None:
+            span = f"{int(row['from_year'])}–{until}"
+            out.append(f"{who} filed about {after:,.0f} a year in {city} in {span}, {was}.")
+        elif re.fullmatch(r"\d{4}-\d{2}", to):
+            month = pd.Timestamp(f"{to}-01")
+            day, mine = str(row.get("to_date") or ""), str(row.get("city_month") or "")
+            if after == 0:
+                out.append(f"{who} filed none in {city} in the 12 months to {month:%B %Y}, {was}.")
+            elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{4}-\d{2}", mine):
+                count = float(row["city_after"])
+                held = "none" if count == 0 else f"{count:,.0f}"
+                out.append(
+                    f"{who} filed {after:,.0f} in {city} in the year to"
+                    f" {pd.Timestamp(day):%-d %B %Y}, {was}, and {held} there in the 12 months"
+                    f" to {pd.Timestamp(f'{mine}-01'):%B %Y}."
+                )
+            else:
+                out.append(
+                    f"{who} filed {after:,.0f} in {city} in the 12 months to {month:%B %Y}, {was}."
+                )
+        else:
+            out.append(
+                f"{who} has filed about {after:,.0f} a year in {city} since"
+                f" {int(row['from_year'])}, {was}."
+            )
+    return out
+
+
+def notes(drops: pd.DataFrame | None, years: pd.DataFrame | None, city: str) -> list[str]:
+    """The one caution every page with the city's crash figures carries, then the
+    check's detail: ``short_caution`` from the yearly table ``years`` with
+    ``drop_details`` when that table flagged a year (its years are the ones said), else
+    ``caution`` with ``drop_notes`` from the falls table ``drops``. Either table may be
+    missing (``None``); nothing when neither found anything."""
+    said = short_caution(years, city) if years is not None else None
+    if said:
+        return [said] + ([] if drops is None else drop_details(drops, city))
+    if drops is None:
+        return []
+    fell = caution(drops, city)
+    return ([fell] if fell else []) + drop_notes(drops, city)
+
+
 def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     """The warning for each fall ``city_drops`` found, in plain words.
 
@@ -639,7 +705,8 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     possibility, since a real fall in crashes would look the same.  The department is
     named by its code, and by name where ``AGENCIES`` knows it: where a crash happened does
     not say who reported it.  A gap that ended (``until_year``) names its years and says
-    the reports came back, so the years after it are read as they are.
+    the reports came back, so the years after it are read as they are.  Where the yearly
+    check flagged years, ``drop_details`` is said in its place (``notes``).
     """
     notes = []
     for row in drops.to_dict("records"):

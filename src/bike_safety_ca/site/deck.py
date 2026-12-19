@@ -404,7 +404,8 @@ def _kinds(this: str) -> str:
         + kind(
             "odd",
             "Stand-out corners",
-            "More than expected",
+            # "Expected" is the risky list's word alone (``ranking.UNUSUAL``, #132).
+            "More than similar corners",
             "Corners that do worse than similar ones. Look for a local cause.",
         )
         + "</div>"
@@ -533,7 +534,7 @@ def slides(
     if found.stand_out and found.corners:
         out.append(
             _slide(
-                '<div class="words"><h2>Stand-out corners: more bike crashes than expected</h2>'
+                '<div class="words"><h2>Stand-out corners: more bike crashes than similar corners</h2>'
                 + _kinds("odd")
                 + f'<p class="note">Bike crashes recorded{over}, against what a similar corner'
                 " would usually have. Even a quiet corner can stand out.</p></div>"
