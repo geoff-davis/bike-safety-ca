@@ -4690,3 +4690,152 @@ def test_corner_addresses_stay_with_their_corners_when_their_ranks_swap(tmp_path
     assert len(set(first.values())) == 2
     assert all(s.startswith("a-street-b-street-") for s in first.values())
     assert slugs(swapped) == first
+
+
+def _kept_town(tmp_path: Path, published: str) -> Path:
+    """``_outputs`` with six ranked corners in Exampleton, so the sixth is on no list, and
+    the published corner addresses ``published``."""
+    config = _outputs(tmp_path)
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    streets = ["Elm", "Oak", "Ash", "Fir", "Yew", "Pine"]
+    pd.DataFrame(
+        {
+            "rank": range(1, 7),
+            "streets": [f"{s} Street / Main Street" for s in streets],
+            "latitude": [37.0 + i / 100 for i in range(6)],
+            "longitude": [-122.0 - i / 100 for i in range(6)],
+            "in_city": True,
+            "major": "Arterial",
+            "minor": "Local",
+            "observed_bike_crashes": [6, 5, 4, 3, 3, 2],
+            "car_crashes": 5,
+            "expected_bike_crashes": [3.0, 2.5, 2.0, 1.5, 1.4, 1.0],
+        }
+    ).to_csv(ranked, index=False)
+    (config.parent / site.PUBLISHED_CORNERS).write_text(published)
+    return config
+
+
+def test_a_published_corner_page_is_kept_when_its_corner_leaves_the_lists(
+    tmp_path: Path,
+) -> None:
+    # A corner whose page was published keeps it at the same address once it is on no
+    # list: a plain note, its change note, the crash map, and the data credit; no rank
+    # and no word on how sure a list is of it.
+    from bike_safety_ca.report import changed
+
+    config = _kept_town(
+        tmp_path,
+        "# published\nexampleton/corner/elm-street-main-street\n"
+        "exampleton/corner/pine-street-main-street  # left the lists\n",
+    )
+    state = {
+        "at": [37.05, -122.05],
+        "state": "noted",
+        "changes": [{"month": "2022-08", "label": "Protected bike lane"}],
+    }
+    folder = tmp_path / "out" / "exampleton"
+    (folder / changed.FILE).write_text(json.dumps({"corners": [state]}))
+    loaded = site.load(config, tmp_path)
+    assert loaded.published == {
+        "exampleton/corner/elm-street-main-street",
+        "exampleton/corner/pine-street-main-street",
+    }
+    out = tmp_path / "site"
+    site.build(loaded, out, thumbnails=False)
+    corners = out / "exampleton" / "corner"
+    # The five listed corners have their usual pages, Pine Street its kept one.
+    assert {p.name for p in corners.iterdir()} == {
+        f"{s}-street-main-street" for s in ("elm", "oak", "ash", "fir", "yew", "pine")
+    }
+    listed = (corners / "elm-street-main-street" / "index.html").read_text()
+    assert "no longer on" not in listed and "Risky intersection #1" in listed
+    kept = (corners / "pine-street-main-street" / "index.html").read_text()
+    main = kept[kept.index('<main id="main">') : kept.index("</main>")]
+    text = html.unescape(re.sub(r"<[^>]+>", " ", main))
+    assert "Pine Street / Main Street" in text
+    assert "This intersection is no longer on Exampleton's lists" in text
+    assert "Changed: Protected bike lane, August 2022." in text
+    assert 'href="../../crash-map.html#37.05000,-122.05000,18"' in kept
+    assert site.CRASH_CREDIT in text
+    for said in ("#", "Risky intersection", "chance", "too few", "sure", "likely"):
+        assert said not in text
+    # Not linked from the city page: it is on none of its lists.
+    assert "pine-street-main-street" not in (out / "exampleton" / "index.html").read_text()
+
+
+def test_a_published_corner_page_the_ranking_cannot_find_stops_the_build(
+    tmp_path: Path,
+) -> None:
+    # Its page would be gone, so the build says so rather than drop it.
+    config = _kept_town(tmp_path, "exampleton/corner/gone-street-main-street\n")
+    with pytest.raises(ValueError, match="gone-street-main-street"):
+        site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+
+
+def test_published_corner_addresses_are_read_one_a_line(tmp_path: Path) -> None:
+    path = tmp_path / site.PUBLISHED_CORNERS
+    assert site.published_corners(path) == frozenset()  # no file, none
+    path.write_text("\n# a note\na-town/corner/a-st-b-st\n  b-town/corner/c-st  # kept\n")
+    assert site.published_corners(path) == {"a-town/corner/a-st-b-st", "b-town/corner/c-st"}
+    for bad in ("a-town/a-st-b-st", "a-town/corner/A St", "a-town/corner/", "/corner/a"):
+        path.write_text(bad + "\n")
+        with pytest.raises(ValueError, match="not a corner page address"):
+            site.published_corners(path)
+
+
+def test_a_published_address_now_listed_under_another_shows_that_corners_page(
+    tmp_path: Path,
+) -> None:
+    # KC-02: a page published while another corner shared its streets has a place tag;
+    # once its streets are its own again, it is listed without one, and the tagged
+    # address shows its listed page, not a kept one.
+    from bike_safety_ca.site import corner_pages
+
+    config = _kept_town(tmp_path, "")
+    ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(ranked)
+    shared = table.copy()
+    shared.loc[5, "streets"] = "Elm Street / Main Street"
+    shared.to_csv(ranked, index=False)
+    city = site.load(config, tmp_path).cities[0]
+    then = {c["slug"] for c in corner_pages.listed(city) if c["lat"] == 37.0}
+    assert len(then) == 1 and next(iter(then)).startswith("elm-street-main-street-")
+    old = next(iter(then))
+    table.to_csv(ranked, index=False)
+    (config.parent / site.PUBLISHED_CORNERS).write_text(f"exampleton/corner/{old}\n")
+    loaded = site.load(config, tmp_path)
+    city = loaded.cities[0]
+    on_lists = corner_pages.listed(city)
+    elm = next(c for c in on_lists if c["lat"] == 37.0)
+    assert elm["slug"] == "elm-street-main-street"
+    assert corner_pages.kept(loaded, city, on_lists) == [{**elm, "slug": old}]
+    out = tmp_path / "site"
+    site.build(loaded, out, thumbnails=False)
+    page = (out / "exampleton" / "corner" / old / "index.html").read_text()
+    assert "Risky intersection #1" in page and "no longer on" not in page
+    # The untagged address of streets that are now shared names no one corner.
+    shared.to_csv(ranked, index=False)
+    (config.parent / site.PUBLISHED_CORNERS).write_text(
+        "exampleton/corner/elm-street-main-street\n"
+    )
+    loaded = site.load(config, tmp_path)
+    with pytest.raises(ValueError, match="elm-street-main-street"):
+        corner_pages.kept(loaded, loaded.cities[0], corner_pages.listed(loaded.cities[0]))
+    # One already among the lists' addresses is not looked for again.
+    assert (
+        corner_pages.kept(loaded, loaded.cities[0], [{**elm, "slug": "elm-street-main-street"}])
+        == []
+    )
+
+
+def test_published_corner_pages_of_a_city_the_site_does_not_show_stop_the_load(
+    tmp_path: Path,
+) -> None:
+    # KC-01: a city left out of the config, or a mistyped one, would lose its pages.
+    config = _kept_town(tmp_path, "missing/corner/a-street-b-street\n")
+    with pytest.raises(ValueError, match="corner pages of missing"):
+        site.load(config, tmp_path)
+    (config.parent / site.PUBLISHED_CORNERS).write_text("Bad Town/corner/a-b\n")
+    with pytest.raises(ValueError, match="not a corner page address"):
+        site.load(config, tmp_path)
