@@ -74,6 +74,10 @@ CRASH_GUIDE = "check-a-street-or-intersection"  # the guide's section on the cra
 # The folder of pictures the guide and the method pages show (``site/images``), copied
 # to the same place in the site; a page one folder down names one ``../images/...``.
 IMAGES = "images"
+# The corner pages the published site has had (``<city>/corner/<streets>``, one a line,
+# beside ``cities.yaml``): one whose corner has left its city's lists keeps its page
+# (``corner_pages.kept``), as its address may have been shared.
+PUBLISHED_CORNERS = "published-corners.txt"
 PICTURES = {".png", ".jpg", ".jpeg", ".svg", ".webp"}
 NO_INDEX = "/*\n  X-Robots-Tag: noindex\n"
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")  # a site's address: no path, no /
@@ -250,6 +254,8 @@ class Site:
     # title, description and picture (under ``site/images``), as Open Graph and Twitter
     # card tags. The picture needs ``url``: a card names it by its whole address.
     share: Share | None = None
+    # The corner pages' addresses the published site has had (``PUBLISHED_CORNERS``).
+    published: frozenset[str] = frozenset()
     built: str = field(default_factory=lambda: date.today().strftime("%B %Y"))
 
 
@@ -411,7 +417,45 @@ def load(path: Path, root: Path) -> Site:
         narratives=root / NARRATIVES if (root / NARRATIVES).is_dir() else None,
         repo=path.parent.parent,
         plans=root / "data" / "plans",
+        published=_published_here(path, cities),
     )
+
+
+def _published_here(path: Path, cities: tuple[City, ...]) -> frozenset[str]:
+    """``published_corners`` beside ``path``, each of a city the site shows: a page of a
+    city left out of the config, or of a mistyped one, would be gone (KC-01)."""
+    found = published_corners(path.parent / PUBLISHED_CORNERS)
+    shown = {city.id for city in cities}
+    missing = sorted({a.split("/", 1)[0] for a in found} - shown)
+    if missing:
+        raise ValueError(
+            f"{path.parent / PUBLISHED_CORNERS}: corner pages of {', '.join(missing)}, which"
+            f" {path.name} does not show; their pages would be gone"
+        )
+    return found
+
+
+def published_corners(path: Path) -> frozenset[str]:
+    """The corner page addresses in ``path`` (``PUBLISHED_CORNERS``), none without the file: one
+    a line, ``<city>/corner/<streets>``; blank lines and ``#`` notes are skipped."""
+    if not path.is_file():
+        return frozenset()
+    found = set()
+    for number, raw in enumerate(path.read_text().splitlines(), start=1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split("/")
+        if (
+            len(parts) != 3
+            or parts[1] != "corner"
+            or not SLUG.fullmatch(parts[0])
+            or _slug(parts[2]) != parts[2]
+            or not parts[2]
+        ):
+            raise ValueError(f"{path}:{number}: not a corner page address: {line!r}")
+        found.add(line)
+    return frozenset(found)
 
 
 def _switch(path: Path, item: Mapping[str, Any], key: str) -> bool:

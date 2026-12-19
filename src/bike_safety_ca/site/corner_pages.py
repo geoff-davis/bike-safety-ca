@@ -281,10 +281,118 @@ def page(
     return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
 
 
+def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
+    """Every corner of the city's ranking by the address ``listed`` would give it (before
+    any ``-2``): its streets, and where other corners share them, a tag for its place.
+    Each is found by its streets with its place tag too, as a page published while
+    another corner shared its streets has that address (KC-02). An address without the
+    tag whose streets are now shared names no one corner, so it is not here. A corner
+    whose streets have no names, or with no place, has none. The corners in the city
+    (``ranking.top``'s) come first: another of their streets beyond the city line does
+    not take their address."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return {}
+    shared = _shared(city)
+    unnamed = ranking.label(pd.Series(dtype=object))
+    now: dict[str, dict[str, Any]] = {}
+    tagged: dict[str, dict[str, Any]] = {}
+    rows = pd.concat([ranking.top(path, 10**9), ranking.read(path)], ignore_index=True)
+    for _, row in rows.iterrows():
+        name = ranking.label(row)
+        where = pd.to_numeric(
+            pd.Series([row.get("latitude"), row.get("longitude")]), errors="coerce"
+        )
+        lat, lon = (float(x) for x in where)
+        if name == unnamed or not (math.isfinite(lat) and math.isfinite(lon)):
+            continue
+        lat, lon = round(lat, 6), round(lon, 6)
+        corner = {"name": name, "lat": lat, "lon": lon}
+        base = _base(name)
+        tag = f"{base}-{_at(lat, lon)}"
+        now.setdefault(tag if base in shared else base, corner)
+        tagged.setdefault(tag, corner)
+    return {**tagged, **now}
+
+
+def kept(
+    site: build.Site, city: build.City, on_lists: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The corners whose page the published site has had (``site.published``) that are
+    on none of the city's lists now (``on_lists``, ``listed``'s): each keeps its page at
+    the same address, as it may have been shared. A corner now listed under another
+    address is that listed corner, its page shown at the old address too. One the
+    city's ranking cannot find stops the build: its page would be gone."""
+    prefix = f"{city.id}/{FOLDER}/"
+    wanted = sorted(a.removeprefix(prefix) for a in site.published if a.startswith(prefix))
+    have = {c["slug"] for c in on_lists}
+    wanted = [slug for slug in wanted if slug not in have]
+    if not wanted:
+        return []
+    by_key = {_key(c["name"], c["lat"], c["lon"]): c for c in on_lists}
+    ranked = _slugs(city)
+    states = changed.load(city.folder / changed.FILE)
+    out = []
+    for slug in wanted:
+        found = ranked.get(slug)
+        if found is None:
+            raise ValueError(
+                f"{city.name}: the published corner page {prefix}{slug} is not a corner of"
+                f" the ranking in {city.folder}; its page would be gone"
+            )
+        now = by_key.get(_key(found["name"], found["lat"], found["lon"]))
+        if now is not None:
+            out.append({**now, "slug": slug})
+            continue
+        corner = {**found, "slug": slug, "kept": True}
+        state = changed.at(states, found["lat"], found["lon"])
+        if state is not None and state.get("state") in ("noted", "watching"):
+            corner["change"] = changed.note(state)
+        out.append(corner)
+    return out
+
+
+def kept_page(
+    site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
+) -> str:
+    """The page a corner keeps once it has left the city's lists (``kept``): a plain
+    note that it is no longer listed, any change note, and its crash history from the
+    crash map (``data``, ``held``'s, read here when not given); no rank, and nothing on
+    how sure a list was of it."""
+    at = f"{corner['lat']:.5f},{corner['lon']:.5f}"
+    crash_map = f"../../crash-map.html#{at},18"
+    story = corner_history.section(held(city, site) if data is None else data, corner, crash_map)
+    change = corner.get("change")
+    body = (
+        f"<h1>{e(corner['name'])}</h1>"
+        f'<p class="lead">This intersection is no longer on {e(city.name)}\'s lists: it is'
+        " not listed as a risky intersection, or as having more crashes than similar"
+        " intersections.</p>"
+        "<p>It was on a list when this page was made. The lists change as new crash"
+        " records come in and as the way intersections are compared is updated. The page"
+        " stays here because its address may have been shared.</p>"
+        + (f'<p class="change-note">{e(change)}</p>' if change else "")
+        + build.caution_block(city)
+        + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
+        + story
+        + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
+        f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
+    )
+    trail = [(city.name, "../../index.html"), (corner["name"], None)]
+    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
+
+
 def pages(site: build.Site, city: build.City) -> dict[str, str]:
-    """The city's corner pages, by their path under the city's folder."""
+    """The city's corner pages, by their path under the city's folder: one for each
+    corner on its lists (``listed``), and the pages kept for those that have left them
+    (``kept``)."""
     data = held(city, site)
+    on_lists = listed(city)
     return {
-        f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, data)
-        for corner in listed(city)
+        f"{FOLDER}/{corner['slug']}/index.html": (
+            kept_page(site, city, corner, data)
+            if corner.get("kept")
+            else page(site, city, corner, data)
+        )
+        for corner in [*on_lists, *kept(site, city, on_lists)]
     }
