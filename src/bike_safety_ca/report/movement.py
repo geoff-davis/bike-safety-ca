@@ -44,7 +44,7 @@ from bike_safety_ca.crashes.groups import MAX_AGE
 from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
-from bike_safety_ca.report import codes, diagram
+from bike_safety_ca.report import codes, diagram, ranking
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
 
@@ -1068,6 +1068,9 @@ def build(
     beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
     area with no city limit, which the key then names as such.
 
+    ``kind_years`` is the ranking's years: the corners where a kind of crash stands out,
+    and those of ``unusual`` resting on too few crashes, are judged from the crashes in them.
+
     ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
     and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
     """
@@ -1099,6 +1102,11 @@ def build(
         at, sites = place(bike, streets, area)
     legs = {s["i"]: s["w"] for s in sites}
     rows = crash_rows(bike, parties, streets, config.child_max_age, at, legs) if len(bike) else []
+    # A stand-out corner resting on too few crashes, none serious, goes after the others
+    # and says so, judged from these crashes in the ranking's years, as the site judges it
+    # from the map's (``ranking.weak_last``, ``ranking.with_weak``).
+    if unusual:
+        unusual = ranking.weak_last(unusual, rows, kind_years)
     # With no bike crash to show, the map is the streets alone.
     extent = bike if len(bike) else streets
     west, south, east, north = (float(v) for v in extent.total_bounds)
