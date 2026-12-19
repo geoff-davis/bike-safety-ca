@@ -307,7 +307,11 @@ details.fold > summary { padding: .6rem 0; }
 ul.watching { padding-left: 1.2rem; }
 ul.watching li { margin: .45rem 0; }
 ul.watching li .sub { display: block; font-size: 14px; }
-p.finding { font-weight: 600; }
+/* The stand-out section's finding, its headline under the section's name (build.py: _unusual). */
+p.finding { font-size: 18px; line-height: 1.45; font-weight: 600; margin-top: .3rem; }
+/* The city page's streets to study, in their order (build.py: _other_views). */
+ol.streets { padding-left: 1.6rem; }
+ol.streets li { margin: .3rem 0; }
 a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 /* The skip link (build.py: SKIP), off the page until a keyboard reaches it (#316). */
 .skip { position: absolute; left: -10000px; top: 0; z-index: 10; background: #fff; color: var(--accent);

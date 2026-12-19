@@ -115,6 +115,8 @@ ICONS_BY_SECTION = {
         '<path d="M9 2.5V9H2.5M15 2.5V9h6.5M9 21.5V15H2.5M15 21.5V15h6.5"/>'
         '<circle cx="12" cy="12" r="1.3" fill="currentColor"/>'
     ),
+    # A line that climbs: more crashes than similar intersections.
+    "unusual": '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     "routes": (
         '<circle cx="5.5" cy="18.5" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/>'
         '<path d="M8 18.5h6.5a3.25 3.25 0 0 0 0-6.5h-5a3.25 3.25 0 0 1 0-6.5H16"/>'
@@ -1436,24 +1438,28 @@ def school_line(row: Any) -> str:
 
 
 def _unusual(site: Site, city: City) -> str:
-    """The city page's table of corners with unusually many crashes, if the ranking has one.
+    """The city page's section of corners with unusually many crashes, a section of its
+    own (``id="unusual"``) listed among the page's sections, if the ranking has a stand-out
+    test; nothing if it has none.
 
-    The first ``TOP`` are listed, each with its record against its background and whether
-    that could be chance; a corner that is also among the page's top corners says so.
-    The rest of the crash map's first ``STANDOUT_FOLD`` follow under a closed "Show more"
-    fold, numbered as the map numbers them (``standout_page``). Above the table, one
-    sentence of what the listed corners have on record against what similar intersections
-    would usually have (``listed_finding``).
+    The section opens with one sentence of what the listed corners have on record against
+    what similar intersections would usually have (``listed_finding``), ahead of its
+    definition. The first ``TOP`` are listed, each with its record against its background
+    and whether that could be chance; a corner that is also among the page's top corners
+    says so. The rest of the crash map's first ``STANDOUT_FOLD`` follow under a closed
+    "Show more" fold, numbered as the map numbers them (``standout_page``).
     When the crash map holds what each corner's crashes share (``map_shared``), a column
     gives it in the map's own count: what to look for there.  A link leads to all of them
-    on the crash map, if the map was made with that view. Then the corners the city has
-    changed and is still watching (``_watching``), and the crash map's other views of the
-    city's corners and streets (``_other_views``).
+    on the crash map, if the map was made with that view. Then the crash map's other views
+    of the city's streets and corners, each under its own heading (``_other_views``), and
+    the corners the city has changed and is still watching (``_watching``). The caller
+    adds the way back to the list of sections.
     """
     corners = unusual(city)
     if corners is None:
-        # No stand-out test to show: the crash map's other views stand on their own inputs.
-        return _other_views(city)
+        # No stand-out test to show: the page puts the crash map's other views, which stand
+        # on their own inputs, under the risky intersections.
+        return ""
     # Emptied by moving every qualifying corner to "Changed, still watching" (CS-06)?
     held = unusual(city, watched=True) if corners.empty else None
     watched_all = held is not None and not held.empty
@@ -1656,9 +1662,11 @@ def _unusual(site: Site, city: City) -> str:
             )
     finding = listed_finding(city, corners) if rows or fold_rows else ""
     return (
-        f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
-        + _definition(ranking.STANDOUT_DEF)
+        f'<h2 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">'
+        f"{_icon('unusual', 22)}{e(ranking.UNUSUAL)}</h2>"
+        # The section's finding as its headline, ahead of what the list is.
         + (f'<p class="finding">{e(finding)}</p>' if finding else "")
+        + _definition(ranking.STANDOUT_DEF)
         + f"<p>Their bike crashes on record{period} are set against what a similar"
         " intersection would usually have, judged from their car crashes and from the bike"
         f" crashes along their streets.{apart} Each is a place to look first, not a finding"
@@ -1670,7 +1678,7 @@ def _unusual(site: Site, city: City) -> str:
         f" intersection would usually have.{more}</p>"
         f'<p class="caveat">{ranking.UNUSUAL_TESTED} An intersection can be here because'
         " something about it leads to crashes, or because more people ride through it than"
-        " its streets suggest.</p>" + _watching(city, pages) + _other_views(city)
+        " its streets suggest.</p>" + _other_views(city) + _watching(city, pages)
     )
 
 
@@ -1725,8 +1733,10 @@ def _watching(city: City, pages: Callable[[], corner_pages.Pages]) -> str:
     flagged = any(c["change"].get("still_seeing") for c in found)
     return (
         '<h3 id="watching">Changed, still watching</h3>'
-        "<p>Intersections that met this test and that the city has since rebuilt. Each is"
-        f" left out of the list above for {span} after the change, then judged again on its"
+        # The streets to study come between this and the list it is about, so it names it.
+        "<p>Intersections that met the test for more crashes than similar intersections and"
+        f" that the city has since rebuilt. Each is left out of that list for {span} after"
+        " the change, then judged again on its"
         " bike crashes since the change alone. No crash counts before and since are given: a"
         " few years of crashes at one intersection rise and fall by chance."
         + (
@@ -1754,19 +1764,10 @@ def _years_words(n: int) -> str:
 
 
 def _other_views(city: City) -> str:
-    """Lines pointing to the crash map's other views of the city: its corners where one
-    kind of crash is unusually common, and the first three streets to study, each where
-    the city has any."""
+    """The crash map's other views of the city, each under a short heading of its own
+    and only where the city has any: the first three streets to study, listed, then its
+    corners where one kind of crash is unusually common."""
     out = ""
-    kinds = map_kinds(city)
-    if kinds:
-        view = "view=unusual&amp;marks=kinds" if shows_unusual(city) else "marks=kinds"
-        out += (
-            f"<p>At {'one intersection' if kinds == 1 else f'{kinds} intersections'} one kind"
-            " of crash is unusually common, compared with the city's other intersections."
-            f' <a href="crash-map.html?{view}">See {"it" if kinds == 1 else "them"} on the'
-            " crash map</a>.</p>"
-        )
     from bike_safety_ca.report import study_streets
 
     streets = study_streets_top(city)
@@ -1777,24 +1778,34 @@ def _other_views(city: City) -> str:
     fitted = bool(how and how["corners"] and how["between"])
     drawn = {str(s.get("name")) for s in _map_list(city, MAP_STUDY)}
     if streets:
-        named = [e(s) for s in streets]
         out += (
-            f"<p>Streets to study: {_sentence(named)}, the"
-            f" {'street' if len(named) == 1 else f'{len(named)} streets'}"
+            '<h3 id="streets">Streets to study</h3>'
+            f"<p>The {'street' if len(streets) == 1 else f'{len(streets)} streets'}"
             + (
-                " where the street model expects the most bike crashes."
+                " where the street model expects the most bike crashes:"
                 if fitted
-                else " with the most recorded bike crashes."
+                else " with the most recorded bike crashes:"
                 if how and not how["corners"] and not how["between"]
-                else " ranked first for bike crashes."
+                else " ranked first for bike crashes:"
             )
+            + "</p>"
+            + f'<ol class="streets">{"".join(f"<li>{e(s)}</li>" for s in streets)}</ol>'
             + (
-                ' <a href="crash-map.html?view=streets">See the streets to study on the crash'
-                " map</a>."
+                '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
+                " map</a>.</p>"
                 if drawn
                 else ""
             )
-            + "</p>"
+        )
+    kinds = map_kinds(city)
+    if kinds:
+        view = "view=unusual&amp;marks=kinds" if shows_unusual(city) else "marks=kinds"
+        out += (
+            '<h3 id="kinds">Intersections where one kind of crash is unusually common</h3>'
+            f"<p>At {'one intersection' if kinds == 1 else f'{kinds} intersections'} one kind"
+            " of crash is unusually common, compared with the city's other intersections."
+            f' <a href="crash-map.html?{view}">See {"it" if kinds == 1 else "them"} on the'
+            " crash map</a>.</p>"
         )
     return out
 
@@ -1984,6 +1995,7 @@ def _hint(section: str, city: City) -> str:
         "crashes": f"Every police-recorded bike crash in {city.name}{years}, on a map"
         " you can filter",
         "model": "The intersections where the crash model expects the most bike crashes",
+        "unusual": ranking.UNUSUAL_HINT,
         "routes": "Likely walking and cycling routes to schools and other places, and where"
         " they meet traffic",
     }
@@ -2354,6 +2366,8 @@ def city_page(
                 findings,
             )
         )
+    # The stand-out corners, a section of their own after the risky intersections.
+    standout = _unusual(site, city) if top else ""
     parts.append(
         '<nav class="actions" id="sections" aria-label="On this page">'
         + "".join(
@@ -2361,10 +2375,13 @@ def city_page(
             for section, name in (
                 ("crashes", "Crash map"),
                 ("model", "Risky intersections"),
+                ("unusual", ranking.UNUSUAL),
                 ("routes", "Walking and cycling routes"),
                 ("hospital", "Bike injuries treated in hospital"),
             )
-            if (section != "model" or top) and (section != "routes" or studies)
+            if (section != "model" or top)
+            and (section != "unusual" or standout)
+            and (section != "routes" or studies)
         )
         + "</nav>"
     )
@@ -2540,8 +2557,12 @@ def city_page(
             f'<p class="caveat">{ranking.ROADS_GLOSS}</p></details>'
             f'<p class="caveat">{ranking.estimates(ranked_years(city), estimated(city))}'
             f" {ranking.TESTED} What to change at an intersection is for an engineer who has looked"
-            " at it.</p>" + _unusual(site, city) + BACK
+            " at it.</p>"
+            # Without a stand-out section, the crash map's other views stay here.
+             + ("" if standout else _other_views(city)) + BACK
         )
+        if standout:
+            parts.append(standout + BACK)
     elif views := _other_views(city):
         # No ranked corners to list, but the crash map's other views stand on their own
         # inputs: its streets to study, say.
