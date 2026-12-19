@@ -359,11 +359,13 @@ def body(
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
-        f"<h2>The places</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
+        f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
         " to the crash map there.</p>"
         f'<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
-        f"{cr._findings(facts, spots)}{cr._limits(facts, steps=False)}"
+        # Corners the city has rebuilt and still watches, as the staff report and the
+        # city page name them.
+        f"{cr._findings(facts, spots)}{cr._changed_watching(held)}{cr._limits(facts, steps=False)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"

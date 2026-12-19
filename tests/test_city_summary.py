@@ -176,7 +176,7 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     # Each step starts with what it is for: the places by number, or a section by its heading.
     assert "<strong>Place to watch 2:</strong> ask for an early site visit." in page
     assert (
-        "<strong>Intersections where the model expects the most bike crashes:</strong>"
+        "<strong>Risky intersections, where the model expects the most bike crashes:</strong>"
         " consider them for a safety review" in page
     )
     assert "<strong>Places to watch:</strong> look at them again" in page

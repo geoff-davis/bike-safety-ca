@@ -575,7 +575,7 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
         assert r["listed"] == (r["entry"] is not None)
     assert held["risk.standout"]["value"] == sum(r["standout"] for r in risky)
     page = city_report.body(found, "December 2026")
-    assert "Where the model expects the most bike crashes" in page
+    assert "Risky intersections: where the model expects the most bike crashes" in page
     # Each opens the corner's recorded crashes, its collision diagrams drawn (it once
     # opened the risky view, CRF-01; Geoff, 2026-12-17).
     first = risky[0]
@@ -1035,14 +1035,14 @@ def test_a_partial_briefing_says_its_patterns_are_the_full_reports(tmp_path: Pat
     brief = city_report.briefing({**held, "entries": [*held["entries"], *extra]}, "December 2026")
     assert "more place" in brief and "places listed are" not in brief
     # The opening counts every place, so it says they are the full report's.
-    assert (
-        f"The full report lists {len(held['entries']) + len(extra)} places in Exampleton." in brief
+    assert f"The full report lists {len(held['entries']) + len(extra)} places (" in (
+        city_report.bare(brief)
     )
     assert "bike crashes at them from 2015 through November 2024." in brief
     assert "What the crashes at the full report's intersections have in common" in brief
     assert "places in the full report are" in brief
     assert "cover every place in the full report, not only the places shown here." in brief
-    assert "places in the full report</span>" in brief and "places listed<" not in brief
+    assert "<span>places in the full report" in brief and "places listed" not in brief
 
 
 def test_the_briefing_keeps_the_reports_essentials(
@@ -1073,7 +1073,8 @@ def test_the_briefing_keeps_the_reports_essentials(
     # (the places-to-watch line names the studied destinations itself).
     assert "and the routes to school" not in page and "details, routes to school" not in page
     assert "the estimated walking and cycling routes, <a" in page
-    assert "Each place's details, estimated routes, plans" in page
+    # With the chance lines kept (``settle``), the line names no chance; cut, it does.
+    assert "Each place's details, estimated routes, plans" in city_report.settle(page)
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")
@@ -1176,7 +1177,16 @@ def test_the_briefing_fills_two_pages_where_it_can(
     page = city_report.briefing(held, "December 2026", pictures=pictures)
     risk = page[page.index('<ol class="risk">') :]
     assert "On the boundary with Elsewhere.</li>" in risk[: risk.index("</ol>")]
-    assert city_report.filled(page) == ["watch", "risk", "details", "pictures", "patterns"]
+    assert city_report.filled(page) == [
+        "watch",
+        "risk",
+        "details",
+        "pictures",
+        "patterns",
+        "chance",
+        "count",
+        "names",
+    ]
     assert "<h2>Places to watch</h2>" in page and 'src="corner-1.webp"' in page
     assert "A made-up note." in page and "The model's estimate for this intersection" in page
     # The lists come before the next steps that name them.
@@ -1203,7 +1213,8 @@ def test_the_briefing_fills_two_pages_where_it_can(
         return out
 
     monkeypatch.setattr(build.pdf, "print_url", print_url)
-    size = {"watch": 3, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
+    size = {"chance": 0, "watch": 3, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
+    size |= {"count": 0, "names": 0}
     room = {"left": 7}
 
     def counted(_path: Path) -> list[str]:
@@ -1212,7 +1223,14 @@ def test_the_briefing_fills_two_pages_where_it_can(
 
     monkeypatch.setattr(plan_items, "pdf_pages", counted)
     assert build.print_briefing(target) == printed
-    assert city_report.filled(target.read_text()) == ["watch", "details", "pictures"]
+    assert city_report.filled(target.read_text()) == [
+        "watch",
+        "details",
+        "pictures",
+        "chance",
+        "count",
+        "names",
+    ]
     # BF-01: the print kept is the one measured to fit, matching the page (no reprint).
     assert printed.read_text() == target.read_text()
     # All of them, when they fit.
@@ -1483,7 +1501,12 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # CRD-01: places as the cards number them, a corridor one place.
     places = held["numbers"]["city.listed_places"]
     assert places["value"] == len(held["entries"]) < held["numbers"]["city.listed"]["value"]
-    assert f"<li><b>{places['text']}</b><span>places listed</span></li>" in page
+    # Its corridor groups intersections, so the intersections are counted too.
+    corners = held["numbers"]["city.listed"]["text"]
+    assert (
+        f"<li><b>{places['text']}</b><span>places listed ({corners} intersections)</span></li>"
+        in page
+    )
     # CRD-03: without the severity figure no other tile is marked.
     trimmed = {**held, "numbers": dict(held["numbers"])}
     del trimmed["numbers"]["city.listed_severe_crashes"]

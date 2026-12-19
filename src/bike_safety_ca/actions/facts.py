@@ -813,9 +813,31 @@ def _clusters(kept: Sequence[Corner]) -> list[int]:
     return counts
 
 
+ORDINAL = re.compile(r"\b(\d+)(St|Nd|Rd|Th)\b")
+
+
 def shared_street(members: Sequence[Corner]) -> str:
+    """A corridor's street, as its corners' names write it ("8th Street"), found by its
+    street key (``junctions.street_key``); a key no corner's name gives is title-cased
+    with its ordinals kept lower case ("8TH STREET" is "8th Street", never "8Th Street").
+    With no street shared, the first corner's name."""
     common = set.intersection(*(set(c.streets) for c in members))
-    return min(common).title() if common else members[0].name
+    if not common:
+        return members[0].name
+    key = min(common)
+    for corner in members:
+        for street in str(corner.row.get("streets") or "").split(" / "):
+            if street.strip() and street_key(street) == key:
+                return street.strip()
+    return ORDINAL.sub(lambda m: m[1] + m[2].lower(), key.title())
+
+
+def _road_owner(row: pd.Series) -> dict[str, str]:
+    """Who else runs a road at a corner (``build.road_owner``: "On a state highway", "On
+    a county expressway"), as the site's lists tag it; nothing for a city street."""
+    keys = row.get("street_keys")
+    owner = build.road_owner(keys) if isinstance(keys, str) else ""
+    return {"road_owner": owner} if owner else {}
 
 
 # --- the facts ---------------------------------------------------------------
@@ -1511,6 +1533,7 @@ def _watch(
         "destinations": sorted({use.names[k] for k in use.destinations}),
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
         **_city_line(corner),
+        **_road_owner(corner.row),
     }
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
@@ -1651,6 +1674,7 @@ def modelled_risk(
             # A corner on the city line counts for the city, as on its page and map.
             "city_line": ranking._line(row).strip(),
             "crashes_beyond_line": int(row.intersection) in beyond,
+            **_road_owner(row),
         }
         # Still watched or cleared after a change, it keeps its risky rank and says what
         # was changed and when (Geoff, 2026-12-19), from the city's corner states.
@@ -2157,9 +2181,27 @@ def facts(
         for c in held_back
         if id(c) in ranked
     ]
-    watching.sort(key=lambda w: (w["month"], w["name"]))
     back = {id(c) for c in held_back}
     kept, weak, left = choose([c for c in found if id(c) not in back], most)
+    # A watched corner on too few crashes to be sure is named here too, as the city page
+    # names it, unless it is a place to watch, where it keeps its note (CS-04).
+    watched_few = {id(c) for c in weak}
+    watching += [
+        {
+            "name": c.name,
+            "lat": round(float(c.row.latitude), 6),
+            "lon": round(float(c.row.longitude), 6),
+            "intersection": int(c.row.intersection),
+            **_change_line(stood[id(c)] or {}),
+            "few": f"Only {count(c.bike, 'crash', 'crashes')}: too few to be sure.",
+            "severe_said": crash_history.severe_words(c.severe, c.fatal, c.bike),
+        }
+        for c in found
+        if c.weak and (stood[id(c)] or {}).get("state") == "watching" and id(c) not in watched_few
+    ]
+    watching.sort(key=lambda w: (w["month"], w["name"]))
+    # How many still watched would have ranked below the list's cut: said, not named.
+    below = sum(1 for c in held_back if id(c) not in ranked)
     # One below the list's cut is still said to be left out, with why.
     left += [
         {"name": c.name, "why": "changed by the city; still watching", "watching": True}
@@ -2223,6 +2265,7 @@ def facts(
                         float(m.row.chance_above_background) >= ranking.VERY_LIKELY
                     ),
                     **_city_line(m),
+                    **_road_owner(m.row),
                     **(
                         {"change_note": _change_line(stood[id(m)] or {})}
                         if stood.get(id(m))
@@ -2357,6 +2400,9 @@ def facts(
         "patterns": found_patterns,
         "next_steps": next_steps,
         "changed_watching": watching,
+        # Still watched corners strong enough to rank, but below the list's cut: counted
+        # in the report's section, named on the city's page.
+        "changed_watching_below": below,
         "numbers": numbers.held,
         "credits": credits,
     }

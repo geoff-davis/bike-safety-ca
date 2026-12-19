@@ -54,7 +54,10 @@ def test_a_weak_corner_on_busy_school_routes_comes_after_the_stronger_ones(
     assert judged.school_trips.tolist() == [0] * 6 + [120, 60, 0]
     ivy = judged.iloc[6]
     assert ranking.chance(ivy) == FEW_SAID and ranking.school_trips(ivy) == 120
-    assert ranking.school_words(120) == "On school routes used by about 120 students a day"
+    assert (
+        ranking.school_words(120)
+        == "On school routes used by about 120 students a day (modeled, not counted)"
+    )
     # A strong corner on busy school routes is not moved: only weak ones are kept.
     strong = _judged(path, _crashes_more(), YEARS, {12: 500})
     assert strong.iloc[0].school_trips == 0
@@ -72,7 +75,9 @@ def test_a_weak_corner_on_busy_school_routes_comes_after_the_stronger_ones(
     assert [c["c"] for c in out["c"]] == list(range(1, 10))
     ivy_map = out["c"][6]
     assert ivy_map["f"] is True and ivy_map["sd"] == 120
-    assert ivy_map["w"].endswith(f"{FEW_SAID}. On school routes used by about 120 students a day.")
+    assert ivy_map["w"].endswith(
+        f"{FEW_SAID}. On school routes used by about 120 students a day (modeled, not counted)."
+    )
     assert "sd" not in out["c"][8] and "school routes" not in out["c"][8]["w"]
 
 
@@ -93,10 +98,13 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
         ("Alder", FEW_SAID),
     ]
     table = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
-    assert '<br><span class="sub">On school routes used by about 80 students a day</span>' in table
+    assert (
+        '<br><span class="sub">On school routes used by about 80 students a day (modeled, not counted)</span>'
+        in table
+    )
     assert (
         " Listed: the 2 with the most extra crashes among those with enough crashes to be"
-        " sure, then one with only 2 bike crashes on routes to school"
+        " sure, then one with only 2 bike crashes on modeled routes to school"
         " used by 50 or more students a day." in page
     )
     assert "with the most extra crashes are listed" not in page
@@ -104,13 +112,15 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
     assert "More crashes than similar intersections #3" in alder
     assert f"{FEW_SAID}." in alder
-    assert "On school routes used by about 80 students a day" in alder
+    assert "On school routes used by about 80 students a day (modeled, not counted)" in alder
     assert alder.index(FEW_SAID) < alder.index("On school routes")
     # The site's copy of the crash map numbers it third as well, and search opens it there.
     copied = ranking.held_unusual((city / "crash-map.html").read_text())
     assert [c["n"].split(" ")[0] for c in copied] == ["Birch", "Cedar", "Alder"]
     assert [c["c"] for c in copied] == [1, 2, 3] and copied[2]["sd"] == 80
-    assert copied[2]["w"].endswith("On school routes used by about 80 students a day.")
+    assert copied[2]["w"].endswith(
+        "On school routes used by about 80 students a day (modeled, not counted)."
+    )
     found = json.loads((city.parent / "search.json").read_text())
     opened = [x[0].split(" ")[0] for x in found["corners"] if "view=unusual" in x[2]]
     assert opened == ["Birch", "Cedar", "Alder"]
@@ -130,12 +140,18 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     # list) says both too.
     assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
     fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
-    assert "On school routes used by about 400 students a day" in fold.split("</details>")[0]
+    assert (
+        "On school routes used by about 400 students a day (modeled, not counted)"
+        in fold.split("</details>")[0]
+    )
     assert "is not listed here" not in page
     assert "on routes to school used by 50 or more" not in page
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
     assert "More crashes than similar intersections #" not in alder
-    assert f"{FEW_SAID}." in alder and "On school routes used by about 400 students a day" in alder
+    assert (
+        f"{FEW_SAID}." in alder
+        and "On school routes used by about 400 students a day (modeled, not counted)" in alder
+    )
 
 
 def _use(walk: float, bike: float) -> facts.RouteUse:
@@ -256,7 +272,7 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
     # six stronger corners ahead of it: left out, it keeps its page as any weak corner
     # does (FW-01, FW-02), with the school line as well.
     monkeypatch.setattr(site, "_school_students", lambda city, points: {11: 80})
-    school = "On school routes used by about 80 students a day"
+    school = "On school routes used by about 80 students a day (modeled, not counted)"
     page, alder = _alder_changed(tmp_path / "noted", "noted")
     assert "Changed: New lane, January 2020." in alder
     assert f"{FEW_SAID}." in alder and school in alder

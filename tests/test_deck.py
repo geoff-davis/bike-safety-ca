@@ -250,7 +250,7 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         "1 in 3",
         "(100 of 300)",
         "Risky corners: where the most bike crashes are expected",
-        "Stand-out corners: more bike crashes than expected",
+        "Stand-out corners: more bike crashes than similar corners",
         "Click any corner: Oak Avenue / Main Street",
         "<b>0.8</b> usual",
         "<b>under 0.1</b> usual",
