@@ -4573,7 +4573,9 @@ def print_briefing(page: Path, name: str = "") -> Path:
     from bike_safety_ca.site import city_report
 
     text = page.read_text()
-    parts = city_report.filled(text)
+    # The places' chance lines give way to every other part: tried last, they are kept
+    # only where they fit beside all the parts kept before them, never in place of one.
+    parts = sorted(city_report.filled(text), key=lambda part: part == "chance")
     best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
 
     def fits(kept: list[str]) -> tuple[bool, Path, int]:

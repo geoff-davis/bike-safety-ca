@@ -70,10 +70,10 @@ FEET_PER_M = 3.28084
 # two pages: each is wrapped in a marked comment pair, and the build cuts the last one
 # left until the print fits (``site.build.print_briefing``).
 # The band map and the cards' facts first: the restyle's own parts (Geoff, 2026-12-15).
-# Each place's chance line last, so it takes only room nothing else wants: the places
-# to watch and the risky corners are named by the next steps, and a chance line ahead of
-# them cut them from most cities' briefings. Where it is cut, one line in its place says
-# what being listed means (``instead``).
+# Each place's chance line last: it gives way to every other part and takes only room
+# none of them wants (``site.build.print_briefing`` tries it after all the rest). Where
+# it is cut, the closing line that points to the full report says it has them
+# (``instead``).
 FILL = (
     "bandmap",
     "facts",
@@ -86,7 +86,7 @@ FILL = (
     "chance",
 )
 # Said once under the briefing's list where its places' chance lines were cut.
-CHANCE_CUT = "Each is unlikely to be chance alone; the full report says how unlikely."
+CHANCE_CUT = "how sure each listing is"
 MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
 
 
@@ -2909,16 +2909,27 @@ def briefing(
     spots = {x["id"]: f"place {x['place']}" for x in entries}
     spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     shown, rest = entries[:BRIEF_PLACES], len(entries) - BRIEF_PLACES
-    # Where the places' chance lines are cut, one line for all (``instead``), in the
-    # "more places" line when there is one, so it takes no line of its own there.
-    cut = CHANCE_CUT if any(_chance(x) for x in shown) else ""
-    if rest > 0:
-        more = (
-            f'<p class="sub">{rest} more place{"" if rest == 1 else "s"} in the full report.'
-            f"{instead('chance', f' {cut}' if cut else '')}</p>"
-        )
-    else:
-        more = instead("chance", f'<p class="sub">{cut}</p>' if cut else "")
+    more = (
+        f'<p class="sub">{rest} more place{"" if rest == 1 else "s"} in the full report.</p>'
+        if rest > 0
+        else ""
+    )
+    # Where the places' chance lines are cut, the closing line that points to the full
+    # report says it has them too (``instead``): a line already there, so the pointer
+    # takes no room from any part, and the chance lines give way to every other part,
+    # never the reverse (``build.print_briefing``).
+    cut = instead("chance", f" {CHANCE_CUT}," if any(_chance(x) for x in shown) else "")
+    lead = _lead_paragraph(facts, told, rest > 0)
+    # The places to watch rest on too few crashes to be sure: a caution, kept where their
+    # list is cut unless the opening already says it (a written opening may not).
+    watching = len(held.get("watch", []))
+    caveat = instead(
+        "watch",
+        f'<p class="sub">The full report also lists {watching}'
+        f" place{'' if watching == 1 else 's'} to watch, with too few crashes to be sure.</p>"
+        if watching and "too few crashes to be sure" not in lead
+        else "",
+    )
     reporting = "".join(f'<p class="reporting">{e(note)}</p>' for note in notes)
     full, printed = _site(facts, "report/"), _site(facts, CRASH_MAP)
     sources = sources_line(held.get("credits", []) if credits is None else credits, links)
@@ -2941,18 +2952,18 @@ def briefing(
         '<p class="sub briefing-link screen">For each place in detail, with its picture, the'
         " city's plans and the estimated walking and cycling routes,"
         ' <a href="index.html">read the full report</a>.</p>'
-        + _key(_lead_paragraph(facts, told, rest > 0) + on_line_count(facts))
+        + _key(lead + on_line_count(facts))
         + f"{reporting}"
         f"<h2>{LIST_HEADING}</h2>"
         f'<details class="how"><summary>How this list was made</summary>'
         f"<p>{_listed_rule(facts)}</p></details>"
         f'<ol class="corners">'
         f"{''.join(_brief_place(facts, x, pictures, details) for x in shown)}</ol>{more}"
-        f"{fill('patterns', _patterns(facts, rest > 0))}{fill('watch', _brief_watch(facts))}"
+        f"{fill('patterns', _patterns(facts, rest > 0))}{fill('watch', _brief_watch(facts))}{caveat}"
         f"{fill('findings', _brief_findings(facts, spots))}"
         f"{fill('risk', _brief_risk(facts, names))}"
         f"{_steps(facts, names, brief=True)}{_brief_limits(facts)}"
-        '<p class="map-address">Each place\'s details, estimated routes'
+        f'<p class="map-address">Each place\'s details,{cut} estimated routes'
         f"{', plans and places to watch' if facts.held.get('watch') else ' and plans'}"
         f': <a href="{e(full)}">{e(full.removeprefix("https://"))}</a><br>'
         f'The crash map: <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'

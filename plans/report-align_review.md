@@ -6,11 +6,11 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 
 ## Current state
 
-- Status: complete
-- Next action: commit and open the PR (not to be merged or published until Geoff says)
-- Base commit: `a3c73df6fffd30e951e0b126bf0b91f725be61be`; snapshot: `/tmp/bsc-review/report-align-r2/`
-- Open findings: none (RA-01, RA-02 fixed and confirmed in round 2)
-- Decisions needed from the user: none for the review (the strong stand-out order is left out, as the owner is deciding it)
+- Status: complete (loop `report-align-2` accepted in round 1)
+- Next action: commit and push to PR #455 (not to be merged or published until Geoff says)
+- Base commit: `e026f9367ca3a8423f96dd8278f2b8b4ac2dfbb1` (loop 1's accepted commit); snapshot: `/tmp/bsc-review/report-align-2-r1/`
+- Open findings: none (loop 1: RA-01, RA-02 fixed and confirmed; loop 2: none)
+- Decisions needed from the user: none
 
 ## Loop
 
@@ -159,4 +159,59 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 - RA-01 resolved. A partial December now marks the year in both chart layouts and says “into December”. A complete December stays unmarked, and a later March chart endpoint retains “through March”.
 - RA-02 resolved. A single corridor with three intersections now gives that count in both the headline and summary. A single intersection retains its original wording.
 - No blocking findings remain.
+- Verdict: accepted
+
+## Loop 2
+
+- Loop ID and round: `report-align-2`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-align`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-19T11:31:00Z`
+
+## Handoff, loop 2 round 1
+
+- Tree: `6479de9e8e92c9d5c54be004737b95a1c836126b`
+- Snapshot: `/tmp/bsc-review/report-align-2-r1/` (`staged.diff` is against `e026f93`, loop 1's accepted commit)
+- Tier: Small
+- Intended behavior and acceptance criteria (follow-up asked for on PR #455):
+  - In the two-page briefing the places' chance lines give way to every other part: they
+    never push out the crash patterns, the risky list, the card facts or any other part.
+    `build.print_briefing` now tries "chance" after all other parts, whatever the order
+    `filled` gives (it was last in `FILL` already).
+  - Where they fit beside every part kept, they stay. Where they do not, the closing line
+    that already points to the full report says it has them: "Each place's details, how
+    sure each listing is, estimated routes and plans: <url>" (`instead("chance", ...)`).
+    In round 1 of loop 1 this was a line of its own, which cost a line, and so in one city
+    the risky list did not fit while the pointer stood, after which the chance lines fitted
+    in its place: chance effectively displaced the risky list. In the existing closing
+    line it takes no room.
+  - The "too few to be sure" caution on the places to watch always stays: where their
+    list (`fill("watch")`) is cut and the opening does not already say it (a written
+    opening may not), one line says "The full report also lists N places to watch, with
+    too few crashes to be sure." (`instead("watch", ...)`). The template opening already
+    says it, so it is not said twice.
+- Verification:
+  - `make check` | this snapshot | pass, 2300 tests | slow deselected | bsc-implementer-3
+  - Tests: `test_chance_lines_give_way_to_every_other_part` (print fit with a fake page
+    count: room for all but the chance lines keeps every other part and says the pointer;
+    room for all keeps the chance lines and no pointer), `test_the_too_few_caveat_stays_when_the_places_to_watch_are_cut`,
+    updated `test_the_briefing_gives_each_places_chance_or_one_line` and one assertion in
+    `test_actions.py::test_the_briefing_keeps_the_reports_essentials` (now read after
+    `settle`, since the closing line holds the marked pointer).
+  - Print fit of the 10 report cities' briefings, measured with `print_briefing` in a
+    scratch folder: the parts kept with the chance lines equal the parts kept with no
+    chance lines at all (a run with `_chance` returning ""), plus "chance" where it fits.
+    Every briefing prints on two pages. Counts and part names only.
+- Settled decisions (do not re-report): the pointer's place in the closing line; chance
+  tried last; loop 1's decisions stand.
+- Known limitations: the pointer is a clause in the closing line, not a sentence of its
+  own, so that it never costs a line.
+
+## Verdict, report-align-2, round 1
+
+- Tree: 6479de9e8e92c9d5c54be004737b95a1c836126b
+- The staged diff passed the reverse check. All 178 tests in test_report_align.py and test_actions.py passed, including the two-page Chrome print test run separately.
+- Verified that print fitting tries chance last. Eight synthetic combinations of written or template openings and retained or cut watch and chance sections preserved the caution and showed the closing pointer only when chance lines were cut. I did not repeat the ten-city print comparison.
+- No blocking findings.
 - Verdict: accepted

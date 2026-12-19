@@ -218,11 +218,72 @@ def test_the_briefing_gives_each_places_chance_or_one_line(tmp_path: Path) -> No
     cut = city_report.settle(city_report.unfill(page, "chance"))
     assert 'class="sure"' not in cut and city_report.CHANCE_CUT in cut
     assert "<!--else:" not in cut
-    # With more places than the briefing names, the line joins the "more places" line.
-    extra = [{**e, "place": 90 + n} for n, e in enumerate(held["entries"] * 5)]
-    longer = city_report.briefing({**held, "entries": extra}, "December 2026")
-    shorter = city_report.settle(city_report.unfill(longer, "chance"))
-    assert re.search(r"more places? in the full report\. Each is unlikely", shorter)
+    # Said in the closing line that points to the full report, not a line of its own.
+    line = re.search(r'<p class="map-address">.*?</p>', cut, flags=re.S)
+    assert line is not None
+    assert f"Each place's details, {city_report.CHANCE_CUT}, estimated routes" in line.group(0)
+    assert "Each place's details, estimated routes" in kept
+
+
+def test_chance_lines_give_way_to_every_other_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Follow-up on #455: the chance lines never push out the crash patterns, the risky
+    # list, the card facts or any other part; where they do not fit beside all of those,
+    # the one sentence pointing to the full report is said instead.
+    from bike_safety_ca import plan_items
+
+    held = F.facts(_city(tmp_path))
+    page = city_report.briefing(held, "December 2026")
+    parts = city_report.filled(page)
+    assert {"chance", "risk", "patterns", "watch"} <= set(parts)
+    target = tmp_path / city_report.BRIEFING
+
+    def print_url(_url: str, out: Path) -> Path:  # the "print" is the page as it stands
+        out.write_text(target.read_text())
+        return out
+
+    monkeypatch.setattr(site.pdf, "print_url", print_url)
+    room = {"left": 0}
+
+    def counted(_path: Path) -> list[str]:
+        # Every part but the chance lines takes one unit; the chance lines take two.
+        kept = city_report.filled(target.read_text())
+        used = sum(2 if p == "chance" else 1 for p in kept)
+        return ["page"] * (3 if used > room["left"] else 2)
+
+    monkeypatch.setattr(plan_items, "pdf_pages", counted)
+    others = [p for p in parts if p != "chance"]
+    # Room for every other part and not the chance lines: all the others kept, the
+    # chance lines left out and the pointer said.
+    room["left"] = len(others) + 1
+    target.write_text(page)
+    site.print_briefing(target)
+    printed = target.read_text()
+    assert city_report.filled(printed) == others
+    assert 'class="sure"' not in printed and city_report.CHANCE_CUT in printed
+    # Room for all: the chance lines kept, no pointer.
+    room["left"] = len(others) + 2
+    target.write_text(page)
+    site.print_briefing(target)
+    printed = target.read_text()
+    assert "chance" in city_report.filled(printed) and city_report.CHANCE_CUT not in printed
+
+
+def test_the_too_few_caveat_stays_when_the_places_to_watch_are_cut(tmp_path: Path) -> None:
+    held = F.facts(_city(tmp_path))
+    assert held["watch"]
+    page = city_report.briefing(held, "December 2026")
+    cut = city_report.settle(city_report.unfill(page, "watch"))
+    # The template's opening says it already: not said twice.
+    assert cut.count("too few crashes to be sure") == 1
+    # A written opening that leaves it out: said where the list was.
+    told = {"summary": [{"text": "A written opening.", "facts": []}]}
+    page = city_report.briefing(held, "December 2026", narrative=told)
+    cut = city_report.settle(city_report.unfill(page, "watch"))
+    assert "place to watch, with too few crashes to be sure." in cut
+    kept = city_report.settle(page)
+    assert "The full report also lists" not in kept
 
 
 def test_a_deck_place_carries_its_change_note(tmp_path: Path) -> None:

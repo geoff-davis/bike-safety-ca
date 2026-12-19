@@ -1071,7 +1071,8 @@ def test_the_briefing_keeps_the_reports_essentials(
     # (the places-to-watch line names the studied destinations itself).
     assert "and the routes to school" not in page and "details, routes to school" not in page
     assert "the estimated walking and cycling routes, <a" in page
-    assert "Each place's details, estimated routes, plans" in page
+    # With the chance lines kept (``settle``), the line names no chance; cut, it does.
+    assert "Each place's details, estimated routes, plans" in city_report.settle(page)
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")
