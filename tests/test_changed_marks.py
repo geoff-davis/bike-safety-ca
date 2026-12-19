@@ -104,6 +104,22 @@ def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
     assert changed.note(paint) == "Changed: Green paint, May 2022 (paint only)."
 
 
+def test_a_label_that_names_a_year_is_not_dated_again() -> None:
+    # "scheduled to finish Mar 2021, March 2021" said the date twice: a label naming a
+    # year keeps it alone, in the stand-out notes and the risky line alike.
+    upgrade = [{"month": "2021-03", "label": "Signal upgrade, scheduled to finish Mar 2021"}]
+    row = _row([37.0, -122.0], "cleared", "not_since", changes=upgrade)
+    assert changed.note(row) == "Changed: Signal upgrade, scheduled to finish Mar 2021."
+    watched = changed.note(row | {"state": "watching"})
+    assert watched.startswith("Changed, still watching: Signal upgrade, scheduled to finish")
+    assert "March 2021" not in watched
+    _, marks = changed.split(None, [row], [{"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0}])
+    assert marks[0]["t"] == "Changed: Signal upgrade, scheduled to finish Mar 2021."
+    # A street named like a month is not a date.
+    assert changed.dated("Marsh Road lanes", "May 2022") == "Marsh Road lanes, May 2022"
+    assert changed.dated("Route 101 ramp", "May 2022") == "Route 101 ramp, May 2022"
+
+
 def test_no_file_or_no_rows_changes_nothing(tmp_path: Path) -> None:
     assert changed.load(tmp_path / changed.FILE) == []
     (tmp_path / changed.FILE).write_text(json.dumps({"corners": [_row([], "noted", "x")]}))

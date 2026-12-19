@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -46,9 +47,19 @@ def _month(text: str) -> str:
     return datetime.strptime(text, "%Y-%m").strftime("%B %Y")
 
 
+# A label that names a year ("scheduled to finish Mar 2021") is dated already.
+DATED = re.compile(r"\b(?:19|20)\d\d\b")
+
+
+def dated(label: str, month: str) -> str:
+    """A change's label with its month (``month`` already as words) after it, unless the
+    label names a year itself: the date is said once."""
+    return label if DATED.search(label) else f"{label}, {month}"
+
+
 def _what(row: Mapping[str, Any]) -> str:
     return "; ".join(
-        f"{c.get('label') or 'a street change'}, {_month(str(c['month']))}"
+        dated(str(c.get("label") or "a street change"), _month(str(c["month"])))
         + (f" ({NOTE_ONLY[c['note_only']]})" if c.get("note_only") in NOTE_ONLY else "")
         for c in row.get("changes", [])
     )

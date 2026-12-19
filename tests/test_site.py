@@ -4815,6 +4815,105 @@ def test_a_cleared_corner_is_on_no_list_and_its_published_page_is_a_kept_one(
         ]
 
 
+def test_a_kept_page_says_which_crash_map_list_still_holds_its_corner(tmp_path: Path) -> None:
+    # A kept page says the corner is on neither list only when it is on neither of the
+    # crash map's: one still among the map's risky intersections (beyond the city page's
+    # first five) or its stand-out corners says so, with its number there.
+    import types
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    page = tmp_path / "crash-map.html"
+    risky = [{"c": n, "n": f"R{n}", "lat": 37.0 + n / 100, "lon": -122.0} for n in range(1, 21)]
+    page.write_text(f"<script>const RANKED={json.dumps(risky)};const X=1;</script>")
+    odd = [
+        {"c": 1, "n": "U1", "lat": 37.5, "lon": -122.5},
+        {"c": 2, "n": "U2", "lat": 37.06, "lon": -122.0},
+    ]
+    city = types.SimpleNamespace(name="Town", folder=tmp_path)
+    lead = lambda lat, lon: corner_pages._still_listed(city, {"lat": lat, "lon": lon})  # type: ignore[arg-type]  # noqa: E731
+    with (
+        mock.patch.object(corner_pages.build, "found", return_value=page),
+        mock.patch.object(corner_pages.build, "_map_unusual", return_value=odd[:1]),
+    ):
+        neither = lead(36.0, -121.0)
+        assert "no longer on Town's lists: it is not listed as a risky intersection" in neither
+        risk = lead(37.06, -122.00001)
+        assert risk == (
+            "This intersection is no longer among those listed on Town's page, and it is not"
+            " listed as having more crashes than similar intersections. On the crash map it is"
+            " still #6 of the 20 risky intersections."
+        )
+        assert "not listed as a risky" not in risk
+        assert lead(37.5, -122.5).endswith(
+            "Town's page. On the crash map it is still #1 of the 1 intersections with more"
+            " crashes than similar ones."
+        )
+    with (
+        mock.patch.object(corner_pages.build, "found", return_value=page),
+        mock.patch.object(corner_pages.build, "_map_unusual", return_value=odd),
+    ):
+        assert lead(37.06, -122.0).endswith(
+            "still #6 of the 20 risky intersections and #2 of the 2 intersections with more"
+            " crashes than similar ones."
+        )
+    with mock.patch.object(corner_pages.build, "found", return_value=None):
+        assert "it is not listed as a risky intersection" in lead(37.06, -122.0)
+
+
+def test_a_kept_page_never_takes_a_close_neighbours_number(tmp_path: Path) -> None:
+    # Two corners about 9 m apart, both within SAME_CORNER: each page takes its own
+    # entry, and one gone from a list takes nothing there, not its neighbour's number,
+    # whether the neighbour has another name or the same one.
+    import types
+    import unittest.mock as mock
+
+    from bike_safety_ca.site import corner_pages
+
+    first: list[dict[str, Any]] = [
+        {"n": f"R{n}", "lat": 37.0 + n / 100, "lon": -121.0} for n in range(1, 6)
+    ]
+    city = types.SimpleNamespace(name="Exampleton", folder=tmp_path)
+    (tmp_path / "ranking").mkdir()
+
+    def where(
+        near: dict[str, Any], here: dict[str, Any], odd: list[int], name: str | None
+    ) -> dict[str, tuple[int, int]]:
+        entries = [*first, near, here]
+        pd.DataFrame(
+            {"latitude": [c["lat"] for c in entries], "longitude": [c["lon"] for c in entries]}
+        ).to_csv(tmp_path / "ranking" / "intersection_ranking.csv", index=False)
+        ranked = [c | {"c": n} for n, c in enumerate(entries, 1)]
+        standouts = [ranked[n - 1] | {"c": k} for k, n in enumerate(odd, 1)]
+        page = tmp_path / "crash-map.html"
+        page.write_text(f"<script>const RANKED={json.dumps(ranked)};const X=1;</script>")
+        with (
+            mock.patch.object(corner_pages.build, "found", return_value=page),
+            mock.patch.object(corner_pages.build, "_map_unusual", return_value=standouts),
+        ):
+            return corner_pages.on_map(city, 37.05, -122.05, name)  # type: ignore[arg-type]
+
+    pine: dict[str, Any] = {"n": "Pine Street / Main Street", "lat": 37.05, "lon": -122.05}
+    for neighbour in ("Other Street / Main Street", "Pine Street / Main Street"):
+        near: dict[str, Any] = {"n": neighbour, "lat": 37.05008, "lon": -122.05}
+        # Both on both lists: its own numbers.
+        assert where(near, pine, [6, 7], pine["n"]) == {"risk": (7, 7), "unusual": (2, 2)}
+        assert where(near, pine, [6, 7], None) == {"risk": (7, 7), "unusual": (2, 2)}
+        # Only the neighbour stands out: Pine is risky #7 and on no stand-out list.
+        assert where(near, pine, [6], pine["n"]) == {"risk": (7, 7)}
+        assert where(near, pine, [6], None) == {"risk": (7, 7)}
+        # Pine gone from both lists (the neighbour's row is still in the ranking).
+        others = [c | {"c": n} for n, c in enumerate([*first, near], 1)]
+        page = tmp_path / "crash-map.html"
+        page.write_text(f"<script>const RANKED={json.dumps(others)};const X=1;</script>")
+        with (
+            mock.patch.object(corner_pages.build, "found", return_value=page),
+            mock.patch.object(corner_pages.build, "_map_unusual", return_value=others),
+        ):
+            assert corner_pages.on_map(city, 37.05, -122.05, pine["n"]) == {}  # type: ignore[arg-type]
+
+
 def test_a_published_corner_page_the_ranking_cannot_find_stops_the_build(
     tmp_path: Path,
 ) -> None:

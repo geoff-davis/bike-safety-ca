@@ -431,6 +431,17 @@ def test_street_changes_are_read_as_the_citys_events(tmp_path: Path) -> None:
         local.load(path)
 
 
+def test_a_confirmed_change_with_a_start_of_work_runs_to_its_month(tmp_path: Path) -> None:
+    """A confirmed change whose work began before its month (``from``) runs from that
+    start to its month, so a page or the timeline never reads the start as its end."""
+    path = tmp_path / "changes.yaml"
+    path.write_text(
+        CHANGES.replace("kind: protected_bike_lane", "kind: signal\n      from: 2020-12")
+    )
+    first = local.load(path, city="Example Town")[0]
+    assert (first.start, first.until) == ("2020-12", "2021-03")
+
+
 def test_a_drawn_street_change_needs_its_map_fields(tmp_path: Path) -> None:
     path = tmp_path / "changes.yaml"
     path.write_text(CHANGES)
