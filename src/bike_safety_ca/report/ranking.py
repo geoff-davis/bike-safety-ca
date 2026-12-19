@@ -943,16 +943,23 @@ def _order(table: pd.DataFrame) -> str:
         "those with more crashes first, by their extra bike crashes, then any with only"
         f" {crash_history.FEW} bike crashes last: too few to be sure"
     )
-    # Their order (``corner_states.ORDER["few"]``), said where it moves one of them.
+    # Their order (``corner_states.ORDER["few"]``), said where it moves one of them:
+    # those on busy routes to school first, then the others; in each, any with a
+    # serious or fatal crash first, then the most students, then extra bike crashes.
     weak = table.weak.astype(bool)
-    first = []
-    if "severe" in table and (weak & (table.severe.fillna(0) > 0)).any():
-        first.append("any with a serious or fatal crash")
-    if "school_trips" in table and (weak & (table.school_trips > 0)).any():
-        first.append("those most used on routes to school")
-    if first:
-        said += f" ({first[0]} first, {''.join(f'then {x}, ' for x in first[1:])}"
-        said += "then by extra bike crashes)"
+    schooled = "school_trips" in table and bool((weak & (table.school_trips > 0)).any())
+    serious = "severe" in table and bool((weak & (table.severe.fillna(0) > 0)).any())
+    if schooled:
+        from bike_safety_ca.actions.facts import HEAVY_SCHOOL_TRIPS  # it imports this module
+
+        said += (
+            f" (those on routes to school used by {HEAVY_SCHOOL_TRIPS} or more students a day"
+            " first, then the others; in each, "
+            + ("any with a serious or fatal crash first, then " if serious else "")
+            + "the most students, then by extra bike crashes)"
+        )
+    elif serious:
+        said += " (any with a serious or fatal crash first, then by extra bike crashes)"
     return said
 
 

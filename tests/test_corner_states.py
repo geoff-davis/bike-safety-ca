@@ -284,7 +284,7 @@ def test_the_few_crash_corners_have_one_order_on_the_map_and_the_printed_list(
     text = ranking.unusual_markdown(rows, "Exampleton", YEARS)
     printed = [line.split(" | ")[1] for line in text.splitlines() if re.match(r"\| \d+ \|", line)]
     assert [_first(n) for n in printed] == order
-    assert "those most used on routes to school first" in text
+    assert "those on routes to school used by 50 or more students a day first" in text
     # The file keeps each corner's serious or fatal crashes in the ranking's years:
     # Cedar has one, Alder's is out of range.
     by = {_first(c["name"]): c for c in states.standouts()}
@@ -334,14 +334,15 @@ def test_a_kept_page_says_where_the_file_lists_its_corner(tmp_path: Path) -> Non
     assert "it is not listed as having more crashes than similar intersections" in page
 
 
-def test_a_listed_number_holds_where_a_hidden_few_crash_corner_comes_first(
+def test_a_school_route_corner_comes_before_a_serious_one_and_numbers_have_no_gap(
     tmp_path: Path,
 ) -> None:
     # SL-01: five risky corners lead, none standing out. Then Elm, 2 crashes, one fatal,
     # and Oak, 2 crashes, on routes 80 students use to school. Both rest on too few to be
-    # sure, so Elm, serious, comes first on the crash map's list (#1) and Oak second
-    # (#2); the city page shows only Oak (kept for its students). Every page gives Oak
-    # the map's number, #2, with its link, its pattern and its road note.
+    # sure. Oak, on a busy school route, comes first on the shared list (#1), ahead of Elm
+    # despite Elm's fatal crash (#2), so the city page's table (Oak, kept for its
+    # students) and its fold (Elm) read 1 then 2, with no gap (Geoff, 2026-12-19: one
+    # order everywhere). Every page gives Oak #1, with its link, pattern and road note.
     lead = [(30 + n, f"{s} Street / First Street", 3, 1.9, 0.5) for n, s in
             enumerate(["Aspen", "Beech", "Cherry", "Date", "Ebony"], start=1)]  # fmt: skip
     elm = (41, "Elm Street / First Street", 2, 1.9, 0.99)
@@ -360,29 +361,29 @@ def test_a_listed_number_holds_where_a_hidden_few_crash_corner_comes_first(
         keys=on_a_highway,
     )
     assert [(_first(c["name"]), c["listed"]) for c in states.listing()] == [
-        ("Elm", 1), ("Oak", 2)
+        ("Oak", 1), ("Elm", 2)
     ]  # fmt: skip
-    assert states.on_map(7) == {"risk": (7, 7), "unusual": (2, 2)}
+    assert states.on_map(7) == {"risk": (7, 7), "unusual": (1, 2)}
     page = (city / "index.html").read_text()
     part = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
     assert _table(page, '<h3 id="unusual"') == ["Oak"]
-    # Numbered as on the map, and the column says so (the table skips Elm's 1).
-    assert '<th class="n">Map #</th>' in part
-    assert '<td class="n" data-label="Map #">2</td>' in part
+    # The list's own number, under a plain rank heading.
+    assert '<th class="n">Rank</th>' in part and "Map #" not in page
+    assert '<td class="n" data-label="Rank">1</td>' in part
     assert "corner=37.04200,-122.04200" in part and "Elm Street" not in part
-    # Elm, the map's #1 the table leaves out, is under "Show more", with its words.
+    # Elm, #2, the table leaves for "Show more", with its words.
     fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
     fold = fold[: fold.index("</details>")]
-    assert '<td class="n" data-label="Map #">1</td>' in fold and "Elm Street" in fold
+    assert '<td class="n" data-label="Rank">2</td>' in fold and "Elm Street" in fold
     assert "Only 2 crashes: too few to be sure. One was fatal." in fold
     assert '"Pattern on the crash map">2 of 2: broadside</td>' in part
     assert '<span class="sub">On a state highway</span>' in part
     oak_page = (city / "corner" / "oak-street-first-street" / "index.html").read_text()
-    assert "More crashes than similar intersections #2<" in oak_page
+    assert "More crashes than similar intersections #1<" in oak_page
     assert "crash-map.html?corner=37.04200,-122.04200" in oak_page
     region = (city.parent / "region" / "index.html").read_text()
     card = region[region.index(">Exampleton<") :].split("</section>")[0]
-    assert re.findall(r"<li value=\"2\"><a [^>]*>([^<]*)", card.split("<h3>")[2]) == [
+    assert re.findall(r"<li value=\"1\"><a [^>]*>([^<]*)", card.split("<h3>")[2]) == [
         "Oak Street / First Street"
     ]
     # Kept for its school routes, it says it rests on too few crashes there too.
@@ -452,3 +453,78 @@ def test_states_written_with_no_crash_map_stop_beside_a_map(tmp_path: Path) -> N
     (folder / "exampleton-crash-map.html").unlink()
     held = site.states(city)
     assert held is not None and held.severity is False
+
+
+# Made-up corners where the old order (a serious crash ahead of a school route) left a
+# gap in the city page's numbers: (intersection, streets, bike crashes, expected,
+# chance). By extra crashes: Ash, Beech, Cherry, Date, Elm, Fig, Gale, Hemlock.
+MIXED = [
+    (31, "Ash Street / Second Street", 2, 2.9, 0.99),  # 2 crashes, one fatal
+    (32, "Beech Street / Second Street", 5, 2.8, 0.99),
+    (33, "Cherry Street / Second Street", 2, 2.7, 0.99),  # 2 crashes, none serious
+    (34, "Date Street / Second Street", 2, 2.6, 0.99),  # 2 crashes, on a school route
+    (35, "Elm Street / Second Street", 4, 2.5, 0.99),
+    (36, "Fig Street / Second Street", 2, 2.4, 0.99),  # 2, one serious, school route
+    (37, "Gale Street / Second Street", 2, 2.3, 0.99),  # 2 crashes, none serious
+    (38, "Hemlock Street / Second Street", 3, 2.2, 0.99),
+]
+# (A) the stronger corners by extra crashes; (B) 2-crash corners on routes to school used
+# by 50 or more students a day, serious first, then by students; (C) the other 2-crash
+# corners, serious first, then by extra crashes.
+MIXED_ORDER = ["Beech", "Elm", "Hemlock", "Fig", "Date", "Ash", "Cherry", "Gale"]
+
+
+def test_every_list_numbers_the_stand_outs_a_then_b_then_c_with_no_gap(tmp_path: Path) -> None:
+    # Geoff, 2026-12-19: one order everywhere, numbered 1..N with no gaps. The map, the
+    # city page (table and fold), the corner pages, the printed list, the region page and
+    # the search all give each corner the same number.
+    crashes = [
+        {"si": si, "y": YEARS[n % 2], "sv": "4"}
+        for si, _, bike, _, _ in MIXED
+        for n in range(bike)
+        if (si, n) not in ((31, 0), (36, 0))
+    ]
+    crashes += [{"si": 31, "y": 2019, "sv": "1"}, {"si": 36, "y": 2019, "sv": "2"}]
+    city, states, _ = _site(tmp_path, corners=MIXED, crashes=crashes, school={34: 60, 36: 120})
+    path = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
+    listing = states.listing()
+    assert [_first(c["name"]) for c in listing] == MIXED_ORDER
+    assert [c["listed"] for c in listing] == list(range(1, len(MIXED_ORDER) + 1))
+    number = {_first(c["name"]): c["listed"] for c in listing}
+    # The crash map's list (the site's copy of it).
+    copied = ranking.held_unusual((city / "crash-map.html").read_text())
+    assert [(_first(c["n"]), c["c"]) for c in copied] == list(number.items())
+    # The city page: the table the first five (A, then B), the fold the next ones (C).
+    page = (city / "index.html").read_text()
+    part = page[page.index('<h3 id="unusual"') :]
+    table = part[: part.index("</table>")]
+    fold = part[part.index('<details class="fold">') :]
+    fold = fold[: fold.index("</details>")]
+    rows = re.findall(
+        r'data-label="Rank">(\d+)</td><td data-label="Intersection">(?:<a [^>]*>)?(\w+)', table
+    )
+    folded = re.findall(
+        r'data-label="Rank">(\d+)</td><td data-label="Intersection">(?:<a [^>]*>)?(\w+)', fold
+    )
+    assert [(n, int(k)) for k, n in rows + folded] == list(number.items())
+    # Each corner page gives the corner its number.
+    for name, n in number.items():
+        own = city / "corner" / site._slug(f"{name} Street / Second Street") / "index.html"
+        if n <= site.TOP:
+            assert f"More crashes than similar intersections #{n}<" in own.read_text()
+    # The printed list.
+    held = corner_states.listing_rows(ranking.read(path), states)
+    assert held is not None
+    text = ranking.unusual_markdown(held, "Exampleton", YEARS)
+    printed = [line.split(" | ")[:2] for line in text.splitlines() if re.match(r"\| \d+ \|", line)]
+    assert [(_first(s), int(n.strip("| "))) for n, s in printed] == list(number.items())
+    # The region page's stand-out column and the search, by the same numbers.
+    region = (city.parent / "region" / "index.html").read_text()
+    card = region[region.index(">Exampleton<") :].split("</section>")[0]
+    column = card.split("<h3>")[2]
+    shown = re.findall(r"<li value=\"(\d+)\">(?:<a [^>]*>)?(\w+)", column)
+    assert [(k, int(n)) for n, k in shown] == list(number.items())[: len(shown)]
+    found = json.loads((city.parent / "search.json").read_text())
+    opened = [_first(x[0]) for x in found["corners"] if x[1] == "Exampleton"]
+    # The search opens the city page's rows (risky ones first, each name once).
+    assert set(MIXED_ORDER[: site.TOP]) <= set(opened)

@@ -26,7 +26,7 @@ are in the site's order, by the model's extra crashes (``corner_states.ORDER``):
 serious or fatal crash is said at its corner but does not move it up (Geoff,
 2026-12-19). A corner whose standing rests on ``FEW`` crashes or fewer is not
 listed, however serious (``crash_history.weak``): up to ``WATCH`` of those are
-places to watch, in every page's order for them (``corner_states.ORDER["few"]``): any
+places to watch, in the reports' order for them (``corner_states.ORDER["watch"]``): any
 with a serious or fatal crash first, then the most students on modeled school routes,
 then the most extra crashes; but only where fewer than ``ROOM`` corners have stronger
 evidence. One is heavily used when its potential trips (the most people on modeled
@@ -645,7 +645,7 @@ def choose(
     corners: Iterable[Corner], most: int = MOST
 ) -> tuple[list[Corner], list[Corner], list[dict[str, Any]]]:
     """The corners a report lists, best first; the places to watch (corners resting on
-    ``FEW`` crashes or fewer) in the site's order for them (``_watch_order``); and those
+    ``FEW`` crashes or fewer) in the reports' order for them (``_watch_order``); and those
     left out of both
     with why. A weak corner left out is marked ``weak``: the report
     names only the stronger ones it leaves out."""
@@ -695,13 +695,18 @@ def choose(
 
 
 def _watch_order(corner: Corner, order: Mapping[str, Any]) -> tuple[float, ...]:
-    """A place to watch's place in its list, as every page orders those on too few
-    crashes (``corner_states.few_key``, the states' ``order``): any serious or fatal
-    crash first, then the students on its school routes, then extra crashes (Geoff,
-    2026-12-19)."""
+    """A place to watch's place in its list, in the reports' order for them
+    (``corner_states.few_key`` by ``corner_states.watch_how``, the states' ``order``):
+    any serious or fatal crash first, then the students on its school routes, then extra
+    crashes (Geoff, 2026-12-19). The site's numbered list puts the corners on busy school
+    routes first instead (``ORDER["few"]``); the reports keep a serious crash first, so a
+    serious corner off the school routes stays among their five."""
     return (
         *corner_states.few_key(
-            order["few"], severe=corner.severe, school=corner.school, extra=corner.standout
+            corner_states.watch_how(order),
+            severe=corner.severe,
+            school=corner.school,
+            extra=corner.standout,
         ),
         int(corner.row.place),
     )

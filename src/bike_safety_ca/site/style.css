@@ -512,9 +512,6 @@ p.to-sections { display: none; }
   table.corners tbody td.n { white-space: normal; }
   table.corners tbody td:first-child { float: left; width: 2rem; margin-left: -2.25rem;
     text-align: left; font-size: 16px; font-weight: 600; }
-  /* Stacked, the column heads are hidden: mark the crash map's numbers, which can
-     skip, as such ("#5") rather than as a bare count. */
-  table.corners tbody td:first-child[data-label="Map #"]::before { content: "#"; }
   table.corners tbody td:nth-child(2) { display: block; font-size: 16px; }
   table.corners tbody td:nth-child(n+3)::before { content: attr(data-label) " ";
     color: var(--muted); }

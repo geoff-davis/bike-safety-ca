@@ -129,8 +129,8 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
             if not watched:
                 number += 1  # rows taken, for the cap of TOP
-                # Its number on the crash map's list (``listed``): past a weak corner the
-                # city page leaves out, not its row there (``build.numbered``).
+                # Its number on the shared list (``listed``), as every page gives it
+                # (``build.numbered``).
                 listed = row.get("listed")
                 corner["unusual"] = (
                     int(listed) if listed is not None and not pd.isna(listed) else number

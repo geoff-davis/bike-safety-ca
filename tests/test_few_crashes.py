@@ -327,7 +327,7 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     # Gum, then Alder with its words for too few crashes (Geoff, 2026-12-19).
     assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
     assert _numbers(page) == [1, 2, 3, 4, 5] and _numbers(page, folded=True) == [6, 7]
-    assert '<th class="n">Map #</th>' in page
+    assert '<th class="n">Map #</th>' not in page
     assert "One intersection with only 2 bike crashes is not listed here" not in page
     # Off the city page's list, its page (it is the top risky intersection) gives it no
     # place among these, but says, where the stand-out text goes, it has too few crashes.
