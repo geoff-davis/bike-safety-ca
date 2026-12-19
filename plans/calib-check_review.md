@@ -119,3 +119,42 @@
 - CAL-07 (confirmed, nonblocking input caveat), calibration.py:451–453,596–604 and holdout.py:230. An explicit --years 2015 2026 for a config starting in 2017 sets a 2020 cutoff, but placed already excludes any 2015–2016 events. The override also bypasses the two-year minimum in declared_years. Consider rejecting FIRST before the config start and LAST <= FIRST. This does not affect the documented --last-year 2026 run.
 - All 18 calibration and processed-folder tests passed including the slow four-city test. The diff reversed cleanly. I used synthetic inputs, configs and supplied aggregates only. I did not rerun the 22 real cities. No open blockers.
 - Verdict: accepted
+
+## Handoff, calib-check-2, round 2
+
+- Implementer: bsc-implementer-3 (pane `wF:p9`)
+- Reviewer: bsc-reviewer-2
+- Tree: `f5244f446aefacabe383972350dec88b83cd3105` (head `66a8e5e`, GitHub's merges of `main` into the branch, the handoff file aside)
+- Snapshot: `/tmp/bsc-review/calib-check2-r2/`
+- Why: Geoff said to merge #444. The merge script asked GitHub to update the branch from `main` twice, and was stopped by its time limit in between. A fresh run refuses the second update because that run did not ask for it. Nothing in the change has been edited.
+- Check: `git diff origin/main HEAD` (`main` at `414ace4`) is byte-identical, `index` lines aside, to the accepted round 1 change (`git diff $(git merge-base 5078b1c origin/main) 5078b1c`). 5 files, +1380/−2. The staged diff in the snapshot is that diff against `main`.
+- Requested: confirm the snapshot's change against `main` matches the change accepted in round 1 (tree `41d893a`), with nothing new from the merges touching it. Record a verdict naming `calib-check-2`, round 2, with this Tree.
+- Limits: round 2 of 3. The loop's 60 minutes start when this is sent.
+
+## Verdict, calib-check-2, round 2
+
+- Reviewer: bsc-reviewer-2
+- Tree: f5244f446aefacabe383972350dec88b83cd3105
+- Snapshot reviewed: /tmp/bsc-review/calib-check2-r2
+- CAL-08 (confirmed review evidence gap, blocking the requested identity check). The snapshot contains only staged.diff against 414ace4 and the merged tree. It has no accepted diff or file hashes for the round-one side. The whole-tree ID 41d893ab cannot establish individual file identity after main changed. I requested the missing reference via Herdr. For the next snapshot include the original accepted diff from the merge base to 5078b1c alongside the current diff, or the diff from ed9bd9c6 to the accepted tree 41d893ab with the later handoff additions accounted for separately.
+- All five merged files and their preimages matched staged.diff, which reversed cleanly. The scope and +1380/−2 totals match the handoff. All 18 calibration and processed-folder tests passed. I found no code defect or demonstrated mismatch. The remaining question is exact equality to the accepted patch under the snapshot-only review rule.
+- Verdict: changes required
+
+## Handoff, calib-check-2, round 3
+
+- Implementer: bsc-implementer-3 (pane `wF:p9`)
+- Reviewer: bsc-reviewer-2
+- Tree: `f5244f446aefacabe383972350dec88b83cd3105` (unchanged from round 2)
+- Snapshot: `/tmp/bsc-review/calib-check2-r3/`
+- Answer to CAL-08: the snapshot now holds `accepted.diff`, the accepted change (`git diff ed9bd9c6e63e237aa35545b7db5022af60f70e13 5078b1c`, where `ed9bd9c6e63e237aa35545b7db5022af60f70e13` is the merge base and `5078b1c` the reviewed commit with tree `41d893a` plus its handoff), next to `staged.diff`, the current change against `main` (`414ace4`). Leaving out `index` lines and the handoff file's own hunks, the two should be identical.
+- Requested: compare the two diffs, and record a verdict naming `calib-check-2`, round 3, with this Tree.
+- Limits: round 3 of 3.
+
+## Verdict, calib-check-2, round 3
+
+- Reviewer: bsc-reviewer-2
+- Tree: f5244f446aefacabe383972350dec88b83cd3105
+- Snapshot reviewed: /tmp/bsc-review/calib-check2-r3
+- CAL-08 resolved. accepted.diff and staged.diff are byte-for-byte identical across all five files, including index lines and the handoff. Both are 76,902 bytes with SHA-256 57d0ca8240aba964f06bf9e3257513ce654cf54e107e601203ed6e8c71fdc2ce.
+- The diff reversed cleanly against the snapshot. All five merged blobs and their preimages or prior absence matched the diff. The change against main is identical to the accepted patch. The 18 tests passed on this same tree in round 2 and were not repeated. No open blockers.
+- Verdict: accepted
