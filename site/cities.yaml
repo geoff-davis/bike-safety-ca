@@ -54,7 +54,7 @@ cities:
   - id: alameda
     name: Alameda
     county: alameda
-    folder: output/alameda_border_r3_watch_rm_2026-12-19
+    folder: output/alameda_border_r3_watch_st_2026-12-19
     files: alameda
     summary: alameda
     config: ../config/held_back/site/alameda.yaml
@@ -71,7 +71,7 @@ cities:
   - id: concord
     name: Concord
     county: contra-costa
-    folder: output/concord_border_r3_watch_rm_2026-12-19
+    folder: output/concord_border_r3_watch_st_2026-12-19
     files: concord
     summary: concord
     config: ../config/held_back/site/concord.yaml
@@ -88,21 +88,21 @@ cities:
   - id: fairfield
     name: Fairfield
     county: solano
-    folder: output/fairfield_border_r3_watch_rm_2026-12-19
+    folder: output/fairfield_border_r3_watch_st_2026-12-19
     files: fairfield
     summary: fairfield
     config: ../config/held_back/site/fairfield.yaml
   - id: fremont
     name: Fremont
     county: alameda
-    folder: output/fremont_border_r3_watch_rm_2026-12-19
+    folder: output/fremont_border_r3_watch_st_2026-12-19
     files: fremont
     summary: fremont
     config: ../config/held_back/site/fremont.yaml
   - id: hayward
     name: Hayward
     county: alameda
-    folder: output/hayward_border_r3_watch_rm_2026-12-19
+    folder: output/hayward_border_r3_watch_st_2026-12-19
     files: hayward
     summary: hayward
     config: ../config/held_back/site/hayward.yaml
@@ -150,7 +150,7 @@ cities:
   - id: napa
     name: Napa
     county: napa
-    folder: output/napa_border_r3_watch_rm_2026-12-19
+    folder: output/napa_border_r3_watch_st_2026-12-19
     files: napa
     summary: napa
     config: ../config/held_back/site/napa.yaml
@@ -177,14 +177,14 @@ cities:
   - id: pleasanton
     name: Pleasanton
     county: alameda
-    folder: output/pleasanton_border_r3_watch_rm_2026-12-19
+    folder: output/pleasanton_border_r3_watch_st_2026-12-19
     files: pleasanton
     summary: pleasanton
     config: ../config/held_back/site/pleasanton.yaml
   - id: redwood-city
     name: Redwood City
     county: san-mateo
-    folder: output/redwood_city_border_r3_watch_rm_2026-12-19
+    folder: output/redwood_city_border_r3_watch_st_2026-12-19
     files: redwood-city
     summary: redwood_city
     config: ../config/redwood_city.yaml
@@ -193,7 +193,7 @@ cities:
   - id: richmond
     name: Richmond
     county: contra-costa
-    folder: output/richmond_border_r3_watch_rm_2026-12-19
+    folder: output/richmond_border_r3_watch_st_2026-12-19
     files: richmond
     summary: richmond
     config: ../config/held_back/site/richmond.yaml
@@ -220,21 +220,21 @@ cities:
   - id: san-rafael
     name: San Rafael
     county: marin
-    folder: output/san_rafael_border_r3_watch_rm_2026-12-19
+    folder: output/san_rafael_border_r3_watch_st_2026-12-19
     files: san-rafael
     summary: san_rafael
     config: ../config/held_back/site/san_rafael.yaml
   - id: santa-clara
     name: Santa Clara
     county: santa-clara
-    folder: output/santa_clara_border_r3_watch_rm_2026-12-19
+    folder: output/santa_clara_border_r3_watch_st_2026-12-19
     files: santa-clara
     summary: santa_clara
     config: ../config/held_back/site/santa_clara.yaml
   - id: santa-rosa
     name: Santa Rosa
     county: sonoma
-    folder: output/santa_rosa_border_r3_watch_rm_2026-12-19
+    folder: output/santa_rosa_border_r3_watch_st_2026-12-19
     files: santa-rosa
     summary: santa_rosa
     config: ../config/held_back/site/santa_rosa.yaml
