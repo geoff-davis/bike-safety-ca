@@ -395,6 +395,7 @@ GENERAL = set(
     " routes trip trips study study's studies child children children's cyclist cyclists"
     " injury injuries injured serious fatal severe police recorded documented records"
     " reports listed list places place watch weak weaker evidence own rest line lie lies lying"
+    " few sure chance alone unlikely"
     " heavy heavily high busiest typical typically similar expected estimated potential"
     # "modelled" too: sentences written before the site took US spelling (#315) still pass.
     " modeled modelled counted involved involving involve include including included happened"
@@ -1058,8 +1059,9 @@ def check(
         extra = sorted({w for w in words if len(w) > 2} - allowed)
         if extra:
             problems.append(f"words the facts do not give: {', '.join(extra)}")
-    if field == "watch" and "weaker evidence" not in sentence.lower():
-        problems.append('a place to watch not called "weaker evidence"')
+    # The site's words for a place to watch: "too few (crashes) to be sure".
+    if field == "watch" and not re.search(r"\btoo few (?:\w+ )?to be sure", sentence.lower()):
+        problems.append('a place to watch not called "too few to be sure"')
     return problems
 
 

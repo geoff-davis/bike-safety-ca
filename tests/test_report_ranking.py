@@ -319,9 +319,11 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
         "6 bike crashes recorded, where a similar intersection would usually have about 3.6. "
         "Unlikely to be chance alone."
     )
+    # Two crashes are too few to be sure whatever the model says, even with no crash map
+    # to judge them by (review SL-02), so that corner says so in place of the chance.
     assert ranking.stands_out(found.iloc[1]) == (
         "2 bike crashes recorded, where a similar intersection would usually have under 0.1. "
-        "Very unlikely to be chance alone."
+        "Only 2 crashes: too few to be sure."
     )
     # With the ranking's years, both figures are dated, so neither is read as a rate.
     assert ranking.stands_out(found.iloc[0], (2015, 2024)) == (

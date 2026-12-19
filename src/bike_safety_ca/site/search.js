@@ -53,7 +53,8 @@
           all.push(entry(c[0], "county: bike injuries treated in hospital", c[1], 0));
         });
         (d.corners || []).forEach(function (c) {
-          all.push(entry(c[0], "intersection, " + c[1] + " crash map", c[2], 1));
+          // A risky corner changed since: its dated note, after where it is.
+          all.push(entry(c[0], "intersection, " + c[1] + " crash map" + (c[3] ? ". " + c[3] : ""), c[2], 1));
         });
         d.places.forEach(function (p) {
           all.push(entry(p[0], p[1] + ", " + p[2] + ": routes map", p[3], 1));

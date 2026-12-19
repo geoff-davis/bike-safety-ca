@@ -29,7 +29,7 @@ from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
-from bike_safety_ca.report import changed, movement, ranking, study_streets, summary
+from bike_safety_ca.report import changed, corner_states, movement, ranking, study_streets, summary
 from bike_safety_ca.report import crashes as crash_table
 
 STEPS = ["summary", "map"]
@@ -289,6 +289,34 @@ def _same_shape(a: BaseGeometry, b: BaseGeometry) -> bool:
     return bool(a.symmetric_difference(b).area <= 1e-6 * max(a.area, b.area))
 
 
+def _deciding(args: argparse.Namespace, years: tuple[int, int] | None) -> Any:
+    """``corner_states.decide`` for this run's ranking, changes and route studies, given
+    the map's bike crashes (``None`` before the map is drawn)."""
+    changes_file = args.out / changed.FILE
+    changes = changed.load(changes_file)
+    school = None
+    if args.routes:
+        from bike_safety_ca.site import build  # it imports the report's modules
+
+        school = corner_states.schools_from(build.route_studies_in(args.routes))
+
+    def states_from(crashes: list[dict[str, Any]] | None) -> corner_states.States:
+        return corner_states.States(
+            corner_states.decide(
+                args.ranking,
+                crashes=crashes,
+                years=years,
+                changes=changes,
+                school=school,
+                changes_digest=corner_states.digest(changes_file),
+                routes=corner_states.route_names(args.routes),
+                risky_top=args.top,
+            )
+        )
+
+    return states_from
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("steps", nargs="*", help=f"any of: {' '.join(STEPS)} (default: all)")
@@ -311,6 +339,16 @@ def main() -> None:
         " {top: N} prints show its first N places; without it they are left as they are",
     )
     parser.add_argument("--top", type=int, default=20, help="how many top corners (default 20)")
+    parser.add_argument(
+        "--routes",
+        type=Path,
+        action="append",
+        default=[],
+        help="a walkbike-routes export for the city (a folder with site.json), as the site's"
+        " cities.yaml lists them; repeat for more. With --ranking, a stand-out corner resting"
+        " on too few crashes that is heavily used on routes to school is kept after the"
+        " stronger ones (corner_states.json)",
+    )
     parser.add_argument(
         "--pdf",
         action="store_true",
@@ -389,11 +427,17 @@ def main() -> None:
             path = args.out / "summary" / f"{stem}_reporting_years.csv"
             short.to_csv(path, index=False)
             logging.info("wrote %s", path)
-    top = ranking.top(args.ranking, args.top) if args.ranking else None
     # None with no crashes to date them: the map is then the streets alone.
     years = (int(crashes.year.min()), int(crashes.year.max())) if len(crashes) else None
     # The ranking's own years, where it records them: its counts and estimates are for those.
     ranked_years = ranking.ranked_years(args.ranking, years)
+    # Every corner's standing is decided once (``report.corner_states``) and written beside
+    # the ranking, for the map, the lists and the site to read: first without the crashes
+    # (the risky list and the stand-out corners need none), then from the map's crashes.
+    states_from = _deciding(args, ranked_years) if args.ranking else None
+    early = states_from(None) if states_from is not None else None
+    top = ranking.top(args.ranking, args.top, early) if args.ranking else None
+    decided: dict[str, corner_states.States] = {}
     if "map" in steps:
         ways = gpd.read_parquet(street_table.path(args.processed / "network", config.crs))
         limit = chosen["city_limit"]
@@ -426,12 +470,23 @@ def main() -> None:
             map_margin_m=config.map_margin_m,
             from_margin=_from_margin(config, args.area, city, outline),
         )
-        standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
-        # Changed corners (issue 414): those still being watched leave the stand-out list.
+        standouts = ranking.standouts(args.ranking, ranked_years, early) if args.ranking else None
         markers = ranking.markers(top, ranked_years) if top is not None else None
-        standouts, changed_marks = changed.split(
-            standouts, changed.load(args.out / changed.FILE), markers or ()
+        # Changed corners (issue 414): those still being watched or cleared leave the
+        # stand-out list; the map's list and marks are the states' (``map_lists``).
+        listed_map, changed_marks = (
+            corner_states.map_lists(early, standouts, markers or (), ranked_years)
+            if early is not None
+            else (None, [])
         )
+
+        def decide(rows: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[Any]]:
+            assert states_from is not None
+            decided["states"] = states_from(rows)
+            return corner_states.map_lists(
+                decided["states"], standouts, markers or (), ranked_years
+            )
+
         # The streets to study, from the city's corridor table beside its ranking folder,
         # drawn inside the city (the piece the table counts) as the report lists them.
         study, study_how = None, None
@@ -453,8 +508,9 @@ def main() -> None:
             offline=args.offline,
             ranked=markers,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
-            unusual=standouts,
+            unusual=listed_map,
             changed=changed_marks,
+            decide=decide if states_from is not None else None,
             study=study,
             study_how=study_how,
             # The ranking's corners in the city, for the kinds of crash that stand out.
@@ -484,7 +540,12 @@ def main() -> None:
                 logging.info("wrote %s", risk)
         # The page has that view only if the ranking names such a corner (one from the
         # hand-built blend has no background to be above, and a small city may have none).
-        if standouts is not None and standouts["c"] and args.pdf:
+        final = (
+            corner_states.map_lists(decided["states"], standouts, (), ranked_years)[0]
+            if "states" in decided
+            else listed_map
+        )
+        if final is not None and final["c"] and args.pdf:
             from bike_safety_ca.hospital import pdf as printer
 
             odd = written.parent / "unusual_corners.pdf"
@@ -495,19 +556,23 @@ def main() -> None:
             for target in print_framings(config.prints, written, args.out, places, ranked):
                 logging.info("wrote %s", target)
     if top is not None:
-        for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
+        assert args.ranking is not None and states_from is not None and early is not None
+        # A corner still watched or cleared after a change keeps its risky rank, with its
+        # dated note (Geoff, 2026-12-19).
+        notes = early.risky_notes()
+        for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf, notes):
             logging.info("wrote %s", written)
         # What each corner's crashes share, as the map just written holds it.
         page = args.out / "crash_movement_map.html"
         text = page.read_text() if page.is_file() else ""
         on_map = ranking.held_unusual(text)
-        # Without the changed corners still being watched, and with those resting on too
-        # few crashes last, numbered as the map numbers them.
-        odd_list = ranking.with_weak(
-            changed.unwatched(ranking.unusual(args.ranking), changed.load(args.out / changed.FILE)),
-            ranking.held_crashes(text),
-            ranked_years,
-        )
+        # The states from the map's crashes: those this run's map was drawn from, or, with
+        # no map made now, those of the map there is.
+        states = decided.get("states") or states_from(ranking.held_crashes(text))
+        logging.info("wrote %s", corner_states.write(args.ranking, states.data))
+        # Without the changed corners still being watched or cleared, and with those
+        # resting on too few crashes last, numbered as the map numbers them.
+        odd_list = corner_states.listing_rows(ranking.read(args.ranking), states)
         patterns = ranking.shared_patterns(on_map)
         held = {
             (c["c"], c["n"])

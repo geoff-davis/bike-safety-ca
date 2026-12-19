@@ -14,7 +14,17 @@ from typing import Any, cast
 
 import pandas as pd
 import pytest
-from test_few_crashes import CORNERS, FEW_SAID, _alder_changed, _city, _crashes, _ranking, _rows
+from test_few_crashes import (
+    CORNERS,
+    FEW_SAID,
+    _alder_changed,
+    _city,
+    _crashes,
+    _judged,
+    _ranking,
+    _relisted,
+    _rows,
+)
 
 from bike_safety_ca.actions import facts
 from bike_safety_ca.report import ranking
@@ -37,10 +47,8 @@ def test_a_weak_corner_on_busy_school_routes_comes_after_the_stronger_ones(
 ) -> None:
     path = tmp_path / "intersection_ranking.csv"
     _ranking(CORNERS + MORE).to_csv(path, index=False)
-    listed = ranking.unusual(path)
     school = {11: 60, 19: 120}  # Ivy the busier; Hazel not heavily used
-    judged = ranking.with_weak(listed, _crashes_more(), YEARS, school)
-    assert judged is not None
+    judged = _judged(path, _crashes_more(), YEARS, school)
     names = [ranking.label(row).split(" ")[0] for _, row in judged.iterrows()]
     assert names == ["Birch", "Cedar", "Dogwood", "Elder", "Fir", "Gum", "Ivy", "Alder", "Hazel"]
     assert judged.school_trips.tolist() == [0] * 6 + [120, 60, 0]
@@ -48,18 +56,18 @@ def test_a_weak_corner_on_busy_school_routes_comes_after_the_stronger_ones(
     assert ranking.chance(ivy) == FEW_SAID and ranking.school_trips(ivy) == 120
     assert ranking.school_words(120) == "On school routes used by about 120 students a day"
     # A strong corner on busy school routes is not moved: only weak ones are kept.
-    strong = ranking.with_weak(listed, _crashes_more(), YEARS, {12: 500})
-    assert strong is not None and strong.iloc[0].school_trips == 0
+    strong = _judged(path, _crashes_more(), YEARS, {12: 500})
+    assert strong.iloc[0].school_trips == 0
     # Without a school mapping the order is as before.
-    plain = ranking.with_weak(listed, _crashes_more(), YEARS)
-    assert plain is not None and not plain.school_trips.any()
+    plain = _judged(path, _crashes_more(), YEARS)
+    assert not plain.school_trips.any()
     assert [ranking.label(r).split(" ")[0] for _, r in plain.iterrows()][6:] == [
         "Alder", "Hazel", "Ivy"
     ]  # fmt: skip
 
     # The crash map's list in the same order, the kept corners saying both lines.
     held = ranking.standouts(path, YEARS)
-    out = ranking.weak_last(held, _crashes_more(), YEARS, school)
+    out = _relisted(path, held, _crashes_more(), YEARS, school)
     assert [c["n"].split(" ")[0] for c in out["c"]] == names
     assert [c["c"] for c in out["c"]] == list(range(1, 10))
     ivy_map = out["c"][6]
@@ -73,10 +81,10 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
 ) -> None:
     # Two stronger corners and one weak: the weak one, on routes 80 students use a day,
     # takes the third row, saying both lines; its page says both too.
-    monkeypatch.setattr(site, "school_kept", lambda city: {11: 80})
+    monkeypatch.setattr(site, "_school_students", lambda city, points: {11: 80})
     path = tmp_path / "intersection_ranking.csv"
     _ranking(CORNERS[:3]).to_csv(path, index=False)
-    made = ranking.weak_last(ranking.standouts(path, YEARS), _crashes(), YEARS)  # no school
+    made = _relisted(path, ranking.standouts(path, YEARS), _crashes(), YEARS)  # no school
     city = _city(tmp_path / "root", CORNERS[:3], made)
     page = (city / "index.html").read_text()
     assert _rows(page) == [
@@ -88,7 +96,7 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
     assert '<br><span class="sub">On school routes used by about 80 students a day</span>' in table
     assert (
         " Listed: the 2 with the most extra crashes among those with enough crashes to be"
-        " sure, then one with only 2 bike crashes, none serious or fatal, on routes to school"
+        " sure, then one with only 2 bike crashes on routes to school"
         " used by 50 or more students a day." in page
     )
     assert "with the most extra crashes are listed" not in page
@@ -113,7 +121,7 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Six stronger corners: the five rows are theirs, whatever the school routes.
-    monkeypatch.setattr(site, "school_kept", lambda city: {11: 400})
+    monkeypatch.setattr(site, "_school_students", lambda city, points: {11: 400})
     city = _city(tmp_path, CORNERS)
     page = (city / "index.html").read_text()
     assert [name for name, _ in _rows(page)] == ["Birch", "Cedar", "Dogwood", "Elder", "Fir"]
@@ -211,11 +219,11 @@ def test_school_kept_reads_a_route_study_written_again(
     assert site.school_kept(city) == {11: 50}
     # A build starts afresh in any case.
     studies.at[37.011] = _use(10, 0)
-    site._SCHOOL_KEPT.clear()
+    site._STATES.clear()
     assert site.school_kept(city) == {}
 
 
-def test_the_students_do_not_take_the_place_of_a_corner_s_own_streets() -> None:
+def test_the_students_do_not_take_the_place_of_a_corner_s_own_streets(tmp_path: Path) -> None:
     # SK-01: ``s`` is a corner's streets as the map's other layers name it; the students
     # go in their own field, for a renamed corner and an ordinary one alike.
     base = {"lat": 37.0, "lon": -122.0, "x": 1.0, "v": True, "t": 0.2, "o": 2, "w": "2."}
@@ -227,7 +235,11 @@ def test_the_students_do_not_take_the_place_of_a_corner_s_own_streets() -> None:
         ],
     }
     crashes = [{"si": si, "y": y, "sv": "4"} for si in (11, 12) for y in YEARS]
-    out = ranking.weak_last(held, crashes, YEARS, {11: 60, 12: 90})
+    path = tmp_path / "intersection_ranking.csv"
+    _ranking(
+        [(11, "Alder Street / First Street", 2, 2.6, 0.99), (12, "Old Mill", 2, 2.5, 0.99)]
+    ).to_csv(path, index=False)
+    out = _relisted(path, held, crashes, YEARS, {11: 60, 12: 90})
     birch, alder = out["c"]
     assert birch["s"] == "Birch Street / First Street" and birch["sd"] == 90
     assert "s" not in alder and alder["sd"] == 60
@@ -239,7 +251,7 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
     # Alder, weak and first before weak corners went last, on busy school routes but with
     # six stronger corners ahead of it: left out, it keeps its page as any weak corner
     # does (FW-01, FW-02), with the school line as well.
-    monkeypatch.setattr(site, "school_kept", lambda city: {11: 80})
+    monkeypatch.setattr(site, "_school_students", lambda city, points: {11: 80})
     school = "On school routes used by about 80 students a day"
     page, alder = _alder_changed(tmp_path / "noted", "noted")
     assert "Changed: New lane, January 2020." in alder
