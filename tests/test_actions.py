@@ -415,6 +415,16 @@ def test_plan_check(tmp_path: Path) -> None:
     assert [s["name"] for s in unflagged["P2"]["standout_corners_near"]] == [
         "Ash Street / Birch Street"
     ]
+    # Numbered as the site numbers it (``listed``), not by its place in order of extra
+    # crashes: one number for a corner everywhere (Geoff, 2026-12-19).
+    renumbered = standouts.assign(listed=pd.array([7] * len(standouts), dtype="Int64"))
+    again = P.check(found, projects, renumbered, document)
+    near = {p["plan_id"]: p for p in again["top_tier_not_flagged"]}["P2"]
+    assert [s["place"] for s in near["standout_corners_near"]] == [7]
+    assert "stand-out #7 Ash Street / Birch Street" in P.summary(again)
+    off = standouts.assign(listed=pd.array([None] * len(standouts), dtype="Int64"))
+    said = P.summary(P.check(found, projects, off, document))
+    assert "changed stand-out Ash Street / Birch Street (off the list)" in said
     assert [p["plan_id"] for p in result["not_placed"]] == ["P4", "P5"]
     corner = next(c for c in result["corners"] if c["name"] == "Main Street / Oak Street")
     assert corner["nearest"]["plan_id"] == "P1" and corner["nearest"]["page"] == 4
@@ -910,14 +920,18 @@ def test_a_serious_two_crash_corner_is_a_place_to_watch_and_comes_first() -> Non
     assert F._watch(numbers, 2, none[0], None)["severe_said"] == ""
 
 
-def test_the_reports_and_the_site_order_the_few_crash_corners_alike() -> None:
-    # Geoff, 2026-12-19: one order for the corners on too few crashes, decided once in
-    # the shared file (``corner_states.ORDER``) and read by the site and the reports:
-    # serious first, then students on school routes, then extra crashes.
+def test_the_reports_and_the_site_each_order_the_few_crash_corners_as_the_file_says() -> None:
+    # Geoff, 2026-12-19: both orders are decided once in the shared file
+    # (``corner_states.ORDER``). The site's numbered list puts the corners on routes to
+    # school used by 50 or more students a day first (only they have a ``school`` count),
+    # then the others, serious first in each ("one order everywhere", 1..N). The reports'
+    # places to watch keep a serious crash first, then students, then extra crashes
+    # ("keep serious crashes first"), so a serious corner off the school routes stays
+    # among their five.
     from bike_safety_ca.report import corner_states
 
     # (number, serious or fatal crashes, students on school routes, stand-out number)
-    made_up = [(1, 0, 0, 3), (2, 1, 0, 5), (3, 0, 80, 4), (4, 0, 0, 1), (5, 1, 20, 2)]
+    made_up = [(1, 0, 0, 3), (2, 1, 0, 5), (3, 0, 80, 4), (4, 0, 0, 1), (5, 1, 60, 2)]
     corners = []
     for si, severe, school, standout in made_up:
         corner = _corner(si, 2, 0.1, severe)
@@ -936,11 +950,14 @@ def test_the_reports_and_the_site_order_the_few_crash_corners_alike() -> None:
         return [int(c.row.intersection) for c in watch], [c["rank"] for c in states.listing()]
 
     report, shown = both(None)
-    assert report == shown == [5, 2, 3, 4, 1]
-    # A file that says another order is followed by both, as it says.
-    other = {**corner_states.ORDER, "few": ["extra", "serious", "school"]}
-    report, shown = both(other)
-    assert report == shown == [4, 5, 1, 3, 2]
+    assert report == [5, 2, 3, 4, 1]  # serious first, as on main
+    assert shown == [5, 3, 2, 4, 1]  # school routes first (5 serious, then 3), then 2, 4, 1
+    # A file written before "watch" was named orders the places to watch as before.
+    old = {"strong": {"site": "extra"}, "few": ["serious", "school", "extra"]}
+    assert both(old) == ([5, 2, 3, 4, 1], [5, 2, 3, 4, 1])
+    # A file that says other orders is followed by each, as it says.
+    other = {**corner_states.ORDER, "few": ["extra", "serious"], "watch": ["extra", "school"]}
+    assert both(other) == ([4, 5, 1, 3, 2], [4, 5, 1, 3, 2])
     # The stronger corners: the site's order, for the reports too (Geoff, 2026-12-19).
     assert corner_states.ORDER["strong"] == {"site": "extra"}
 

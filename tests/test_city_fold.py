@@ -144,7 +144,7 @@ def test_the_stand_out_fold_stops_at_the_crash_map_s_tenth(tmp_path: Path) -> No
     assert _numbers(page) == [1, 2, 3, 4, 5]
     assert _numbers(page, folded=True) == [6, 7, 8, 9, 10]
     fold = _fold(page, "Show more: the rest of the crash map's first 10")
-    assert '<th class="n">Map #</th>' in fold
+    assert '<th class="n">Rank</th>' in fold
     assert "See all 27 on the map" in page
     assert "“Show more” has the rest of the crash map's first 10, numbered as on the map." in page
     # Alder, weak, is the map's 27th: past the fold, said to be left out.
@@ -264,10 +264,12 @@ def test_the_folds_print_open_without_their_summary() -> None:
     assert "details.fold::details-content { content-visibility: visible; }" in printed
 
 
-def test_stacked_on_a_phone_the_map_numbers_are_marked_as_such() -> None:
-    """Stacked, the column heads are hidden, so a skipping number reads as "#5"."""
+def test_stacked_on_a_phone_the_rank_reads_as_on_the_risky_list() -> None:
+    """The stand-out numbers no longer skip (one order everywhere, Geoff 2026-12-19), so
+    the "Map #" column and its stacked "#" mark are gone: a plain rank, as the risky
+    list's."""
     css = (Path(site.__file__).parent / "style.css").read_text()
-    assert 'table.corners tbody td:first-child[data-label="Map #"]::before { content: "#"; }' in css
+    assert "Map #" not in css
 
 
 def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(

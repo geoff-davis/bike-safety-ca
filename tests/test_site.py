@@ -1849,7 +1849,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
-        '<tbody><tr><td class="n" data-label="Map #">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
         '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'

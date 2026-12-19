@@ -1357,9 +1357,15 @@ read it before passing it on.
 
 Corners that also stand out but rest on two crashes or fewer, however serious,
 are listed apart as places to watch (`watch` in the file): up to five, in the
-order every page gives them (`corner_states.ORDER["few"]`): any with a serious or
+reports' order for them (`corner_states.ORDER["watch"]`): any with a serious or
 fatal crash first, then the most students on modeled school routes, then the
-most extra crashes. One with at least as many modeled trips as half of the city's stand-out
+most extra crashes. The site numbers every stand-out corner once, 1 to N with
+no gap, the same on the crash map, the city page, the corner pages and the
+printed list (`corner_states.ORDER["few"]` for the two-crash corners): the
+stronger corners, then two-crash corners on modeled routes to school used by 50
+or more students a day, then the other two-crash corners; in each of those two
+groups, any with a serious or fatal crash first, then the most students, then
+the most extra crashes. One with at least as many modeled trips as half of the city's stand-out
 corners is marked as heavily used.
 
 A corner's modeled trips are the most people whose routes to one destination,

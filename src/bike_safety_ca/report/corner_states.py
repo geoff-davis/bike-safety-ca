@@ -21,9 +21,10 @@ Per corner in the city (in the ranking's ``in_city`` or on its line) the file ho
 
 and for a stand-out corner also its ``name``, ``lat`` and ``lon`` (as the crash map
 places it), ``standout`` (its place in the order of extra crashes, ``ranking.unusual``'s),
-``listed`` (its number on the crash map's numbered list: the stronger corners, then weak
-ones kept for their school routes, the most students first, then the other weak ones;
-``None`` for one off the list, still watched or cleared after a change), ``severe`` (its
+``listed`` (its number on the one numbered list every page, map and report reads, 1 to N
+with no gap: the stronger corners, then weak ones on routes to school used by
+``facts.HEAVY_SCHOOL_TRIPS`` or more students a day, then the other weak ones; ``None``
+for one off the list, still watched or cleared after a change), ``severe`` (its
 fatal or severe-injury bike crashes in the ranking's years) and ``fatal`` (the fatal
 ones among them), which a page says after a weak corner's "too few to be sure", and
 ``weak`` (``crash_history.weak``), all three when the crashes were known; and
@@ -231,13 +232,30 @@ def _site_number(site: Any) -> int | None:
 # it up (Geoff, 2026-12-19, reversing the reports' "+1 per serious crash" of 2026-12-09);
 # a file written before then may still name a report order ("report"), which no reader
 # takes now (``strong_how``). Those on too few crashes to be sure, on
-# every page and in the report: those with a serious or fatal crash first, then the most
-# students on modeled school routes, then the most extra crashes (Geoff, 2026-12-19;
-# students against extra crashes may still change).
+# every page and in the report: first those on routes to school heavily used by children
+# ("route": a ``school`` count, which only such a corner has), then the others; within
+# each, those with a serious or fatal crash first, then the most students on modeled
+# school routes, then the most extra crashes (Geoff, 2026-12-19). The city page's table
+# takes the stronger corners and then the first group, so its rows and its fold are the
+# list's first numbers in order, with no gap (Geoff, 2026-12-19: "one order everywhere").
+# A file written before then names the order without "route"; its ``listed`` numbers
+# follow the order it names, which its readers take from it. The reports' places to
+# watch keep their own order ("watch"): a serious or fatal crash first, then students,
+# then extra crashes, so a serious corner off the school routes is not pushed out of
+# their five (Geoff, 2026-12-19: "keep serious crashes first" there).
 ORDER: dict[str, Any] = {
     "strong": {"site": "extra"},
-    "few": ["serious", "school", "extra"],
+    "few": ["route", "serious", "school", "extra"],
+    "watch": ["serious", "school", "extra"],
 }
+# The places to watch's order where a file names none: as it was before "watch".
+WATCH_ORDER = ["serious", "school", "extra"]
+
+
+def watch_how(order: Mapping[str, Any]) -> list[str]:
+    """How the reports order their places to watch by a file's ``order`` (``ORDER``'s
+    "watch"; a file written before it was named orders them as ``WATCH_ORDER``)."""
+    return list(order.get("watch") or WATCH_ORDER)
 
 
 def strong_how(order: Mapping[str, Any]) -> str:
@@ -256,10 +274,17 @@ def strong_key(how: str, *, extra: int) -> tuple[float, ...]:
 
 
 def few_key(order: Sequence[str], *, severe: int, school: int, extra: int) -> tuple[int, ...]:
-    """A corner on too few crashes' sort key by ``order`` (``ORDER["few"]``'s): any
-    serious or fatal crash ("serious"), its students on school routes ("school"), its
-    place in order of extra crashes ("extra")."""
-    parts = {"serious": 0 if severe > 0 else 1, "school": -int(school), "extra": int(extra)}
+    """A corner on too few crashes' sort key by ``order`` (``ORDER["few"]``'s or
+    ``["watch"]``'s): on a
+    route to school heavily used by children ("route": any ``school``, which only such a
+    corner is given), any serious or fatal crash ("serious"), its students on school
+    routes ("school"), its place in order of extra crashes ("extra")."""
+    parts = {
+        "route": 0 if school > 0 else 1,
+        "serious": 0 if severe > 0 else 1,
+        "school": -int(school),
+        "extra": int(extra),
+    }
     return tuple(parts[k] for k in order)
 
 

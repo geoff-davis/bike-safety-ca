@@ -31,7 +31,7 @@ import pandas as pd
 
 from bike_safety_ca.actions.facts import metres
 from bike_safety_ca.network.junctions import road_key, street_key
-from bike_safety_ca.report import ranking
+from bike_safety_ca.report import corner_states, ranking
 
 IN_M = 50.0
 NEAR_M = 150.0
@@ -206,10 +206,18 @@ def check(
                 }
             )
     places = [(c["lat"], c["lon"]) for e in facts["entries"] for c in e["corners"]]
+    # Each stand-out corner by the number the site gives it (``listed``, the city's corner
+    # states: ``None`` for one off the list after a change); a table without the numbers
+    # is numbered in its own order.
+    numbers = (
+        [None if pd.isna(n) else int(n) for n in standouts["listed"]]
+        if "listed" in standouts
+        else list(range(1, len(standouts) + 1))
+    )
     marks = [
-        (ranking.named(streets), (float(lat), float(lon)))
-        for streets, lat, lon in zip(
-            standouts.streets, standouts.latitude, standouts.longitude, strict=True
+        (ranking.named(streets), (float(lat), float(lon)), number)
+        for streets, lat, lon, number in zip(
+            standouts.streets, standouts.latitude, standouts.longitude, numbers, strict=True
         )
     ]
     unflagged = []
@@ -219,9 +227,7 @@ def check(
         if any(distance(p, project) <= NEAR_M for p in places):
             continue
         standing = [
-            {"place": n, "name": name}
-            for n, (name, at) in enumerate(marks, start=1)
-            if distance(at, project) <= NEAR_M
+            {"place": n, "name": name} for name, at, n in marks if distance(at, project) <= NEAR_M
         ]
         unflagged.append(
             {
@@ -264,7 +270,10 @@ def summary(found: dict[str, Any]) -> str:
     lines += ["", "## Top-tier plan projects no listed corner is near", ""]
     for p in found["top_tier_not_flagged"]:
         standing = ", ".join(
-            f"stand-out #{s['place']} {s['name']}" for s in p["standout_corners_near"]
+            f"stand-out #{s['place']} {s['name']}"
+            if s["place"] is not None
+            else f"changed stand-out {s['name']} (off the list)"
+            for s in p["standout_corners_near"]
         )
         lines.append(
             f"- {p['plan_id']} {p['street']} ({p['kind']}): {p['description']}"
@@ -296,7 +305,13 @@ def main(argv: list[str] | None = None) -> None:
         projects, document = read_plan(args.plan, intersections(table), str(city))
     except ValueError as err:
         raise SystemExit(str(err)) from err
-    standouts = ranking.unusual(args.ranking)
+    # Numbered as the site numbers them (the city's corner states), where they are written.
+    held = corner_states.load(args.ranking)
+    standouts = (
+        corner_states.listing_rows(ranking.read(args.ranking), held, watched=True)
+        if held is not None
+        else ranking.unusual(args.ranking)
+    )
     found = check(facts, projects, standouts if standouts is not None else table.head(0), document)
     (args.facts.parent / "plan_check.json").write_text(json.dumps(found, indent=1) + "\n")
     (args.facts.parent / "plan_check.md").write_text(summary(found))

@@ -746,8 +746,8 @@ def road_note(city: City, view: str, number: int, name: str) -> str:
     # and with those resting on too few crashes last (``unusual``).
     reach = risky_reach(city)
     table = _top(city, reach) if view == "risk" else unusual(city)
-    # A stand-out corner's number is its place on the crash map's whole list (``listed``),
-    # which can be past TOP for one kept for its school routes (``numbered``). A risky
+    # A stand-out corner's number is its place on the crash map's whole list (``listed``,
+    # ``numbered``). A risky
     # corner's is its rank, to the end of the city page's fold.
     if table is None or not 1 <= number <= (
         min(reach, len(table)) if view == "risk" else len(table)
@@ -1116,7 +1116,9 @@ def first_listed(table: pd.DataFrame | None, n: int = TOP) -> pd.DataFrame | Non
     few crashes (``weak``), as the printed report keeps those out of its numbered places
     (Geoff, 2026-12-18), unless heavily used on routes to school (``school_kept``): such
     a corner may fill the rows left after every stronger one. The others stay on the
-    crash map's full list, at its end."""
+    crash map's full list, at its end. The shared order (``corner_states.ORDER``) puts
+    those kept for school routes before the other weak ones, so these are the list's
+    first numbers, with no gap."""
     if table is None:
         return None
     if "weak" not in table:
@@ -1130,8 +1132,7 @@ def first_listed(table: pd.DataFrame | None, n: int = TOP) -> pd.DataFrame | Non
 def numbered(table: pd.DataFrame) -> list[tuple[int, pd.Series]]:
     """``first_listed``'s rows with their numbers on the crash map's list (``listed``,
     from the city's corner states), so a page, its links and its lookups number a corner
-    as the map does even where a weak corner it leaves out comes before it; a table
-    without them is numbered from 1."""
+    as the map does; a table without them is numbered from 1."""
     out = []
     for i, (_, row) in enumerate(table.iterrows(), start=1):
         listed = row.get("listed")
@@ -1517,11 +1518,11 @@ def _unusual(site: Site, city: City) -> str:
     weak_folded = sum(1 for _, row in folded.iterrows() if ranking._weak(row))
     few = sum(1 for _, row in corners.iterrows() if ranking._weak(row)) - schooled - weak_folded
     on_page = len(rows) + len(fold_rows)
-    # The crash map's numbers, which skip a corner on too few crashes the table leaves
-    # for the fold: one number for a corner on the page, the map, its printed list and its
-    # own page (the column says so).
+    # The shared list's numbers (``listed``): the table holds its first ones and the fold
+    # the next, with no gap, so a corner has one number on the page, the map, its printed
+    # list and its own page.
     head = (
-        '<tr><th class="n">Map #</th><th>Intersection</th><th class="n">Recorded</th>'
+        '<tr><th class="n">Rank</th><th>Intersection</th><th class="n">Recorded</th>'
         '<th class="n">A similar intersection would have</th><th>Chance alone</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
@@ -3448,7 +3449,7 @@ def region_page(site: Site) -> str:
             # other page.
             if said:
                 note += f'<span class="sub">{e(said)}</span>'
-            # Numbered as the crash map numbers it, which can skip one the list leaves out.
+            # Numbered as the crash map numbers it (``listed``).
             items.append(
                 f'<li value="{number}"><a href="../{city.id}/crash-map.html?view={view}'
                 f'&amp;corner={place}">{e(name)}</a>{note}</li>'
