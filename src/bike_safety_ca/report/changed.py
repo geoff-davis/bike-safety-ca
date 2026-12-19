@@ -84,15 +84,33 @@ def at(rows: Sequence[Mapping[str, Any]], lat: float, lon: float) -> Mapping[str
 
 
 def split(
-    standouts: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]]
+    standouts: Mapping[str, Any] | None,
+    rows: Sequence[Mapping[str, Any]],
+    ranked: Sequence[Mapping[str, Any]] = (),
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """The stand-out corners without those still being watched or cleared, numbered
     again, and a mark for each changed stand-out corner left on the map: ``s`` "noted"
-    or "watching", ``t`` its note. A cleared corner gets no mark."""
-    if not standouts or not rows:
-        return (dict(standouts) if standouts else None), []
-    kept: list[dict[str, Any]] = []
+    or "watching", ``t`` its note. A cleared corner gets no mark. Each corner of the
+    risky list (``ranked``, ``ranking.markers``) that is being watched or was cleared
+    has one too, ``s`` "risky": that list is the model's, which a change does not take
+    a corner off, so its pop-up says only what was changed and when."""
     marks: list[dict[str, Any]] = []
+    for corner in ranked if rows else ():
+        row = at(rows, float(corner["lat"]), float(corner["lon"]))
+        if row is not None and row.get("state") in UNLISTED:
+            marks.append(
+                {
+                    "lat": corner["lat"],
+                    "lon": corner["lon"],
+                    "n": corner.get("n", ""),
+                    "s": "risky",
+                    "m": str(row["month"]),
+                    "t": f"Changed: {_what(row)}.",
+                }
+            )
+    if not standouts or not rows:
+        return (dict(standouts) if standouts else None), marks
+    kept: list[dict[str, Any]] = []
     for corner in standouts.get("c", []):
         row = at(rows, float(corner["lat"]), float(corner["lon"]))
         if row is not None and row.get("state") in ("noted", "watching"):

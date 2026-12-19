@@ -56,6 +56,29 @@ def test_watched_corners_leave_the_list_and_the_rest_move_up() -> None:
     assert marks[1]["t"] == "Changed: Protected bike lane on Elm Street, May 2022."
 
 
+def test_a_watched_or_cleared_corner_on_the_risky_list_gets_its_change_line() -> None:
+    # The risky list is the model's: a change takes no corner off it, so its pop-up says
+    # only what was changed and when ("risky"), even where the city has no stand-out list.
+    ranked = [
+        {"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0},
+        {"c": 2, "n": "G / H", "lat": 37.1, "lon": -122.0},
+        {"c": 3, "n": "I / J", "lat": 37.2, "lon": -122.0},
+    ]
+    rows = [
+        _row([37.0, -122.0], "cleared", "not_since"),
+        _row([37.1, -122.0], "watching", "watch_years"),
+        _row([37.2, -122.0], "noted", "paint_only"),  # keeps its place: no line
+    ]
+    kept, marks = changed.split(_standouts(), rows, ranked)
+    assert kept is not None and [c["n"] for c in kept["c"]] == ["C / D", "E / F"]
+    risky = [(m["n"], m["t"]) for m in marks if m["s"] == "risky"]
+    said = "Changed: Protected bike lane on Elm Street, May 2022."
+    assert risky == [("A / B", said), ("G / H", said)]
+    assert [m["n"] for m in marks if m["s"] != "risky"] == []  # A / B is cleared: no ring
+    assert changed.split(None, rows, ranked) == (None, marks)
+    assert changed.split(None, [], ranked) == (None, [])
+
+
 def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
     # Geoff, 2026-12-18: no counts, rates, shares, history or word on how it has gone.
     share = {"before": {"share": 20.0, "per_year": 3.0}, "since": {"share": 8.0, "per_year": 1.5}}

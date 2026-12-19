@@ -4764,6 +4764,57 @@ def test_a_published_corner_page_is_kept_when_its_corner_leaves_the_lists(
     assert "pine-street-main-street" not in (out / "exampleton" / "index.html").read_text()
 
 
+def test_a_cleared_corner_is_on_no_list_and_its_published_page_is_a_kept_one(
+    tmp_path: Path,
+) -> None:
+    # A stand-out corner cleared under the watching rule (past its watching years, its
+    # record since not standing out) is off the list altogether, as the crash map has
+    # it: no list corner, strong or resting on too few crashes, so its page says nothing
+    # of how it stood out. A page it had stays at its address as the kept page.
+    import types
+    import unittest.mock as mock
+
+    from bike_safety_ca.report import changed
+    from bike_safety_ca.site import corner_pages
+
+    cleared: dict[str, Any] = {"state": "cleared", "month": "2021-03"}
+    cleared["changes"] = [{"month": "2021-03", "label": "Signal upgrade"}]
+    states = [cleared | {"at": [37.0, -122.0]}, cleared | {"at": [37.2, -122.2]}]
+    (tmp_path / changed.FILE).write_text(json.dumps({"corners": states}))
+    city = types.SimpleNamespace(name="Town", id="town", folder=tmp_path)
+    odd = pd.DataFrame(
+        {
+            "streets": [
+                "Elm Street / Main Street",
+                "Oak Avenue / Main Street",
+                "Ash Street / Main Street",
+            ],
+            "latitude": [37.0, 37.1, 37.2],
+            "longitude": [-122.0, -122.1, -122.2],
+            "observed_bike_crashes": [4, 3, 2],
+            "background_bike_crashes": [1.1, 0.8, 0.3],
+            "chance_above_background": [0.95, 0.93, 0.92],
+            "weak": [False, False, True],
+        }
+    )
+    elm = {"name": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}
+    with (
+        mock.patch.object(corner_pages.build, "corners", return_value=[]),
+        mock.patch.object(corner_pages.build, "unusual", return_value=odd),
+        mock.patch.object(corner_pages.build, "ranked_years", return_value=None),
+        mock.patch.object(corner_pages, "_shared", return_value=set()),
+        mock.patch.object(corner_pages, "_slugs", return_value={"elm-street-main-street": elm}),
+    ):
+        on_lists = corner_pages.listed(city)  # type: ignore[arg-type]
+        assert [(c["name"], c.get("unusual")) for c in on_lists] == [
+            ("Oak Avenue / Main Street", 1)
+        ]
+        published = types.SimpleNamespace(published={"town/corner/elm-street-main-street"})
+        assert corner_pages.kept(published, city, on_lists) == [  # type: ignore[arg-type]
+            elm | {"slug": "elm-street-main-street", "kept": True}
+        ]
+
+
 def test_a_published_corner_page_the_ranking_cannot_find_stops_the_build(
     tmp_path: Path,
 ) -> None:

@@ -98,15 +98,20 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # so a corner on both lists is one corner (CP-03).
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
+            state = changed.at(states, lat, lon)
+            # Cleared (past its watching years, its record since not standing out): off
+            # the list altogether, as the crash map has it (``changed.split``), so it is
+            # no list corner here. A page it had stays, as the kept page (``kept``).
+            if state is not None and state.get("state") == "cleared":
+                continue
             if weak:
                 key = _key(name, lat, lon)
                 if key in found or at_ in kept_pages:
                     corner = found.setdefault(key, {"name": name, "lat": lat, "lon": lon})
                     corner["stands_out"] = ranking.stands_out(row, years)
                     corner["weak"] = True
-                    state = changed.at(states, lat, lon)
                     # A changed corner keeps its note, as it would on the list (FW-02);
-                    # one watched or cleared is off the list the weak links follow.
+                    # one still watched is off the list the weak links follow.
                     if state is not None and state.get("state") in ("noted", "watching"):
                         corner["change"] = changed.note(state)
                     if state is not None and state.get("state") in changed.UNLISTED:
@@ -114,8 +119,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                     if school:
                         corner["school"] = ranking.school_words(school)
                 continue
-            state = changed.at(states, lat, lon)
-            # Watched or cleared: off the numbered list (``changed.split``).
+            # Still being watched: off the numbered list (``changed.split``).
             watched = state is not None and state.get("state") in changed.UNLISTED
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
             if not watched:

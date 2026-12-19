@@ -428,7 +428,10 @@ def main() -> None:
         )
         standouts = ranking.standouts(args.ranking, ranked_years) if args.ranking else None
         # Changed corners (issue 414): those still being watched leave the stand-out list.
-        standouts, changed_marks = changed.split(standouts, changed.load(args.out / changed.FILE))
+        markers = ranking.markers(top, ranked_years) if top is not None else None
+        standouts, changed_marks = changed.split(
+            standouts, changed.load(args.out / changed.FILE), markers or ()
+        )
         # The streets to study, from the city's corridor table beside its ranking folder,
         # drawn inside the city (the piece the table counts) as the report lists them.
         study, study_how = None, None
@@ -448,7 +451,7 @@ def main() -> None:
             centre,
             area=outline,
             offline=args.offline,
-            ranked=ranking.markers(top, ranked_years) if top is not None else None,
+            ranked=markers,
             circles=ranking.circles(args.ranking, ranked_years) if args.ranking else None,
             unusual=standouts,
             changed=changed_marks,
