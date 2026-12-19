@@ -53,9 +53,10 @@ def _corner(bike: int, crashes: list[dict[str, Any]]) -> facts.Corner:
 def test_the_report_keeps_out_the_corners_the_rule_calls_weak() -> None:
     weak = _corner(2, [{"sv": "3"}, {"sv": "4"}])
     serious = _corner(2, [{"sv": "2"}, {"sv": "4"}])
-    # The reports keep their own rule until the next commit: a serious crash keeps it.
-    kept, watch, _ = facts.choose([weak, serious])
-    assert kept == [serious] and watch == [weak]
+    strong = _corner(3, [{"sv": "3"}, {"sv": "4"}, {"sv": "4"}])
+    kept, watch, _ = facts.choose([weak, serious, strong])
+    # Both 2-crash corners are places to watch, the one with a serious crash first.
+    assert kept == [strong] and watch == [serious, weak]
 
 
 # Made-up stand-out corners, in the order of their extra crashes: (intersection, streets,

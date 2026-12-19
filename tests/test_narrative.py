@@ -108,8 +108,8 @@ def test_next_steps_name_no_design_and_watch_lines_say_weak_evidence() -> None:
     step = "Install a protected bike lane on Elm Road."
     assert "prescribes a design" in problems(step, ["corner.1"], "next_steps")
     watch = "Birch Way / Fir Drive stood out too."
-    assert any("weaker evidence" in p for p in problems(watch, ["watch.1"], "watch"))
-    watch = "Birch Way / Fir Drive stood out too, on weaker evidence."
+    assert any("too few to be sure" in p for p in problems(watch, ["watch.1"], "watch"))
+    watch = "Birch Way / Fir Drive stood out too, with too few crashes to be sure."
     assert problems(watch, ["watch.1"], "watch") == []
 
 
@@ -467,7 +467,7 @@ def rich_problems(text: str, facts: list[str], field: str = "corners") -> list[s
     [
         (
             "Birch Way / Fir Drive had 2 bike crashes, with 1,372 potential walking and cycling"
-            " trips a day (modeled, not counted); this is weaker evidence on its own.",
+            " trips a day (modeled, not counted); too few to be sure on its own.",
             ["watch.1", "watch.1.bike_crashes", "watch.1.trips"],
             "watch",
         ),
@@ -1696,7 +1696,7 @@ def test_a_place_is_on_the_boundary_only_where_the_facts_put_it() -> None:
     index = nv.Index(nv.writer_input(boundary_facts(False, []), {}))
     line = "Elm Road / Oak Street is on the city line."
     assert any("on the city boundary" in p for p in nv.check(line, ["corner.1"], index, "corners"))
-    watch = "Birch Way / Fir Drive is on the city boundary, on weaker evidence."
+    watch = "Birch Way / Fir Drive is on the city boundary, with too few crashes to be sure."
     assert any("puts Birch Way" in p for p in nv.check(watch, ["watch.1"], index, "watch"))
     index = nv.Index(nv.writer_input(town, {}))
     assert nv.check(line, ["corner.1"], index, "corners") == []

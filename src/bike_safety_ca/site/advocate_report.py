@@ -344,7 +344,7 @@ def body(
     opening = cr._summary(facts)
     listed = "".join(cr._entry(facts, x, pictures or {}) for x in entries)
     watch = cr._watch(facts).replace(
-        "<h2>Places to watch</h2>", "<h2>Places to watch (weaker evidence)</h2>"
+        "<h2>Places to watch</h2>", "<h2>Places to watch (too few crashes to be sure)</h2>"
     )
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (

@@ -79,7 +79,7 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         " Road / Oak Street 2. The walking or cycling routes to school of an estimated 50 or"
         " more students pass through each of them every school day. These routes are modeled,"
         " not counted. Of the 12 bike crashes, 8 were broadside crashes. The report also lists"
-        " 2 places to watch, where the evidence is weaker."
+        " 2 places to watch, with too few crashes to be sure."
     )
 
 

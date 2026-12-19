@@ -32,7 +32,7 @@ CORNERS = [
     (2, "Main Street / Oak Street", "MAIN STREET; OAK STREET", 4, 0.5, 0.97, 37.0000, -122.0020),
     (3, "Main Street / Pine Street", "MAIN STREET; PINE STREET", 3, 0.4, 0.95, 37.0000, -122.0040),
     (4, "Ash Street / Birch Street", "ASH STREET; BIRCH STREET", 2, 0.1, 0.99, 37.0100, -122.0100),
-    (5, "Cedar Street / Fir Street", "CEDAR STREET; FIR STREET", 2, 0.1, 0.98, 37.0200, -122.0200),
+    (5, "Cedar Street / Fir Street", "CEDAR STREET; FIR STREET", 3, 0.1, 0.98, 37.0200, -122.0200),
     (6, "Cedar Street / Elm Street", "CEDAR STREET; ELM STREET", 3, 0.3, 0.96, 37.0300, -122.0300),
     # Not a stand-out corner: too likely to be chance.
     (7, "Pine Street / Oak Street", "OAK STREET; PINE STREET", 3, 2.5, 0.40, 37.0400, -122.0400),
@@ -81,7 +81,7 @@ def _crashes() -> list[dict[str, Any]]:
         for i in range(seen):
             out.append(_crash(si, 2016 + i, child=si == 3))
     out[0]["sv"] = "2"  # a serious-injury crash at corner 1
-    # Corner 5's second crash was fatal: kept despite resting on two crashes.
+    # Corner 5's second crash was fatal.
     out[[n for n, c in enumerate(out) if c["si"] == 5][1]]["sv"] = "1"
     out.append(_crash(1, 2012))  # before the ranking's years: not counted
     out.append(_crash(None, 2020))  # mid-block
@@ -237,7 +237,7 @@ def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
         "Main Street / Oak Street",
         "Main Street / Pine Street",
     ]
-    # Corner 5: 2 crashes, 1.9 extra, plus 1 for its fatal crash, above corner 6's 2.7.
+    # Corner 5: 3 crashes, 2.9 extra, plus 1 for its fatal crash, above corner 6's 2.7.
     assert names[1:] == ["Cedar Street / Fir Street", "Cedar Street / Elm Street"]
 
 
@@ -463,14 +463,18 @@ def _corner(si: int, seen: int, typical: float, severe: int) -> F.Corner:
 
 
 def test_a_serious_crash_does_not_outweigh_two_more_crashes() -> None:
-    # Four crashes beat two with one serious (3.8 against 2.9; at 2 a crash it would be
-    # 3.9 and the two would win); a serious crash still lifts an even count (4.9).
+    # Four crashes beat three with one serious (3.8 against 3.7; at 2 a crash it would
+    # be 4.7 and the three would win); a serious crash still lifts an even count (4.9).
     four = _corner(1, 4, 0.2, 0)
-    two_serious = _corner(2, 2, 0.1, 1)
+    three_serious = _corner(2, 3, 0.3, 1)
     four_serious = _corner(3, 4, 0.1, 1)
-    kept, _, _ = F.choose([two_serious, four, four_serious])
+    kept, _, _ = F.choose([three_serious, four, four_serious])
     assert [c.name for c in kept] == ["Corner 3", "Corner 1", "Corner 2"]
     assert F.SEVERE_WEIGHT == 1.0
+    # Two crashes, one serious, rest on too few to be sure: a place to watch, not a place
+    # (Geoff, 2026-12-19).
+    kept, watch, _ = F.choose([_corner(4, 2, 0.1, 1), four])
+    assert [c.name for c in kept] == ["Corner 1"] and [c.name for c in watch] == ["Corner 4"]
 
 
 def _changes(tmp: Path, body: str) -> Path:
@@ -655,6 +659,27 @@ def test_redesign_cutoff_named(tmp_path: Path) -> None:
         F.street_changes(changes, "town")
 
 
+def test_the_report_stops_when_the_map_s_serious_crashes_differ_from_the_file(
+    tmp_path: Path,
+) -> None:
+    # SL-03: the corner states were written from a map where corner 1's serious crash
+    # was minor; the map now holds the same number of crashes there, one serious. The
+    # report would count it and order its corners otherwise than every page: it stops.
+    from bike_safety_ca.report import corner_states
+
+    city = _city(tmp_path)
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    old = _crashes()
+    old[0] = {**old[0], "sv": "3"}
+    corner_states.write(path, corner_states.decide(path, crashes=old, years=(2015, 2024)))
+    with pytest.raises(corner_states.StaleStates, match="1 serious or fatal crashes there"):
+        F.candidates(city)
+    # Written from this map, the file agrees and the report goes on.
+    corner_states.write(path, corner_states.decide(path, crashes=_crashes(), years=(2015, 2024)))
+    found, _ = F.candidates(city)
+    assert next(c for c in found if c.name == "Elm Street / Main Street").severe == 1
+
+
 def test_redesign_needs_a_street(tmp_path: Path) -> None:
     # CRD-06: an empty street list would match every corner.
     changes = _changes(tmp_path, ELM.replace("[Cedar Street, Elm Street]", "[]"))
@@ -809,10 +834,12 @@ def test_an_item_gives_changes_or_notes_not_both(tmp_path: Path) -> None:
 
 
 def test_places_to_watch_by_walking_and_cycling() -> None:
-    # Weak corners go to the watch list, most potential trips first, up to WATCH; one
-    # with at least the city's median trips is marked; the rest are left out with why.
+    # Weak corners go to the watch list, most students on school routes first (the
+    # site's order, Geoff 2026-12-19), up to WATCH; one with heavy use is marked; the
+    # rest are left out with why.
     weak = [_corner(si, 2, 0.1, 0) for si in range(1, F.WATCH + 3)]
     for corner, trips in zip(weak, [0, 10, 300, 49, 50, 5, 1], strict=True):
+        corner.school = trips
         if trips:
             corner.routes.destinations[("s", str(corner.row.intersection))] = {"bike": trips}
             corner.routes.names[("s", str(corner.row.intersection))] = "A school"
@@ -835,6 +862,95 @@ def test_places_to_watch_by_walking_and_cycling() -> None:
     assert F.heavy_use([0.0, 7.0]) == 7.0
     assert marked[0]["destination_kinds"] == ["school"]
     assert numbers.held[marked[0]["trips"]]["value"] == 300
+
+
+def test_a_serious_two_crash_corner_is_a_place_to_watch_and_comes_first() -> None:
+    # Geoff, 2026-12-19: a 2-crash corner with a serious or fatal crash is weak like the
+    # others. It is a place to watch, ahead of those with none (which keep their order by
+    # students on school routes), within the same cap of WATCH, and only where strong
+    # corners leave room.
+    none = [_corner(si, 2, 0.1, 0) for si in range(1, 5)]
+    for corner, trips in zip(none, [5, 300, 50, 1], strict=True):
+        corner.school = trips
+        corner.routes.destinations[("s", str(corner.row.intersection))] = {"bike": trips}
+        corner.routes.names[("s", str(corner.row.intersection))] = "A school"
+        corner.routes.kinds[("s", str(corner.row.intersection))] = "school"
+    serious = [_corner(11, 2, 0.4, 1), _corner(12, 2, 0.1, 2)]
+    # Neither on a school route: the one with more extra crashes (the site's stand-out
+    # number, 1 first) comes first.
+    serious[0].standout, serious[1].standout = 7, 6
+    strong = _corner(99, 4, 0.1, 0)
+    kept, watch, left = F.choose([*none, *serious, strong])
+    assert [c.name for c in kept] == ["Corner 99"]
+    # Both serious first, by extra crashes; then by students; five in all.
+    assert [c.name for c in watch] == ["Corner 12", "Corner 11", "Corner 2", "Corner 3", "Corner 1"]
+    assert [x["name"] for x in left] == ["Corner 4"]
+    assert left[0]["why"].startswith("had 2 crashes, none serious or fatal, is not among")
+    # Left out, a serious one says so, not "none serious or fatal".
+    many_strong = [_corner(90 + n, 5, 0.1, 0) for n in range(F.ROOM)]
+    _, watch, left = F.choose([*many_strong, serious[0], none[0]])
+    assert watch == []  # strong corners fill the list: no places to watch
+    said = {x["name"]: x["why"] for x in left if x.get("weak")}
+    assert said["Corner 11"].startswith("had 2 crashes, one serious, and ")
+    assert said["Corner 1"].startswith("had 2 crashes, none serious or fatal, and ")
+    # The place to watch says its serious crash after its count, in both reports.
+    numbers = F.Numbers()
+    held = F._watch(numbers, 1, serious[0], None)
+    assert held["severe_said"] == "One was serious."
+    assert numbers.held[held["severe_crashes"]]["value"] == 1
+    assert F._watch(numbers, 2, none[0], None)["severe_said"] == ""
+
+
+def test_the_reports_and_the_site_order_the_few_crash_corners_alike() -> None:
+    # Geoff, 2026-12-19: one order for the corners on too few crashes, decided once in
+    # the shared file (``corner_states.ORDER``) and read by the site and the reports:
+    # serious first, then students on school routes, then extra crashes.
+    from bike_safety_ca.report import corner_states
+
+    # (number, serious or fatal crashes, students on school routes, stand-out number)
+    made_up = [(1, 0, 0, 3), (2, 1, 0, 5), (3, 0, 80, 4), (4, 0, 0, 1), (5, 1, 20, 2)]
+    corners = []
+    for si, severe, school, standout in made_up:
+        corner = _corner(si, 2, 0.1, severe)
+        corner.school, corner.standout = school, standout
+        corners.append(corner)
+    site = [
+        {"rank": si, "standout": n, "weak": True, "severe": sv, "school": sc, "listed": n}
+        for si, sv, sc, n in made_up
+    ]
+
+    def both(order: dict | None) -> tuple[list[int], list[int]]:
+        for corner in corners:
+            corner.order = order
+        _, watch, _ = F.choose(corners)
+        states = corner_states.States({"corners": site, **({"order": order} if order else {})})
+        return [int(c.row.intersection) for c in watch], [c["rank"] for c in states.listing()]
+
+    report, shown = both(None)
+    assert report == shown == [5, 2, 3, 4, 1]
+    # A file that says another order is followed by both, as it says.
+    other = {**corner_states.ORDER, "few": ["extra", "serious", "school"]}
+    report, shown = both(other)
+    assert report == shown == [4, 5, 1, 3, 2]
+    # The stronger corners keep each side's own order, written in the file too.
+    assert corner_states.ORDER["strong"] == {"site": "extra", "report": "score"}
+
+
+def test_a_place_to_watch_says_its_serious_crash_in_both_reports(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
+    city = _city(tmp_path)
+    crashes = _crashes()
+    crashes[[n for n, c in enumerate(crashes) if c["si"] == 4][0]]["sv"] = "2"
+    _page(city.folder / "crash_movement_map.html", crashes)
+    held = F.facts(city)
+    (watch,) = held["watch"]
+    assert watch["name"] == "Ash Street / Birch Street"
+    assert watch["severe_said"] == "One was serious."
+    for page in (city_report.briefing(held, "December 2026"), city_report.body(held, "x")):
+        part = page[page.index("Ash Street / Birch Street") :].split("</li>")[0]
+        assert "One was serious." in part
+    assert "even where one was serious or fatal" in held["watch_rule"]
 
 
 def test_a_report_without_places_to_watch_does_not_point_to_them(tmp_path: Path) -> None:
@@ -1236,7 +1352,11 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     # when it appears is a second text, so the briefing can give the rule alone.
     assert "{" not in held["watch_rule"] + held["watch_order"]
     assert f"fewer than {F.ROOM} intersections" in held["watch_order"]
-    assert "estimated walking or cycling routes come first" in held["watch_order"]
+    assert (
+        "Those with a serious or fatal crash come first, then those with the most students on"
+        " estimated school routes (modeled, not counted), then those with the most extra bike"
+        " crashes." in held["watch_order"]
+    )
     one = next(x for x in held["entries"] if x["kind"] == "corner")
     watch = held["watch"][0]
     for place, n in ((one, "one"), (watch, "watch")):
@@ -2312,7 +2432,7 @@ def test_residents_report_lists_the_staff_reports_places_with_their_counts(tmp_p
     assert "next steps" not in page  # nor its limits, which point at the staff report's
     assert f'href="{A.COUNTS}"' in page
     if found.get("watch"):
-        assert "<h2>Places to watch (weaker evidence)</h2>" in page
+        assert "<h2>Places to watch (too few crashes to be sure)</h2>" in page
     # The counts file: one row a place, counts only, the crash credit on each row.
     rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
     assert [r["name"] for r in rows] == [x["name"] for x in found["entries"]]
@@ -3811,7 +3931,7 @@ def test_changed_corners_leave_the_list_or_keep_a_note(tmp_path: Path) -> None:
         _changed(spot["Cedar Street / Fir Street"], "watching", "fewer"),
         _changed(near, "noted", "no_lower"),  # about 11 m off: the same corner
     ]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     found = F.facts(city)
     names = [e["name"] for e in found["entries"]]
     assert "Cedar Street / Fir Street" not in names
@@ -3832,7 +3952,7 @@ def test_a_cleared_corner_leaves_the_list_altogether(tmp_path: Path) -> None:
     before = F.facts(city)
     spot = {c["name"]: [c["lat"], c["lon"]] for e in before["entries"] for c in e["corners"]}
     rows = [_changed(spot["Cedar Street / Fir Street"], "cleared", "not_since")]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     found = F.facts(city)
     names = [c["name"] for e in found["entries"] for c in e["corners"]]
     assert "Cedar Street / Fir Street" not in names
@@ -3847,7 +3967,7 @@ def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: P
     before = F.facts(city)
     (w,) = before["watch"]
     rows = [_changed([w["lat"], w["lon"]], "watching", "fewer")]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     found = F.facts(city)
     (kept,) = found["watch"]
     assert kept["name"] == w["name"]
@@ -3855,7 +3975,7 @@ def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: P
     assert found["changed_watching"] == []
     assert [e["name"] for e in found["entries"]] == [e["name"] for e in before["entries"]]
     rows = [_changed([w["lat"], w["lon"]], "noted", "no_lower")]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     (kept,) = F.facts(city)["watch"]
     assert kept["name"] == w["name"] and kept["change_note"]["reason"] == "no_lower"
 
@@ -3870,7 +3990,7 @@ def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
     before = F.facts(city, most=1)
     strong = [c for e in F.facts(city)["entries"] for c in e["corners"]][:2]
     rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in strong]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     found = F.facts(city, most=1)
     assert [w["name"] for w in found["changed_watching"]] == [strong[0]["name"]]
     names = [c["name"] for e in found["entries"] for c in e["corners"]]
@@ -3886,5 +4006,5 @@ def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
     # Every strong corner watched: no "ranked below the 0 places listed".
     every = [c for e in F.facts(city)["entries"] for c in e["corners"]]
     rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in every]
-    (city.folder / F.CHANGE_STATES).write_text(json.dumps({"corners": rows}))
+    (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     assert "ranked below the 0" not in city_report.body(F.facts(city, most=1), "December 2026")

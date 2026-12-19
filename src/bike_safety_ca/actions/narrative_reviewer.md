@@ -16,7 +16,7 @@ Flag a passage (by its field, and for `corners` and `watch` by its id in
 - `evidence`: mixes kinds of evidence: crashes recorded by police against what
   a similar intersection would usually have, the crash model's estimate for an
   intersection, estimated route trips (modeled, not counted), and places to
-  watch on weaker evidence. Each must be named as what it is.
+  watch, with too few crashes to be sure. Each must be named as what it is.
 - `children_first`: when `children_first` in the facts is not empty, the
   summary's first sentence is not about those intersections. An "estimated busy
   school route" is an intersection with at least 50 students a school day on
