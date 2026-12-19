@@ -92,13 +92,17 @@ FILL = (
 # The briefing's newer labels, which give way before any part a briefing had before
 # them (Geoff, 2026-12-19), in the order they go when room runs out: the places' chance
 # lines, then the count of intersections beside a count of places, then the site's list
-# names in headings, and the road owners' tags last, since staff need those most. Each is
-# marked as a part is (``fill``), only in the briefing (``_label``); ``chance`` is also in
-# ``FILL``, which the screen copy cuts.
-LABELS = ("chance", "count", "names", "roads")
+# names in headings, then the dated change notes in the risky list (so that list fits
+# where the briefing had it before them), and the road owners' tags last, since staff need
+# those most. Each is marked as a part is (``fill``), only in the briefing (``_label``);
+# ``chance`` is also in ``FILL``, which the screen copy cuts. The staff and advocate pages
+# keep every one.
+LABELS = ("chance", "count", "names", "changes", "roads")
 
 # Said once under the briefing's list where its places' chance lines were cut.
 CHANCE_CUT = "how sure each listing is"
+# Said in the briefing's closing line where a change note in its risky list was cut.
+CHANGES_CUT = "changes made at each place"
 MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
 
 
@@ -2894,8 +2898,8 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
         if r.get("city_line"):  # BF-02: as the full report says it
             line += f" {e(r['city_line'])}"
         line += _road_tag(r)
-        if r.get("change_note"):  # as the full report says it
-            line += _plain_change(r["change_note"])
+        if r.get("change_note"):  # as the full report says it; gives way in print
+            line += _label("changes", _plain_change(r["change_note"]))
         rows.append(f"<li>{line}</li>")
     # The site's list gives its figures per ten years: said once, not at each line, to
     # keep the two pages.
@@ -2993,6 +2997,10 @@ def _briefing(
         else ""
     )
     cut = instead("chance", f" {CHANCE_CUT}," if chance and rest <= 0 else "")
+    # A change note cut from the risky list stays findable in the full report, said only
+    # where one was cut: inside the risky list's part, so it goes when that list does.
+    noted = any(r.get("change_note") for r in (held.get("modelled_risk") or [])[:BRIEF_RISK])
+    cut += fill("risk", instead("changes", f" {CHANGES_CUT},")) if noted else ""
     lead = _lead_paragraph(facts, told, rest > 0)
     # The places to watch rest on too few crashes to be sure: a caution, kept where their
     # list is cut unless the opening already says it (a written opening may not).

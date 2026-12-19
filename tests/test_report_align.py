@@ -422,7 +422,10 @@ def _fit(
     return target.read_text()
 
 
-def _labelled(tmp_path: Path) -> str:
+RISKY_NOTE = {"state": "watching", "changes": [{"label": "made-up bike lane", "month": "2024-08"}]}
+
+
+def _labelled(tmp_path: Path, noted: bool = True) -> str:
     city = _city(tmp_path)
     path = city.folder / "ranking" / "intersection_ranking.csv"
     table = pd.read_csv(path)
@@ -433,6 +436,8 @@ def _labelled(tmp_path: Path) -> str:
     # A card fact: what the first place's crashes share (made up).
     first = held["entries"][0]
     first["shared_conflict"] = {"conflict": "made-up kind", "crashes": "city.listed_places"}
+    if noted:  # a dated change at the first corner of the risky list (made up)
+        held["modelled_risk"][0]["change_note"] = RISKY_NOTE
     return city_report.briefing(held, "December 2026")
 
 
@@ -455,33 +460,66 @@ def test_the_newer_labels_never_take_a_parts_room(
     assert city_report.RISK_STEP_BEFORE in printed
     assert "intersections)" not in printed and "On a state highway" not in printed
     assert 'class="sure"' not in printed and city_report.CHANCE_CUT in printed
+    assert "made-up bike lane" not in printed and city_report.CHANGES_CUT in printed
     assert "too few crashes to be sure" in printed
-    # The crash patterns as long as all four labels together: the room goes to them,
+    # The crash patterns as long as all five labels together: the room goes to them,
     # not to the labels, which would fit there in their place.
-    big = _fit(tmp_path, monkeypatch, page, {"patterns": 4}, len(parts) - 1 + 4)
+    big = _fit(tmp_path, monkeypatch, page, {"patterns": 5}, len(parts) - 1 + 5)
     assert city_report.filled(big) == parts
 
 
 def test_the_newer_labels_give_way_in_their_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The chance lines go first, then the intersection counts, then the list names, and
-    # the road tags last, since staff need them most.
+    # The chance lines go first, then the intersection counts, then the list names, then
+    # the risky list's change notes, and the road tags last, since staff need them most.
     page = _labelled(tmp_path)
     parts = [p for p in city_report.filled(page) if p not in city_report.LABELS]
     for room, kept in [
-        (len(parts) + 4, ["chance", "count", "names", "roads"]),
-        (len(parts) + 3, ["count", "names", "roads"]),
-        (len(parts) + 2, ["names", "roads"]),
+        (len(parts) + 5, ["chance", "count", "names", "changes", "roads"]),
+        (len(parts) + 4, ["count", "names", "changes", "roads"]),
+        (len(parts) + 3, ["names", "changes", "roads"]),
+        (len(parts) + 2, ["changes", "roads"]),
         (len(parts) + 1, ["roads"]),
     ]:
         printed = _fit(tmp_path, monkeypatch, page, {}, room)
         assert city_report.filled(printed) == parts + kept
     # One goes only once every one before it has gone: road tags too long to fit take
     # the rest with them, though a shorter one would fit.
-    printed = _fit(tmp_path, monkeypatch, page, {"roads": 9}, len(parts) + 3)
+    printed = _fit(tmp_path, monkeypatch, page, {"roads": 9}, len(parts) + 4)
     assert city_report.filled(printed) == parts
     # On screen, the labels stay and only the optional parts go.
     shown = city_report.plain(page)
     assert "On a state highway" in shown and city_report.LIST_HEADING in shown
     assert 'class="sure"' not in shown
+
+
+def test_a_cut_change_note_stays_findable_and_only_where_one_was_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Follow-up on #455: the risky list's change notes give way so the list fits where it
+    # did before them; the closing line then says the full report has them.
+    page = _labelled(tmp_path)
+    parts = [p for p in city_report.filled(page) if p not in city_report.LABELS]
+    closing = re.compile(r'<p class="map-address">.*?</p>', re.S)
+    kept = city_report.bare(_fit(tmp_path, monkeypatch, page, {}, len(parts) + 2))
+    assert "made-up bike lane" in kept and city_report.CHANGES_CUT not in kept
+    cut = city_report.bare(_fit(tmp_path, monkeypatch, page, {}, len(parts) + 1))
+    assert "made-up bike lane" not in cut
+    line = closing.search(cut)
+    assert line and city_report.CHANGES_CUT in line.group()
+    # The risky list itself cut: its notes go with it, and the pointer too.
+    gone = _fit(tmp_path, monkeypatch, page, {"risk": 99}, len(parts) - 1)
+    assert "risk" not in city_report.filled(gone)
+    assert city_report.CHANGES_CUT not in city_report.bare(gone)
+    # No note in the risky list: nothing cut, no pointer.
+    unnoted = _labelled(tmp_path / "unnoted", noted=False)
+    assert "changes" not in city_report.filled(unnoted)
+    bare = city_report.bare(_fit(tmp_path, monkeypatch, unnoted, {}, len(parts)))
+    assert city_report.CHANGES_CUT not in bare
+    # Other pages are unmarked: the note always stands there.
+    held = F.facts(_city(tmp_path / "staff"))
+    held["modelled_risk"][0]["change_note"] = RISKY_NOTE
+    facts = city_report.Facts(held)
+    risky = city_report._risk(facts, {})
+    assert "made-up bike lane" in risky and "<!--" not in risky

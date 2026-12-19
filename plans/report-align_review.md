@@ -6,10 +6,10 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 
 ## Current state
 
-- Status: complete (loop `report-align-3` accepted in round 1)
+- Status: complete (loop `report-align-4` accepted in round 1)
 - Next action: commit and push to PR #455 (not to be merged or published until Geoff says)
-- Base commit: `39d4e9f107a0efb12d84038ef356762517c8c672` (loop 2's accepted commit); snapshot: `/tmp/bsc-review/report-align-3-r1/`
-- Open findings: none (loops 1, 2 and 3 closed)
+- Base commit: `7277b42eb8c1b36917517a781643c27b57d1ff1e` (loop 3's accepted commit); snapshot: `/tmp/bsc-review/report-align-4-r1/`
+- Open findings: none (loops 1 to 4 closed)
 - Decisions needed from the user: none
 
 ## Loop
@@ -282,4 +282,53 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 - The staged diff passed the reverse check. All 358 focused tests in test_report_align.py, test_actions.py and test_site.py passed, including the separate Chrome two-page print test.
 - Verified that fitting tries the existing parts before restoring labels in strict priority order. Across all 256 combinations of the synthetic briefing’s eight marked options, the watch caution remained, the heading followed the names setting, and each version had either chance lines or the full-report pointer.
 - I did not repeat the ten-city print comparison. The handoff identifies one risky list already absent at the base of PR #455. No new blocking regression found in this snapshot.
+- Verdict: accepted
+
+## Loop 4
+
+- Loop ID and round: `report-align-4`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-align`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-19T12:23:00Z`
+
+## Handoff, loop 4 round 1
+
+- Tree: `0a5819a37e73733501c968c04b9e902ec0094f8e`
+- Snapshot: `/tmp/bsc-review/report-align-4-r1/` (`staged.diff` is against `7277b42`, loop 3's accepted commit)
+- Purpose: loop 3 left one briefing without the risky list it had on main, pushed out by
+  the risky list's dated "Changed: ..." notes from the base PRs. Those notes now give way
+  too, in the briefing only, so every briefing keeps every part it had on main.
+- The change:
+  - `LABELS = ("chance", "count", "names", "changes", "roads")`: the change notes go
+    after the list names and before the road tags.
+  - `_brief_risk` marks each change note with `_label("changes", ...)`. `_risk` (staff
+    and advocate pages) and the change notes elsewhere are unmarked and always kept.
+  - Where the briefing's risky list (its first `BRIEF_RISK`) has a change note, the
+    closing line gets `fill("risk", instead("changes", " changes made at each place,"))`
+    (`CHANGES_CUT`): shown only when the risky list is kept and its notes were cut; it
+    goes with the risky list when that list is cut, and is absent where no note exists.
+- Verification:
+  - `make check` | this snapshot | pass, 2303 tests | slow deselected | bsc-implementer-3
+  - Tests (made-up data): the two label tests now include "changes" (five labels, the
+    order checked step by step); new `test_a_cut_change_note_stays_findable_and_only_where_one_was_cut`
+    (note kept with room, cut with the pointer in the closing line, no pointer once the
+    risky list is cut or when no note exists, `_risk` keeps the note unmarked).
+  - Local check, not committed: the 10 report cities' briefings built on origin/main
+    (545ab10) and on this snapshot into scratch folders, print fit with `print_briefing`
+    (small maps off on both). All 10 keep every part their main briefing had, and all 10
+    print on two pages. Labels given way: chance lines in 8 of 10; one city also cut its
+    counts, list names and change notes, and shows both pointers. Labels sitting only in a
+    risky list that was also absent on main are not counted as cut. Counts and part names
+    only.
+- Settled decisions (do not re-report): loops 1 to 3's decisions stand; the label order
+  above; the pointer shown only where a note was cut.
+- Known limitations: greedy fitting; the 10-city check ran without the small maps.
+
+## Verdict, report-align-4, round 1
+
+- Tree: 0a5819a37e73733501c968c04b9e902ec0094f8e
+- The staged diff passed the reverse check. All 181 tests in test_report_align.py and test_actions.py passed, including the separate Chrome two-page print test.
+- Verified the label order and the briefing-only scope. Across all 512 combinations of the synthetic briefing’s nine options, the closing pointer appeared exactly once when the risky list stayed and its note was cut. Removing that list removed both the pointer and note. The watch caution and chance fallback behaved as intended.
+- I did not independently repeat the ten-city print comparison. No blocking findings.
 - Verdict: accepted
