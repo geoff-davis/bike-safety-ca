@@ -94,6 +94,24 @@ and the Merritt Court / North Gordon Way page; `noindex` sent; and
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
 corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-19 at about 19:34 UTC `main` at `aefedce` was published with
+`make publish` (`make site`, no `--reports`) as deployment `dfd75d1c`; the one
+before it, `48da63ea`, is the rollback. It carries the report-map template
+(PR 462: a city report's picture numbers only the report's own places) in the 22
+cities' crash maps, rebuilt with it (PR 464), and the publish log of PR 461.
+Nothing a visitor sees changes: against the build published before it, every
+HTML page is byte-identical except the 22 crash maps, whose only change is the
+template code gated on `window.REPORT_MARKS`, which no site page sets, so the
+site maps' data, numbers, change ticks and crash marks are the same; the PDFs
+that differ have identical text. Checked before the upload: 314 pages, no
+`report/`, `slides/`, briefing or residents' pages, `X-Robots-Tag: noindex` in
+`_headers`, all 240 earlier corner addresses present. Checked live: the home,
+Los Altos and Oakland pages; Los Altos rows 1 to 10 and its crash map numbers;
+the Foothill Expressway / West Edith Avenue page ("still #6 of the 20 risky
+intersections"); a Los Altos school route map; `noindex` sent; and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
+corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
