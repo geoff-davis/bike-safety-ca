@@ -56,6 +56,29 @@ def test_watched_corners_leave_the_list_and_the_rest_move_up() -> None:
     assert marks[1]["t"] == "Changed: Protected bike lane on Elm Street, May 2022."
 
 
+def test_a_watched_or_cleared_corner_on_the_risky_list_gets_its_change_line() -> None:
+    # The risky list is the model's: a change takes no corner off it, so its pop-up says
+    # only what was changed and when ("risky"), even where the city has no stand-out list.
+    ranked = [
+        {"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0},
+        {"c": 2, "n": "G / H", "lat": 37.1, "lon": -122.0},
+        {"c": 3, "n": "I / J", "lat": 37.2, "lon": -122.0},
+    ]
+    rows = [
+        _row([37.0, -122.0], "cleared", "not_since"),
+        _row([37.1, -122.0], "watching", "watch_years"),
+        _row([37.2, -122.0], "noted", "paint_only"),  # keeps its place: no line
+    ]
+    kept, marks = changed.split(_standouts(), rows, ranked)
+    assert kept is not None and [c["n"] for c in kept["c"]] == ["C / D", "E / F"]
+    risky = [(m["n"], m["t"]) for m in marks if m["s"] == "risky"]
+    said = "Changed: Protected bike lane on Elm Street, May 2022."
+    assert risky == [("A / B", said), ("G / H", said)]
+    assert [m["n"] for m in marks if m["s"] != "risky"] == []  # A / B is cleared: no ring
+    assert changed.split(None, rows, ranked) == (None, marks)
+    assert changed.split(None, [], ranked) == (None, [])
+
+
 def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
     # Geoff, 2026-12-18: no counts, rates, shares, history or word on how it has gone.
     share = {"before": {"share": 20.0, "per_year": 3.0}, "since": {"share": 8.0, "per_year": 1.5}}
@@ -79,6 +102,22 @@ def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
         changes=[{"month": "2022-05", "label": "Green paint", "note_only": "paint_only"}],
     )
     assert changed.note(paint) == "Changed: Green paint, May 2022 (paint only)."
+
+
+def test_a_label_that_names_a_year_is_not_dated_again() -> None:
+    # "scheduled to finish Mar 2021, March 2021" said the date twice: a label naming a
+    # year keeps it alone, in the stand-out notes and the risky line alike.
+    upgrade = [{"month": "2021-03", "label": "Signal upgrade, scheduled to finish Mar 2021"}]
+    row = _row([37.0, -122.0], "cleared", "not_since", changes=upgrade)
+    assert changed.note(row) == "Changed: Signal upgrade, scheduled to finish Mar 2021."
+    watched = changed.note(row | {"state": "watching"})
+    assert watched.startswith("Changed, still watching: Signal upgrade, scheduled to finish")
+    assert "March 2021" not in watched
+    _, marks = changed.split(None, [row], [{"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0}])
+    assert marks[0]["t"] == "Changed: Signal upgrade, scheduled to finish Mar 2021."
+    # A street named like a month is not a date.
+    assert changed.dated("Marsh Road lanes", "May 2022") == "Marsh Road lanes, May 2022"
+    assert changed.dated("Route 101 ramp", "May 2022") == "Route 101 ramp, May 2022"
 
 
 def test_no_file_or_no_rows_changes_nothing(tmp_path: Path) -> None:

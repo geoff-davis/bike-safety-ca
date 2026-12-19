@@ -528,7 +528,7 @@ function counted(rs,key){const n={};for(const r of rs){const k=key(r);if(k)n[k]=
 // which reaches 250px into the map there and is drawn over pop-ups, never covers all of it, however the pop-up was opened (see fitPop).
 // What the model's lists say of a corner, in its crashes' pop-up: stand-out, and its rank among the risky intersections.
 const modelSays=key=>{const u=unBy.get(key),k=rankAt.get(key),s=[];if(u)s.push(`<div class="meta"><b>More crashes than similar intersections, number ${u.c}:</b> ${esc(u.w)}</div>`);
-  if(k)s.push(`<div class="meta"><b>Risky intersection, rank ${k.c}:</b> ${abt(k.e)} bike crashes expected ${esc(PER)} at an intersection like this.</div>`);return s.join("");};
+  if(k)s.push(`<div class="meta"><b>Risky intersection, rank ${k.c}:</b> ${abt(k.e)} bike crashes expected ${esc(PER)} at an intersection like this.</div>`+rkLine(key,"meta"));return s.join("");};
 function sitePopup(s,rs){
   const ys=rs.map(r=>r.y),sev=counted(rs,r=>r.sv&&SEV[r.sv]),pats=counted(rs,r=>r.pk).slice(0,3),nd=rs.filter(dark).length;
   return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div><div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(k)}</td></tr>`).join("")}</table>`:""}${modelSays(at(s.lat,s.lon))}${level()<2?`<div class="meta zoom"><a href="#" data-zoom="${s.lat},${s.lon}">Zoom in to its collision diagrams</a></div>`:""}</div>`;
@@ -819,7 +819,7 @@ const lineTag=k=>k.l?`<span class="tag line">${esc(k.l.length?"On the boundary w
 const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));
 // A ranked corner's pop-up gives its rank (and its rank in the wider area), its name and city line, then a line each for
 // its roads, its crashes recorded, the estimate (also over the count's years) and why the estimate tops the count (#308).
-const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Expected at an intersection like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.</div>`}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
+const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Expected at an intersection like this: about ${e.toFixed(1)} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
 const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
 // Biggest first, so a small circle is never hidden under a larger neighbour.
@@ -874,7 +874,7 @@ if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;
 // are purple rings (on as the page opens) and the risky intersections blue square frames (off); in the risky and stand-out
 // views the recorded crashes (every one on this map) and the other model layer are off as the page opens. Rings and frames are
 // outlines, so nothing under them is hidden. The filters choose the crashes, never the marks. The address keeps a choice that
-// differs from the opening one (marks=risk,unusual, or marks=none).
+// differs from the opening one (marks=risk,unusual, or marks=none). A layer ticked or unticked in one view is so in the others too.
 // Changed corners (issue 414, watching rule 2026-12-18): a stand-out corner with a physical change in its watching years is
 // being watched: off the numbered list, a dashed grey ring with no number (on as the page opens). One that keeps its place has a
 // green tick by its ring and the dated note in its pop-up.
@@ -883,9 +883,13 @@ const CHW=CHANGED.filter(k=>k.s==="watching"),CHGREY="#5b6670",CHGREEN="#2e7d4f"
 const MKOK=v=>v==="changed"?CHW.length>0:v==="unusual"?UNUSUAL.c.length>0:v==="risk"?RANKED.length>0:v==="crashes"?DATA.length>0:v==="streets"?STUDY.length>0:v==="kinds"?KINDS.length>0:false,mkOf={};
 for(const v of MKALL)mkOf[v]=new Set(MKDEF[v].filter(MKOK));
 let marked=mkOf.crashes; // the view's own choice: see swap
+// A layer ticked or unticked carries to the other views (each opens with its own choice until then), but for the view it leads.
+const tick=(o,on)=>{for(const [v,m] of Object.entries(mkOf))if(v!==o){if(on)m.add(o);else m.delete(o);}};
 const MARKS0=()=>MKDEF[byId("view").value||"crashes"].filter(MKOK);
 const unBy=new Map(UNUSUAL.c.map(k=>[at(k.lat,k.lon),k])),MKBLUE="#1f4f96";
-const chBy=new Map(CHANGED.map(k=>[at(k.lat,k.lon),k])),chNoted=key=>{const k=chBy.get(key);return k&&k.s==="noted"?k:null;};
+// A changed corner on the risky list, watched or cleared ("risky"): its pop-ups there say what was changed and when.
+const rkCh=new Map(CHANGED.filter(k=>k.s==="risky").map(k=>[at(k.lat,k.lon),k])),rkLine=(key,c="pl")=>{const k=rkCh.get(key);return k?`<div class="${c}">${esc(k.t)}</div>`:"";};
+const chBy=new Map(CHANGED.filter(k=>k.s!=="risky").map(k=>[at(k.lat,k.lon),k])),chNoted=key=>{const k=chBy.get(key);return k&&k.s==="noted"?k:null;};
 const chLine=(la,lo)=>{const k=chNoted(at(la,lo));return k?`<div class="pl"><b style="color:${CHGREEN}">✓</b> ${esc(k.t)}</div>`:"";};
 const chPop=k=>`<div class="pm">Changed corner, still watching</div><b>${esc(k.n)}</b><div class="pl">${esc(k.t)}</div>${see(k.lat,k.lon)}`;
 {const mp=map.createPane("marks");mp.style.zIndex=455;mp.style.pointerEvents="none"; // above the crashes, below the pop-ups: only a mark's own line takes a click
@@ -1538,7 +1542,7 @@ function legend(){legendBody();const d=lg.getContainer().querySelector(".kb");le
   let mk=d.querySelector(".markk");if(!mk){d.insertAdjacentHTML("beforeend",'<div class="markk"></div>');mk=d.querySelector(".markk");}mk.innerHTML=markKey();
   const lb=byId("lyrbox"),lw=byId("lyr");if(lb){const h=markKey(true);lb.innerHTML=h;if(lw)lw.hidden=!h;}
   // The Layers menu by the view tabs and the key's "Also show" are the same choice: a change in either redraws both.
-  for(const box of [mk,lb])for(const b of box&&box.querySelectorAll?box.querySelectorAll("input[data-mk]"):[])b.onchange=()=>{if(b.checked)marked.add(b.dataset.mk);else marked.delete(b.dataset.mk);
+  for(const box of [mk,lb])for(const b of box&&box.querySelectorAll?box.querySelectorAll("input[data-mk]"):[])b.onchange=()=>{tick(b.dataset.mk,b.checked);
     if(odd())legendLevel=-1;legend(); // the stand-out key names the grey dots only while they are drawn (CLV-03), the labels say what is drawn (CLV-04)
     const nb=box.querySelector(`input[data-mk="${b.dataset.mk}"]`);if(nb&&nb.focus)nb.focus();draw();};}
 const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os.length)return "";

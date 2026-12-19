@@ -396,10 +396,10 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     assert "Birch" not in listed
 
 
-def _alder_changed(tmp_path: Path, state: str) -> tuple[str, str]:
+def _alder_changed(tmp_path: Path, state: str, published: bool = False) -> tuple[str, str]:
     """Exampleton with Alder, weak and first before weak corners went last, off the risky
     list's five, changed in January 2020 and in ``state``: the city page and Alder's
-    page."""
+    page ("" without one). ``published``: Alder's page was on the published site."""
     corners = [(11, "Alder Street / First Street", 2, 2.6, 0.99), *CORNERS[1:]]
     ranked = _ranking(corners).assign(rank=[9, 1, 2, 3, 4, 5, 6])
     config = _outputs(tmp_path)
@@ -422,6 +422,10 @@ def _alder_changed(tmp_path: Path, state: str) -> tuple[str, str]:
         "at": [37.011, -122.011],
     }
     (folder / changed.FILE).write_text(json.dumps({"corners": [row]}))
+    if published:
+        (config.parent / site.PUBLISHED_CORNERS).write_text(
+            "exampleton/corner/alder-street-first-street\n"
+        )
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = out / "exampleton"
@@ -429,21 +433,26 @@ def _alder_changed(tmp_path: Path, state: str) -> tuple[str, str]:
     return (city / "index.html").read_text(), alder.read_text() if alder.exists() else ""
 
 
-def test_a_weak_corner_watched_or_cleared_keeps_its_page(tmp_path: Path) -> None:
+def test_a_weak_corner_watched_keeps_its_page_and_a_cleared_one_is_on_no_list(
+    tmp_path: Path,
+) -> None:
     # FW-01: the old list passed Alder, first and off the numbered list, on its way to
-    # five and gave it a page with no number. It keeps that page, but is off the list
-    # the city page's weak links follow.
-    for state in ("watching", "cleared"):
-        page, alder = _alder_changed(tmp_path / state, state)
-        assert alder, state
-        assert f"{FEW_SAID}." in alder
-        assert "More crashes than similar intersections #" not in alder
-        links = (
-            page[page.index("Their pages:") :].split("</p>")[0] if "Their pages:" in page else ""
-        )
-        assert "alder-street-first-street" not in links, state
-    # A cleared corner's page says nothing of the change.
-    assert "Changed" not in _alder_changed(tmp_path / "again", "cleared")[1]
+    # five and gave it a page with no number. Still watched, it keeps that page, but is
+    # off the list the city page's weak links follow.
+    page, alder = _alder_changed(tmp_path / "watching", "watching")
+    assert alder and f"{FEW_SAID}." in alder
+    assert "More crashes than similar intersections #" not in alder
+    links = page[page.index("Their pages:") :].split("</p>")[0] if "Their pages:" in page else ""
+    assert "alder-street-first-street" not in links
+    # Cleared, it is off the list altogether, as on the crash map (``changed.split``): no
+    # list page, and none that says how it stood out. A page it had on the published site
+    # stays there as the kept page, which says it is no longer on the city's lists.
+    page, alder = _alder_changed(tmp_path / "cleared", "cleared")
+    assert alder == "" and "alder-street-first-street" not in page
+    page, alder = _alder_changed(tmp_path / "published", "cleared", published=True)
+    assert "no longer on Exampleton" in alder and "alder-street-first-street" not in page
+    for said in (FEW_SAID, "chance", "Changed"):
+        assert said not in alder
 
 
 def test_a_kept_weak_page_keeps_its_change_note(tmp_path: Path) -> None:
