@@ -1399,9 +1399,11 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     assert "{" not in held["watch_rule"] + held["watch_order"]
     assert f"fewer than {F.ROOM} intersections" in held["watch_order"]
     assert (
+        # "Modeled, not counted" is said in the opening and the limits, not here (Geoff,
+        # 2026-12-19).
         "Those with a serious or fatal crash come first, then those with the most students on"
-        " estimated school routes (modeled, not counted), then those with the most extra bike"
-        " crashes." in held["watch_order"]
+        " estimated school routes, then those with the most extra bike crashes."
+        in held["watch_order"]
     )
     one = next(x for x in held["entries"] if x["kind"] == "corner")
     watch = held["watch"][0]
@@ -1426,12 +1428,11 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     page = city_report.body(held, "December 2026")
     badge = (
         "<strong>Estimated busy school route.</strong> The cycling routes to school of an"
-        " estimated 162 students pass through this intersection each school day (modeled, not"
-        " counted)."
+        " estimated 162 students pass through this intersection each school day."
     )
     trips = (
         "At least 180 people's estimated walking routes to Main Street pass through this"
-        " intersection each day (modeled, not counted)"
+        " intersection each day"
     )
     card = page[page.index(f">{html.escape(one['name'])}<") : page.index("Places to watch")]
     assert badge in card and trips + "." in card
@@ -1467,7 +1468,7 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     page = city_report.body(held, "December 2026")
     assert (
         "On estimated routes to Elm Elementary. At least 162 students' cycling routes to school"
-        " pass through this intersection each school day (modeled, not counted)."
+        " pass through this intersection each school day."
     ) in page
     # TO-01: a corridor whose trips and school count are from different corners keeps
     # both, each with its corner, even where schools are all studied.
@@ -1516,7 +1517,11 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # Figures appear in the facts' own words.
     first = held["entries"][0]["figures"]
     # The counts as a row of figures; the corner with a serious or fatal crash marked.
-    assert f"<b>{held['numbers'][first['bike_crashes']]['text']}</b> bike crashes" in page
+    # The bike crashes are said once in words, in the line by the bars, not again in the
+    # row (Geoff, 2026-12-19).
+    crashes = held["numbers"][first["bike_crashes"]]["text"]
+    assert f"<b>{crashes}</b> bike crashes" not in page
+    assert f"Police recorded {crashes} bike crashes" in page
     assert 'class="corner severe"' in page and '<li class="sev"><b>' in page
     # The first page's headline figures are the facts' own.
     listed = held["numbers"]["city.listed_bike_crashes"]
@@ -1572,8 +1577,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # TC-02: facts from before the count was one mode's held both modes added, which
     # can count a student twice: trips, in the words they were given with.
     assert (
-        "walking and cycling trips to school pass through this intersection each school day"
-        " (modeled, not counted)"
+        "walking and cycling trips to school pass through this intersection each school day."
     ) in badge
     assert "students" not in badge[: badge.index("</p>")]
     assert "trips in all pass through this intersection each day" in shown
@@ -1809,6 +1813,12 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert ">Main Street and Oak Street</a>" in page
     assert "A difficult crossing is one that scores 3 or more points in the study." in page
     assert "What the route studies found" in page
+    # "Modeled, not counted" once in the opening and once in the limits, not at each
+    # place (Geoff, 2026-12-19).
+    assert page.count("modeled, not counted") == 2
+    opening = page[page.index("<h2>What this report finds</h2>") : page.index("Places to start")]
+    limits = page[page.index("<h2>How the list was made, and its limits</h2>") :]
+    assert "modeled, not counted" in opening and "modeled, not counted" in limits
     assert '<span class="at">At place to watch 1.</span></li>' in page
     # City-wide, grouped under the study's name: each line starts with what it found.
     assert '<h3>Town schools</h3><ul class="findings"><li>A difficult crossing at <a' in page
@@ -2773,32 +2783,39 @@ def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None
     }
     held["plan_lines"] = {"plan": plan, "entries": {first: [item]}}
     page = city_report.body(held, "December 2026")
-    # Each claim names the plan and its page, linked to that page.
+    # Each claim names its page, linked to that page; the plan is named in full once in
+    # the section (Geoff, 2026-12-19).
     assert (
         "In the city's plan: Maple Avenue, Oak Street to Elm Road (cycling, priority High),"
-        ' <a href="https://example.org/plan.pdf#page=12">Made-up Active Plan, page 12</a>.'
+        ' <a href="https://example.org/plan.pdf#page=12">page 12</a>.'
     ) in page
+    named = (
+        '<p class="plan">The city\'s plan here is <a href="https://example.org/plan.pdf">the'
+        " Made-up Active Plan</a>. Each item gives its page or project ID.</p>"
+    )
+    section = page[page.index("<h2>Places to start") :]
+    assert section[: section.index('<ol class="corners">')].endswith(named)
     # One line for each listed place the plan does not name (and for each place to watch
     # and corner the model ranks, none of them named either).
     others = len(held.get("watch", [])) + sum(
         1 for r in held.get("modelled_risk") or [] if not r.get("listed")
     )
-    assert page.count("The Made-up Active Plan does not name this place.") == len(rest) + others
+    assert page.count("The city's plan does not name this place.") == len(rest) + others
     assert f"The Made-up Active Plan names 1 of the {len(rest) + 1} places listed here." in page
     # PL-04: a plan whose url plan_sources.yaml does not mark as opening the PDF itself
     # (a landing page) is linked without a page number.
     plan |= {"url": "https://example.org/plan", "page_links": False}
     page = city_report.body(held, "December 2026")
-    assert '<a href="https://example.org/plan">Made-up Active Plan, page 12</a>' in page
+    assert '<a href="https://example.org/plan">page 12</a>' in page
     # A place the plan does not name is given the nearest item, in feet to the nearest 10
     # (113 m is 371 feet).
     plan |= {"url": "https://example.org/plan.pdf", "page_links": True}
     held["plan_lines"]["nearest"] = {rest[0]: {**item, "street": "Oak Street", "metres": 113}}
     near = city_report.body(held, "December 2026")
     assert (
-        "The Made-up Active Plan does not name this place. The nearest item in the plan is"
+        "The city's plan does not name this place. The nearest item in the plan is"
         " about 370 feet away: Oak Street, Oak Street to Elm Road (cycling, priority High),"
-        ' <a href="https://example.org/plan.pdf#page=12">Made-up Active Plan, page 12</a>.'
+        ' <a href="https://example.org/plan.pdf#page=12">page 12</a>.'
     ) in near
     # Without saved plan items the report says nothing of a plan.
     del held["plan_lines"]
@@ -2831,10 +2848,10 @@ def test_a_place_on_a_street_the_plan_names_without_limits() -> None:
         },
     }
     facts = cr.Facts(held)
-    link = '<a href="https://example.org/p.pdf#page=4">Made-up Plan, page 4</a>'
+    link = '<a href="https://example.org/p.pdf#page=4">page 4</a>'
     said = f"Oak St (cycling, no priority given), {link}"
     assert cr._in_plan(facts, {"id": "corner.1"}) == (
-        '<p class="plan">The Made-up Plan names this street but does not say where along it:'
+        '<p class="plan">The city\'s plan names this street but does not say where along it:'
         f" {said}.</p>"
     )
     two = cr._in_plan(facts, {"id": "corner.2"})
@@ -2842,7 +2859,7 @@ def test_a_place_on_a_street_the_plan_names_without_limits() -> None:
     # 64 m is 210 feet.
     assert "The nearest item in the plan is about 210 feet away: Pine, A to B" in two
     assert cr._plan_note(facts, ["corner.1"]) == (
-        f' <span class="plan">The Made-up Plan names this street but not where along it: {said}.</span>'
+        f' <span class="plan">The city\'s plan names this street but not where along it: {said}.</span>'
     )
     # The count of places the plan names is not raised by a street named without limits.
     assert "0 of the 2 places listed here" in cr.plan_summary(facts)
@@ -2893,17 +2910,17 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     said_bare = cr.plan_summary(cr.Facts(bare))
     assert "not counting" not in said_bare and "places listed here" not in said_bare
     assert "intersections where the model expects the most bike crashes and 1 of the 3" in said_bare
-    link = '<a href="https://example.org/p.pdf#page=7">Made-up Plan, page 7</a>'
+    link = '<a href="https://example.org/p.pdf#page=7">page 7</a>'
     said = f"Oak St, A to B (cycling, no priority given), {link}"
     # The same item twice is said once.
     assert cr._plan_note(facts, [route_id(places[0])]) == (
         f' <span class="plan">In the city\'s plan: {said}.</span>'
     )
     assert cr._plan_note(facts, [route_id(places[1])]) == (
-        ' <span class="plan">The Made-up Plan does not name it.</span>'
+        ' <span class="plan">The city\'s plan does not name it.</span>'
     )
     assert cr._plan_note(facts, [route_id(barrier)]) == (
-        ' <span class="plan">The Made-up Plan does not name it. The nearest item in the plan is'
+        ' <span class="plan">The city\'s plan does not name it. The nearest item in the plan is'
         f" about 210 feet away: {said.replace('Oak St', 'Pine')}.</span>"
     )
     # Every section says a plan item the same way: a place to watch's line and a route
@@ -3714,7 +3731,8 @@ def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None
     said = cr._plan_said(plan, item)
     assert "Maple Avenue, Oak Street to Elm Road" in said
     assert "(Class IV Separated Bikeway, Short Term, priority Yes)" in said
-    assert '<a href="https://example.org/projects.xls">Town Bike Plan (2019), proposed' in said
+    # The row alone: the section names the plan once (Geoff, 2026-12-19).
+    assert '<a href="https://example.org/projects.xls">proposed projects, ID 3007</a>' in said
     assert "page" not in said
     # The residents' report lists the place by the row, said to be a table row.
     plans, source = build.lined_plans({"plan": plan, "entries": {"corner.1": [item]}})
@@ -3730,6 +3748,88 @@ def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None
     )
     assert f"place {first['place']} (proposed projects, ID 3007)" in page
     assert "by the row of the plan's project tables" in page and "PDF" not in page
+
+
+def test_a_place_gives_three_plan_items_and_counts_the_rest() -> None:
+    # Geoff, 2026-12-19: each place gives at most three plan items, each by its page or
+    # row alone, then how many more the plan has there; one intersection named from
+    # either street is said once.
+    from bike_safety_ca.site import city_report as cr
+
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p.xls"}
+    rows = [
+        {
+            "type": "bike",
+            "kind": "segment",
+            "street": "Oak St",
+            "cross_a": f"{i} St",
+            "cross_b": f"{i + 1} St",
+            "page": None,
+            "row": f"projects, ID {i}",
+        }
+        for i in range(1, 6)
+    ]
+    spot = {"type": "bike", "kind": "spot", "street": "Oak St", "cross_a": "Elm St", "page": 3}
+    turned = dict(spot, street="Elm St", cross_a="Oak St", row="intersections, ID 9", page=None)
+    held: dict[str, Any] = {
+        "plan_lines": {"plan": plan, "entries": {"corner.1": [spot, turned, *rows]}}
+    }
+    said = cr._in_plan(cr.Facts(held), {"id": "corner.1"})
+    assert said.count("<a ") == 3 and said.endswith("; and 3 more in the plan.</p>")
+    assert ">page 3</a>" in said and ">projects, ID 1</a>" in said and "Made-up Plan" not in said
+    assert "intersections, ID 9" not in said  # the same intersection from Elm St
+    # RT-02: with no item at the place, the nearest takes one of the three: two of the
+    # street's rows, how many more, then the nearest.
+    whole = [
+        dict(r, kind="segment", cross_a=None, cross_b=None, row=f"projects, ID {i}")
+        for i, r in enumerate(rows[:4], 1)
+    ]
+    near = dict(rows[4], street="Pine St", metres=64)
+    held["plan_lines"] |= {
+        "entries": {"corner.1": []},
+        "street": {"corner.1": whole},
+        "nearest": {"corner.1": near},
+    }
+    said = cr._in_plan(cr.Facts(held), {"id": "corner.1"})
+    assert said.count("<a ") == 3 and "; and 2 more in the plan." in said
+    assert ">projects, ID 5</a>" in said  # the nearest
+    del held["plan_lines"]["street"], held["plan_lines"]["nearest"]
+    # Three or fewer: no count of more.
+    held["plan_lines"]["entries"]["corner.1"] = rows[:3]
+    assert "more in the plan" not in cr._in_plan(cr.Facts(held), {"id": "corner.1"})
+    # The section names the plan once, in full, linked.
+    assert cr.plan_named(cr.Facts(held)) == (
+        'The city\'s plan here is <a href="https://example.org/p.xls">the Made-up Plan</a>.'
+        " Each item gives its page or project ID."
+    )
+    assert cr.plan_named(cr.Facts({})) == ""
+
+
+def test_one_street_change_is_suggested_once_at_a_place() -> None:
+    # Geoff, 2026-12-19: a study that scores one change on one street as two runs of
+    # sections said it twice at one place; the one that helps the most people is kept.
+    from bike_safety_ca.site import city_report as cr
+
+    numbers = {"a": {"value": 568, "text": "568"}, "b": {"value": 853, "text": "853"}}
+    lane = {"study": "S", "mode": "bike", "treatment": "protected bike lane", "along": True}
+    one = dict(lane, label="Main Street (110 sections)", helped="a", key="k", rank=2)
+    two = dict(lane, label="Main Street (69 sections)", helped="b", key="k", rank=1)
+    other = dict(lane, label="Elm Street (3 sections)", helped="a", key="k", rank=3)
+    kept = cr._one_each(cr.Facts({"numbers": numbers}), [one, other, two])
+    assert kept == [two, other]
+    # A different change on the same street is its own suggestion.
+    signal = dict(one, treatment="signal")
+    assert len(cr._one_each(cr.Facts({"numbers": numbers}), [one, signal])) == 2
+    # RT-01: two crossings of one street on a corridor, alike in words, are two places.
+    cross = {
+        "study": "S",
+        "mode": "walk",
+        "treatment": "signal",
+        "label": "Crossing of Main Street",
+    }
+    first = dict(cross, run="walk", key="signal", rank=1, helped="b", lat=37.003)
+    second = dict(cross, run="walk", key="signal", rank=2, helped="a", lat=37.006)
+    assert cr._one_each(cr.Facts({"numbers": numbers}), [first, second]) == [first, second]
 
 
 def test_two_rows_of_a_project_table_at_one_place_are_both_said() -> None:

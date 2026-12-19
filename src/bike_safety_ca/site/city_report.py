@@ -637,10 +637,18 @@ def _figures(
     passage written with slots gives a figure only through its slot (``slots``), whose
     label says what it counts; an older passage is read for it."""
     f = entry["figures"]
-    # The counts as a row of figures, the most severe marked; the words follow.
+    # The counts as a row of figures, the most severe marked; the words follow. The
+    # bike crashes are said once in words, in the line below, beside the bars (Geoff,
+    # 2026-12-19); the briefing, with no line, gives them here.
     stats = [
-        f"<li><b>{facts.text(f['bike_crashes'])}</b>"
-        f" bike crash{'' if facts.value(f['bike_crashes']) == 1 else 'es'}</li>",
+        *(
+            [
+                f"<li><b>{facts.text(f['bike_crashes'])}</b>"
+                f" bike crash{'' if facts.value(f['bike_crashes']) == 1 else 'es'}</li>"
+            ]
+            if brief
+            else []
+        ),
         f"<li><b>{facts.text(f['injury_crashes'])}</b> with injuries</li>",
     ]
     if facts.value(f["severe_crashes"]):
@@ -723,13 +731,11 @@ def _by_children(facts: Facts, routes: Mapping[str, Any]) -> str:
         # students (the same student can be in both), in the words they were given with.
         return (
             f"{_school_badge(facts, routes)} An estimated {facts.text(routes['school_trips'])}"
-            f" walking and cycling trips to school pass through {at} each school day"
-            " (modeled, not counted)."
+            f" walking and cycling trips to school pass through {at} each school day."
         )
     return (
         f"{_school_badge(facts, routes)} The {e(mode)} routes to school of an estimated"
-        f" {facts.text(routes['school_trips'])} students pass through {at} each school day"
-        " (modeled, not counted)."
+        f" {facts.text(routes['school_trips'])} students pass through {at} each school day."
     )
 
 
@@ -760,7 +766,7 @@ def _trips(facts: Facts, place: Mapping[str, Any], corner: bool = True) -> str:
         to = _and([KINDS.get(k, k) for k in kinds]) if kinds else "schools and other destinations"
         return (
             f"An estimated {facts.text(place['trips'])} walking and cycling trips in all pass"
-            f" through {where} each day on estimated routes to {e(to)} (modeled, not counted)."
+            f" through {where} each day on estimated routes to {e(to)}."
         )
     given = place.get("trips_to") or []
     names: list[str] = [given] if isinstance(given, str) else list(given)
@@ -771,7 +777,7 @@ def _trips(facts: Facts, place: Mapping[str, Any], corner: bool = True) -> str:
     to = e(_and(names)) if 0 < len(names) <= 3 else f"{len(names)} {plural}"
     return (
         f"At least {facts.text(place['trips'])} people's estimated {e(mode)} routes to {to}"
-        f" pass through {where} each day (modeled, not counted)."
+        f" pass through {where} each day."
     )
 
 
@@ -805,7 +811,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             )
             line += (
                 f" At least {facts.text(routes[key])} students' {word} routes to school pass"
-                f" through {where} each school day (modeled, not counted)."
+                f" through {where} each school day."
             )
         out.append(line)
     seen: set[tuple[object, ...]] = set()
@@ -830,7 +836,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
         kept.append(place)
     for place in kept:
         out.append(_found(_place(facts, place), place))
-    for barrier in routes.get("barriers", []):
+    for barrier in _one_each(facts, routes.get("barriers", [])):
         out.append(_found(_barrier(facts, barrier), barrier))
     return "".join(f'<p class="routes">{line}</p>' for line in out)
 
@@ -1039,6 +1045,38 @@ def _unnamed(named: str) -> str:
     return "an unnamed street"
 
 
+# A study's street of many sections: "International Boulevard (69 sections)".
+SECTIONS = re.compile(r"\s*\(\d+ sections?\)$")
+
+
+def _one_each(facts: Facts, barriers: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """A place's barrier changes with one suggestion said once: a study can score the
+    same change on one street twice, as two runs of its sections ("a protected bike lane
+    on International Boulevard", 69 sections and 110). The one that helps the most
+    people is kept, in the place of the first (Geoff, 2026-12-19)."""
+    best: dict[tuple[object, ...], Mapping[str, Any]] = {}
+    order: list[tuple[object, ...]] = []
+    for b in barriers:
+        # Only a change along a street is grouped by its street: two crossings of one
+        # street are two places, each its own finding (RT-01).
+        key = (
+            (
+                b.get("study"),
+                b.get("mode"),
+                str(b.get("treatment")),
+                SECTIONS.sub("", str(b.get("label"))),
+            )
+            if b.get("along")
+            else (b.get("study"), b.get("run"), b.get("key"), b.get("rank"), id(b))
+        )
+        if key not in best:
+            order.append(key)
+            best[key] = b
+        elif facts.value(b["helped"]) > facts.value(best[key]["helped"]):
+            best[key] = b
+    return [best[k] for k in order]
+
+
 def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     """A barrier change from a route study's screen: what it would do for routes."""
     url = routes_link(facts, barrier, f"b:{barrier['key']}:{barrier['rank']}")
@@ -1055,7 +1093,7 @@ def _barrier(facts: Facts, barrier: Mapping[str, Any]) -> str:
     return (
         f"{_study(barrier)} estimates that a {e(str(barrier['treatment']))}"
         f" {where} would make {f'{mode} routes' if mode else 'routes'}"
-        f" easier for about {facts.text(barrier['helped'])} people (modeled, not counted)."
+        f" easier for about {facts.text(barrier['helped'])} people."
         f"{_already(facts, barrier)}"
     )
 
@@ -1368,18 +1406,44 @@ def _brief_corners(entry: Mapping[str, Any]) -> str:
 TYPE_WORDS = {"bike": "cycling", "walk": "walking", "both": "walking and cycling"}
 
 
-def _plan_ref(plan: Mapping[str, Any], page: object, row: object = "") -> str:
+def _plan_ref(plan: Mapping[str, Any], page: object, row: object = "", short: bool = False) -> str:
     """The plan's name and page, linked to that page: no plan claim goes without both.
     An item from a plan's project table is cited by its ``row`` (the table and the
-    row's ID) in place of a page, linked to the table."""
+    row's ID) in place of a page, linked to the table. ``short``: the page or row
+    alone, where the section has named the plan in full (``plan_named``)."""
     url = str(plan.get("url") or "")
+    name = "" if short else f"{e(str(plan['plan']))}, "
     if row:
-        return _linked(e(url), f"{e(str(plan['plan']))}, {e(str(row))}")
+        return _linked(e(url), f"{name}{e(str(row))}")
     # PL-04: "#page=N" only where plan_sources.yaml says the url opens the PDF itself;
     # a plan's landing page is linked as it is.
     if plan.get("page_links"):
         url += f"#page={page}"
-    return _linked(e(url), f"{e(str(plan['plan']))}, page {e(str(page))}")
+    return _linked(e(url), f"{name}page {e(str(page))}")
+
+
+# Plan items a place gives at most; the rest are counted (Geoff, 2026-12-19).
+PLAN_CAP = 3
+
+
+def plan_named(facts: Facts) -> str:
+    """The plan named in full, once in each section that cites it: its items there then
+    give only their page or project ID (Geoff, 2026-12-19). "" without a plan."""
+    lines = facts.held.get("plan_lines")
+    if not lines:
+        return ""
+    plan = lines["plan"]
+    name = _linked(e(str(plan.get("url") or "")), _the(plan["plan"]))
+    return f"The city's plan here is {name}. Each item gives its page or project ID."
+
+
+def _capped(
+    plan: Mapping[str, Any], items: Sequence[Mapping[str, Any]], room: int = PLAN_CAP
+) -> str:
+    """Up to ``room`` plan items, then how many more the plan has there."""
+    said = "; ".join(_plan_said(plan, m) for m in items[:room])
+    more = len(items) - room
+    return said + (f"; and {more} more in the plan" if more > 0 else "")
 
 
 def _the_name(name: object, first: bool = False) -> str:
@@ -1409,6 +1473,14 @@ def _distinct(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
         # OPT-01: two rows of a project table are two projects, however alike their
         # places; one row met twice is still said once.
         row = str(m.get("row") or "")
+        if m.get("kind") == "spot" and (m.get("cross_a") or m.get("cross_b")):
+            # One intersection named from either street ("Harrison St at Grand Av" and
+            # "Grand Av at Harrison St") is one place, in any row (Geoff, 2026-12-19).
+            pair = sorted(
+                _name_key(str(x)) for x in (m["street"], m.get("cross_a") or m.get("cross_b"))
+            )
+            seen.setdefault(("spot", *pair, m["type"]), m)
+            continue
         seen.setdefault((_name_key(str(m["street"])), ends, m["type"], m.get("kind"), row), m)
     return list(seen.values())
 
@@ -1423,8 +1495,8 @@ def _plan_said(plan: Mapping[str, Any], item: Mapping[str, Any]) -> str:
         # priority (Oakland's 2019 bike plan: "Short Term", priority "Yes" or "No").
         said = [str(item.get(k) or "") for k in ("project", "status")]
         about = ", ".join([x for x in said if x] or [use]) + f", {priority}"
-        return f"{e(_plan_item(item))} ({e(about)}), {_plan_ref(plan, None, item['row'])}"
-    return f"{e(_plan_item(item))} ({e(use)}, {e(priority)}), {_plan_ref(plan, item['page'])}"
+        return f"{e(_plan_item(item))} ({e(about)}), {_plan_ref(plan, None, item['row'], True)}"
+    return f"{e(_plan_item(item))} ({e(use)}, {e(priority)}), {_plan_ref(plan, item['page'], short=True)}"
 
 
 def _plan_item(item: Mapping[str, Any]) -> str:
@@ -1459,13 +1531,15 @@ def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
     if not items:
         near = (lines.get("nearest") or {}).get(entry["id"])
         street = _distinct((lines.get("street") or {}).get(entry["id"], []))
+        # The nearest item takes one of the place's ``PLAN_CAP`` (RT-02).
+        room = PLAN_CAP - 1 if near else PLAN_CAP
         # Where the plan names the place's street with no limits, it is not "not named"
         # (Geoff, 2026-12-14), though weaker than an item placed at the place.
         said = (
-            f"{_the(plan['plan'], True)} names this street but does not say where along it:"
-            f" {'; '.join(_plan_said(plan, m) for m in street)}."
+            "The city's plan names this street but does not say where along it:"
+            f" {_capped(plan, street, room)}."
             if street
-            else f"{_the(plan['plan'], True)} does not name this place."
+            else "The city's plan does not name this place."
         )
         if not near:
             return f'<p class="plan">{said}</p>'
@@ -1473,8 +1547,7 @@ def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
             f'<p class="plan">{said} The nearest item in the plan is about'
             f" {_feet(near['metres'])} away: {_plan_said(plan, near)}.</p>"
         )
-    listed = [_plan_said(plan, item) for item in _distinct(items)]
-    return f'<p class="plan">In the city\'s plan: {"; ".join(listed)}.</p>'
+    return f'<p class="plan">In the city\'s plan: {_capped(plan, _distinct(items))}.</p>'
 
 
 def plan_summary(facts: Facts) -> str:
@@ -1532,7 +1605,7 @@ def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     if items:
         # The plan is named once, in the count above the list; two items at most.
         said = "; ".join(_plan_said(plan, m) for m in items[:2]) + (
-            f"; and {len(items) - 2} more" if len(items) > 2 else ""
+            f"; and {len(items) - 2} more in the plan" if len(items) > 2 else ""
         )
         other = {"walk": "bike", "bike": "walk"}.get(str(mode))
         if other and all(m.get("type") == other for m in items):
@@ -1546,20 +1619,20 @@ def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     street = _distinct([m for i in ids for m in (lines.get("street") or {}).get(i, [])])
     if street:
         said = "; ".join(_plan_said(plan, m) for m in street[:2]) + (
-            f"; and {len(street) - 2} more" if len(street) > 2 else ""
+            f"; and {len(street) - 2} more in the plan" if len(street) > 2 else ""
         )
         return (
-            f' <span class="plan">{_the(plan["plan"], True)} names this street but not where'
+            ' <span class="plan">The city\'s plan names this street but not where'
             f" along it: {said}.</span>"
         )
     near = [n for i in ids if (n := (lines.get("nearest") or {}).get(i))]
     if near:
         m = min(near, key=lambda n: n["metres"])
         return (
-            f' <span class="plan">{_the(plan["plan"], True)} does not name it. The nearest'
+            ' <span class="plan">The city\'s plan does not name it. The nearest'
             f" item in the plan is about {_feet(m['metres'])} away: {_plan_said(plan, m)}.</span>"
         )
-    return f' <span class="plan">{_the(plan["plan"], True)} does not name it.</span>'
+    return ' <span class="plan">The city\'s plan does not name it.</span>'
 
 
 def _watch(facts: Facts) -> str:
@@ -1601,7 +1674,7 @@ def _watch(facts: Facts) -> str:
         if w.get("change_note"):
             line += _watch_change(w["change_note"])
         found = [_found(_place(facts, x), x) for x in w.get("priority_places", [])]
-        found += [_found(_barrier(facts, x), x) for x in w.get("barriers", [])]
+        found += [_found(_barrier(facts, x), x) for x in _one_each(facts, w.get("barriers", []))]
         rows.append(
             f'<li class="{"heavy" if kids.get("heavy_children") else ""}">{line}'
             + "".join(f'<span class="routes"> {x}</span>' for x in found)
@@ -1614,6 +1687,7 @@ def _watch(facts: Facts) -> str:
         "They are worth a look where many people walk and cycle.",
         e(str(facts.held.get("watch_order") or "")),
         _covers(facts),
+        plan_named(facts),
     ]
     return (
         '<section class="watch"><h2>Places to watch</h2>'
@@ -1714,11 +1788,18 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         " is the estimate for the intersection itself and includes its own crashes. The"
         " figure in the main list is for a similar intersection and leaves this"
         f" intersection's crashes out. {overlap} {_covers(facts)}</p>"
-        f'<ol class="risk">{"".join(rows)}</ol>'
+        + (_plan_para(facts) if not all(r["listed"] for r in risky) else "")
+        + f'<ol class="risk">{"".join(rows)}</ol>'
         f"{CHOSEN}"
         f'<p class="how">How the model works: <a href="{e(method)}">'
         f"{e(method.removeprefix('https://'))}</a></p></section>"
     )
+
+
+def _plan_para(facts: Facts) -> str:
+    """``plan_named`` as a paragraph of its own; "" without a plan."""
+    named = plan_named(facts)
+    return f'<p class="plan">{named}</p>' if named else ""
 
 
 def _kinds(facts: Facts, names: Mapping[str, str]) -> str:
@@ -1910,7 +1991,7 @@ def _findings(facts: Facts, names: Mapping[str, str]) -> str:
         " 35 mph or faster.</p>"
         "<p>These findings come from estimated routes. They are not designs. What a street"
         " needs is for the city's engineers to decide.</p>"
-        f"{lists}</section>"
+        f"{_plan_para(facts)}{lists}</section>"
     )
 
 
@@ -2558,6 +2639,9 @@ def _summary(facts: Facts, partial: bool = False) -> str:
             f"{len(kids)} of the {noun}s are on estimated busy school routes: {names}."
             f" {routes('each of them')}"
         )
+    elif held.get("route_studies"):
+        # Said once here and once in the limits, not at each place (Geoff, 2026-12-19).
+        lines.append("The route figures in this report are estimates: modeled, not counted.")
     lines.append(_shared(facts))
     watch = len(held.get("watch", []))
     if watch:
@@ -2755,7 +2839,7 @@ def body(
         f"<p>{_listed_rule(facts)} The figure for a similar intersection comes from the"
         f" site's crash model ({_methods('how it works and how it was tested')})."
         f"{_rounded_note()}</p></details>"
-        f'<ol class="corners">{listed}</ol>'
+        f'{_plan_para(facts)}<ol class="corners">{listed}</ol>'
         f"{_after_heading(_patterns(facts), told.get('patterns', []), plans)}"
         f"{_after_heading(_watch(facts), watched, plans)}{left_line}"
         f"{_risk(facts, names)}"
