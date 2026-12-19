@@ -9,7 +9,9 @@ since; once that old, its record since decides: listed again with a dated note, 
 keeps the corner's place with a dated note. On the map a stand-out corner that is
 still being watched leaves the numbered list (the ones below it move up) and gets a
 dashed grey ring with no number; one that keeps its place gets a tick by its ring
-and the dated note in its pop-up; a cleared one leaves the list with no mark.
+and the dated note in its pop-up; a cleared one leaves the list with no mark. Which
+corner is in which state is decided once, in ``report.corner_states``; this module
+reads the change file and words the notes.
 """
 
 from __future__ import annotations
@@ -21,8 +23,6 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-
-import pandas as pd
 
 FILE = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
 NEAR_M = 30.0  # a changed intersection within this of a stand-out corner is that corner
@@ -78,6 +78,11 @@ def note(row: Mapping[str, Any]) -> str:
     return f"Changed: {_what(row)}."
 
 
+def short(row: Mapping[str, Any]) -> str:
+    """What a risky corner's pop-up says of its change: what was changed and when."""
+    return f"Changed: {_what(row)}."
+
+
 def serious(row: Mapping[str, Any]) -> str:
     """The dated line for fatal or severe-injury bike crashes since the change: their
     years only, no count; empty without one."""
@@ -92,73 +97,3 @@ def at(rows: Sequence[Mapping[str, Any]], lat: float, lon: float) -> Mapping[str
     """The changed corner nearest (``lat``, ``lon``), within ``NEAR_M``; None if none."""
     near = sorted((_metres((lat, lon), r["at"]), i) for i, r in enumerate(rows))
     return rows[near[0][1]] if near and near[0][0] <= NEAR_M else None
-
-
-def split(
-    standouts: Mapping[str, Any] | None,
-    rows: Sequence[Mapping[str, Any]],
-    ranked: Sequence[Mapping[str, Any]] = (),
-) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    """The stand-out corners without those still being watched or cleared, numbered
-    again, and a mark for each changed stand-out corner left on the map: ``s`` "noted"
-    or "watching", ``t`` its note. A cleared corner gets no mark. Each corner of the
-    risky list (``ranked``, ``ranking.markers``) that is being watched or was cleared
-    has one too, ``s`` "risky": that list is the model's, which a change does not take
-    a corner off, so its pop-up says only what was changed and when."""
-    marks: list[dict[str, Any]] = []
-    for corner in ranked if rows else ():
-        row = at(rows, float(corner["lat"]), float(corner["lon"]))
-        if row is not None and row.get("state") in UNLISTED:
-            marks.append(
-                {
-                    "lat": corner["lat"],
-                    "lon": corner["lon"],
-                    "n": corner.get("n", ""),
-                    "s": "risky",
-                    "m": str(row["month"]),
-                    "t": f"Changed: {_what(row)}.",
-                }
-            )
-    if not standouts or not rows:
-        return (dict(standouts) if standouts else None), marks
-    kept: list[dict[str, Any]] = []
-    for corner in standouts.get("c", []):
-        row = at(rows, float(corner["lat"]), float(corner["lon"]))
-        if row is not None and row.get("state") in ("noted", "watching"):
-            marks.append(
-                {
-                    "lat": corner["lat"],
-                    "lon": corner["lon"],
-                    "n": corner.get("n", ""),
-                    "s": row["state"],
-                    "m": str(row["month"]),
-                    "t": note(row),
-                }
-            )
-        if row is None or row.get("state") not in UNLISTED:
-            kept.append(dict(corner) | {"c": len(kept) + 1})
-    return dict(standouts) | {"c": kept}, marks
-
-
-def watched(lat: float, lon: float, rows: Sequence[Mapping[str, Any]]) -> bool:
-    """Whether the corner at (``lat``, ``lon``) is a changed one off the numbered list:
-    still being watched, or cleared."""
-    row = at(rows, lat, lon)
-    return row is not None and row.get("state") in UNLISTED
-
-
-def unwatched(table: pd.DataFrame | None, rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame | None:
-    """The stand-out table without the corners still being watched or cleared, so a list numbered
-    from it matches the map's numbers (``split``)."""
-    if table is None or table.empty or not rows:
-        return table
-    where = zip(
-        pd.to_numeric(table.latitude, errors="coerce"),
-        pd.to_numeric(table.longitude, errors="coerce"),
-        strict=True,
-    )
-    keep = [
-        not (math.isfinite(lat) and math.isfinite(lon) and watched(lat, lon, rows))
-        for lat, lon in where
-    ]
-    return table[keep].reset_index(drop=True)

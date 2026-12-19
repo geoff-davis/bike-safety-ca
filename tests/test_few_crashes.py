@@ -1,5 +1,6 @@
 """A stand-out corner resting on too few crashes (Geoff, 2026-12-18): 2 or fewer bike
-crashes, none serious or fatal, is weak evidence. The printed report keeps it out of its
+crashes, however serious (Geoff, 2026-12-19), is weak evidence; a serious or fatal one
+among them is said as a fact of its own. The printed report keeps it out of its
 numbered places; the city page, the crash map and the corner pages list it after the
 others and say "Only 2 crashes: too few to be sure". One rule, ``crash_history.weak``,
 for all of them. Every corner and crash here is made up."""
@@ -17,7 +18,7 @@ from test_site import _outputs
 
 from bike_safety_ca.actions import facts
 from bike_safety_ca.model import crash_history
-from bike_safety_ca.report import changed, ranking
+from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.site import build as site
 
 FEW_SAID = "Only 2 crashes: too few to be sure"
@@ -27,8 +28,18 @@ def test_the_one_rule_for_too_few_crashes() -> None:
     assert crash_history.FEW == facts.FEW == 2
     assert crash_history.SEVERE == facts.SEVERE == ("1", "2")
     assert crash_history.weak(2, 0) and crash_history.weak(1, 0)
-    assert not crash_history.weak(2, 1)  # a serious or fatal crash: not weak
-    assert not crash_history.weak(3, 0)
+    # A serious or fatal crash among them does not make so few stronger (Geoff,
+    # 2026-12-19: in a split-half check such corners came in under the others).
+    assert crash_history.weak(2, 1) and crash_history.weak(2, 2)
+    assert not crash_history.weak(3, 0) and not crash_history.weak(3, 1)
+    # It is said on its own, after "too few to be sure".
+    assert crash_history.severe_words(0, 0, 2) == ""
+    assert crash_history.severe_words(1, 0, 2) == "One was serious."
+    assert crash_history.severe_words(2, 0, 2) == "Both were serious."
+    assert crash_history.severe_words(1, 1, 2) == "One was fatal."
+    assert crash_history.severe_words(2, 1, 2) == "One was fatal and one serious."
+    assert crash_history.severe_phrase(0, 0, 2) == "none serious or fatal"
+    assert crash_history.severe_phrase(1, 0, 2) == "one serious"
 
 
 def _corner(bike: int, crashes: list[dict[str, Any]]) -> facts.Corner:
@@ -42,8 +53,10 @@ def _corner(bike: int, crashes: list[dict[str, Any]]) -> facts.Corner:
 def test_the_report_keeps_out_the_corners_the_rule_calls_weak() -> None:
     weak = _corner(2, [{"sv": "3"}, {"sv": "4"}])
     serious = _corner(2, [{"sv": "2"}, {"sv": "4"}])
-    kept, watch, _ = facts.choose([weak, serious])
-    assert kept == [serious] and watch == [weak]
+    strong = _corner(3, [{"sv": "3"}, {"sv": "4"}, {"sv": "4"}])
+    kept, watch, _ = facts.choose([weak, serious, strong])
+    # Both 2-crash corners are places to watch, the one with a serious crash first.
+    assert kept == [strong] and watch == [serious, weak]
 
 
 # Made-up stand-out corners, in the order of their extra crashes: (intersection, streets,
@@ -51,7 +64,7 @@ def test_the_report_keeps_out_the_corners_the_rule_calls_weak() -> None:
 CORNERS = [
     (11, "Alder Street / First Street", 2, 2.6, 0.99),  # weak: 2, none serious
     (12, "Birch Street / First Street", 5, 2.5, 0.99),
-    (13, "Cedar Street / First Street", 2, 2.4, 0.97),  # 2, one serious: not weak
+    (13, "Cedar Street / First Street", 3, 2.4, 0.97),  # 3, one serious: not weak
     (14, "Dogwood Street / First Street", 4, 2.3, 0.92),
     (15, "Elder Street / First Street", 6, 2.2, 0.99),
     (16, "Fir Street / First Street", 3, 2.1, 0.99),
@@ -94,27 +107,81 @@ def _ranking(corners: list[tuple[int, str, int, float, float]]) -> pd.DataFrame:
     )
 
 
+def _states(
+    path: Path,
+    crashes: list[dict[str, Any]] | None,
+    years: tuple[int, int] | None,
+    school: dict[int, int] | None = None,
+) -> corner_states.States:
+    """The corner states decided from the ranking at ``path`` and ``crashes``, with the
+    students at each weak corner (``school``) as the route studies would give them."""
+    return corner_states.States(
+        corner_states.decide(
+            path,
+            crashes=crashes,
+            years=years,
+            school=(lambda points: school) if school is not None else None,
+        )
+    )
+
+
+def _judged(
+    path: Path,
+    crashes: list[dict[str, Any]] | None,
+    years: tuple[int, int] | None,
+    school: dict[int, int] | None = None,
+) -> pd.DataFrame:
+    """Every stand-out corner as the pages list them, from those states."""
+    found = corner_states.listing_rows(
+        ranking.read(path), _states(path, crashes, years, school), watched=True
+    )
+    assert found is not None
+    return found
+
+
+def _relisted(
+    path: Path,
+    held: dict[str, Any],
+    crashes: list[dict[str, Any]],
+    years: tuple[int, int] | None,
+    school: dict[int, int] | None = None,
+) -> dict[str, Any]:
+    """A crash map's stand-out list (``held``) as those states list it."""
+    out, _ = corner_states.map_lists(_states(path, crashes, years, school), held, (), years)
+    assert out is not None
+    return out
+
+
 def test_a_weak_corner_goes_last_and_says_it_has_too_few_crashes(tmp_path: Path) -> None:
     path = tmp_path / "intersection_ranking.csv"
     _ranking(CORNERS).to_csv(path, index=False)
     listed = ranking.unusual(path)
     assert listed is not None
-    judged = ranking.with_weak(listed, _crashes(), (2019, 2020))
-    assert judged is not None
+    judged = _judged(path, _crashes(), (2019, 2020))
     names = [ranking.label(row).split(" ")[0] for _, row in judged.iterrows()]
     assert names == ["Birch", "Cedar", "Dogwood", "Elder", "Fir", "Gum", "Alder"]
     assert judged.weak.tolist() == [False] * 6 + [True]
     alder, cedar = judged.iloc[-1], judged.iloc[1]
     assert ranking.chance(alder) == FEW_SAID
-    assert ranking.chance(cedar) == "Very unlikely"  # 2 crashes, one serious: as before
+    assert ranking.chance(cedar) == "Very unlikely"  # 3 crashes, one serious
     assert ranking.stands_out(alder, (2019, 2020)).endswith(f"over those years. {FEW_SAID}.")
     assert ranking.stands_out(cedar, (2019, 2020)).endswith("Very unlikely to be chance alone.")
-    # Without the map's crashes nothing is judged, and the list is as it was.
-    assert ranking.with_weak(listed, None, (2019, 2020)) is listed
-    assert "weak" not in listed and ranking.chance(listed.iloc[0]) == "Very unlikely"
-    # A serious crash outside the ranking's years counts with no years to hold it to.
-    every_year = ranking.with_weak(listed, _crashes(), None)
-    assert every_year is not None and not every_year.weak.any()
+    # Without the map's crashes the count still judges Alder (review SL-02): it goes last
+    # and says too few, and its severity is unknown, not none.
+    unjudged = _judged(path, None, (2019, 2020))
+    assert unjudged.streets.tolist() == judged.streets.tolist()
+    assert unjudged.weak.tolist() == [False] * 6 + [True]
+    assert unjudged.severe.isna().all() and unjudged.fatal.isna().all()
+    assert ranking.chance(unjudged.iloc[-1]) == FEW_SAID
+    assert ranking.chance(unjudged.iloc[0]) == "Very unlikely"
+    # The ranking alone, with no states, judges by the count too.
+    assert "weak" not in listed and ranking.chance(listed.iloc[0]) == FEW_SAID
+    # A serious crash outside the ranking's years counts with no years to hold it to,
+    # though it does not make Alder stronger.
+    assert alder.severe == 0
+    every_year = _judged(path, _crashes(), None)
+    assert every_year.iloc[-1].severe == 1 and every_year.iloc[-1].weak
+    assert ranking.chance(every_year.iloc[-1]) == f"{FEW_SAID}. One was fatal."
 
 
 def test_the_crash_map_s_data_puts_weak_corners_last_numbered_again(tmp_path: Path) -> None:
@@ -122,7 +189,7 @@ def test_the_crash_map_s_data_puts_weak_corners_last_numbered_again(tmp_path: Pa
     _ranking(CORNERS).to_csv(path, index=False)
     held = ranking.standouts(path, (2019, 2020))
     assert [c["n"].split(" ")[0] for c in held["c"]][:2] == ["Alder", "Birch"]
-    out = ranking.weak_last(held, _crashes(), (2019, 2020))
+    out = _relisted(path, held, _crashes(), (2019, 2020))
     assert [c["c"] for c in out["c"]] == list(range(1, 8))
     alder, cedar = out["c"][-1], out["c"][1]
     assert alder["n"].startswith("Alder") and alder["f"] is True
@@ -137,12 +204,14 @@ def test_the_crash_map_s_data_puts_weak_corners_last_numbered_again(tmp_path: Pa
     assert ranking.held_crashes(page) == _crashes()
     assert ranking.held_crashes("<html>no crashes</html>") is None
     assert ranking.held_crashes("<script>const DATA={broken</script>") is None
-    judged = ranking.with_weak(ranking.unusual(path), ranking.held_crashes(page), (2019, 2020))
+    judged = corner_states.listing_rows(
+        ranking.read(path), _states(path, ranking.held_crashes(page), (2019, 2020))
+    )
     assert judged is not None
     text = ranking.unusual_markdown(judged, "Exampleton", (2019, 2020))
     assert f"| 7 | Alder Street / First Street | 2 | about 0.2 | {FEW_SAID} |" in text
-    assert "| 2 | Cedar Street / First Street | 2 | about 0.2 | Very unlikely |" in text
-    assert "then any with only 2 bike crashes, none serious or fatal, last" in text
+    assert "| 2 | Cedar Street / First Street | 3 | about 0.2 | Very unlikely |" in text
+    assert "then any with only 2 bike crashes last: too few to be sure" in text
     assert "with the most extra" not in text
 
 
@@ -154,7 +223,8 @@ def test_the_crash_map_says_a_weak_corner_has_too_few_crashes() -> None:
             base | {"c": 1, "n": "A / B", "o": 3, "w": "3 bike crashes recorded."},
             base
             | {"c": 2, "si": 8, "n": "C / D", "lat": 34.06, "o": 2, "f": True}
-            | {"w": f"2 bike crashes recorded. {FEW_SAID}."},
+            | {"w": f"2 bike crashes recorded. {FEW_SAID}. One was serious."}
+            | {"sx": "One was serious."},
         ],
     }
     found = _node(
@@ -165,7 +235,7 @@ def test_the_crash_map_says_a_weak_corner_has_too_few_crashes() -> None:
     )
     # Its badge and circle take the weakest colour, though its chance is "very likely".
     assert found["tier"] == [1, 0]
-    assert "C / D · only 2 crashes: too few to be sure" in found["list"]
+    assert "C / D · only 2 crashes: too few to be sure. One was serious." in found["list"]
     assert "2 , very unlikely to be chance alone C / D" not in found["list"]
     assert "1 , very unlikely to be chance alone A / B" in found["list"]
     assert "Listed last, in light purple: those with only 2 bike crashes" in found["list"]
@@ -222,7 +292,7 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     city = _city(tmp_path, CORNERS)
     page = (city / "index.html").read_text()
     # Alder has the most extra crashes but rests on 2, none serious: not among the five.
-    # Cedar, with 2 and one serious, keeps its place and its wording.
+    # Cedar, with 3 and one serious, keeps its place and its wording.
     assert _rows(page) == [
         ("Birch", "Very unlikely"),
         ("Cedar", "Very unlikely"),
@@ -231,10 +301,7 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
         ("Fir", "Very unlikely"),
     ]
     assert "Alder" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
-    assert (
-        "One intersection with only 2 bike crashes, none serious or fatal, is not listed here"
-        in page
-    )
+    assert "One intersection with only 2 bike crashes is not listed here" in page
     # Off the city page's list, its page (it is the top risky intersection) gives it no
     # place among these, but says, where the stand-out text goes, it has too few crashes.
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
@@ -295,19 +362,25 @@ def test_a_map_made_before_weak_corners_went_last_keeps_its_links(tmp_path: Path
     cedar = (city / "corner" / "cedar-street-first-street" / "index.html").read_text()
     assert "crash-map.html?corner=" in cedar
     # A map made since is left as it was.
-    new = ranking.weak_last(old, _crashes(), (2019, 2020))
+    new = _relisted(path, old, _crashes(), (2019, 2020))
     again = _city(tmp_path / "again", CORNERS, new)
     assert ranking.held_unusual((again / "crash-map.html").read_text()) == new["c"]
 
 
-def test_a_stand_in_city_with_no_crash_map_judges_nothing(tmp_path: Path) -> None:
+def test_a_stand_in_city_with_no_crash_map_judges_by_the_count(tmp_path: Path) -> None:
+    # No crash map to read severity from: a 2-crash corner is still too few to be sure
+    # and goes last (review SL-02), with its severity unknown rather than none.
     folder = tmp_path / "ranking"
     folder.mkdir()
     _ranking(CORNERS).to_csv(folder / "intersection_ranking.csv", index=False)
     city = cast(site.City, types.SimpleNamespace(folder=tmp_path, files="town"))
     assert site.map_crashes(city) is None
     listed = site.unusual(city)
-    assert listed is not None and "weak" not in listed
+    assert listed is not None
+    assert listed.streets.iloc[-1] == "Alder Street / First Street"
+    assert listed.weak.tolist() == [False] * 6 + [True]
+    assert listed.severe.isna().all()
+    assert ranking.chance(listed.iloc[-1]) == FEW_SAID
     (tmp_path / "town-crash-map.html").write_text("<html>no data</html>")
     assert site.map_crashes(city) is None
 
@@ -481,4 +554,4 @@ def test_the_crash_map_does_not_say_its_list_is_in_order_of_extra_crashes() -> N
         "The first 50 are listed, those with more crashes by their extra crashes, then those"
         " with too few to be sure; the other 1 have a circle on the map." in found["list"]
     )
-    assert "those with only two bike crashes, none serious or fatal, come after" in found["tip"]
+    assert "those with only two bike crashes come after all the others" in found["tip"]

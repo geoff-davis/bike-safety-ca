@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
-from bike_safety_ca.report import changed
+import pandas as pd
+
+from bike_safety_ca.report import changed, corner_states, ranking
 
 
 def _row(at: list[float], state: str, reason: str, **over: Any) -> dict[str, Any]:
@@ -25,24 +27,59 @@ def _row(at: list[float], state: str, reason: str, **over: Any) -> dict[str, Any
     return row | over
 
 
-def _standouts() -> dict[str, Any]:
-    return {
-        "y": "2015–2026",
-        "c": [
-            {"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0},
-            {"c": 2, "n": "C / D", "lat": 37.01, "lon": -122.0},
-            {"c": 3, "n": "E / F", "lat": 37.02, "lon": -122.0},
-        ],
-    }
+# Made-up corners: (streets, latitude, stands out). A / B, C / D and E / F stand out,
+# in that order of extra crashes; G / H and I / J are on the risky list only.
+PLACES = [
+    ("A / B", 37.0, True),
+    ("C / D", 37.01, True),
+    ("E / F", 37.02, True),
+    ("G / H", 37.1, False),
+    ("I / J", 37.2, False),
+]
 
 
-def test_watched_corners_leave_the_list_and_the_rest_move_up() -> None:
+def _ranking(path: Path, places: list[tuple[str, float, bool]] = PLACES) -> Path:
+    n = len(places)
+    pd.DataFrame(
+        {
+            "rank": range(1, n + 1),
+            "intersection": range(101, 101 + n),
+            "streets": [p[0] for p in places],
+            "latitude": [p[1] for p in places],
+            "longitude": -122.0,
+            "in_city": True,
+            "major": "Arterial",
+            "minor": "Local",
+            "observed_bike_crashes": 5,
+            "car_crashes": 5,
+            "expected_bike_crashes": [3.0 - i / 10 for i in range(n)],
+            "background_bike_crashes": 0.2,
+            "chance_above_background": [0.99 if p[2] else 0.1 for p in places],
+            "street_keys": [p[0].lower() for p in places],
+        }
+    ).to_csv(path, index=False)
+    return path
+
+
+def _lists(
+    tmp_path: Path, rows: list[dict[str, Any]], ranked: bool = True
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The crash map's stand-out list and marks, from the corner states decided from
+    the made-up ranking and the changed corners ``rows``."""
+    path = _ranking(tmp_path / "intersection_ranking.csv")
+    states = corner_states.States(corner_states.decide(path, changes=rows))
+    standouts = ranking.standouts(path, None, states)
+    markers = ranking.markers(ranking.top(path, 20, states)) if ranked else []
+    return corner_states.map_lists(states, standouts, markers)
+
+
+def test_watched_corners_leave_the_list_and_the_rest_move_up(tmp_path: Path) -> None:
     rows = [
         _row([37.0001, -122.0], "watching", "fewer"),  # about 11 m from A / B
         _row([37.02, -122.0], "noted", "no_lower", word="no clear change", since=5),
         _row([37.5, -122.0], "watching", "too_soon"),  # at no stand-out corner
     ]
-    kept, marks = changed.split(_standouts(), rows)
+    kept, marks = _lists(tmp_path, rows, ranked=False)
     assert kept is not None
     assert [(c["c"], c["n"]) for c in kept["c"]] == [(1, "C / D"), (2, "E / F")]
     assert [(m["n"], m["s"], m["m"]) for m in marks] == [
@@ -56,27 +93,30 @@ def test_watched_corners_leave_the_list_and_the_rest_move_up() -> None:
     assert marks[1]["t"] == "Changed: Protected bike lane on Elm Street, May 2022."
 
 
-def test_a_watched_or_cleared_corner_on_the_risky_list_gets_its_change_line() -> None:
+def test_a_watched_or_cleared_corner_on_the_risky_list_gets_its_change_line(
+    tmp_path: Path,
+) -> None:
     # The risky list is the model's: a change takes no corner off it, so its pop-up says
     # only what was changed and when ("risky"), even where the city has no stand-out list.
-    ranked = [
-        {"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0},
-        {"c": 2, "n": "G / H", "lat": 37.1, "lon": -122.0},
-        {"c": 3, "n": "I / J", "lat": 37.2, "lon": -122.0},
-    ]
     rows = [
         _row([37.0, -122.0], "cleared", "not_since"),
         _row([37.1, -122.0], "watching", "watch_years"),
         _row([37.2, -122.0], "noted", "paint_only"),  # keeps its place: no line
     ]
-    kept, marks = changed.split(_standouts(), rows, ranked)
+    kept, marks = _lists(tmp_path, rows)
     assert kept is not None and [c["n"] for c in kept["c"]] == ["C / D", "E / F"]
     risky = [(m["n"], m["t"]) for m in marks if m["s"] == "risky"]
     said = "Changed: Protected bike lane on Elm Street, May 2022."
     assert risky == [("A / B", said), ("G / H", said)]
     assert [m["n"] for m in marks if m["s"] != "risky"] == []  # A / B is cleared: no ring
-    assert changed.split(None, rows, ranked) == (None, marks)
-    assert changed.split(None, [], ranked) == (None, [])
+    path = tmp_path / "intersection_ranking.csv"
+    states = corner_states.States(corner_states.decide(path, changes=rows))
+    markers = ranking.markers(ranking.top(path, 20, states))
+    assert corner_states.map_lists(states, None, markers) == (None, marks)
+    plain = corner_states.States(corner_states.decide(path))
+    assert corner_states.map_lists(plain, None, markers) == (None, [])
+    # The risky list keeps every corner, in its order, whatever was changed.
+    assert [m["n"] for m in markers] == [p[0] for p in PLACES]
 
 
 def test_notes_say_what_was_changed_and_when_and_nothing_of_crashes() -> None:
@@ -113,8 +153,8 @@ def test_a_label_that_names_a_year_is_not_dated_again() -> None:
     watched = changed.note(row | {"state": "watching"})
     assert watched.startswith("Changed, still watching: Signal upgrade, scheduled to finish")
     assert "March 2021" not in watched
-    _, marks = changed.split(None, [row], [{"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0}])
-    assert marks[0]["t"] == "Changed: Signal upgrade, scheduled to finish Mar 2021."
+    # The risky list's line (``corner_states.States.risky_note``) is the short note.
+    assert changed.short(row) == "Changed: Signal upgrade, scheduled to finish Mar 2021."
     # A street named like a month is not a date.
     assert changed.dated("Marsh Road lanes", "May 2022") == "Marsh Road lanes, May 2022"
     assert changed.dated("Route 101 ramp", "May 2022") == "Route 101 ramp, May 2022"
@@ -124,22 +164,18 @@ def test_no_file_or_no_rows_changes_nothing(tmp_path: Path) -> None:
     assert changed.load(tmp_path / changed.FILE) == []
     (tmp_path / changed.FILE).write_text(json.dumps({"corners": [_row([], "noted", "x")]}))
     assert changed.load(tmp_path / changed.FILE) == []  # no place: left out
-    assert changed.split(_standouts(), []) == (_standouts(), [])
-    assert changed.split(None, [_row([37.0, -122.0], "watching", "fewer")]) == (None, [])
+    kept, marks = _lists(tmp_path, [], ranked=False)
+    path = tmp_path / "intersection_ranking.csv"
+    assert kept == ranking.standouts(path, None) and marks == []
 
 
 def test_the_site_list_leaves_out_watched_corners(tmp_path: Path, monkeypatch: Any) -> None:
     import types
 
-    import pandas as pd
-
-    from bike_safety_ca.report import ranking
     from bike_safety_ca.site import build
 
     (tmp_path / "ranking").mkdir()
-    (tmp_path / "ranking" / "intersection_ranking.csv").write_text("made up\n")
-    table = pd.DataFrame({"latitude": [37.0, 37.01], "longitude": [-122.0, -122.0]})
-    monkeypatch.setattr(ranking, "unusual", lambda path: table)
+    _ranking(tmp_path / "ranking" / "intersection_ranking.csv", PLACES[:2])
     city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
     every = build.unusual(city)
     assert every is not None and len(every) == 2  # no file: nothing changes
@@ -149,6 +185,7 @@ def test_the_site_list_leaves_out_watched_corners(tmp_path: Path, monkeypatch: A
     assert kept is not None and kept.latitude.tolist() == [37.01]
     every = build.unusual(city, watched=True)
     assert every is not None and len(every) == 2
+    assert every.change_state.tolist() == ["watching", "noted"]
 
 
 def test_the_printed_list_and_the_road_notes_number_as_the_map_does(
@@ -158,34 +195,19 @@ def test_the_printed_list_and_the_road_notes_number_as_the_map_does(
     # list without watched corners, so number 1 is the map's number 1.
     import types
 
-    import pandas as pd
-
-    from bike_safety_ca.report import ranking
     from bike_safety_ca.site import build
 
-    table = pd.DataFrame(
-        {
-            "latitude": [37.0, float("nan"), 37.02],
-            "longitude": [-122.0, -122.0, -122.0],
-            "name": ["A / B", "C / D", "E / F"],
-            "street_keys": ["a", "b", "c"],
-        }
-    )
-    rows = [_row([37.0, -122.0], "watching", "fewer"), _row([37.02, -122.0], "noted", "x")]
-    left = changed.unwatched(table, rows)
-    assert left is not None and left.name.tolist() == ["C / D", "E / F"]
-    assert changed.unwatched(table, []) is table and changed.unwatched(None, rows) is None
-
     (tmp_path / "ranking").mkdir()
-    (tmp_path / "ranking" / "intersection_ranking.csv").write_text("made up\n")
+    _ranking(tmp_path / "ranking" / "intersection_ranking.csv", PLACES[:3])
+    rows = [_row([37.0, -122.0], "watching", "fewer"), _row([37.02, -122.0], "noted", "x")]
     (tmp_path / changed.FILE).write_text(json.dumps({"corners": rows}))
-    monkeypatch.setattr(build, "_ranked", lambda path: (table, table))
-    monkeypatch.setattr(ranking, "label", lambda row: row["name"])
     monkeypatch.setattr(build, "road_owner", lambda keys: f"owner {keys}")
     city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
-    assert "owner b" in build.road_note(city, "unusual", 1, "C / D")
+    left = build.unusual(city)
+    assert left is not None and left.streets.tolist() == ["C / D", "E / F"]
+    assert "owner c / d" in build.road_note(city, "unusual", 1, "C / D")
     assert build.road_note(city, "unusual", 1, "A / B") == ""
-    assert "owner a" in build.road_note(city, "risk", 1, "A / B")
+    assert "owner a / b" in build.road_note(city, "risk", 1, "A / B")
 
 
 def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: Path) -> None:
@@ -211,8 +233,11 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: P
     city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
 
     def states(*pairs: str) -> None:
-        rows = [_row([37.0 + i / 100, -122.0], s, "x") for i, s in enumerate(pairs)]
-        (tmp_path / changed.FILE).write_text(json.dumps({"corners": rows}))
+        # The corner states' change state for each corner (``corner_states.listing_rows``).
+        held = full.assign(change_state=list(pairs))
+        monkeypatch.setattr(
+            build, "unusual", lambda city, watched=False: held if watched else held[:0]
+        )
 
     for mix, watched in (
         (("watching", "watching"), True),

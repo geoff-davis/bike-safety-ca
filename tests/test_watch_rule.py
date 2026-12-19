@@ -174,20 +174,21 @@ def _row(at: list[float], state: str, **over: Any) -> dict[str, Any]:
     } | over
 
 
-def test_cleared_corners_leave_the_list_with_no_mark() -> None:
-    standouts = {
-        "c": [
-            {"c": 1, "n": "A / B", "lat": 37.0, "lon": -122.0},
-            {"c": 2, "n": "C / D", "lat": 37.01, "lon": -122.0},
-        ]
-    }
-    kept, marks = changed.split(standouts, [_row([37.0, -122.0], rc.CLEARED)])
+def test_cleared_corners_leave_the_list_with_no_mark(tmp_path: Path) -> None:
+    from test_changed_marks import PLACES, _ranking
+
+    from bike_safety_ca.report import corner_states, ranking
+
+    path = _ranking(tmp_path / "intersection_ranking.csv", PLACES[:2])
+    states = corner_states.States(
+        corner_states.decide(path, changes=[_row([37.0, -122.0], rc.CLEARED)])
+    )
+    kept, marks = corner_states.map_lists(states, ranking.standouts(path, None, states))
     assert kept is not None
     assert [(c["c"], c["n"]) for c in kept["c"]] == [(1, "C / D")]
     assert marks == []
-    table = pd.DataFrame({"latitude": [37.0, 37.01], "longitude": [-122.0, -122.0]})
-    left = changed.unwatched(table, [_row([37.0, -122.0], rc.CLEARED)])
-    assert left is not None and list(left.latitude) == [37.01]
+    assert [c["listed"] for c in states.standouts()] == [None, 1]
+    assert states.state(1) == rc.CLEARED
 
 
 def test_watching_note_carries_the_flag_and_the_serious_line_without_counts() -> None:

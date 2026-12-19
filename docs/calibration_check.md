@@ -218,6 +218,15 @@ that is uneven from year to year. Cutting the record in three (listing on 2019�
 and forecasting the years either side) gave 3–4 ratios over 1 under both powers. So
 the shortfall depends on where the record is cut.
 
+### Two crashes, one of them serious
+
+Among stand-out corners listed on 2 crashes, those with a serious or fatal crash
+recorded 0.78 of their forecast later, against 0.93 for those without (46 against 194
+corners; the ratio between them, bootstrapped by city, is 0.84, with a 90% range of
+0.54–1.12). So a serious crash does not make 2 crashes stronger evidence. Since
+December 2026, every corner listed on 2 crashes is said to have too few crashes to be
+sure, and a serious or fatal one among them is said as a fact of its own.
+
 ## Corrections to earlier figures
 
 - **0.98, 0.87 and 0.99 are withdrawn.** An earlier quick estimate gave these

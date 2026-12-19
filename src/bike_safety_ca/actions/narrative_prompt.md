@@ -31,7 +31,7 @@ and neutral.
     school route" for an intersection in `children_first`. These are modeled,
     not counted.
   - "difficult crossing" and "difficult street".
-  - "serious or fatal" and "weaker evidence".
+  - "serious or fatal" and "too few to be sure".
   - "boundary" for the edge of the city. Say a place is on the boundary only
     when the facts mark one of its intersections `on_city_line`, and cite that
     place alone in the sentence. Name a neighboring city only from that
@@ -67,7 +67,7 @@ Write only from the fact file. Follow these rules:
    recorded by police than similar intersections would usually have (recorded
    crashes). The intersections where the model expects the most bike crashes
    are a separate list (the model's estimate, not recorded crashes). Places to
-   watch always carry the words "weaker evidence".
+   watch always carry the words "too few to be sure".
 6. Give small numbers as counts, never as percentages. Write every count as digits, never in words.
 7. Never assign fault or blame, never say what caused a crash, and never
    describe the people involved beyond what the fact names (for example "a

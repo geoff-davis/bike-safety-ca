@@ -351,6 +351,13 @@ def _lead(facts: Facts, crashes: str, typical: str | None, more: str = "") -> st
     return line
 
 
+def _severe_said(watch: Mapping[str, Any]) -> str:
+    """How many of a place to watch's crashes were serious or fatal, after its count, when
+    any was ("One was serious."): weak evidence still, but a fact of its own."""
+    said = watch.get("severe_said")
+    return f" {e(said)}" if said else ""
+
+
 def _says(written: str, text: str, words: str) -> bool:
     """The written passage gives every number in ``text`` in a clause that also says
     what it is (``words``): a typical count beside "typical", not an injury count."""
@@ -460,6 +467,27 @@ def _bars(facts: Facts, entry: Mapping[str, Any]) -> str:
     )
 
 
+def _chance(entry: Mapping[str, Any]) -> str:
+    """How sure it is that a place's record is more than chance, in the site's words
+    (``ranking.UNLIKELY_CHANCE``): "Very unlikely to be chance alone." For a corridor,
+    said of each intersection, or of how many are each; nothing for facts from before
+    the corners carried it. The full report's line only: the briefing's two pages have
+    no room to spare (its places link to the full report)."""
+    corners = entry.get("corners") or []
+    if not corners or not all("very_likely" in c for c in corners):
+        return ""
+    very = sum(bool(c["very_likely"]) for c in corners)
+    if entry["kind"] != "corridor":
+        return ("Very unlikely" if very else "Unlikely") + " to be chance alone."
+    if very in (0, len(corners)):
+        sure = "very unlikely" if very else "unlikely"
+        return f"At each of these intersections, {sure} to be chance alone."
+    return (
+        f"At {very} of these intersections, very unlikely to be chance alone;"
+        f" at the other {len(corners) - very}, unlikely."
+    )
+
+
 def _brief_facts(facts: Facts, entry: Mapping[str, Any]) -> str:
     """A briefing place's short lines, where the bars already make the comparison: what
     its crashes share, its estimated school routes and what the city's plan says."""
@@ -548,6 +576,9 @@ def _figures(
     if shared:
         # "Of the bike crashes here": the sentence before it is about a similar intersection.
         line += f" In {facts.text(shared['crashes'])} of the bike crashes {where}, {kind}."
+    # How sure, in the site's words, after the counts it is about.
+    sure = _chance(entry)
+    line = f"{line} {sure}".strip()
     if written:
         parts = []
         if typical is not None and not (
@@ -564,7 +595,7 @@ def _figures(
             )
         ):
             parts.append(f"In {facts.text(shared['crashes'])} of the bike crashes, {kind}.")
-        line = " ".join(parts)
+        line = " ".join([*parts, sure]).strip()
     head = f'<ul class="stats">{"".join(stats)}</ul>{_bars(facts, entry)}'
     if brief:
         return head + fill("facts", _brief_facts(facts, entry))
@@ -1447,6 +1478,7 @@ def _watch(facts: Facts) -> str:
             # The name in bold, so the list is easy to scan (Geoff, 2026-12-11).
             f'<strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">{e(w["name"])}</a></strong>:'
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), kid)}"
+            f"{_severe_said(w)}"
         )
         kids = w.get("routes", {})
         # The schools are left out here, to keep each place to watch short; the trips,
@@ -1534,8 +1566,10 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
             line += " It also met the main list's test."
         if r.get("city_line"):
             line += f" {e(r['city_line'])}"
+        # Still watched or cleared after a change: what was changed, and when.
+        changed = _plain_change(r["change_note"]) if r.get("change_note") else ""
         # A corner listed above has its plan line there.
-        rows.append(f"<li>{line}{'' if r['listed'] else _in_plan(facts, r)}</li>")
+        rows.append(f"<li>{line}{changed}{'' if r['listed'] else _in_plan(facts, r)}</li>")
     overlap = _also(facts.value("risk.standout"), facts.text("risk.standout"))
     method = METHODS
     return (
@@ -2338,7 +2372,7 @@ def _summary(facts: Facts, partial: bool = False) -> str:
     if watch:
         places = "place" if watch == 1 else "places"
         lines.append(
-            f"The report also lists {watch} {places} to watch, where the evidence is weaker."
+            f"The report also lists {watch} {places} to watch, with too few crashes to be sure."
         )
     return " ".join(x for x in lines if x)
 
@@ -2621,7 +2655,8 @@ def _brief_watch(facts: Facts) -> str:
         rows.append(
             f'<li><strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">'
             f"{e(w['name'])}</a></strong>:"
-            f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), kid)}{tag}</li>"
+            f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), kid)}"
+            f"{_severe_said(w)}{tag}</li>"
         )
     return (
         '<section class="watch"><h2>Places to watch</h2>'
@@ -2668,6 +2703,8 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
             line += " It also had more bike crashes than similar intersections."
         if r.get("city_line"):  # BF-02: as the full report says it
             line += f" {e(r['city_line'])}"
+        if r.get("change_note"):  # as the full report says it
+            line += _plain_change(r["change_note"])
         rows.append(f"<li>{line}</li>")
     return (
         '<section class="risk"><h2>Where the model expects the most bike crashes</h2>'
