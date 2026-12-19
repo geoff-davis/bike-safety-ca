@@ -83,9 +83,11 @@ uv run python -m bike_safety_ca.checks.calibration --config config/berkeley.yaml
 uv run python -m bike_safety_ca.checks.calibration --synthetic
 ```
 
-- `--spread-power 1.4` checks the shared-spread version of the model: backgrounds
-  kept, with only the spread refitted at that power. This is how the spread-fit
-  branch is built.
+- Without `--spread-power` the check fits each half the way the ranking does: since
+  #445 (December 2026), backgrounds at a power of 1 and the spread refitted at 1.4.
+- `--spread-power P` keeps the backgrounds and refits only the spread at `P`.
+  `--spread-power 1` checks the model the ranking used before #445, called "the old
+  model" below.
 - Adding `--refit` refits the backgrounds at that power too, as a sensitivity check.
 - `--last-year` is required. Each city's first year is its config's. For one
   city, `--years FIRST LAST` may be given instead.
@@ -104,25 +106,26 @@ out, with a warning that gives the reason.
 The tests use made-up cities where we know how far corners really differ from their
 background (a spread power of 1.4). Four of them added together:
 
-| Crashes when listed | Fitted the right way | Fitted with today's model |
+| Crashes when listed | Fitted the right way | Fitted with the old model |
 | --- | ---: | ---: |
 | 2 | 0.95 | 0.73 |
 | 3–4 | 0.98 | 0.93 |
 | 5 or more | 1.01 | 1.08 |
 
-The check tells a model that fits from one that does not, and today's model shows
+The check tells a model that fits from one that does not, and the old model shows
 the same pattern at the two ends as the real cities. It does not reproduce the real
 cities' shortfall at 3–4 crashes. One made-up city alone is not enough: its
 two-crash group is small, and its ratio varied from 0.63 to 0.93 across six cities
-fitted with today's model.
+fitted with the old model.
 
-## Today's results
+## Results, 2026-12-18
 
 All 22 cities on the site, from the 2026-12-18 output folders. Counts matched every
 built ranking. Alameda and Napa had one half too small to fit. San Mateo had neither
 half large enough, so it adds nothing.
 
-Today's model: 613 listings at 578 distinct corners.
+The old model (a spread power of 1, the ranking's until #445): 613 listings at 578
+distinct corners.
 
 | Crashes when listed | Listings | Later crashes | Forecast | Later / forecast | 95% interval |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -168,22 +171,23 @@ What this says:
 
 ### The shared-spread version
 
-The spread-fit branch, built and on hold, uses one shared spread power of 1.4 and
-keeps today's backgrounds. Only the spread is refitted, which sets how far each blend
-leans on the corner's own count. The backgrounds, and so the ranking's order, stay as
-they are; what changes is which corners stand out and their expected crashes.
+The ranking since #445 (December 2026) uses one shared spread power of 1.4 and
+keeps the old model's backgrounds. Only the spread is refitted, which sets how far each blend
+leans on the corner's own count. The backgrounds stay as they are. The ranking is
+sorted by the blend, so expected crashes, ranks and which corners stand out can all
+change.
 `--spread-power 1.4` checks this version: 663 listings at 619 distinct corners. As a
 sensitivity check, `--refit` refits the backgrounds at 1.4 too: 654 listings at 613
 corners.
 
-| Crashes when listed | Today | Shared 1.4, backgrounds kept | Shared 1.4, refitted |
+| Crashes when listed | Old model | Shared 1.4, backgrounds kept | Shared 1.4, refitted |
 | --- | --- | --- | --- |
 | 2 | 0.73 (263) | 0.90 (244), 0.78–1.04 | 0.91 (247), 0.75–1.04 |
 | 3–4 | 0.79 (212) | 0.80 (255), 0.71–1.07 | 0.80 (251), 0.70–1.06 |
 | 5 or more | 1.10 (138) | 0.95 (164), 0.70–1.02 | 0.93 (156), 0.72–1.03 |
 | All | 0.94 (613) | 0.90 (663), 0.81–1.00 | 0.89 (654), 0.80–1.00 |
 
-| Background | Today | Shared 1.4, backgrounds kept | Shared 1.4, refitted |
+| Background | Old model | Shared 1.4, backgrounds kept | Shared 1.4, refitted |
 | --- | ---: | ---: | ---: |
 | under 0.5 | 0.82 | 0.94 | 0.93 |
 | 0.5–1 | 0.87 | 0.82 | 0.84 |
@@ -192,10 +196,10 @@ corners.
 | 4 or more | 1.09 | 0.96 | 0.86 |
 
 Each version lists its own corners, so these columns compare somewhat different
-sets. For the 593 listings in both today's list and the shared-1.4 list, by crashes
+sets. For the 593 listings in both the old model's list and the shared-1.4 list, by crashes
 at listing:
 
-| Crashes when listed | Listings | Today | Shared 1.4, backgrounds kept |
+| Crashes when listed | Listings | Old model | Shared 1.4, backgrounds kept |
 | --- | ---: | ---: | ---: |
 | 2 | 243 | 0.72 | 0.90 |
 | 3–4 | 212 | 0.79 | 0.79 |
@@ -205,7 +209,7 @@ at listing:
 On the same corners, the shared spread closes most of the gap at both ends.
 Corners listed on 3–4 crashes come in at about 0.8 under every version. The
 middle background bands go the same way under the shared spread (0.82 at 0.5–1 and
-0.81 at 2–4), but not under today's model (0.87 and 1.02).
+0.81 at 2–4), but not under the old model (0.87 and 1.02).
 
 The spread does not explain the 3–4 shortfall. Whatever does may also move the
 two-crash group, which makes its improvement less certain. Possible causes include
@@ -223,9 +227,9 @@ the shortfall depends on where the record is cut.
   the shared-spread version.
 - **Car crashes now come from the listing half too.** Earlier one-half checks used
   car crashes from the whole record, so a little of the forecast half leaked in
-  through them. Today's model's 3–4 figure is now 0.79 (was 0.72).
+  through them. The old model's 3–4 figure is now 0.79 (was 0.72).
 - **586 against 604 listed corners.** The quick estimate said the changed spread would
-  list 586 corners across the 22 cities; the built version lists 604 (today's model
+  list 586 corners across the 22 cities; the built version lists 604 (the old model
   lists 589). The estimate fitted a separate spread power for each city, while the
   build uses one power, 1.4, for all of them. 604 is the count for the version as
   built.

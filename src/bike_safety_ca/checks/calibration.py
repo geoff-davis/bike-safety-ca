@@ -107,14 +107,16 @@ def fit_half(
     """The ranking's fit on one half's counts, and why there is none if not.
 
     With ``spread_power`` the means are kept and alpha refitted at that power
-    (``respread``), or with ``refit`` the whole model is fitted at it; without it
-    the fit is the ranking's own.  The fit is ``None`` with too few crashes or when
-    it fails, and the reason says which.  ``min_crashes`` is the ranking's floor,
-    lowered only to try the check on a small made-up area.
+    (``respread``), or with ``refit`` the whole model, means too, is fitted at it
+    (``mean_power=None``, as the ranking did before it fitted its means at
+    ``crash_history.MEAN_POWER``); without it the fit is the ranking's own. The fit
+    is ``None`` with too few crashes or when it fails, and the reason says which.
+    ``min_crashes`` is the ranking's floor, lowered only to try the check on a small
+    made-up area.
     """
     if refit and spread_power is not None:
         ranked = crash_history.rank_intersections(
-            bike, car, streets, min_crashes, spread_power=spread_power
+            bike, car, streets, min_crashes, spread_power=spread_power, mean_power=None
         )
         return ranked["fit"], ranked["reason"]
     ranked = crash_history.rank_intersections(bike, car, streets, min_crashes)

@@ -24,9 +24,9 @@ def slow(test: Callable[[], None]) -> Callable[[], None]:
 @slow
 def test_the_true_spread_forecasts_listed_corners_right_and_a_power_of_1_over_promises() -> None:
     # The made-up cities' true rates spread with power 1.4.  Fitted at that power,
-    # the listed corners' later crashes match the forecast in every group; at the
-    # ranking's power of 1 the corners listed on two crashes come in well under it
-    # and the busiest over it.  One city's two-crash group is a few dozen to a few
+    # the listed corners' later crashes match the forecast in every group; at a
+    # power of 1 (the ranking's until #445) the corners listed on two crashes come in
+    # well under it and the busiest over it.  One city's two-crash group is a few dozen to a few
     # hundred corners and moves a lot by chance, so four are added up.
     cities = [calibration.made_up_city(seed=seed) for seed in range(4)]
     true = summary(
@@ -38,12 +38,13 @@ def test_the_true_spread_forecasts_listed_corners_right_and_a_power_of_1_over_pr
     assert true["5+"] == pytest.approx(1.0, abs=0.05)
     assert true["2"] == pytest.approx(1.0, abs=0.12)
 
-    today = summary(pd.concat([check(a, b, streets) for a, b, streets in cities]), "observed")[
-        "later / forecast"
-    ]
-    assert today["2"] < 0.85
-    assert today["2"] < true["2"] - 0.1
-    assert today["5+"] > 1.04
+    at_1 = summary(
+        pd.concat([check(a, b, streets, spread_power=1.0) for a, b, streets in cities]),
+        "observed",
+    )["later / forecast"]
+    assert at_1["2"] < 0.85
+    assert at_1["2"] < true["2"] - 0.1
+    assert at_1["5+"] > 1.04
 
 
 def _small_city() -> tuple[
@@ -154,6 +155,21 @@ def test_respread_keeps_the_means_and_finds_the_true_alpha() -> None:
     assert again["sites"].prior_shape.to_numpy() == pytest.approx(
         mean.to_numpy() ** 0.6 / again["alpha"]
     )
+
+
+def test_refit_fits_the_means_at_the_spread_power_too() -> None:
+    # Since the ranking fits its means at a power of 1 (#445), --refit has to ask
+    # for the single-power fit by name, or it would run the ranking's own fit.
+    (bike, car), _, streets = _small_city()
+    refit, _ = calibration.fit_half(bike, car, streets, spread_power=1.4, refit=True)
+    joint = crash_history.rank_intersections(bike, car, streets, spread_power=1.4, mean_power=None)[
+        "fit"
+    ]
+    own, _ = calibration.fit_half(bike, car, streets)
+    assert refit is not None and joint is not None and own is not None
+    pd.testing.assert_series_equal(refit["sites"].predicted, joint["sites"].predicted)
+    gap = (refit["sites"].predicted - own["sites"].predicted).abs().max()
+    assert gap > 0.01
 
 
 def test_the_processed_folder_is_found_from_the_output_folders_name(tmp_path: Path) -> None:

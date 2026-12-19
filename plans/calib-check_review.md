@@ -158,3 +158,49 @@
 - CAL-08 resolved. accepted.diff and staged.diff are byte-for-byte identical across all five files, including index lines and the handoff. Both are 76,902 bytes with SHA-256 57d0ca8240aba964f06bf9e3257513ce654cf54e107e601203ed6e8c71fdc2ce.
 - The diff reversed cleanly against the snapshot. All five merged blobs and their preimages or prior absence matched the diff. The change against main is identical to the accepted patch. The 18 tests passed on this same tree in round 2 and were not repeated. No open blockers.
 - Verdict: accepted
+
+## Handoff, calib-check-3, round 1
+
+- Implementer: bsc-implementer-3 (pane `wF:p9`), worktree `/home/geoff/Projects/personal/bike-safety-ca-calib-check`
+- Reviewer: bsc-reviewer-2
+- Expires (UTC): `2026-12-19T04:40:31Z`; round 1 of at most 3
+- Tree: `bcab44d3e4d05ec8bd11cface58a16d0f56bf6b6`
+- Snapshot: `/tmp/bsc-review/calib-check3-r1/` (`staged.diff` is the change from the accepted head `2cb07ca` merged with `main` `8b8df8b`; `full.diff` is the whole change against `main`)
+- Why: after GitHub merged `main` into the branch, CI failed one slow test, `test_the_true_spread_forecasts_listed_corners_right_and_a_power_of_1_over_promises` (`today["2"]` 0.95, not under 0.85). #445 made the ranking's own spread power 1.4, so `check()` without `spread_power` no longer fits at a power of 1, and the test's "today" side became the right-power side.
+- Change:
+  - The test's comparison side passes `spread_power=1.0` and is renamed `at_1`. Its thresholds are unchanged. On the four made-up cities it gives 0.73 / 0.93 / 1.08 (2, 3–4, 5+), the old model's figures in the doc's made-up-city table. Without `spread_power` it now gives 0.95 / 0.98 / 1.01, the same as `spread_power=1.4`.
+  - `docs/calibration_check.md`: "today's model" becomes "the old model" (a spread power of 1, the ranking's until #445). "Running it" says what the default and `--spread-power` do now. "The spread-fit branch, built and on hold" becomes "the ranking since #445". No figures change.
+- Verification: `make check` on the staged tree: pass, 2238 tests. The slow test on its own: pass.
+- Authorization: Geoff's standing yes for Codex loops on the quiet-corner model work. The merge itself waits for his word.
+- Requested: check that the test still tests what it says, and that the doc's wording matches the merged model. Record a verdict naming `calib-check-3`, round 1, with this Tree.
+
+## Verdict, calib-check-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: bcab44d3e4d05ec8bd11cface58a16d0f56bf6b6
+- CAL-09 (confirmed, blocking), checks/calibration.py:113–115, model/crash_history.py:455–456,484–494, docs/calibration_check.md:91,178–195. Since #445, rank_intersections defaults mean_power to 1.0. Passing only spread_power=1.4 in the refit branch now runs the same fit as the default. With made_up_city(seed=9, size=60), check at 1.4 with and without refit returned identical frames (367 listings, 1109.7262 forecast). A genuine joint fit with mean_power=None changed the first half's predicted backgrounds by up to 1.0444. The documented 654 versus 663 listing comparison cannot be reproduced via these commands. Pass mean_power=None on the refit path, add a regression comparing its backgrounds with the joint fit, and verify the sensitivity figures.
+- CAL-10 (confirmed, blocking for the requested model description), docs/calibration_check.md:174–177, model/crash_history.py:506 and model/ranking.py:214–224. Keeping backgrounds does not preserve ranking order. The ranking sorts by the blended score, which changes with the spread. On the same synthetic first half, site 868 outranks 628 at power 1 (9.236 vs 8.915), then drops below it at 1.4 (9.887 vs 10.206). Remove the order guarantee and explain that scores, ranks and list membership can change.
+- The revised slow test correctly compares the two powers without loosening thresholds. I reproduced 0.73 / 0.93 / 1.08 at 1 and 0.95 / 0.98 / 1.01 at 1.4 on seeds 0–3. All 14 tests in test_calibration.py passed including the slow test. Both diffs reversed cleanly. I used synthetic inputs only and did not rerun the 22 real cities.
+- Verdict: changes required
+
+## Handoff, calib-check-3, round 2
+
+- Tree: `25cb3f5e77f343eec8b5744cd37cac8b8a991a5d`
+- Snapshot: `/tmp/bsc-review/calib-check3-r2/` (`staged.diff` against the merged head `9f74deb`, `full.diff` against `main`)
+- CAL-09 fixed: on the `refit` path `fit_half` passes `mean_power=None`, so the means are fitted at `spread_power`, as the ranking did before #445. The docstring says so.
+  - New test `test_refit_fits_the_means_at_the_spread_power_too`. On the small made-up city, the refit backgrounds exactly equal those of `rank_intersections(..., spread_power=1.4, mean_power=None)`, and differ from the ranking's own fit by more than 0.01.
+  - On all 22 real cities, `--spread-power 1.4 --refit` gives back the doc's 654 listings at 613 distinct corners. The doc's figures were computed before #445, when the single-power path was the default, so they stand.
+- CAL-10 fixed: the doc no longer says the order is kept. It says the backgrounds stay, and that since the ranking is sorted by the blend, expected crashes, ranks and which corners stand out can all change.
+- Verification: `make check` on the staged tree passes, 2239 tests. The slow calibration test passes.
+- Note: the prompt went out a moment before this section was written. The snapshot was remade after it.
+- Requested: verify CAL-09 and CAL-10, and record a verdict naming `calib-check-3`, round 2, with this Tree.
+
+## Verdict, calib-check-3, round 2
+
+- Reviewer: bsc-reviewer-2
+- Tree: 25cb3f5e77f343eec8b5744cd37cac8b8a991a5d (as recorded in the handoff)
+- CAL-09 resolved. In the seed-9, size-60 example, both refitted site tables matched direct fit_street_model fits at 1.4 exactly. The first half's backgrounds differed from the default by up to 1.0444. The joint fit produced 362 listings and 1072.24 forecast versus 367 and 1109.73 with backgrounds kept.
+- CAL-10 resolved. Sites 868 and 628 still exchange positions when the power changes. The revised wording correctly attributes ordering to the blend and allows ranks to change.
+- All 15 calibration tests passed on the rebuilt snapshot, including the slow test. Both diffs reversed cleanly and all changed blobs matched. I did not rerun the 22 real cities.
+- Snapshot identity note: hashing the exported files including the updated handoff gave 257ef0dac33655c16ed5e85b318992e35507e19c. I could not independently establish that the handoff alone explains the difference from the recorded tree. Verify the two trees excluding the handoff before using this acceptance. It covers only the reviewed changes and does not authorize a merge.
+- Verdict: accepted
