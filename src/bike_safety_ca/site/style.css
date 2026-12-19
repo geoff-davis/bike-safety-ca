@@ -299,6 +299,15 @@ ul.prints { columns: 2 22rem; column-gap: 2.5rem; }
 ul.prints li { break-inside: avoid; margin: 0 0 .4rem; }
 details { margin: .4rem 0; }
 details > summary { cursor: pointer; font-weight: 600; }
+/* A city page's "Show more" folds under its lists (build.py: _fold), and its changed
+   corners still watched. Room for a finger on the summary; on paper the fold prints open,
+   without the summary, so the list goes on as one list. */
+details.fold { margin: .2rem 0 1rem; }
+details.fold > summary { padding: .6rem 0; }
+ul.watching { padding-left: 1.2rem; }
+ul.watching li { margin: .45rem 0; }
+ul.watching li .sub { display: block; font-size: 14px; }
+p.finding { font-weight: 600; }
 a:focus-visible, summary:focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 /* The skip link (build.py: SKIP), off the page until a keyboard reaches it (#316). */
 .skip { position: absolute; left: -10000px; top: 0; z-index: 10; background: #fff; color: var(--accent);
@@ -318,6 +327,8 @@ a.badge:hover { background: var(--accent); color: #fff; }
   .skip { display: none; }
   header, div.crumbs, nav.actions { display: none; }
   details.meeting, p.lead-actions, p.to-sections, a.deck-card { display: none; }
+  details.fold > summary { display: none; }
+  details.fold::details-content { content-visibility: visible; }
   .screen { display: none; }
   .region-city { break-inside: avoid; }
   /* On paper the index fits the page and wraps, rather than being cut at its edge. */
@@ -501,6 +512,9 @@ p.to-sections { display: none; }
   table.corners tbody td.n { white-space: normal; }
   table.corners tbody td:first-child { float: left; width: 2rem; margin-left: -2.25rem;
     text-align: left; font-size: 16px; font-weight: 600; }
+  /* Stacked, the column heads are hidden: mark the crash map's numbers, which can
+     skip, as such ("#5") rather than as a bare count. */
+  table.corners tbody td:first-child[data-label="Map #"]::before { content: "#"; }
   table.corners tbody td:nth-child(2) { display: block; font-size: 16px; }
   table.corners tbody td:nth-child(n+3)::before { content: attr(data-label) " ";
     color: var(--muted); }

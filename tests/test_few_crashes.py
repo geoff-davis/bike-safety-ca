@@ -8,6 +8,7 @@ for all of them. Every corner and crash here is made up."""
 from __future__ import annotations
 
 import json
+import re
 import types
 from pathlib import Path
 from typing import Any, cast
@@ -275,9 +276,12 @@ def _city(
     return out / "exampleton"
 
 
-def _rows(page: str) -> list[tuple[str, str]]:
-    """The stand-out table's rows: each corner's first street and what Chance alone says."""
+def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
+    """The stand-out table's rows (``folded``: those under its "Show more" fold): each
+    corner's first street and what Chance alone says."""
     table = page[page.index('<h3 id="unusual"') :]
+    if folded:
+        table = table[table.index('<details class="fold">') :]
     table = table[: table.index("</table>")]
     found = []
     for row in table.split("<tr>")[2:]:
@@ -286,6 +290,24 @@ def _rows(page: str) -> list[tuple[str, str]]:
         said = row.split('data-label="Chance alone">')[1].split("<")[0]
         found.append((name.split(" ")[0], said))
     return found
+
+
+# Four more stronger corners, with fewer extra crashes than any of ``CORNERS``.
+MORE = [
+    (18, "Hazel Street / First Street", 4, 1.9, 0.99),
+    (19, "Ivy Street / First Street", 4, 1.8, 0.99),
+    (20, "Juniper Street / First Street", 4, 1.7, 0.99),
+    (21, "Kapok Street / First Street", 4, 1.6, 0.99),
+]
+
+
+def _numbers(page: str, folded: bool = False) -> list[int]:
+    """The stand-out table's numbers (the crash map's), or its fold's."""
+    table = page[page.index('<h3 id="unusual"') :]
+    if folded:
+        table = table[table.index('<details class="fold">') :]
+    table = table[: table.index("</table>")]
+    return [int(n) for n in re.findall(r'<tr><td class="n"[^>]*>(\d+)</td>', table)]
 
 
 def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) -> None:
@@ -301,7 +323,12 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
         ("Fir", "Very unlikely"),
     ]
     assert "Alder" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
-    assert "One intersection with only 2 bike crashes is not listed here" in page
+    # Under "Show more", the rest of the crash map's first 10, numbered as on the map:
+    # Gum, then Alder with its words for too few crashes (Geoff, 2026-12-19).
+    assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
+    assert _numbers(page) == [1, 2, 3, 4, 5] and _numbers(page, folded=True) == [6, 7]
+    assert '<th class="n">Map #</th>' in page
+    assert "One intersection with only 2 bike crashes is not listed here" not in page
     # Off the city page's list, its page (it is the top risky intersection) gives it no
     # place among these, but says, where the stand-out text goes, it has too few crashes.
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
@@ -309,8 +336,12 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     assert "More crashes than similar intersections #" not in alder
     assert f"{FEW_SAID}." in alder and "chance alone" not in alder
     assert alder.index(FEW_SAID) < alder.index("What the crash model saw")
-    # Gum, a stronger corner below the five and not on the risky list's five, has none.
+    # Gum, a stronger corner below the five and not on the risky list's five, has none:
+    # its folded row has no page link, and the fold makes no page (Geoff, 2026-12-19).
     assert not (city / "corner" / "gum-street-first-street").exists()
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    gum = fold[fold.index("Gum Street") :].split("</tr>")[0]
+    assert "corner-page" not in gum
 
 
 def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
@@ -321,11 +352,13 @@ def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
     assert _rows(page) == [("Birch", "Very unlikely"), ("Cedar", "Very unlikely")]
     # Alder has the most extra crashes of the three, so the page does not say these two
     # have the most (FW-03).
-    assert "with the most extra crashes are listed, of 3" not in page
+    assert "with the most extra crashes are in the table, of 3" not in page
     assert (
-        "Of 3, the 2 with the most extra crashes are listed, leaving out those with too few"
-        " crashes to be sure." in page
+        "Of 3, the 2 with the most extra crashes are in the table, leaving out those with too"
+        " few crashes to be sure. “Show more” has the rest of the crash map's first 3,"
+        " numbered as on the map, those with too few crashes to be sure among them." in page
     )
+    assert _rows(page, folded=True) == [("Alder", FEW_SAID)]
     assert "See all 3 on the map" not in page  # this map has no stand-out view
     cedar = (city / "corner" / "cedar-street-first-street" / "index.html").read_text()
     assert "Very unlikely to be chance alone." in cedar and "too few" not in cedar
@@ -404,10 +437,12 @@ def test_a_weak_corner_keeps_the_page_it_had_at_the_same_address(tmp_path: Path)
     # Before weak corners went last, Alder, with the most extra crashes, was first on the
     # list and had a page. Not on the risky list here, it is now on neither list the page
     # shows, but keeps its page at the same address, saying it has too few crashes, and
-    # the city page links it under the list. Gum, sixth before and now, has none.
-    corners = [(11, "Alder Street / First Street", 2, 2.6, 0.99), *CORNERS[1:]]
+    # the city page links it under the list. Gum, sixth before and now, has none. Four
+    # more stronger corners put Alder past the crash map's tenth, so past the city page's
+    # "Show more" fold too.
+    corners = [(11, "Alder Street / First Street", 2, 2.6, 0.99), *CORNERS[1:], *MORE]
     path = tmp_path / "intersection_ranking.csv"
-    ranked = _ranking(corners).assign(rank=[9, 1, 2, 3, 4, 5, 6])
+    ranked = _ranking(corners).assign(rank=[9, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11])
     ranked.to_csv(path, index=False)
     config = _outputs(tmp_path / "root")
     folder = tmp_path / "root" / "out" / "exampleton"
@@ -421,6 +456,8 @@ def test_a_weak_corner_keeps_the_page_it_had_at_the_same_address(tmp_path: Path)
     city = out / "exampleton"
     page = (city / "index.html").read_text()
     assert "Alder" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    assert _numbers(page, folded=True) == [6, 7, 8, 9, 10]
+    assert "Alder" not in _rows(page, folded=True)
     assert (
         'Their pages: <a href="corner/alder-street-first-street/index.html">'
         "Alder Street / First Street</a>." in page
@@ -436,7 +473,9 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
 ) -> None:
     # Birch, 5 crashes, has been changed and is still being watched: off the numbered
     # list with a page of its own, but not resting on too few crashes, so not under
-    # "Their pages". Alder, weak and once first, is. Neither is on the risky list's five.
+    # "Their pages", nor in the stand-out table or its fold, but under "Changed, still
+    # watching", linked to its page. Alder, weak and once first, is now in the fold, its
+    # page linked there. Neither is on the risky list's five.
     corners = [(11, "Alder Street / First Street", 2, 2.6, 0.99), *CORNERS[1:]]
     ranked = _ranking(corners).assign(rank=[9, 8, 1, 2, 3, 4, 5])
     config = _outputs(tmp_path)
@@ -464,9 +503,21 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     city = out / "exampleton"
     assert (city / "corner" / "birch-street-first-street" / "index.html").exists()
     page = (city / "index.html").read_text()
-    listed = page[page.index("Their pages:") :].split("</p>")[0]
-    assert "alder-street-first-street" in listed
-    assert "Birch" not in listed
+    assert "Their pages:" not in page
+    assert _rows(page, folded=True) == [("Alder", FEW_SAID)]
+    assert _numbers(page, folded=True) == [6]
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = fold[: fold.index("</details>")]
+    assert 'href="corner/alder-street-first-street/index.html">Page for' in fold
+    assert "Birch" not in page[page.index('<h3 id="unusual"') : page.index('id="watching"')]
+    watching = page[page.index('<h3 id="watching">Changed, still watching</h3>') :]
+    watching = watching[: watching.index("</ul>")]
+    assert (
+        '<li><a href="corner/birch-street-first-street/index.html">Birch Street / First'
+        ' Street</a><span class="sub">Changed: Protected bike lane on Birch Street, May'
+        " 2022.</span></li>" in watching
+    )
+    assert "left out of the list above for a few years after the change" in watching
 
 
 def _alder_changed(tmp_path: Path, state: str, published: bool = False) -> tuple[str, str]:
@@ -523,7 +574,13 @@ def test_a_weak_corner_watched_keeps_its_page_and_a_cleared_one_is_on_no_list(
     page, alder = _alder_changed(tmp_path / "cleared", "cleared")
     assert alder == "" and "alder-street-first-street" not in page
     page, alder = _alder_changed(tmp_path / "published", "cleared", published=True)
-    assert "no longer on Exampleton" in alder and "alder-street-first-street" not in page
+    assert "no longer on Exampleton" in alder
+    # Its kept page is linked from its row in the risky list's fold (it is 7th there),
+    # and nowhere else on the city page.
+    assert page.count("alder-street-first-street") == 1
+    risky = page[page.index('<details class="fold"><summary>Show more: rank') :]
+    assert "alder-street-first-street" in risky[: risky.index("</details>")]
+    assert 'id="watching"' not in page
     for said in (FEW_SAID, "chance", "Changed"):
         assert said not in alder
 
@@ -533,10 +590,17 @@ def test_a_kept_weak_page_keeps_its_change_note(tmp_path: Path) -> None:
     # for too few crashes; a noted one, still on the list, is among the weak links.
     page, alder = _alder_changed(tmp_path / "noted", "noted")
     assert "Changed: New lane, January 2020." in alder and f"{FEW_SAID}." in alder
-    assert "alder-street-first-street" in page[page.index("Their pages:") :].split("</p>")[0]
-    _, watched = _alder_changed(tmp_path / "watching", "watching")
+    # Still on the list, now under the stand-out table's "Show more", its page linked there.
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    assert "alder-street-first-street" in fold[: fold.index("</details>")]
+    assert "Their pages:" not in page
+    page, watched = _alder_changed(tmp_path / "watching", "watching")
     assert "Changed, still watching: New lane, January 2020." in watched
+    assert "ranked list" not in watched
     assert f"{FEW_SAID}." in watched
+    # The city page's section says the same, the date once.
+    section = page[page.index('<h3 id="watching">') :]
+    assert "Changed: New lane, January 2020.</span>" in section[: section.index("</ul>")]
 
 
 def test_the_crash_map_does_not_say_its_list_is_in_order_of_extra_crashes() -> None:
