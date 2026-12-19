@@ -195,7 +195,7 @@ def test_watching_note_carries_the_flag_and_the_serious_line_without_counts() ->
     said = changed.note(_row([0, 0], "watching", still_seeing=True, serious_years=[2024, 2025]))
     assert said == (
         "Changed, still watching: Protected bike lane on Elm Street, May 2022."
-        " Off the ranked list for now. Still seeing crashes."
+        " Still seeing crashes."
         " A serious crash was recorded here in 2024 and 2025."
     )
     plain = changed.note(_row([0, 0], "watching"))

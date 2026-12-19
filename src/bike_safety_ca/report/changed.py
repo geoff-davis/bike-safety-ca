@@ -68,10 +68,13 @@ def _what(row: Mapping[str, Any]) -> str:
 def note(row: Mapping[str, Any]) -> str:
     """What the map and a corner page say of a changed corner: what was changed and
     when, and no crash counts before and since, no rates and no word on how the change
-    has gone (Geoff, 2026-12-18): one corner's crashes are too few to tell."""
+    has gone (Geoff, 2026-12-18): one corner's crashes are too few to tell. A corner
+    still watched is named as the city page's "Changed, still watching" names it, with
+    nothing on which list it is off: it keeps its risky rank, and is off the stand-out
+    list alone (2026-12-19)."""
     if row["state"] == "watching":
         return " ".join(
-            [f"Changed, still watching: {_what(row)}. Off the ranked list for now."]
+            [f"Changed, still watching: {_what(row)}."]
             + (["Still seeing crashes."] if row.get("still_seeing") else [])
             + ([serious(row)] if row.get("serious_years") else [])
         )

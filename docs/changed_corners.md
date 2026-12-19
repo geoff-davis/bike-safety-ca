@@ -61,12 +61,17 @@ Palo Alto and Los Altos.
 - **City report.** "Changed, still watching" lists each watched corner with what was
   built and when, its source, and any mark or serious-crash line. It names only corners
   that would otherwise have been among the report's numbered places.
-- **City page.** Its list of stand-out corners leaves watched corners out.
+- **City page.** Its list of stand-out corners leaves watched corners out. A section
+  called "Changed, still watching" names each one the crash map rings, with what was
+  built and when, any mark and any serious-crash line, and links its page where it
+  has one. On its risky list a watched corner keeps its rank, with a dated note.
 - **Crash map.** A watched corner has a dashed gray ring and no number, and the corners
   below it move up. A watched corner can have a ring on the map without a line in the
   report, when it would not have made the report's numbered places. A corner back on the list has a tick beside its ring, and its pop-up
   says what was changed and when. A corner that has left the list has no mark.
-- **Corner pages.** The same words, and the crash timeline.
+- **Corner pages.** The same words, and the crash timeline. A watched corner's note
+  reads "Changed, still watching: &lt;what was built, and when&gt;.", with nothing on which
+  list it is off, since it keeps its risky rank.
 
 ### What counts as a change
 

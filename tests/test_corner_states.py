@@ -151,7 +151,10 @@ def _pages_agree(city: Path, states: corner_states.States, path: Path) -> None:
     # The region page's columns and the search's corners.
     region = (city.parent / "region" / "index.html").read_text()
     card = region[region.index(">Exampleton<") :].split("</section>")[0]
-    cols = [re.findall(r"<li>(?:<a [^>]*>)?([^<]*)", col) for col in card.split("<h3>")[1:]]
+    cols = [
+        re.findall(r"<li value=\"\d+\">(?:<a [^>]*>)?([^<]*)", col)
+        for col in card.split("<h3>")[1:]
+    ]
     assert [_first(x) for x in cols[0]] == risky[: site.REGION_TOP]
     assert [_first(x) for x in cols[1]] == shown[: site.REGION_TOP]
     found = json.loads((city.parent / "search.json").read_text())
@@ -363,8 +366,15 @@ def test_a_listed_number_holds_where_a_hidden_few_crash_corner_comes_first(
     page = (city / "index.html").read_text()
     part = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
     assert _table(page, '<h3 id="unusual"') == ["Oak"]
-    assert '<td class="n" data-label="Rank">2</td>' in part
+    # Numbered as on the map, and the column says so (the table skips Elm's 1).
+    assert '<th class="n">Map #</th>' in part
+    assert '<td class="n" data-label="Map #">2</td>' in part
     assert "corner=37.04200,-122.04200" in part and "Elm Street" not in part
+    # Elm, the map's #1 the table leaves out, is under "Show more", with its words.
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = fold[: fold.index("</details>")]
+    assert '<td class="n" data-label="Map #">1</td>' in fold and "Elm Street" in fold
+    assert "Only 2 crashes: too few to be sure. One was fatal." in fold
     assert '"Pattern on the crash map">2 of 2: broadside</td>' in part
     assert '<span class="sub">On a state highway</span>' in part
     oak_page = (city / "corner" / "oak-street-first-street" / "index.html").read_text()
@@ -372,9 +382,12 @@ def test_a_listed_number_holds_where_a_hidden_few_crash_corner_comes_first(
     assert "crash-map.html?corner=37.04200,-122.04200" in oak_page
     region = (city.parent / "region" / "index.html").read_text()
     card = region[region.index(">Exampleton<") :].split("</section>")[0]
-    assert re.findall(r"<li><a [^>]*>([^<]*)", card.split("<h3>")[2]) == [
+    assert re.findall(r"<li value=\"2\"><a [^>]*>([^<]*)", card.split("<h3>")[2]) == [
         "Oak Street / First Street"
     ]
+    # Kept for its school routes, it says it rests on too few crashes there too.
+    assert 'Oak Street / First Street</a><span class="sub">On a state highway</span>' in card
+    assert '<span class="sub">Only 2 crashes: too few to be sure</span></li>' in card
     found = json.loads((city.parent / "search.json").read_text())
     named = [x[0] for x in found["corners"] if x[1] == "Exampleton"]
     assert "Oak Street / First Street" in named and "Elm Street / First Street" not in named
