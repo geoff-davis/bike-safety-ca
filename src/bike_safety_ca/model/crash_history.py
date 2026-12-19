@@ -121,6 +121,21 @@ def unusual(observed: pd.Series, chance: pd.Series) -> pd.Series:
     return chance.ge(UNUSUAL_CHANCE) & observed.ge(UNUSUAL_CRASHES)
 
 
+# A stand-out corner whose standing rests on this many bike crashes or fewer, none of
+# them serious or fatal, is weak evidence: so few crashes can happen by chance. The
+# printed report leaves such a corner out of its numbered places (a place to watch at
+# most), and the city page, the crash map and the corner pages put it after the others
+# and say it has too few crashes to be sure (Geoff, 2026-12-18).
+FEW = 2
+SEVERE = ("1", "2")  # fatal, serious injury (``report.codes.SEVERITY``)
+
+
+def weak(bike: int, severe: int) -> bool:
+    """Whether a corner with ``bike`` bike crashes on record, ``severe`` of them serious
+    or fatal, rests on too few crashes to be sure of: ``FEW`` or fewer, none severe."""
+    return bike <= FEW and severe == 0
+
+
 def fit_shape(count: pd.Series, mean: pd.Series) -> float:
     """Maximum-likelihood gamma shape for counts that are negative binomial around ``mean``."""
 

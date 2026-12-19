@@ -51,7 +51,7 @@ from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import changed, ranking
-from bike_safety_ca.report.movement import REAL_CREDIT
+from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
 from bike_safety_ca.site import share
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
@@ -567,6 +567,7 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
         return {"risk": [], "unusual": []}
     top, odd = _ranked(path)
     odd = changed.unwatched(odd, changed.load(city.folder / changed.FILE))
+    odd = ranking.with_weak(odd, map_crashes(city), ranked_years(city))  # as ``unusual``
 
     def across(row: pd.Series) -> list[str]:
         if str(row.get("on_city_line", "")).lower() != "true":
@@ -583,9 +584,12 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
     def rows(table: pd.DataFrame | None) -> list[tuple[str, list[str], tuple[float, float]]]:
         if table is None:
             return []
-        return [(ranking.label(row), across(row), at(row)) for _, row in table.head(TOP).iterrows()]
+        return [(ranking.label(row), across(row), at(row)) for _, row in table.iterrows()]
 
-    return {"risk": rows(top), "unusual": rows(odd)}
+    return {
+        "risk": rows(None if top is None else top.head(TOP)),
+        "unusual": rows(first_listed(odd)),
+    }
 
 
 def _same_corner(
@@ -672,9 +676,16 @@ def road_note(city: City, view: str, number: int, name: str) -> str:
     if not path.exists():
         return ""
     top, odd = _ranked(path)
-    # Numbered as the city's page numbers them: without changed corners still watched.
+    # Numbered as the city's page numbers them: without changed corners still watched,
+    # and with those resting on too few crashes last (``unusual``).
     table = (
-        top if view == "risk" else changed.unwatched(odd, changed.load(city.folder / changed.FILE))
+        top
+        if view == "risk"
+        else ranking.with_weak(
+            changed.unwatched(odd, changed.load(city.folder / changed.FILE)),
+            map_crashes(city),
+            ranked_years(city),
+        )
     )
     if table is None or not 1 <= number <= min(TOP, len(table)):
         return ""
@@ -855,12 +866,34 @@ def _any_watching(city: City, table: pd.DataFrame | None) -> bool:
     return False
 
 
+def map_crashes(city: City) -> list[dict[str, Any]] | None:
+    """The bike crashes the city's crash map holds, as much of each as says where, when
+    and how serious (``si``, ``y``, ``sv``); ``None`` without a map that holds them."""
+    page = found(city, "crash-map.html")
+    if page is None:
+        return None
+    held = page.stat()
+    return _read_crashes(page, held.st_mtime_ns, held.st_size)
+
+
+@functools.lru_cache(maxsize=64)
+def _read_crashes(page: Path, _mtime: int, _size: int) -> list[dict[str, Any]] | None:
+    """``map_crashes``'s reading, kept for the page as last modified."""
+    crashes = ranking.held_crashes(page.read_text())
+    if crashes is None:
+        return None
+    return [{k: c.get(k) for k in ("si", "y", "sv")} for c in crashes]
+
+
 def unusual(city: City, watched: bool = False) -> pd.DataFrame | None:
     """The city's corners with unusually many crashes; ``None`` if its ranking cannot say.
     A changed corner still being watched (``report.changed``) is left out, as the crash
-    map leaves it out of its list, unless ``watched``."""
+    map leaves it out of its list, unless ``watched``. Those resting on too few crashes,
+    none serious, come after the others, marked ``weak``, as the crash map lists them
+    (``ranking.with_weak``, judged from the map's crashes)."""
     path = city.folder / "ranking" / "intersection_ranking.csv"
     table = ranking.unusual(path) if path.exists() else None
+    table = ranking.with_weak(table, map_crashes(city), ranked_years(city))
     states = changed.load(city.folder / changed.FILE)
     if table is None or watched or not states:
         return table
@@ -884,11 +917,73 @@ MAP_UNUSUAL = re.compile(r'\bconst\s+UNUSUAL\s*=\s*\{\s*"y"\s*:\s*"[^"]*"\s*,\s*
 MAP_CORNERS = ranking.MAP_CORNERS
 
 
+def first_listed(table: pd.DataFrame | None, n: int = TOP) -> pd.DataFrame | None:
+    """The first ``n`` of ``unusual``'s corners a page lists: never one resting on too
+    few crashes (``weak``), as the printed report keeps those out of its numbered places
+    (Geoff, 2026-12-18). They stay on the crash map's full list, at its end."""
+    if table is None:
+        return None
+    return (table[~table.weak.astype(bool)] if "weak" in table else table).head(n)
+
+
+def as_listed(city: City, held: Any) -> Any:
+    """A crash map's stand-out corners (its ``UNUSUAL``) as the site lists them: those
+    resting on too few crashes last and every corner numbered again
+    (``ranking.weak_last``), judged from the map's own crashes. A map made before the
+    map put them last is then numbered as the city page numbers it, and one made since
+    is as it was. Anything not in the form the map writes, or a map whose crashes cannot
+    be read, is left as it is."""
+    crashes = map_crashes(city)
+    if crashes is None or not isinstance(held, dict) or not isinstance(held.get("c"), list):
+        return held
+    if not all(isinstance(c, dict) for c in held["c"]):
+        return held
+    try:
+        return ranking.weak_last(held, crashes, ranked_years(city))
+    except KeyError, TypeError, ValueError:
+        return held
+
+
+def _held_map(text: str) -> tuple[Any, int, int] | None:
+    """A crash map's ``UNUSUAL`` and where it is in the page's text; ``None`` without one
+    that reads."""
+    at = MAP_CORNERS.search(text)
+    if at is None:
+        return None
+    try:
+        held, end = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return None
+    return held, at.end(), end
+
+
 def _map_unusual(city: City) -> list[dict[str, Any]]:
-    """The crash map's corners with unusually many crashes, as it holds them; none for a
-    map made before it held them or a page that cannot be read."""
+    """The crash map's corners with unusually many crashes, as the site lists them
+    (``as_listed``); none for a map made before it held them or a page that cannot be
+    read."""
     page = found(city, "crash-map.html")
-    return ranking.held_unusual(page.read_text()) if page is not None else []
+    read = _held_map(page.read_text()) if page is not None else None
+    held = as_listed(city, read[0]) if read is not None else None
+    corners = held.get("c") if isinstance(held, dict) else None
+    return [c for c in corners if isinstance(c, dict)] if isinstance(corners, list) else []
+
+
+def relist_map(page: Path, city: City) -> None:
+    """Write the copy of the city's crash map at ``page`` with its stand-out corners as
+    the site lists them (``as_listed``), so a map made before weak corners went last
+    numbers them as the city page, its links and the corner pages do."""
+    text = page.read_text()
+    read = _held_map(text)
+    if read is None:
+        return
+    held, start, end = read
+    listed = as_listed(city, held)
+    if listed == held:
+        return
+    written = json.dumps(listed, separators=(",", ":"))
+    for mark, safe in SCRIPT_SAFE.items():
+        written = written.replace(mark, safe)
+    page.write_text(text[:start] + written + text[end:])
 
 
 def map_holds(city: City) -> set[tuple[int, str]]:
@@ -1010,7 +1105,7 @@ def map_places(city: City) -> dict[str, dict[tuple[int, str], str]]:
                 out[(number, streets)] = ",".join(where)
         return out
 
-    unusual_held = held(MAP_CORNERS)
+    unusual_held = as_listed(city, held(MAP_CORNERS))
     return {
         "risk": places(held(MAP_RANKED)),
         "unusual": places(unusual_held.get("c") if isinstance(unusual_held, dict) else None),
@@ -1079,7 +1174,10 @@ def _unusual(site: Site, city: City) -> str:
         return f"<td>{count} of {of}: {e(name)}</td>"
 
     rows = []
-    for number, (_, row) in enumerate(corners.head(TOP).iterrows(), start=1):
+    shown = first_listed(corners)
+    assert shown is not None
+    few = int(corners.weak.astype(bool).sum()) if "weak" in corners else 0
+    for number, (_, row) in enumerate(shown.iterrows(), start=1):
         streets = ranking.label(row)
         key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
@@ -1109,6 +1207,10 @@ def _unusual(site: Site, city: City) -> str:
             " listed here; the crash map shows the ones still being watched as changed"
             " corners.</p>"
             if still_watched
+            else "<p>Every intersection that met this test has only"
+            f" {crash_history.FEW} bike crashes, none serious or fatal: too few to be sure, so"
+            " none is listed here. They are on the crash map.</p>"
+            if few
             else "<p>Every intersection that met this test has been changed by the city, and"
             " none has had enough bike crashes since its change to stand out again, so none"
             " is listed here.</p>"
@@ -1118,15 +1220,41 @@ def _unusual(site: Site, city: City) -> str:
         )
     )
     see = ""
-    if rows and shows_unusual(city):
-        every = "all " + str(len(corners)) if len(corners) > TOP else "these intersections"
+    if (rows or few) and shows_unusual(city):
+        every = "all " + str(len(corners)) if len(corners) > len(rows) else "these intersections"
         opens = NAMES_OPEN if "<td><a " in listed else "."
         see = f'<a href="crash-map.html?view=unusual">See {every} on the map</a>{opens} '
     more = (
-        f" The {TOP} with the most extra crashes are listed, of {len(corners)}."
-        if len(corners) > TOP
+        (
+            f" Of {len(corners)}, the {len(rows)} with the most extra crashes are listed,"
+            " leaving out those with too few crashes to be sure."
+            if few
+            else f" The {len(rows)} with the most extra crashes are listed, of {len(corners)}."
+        )
+        if len(corners) > len(rows) and rows
         else ""
     )
+    if few:
+        # Left out of the list as the printed report leaves them out of its numbered
+        # places (``crash_history.weak``); the crash map lists them last.
+        more += (
+            f" {'One intersection' if few == 1 else f'{few} intersections'} with only"
+            f" {crash_history.FEW} bike crashes, none serious or fatal, {'is' if few == 1 else 'are'}"
+            " not listed here: so few crashes can happen by chance, too few to be sure."
+            " The crash map lists them last."
+        )
+        # Pages they had when they were among the first listed are kept, as their
+        # addresses may have been shared, and linked from here.
+        pages = corner_pages.weak_pages(city)
+        if pages:
+            more += (
+                " Their pages: "
+                + "; ".join(
+                    f'<a href="{corner_pages.FOLDER}/{c["slug"]}/index.html">{e(c["name"])}</a>'
+                    for c in pages
+                )
+                + "."
+            )
     return (
         f'<h3 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">{e(ranking.UNUSUAL)}</h3>'
         + _definition(ranking.STANDOUT_DEF)
@@ -2176,7 +2304,8 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
             "unusual": set()
             if odd is None
             else {
-                (i, ranking.label(row)) for i, (_, row) in enumerate(odd.head(TOP).iterrows(), 1)
+                (i, ranking.label(row))
+                for i, (_, row) in enumerate(first_listed(odd).iterrows(), 1)  # type: ignore[union-attr]
             },
         }
         held: set[str] = set()
@@ -2755,7 +2884,10 @@ def region_page(site: Site) -> str:
         stand = (
             [
                 (number, ranking.label(row))
-                for number, (_, row) in enumerate(odd.head(REGION_TOP).iterrows(), start=1)
+                for number, (_, row) in enumerate(
+                    first_listed(odd, REGION_TOP).iterrows(),  # type: ignore[union-attr]
+                    start=1,
+                )
             ]
             if odd is not None
             else []
@@ -4788,6 +4920,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         if crash_map is None:
             raise ValueError(f"{city.name}: no crash map in {city.folder}")
         _copy(crash_map, out / city.id / "crash-map.html")
+        relist_map(out / city.id / "crash-map.html", city)
         for name, source in pdfs(city).items():
             _copy(source, out / city.id / name)
         for study in route_studies(city):

@@ -494,13 +494,17 @@ def main() -> None:
     if top is not None:
         for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf):
             logging.info("wrote %s", written)
-        # Without the changed corners still being watched, numbered as the map numbers them.
-        odd_list = changed.unwatched(
-            ranking.unusual(args.ranking), changed.load(args.out / changed.FILE)
-        )
         # What each corner's crashes share, as the map just written holds it.
         page = args.out / "crash_movement_map.html"
-        on_map = ranking.held_unusual(page.read_text()) if page.is_file() else []
+        text = page.read_text() if page.is_file() else ""
+        on_map = ranking.held_unusual(text)
+        # Without the changed corners still being watched, and with those resting on too
+        # few crashes last, numbered as the map numbers them.
+        odd_list = ranking.with_weak(
+            changed.unwatched(ranking.unusual(args.ranking), changed.load(args.out / changed.FILE)),
+            ranking.held_crashes(text),
+            ranked_years,
+        )
         patterns = ranking.shared_patterns(on_map)
         held = {
             (c["c"], c["n"])

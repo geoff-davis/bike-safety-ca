@@ -23,6 +23,8 @@ import html
 import json
 import math
 import re
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -295,12 +297,30 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
 def typical(row: pd.Series) -> str:
     """An unusual corner's background, the bike crashes a similar intersection would
     usually have."""
-    background = float(row.background_bike_crashes)
+    return _typical(float(row.background_bike_crashes))
+
+
+def _typical(background: float) -> str:
     return "under 0.1" if background < 0.05 else f"about {background:.1f}"
 
 
+def few_words(observed: Any) -> str:
+    """What is said of a stand-out corner resting on too few crashes
+    (``crash_history.weak``), in place of how unlikely chance alone is."""
+    return f"Only {_count(observed, 'crash', 'crashes')}: too few to be sure"
+
+
+def _weak(row: pd.Series) -> bool:
+    """Whether a row of ``with_weak``'s table rests on too few crashes; a table not
+    judged has no ``weak`` column, and no corner in it is."""
+    return row.get("weak") in (True,)  # numpy's True too; a missing or NaN one is not
+
+
 def chance(row: pd.Series) -> str:
-    """Whether an unusual corner's record could be chance alone, briefly."""
+    """Whether an unusual corner's record could be chance alone, briefly; for one
+    resting on too few crashes (``with_weak``), that it has too few to be sure."""
+    if _weak(row):
+        return few_words(row.observed_bike_crashes)
     return "Very unlikely" if float(row.chance_above_background) >= VERY_LIKELY else "Unlikely"
 
 
@@ -309,16 +329,114 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
 
     Both figures are for the ranking's years, so they compare directly; the years are
     named when known, so the count is not read as the risky list's figure per ``PER``
-    years.
+    years. A corner resting on too few crashes (``with_weak``) is said to have too few
+    to be sure, not how unlikely chance alone is.
     """
-    usual = typical(row)
-    when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
-    sure = "very likely" if float(row.chance_above_background) >= VERY_LIKELY else "likely"
-    return (
-        f"{_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} recorded{when}, "
-        f"where a similar intersection would usually have {usual}{over}."
-        f" {UNLIKELY_CHANCE[sure]}."
+    return _record(
+        row.observed_bike_crashes,
+        float(row.background_bike_crashes),
+        float(row.chance_above_background),
+        years,
+        _weak(row),
     )
+
+
+def _record(
+    observed: Any, background: float, chance: float, years: tuple[int, int] | None, few: bool
+) -> str:
+    when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
+    sure = "very likely" if chance >= VERY_LIKELY else "likely"
+    return (
+        f"{_count(observed, 'bike crash', 'bike crashes')} recorded{when}, "
+        f"where a similar intersection would usually have {_typical(background)}{over}."
+        f" {few_words(observed) if few else UNLIKELY_CHANCE[sure]}."
+    )
+
+
+# Where a crash map's page holds its bike crashes (``DATA`` in ``movement_map.html``).
+MAP_CRASHES = re.compile(r"\bconst\s+DATA\s*=\s*")
+
+
+def held_crashes(text: str) -> list[dict[str, Any]] | None:
+    """The bike crashes a crash map's page holds; ``None`` for a page that holds none
+    that can be read, so a corner's serious crashes are not known."""
+    at = MAP_CRASHES.search(text)
+    if at is None:
+        return None
+    try:
+        held, _ = json.JSONDecoder().raw_decode(text, at.end())
+    except ValueError:
+        return None
+    return [c for c in held if isinstance(c, dict)] if isinstance(held, list) else None
+
+
+def severe_at(crashes: Iterable[Mapping[str, Any]], years: tuple[int, int] | None) -> Counter[int]:
+    """The serious and fatal bike crashes among a crash map's (``held_crashes``, or the
+    rows it is made from), by the intersection each is placed at (``si``, the ranking's
+    ``intersection``), in the ranking's ``years`` when known."""
+    found: Counter[int] = Counter()
+    for crash in crashes:
+        site, year = crash.get("si"), crash.get("y")
+        if not isinstance(site, int) or isinstance(site, bool):
+            continue
+        if years is not None and not (isinstance(year, int) and years[0] <= year <= years[1]):
+            continue
+        if crash.get("sv") in crash_history.SEVERE:
+            found[site] += 1
+    return found
+
+
+def _is_weak(observed: Any, site: Any, severe: Mapping[int, int]) -> bool:
+    try:
+        number = int(site)
+    except TypeError, ValueError:
+        number = None
+    return crash_history.weak(int(observed), severe.get(number, 0) if number is not None else 0)
+
+
+def with_weak(
+    table: pd.DataFrame | None,
+    crashes: Iterable[Mapping[str, Any]] | None,
+    years: tuple[int, int] | None,
+) -> pd.DataFrame | None:
+    """``unusual``'s table with whether each corner rests on too few crashes (``weak``,
+    by ``crash_history.weak``, its serious crashes counted from the crash map's
+    ``crashes``), those after the others, each part in its own order: as the crash map
+    lists them (``weak_last``). Without the crashes no corner is judged, and the table
+    is as it was."""
+    if table is None or crashes is None:
+        return table
+    severe = severe_at(crashes, years)
+    out = table.copy()
+    out["weak"] = [
+        _is_weak(row.observed_bike_crashes, row.get("intersection"), severe)
+        for _, row in out.iterrows()
+    ]
+    return out.sort_values("weak", kind="stable")
+
+
+def weak_last(
+    standouts: Mapping[str, Any],
+    crashes: Iterable[Mapping[str, Any]],
+    years: tuple[int, int] | None,
+) -> dict[str, Any]:
+    """The crash map's stand-out corners (``standouts``) with those resting on too few
+    crashes after the others, each part in its order, numbered again: each such corner
+    marked (``f``) and its record (``w``) saying it has too few to be sure, as the city
+    page lists them (``with_weak``)."""
+    severe = severe_at(crashes, years)
+    strong: list[dict[str, Any]] = []
+    weak: list[dict[str, Any]] = []
+    for corner in standouts.get("c", []):
+        if _is_weak(corner["o"], corner.get("si"), severe):
+            # The chance is not needed: a weak corner's words do not give it.
+            words = _record(corner["o"], float(corner["t"]), 0.0, years, True)
+            weak.append(dict(corner) | {"f": True, "w": words})
+        else:
+            strong.append(dict(corner))
+    return dict(standouts) | {
+        "c": [corner | {"c": n} for n, corner in enumerate(strong + weak, start=1)]
+    }
 
 
 def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
@@ -725,8 +843,9 @@ def unusual_markdown(
     lines = [
         f"# {UNUSUAL}: {city}",
         "",
-        f"{UNUSUAL_HINT} The {len(table)} with the most extra bike crashes in {city}, from "
-        f"police-recorded injury crashes in {over}. {UNUSUAL_TESTED} An intersection here is "
+        f"{UNUSUAL_HINT} The first {len(table)} in {city}, from police-recorded injury"
+        f" crashes in {over}, {_order(table)}. {UNUSUAL_TESTED}"
+        " An intersection here is "
         "a place worth a closer look, not a finding. Deciding what is wrong there, and what "
         "to change, is for an engineer who has looked at it.",
         "",
@@ -762,6 +881,18 @@ def unusual_markdown(
         links.MADE_WITH,
     ]
     return "\n".join(lines)
+
+
+def _order(table: pd.DataFrame) -> str:
+    """The order of a list of stand-out corners, said in words. One judged for too few
+    crashes (``with_weak``) is not in order of extra crashes overall: the others come
+    first in that order, then those resting on too few crashes (FW-03)."""
+    if "weak" not in table:
+        return "the most extra bike crashes first"
+    return (
+        "those with more crashes first, by their extra bike crashes, then any with only"
+        f" {crash_history.FEW} bike crashes, none serious or fatal, last: too few to be sure"
+    )
 
 
 UNUSUAL_LIST = ("unusual_list.md", "unusual_list.pdf")

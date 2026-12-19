@@ -77,10 +77,17 @@ def listed(city: build.City) -> list[dict[str, Any]]:
     folder = getattr(city, "folder", None)  # a stand-in city may have none
     states = changed.load(folder / changed.FILE) if folder is not None else []
     if odd is not None:
+        kept_pages = _paged_before(odd, states)
         number = 0
-        for _, row in odd.iterrows():
-            if number >= build.TOP:
-                break
+        for at_, row in odd.iterrows():
+            # Those resting on too few crashes come last and are not on the city page's
+            # list (``build.first_listed``): one gets no number, but keeps the page it had
+            # when the list put it among the first ``TOP`` (its address may have been
+            # shared), and that page, or one it has from the risky list, says it has too
+            # few crashes to be sure.
+            weak = row.get("weak") in (True,)
+            if number >= build.TOP and not weak:
+                continue
             where = pd.Series([row.get("latitude"), row.get("longitude")])
             lat, lon = (float(x) for x in pd.to_numeric(where, errors="coerce"))
             if not (math.isfinite(lat) and math.isfinite(lon)):
@@ -89,6 +96,20 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # so a corner on both lists is one corner (CP-03).
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
+            if weak:
+                key = _key(name, lat, lon)
+                if key in found or at_ in kept_pages:
+                    corner = found.setdefault(key, {"name": name, "lat": lat, "lon": lon})
+                    corner["stands_out"] = ranking.stands_out(row, years)
+                    corner["weak"] = True
+                    state = changed.at(states, lat, lon)
+                    # A changed corner keeps its note, as it would on the list (FW-02);
+                    # one watched or cleared is off the list the weak links follow.
+                    if state is not None and state.get("state") in ("noted", "watching"):
+                        corner["change"] = changed.note(state)
+                    if state is not None and state.get("state") in changed.UNLISTED:
+                        corner["off_list"] = True
+                continue
             state = changed.at(states, lat, lon)
             # Watched or cleared: off the numbered list (``changed.split``).
             watched = state is not None and state.get("state") in changed.UNLISTED
@@ -114,6 +135,37 @@ def listed(city: build.City) -> list[dict[str, Any]]:
         taken.add(slug)
         corner["slug"] = slug
     return kept
+
+
+def _paged_before(odd: pd.DataFrame, states: list[dict[str, Any]]) -> set[Any]:
+    """The rows of the stand-out table (``build.unusual``'s, watched corners in it) that
+    had a page before corners resting on too few crashes went last (2026-12-18): every
+    row the list visited, in its own order (the table's index, the most extra crashes
+    first), until it had numbered ``build.TOP``. A watched or cleared corner it passed on
+    the way had a page with no number (FW-01); only numbered rows count to the cut."""
+    found: set[Any] = set()
+    number = 0
+    for at_, row in odd.sort_index().iterrows():
+        if number >= build.TOP:
+            break
+        where = pd.to_numeric(
+            pd.Series([row.get("latitude"), row.get("longitude")]), errors="coerce"
+        )
+        lat, lon = (float(x) for x in where)
+        if not (math.isfinite(lat) and math.isfinite(lon)):
+            continue
+        found.add(at_)
+        state = changed.at(states, round(lat, 6), round(lon, 6))
+        if state is None or state.get("state") not in changed.UNLISTED:
+            number += 1
+    return found
+
+
+def weak_pages(city: build.City) -> list[dict[str, Any]]:
+    """The corners with a page that rest on too few crashes and are on no list the city
+    page shows: listed last on the crash map, linked from under the city page's list. A
+    changed corner watched or cleared is not among them: it is off that list."""
+    return [c for c in listed(city) if c.get("weak") and "risk" not in c and not c.get("off_list")]
 
 
 def href(city: build.City, view: str, number: int, name: str) -> str:
