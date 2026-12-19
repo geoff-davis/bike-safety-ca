@@ -261,7 +261,7 @@ def _raise(
             f" {'It is' if len(kids) == 1 else 'Each is'} on an estimated busy school route."
             " The walking or cycling routes to school of an estimated"
             f" {facts_module.HEAVY_SCHOOL_TRIPS} or more students pass through it every school"
-            " day (modeled, not counted). Schools and parent groups there may already be"
+            " day. Schools and parent groups there may already be"
             " asking about it.</li>"
         )
     line, many = _on_line_places(held)
@@ -361,7 +361,7 @@ def body(
         f"{_raise(facts, who, plans or {}, plan_source)}"
         f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
         " to the crash map there.</p>"
-        f'<ol class="corners">{listed}</ol>'
+        f'{cr._plan_para(facts)}<ol class="corners">{listed}</ol>'
         f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
         # Corners the city has rebuilt and still watches, as the staff report and the
         # city page name them.
@@ -369,8 +369,8 @@ def body(
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"
-        " police recorded, the number a similar intersection would usually have (from the"
-        " crash model: modeled, not counted), the serious or fatal crashes, and whether the"
+        " police recorded, the number a similar intersection would usually have (an"
+        " estimate from the crash model), the serious or fatal crashes, and whether the"
         " place is on an estimated busy school route."
         f" Download them (CSV): {_counts_link(facts)}. The file holds counts only. It lists"
         f" no crash on its own.{cr._rounded_note()}</p></section></div>"

@@ -2364,9 +2364,8 @@ def facts(
         # briefing leaves it to the full report.
         "watch_order": (
             f"The list has up to {WATCH} intersections. Those with a serious or fatal crash"
-            " come first, then those with the most students on estimated school routes"
-            " (modeled, not counted), then those with the most extra bike crashes. The list"
-            " appears"
+            " come first, then those with the most students on estimated school routes,"
+            " then those with the most extra bike crashes. The list appears"
             f" only where fewer than {ROOM} intersections have stronger evidence."
         ),
         "left_out": left,
