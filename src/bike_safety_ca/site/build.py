@@ -4658,12 +4658,14 @@ def small_map(
     view: str = "",
     window: str = SMALL_WINDOW,
     size: tuple[int, int] = SMALL_MAP,
+    extra: str = "",
 ) -> bool:
     """A picture of the map on ``page`` with nothing else of the page in it (no
     controls, lists or credits): a small one for the home page, or with ``window`` and
     ``size`` (``CITY_WINDOW``, ``CITY_MAP``) the one on a city's page. A WebP file, a
     small part of the size of a screenshot. False when no browser is installed or the
-    text is not a page (no ``<head>`` and no ``<html>`` tag).
+    text is not a page (no ``<head>`` and no ``<html>`` tag). ``extra``: more for the
+    copy's head, such as a report's own numbers (``report_marks``).
 
     The browser photographs a copy of the page in which all but the map is hidden; the
     copy sits beside the page, so that anything the page loads from its folder is
@@ -4678,7 +4680,7 @@ def small_map(
     at = head.start() if head else opening.end() if opening else 0
     alone = page.with_name(f".{page.stem}-alone.html")
     try:
-        alone.write_text(text[:at] + MAP_ALONE + text[at:])
+        alone.write_text(text[:at] + MAP_ALONE + extra + text[at:])
         with tempfile.TemporaryDirectory() as folder:
             shot = Path(folder) / "map.png"
             if not thumbnail(alone, shot, view, size=window):
@@ -4690,6 +4692,25 @@ def small_map(
     finally:
         alone.unlink(missing_ok=True)
     return True
+
+
+def report_marks(held: Mapping[str, Any]) -> str:
+    """The script that has the crash map's stand-out view number only a report's own
+    places, for the picture at the top of the report: each corner of a listed place by
+    the place's number (every corner of a corridor), each place to watch as "W" and its
+    number; the site's other stand-out corners are drawn without one (Geoff,
+    2026-12-19). The map reads ``window.REPORT_MARKS`` before its own script runs."""
+    from bike_safety_ca.site import city_report
+
+    marks = [[c["lat"], c["lon"], str(x["place"])] for x in held["entries"] for c in x["corners"]]
+    # A place to watch the city has changed and still watches is a dashed ring on the
+    # map, with no number (``city_report.ringed``); the others keep their own W numbers.
+    marks += [
+        [w["lat"], w["lon"], f"W{w['place']}"]
+        for w in held.get("watch", [])
+        if not city_report.ringed(w)
+    ]
+    return f"<script>window.REPORT_MARKS={json.dumps(marks)};</script>"
 
 
 # The site's bar on a map page it copies, kept off printouts. The map pages are a
@@ -5268,13 +5289,28 @@ def city_report_page(
     missing = [x["name"] for x in held["entries"] if x["id"] not in pictures]
     if pictures and missing:
         raise SystemExit(f"{city.name} report: no picture of {'; '.join(missing)}")
-    # The title band's map: the city's stand-out corners, as the crash map shows them.
-    if pictures and small_map(
-        out / city.id / "crash-map.html",
-        out / city.id / "report" / "stand-out-map.webp",
-        view="?view=unusual",
-        window=",".join(map(str, city_report.BAND_SIZE)),
-        size=city_report.BAND_SIZE,
+    # The title band's map: the city's stand-out corners, as the crash map shows them,
+    # numbered as the report numbers its places. A map made before it could (no
+    # ``REPORT_MARKS``) would number the site's list under the report's key: none then.
+    crash_map = out / city.id / "crash-map.html"
+    banded = crash_map.exists() and "REPORT_MARKS" in crash_map.read_text()
+    if not banded and pictures:
+        print(
+            f"{city.name} report: no map at the top; rebuild its crash map to number the report's places"
+        )
+    if (
+        pictures
+        and banded
+        and small_map(
+            out / city.id / "crash-map.html",
+            out / city.id / "report" / "stand-out-map.webp",
+            # The stand-out corners and the changed ones still watched, without the other
+            # marks the view opens with, so the caption can say what each mark is.
+            view="?view=unusual&marks=changed",
+            window=",".join(map(str, city_report.BAND_SIZE)),
+            size=city_report.BAND_SIZE,
+            extra=report_marks(held),
+        )
     ):
         pictures[city_report.BAND_MAP] = "stand-out-map.webp"
     credits = [CRASH_CREDIT, OSM_CREDIT]

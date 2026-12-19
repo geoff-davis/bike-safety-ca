@@ -4103,7 +4103,8 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     corner = {"lat": 34.0, "lon": -118.0, "name": "A Street / B Street"}
     held = {
         "entries": [
-            {"id": f"corner.{i}", "name": f"Corner {i}", "corners": [corner]} for i in (1, 2)
+            {"id": f"corner.{i}", "place": i, "name": f"Corner {i}", "corners": [corner]}
+            for i in (1, 2)
         ]
     }
     monkeypatch.setattr(action_facts, "facts", lambda *_a, **_k: held)
@@ -4119,6 +4120,108 @@ def test_a_city_report_stops_when_a_listed_corner_has_no_picture(
     # No browser at all: the report goes without pictures rather than stopping.
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
     assert "report" in site.city_report_page(loaded, city, tmp_path / "out", True)[0]
+    # Every picture taken: the band's map is the stand-out view with the changed corners
+    # alone of its marks, numbering only the report's own places (report_marks).
+    band: list[dict[str, Any]] = []
+
+    class Taken(Exception):
+        pass
+
+    def shoot(_page: Path, target: Path, **said: Any) -> bool:
+        if target.name == "stand-out-map.webp":
+            band.append(said)
+            raise Taken
+        return True
+
+    monkeypatch.setattr(site, "small_map", shoot)
+    # A crash map made before it could number a report's places: no map at the top.
+    page = tmp_path / "out" / city.id / "crash-map.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("<html><head></head><body>UNUSUAL</body></html>")
+    monkeypatch.setattr(findings_deck, "shown", lambda *_a, **_k: [])
+    site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert band == []
+    page.write_text("<html><head></head><body>window.REPORT_MARKS</body></html>")
+    with pytest.raises(Taken):
+        site.city_report_page(loaded, city, tmp_path / "out", True)
+    assert band[0]["view"] == "?view=unusual&marks=changed"
+    assert band[0]["extra"] == site.report_marks(held)
+
+
+def test_the_report_map_numbers_only_the_reports_places(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Geoff, 2026-12-19: the picture at the top of a report numbers its own places as
+    # the report does, every corner of a corridor by the corridor's number, and its
+    # places to watch W1 and on; the map reads the marks before its own script runs.
+    held = {
+        "entries": [
+            {"place": 1, "corners": [{"lat": 34.0, "lon": -118.0}]},
+            {"place": 2, "corners": [{"lat": 34.1, "lon": -118.1}, {"lat": 34.2, "lon": -118.2}]},
+        ],
+        "watch": [{"place": 1, "lat": 34.3, "lon": -118.3}],
+    }
+    script = site.report_marks(held)
+    start, end = "<script>window.REPORT_MARKS=", ";</script>"
+    assert script.startswith(start) and script.endswith(end)
+    assert json.loads(script.removeprefix(start).removesuffix(end)) == [
+        [34.0, -118.0, "1"],
+        [34.1, -118.1, "2"],
+        [34.2, -118.2, "2"],
+        [34.3, -118.3, "W1"],
+    ]
+    assert site.report_marks({"entries": []}) == f"{start}[]{end}"
+    # RM-01: a place to watch the city has changed and still watches is a dashed ring on
+    # the map, never labelled; the next keeps its own number.
+    held["watch"] = [
+        {"place": 1, "lat": 34.3, "lon": -118.3, "change_note": {"state": "watching"}},
+        {"place": 2, "lat": 34.4, "lon": -118.4, "change_note": {"state": "noted"}},
+    ]
+    marks = json.loads(site.report_marks(held).removeprefix(start).removesuffix(end))
+    assert marks[-1] == [34.4, -118.4, "W2"] and len(marks) == 4
+    # small_map puts it in the copy's head, after the style that hides all but the map.
+    seen: list[tuple[str, str, str, str]] = []
+    _browser(monkeypatch, seen)
+    page = tmp_path / "map.html"
+    page.write_text("<html><head><title>t</title></head><body>map</body></html>")
+    assert site.small_map(page, tmp_path / "small.webp", extra=script)
+    assert seen[0][1] == page.read_text().replace("</head>", site.MAP_ALONE + script + "</head>")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_map_numbers_a_reports_places_by_its_numbers() -> None:
+    # The map's own code: with REPORT_MARKS, only the stand-out corners within about a
+    # metre of a report's place are numbered, by its label; without, none is chosen.
+    template = Path(
+        str(resources.files("bike_safety_ca.report").joinpath("movement_map.html"))
+    ).read_text()
+    line = re.search(r"const REPORTED=.*?;\n", template)
+    assert line is not None
+    unusual = {
+        "c": [
+            {"c": 1, "lat": 34.000004, "lon": -118.0, "x": 3},
+            {"c": 2, "lat": 34.1, "lon": -118.1, "x": 2},
+            {"c": 3, "lat": 34.2, "lon": -118.2, "x": 1},
+        ]
+    }
+    marks = [[34.0, -118.0, "2"], [34.2, -118.2, "W1"], [35.0, -119.0, "9"]]
+
+    def run(given: str) -> Any:
+        code = (
+            f"const UNUSUAL={json.dumps(unusual)};const window={{REPORT_MARKS:{given}}};"
+            f"{line.group(0)}console.log(JSON.stringify(REPORTED&&REPORTED.map(k=>[k.c,k.x])));"
+        )
+        done = subprocess.run(
+            [shutil.which("node") or "node", "-"],
+            input=code,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(done.stdout)
+
+    assert run(json.dumps(marks)) == [["2", 3], ["W1", 1]]
+    assert run("undefined") is None
 
 
 def test_a_corner_on_a_state_highway_or_county_expressway_says_so(tmp_path: Path) -> None:
