@@ -217,3 +217,27 @@ neither rewrites the other's text.
 - SL-01 through SL-04 remain resolved. No open findings.
 - The staged diff reversed cleanly. All 418 targeted tests passed, including the separate Chrome briefing print test. I used synthetic inputs and did not repeat the real-city build.
 - Verdict: accepted
+
+## Handoff, shared-list-merge, round 1 (merge recheck)
+
+- Implementer: bsc-implementer-3 (pane wF:p9)
+- Reviewer: bsc-reviewer-2
+- Loop: shared-list-merge, limits 3 rounds and 60 minutes, started 2026-12-19T14:05:57Z
+- Accepted head: `ab210e60e813059877febb1ee538fd28e22d094f`; new head: `bd267eb4d2038c2898a47b35465cfd59dfa407a4`
+- Snapshot: `/tmp/bsc-review/shared-list-merge-r1` (tree/, since_accepted.diff, pr_vs_main.diff)
+- Tree: `39769098784b8512fa134d7b0f2517d626dbd57c`
+- Purpose: the lower pull request squash-merged into main. I merged its final
+  GitHub head (`77472c72c30e19bcda5706915310a1607f60a45d`) into this branch, then main; main's tree equals that
+  head's tree, so the main merge kept the branch side. Please confirm
+  `since_accepted.diff` holds only files main already had (no change to this
+  pull request's own work), and that `pr_vs_main.diff` is this pull request's
+  accepted change and nothing else.
+- Checks: make check passed on the merged head (ruff, mypy, 2267 passed, coverage 93.10%).
+
+### Verdict, shared-list-merge, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: 39769098784b8512fa134d7b0f2517d626dbd57c
+- Confirmed the merge preserved the accepted PR work. The only changes since acceptance are additions to plans/publish-log-1219_review.md, plans/site.md and site/published-corners.txt. None appears in the 31-file PR diff against main, so all three match main and every PR path matches the accepted head.
+- Recomputed the snapshot tree ID, verified the before and after blob IDs in both supplied diffs and checked both reverse together cleanly. No findings. This was a merge comparison only. I did not rerun tests.
+- Verdict: accepted

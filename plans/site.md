@@ -44,6 +44,19 @@ page, the San Francisco and Berkeley pages and crash maps (watched and noted
 corners present), the street-data page's four-year wording, `noindex` sent, and
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404.
 
+On 2026-12-19 at about 05:25 UTC `main` at `ff51d0d` was published from
+`make site` (no `--reports`) as deployment `9e181e24`; the one before it,
+`2182a40d`, is the rollback. It carries the shared spread power of 1.4 (PR 445),
+the Foothill Expressway / West Edith Avenue change (PR 446), the folders rebuilt
+with it in all 22 cities (PR 448) and the kept pages of corners that left their
+lists (PR 449): 314 pages, 240 of them corner pages. Checked before the upload:
+no `report/` pages, `public: false`, `X-Robots-Tag: noindex` in `_headers`,
+and all 196 earlier corner addresses present. Checked live: the home page, the
+Los Altos and Berkeley pages, a kept corner page
+(`/oakland/corner/west-macarthur-boulevard-west-street/`), `noindex` sent, and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. The 44
+new corner addresses are added to `site/published-corners.txt`.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
