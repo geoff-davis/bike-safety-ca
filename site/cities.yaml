@@ -54,14 +54,14 @@ cities:
   - id: alameda
     name: Alameda
     county: alameda
-    folder: output/alameda_border_r3_watch_spread_2026-12-19
+    folder: output/alameda_border_r3_watch_main_2026-12-19
     files: alameda
     summary: alameda
     config: ../config/held_back/site/alameda.yaml
   - id: berkeley
     name: Berkeley
     county: alameda
-    folder: output/berkeley_border_share_watch_spread_2026-12-19
+    folder: output/berkeley_border_share_watch_main_2026-12-19
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
@@ -71,14 +71,14 @@ cities:
   - id: concord
     name: Concord
     county: contra-costa
-    folder: output/concord_border_r3_watch_spread_2026-12-19
+    folder: output/concord_border_r3_watch_main_2026-12-19
     files: concord
     summary: concord
     config: ../config/held_back/site/concord.yaml
   - id: cupertino
     name: Cupertino
     county: santa-clara
-    folder: output/cupertino_placed_share_watch_spread_2026-12-19
+    folder: output/cupertino_placed_share_watch_main_2026-12-19
     files: cupertino
     summary: cupertino
     config: ../config/cupertino.yaml
@@ -88,28 +88,28 @@ cities:
   - id: fairfield
     name: Fairfield
     county: solano
-    folder: output/fairfield_border_r3_watch_spread_2026-12-19
+    folder: output/fairfield_border_r3_watch_main_2026-12-19
     files: fairfield
     summary: fairfield
     config: ../config/held_back/site/fairfield.yaml
   - id: fremont
     name: Fremont
     county: alameda
-    folder: output/fremont_border_r3_watch_spread_2026-12-19
+    folder: output/fremont_border_r3_watch_main_2026-12-19
     files: fremont
     summary: fremont
     config: ../config/held_back/site/fremont.yaml
   - id: hayward
     name: Hayward
     county: alameda
-    folder: output/hayward_border_r3_watch_spread_2026-12-19
+    folder: output/hayward_border_r3_watch_main_2026-12-19
     files: hayward
     summary: hayward
     config: ../config/held_back/site/hayward.yaml
   - id: los-altos
     name: Los Altos
     county: santa-clara
-    folder: output/los_altos_share_watch_spread_2026-12-19
+    folder: output/los_altos_share_watch_main_2026-12-19
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
@@ -126,7 +126,7 @@ cities:
   - id: menlo-park
     name: Menlo Park
     county: san-mateo
-    folder: output/menlo_park_border_r3_watch_spread_2026-12-19
+    folder: output/menlo_park_border_r3_watch_main_2026-12-19
     files: menlo-park
     summary: menlo_park
     config: ../config/menlo_park.yaml
@@ -136,7 +136,7 @@ cities:
   - id: mountain-view
     name: Mountain View
     county: santa-clara
-    folder: output/mountain_view_placed_r3_watch_spread_2026-12-19
+    folder: output/mountain_view_placed_r3_watch_main_2026-12-19
     files: mountain-view
     summary: mountain_view
     config: ../config/mountain_view.yaml
@@ -150,14 +150,14 @@ cities:
   - id: napa
     name: Napa
     county: napa
-    folder: output/napa_border_r3_watch_spread_2026-12-19
+    folder: output/napa_border_r3_watch_main_2026-12-19
     files: napa
     summary: napa
     config: ../config/held_back/site/napa.yaml
   - id: oakland
     name: Oakland
     county: alameda
-    folder: output/oakland_border_share_watch_spread_2026-12-19
+    folder: output/oakland_border_share_watch_main_2026-12-19
     files: oakland
     summary: oakland
     config: ../config/oakland.yaml
@@ -167,7 +167,7 @@ cities:
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
-    folder: output/palo_alto_placed2_share_watch_spread_2026-12-19
+    folder: output/palo_alto_placed2_share_watch_main_2026-12-19
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
@@ -177,14 +177,14 @@ cities:
   - id: pleasanton
     name: Pleasanton
     county: alameda
-    folder: output/pleasanton_border_r3_watch_spread_2026-12-19
+    folder: output/pleasanton_border_r3_watch_main_2026-12-19
     files: pleasanton
     summary: pleasanton
     config: ../config/held_back/site/pleasanton.yaml
   - id: redwood-city
     name: Redwood City
     county: san-mateo
-    folder: output/redwood_city_border_r3_watch_spread_2026-12-19
+    folder: output/redwood_city_border_r3_watch_main_2026-12-19
     files: redwood-city
     summary: redwood_city
     config: ../config/redwood_city.yaml
@@ -193,14 +193,14 @@ cities:
   - id: richmond
     name: Richmond
     county: contra-costa
-    folder: output/richmond_border_r3_watch_spread_2026-12-19
+    folder: output/richmond_border_r3_watch_main_2026-12-19
     files: richmond
     summary: richmond
     config: ../config/held_back/site/richmond.yaml
   - id: san-francisco
     name: San Francisco
     county: san-francisco
-    folder: output/san_francisco_border_r3_watch_spread_2026-12-19
+    folder: output/san_francisco_border_r3_watch_main_2026-12-19
     files: san-francisco
     summary: san_francisco
     config: ../config/san_francisco.yaml
@@ -210,7 +210,7 @@ cities:
   - id: san-mateo
     name: San Mateo
     county: san-mateo
-    folder: output/san_mateo_border_r3_watch_spread_2026-12-19
+    folder: output/san_mateo_border_r3_watch_main_2026-12-19
     files: san-mateo
     summary: san_mateo
     config: ../config/san_mateo.yaml
@@ -220,28 +220,28 @@ cities:
   - id: san-rafael
     name: San Rafael
     county: marin
-    folder: output/san_rafael_border_r3_watch_spread_2026-12-19
+    folder: output/san_rafael_border_r3_watch_main_2026-12-19
     files: san-rafael
     summary: san_rafael
     config: ../config/held_back/site/san_rafael.yaml
   - id: santa-clara
     name: Santa Clara
     county: santa-clara
-    folder: output/santa_clara_border_r3_watch_spread_2026-12-19
+    folder: output/santa_clara_border_r3_watch_main_2026-12-19
     files: santa-clara
     summary: santa_clara
     config: ../config/held_back/site/santa_clara.yaml
   - id: santa-rosa
     name: Santa Rosa
     county: sonoma
-    folder: output/santa_rosa_border_r3_watch_spread_2026-12-19
+    folder: output/santa_rosa_border_r3_watch_main_2026-12-19
     files: santa-rosa
     summary: santa_rosa
     config: ../config/held_back/site/santa_rosa.yaml
   - id: sunnyvale
     name: Sunnyvale
     county: santa-clara
-    folder: output/sunnyvale_placed_r3_watch_spread_2026-12-19
+    folder: output/sunnyvale_placed_r3_watch_main_2026-12-19
     files: sunnyvale
     summary: sunnyvale
     config: ../config/sunnyvale.yaml
