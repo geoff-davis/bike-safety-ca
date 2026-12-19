@@ -104,3 +104,26 @@ page, the crash map and the tour deck do. Stacked on PR #455 (`report-align`, 4f
 - SO-02 (confirmed, pre-existing, nonblocking). The adjacent heavy-use descriptions in docs/guide.md around line 1362 and src/bike_safety_ca/actions/facts.py around line 32 retain the median of stand-outs. In facts.py:1458–1478, heavy_use takes the 75th percentile of positive demand across the city’s ranked intersections. For 10, 20, 30, 40 and 50 trips the cutoff is 40, whereas the median is 30. Correct the threshold and population in a documentation follow-up. This does not affect the ranking change.
 - Verdict: accepted
 | SO-02 | low | no | `docs/guide.md` and `actions/facts.py` heavy-use wording | deferred | pre-existing; the threshold is not part of the ranking change; reported to the coordinator for a follow-up issue |
+
+## Handoff, site-order-merge, round 1 (merge recheck)
+
+- Implementer: bsc-implementer-3 (pane wF:p9)
+- Reviewer: bsc-reviewer
+- Loop: site-order-merge, limits 3 rounds and 60 minutes, started 2026-12-19T15:35:18Z
+- Accepted head: `5b05146a29bccf2d4e51d6e4675a33672337987b`; new head: `40dd6a6de990f8e30627904e79b4409fb67b1ff6`
+- Snapshot: `/tmp/bsc-review/site-order-merge-r1` (tree/, since_accepted.diff, pr_vs_main.diff)
+- Tree: `7f02c610260991c80870b017e6208031e0b89daa`
+- Purpose: the lower pull request squash-merged into main. I merged its final
+  GitHub head (`23951e5502170b6070265034f2b2305f2d44aa55`) into this branch, then main; main's tree equals that
+  head's tree, so the main merge kept the branch side. Please confirm
+  `since_accepted.diff` holds only files main already had (no change to this
+  pull request's own work), and that `pr_vs_main.diff` is this pull request's
+  accepted change and nothing else.
+- Checks: make check passed on the merged head (ruff, mypy, 2302 passed).
+
+## Verdict, site-order-merge, round 1
+
+- Tree: 7f02c610260991c80870b017e6208031e0b89daa
+- Confirmed the merge preserved the PR’s work. Both diffs reverse cleanly. The eight files changed since acceptance are already on main and have no overlap with the PR diff. The PR contains the eight accepted documentation, source and test files plus the review handoff.
+- Verified the merged tree hash. Reversing main’s eight updates in memory and excluding the handoff reproduced the exact accepted round 2 tree 77f66fac41bfcc9b10d4b05205bca02eea9cb973. No tests rerun for this merge-only review.
+- Verdict: accepted
