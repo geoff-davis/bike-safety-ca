@@ -202,6 +202,39 @@ def link(city: build.City, view: str, number: int, name: str) -> str:
     return f' <a class="sub corner-page" href="{to}">Page for this intersection</a>' if to else ""
 
 
+Pages = dict[tuple[str, float, float], str]
+
+
+def by_place(city: build.City, site: build.Site | None = None) -> Pages:
+    """From the city page, the address of each page the city's corners have, by the
+    corner (its streets and place, ``_key``): whichever list gave it one, then the pages
+    kept from the published site (``kept``, with ``site``). For the rows of the city
+    page's "Show more" folds and its changed corners, which get no page of their own
+    (Geoff, 2026-12-19): read once for the page."""
+    on_lists = listed(city)
+    found: Pages = {}
+    for corner in [*on_lists, *(kept(site, city, on_lists) if site is not None else [])]:
+        found.setdefault(
+            _key(corner["name"], corner["lat"], corner["lon"]),
+            f"{FOLDER}/{corner['slug']}/index.html",
+        )
+    return found
+
+
+def href_at(pages: Pages, name: str, lat: Any, lon: Any) -> str:
+    """The address of the page of the corner named ``name`` at (``lat``, ``lon``) among
+    ``pages`` (``by_place``'s); "" where it has none."""
+    if not (build.on_earth(lat) and build.on_earth(lon)):
+        return ""
+    return pages.get(_key(name, round(float(lat), 6), round(float(lon), 6)), "")
+
+
+def link_at(pages: Pages, name: str, lat: Any, lon: Any) -> str:
+    """``href_at`` as the city page's link under a corner's name; "" without a page."""
+    to = href_at(pages, name, lat, lon)
+    return f' <a class="sub corner-page" href="{to}">Page for this intersection</a>' if to else ""
+
+
 def _said(corner: dict[str, Any]) -> list[str]:
     """What the lists say about the corner, in plain words: the stand-out comparison
     first, where the corner has one, since it reads without the model; the first is
@@ -469,7 +502,12 @@ def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
     said = " and ".join(
         f"#{number} of the {total} {words[view]}" for view, (number, total) in where.items()
     )
-    lead = f"This intersection is no longer among those listed on {e(city.name)}'s page"
+    # The city page's first ``TOP``: one further down its lists may be under its "Show
+    # more" folds (Geoff, 2026-12-19).
+    lead = (
+        f"This intersection is no longer among the first {build.TOP} listed on"
+        f" {e(city.name)}'s page"
+    )
     if "unusual" not in where:
         lead += ", and it is not listed as having more crashes than similar intersections"
     return f"{lead}. On the crash map it is still {said}."

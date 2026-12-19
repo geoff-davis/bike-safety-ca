@@ -126,8 +126,12 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     page = (city / "index.html").read_text()
     assert [name for name, _ in _rows(page)] == ["Birch", "Cedar", "Dogwood", "Elder", "Fir"]
     assert "school routes" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
-    # Counted among those not listed, and its page (from the risky list) says both lines.
-    assert "One intersection with only 2 bike crashes" in page and "is not listed here" in page
+    # Under "Show more", seventh as on the map, with both lines; its page (from the risky
+    # list) says both too.
+    assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    assert "On school routes used by about 400 students a day" in fold.split("</details>")[0]
+    assert "is not listed here" not in page
     assert "on routes to school used by 50 or more" not in page
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
     assert "More crashes than similar intersections #" not in alder
@@ -257,7 +261,10 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
     assert "Changed: New lane, January 2020." in alder
     assert f"{FEW_SAID}." in alder and school in alder
     assert "More crashes than similar intersections #" not in alder
-    assert "alder-street-first-street" in page[page.index("Their pages:") :].split("</p>")[0]
+    # Seventh on the map's list: under the city page's "Show more", its page linked there.
+    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = fold[: fold.index("</details>")]
+    assert "alder-street-first-street" in fold and school in fold
     page, alder = _alder_changed(tmp_path / "watching", "watching")
     assert alder and school in alder and f"{FEW_SAID}." in alder
     assert "Changed, still watching" in alder

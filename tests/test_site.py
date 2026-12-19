@@ -1621,11 +1621,11 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     region = (out / "region" / "index.html").read_text()
     assert '<h2><a href="../exampleton/index.html">Exampleton</a></h2>' in region
     assert (
-        '<li><a href="../exampleton/crash-map.html?view=risk&amp;corner=37.00100,-122.00100">'
-        "Oak Avenue / Main Street</a></li>"
+        '<li value="1"><a href="../exampleton/crash-map.html?view=risk&amp;'
+        'corner=37.00100,-122.00100">Oak Avenue / Main Street</a></li>'
     ) in region
     # The second corner is not on the map under its number and streets: named, not linked.
-    assert "<li>Elm Street / Main Street</li>" in region
+    assert '<li value="2">Elm Street / Main Street</li>' in region
     assert "does not rank one city's intersections against another's" in region
     # The two rankings defined as on the city page, the guide and the map (#308).
     assert '</span></p><p class="def"><b>Risky intersections:</b> where the crash' in region
@@ -1849,7 +1849,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
+        '<tbody><tr><td class="n" data-label="Map #">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
         '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'
@@ -4662,10 +4662,7 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
         }
         for shown in (mapped, {}):
             body = corner_pages.page(None, Town(), corner | {"change": changed.note(state)}, shown)  # type: ignore[arg-type]
-            assert (
-                "Changed, still watching: Protected bike lane, August 2022."
-                " Off the ranked list for now.</p>" in body
-            )
+            assert "Changed, still watching: Protected bike lane, August 2022.</p>" in body
             assert "Fewer so far" not in body and "2.48" not in body
         # A risky pin of the same number and streets somewhere else is another corner's,
         # from a map made before the ranks moved: the stand-out pin is used.
@@ -4771,8 +4768,12 @@ def test_a_published_corner_page_is_kept_when_its_corner_leaves_the_lists(
     assert site.CRASH_CREDIT in text
     for said in ("#", "Risky intersection", "chance", "too few", "sure", "likely"):
         assert said not in text
-    # Not linked from the city page: it is on none of its lists.
-    assert "pine-street-main-street" not in (out / "exampleton" / "index.html").read_text()
+    # Sixth on the risky list, it is under the city page's "Show more" there, its kept
+    # page linked from its row; nowhere else on the city page (Geoff, 2026-12-19).
+    city = (out / "exampleton" / "index.html").read_text()
+    assert city.count("pine-street-main-street") == 1
+    fold = city[city.index('<details class="fold"><summary>Show more: rank 6</summary>') :]
+    assert "corner/pine-street-main-street/index.html" in fold[: fold.index("</details>")]
 
 
 def test_a_cleared_corner_is_on_no_list_and_its_published_page_is_a_kept_one(
@@ -4855,7 +4856,8 @@ def test_a_kept_page_says_which_crash_map_list_still_holds_its_corner(tmp_path: 
         assert "no longer on Town's lists: it is not listed as a risky intersection" in neither
         risk = lead(37.06, -122.00001)
         assert risk == (
-            "This intersection is no longer among those listed on Town's page, and it is not"
+            "This intersection is no longer among the first 5 listed on Town's page, and it is"
+            " not"
             " listed as having more crashes than similar intersections. On the crash map it is"
             " still #6 of the 20 risky intersections."
         )

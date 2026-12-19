@@ -882,6 +882,15 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
     return found, years
 
 
+def listed_record(rows: pd.DataFrame) -> tuple[int, int, float]:
+    """The stand-out corners of ``rows`` (a ranking's rows, ``build.unusual``'s) counted
+    as a report counts its corners (``Corner``): how many, their bike crashes recorded,
+    and the bike crashes similar intersections would usually have had there, in all. The
+    city page's sentence above its stand-out table (``build.listed_finding``)."""
+    held = [Corner(row, []) for _, row in rows.iterrows()]
+    return len(held), sum(c.bike for c in held), sum(c.typical for c in held)
+
+
 def _one_corner(numbers: Numbers, key: str, corner: Corner) -> dict[str, str]:
     """One corner of a corridor: its bike crashes, serious or fatal ones, typical count
     and, where its routes reach schools, its modeled school trips a day."""

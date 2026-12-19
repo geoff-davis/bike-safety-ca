@@ -88,8 +88,9 @@ def test_watched_corners_leave_the_list_and_the_rest_move_up(tmp_path: Path) -> 
     ]
     assert marks[0]["t"] == (
         "Changed, still watching: Protected bike lane on Elm Street, May 2022."
-        " Off the ranked list for now."
     )
+    # Nothing on which list it is off: it keeps its risky rank (2026-12-19).
+    assert "ranked list" not in marks[0]["t"]
     assert marks[1]["t"] == "Changed: Protected bike lane on Elm Street, May 2022."
 
 
