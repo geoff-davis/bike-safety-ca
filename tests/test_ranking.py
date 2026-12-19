@@ -61,7 +61,7 @@ def test_the_command_writes_the_ranking_as_a_table_and_a_map_file(
     assert list(table["rank"]) == list(range(1, len(table) + 1))
     assert table.score.is_monotonic_decreasing and table.score.iloc[0] > table.score.iloc[-1]
     assert set(table.method) == {"street-length model"} and table.fallback_reason.isna().all()
-    assert set(table.spread_power) == {1.0}  # the rankings' setting, written beside the method
+    assert set(table.spread_power) == {1.4}  # the rankings' setting, written beside the method
     # The model's score is its expected count, given beside the count on record.
     assert (table.expected_bike_crashes == table.score).all()
     # The background is the estimate before the corner's own count is used: a corner

@@ -48,10 +48,12 @@ from bike_safety_ca.config import load as load_config
 from bike_safety_ca.download import osm
 from bike_safety_ca.io import atomic_write_json, read_shapes
 from bike_safety_ca.model.crash_history import (
+    MEAN_POWER,
     SPREAD_POWER,
     fit_street_model,
     rank_intersections,
     rank_score,
+    respread,
     top_share,
 )
 from bike_safety_ca.network.area import chosen as chosen_outlines
@@ -168,9 +170,13 @@ def compare(
         if ranked["fit"] is not None and not extra.empty and later.sum() > 0:
             base = ranked["fit"]
             try:
+                # Fitted as the ranking is: the expectation at MEAN_POWER, then the
+                # spread at SPREAD_POWER, so both blends are scored the same way.
                 flagged = fit_street_model(
-                    early, car, streets, spread_power=SPREAD_POWER, extra=extra
+                    early, car, streets, spread_power=MEAN_POWER, extra=extra
                 )
+                if SPREAD_POWER != MEAN_POWER:
+                    flagged = respread(flagged, SPREAD_POWER)
             except (RuntimeError, ValueError, FloatingPointError) as error:
                 row["note"] = f"fit with flags failed: {error}"
             else:
@@ -178,7 +184,11 @@ def compare(
                 row["top 100, flags"] = top_share(flagged["sites"].eb, later, 100)
                 for column in extra.columns:
                     row[f"multiplier, {column}"] = float(np.exp(flagged["powers"][column]))
-                gain = 2 * (flagged["log_likelihood"] - base["log_likelihood"])
+                # The flags are terms of the expectation: test them against its own fit.
+                gain = 2 * (
+                    flagged.get("mean_log_likelihood", flagged["log_likelihood"])
+                    - base.get("mean_log_likelihood", base["log_likelihood"])
+                )
                 row["p, flags"] = float(chi2.sf(max(gain, 0.0), len(extra.columns)))
             expected = base["sites"].eb * later.sum() / base["sites"].eb.sum()
             for name in GROUPS:
