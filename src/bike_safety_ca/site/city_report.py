@@ -2042,9 +2042,12 @@ NOTE_ONLY_WORDS = {"paint_only": "paint only", "ends_here": "the project ends he
 
 
 def _changed_what(line: Mapping[str, Any]) -> str:
-    """The confirmed changes at a corner, dated, each with its source."""
+    """The confirmed changes at a corner, dated once (``changed.dated``), each with its
+    source."""
+    from bike_safety_ca.report import changed
+
     return "; ".join(
-        f"{e(c['label'] or 'a street change')}, {_month(c['month'])}"
+        e(changed.dated(c["label"] or "a street change", _month(c["month"])))
         + (f" ({NOTE_ONLY_WORDS[c['note_only']]})" if c.get("note_only") in NOTE_ONLY_WORDS else "")
         + (f' <a href="{e(c["source"])}">Source</a>' if c.get("source") else "")
         for c in line.get("changes", [])

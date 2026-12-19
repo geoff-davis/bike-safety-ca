@@ -186,8 +186,9 @@ def from_changes(raw: list[Any], path: str | Path, city: str) -> list[dict[str, 
     An item is drawn when it gives ``at`` (the corner's latitude and longitude); each of
     its changes then needs a ``kind`` and a ``map_label`` (the report's own ``label`` is
     too long for the pop-up). A change starts at its ``from`` month if it gives one (the
-    start of the work, which ``month`` may follow), otherwise at its ``month``, and a
-    planned change with ``likely_done_by`` runs until then. A planned change says so in its
+    start of the work, which ``month`` may follow), otherwise at its ``month``; a
+    planned change with ``likely_done_by`` runs until then, and any other that starts
+    before its ``month`` runs until its ``month``, so a start is never read as the end. A planned change says so in its
     ``map_label``.  An item with only ``notes`` has no date and is not drawn; one with
     ``changes`` but no ``at`` is logged and left out.
     """
@@ -253,6 +254,8 @@ def from_changes(raw: list[Any], path: str | Path, city: str) -> list[dict[str, 
             }
             if change.get("likely_done_by") is not None:
                 event["until"] = change["likely_done_by"]
+            elif start < month:  # the work, from its start to its month
+                event["until"] = month
             found.append(event)
     return found
 

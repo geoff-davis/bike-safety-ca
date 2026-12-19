@@ -246,11 +246,11 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
     assert f"{FEW_SAID}." in alder and school in alder
     assert "More crashes than similar intersections #" not in alder
     assert "alder-street-first-street" in page[page.index("Their pages:") :].split("</p>")[0]
-    for state in ("watching", "cleared"):
-        page, alder = _alder_changed(tmp_path / state, state)
-        assert alder and school in alder and f"{FEW_SAID}." in alder, state
-        assert ("Changed, still watching" in alder) == (state == "watching")
-        links = (
-            page[page.index("Their pages:") :].split("</p>")[0] if "Their pages:" in page else ""
-        )
-        assert "alder-street-first-street" not in links, state
+    page, alder = _alder_changed(tmp_path / "watching", "watching")
+    assert alder and school in alder and f"{FEW_SAID}." in alder
+    assert "Changed, still watching" in alder
+    links = page[page.index("Their pages:") :].split("</p>")[0] if "Their pages:" in page else ""
+    assert "alder-street-first-street" not in links
+    # A cleared one is on no list (``changed.split``): no list page, school line or not.
+    page, alder = _alder_changed(tmp_path / "cleared", "cleared")
+    assert alder == "" and "alder-street-first-street" not in page

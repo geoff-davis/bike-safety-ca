@@ -11,6 +11,7 @@ of its bike crashes, the changes recorded there, and what the crashes have in co
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 from collections import Counter
 from html import escape as e
@@ -98,15 +99,20 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # so a corner on both lists is one corner (CP-03).
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
+            state = changed.at(states, lat, lon)
+            # Cleared (past its watching years, its record since not standing out): off
+            # the list altogether, as the crash map has it (``changed.split``), so it is
+            # no list corner here. A page it had stays, as the kept page (``kept``).
+            if state is not None and state.get("state") == "cleared":
+                continue
             if weak:
                 key = _key(name, lat, lon)
                 if key in found or at_ in kept_pages:
                     corner = found.setdefault(key, {"name": name, "lat": lat, "lon": lon})
                     corner["stands_out"] = ranking.stands_out(row, years)
                     corner["weak"] = True
-                    state = changed.at(states, lat, lon)
                     # A changed corner keeps its note, as it would on the list (FW-02);
-                    # one watched or cleared is off the list the weak links follow.
+                    # one still watched is off the list the weak links follow.
                     if state is not None and state.get("state") in ("noted", "watching"):
                         corner["change"] = changed.note(state)
                     if state is not None and state.get("state") in changed.UNLISTED:
@@ -114,8 +120,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                     if school:
                         corner["school"] = ranking.school_words(school)
                 continue
-            state = changed.at(states, lat, lon)
-            # Watched or cleared: off the numbered list (``changed.split``).
+            # Still being watched: off the numbered list (``changed.split``).
             watched = state is not None and state.get("state") in changed.UNLISTED
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
             if not watched:
@@ -352,22 +357,103 @@ def kept(
     return out
 
 
+def _places(city: build.City) -> list[tuple[float, float]]:
+    """Where each corner of the city's ranking is, to the 6 places the map and the
+    corner pages keep, for ``on_map`` to tell close corners apart."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return []
+    rows = pd.read_csv(path, usecols=["latitude", "longitude"])
+    return [
+        (round(float(la), 6), round(float(lo), 6))
+        for la, lo in zip(rows["latitude"], rows["longitude"], strict=True)
+        if math.isfinite(la) and math.isfinite(lo)
+    ]
+
+
+def on_map(
+    city: build.City, lat: float, lon: float, name: str | None = None
+) -> dict[str, tuple[int, int]]:
+    """Where the city's crash map still lists the corner at (``lat``, ``lon``), beyond
+    the first ``build.TOP`` the city page lists: by list (``risk``, the map's risky
+    intersections; ``unusual``, its corners with more crashes than similar ones, as the
+    site numbers them), the corner's number and how many the list holds. Nothing for a
+    corner on neither, or a city with no map. An entry within ``build.SAME_CORNER`` is
+    the corner's only if no other corner of the ranking (``_places``) is nearer to it,
+    and it is not named for another corner than ``name`` (when given): a corner that has
+    left a list never takes a close neighbour's number there, even one of the same
+    name."""
+    page = build.found(city, "crash-map.html")
+    if page is None:
+        return {}
+    text = page.read_text()
+    risky: Any = None
+    if (start := build.MAP_RANKED.search(text)) is not None:
+        try:
+            risky = json.JSONDecoder().raw_decode(text, start.end())[0]
+        except ValueError:
+            risky = None
+    places: list[tuple[float, float]] | None = None
+    found: dict[str, tuple[int, int]] = {}
+    for view, corners in (
+        ("risk", risky if isinstance(risky, list) else []),
+        ("unusual", build._map_unusual(city)),
+    ):
+        for corner in corners:
+            number, la, lo = (corner.get(k) for k in ("c", "lat", "lon"))
+            if not (isinstance(number, int) and build.on_earth(la) and build.on_earth(lo)):
+                continue
+            if name is not None and corner.get("n") not in (None, name):
+                continue
+            if not (abs(la - lat) <= build.SAME_CORNER and abs(lo - lon) <= build.SAME_CORNER):
+                continue
+            if places is None:
+                places = _places(city)
+            gap = math.hypot(la - lat, lo - lon)
+            # Nearer by more than rounding (about 0.2 m) is another corner's entry.
+            if any(math.hypot(la - a, lo - b) < gap - 2e-6 for a, b in places):
+                continue
+            found[view] = (number, len(corners))
+            break
+    return found
+
+
+def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
+    """The kept page's lead: that the corner is on neither list only when that is so,
+    and otherwise which of the crash map's lists still holds it, with its number."""
+    where = on_map(city, corner["lat"], corner["lon"], corner.get("name"))
+    if not where:
+        return (
+            f"This intersection is no longer on {e(city.name)}'s lists: it is not listed as"
+            " a risky intersection, or as having more crashes than similar intersections."
+        )
+    words = {
+        "risk": "risky intersections",
+        "unusual": "intersections with more crashes than similar ones",
+    }
+    said = " and ".join(
+        f"#{number} of the {total} {words[view]}" for view, (number, total) in where.items()
+    )
+    lead = f"This intersection is no longer among those listed on {e(city.name)}'s page"
+    if "unusual" not in where:
+        lead += ", and it is not listed as having more crashes than similar intersections"
+    return f"{lead}. On the crash map it is still {said}."
+
+
 def kept_page(
     site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
 ) -> str:
     """The page a corner keeps once it has left the city's lists (``kept``): a plain
-    note that it is no longer listed, any change note, and its crash history from the
-    crash map (``data``, ``held``'s, read here when not given); no rank, and nothing on
-    how sure a list was of it."""
+    note that it is no longer listed there, and where the crash map still lists it
+    (``on_map``), any change note, and its crash history from the crash map (``data``,
+    ``held``'s, read here when not given); nothing on how sure a list was of it."""
     at = f"{corner['lat']:.5f},{corner['lon']:.5f}"
     crash_map = f"../../crash-map.html#{at},18"
     story = corner_history.section(held(city, site) if data is None else data, corner, crash_map)
     change = corner.get("change")
     body = (
         f"<h1>{e(corner['name'])}</h1>"
-        f'<p class="lead">This intersection is no longer on {e(city.name)}\'s lists: it is'
-        " not listed as a risky intersection, or as having more crashes than similar"
-        " intersections.</p>"
+        f'<p class="lead">{_still_listed(city, corner)}</p>'
         "<p>It was on a list when this page was made. The lists change as new crash"
         " records come in and as the way intersections are compared is updated. The page"
         " stays here because its address may have been shared.</p>"

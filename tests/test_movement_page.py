@@ -5177,6 +5177,25 @@ def test_stand_out_corners_are_marked_over_the_crashes_and_the_choice_is_kept() 
     assert found["none"] == [True, 0]
 
 
+def test_a_layer_ticked_in_one_view_is_ticked_in_the_others() -> None:
+    """A layer ticked over the recorded crashes stays ticked in the other views, and one
+    unticked in a model view is unticked over the crashes too; a view's own layer is
+    never one of its marks. Each view opens with its own choice until then."""
+    found = _node(
+        LAYERS,
+        _page_script([AWAY, _crash()], ranked=RANKED, unusual=UNUSUAL),
+        "const out={};tick('risk',true);draw();out.crashes=[...marked].sort();"
+        "showView('unusual');out.odd=[...marked].sort();"
+        "showView('risk');out.risk=[...marked].sort();tick('unusual',false);"
+        "showView('crashes');out.back=[...marked].sort();"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found["crashes"] == ["risk", "unusual"]
+    assert found["odd"] == ["risk"]  # this stand-in city has no kinds or changed corners
+    assert found["risk"] == []
+    assert found["back"] == ["risk"]
+
+
 def test_the_address_chooses_the_marks() -> None:
     found = _node(
         LAYERS,
@@ -5826,3 +5845,23 @@ def test_changed_corners_get_a_tick_or_a_dashed_ring_and_say_why() -> None:
     assert "Changed: paint." in found["pop"]
     assert "Changed corner, still watching" in found["watch"] and "Too soon." in found["watch"]
     assert "· changed 2022" in found["table"] and "not in this list: C / D" in found["table"]
+
+
+def test_a_changed_corner_on_the_risky_list_says_what_was_changed() -> None:
+    """A risky corner being watched or cleared (``s`` "risky") says what was changed and
+    when in its pop-ups, the risky circle's and its crashes'; it gets no grey ring and is
+    not counted among the changed corners still watching."""
+    changed = [
+        {"lat": 34.06, "lon": -118.04, "n": "C / D", "s": "risky", "m": "2021-03"}
+        | {"t": "Changed: Signal upgrade, March 2021."},
+    ]
+    found = _node(
+        _page_script([AWAY], ranked=RANKED, changed=changed),
+        "const k=RANKED[0],key=at(k.lat,k.lon);"
+        "console.log(JSON.stringify({pop:riskPop(k.n,0,k,k.lat,k.lon),says:modelSays(key),"
+        "other:modelSays(at(34.05,-118.05)),watch:CHW.length,ok:MKOK('changed')}))",
+    )
+    assert "Changed: Signal upgrade, March 2021." in found["pop"]
+    assert "Changed: Signal upgrade, March 2021." in found["says"]
+    assert "Changed:" not in found["other"]
+    assert found["watch"] == 0 and found["ok"] is False
