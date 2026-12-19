@@ -10,7 +10,7 @@
 
 ## Loop
 
-- Loop ID and round: `school-keep-1`, round 2 of at most 3
+- Loop ID and round: `school-keep-1`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-school-keep`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -79,4 +79,18 @@
 - SK-02 resolved. A missing intersection column returned an empty mapping. A blank Alder ID left Ivy correctly matched at 120 students.
 - SK-03 resolved. Rewriting the same route input and reducing Ivy from 120 to 20 removed it from the eligible set. The site build also clears the cache at startup.
 - Verified the tree excluding the handoff and reverse-checked the staged diff. All 353 focused tests passed, including the Chrome print test run separately outside the sandbox. No open findings.
+- Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `185ffc6b9af33ddac8393147c93f57a55a2e94e2`
+- Why: the branch was brought up to date with `main` after round 2. The merge script refuses the head because its tree is not the accepted one (`f9687d2`): it differs only in `plans/site.md`, the 10 lines that #441 added on `main`. No code, test or other file changed. `staged.diff` in the snapshot is the diff from the accepted tree to this one.
+- Requested: confirm the tree is the accepted change plus `main`'s `plans/site.md`, and record a verdict naming round 3 with this Tree.
+- Verification: `make check` on `main` (which holds the same `plans/site.md`) passed; CI's `test (3.15)` passed on this head.
+
+## Verdict, school-keep-1, round 3
+
+- Tree: 185ffc6b9af33ddac8393147c93f57a55a2e94e2
+- Verified the snapshot tree excluding the handoff. Reversing only the ten added lines in plans/site.md reproduced the accepted round 2 tree f9687d212dad17047c1cfdb74ce258c2d8106ccc exactly. The staged diff also passed the reverse application check.
+- No code or tests changed. The round 2 test results still apply. No open findings.
 - Verdict: accepted
