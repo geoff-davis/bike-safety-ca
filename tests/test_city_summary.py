@@ -386,7 +386,7 @@ def test_trips_in_all_name_only_the_destinations_studied() -> None:
     held["numbers"]["corner.1.trips"] = n(233)
     entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
     line = c._routes(c.Facts(held), entry)
-    assert "on estimated routes to schools (modeled" in line and "other" not in line
+    assert "on estimated routes to schools." in line and "other" not in line
     entry["destination_kinds"] = ["downtown", "other", "school"]
     line = c._routes(c.Facts(held), entry)
     assert "to downtown, other destinations and schools" in line
@@ -472,7 +472,7 @@ def test_a_corridor_names_the_corner_each_count_is_from() -> None:
     line = c._routes(c.Facts(held), entry)
     assert (
         "The walking routes to school of an estimated 60 students pass through A St / 1st each"
-        " school day (modeled, not counted)." in line
+        " school day." in line
     )
     assert "people's estimated walking routes to Station pass through A St / 2nd each day" in line
     # One corner alone names none.
