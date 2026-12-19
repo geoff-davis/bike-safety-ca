@@ -143,3 +143,26 @@ neither rewrites the other's text.
 - CF-03 resolved. The same builds used neutral wording for missing methods and both mixed cases, recorded counts for two historical components and forecasts for two fitted components. No fallback reason was inferred.
 - CF-02 remains resolved. No blocking findings remain.
 - Verdict: accepted
+
+## Handoff, city-fold-merge, round 1 (merge recheck)
+
+- Implementer: bsc-implementer-3 (pane wF:p9)
+- Reviewer: bsc-reviewer
+- Loop: city-fold-merge, limits 3 rounds and 60 minutes, started 2026-12-19T14:20:36Z
+- Accepted head: `a3c73df6fffd30e951e0b126bf0b91f725be61be`; new head: `4736793cda1caecdcd513a7bec37f014a1459bd3`
+- Snapshot: `/tmp/bsc-review/city-fold-merge-r1` (tree/, since_accepted.diff, pr_vs_main.diff)
+- Tree: `4bdc4c16eba8eb0ac358d857893a5ef19983a2d6`
+- Purpose: the lower pull request squash-merged into main. I merged its final
+  GitHub head (`483fc32e1762087aa5425e0858bbb9df937c32df`) into this branch, then main; main's tree equals that
+  head's tree, so the main merge kept the branch side. Please confirm
+  `since_accepted.diff` holds only files main already had (no change to this
+  pull request's own work), and that `pr_vs_main.diff` is this pull request's
+  accepted change and nothing else.
+- Checks: make check passed on the merged head (ruff, mypy, 2280 passed).
+
+## Verdict, city-fold-merge, round 1
+
+- Tree: 4bdc4c16eba8eb0ac358d857893a5ef19983a2d6
+- Confirmed the merge preserved the accepted PR. Both diffs reverse cleanly and their file sets are disjoint. The four files changed since acceptance are already on main, comprising three planning or review records and site/published-corners.txt. The PR diff contains the original 14 files plus its handoff.
+- Verified the merged tree hash. Reversing the four main changes in memory and excluding the PR handoff reproduced the exact accepted round 3 tree ce68746d89f4aed597dc115a439a2a99fb4d5174. No PR code, tests or documentation changed. This was a merge-only check, with no test rerun.
+- Verdict: accepted
