@@ -84,8 +84,10 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # list (``build.first_listed``): one gets no number, but keeps the page it had
             # when the list put it among the first ``TOP`` (its address may have been
             # shared), and that page, or one it has from the risky list, says it has too
-            # few crashes to be sure.
-            weak = row.get("weak") in (True,)
+            # few crashes to be sure. One heavily used on routes to school may fill the
+            # rows left after the stronger ones (``build.school_kept``), numbered there.
+            school = ranking.school_trips(row)
+            weak = row.get("weak") in (True,) and not (school and number < build.TOP)
             if number >= build.TOP and not weak:
                 continue
             where = pd.Series([row.get("latitude"), row.get("longitude")])
@@ -109,6 +111,8 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                         corner["change"] = changed.note(state)
                     if state is not None and state.get("state") in changed.UNLISTED:
                         corner["off_list"] = True
+                    if school:
+                        corner["school"] = ranking.school_words(school)
                 continue
             state = changed.at(states, lat, lon)
             # Watched or cleared: off the numbered list (``changed.split``).
@@ -120,6 +124,8 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             if state is not None and state.get("state") in ("noted", "watching"):
                 corner["change"] = changed.note(state)
             corner["stands_out"] = ranking.stands_out(row, years)
+            if school:
+                corner["school"] = ranking.school_words(school)
     # A corner whose streets have no names gets no page: "unnamed" says nothing to share.
     kept = [c for c in found.values() if c["name"] != ranking.label(pd.Series(dtype=object))]
     shared = _shared(city)
@@ -188,6 +194,8 @@ def _said(corner: dict[str, Any]) -> list[str]:
     first, where the corner has one, since it reads without the model; the first is
     also the page's description and its share card's."""
     said = [str(corner["stands_out"])] if "stands_out" in corner else []
+    if "school" in corner:
+        said.append(str(corner["school"]))
     if "why" in corner:
         said.append(f"What the crash model saw: {corner['why']}")
     return said

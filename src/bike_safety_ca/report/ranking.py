@@ -394,48 +394,90 @@ def _is_weak(observed: Any, site: Any, severe: Mapping[int, int]) -> bool:
     return crash_history.weak(int(observed), severe.get(number, 0) if number is not None else 0)
 
 
+def school_words(students: Any) -> str:
+    """The second line of a corner resting on too few crashes that is kept among the
+    first listed for its school routes (``with_weak``'s ``school``)."""
+    return f"On school routes used by about {int(students)} students a day"
+
+
+def school_trips(row: pd.Series) -> int:
+    """The students a day on modeled school routes that keep a weak corner among the
+    first listed (``with_weak``); 0 for any other corner."""
+    value = pd.to_numeric(row.get("school_trips", 0), errors="coerce")
+    return int(value) if pd.notna(value) else 0
+
+
+def _students(school: Mapping[int, int], site: Any) -> int:
+    try:
+        return int(school.get(int(site), 0))
+    except TypeError, ValueError:
+        return 0
+
+
 def with_weak(
     table: pd.DataFrame | None,
     crashes: Iterable[Mapping[str, Any]] | None,
     years: tuple[int, int] | None,
+    school: Mapping[int, int] | None = None,
 ) -> pd.DataFrame | None:
     """``unusual``'s table with whether each corner rests on too few crashes (``weak``,
     by ``crash_history.weak``, its serious crashes counted from the crash map's
     ``crashes``), those after the others, each part in its own order: as the crash map
     lists them (``weak_last``). Without the crashes no corner is judged, and the table
-    is as it was."""
+    is as it was.
+
+    ``school``: the students a day on modeled school routes through each heavily used
+    corner, by its intersection. A weak one of those (``school_trips``) comes right after
+    the stronger corners, the most students first, then the other weak ones."""
     if table is None or crashes is None:
         return table
     severe = severe_at(crashes, years)
+    school = school or {}
     out = table.copy()
     out["weak"] = [
         _is_weak(row.observed_bike_crashes, row.get("intersection"), severe)
         for _, row in out.iterrows()
     ]
-    return out.sort_values("weak", kind="stable")
+    out["school_trips"] = [
+        _students(school, row.get("intersection")) if row.weak else 0 for _, row in out.iterrows()
+    ]
+    group = out.weak.astype(int) * 2 - (out.school_trips > 0).astype(int)
+    order = sorted(range(len(out)), key=lambda i: (group.iloc[i], -int(out.school_trips.iloc[i])))
+    return out.iloc[order]
 
 
 def weak_last(
     standouts: Mapping[str, Any],
     crashes: Iterable[Mapping[str, Any]],
     years: tuple[int, int] | None,
+    school: Mapping[int, int] | None = None,
 ) -> dict[str, Any]:
     """The crash map's stand-out corners (``standouts``) with those resting on too few
     crashes after the others, each part in its order, numbered again: each such corner
     marked (``f``) and its record (``w``) saying it has too few to be sure, as the city
-    page lists them (``with_weak``)."""
+    page lists them (``with_weak``). A weak one heavily used by children (``school``)
+    comes right after the stronger ones, the most students first, its students (``sd``: ``s`` is its own streets)
+    said in its record too."""
     severe = severe_at(crashes, years)
+    school = school or {}
     strong: list[dict[str, Any]] = []
+    kept: list[dict[str, Any]] = []
     weak: list[dict[str, Any]] = []
     for corner in standouts.get("c", []):
         if _is_weak(corner["o"], corner.get("si"), severe):
             # The chance is not needed: a weak corner's words do not give it.
             words = _record(corner["o"], float(corner["t"]), 0.0, years, True)
-            weak.append(dict(corner) | {"f": True, "w": words})
+            students = _students(school, corner.get("si"))
+            if students:
+                words += f" {school_words(students)}."
+                kept.append(dict(corner) | {"f": True, "w": words, "sd": students})
+            else:
+                weak.append(dict(corner) | {"f": True, "w": words})
         else:
             strong.append(dict(corner))
+    kept.sort(key=lambda c: -c["sd"])  # stable: ties keep the list's order
     return dict(standouts) | {
-        "c": [corner | {"c": n} for n, corner in enumerate(strong + weak, start=1)]
+        "c": [corner | {"c": n} for n, corner in enumerate(strong + kept + weak, start=1)]
     }
 
 
