@@ -21,19 +21,20 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 - the streets the corridor model expects the most bike crashes on, from the table
   ``checks.corridors --out <city folder>/corridors`` writes, where it has been run.
 
-Corners are compared within the city only, never across cities. Each is scored
-by its extra crashes (recorded minus typical) plus ``SEVERE_WEIGHT`` for each
-serious-injury or fatal crash; every record is an injury crash, so the weight
-goes to the most severe. A corner whose standing rests on ``FEW`` crashes or
-fewer is not listed, however serious (``crash_history.weak``): up to ``WATCH`` of those
-are places to watch, those with a serious or fatal crash first, then those with the
-most people on modeled routes to one destination in one mode (``RouteUse.busiest``),
-but only where fewer than ``ROOM`` corners have stronger evidence. One is
-heavily used when its potential trips are at least the median over all the city's
-stand-out corners (within the city only). Use by school routes only
-breaks ties. ``CORRIDOR`` or more kept corners on one street, each within
-``CORRIDOR_M`` of another, become one corridor entry, and at most ``MOST`` places
-(a corridor counting as one) are kept.
+Corners are compared within the city only, never across cities. The stronger ones
+are in the site's order, by the model's extra crashes (``corner_states.ORDER``): a
+serious or fatal crash is said at its corner but does not move it up (Geoff,
+2026-12-19). A corner whose standing rests on ``FEW`` crashes or fewer is not
+listed, however serious (``crash_history.weak``): up to ``WATCH`` of those are
+places to watch, in every page's order for them (``corner_states.ORDER["few"]``): any
+with a serious or fatal crash first, then the most students on modeled school routes,
+then the most extra crashes; but only where fewer than ``ROOM`` corners have stronger
+evidence. One is heavily used when its potential trips (the most people on modeled
+routes to one destination in one mode, ``RouteUse.busiest``) are at least the median
+over all the city's stand-out corners (within the city only). ``CORRIDOR``
+or more kept corners on one street, each within ``CORRIDOR_M`` of another, become
+one corridor entry, and at most ``MOST`` places (a corridor counting as one) are
+kept.
 """
 
 from __future__ import annotations
@@ -65,9 +66,6 @@ from bike_safety_ca.site import build
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
 SEVERE = crash_history.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
-# Added to a corner's score for each serious-injury or fatal crash: severity counts, but
-# one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
-SEVERE_WEIGHT = crash_history.SEVERE_WEIGHT
 # A corner with this many bike crashes or fewer is a place to watch at most, however
 # serious: the rule is ``crash_history.weak``, which the site and the crash map use too.
 FEW = crash_history.FEW
@@ -221,14 +219,6 @@ KM_PER_MILE = study_streets.KM_PER_MILE
 def miles(km: float) -> str:
     """A length in miles, as a report gives it: "6.9 miles"."""
     return f"{km / KM_PER_MILE:.1f} miles"
-
-
-def severe_words() -> str:
-    """How a serious or fatal crash counts in the order, as a sentence: "counts double"
-    only while it adds exactly one more (``SEVERE_WEIGHT``)."""
-    if SEVERE_WEIGHT == 1:
-        return "Each serious or fatal crash counts double."
-    return f"Each serious or fatal crash adds {SEVERE_WEIGHT:g} more."
 
 
 def count(n: int, one: str, many: str) -> str:
@@ -646,10 +636,6 @@ class Corner:
         return sum(c.get("sv") in {"1", "2", "3", "4"} for c in self.crashes)
 
     @property
-    def score(self) -> float:
-        return self.excess + SEVERE_WEIGHT * self.severe
-
-    @property
     def streets(self) -> list[str]:
         keys = self.row.get("street_keys")
         return [s.strip() for s in str(keys).split(";") if s.strip()] if pd.notna(keys) else []
@@ -671,10 +657,10 @@ def choose(
     for corner in corners:
         (weak if corner.weak else kept).append(corner)
     order = next((c.order for c in kept + weak if c.order), corner_states.ORDER)
-    how = order["strong"]["report"]
+    how = corner_states.strong_how(order)
     kept.sort(
         key=lambda c: (
-            *corner_states.strong_key(how, extra=c.standout, score=c.score),
+            *corner_states.strong_key(how, extra=c.standout),
             -c.routes.kid_people,
             int(c.row.place),
         )
@@ -2357,11 +2343,10 @@ def facts(
             f"The list covers {city.name} only. Intersections are compared with other"
             f" intersections in {city.name}, never with other cities. An intersection is"
             " listed when it had more bike crashes than a similar intersection would usually"
-            f" have. The order is by how many more. {severe_words()} An intersection with"
-            f" {FEW} bike crashes or fewer is not listed, even where one was serious or fatal"
-            + (" (see the places to watch)." if watch else ".")
-            + " Where two intersections are equal, the one with more students on estimated"
-            " school routes comes first."
+            " have. The order is the site's: by how many more the model expects there. A"
+            " serious or fatal crash is said at its place but does not move it up. An"
+            f" intersection with {FEW} bike crashes or fewer is not listed, even where one"
+            " was serious or fatal" + (" (see the places to watch)." if watch else ".")
         ),
         "entries": entries,
         "watch": watch,

@@ -106,11 +106,13 @@ def test_every_report_carries_the_one_caution(
 
 
 def _held_watching(tmp_path: Path) -> dict[str, Any]:
+    # The places after the first (a group of three on Main Street), room for two: one
+    # watched corner in the list's room, one below the cut.
     city = _city(tmp_path)
-    strong = [c for e in F.facts(city)["entries"] for c in e["corners"]][:2]
+    strong = [e["corners"][0] for e in F.facts(city)["entries"][1:3]]
     rows = [_changed([c["lat"], c["lon"]], "watching", "too_soon") for c in strong]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
-    return F.facts(city, most=1)
+    return F.facts(city, most=2)
 
 
 def test_watched_corners_below_the_cut_are_counted_in_every_report(tmp_path: Path) -> None:

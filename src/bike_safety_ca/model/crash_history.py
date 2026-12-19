@@ -131,9 +131,6 @@ def unusual(observed: pd.Series, chance: pd.Series) -> pd.Series:
 # (``severe_words``).
 FEW = 2
 SEVERE = ("1", "2")  # fatal, serious injury (``report.codes.SEVERITY``)
-# What each serious or fatal crash adds to a stand-out corner's score, by which the
-# printed report orders its stronger corners (``report.corner_states.ORDER``).
-SEVERE_WEIGHT = 1.0
 
 
 def weak(bike: int, severe: int | None) -> bool:
