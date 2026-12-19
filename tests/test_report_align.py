@@ -81,7 +81,13 @@ def test_every_report_carries_the_one_caution(
     assert said == reporting.short_caution(YEARS, city.name)
     monkeypatch.setattr(F, "facts", lambda *_a, **_k: {"entries": []})
     monkeypatch.setattr(city_report, "body", lambda *_a, **_k: "<h1>Report</h1><p>r</p>")
-    monkeypatch.setattr(city_report, "briefing", lambda *_a, **_k: "<h1>Brief</h1><p>b</p>")
+    told: list[Any] = []
+
+    def briefing(*a: Any, **_k: Any) -> str:
+        told.append(a[4])
+        return "<h1>Brief</h1><p>b</p>"
+
+    monkeypatch.setattr(city_report, "briefing", briefing)
     monkeypatch.setattr(findings_deck, "page", lambda *_a, **_k: "<p>slides</p>")
     monkeypatch.setattr(report_edits, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(site, "small_map", lambda *_a, **_k: False)
@@ -91,9 +97,12 @@ def test_every_report_carries_the_one_caution(
     monkeypatch.setattr(advocate_report, "body", lambda *_a, **_k: "<h1>Yours</h1><p>a</p>")
     staff, extra = site.city_report_page(loaded, city, tmp_path / "out", True)
     block = site.caution_block(city)
-    for page in (staff, extra[city_report.BRIEFING], extra[advocate_report.PAGE]):
+    for page in (staff, extra[advocate_report.PAGE]):
         assert page.count(block) == 1
         assert "picked up" not in page and "by late" not in page
+    # The briefing says the same sentence in its own short line (``notes``), as before
+    # #455, so its two pages keep their parts; and no department detail.
+    assert told == [[said]] and block not in extra[city_report.BRIEFING]
 
 
 def _held_watching(tmp_path: Path) -> dict[str, Any]:
@@ -136,7 +145,7 @@ def test_a_watched_corner_on_too_few_crashes_is_named_as_on_the_city_page() -> N
 def test_the_reports_use_the_sites_list_names(tmp_path: Path) -> None:
     held = F.facts(_city(tmp_path))
     full = city_report.body(held, "December 2026")
-    brief = city_report.briefing(held, "December 2026")
+    brief = city_report.bare(city_report.briefing(held, "December 2026"))
     for page in (full, brief):
         assert f"<h2>{city_report.LIST_HEADING}</h2>" in page
         assert f"<h2>{city_report.RISK_HEADING}</h2>" in page
@@ -223,6 +232,12 @@ def test_the_briefing_gives_each_places_chance_or_one_line(tmp_path: Path) -> No
     assert line is not None
     assert f"Each place's details, {city_report.CHANCE_CUT}, estimated routes" in line.group(0)
     assert "Each place's details, estimated routes" in kept
+    # With more places than the briefing names, in the short "more places" line instead.
+    extra = [{**x, "place": 90 + n} for n, x in enumerate(held["entries"] * 5)]
+    longer = city_report.briefing({**held, "entries": extra}, "December 2026")
+    shorter = city_report.settle(city_report.unfill(longer, "chance"))
+    assert f"in the full report. It also says {city_report.CHANCE_CUT}.</p>" in shorter
+    assert "Each place's details, estimated routes" in shorter
 
 
 def test_chance_lines_give_way_to_every_other_part(
@@ -381,3 +396,92 @@ def test_one_place_of_several_intersections_says_how_many(tmp_path: Path) -> Non
     facts = city_report.Facts(held)
     assert "1</b><span>place listed (3 intersections)</span>" in city_report._headline(facts)
     assert "at this place (3 intersections)" in city_report._summary(facts)
+
+
+def _fit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str, size: dict[str, int], room: int
+) -> str:
+    """``print_briefing`` on ``page`` with a fake print: each part or label kept takes its
+    ``size`` (1 if not given), and the page is two pages while they sum to ``room``."""
+    from bike_safety_ca import plan_items
+
+    target = tmp_path / city_report.BRIEFING
+
+    def print_url(_url: str, out: Path) -> Path:
+        out.write_text(target.read_text())
+        return out
+
+    def counted(_path: Path) -> list[str]:
+        used = sum(size.get(p, 1) for p in city_report.filled(target.read_text()))
+        return ["page"] * (3 if used > room else 2)
+
+    monkeypatch.setattr(site.pdf, "print_url", print_url)
+    monkeypatch.setattr(plan_items, "pdf_pages", counted)
+    target.write_text(page)
+    site.print_briefing(target)
+    return target.read_text()
+
+
+def _labelled(tmp_path: Path) -> str:
+    city = _city(tmp_path)
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    table = pd.read_csv(path)
+    # Corner 5 (off Main Street, whose corridor stays) is on a state highway.
+    table.loc[table.intersection == 5, "street_keys"] = "CEDAR STREET; RT 82"
+    table.to_csv(path, index=False)
+    held = F.facts(city)
+    # A card fact: what the first place's crashes share (made up).
+    first = held["entries"][0]
+    first["shared_conflict"] = {"conflict": "made-up kind", "crashes": "city.listed_places"}
+    return city_report.briefing(held, "December 2026")
+
+
+def test_the_newer_labels_never_take_a_parts_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Follow-up on #455: no briefing loses a part (the crash patterns, the risky list, the
+    # card facts or any other) to the labels #455 added; they give way first.
+    page = _labelled(tmp_path)
+    found = city_report.filled(page)
+    assert set(city_report.LABELS) <= set(found)
+    parts = [p for p in found if p not in city_report.LABELS]
+    assert {"patterns", "risk", "facts"} <= set(parts)
+    # Room for the parts alone: every part kept, every label cut, the words the briefing
+    # had before in their place, the cautions kept.
+    printed = city_report.bare(_fit(tmp_path, monkeypatch, page, {}, len(parts)))
+    assert city_report.filled(_fit(tmp_path, monkeypatch, page, {}, len(parts))) == parts
+    assert f"<h2>{city_report.LIST_HEADING_BEFORE}</h2>" in printed
+    assert f"<h2>{city_report.RISK_HEADING_BEFORE}</h2>" in printed
+    assert city_report.RISK_STEP_BEFORE in printed
+    assert "intersections)" not in printed and "On a state highway" not in printed
+    assert 'class="sure"' not in printed and city_report.CHANCE_CUT in printed
+    assert "too few crashes to be sure" in printed
+    # The crash patterns as long as all four labels together: the room goes to them,
+    # not to the labels, which would fit there in their place.
+    big = _fit(tmp_path, monkeypatch, page, {"patterns": 4}, len(parts) - 1 + 4)
+    assert city_report.filled(big) == parts
+
+
+def test_the_newer_labels_give_way_in_their_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The chance lines go first, then the intersection counts, then the list names, and
+    # the road tags last, since staff need them most.
+    page = _labelled(tmp_path)
+    parts = [p for p in city_report.filled(page) if p not in city_report.LABELS]
+    for room, kept in [
+        (len(parts) + 4, ["chance", "count", "names", "roads"]),
+        (len(parts) + 3, ["count", "names", "roads"]),
+        (len(parts) + 2, ["names", "roads"]),
+        (len(parts) + 1, ["roads"]),
+    ]:
+        printed = _fit(tmp_path, monkeypatch, page, {}, room)
+        assert city_report.filled(printed) == parts + kept
+    # One goes only once every one before it has gone: road tags too long to fit take
+    # the rest with them, though a shorter one would fit.
+    printed = _fit(tmp_path, monkeypatch, page, {"roads": 9}, len(parts) + 3)
+    assert city_report.filled(printed) == parts
+    # On screen, the labels stay and only the optional parts go.
+    shown = city_report.plain(page)
+    assert "On a state highway" in shown and city_report.LIST_HEADING in shown
+    assert 'class="sure"' not in shown

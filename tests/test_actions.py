@@ -1035,7 +1035,9 @@ def test_a_partial_briefing_says_its_patterns_are_the_full_reports(tmp_path: Pat
     brief = city_report.briefing({**held, "entries": [*held["entries"], *extra]}, "December 2026")
     assert "more place" in brief and "places listed are" not in brief
     # The opening counts every place, so it says they are the full report's.
-    assert f"The full report lists {len(held['entries']) + len(extra)} places (" in brief
+    assert f"The full report lists {len(held['entries']) + len(extra)} places (" in (
+        city_report.bare(brief)
+    )
     assert "bike crashes at them from 2015 through November 2024." in brief
     assert "What the crashes at the full report's intersections have in common" in brief
     assert "places in the full report are" in brief
@@ -1182,6 +1184,8 @@ def test_the_briefing_fills_two_pages_where_it_can(
         "pictures",
         "patterns",
         "chance",
+        "count",
+        "names",
     ]
     assert "<h2>Places to watch</h2>" in page and 'src="corner-1.webp"' in page
     assert "A made-up note." in page and "The model's estimate for this intersection" in page
@@ -1210,6 +1214,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
 
     monkeypatch.setattr(build.pdf, "print_url", print_url)
     size = {"chance": 0, "watch": 3, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
+    size |= {"count": 0, "names": 0}
     room = {"left": 7}
 
     def counted(_path: Path) -> list[str]:
@@ -1218,7 +1223,14 @@ def test_the_briefing_fills_two_pages_where_it_can(
 
     monkeypatch.setattr(plan_items, "pdf_pages", counted)
     assert build.print_briefing(target) == printed
-    assert city_report.filled(target.read_text()) == ["watch", "details", "pictures", "chance"]
+    assert city_report.filled(target.read_text()) == [
+        "watch",
+        "details",
+        "pictures",
+        "chance",
+        "count",
+        "names",
+    ]
     # BF-01: the print kept is the one measured to fit, matching the page (no reprint).
     assert printed.read_text() == target.read_text()
     # All of them, when they fit.

@@ -6,10 +6,10 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 
 ## Current state
 
-- Status: complete (loop `report-align-2` accepted in round 1)
+- Status: complete (loop `report-align-3` accepted in round 1)
 - Next action: commit and push to PR #455 (not to be merged or published until Geoff says)
-- Base commit: `e026f9367ca3a8423f96dd8278f2b8b4ac2dfbb1` (loop 1's accepted commit); snapshot: `/tmp/bsc-review/report-align-2-r1/`
-- Open findings: none (loop 1: RA-01, RA-02 fixed and confirmed; loop 2: none)
+- Base commit: `39d4e9f107a0efb12d84038ef356762517c8c672` (loop 2's accepted commit); snapshot: `/tmp/bsc-review/report-align-3-r1/`
+- Open findings: none (loops 1, 2 and 3 closed)
 - Decisions needed from the user: none
 
 ## Loop
@@ -214,4 +214,72 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 - The staged diff passed the reverse check. All 178 tests in test_report_align.py and test_actions.py passed, including the two-page Chrome print test run separately.
 - Verified that print fitting tries chance last. Eight synthetic combinations of written or template openings and retained or cut watch and chance sections preserved the caution and showed the closing pointer only when chance lines were cut. I did not repeat the ten-city print comparison.
 - No blocking findings.
+- Verdict: accepted
+
+## Loop 3
+
+- Loop ID and round: `report-align-3`, round 1 of at most 3
+- Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-align`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-19T12:07:00Z`
+
+## Handoff, loop 3 round 1
+
+- Tree: `aec2e730aeb49844a74735880371c3f9f887bb2a`
+- Snapshot: `/tmp/bsc-review/report-align-3-r1/` (`staged.diff` is against `39d4e9f`, loop 2's accepted commit)
+- Purpose: no two-page briefing may lose a part it had before PR #455. The crash
+  patterns, the risky list and the card facts stay wherever a city's briefing had them
+  on main; the labels #455 added give way first, in this order: (1) chance lines,
+  (2) "(N intersections)" counts in headings, (3) list names in headings, (4) road tags
+  last. The reporting caution and the "too few to be sure" caveat are never cut.
+- The change:
+  - `city_report.LABELS = ("chance", "count", "names", "roads")`. Inside `briefing()`
+    only (a `contextvars` flag, `_MARKING`), the shared helpers mark these labels with
+    `_label(part, text, plain)` = `fill(part, text) + instead(part, plain)`: road tags
+    (`_road_tag`, `_city_lines`) as "roads", `_corners_in` as "count", and the list and
+    risk headings, the steps row and the risk per-10 sentence as "names", whose plain form
+    is main's wording (`LIST_HEADING_BEFORE`, `RISK_HEADING_BEFORE`, `RISK_STEP_BEFORE`).
+    Other pages are unmarked.
+  - `filled(page)` gives the FILL parts, then the labels present. `FILL` now has "risk"
+    before "findings" (risk is one of the three fixed parts; route findings came after it
+    on main's pages and must not take its room).
+  - `build.print_briefing`: if everything fits, keep all; otherwise keep parts greedily
+    in `FILL` order with no labels, then add labels back in reverse give-way order (roads,
+    names, count, chance) up to the first that does not fit: the order is strict, so a
+    later label is never kept while an earlier-to-stay one is cut.
+  - The screen copy of the briefing (`plain`) cuts the FILL parts as before but keeps its
+    labels. `bare(page)` (settle and strip markers) is for tests.
+  - The briefing's reporting caution is main's compact `<p class="reporting">` again (via
+    the briefing's notes), not the larger band block of #452, which alone cost one city
+    its card facts. Staff and advocate pages keep the band block.
+  - The chance pointer goes in the "N more places" line where there is one (it wrapped
+    the closing line in one city and cost the risky list); else in the closing line as
+    before.
+- Verification:
+  - `make check` | this snapshot | pass, 2302 tests | slow deselected | bsc-implementer-3
+  - Tests (made-up data): `test_the_newer_labels_never_take_a_parts_room`,
+    `test_the_newer_labels_give_way_in_their_order` (with a strict-order case and the
+    screen copy), the caution test now checks the briefing's notes, the chance test
+    checks the pointer in the more-line; `test_actions.py` reads the briefing via `bare`.
+  - Local check, not committed: the 10 report cities' briefings built on origin/main
+    (545ab10) and on this snapshot in scratch folders, print fit measured with
+    `print_briefing` (small maps off, so no picture parts on either side). Every branch
+    briefing keeps every part its main briefing had, except one city's risky list, and
+    all 10 print on two pages. Labels cut: chance in 8 of 10, count in 1 (most
+    briefings have no count label), names in 3, roads in 1. Counts and part names only.
+  - The one exception: that city's risky list does not fit even with every label cut,
+    because of the risky list's "Changed: ..." notes added by the base PRs #452/#454; at
+    #454's head (a3c73df) the same briefing already lacked the risky list. Not caused by
+    #455; reported to the coordinator rather than cut here.
+- Settled decisions (do not re-report): loops 1 and 2's decisions stand; the strict label
+  order; labels never displace a part; risk before findings in `FILL`.
+- Known limitations: greedy fitting; the 10-city check ran without the small maps.
+
+## Verdict, report-align-3, round 1
+
+- Tree: aec2e730aeb49844a74735880371c3f9f887bb2a
+- The staged diff passed the reverse check. All 358 focused tests in test_report_align.py, test_actions.py and test_site.py passed, including the separate Chrome two-page print test.
+- Verified that fitting tries the existing parts before restoring labels in strict priority order. Across all 256 combinations of the synthetic briefing’s eight marked options, the watch caution remained, the heading followed the names setting, and each version had either chance lines or the full-report pointer.
+- I did not repeat the ten-city print comparison. The handoff identifies one risky list already absent at the base of PR #455. No new blocking regression found in this snapshot.
 - Verdict: accepted

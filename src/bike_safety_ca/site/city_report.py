@@ -10,6 +10,7 @@ against the city's own plan (``actions.plan_check``) is internal and never shown
 
 from __future__ import annotations
 
+import contextvars
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -70,21 +71,32 @@ FEET_PER_M = 3.28084
 # two pages: each is wrapped in a marked comment pair, and the build cuts the last one
 # left until the print fits (``site.build.print_briefing``).
 # The band map and the cards' facts first: the restyle's own parts (Geoff, 2026-12-15).
+# The risky list before the route studies' findings: it is one of the three parts a
+# briefing keeps wherever it had them (with the card facts and the crash patterns,
+# Geoff, 2026-12-19), and the findings, added to a briefing with room to spare, could
+# otherwise take its place.
 # Each place's chance line last: it gives way to every other part and takes only room
 # none of them wants (``site.build.print_briefing`` tries it after all the rest). Where
-# it is cut, the closing line that points to the full report says it has them
-# (``instead``).
+# it is cut, a line that points to the full report says it has them (``instead``).
 FILL = (
     "bandmap",
     "facts",
     "watch",
-    "findings",
     "risk",
+    "findings",
     "details",
     "pictures",
     "patterns",
     "chance",
 )
+# The briefing's newer labels, which give way before any part a briefing had before
+# them (Geoff, 2026-12-19), in the order they go when room runs out: the places' chance
+# lines, then the count of intersections beside a count of places, then the site's list
+# names in headings, and the road owners' tags last, since staff need those most. Each is
+# marked as a part is (``fill``), only in the briefing (``_label``); ``chance`` is also in
+# ``FILL``, which the screen copy cuts.
+LABELS = ("chance", "count", "names", "roads")
+
 # Said once under the briefing's list where its places' chance lines were cut.
 CHANCE_CUT = "how sure each listing is"
 MODE_WORDS = {"walk": "walking", "bike": "cycling", "both": "walking and cycling"}
@@ -1161,7 +1173,7 @@ def _road_tag(place: Mapping[str, Any]) -> str:
     """Who else runs a road at a corner ("On a state highway", "On a county expressway"),
     as a tag, as the site's lists say it (``build.road_owner``); "" for a city street."""
     owner = place.get("road_owner")
-    return f' <span class="tag">{e(str(owner))}</span>' if owner else ""
+    return _label("roads", f' <span class="tag">{e(str(owner))}</span>') if owner else ""
 
 
 def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -1174,10 +1186,10 @@ def _city_lines(facts: Facts, entry: Mapping[str, Any]) -> str:
     owned = [(c, str(c["road_owner"])) for c in corners if c.get("road_owner")]
     if len(corners) == 1:
         return "".join(f' <span class="tag">{x}</span>' for _, x in said) + "".join(
-            f' <span class="tag">{e(x)}</span>' for _, x in owned
+            _label("roads", f' <span class="tag">{e(x)}</span>') for _, x in owned
         )
     return "".join(f' <span class="tag">{x} ({e(c["name"])})</span>' for c, x in said) + "".join(
-        f' <span class="tag">{e(x)} ({e(c["name"])})</span>' for c, x in owned
+        _label("roads", f' <span class="tag">{e(x)} ({e(c["name"])})</span>') for c, x in owned
     )
 
 
@@ -2057,6 +2069,10 @@ STEP_SECTIONS = {
     "watch": "Places to watch",
     "modelled_risk": f"{RISK_NAME}, where the model expects the most bike crashes",
 }
+# The briefing's words for that step before it took the site's list name (``LABELS``).
+RISK_STEP_BEFORE = "Intersections where the model expects the most bike crashes"
+RISK_HEADING_BEFORE = "Where the model expects the most bike crashes"
+LIST_HEADING_BEFORE = "Places to start"
 IN_FULL = " (in the full report)"
 
 
@@ -2106,7 +2122,11 @@ def _steps(facts: Facts, names: Mapping[str, str], brief: bool = False) -> str:
         label, n = what(s["for"])
         words = (shown if n == 1 else several).get(s["step"])
         if label and words:
-            rows.append(f"<li><strong>{e(label)}:</strong> {e(words)}</li>")
+            said = e(label)
+            new = e(STEP_SECTIONS["modelled_risk"])
+            if new in said:  # the site's list name, a label in the briefing
+                said = said.replace(new, _label("names", new, e(RISK_STEP_BEFORE)))
+            rows.append(f"<li><strong>{said}:</strong> {e(words)}</li>")
         else:
             # A step this page has no words for, or one for nothing named: the facts'
             # own words, which read on their own.
@@ -2342,7 +2362,7 @@ def _corners_in(facts: Facts) -> str:
     corners = facts.value("city.listed")
     if corners == facts.value("city.listed_places"):
         return ""
-    return f" ({facts.text('city.listed')} intersections)"
+    return _label("count", f" ({facts.text('city.listed')} intersections)")
 
 
 def _headline(facts: Facts, partial: bool = False) -> str:
@@ -2733,6 +2753,20 @@ def instead(part: str, text: str) -> str:
     return f"<!--else:{part}-->{text}<!--/else:{part}-->" if text else ""
 
 
+# Set while the briefing is built, so the shared pieces (``_corners_in``, ``_road_tag``)
+# mark their labels there and nowhere else.
+_MARKING: contextvars.ContextVar[bool] = contextvars.ContextVar("marking", default=False)
+
+
+def _label(part: str, text: str, plain: str = "") -> str:
+    """One of the briefing's newer labels (``LABELS``), marked to be cut as a part is,
+    with what is said once it is cut (``plain``, the words the briefing had before); on
+    any other page, ``text`` alone."""
+    if not _MARKING.get() or not text:
+        return text
+    return fill(part, text) + instead(part, plain)
+
+
 def unfill(page: str, part: str | None = None) -> str:
     """The briefing without its optional ``part`` (every copy of it), or without any,
     with what is said in its place (``instead``) left in, unmarked."""
@@ -2749,8 +2783,24 @@ def settle(page: str) -> str:
 
 
 def filled(page: str) -> list[str]:
-    """The optional parts in the briefing, in the order they are added (``FILL``)."""
-    return [part for part in FILL if f"<!--fill:{part}-->" in page]
+    """The optional parts in the briefing, in the order they are added (``FILL``), then
+    its newer labels still in it (``LABELS``), in the order they give way."""
+    marked = dict.fromkeys((*FILL, *LABELS))
+    return [part for part in marked if f"<!--fill:{part}-->" in page]
+
+
+def bare(page: str) -> str:
+    """The briefing with every part and label it holds shown, unmarked: what it says
+    with nothing cut."""
+    return re.sub(r"<!--/?fill:[a-z]+-->", "", settle(page))
+
+
+def plain(page: str) -> str:
+    """The briefing as it always fits, for the screen: without its optional parts
+    (``FILL``, the chance lines among them), with its other labels kept."""
+    for part in FILL:
+        page = unfill(page, part)
+    return settle(page)
 
 
 def _brief_place(
@@ -2856,11 +2906,12 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
         else ""
     )
     return (
-        f'<section class="risk"><h2>{RISK_HEADING}</h2>'
+        f'<section class="risk"><h2>{_label("names", RISK_HEADING, RISK_HEADING_BEFORE)}</h2>'
         "<p>These are mostly busy intersections. The figure beside each is the crash model's"
         " estimate for that intersection. It includes the intersection's own crashes, so it"
         " differs from the figure for a similar intersection given above"
-        f" ({_methods('how the model works')}).{per}</p>"
+        # Why the site's figures differ goes with its list's name.
+        f" ({_methods('how the model works')}).{_label('names', per)}</p>"
         f'<ol class="risk">{"".join(rows)}</ol></section>'
     )
 
@@ -2899,7 +2950,28 @@ def briefing(
     and the model's riskiest corners, which the next steps name; each place's details
     (only with ``details``) and picture (from ``pictures``, as for ``body``); and what
     the crashes share. The build cuts them, last first, until it prints on two pages.
-    ``links``: as for ``body``."""
+    ``links``: as for ``body``. The newer labels (``LABELS``) are marked as parts are, so
+    the build can cut them, in their order, before any part."""
+    token = _MARKING.set(True)
+    try:
+        return _briefing(held, built, credits, narrative, notes, draft, pictures, details, links)
+    finally:
+        _MARKING.reset(token)
+
+
+def _briefing(
+    held: Mapping[str, Any],
+    built: str,
+    credits: Sequence[str] | None = None,
+    narrative: Mapping[str, Any] | None = None,
+    notes: Sequence[str] = (),
+    draft: str | None = None,
+    pictures: Mapping[str, str] | None = None,
+    details: bool = True,
+    links: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+) -> str:
+    """``briefing``'s page, with its labels marked."""
+
     facts = Facts(held)
     told = narrative or {}
     city = e(held["city"]["name"])
@@ -2909,16 +2981,18 @@ def briefing(
     spots = {x["id"]: f"place {x['place']}" for x in entries}
     spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     shown, rest = entries[:BRIEF_PLACES], len(entries) - BRIEF_PLACES
+    # Where the places' chance lines are cut, a line already there that points to the
+    # full report says it has them too (``instead``), so the pointer takes no room from
+    # any part: the short "more places" line where there is one, else the closing line.
+    chance = any(_chance(x) for x in shown)
     more = (
-        f'<p class="sub">{rest} more place{"" if rest == 1 else "s"} in the full report.</p>'
+        f'<p class="sub">{rest} more place{"" if rest == 1 else "s"} in the full report.'
+        + instead("chance", f" It also says {CHANCE_CUT}." if chance else "")
+        + "</p>"
         if rest > 0
         else ""
     )
-    # Where the places' chance lines are cut, the closing line that points to the full
-    # report says it has them too (``instead``): a line already there, so the pointer
-    # takes no room from any part, and the chance lines give way to every other part,
-    # never the reverse (``build.print_briefing``).
-    cut = instead("chance", f" {CHANCE_CUT}," if any(_chance(x) for x in shown) else "")
+    cut = instead("chance", f" {CHANCE_CUT}," if chance and rest <= 0 else "")
     lead = _lead_paragraph(facts, told, rest > 0)
     # The places to watch rest on too few crashes to be sure: a caution, kept where their
     # list is cut unless the opening already says it (a written opening may not).
@@ -2954,7 +3028,7 @@ def briefing(
         ' <a href="index.html">read the full report</a>.</p>'
         + _key(lead + on_line_count(facts))
         + f"{reporting}"
-        f"<h2>{LIST_HEADING}</h2>"
+        f"<h2>{_label('names', LIST_HEADING, LIST_HEADING_BEFORE)}</h2>"
         f'<details class="how"><summary>How this list was made</summary>'
         f"<p>{_listed_rule(facts)}</p></details>"
         f'<ol class="corners">'

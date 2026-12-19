@@ -4566,25 +4566,30 @@ BRIEF_PAGES = 2  # the briefing's promise on the city's page (#303)
 def print_briefing(page: Path, name: str = "") -> Path:
     """Print a city's two-page briefing beside its page, with as many of its optional
     parts (``city_report.FILL``) as fit: all of them if they fit, else each in turn,
-    kept if the briefing with it and those kept before still prints on two pages. A
-    briefing past two pages without any stops the build, since the city's page and the
-    report promise two (#303). ``name`` is the print's file name (``briefing_pdf``)."""
+    kept if the briefing with it and those kept before still prints on two pages; then
+    its newer labels (``city_report.LABELS``) where there is still room. The labels never
+    take a part's room: a briefing keeps every part it would keep without them. They
+    come back in the reverse of the order they give way (road tags first, the chance
+    lines last), up to the first that does not fit, so one goes only once every one
+    before it in that order has gone. A briefing past two pages without any stops the
+    build, since the city's page and the report promise two (#303). ``name`` is the
+    print's file name (``briefing_pdf``)."""
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
 
     text = page.read_text()
-    # The places' chance lines give way to every other part: tried last, they are kept
-    # only where they fit beside all the parts kept before them, never in place of one.
-    parts = sorted(city_report.filled(text), key=lambda part: part == "chance")
+    found = city_report.filled(text)
+    labels = [label for label in city_report.LABELS if label in found]
+    parts = [part for part in found if part not in labels]
     best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
 
     def fits(kept: list[str]) -> tuple[bool, Path, int]:
         nonlocal best
         shown = text
-        for part in parts:
+        for part in found:
             if part not in kept:
                 shown = city_report.unfill(shown, part)
-        # What stands in for a part kept is dropped (``city_report.instead``).
+        # What stands in for a part or label kept is dropped (``city_report.instead``).
         shown = city_report.settle(shown)
         page.write_text(shown)
         target = pdf.print_url(
@@ -4595,7 +4600,7 @@ def print_briefing(page: Path, name: str = "") -> Path:
             best = (shown, target.read_bytes())
         return pages <= BRIEF_PAGES, target, pages
 
-    ok, target, pages = fits(parts)
+    ok, target, pages = fits(found)
     if ok:
         return target
     ok, target, pages = fits([])
@@ -4605,6 +4610,10 @@ def print_briefing(page: Path, name: str = "") -> Path:
     for part in parts:
         if fits([*kept, part])[0]:
             kept.append(part)
+    for label in reversed(labels):
+        if not fits([*kept, label])[0]:
+            break
+        kept.append(label)
     # BF-01: the page and print last measured to fit, not a reprint, which could differ.
     assert best is not None
     page.write_text(best[0])
@@ -5278,24 +5287,28 @@ def city_report_page(
         if site.repo
         else None
     )
-    # One reporting caution on every report, the city page's sentence in its block
-    # (``with_caution``); the department's detail is on the city's page.
+    # One reporting caution on every report, the city page's sentence; the department's
+    # detail is on the city's page. The briefing says it in its own short line, as it
+    # always has, so its two pages keep every part they had (the full reports carry it
+    # in its block, ``with_caution``).
+    caution = reporting_caution(city)
     brief_body = city_report.briefing(
         held,
         site.built,
         credits,
         edits,
+        [caution] if caution else [],
         draft=draft,
         pictures=pictures,
         details=not city.hold_brief_details,
         links=SOURCE_LINKS,
     )
     if not printing:  # no print to fit it to: the briefing as it always fits
-        brief_body = city_report.unfill(brief_body)
+        brief_body = city_report.plain(brief_body)
     brief = shell(
         site,
         f"{city.name}: two-page briefing",
-        with_caution(brief_body, city),
+        brief_body,
         depth=2,
         trail=[(city.name, "../index.html"), ("Report", "index.html"), ("Briefing", None)],
         kind="report",
