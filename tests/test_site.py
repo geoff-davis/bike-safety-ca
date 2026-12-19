@@ -1822,13 +1822,13 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     table.to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert '<h3 id="unusual" title="Intersections with more bike crashes on record than' in city
+    assert '<h2 id="unusual" title="Intersections with more bike crashes on record than' in city
     assert (
         "by bike crashes expected per 10 years, beside the bike crashes recorded there in"
         " 2019–2020." in city
     )
     assert '<th class="n">Expected per 10 years</th>' in city
-    assert ">More crashes than similar intersections</h3>" in city
+    assert ">More crashes than similar intersections</h2>" in city
     # The page's wording changed with #308: each list opens on the one-line definition the
     # region page, the guide and the crash map share, and the stand-out list's years follow.
     assert "Their bike crashes on record, 2019–2020, are set against what a similar" in city
@@ -1837,7 +1837,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         assert f'<p class="def"><b>{name}:</b> {html.escape(rest, quote=False)}</p>' in city
     assert city.index("<b>Risky intersections:</b>") < city.index('<th class="n">Rank</th>')
     assert city.index("<b>More crashes than similar intersections:</b>") > city.index(
-        '<h3 id="unusual"'
+        '<h2 id="unusual"'
     )
     # The counts cover two years and the estimates ten, said beside the table.
     assert (
@@ -3027,7 +3027,7 @@ def test_the_model_text_fits_what_the_ranking_gives(tmp_path: Path) -> None:
     undated.to_csv(ranked, index=False)
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    assert ">More crashes than similar intersections</h3>" in city
+    assert ">More crashes than similar intersections</h2>" in city
     assert "not the risky intersections' figure" not in city
     # The hospital figures follow the crash counts, and say so.
     assert "should not be added to the police counts above." in city

@@ -136,7 +136,7 @@ def _pages_agree(city: Path, states: corner_states.States, path: Path) -> None:
     ]
     page = (city / "index.html").read_text()
     assert _table(page, 'id="model"') == risky[: site.TOP]
-    assert _table(page, '<h3 id="unusual"') == shown
+    assert _table(page, '<h2 id="unusual"') == shown
     # The site's copy of the crash map lists the stand-out corners as the states do.
     copied = ranking.held_unusual((city / "crash-map.html").read_text())
     assert [_first(c["n"]) for c in copied] == listed
@@ -365,8 +365,8 @@ def test_a_school_route_corner_comes_before_a_serious_one_and_numbers_have_no_ga
     ]  # fmt: skip
     assert states.on_map(7) == {"risk": (7, 7), "unusual": (1, 2)}
     page = (city / "index.html").read_text()
-    part = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
-    assert _table(page, '<h3 id="unusual"') == ["Oak"]
+    part = page[page.index('<h2 id="unusual"') :].split("</table>")[0]
+    assert _table(page, '<h2 id="unusual"') == ["Oak"]
     # The list's own number, under a plain rank heading.
     assert '<th class="n">Rank</th>' in part and "Map #" not in page
     assert '<td class="n" data-label="Rank">1</td>' in part
@@ -496,7 +496,7 @@ def test_every_list_numbers_the_stand_outs_a_then_b_then_c_with_no_gap(tmp_path:
     assert [(_first(c["n"]), c["c"]) for c in copied] == list(number.items())
     # The city page: the table the first five (A, then B), the fold the next ones (C).
     page = (city / "index.html").read_text()
-    part = page[page.index('<h3 id="unusual"') :]
+    part = page[page.index('<h2 id="unusual"') :]
     table = part[: part.index("</table>")]
     fold = part[part.index('<details class="fold">') :]
     fold = fold[: fold.index("</details>")]
