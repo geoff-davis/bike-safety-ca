@@ -118,9 +118,12 @@ def _count(value: object) -> TypeGuard[int]:
 
 def held_corners(text: str) -> list[Corner]:
     """The stand-out intersections a crash map's page holds, in its order; any entry not
-    in the form the map writes is left out."""
+    in the form the map writes is left out, and so is one resting on too few crashes to
+    be sure (``f``, ``corner_states``): a slide has no room to say so."""
     found = []
     for c in ranking.held_unusual(text):
+        if c.get("f"):
+            continue
         number, name, lat, lon, seen, usual = (c.get(k) for k in ("c", "n", "lat", "lon", "o", "t"))
         if not (
             _count(number)

@@ -71,9 +71,17 @@ SEVERE = crash_history.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
 # Added to a corner's score for each serious-injury or fatal crash: severity counts, but
 # one serious crash does not outweigh two more crashes (Geoff, 2026-12-09).
 SEVERE_WEIGHT = 1.0
-# A corner with this many bike crashes or fewer needs a severe one to be kept: the rule
-# is ``crash_history.weak``, which the site and the crash map use too.
+# A corner with this many bike crashes or fewer needs a severe one to be kept. The site
+# and the crash map now call every such corner weak (``crash_history.weak``); the
+# reports keep their own rule until the next commit moves them to the site's.
 FEW = crash_history.FEW
+
+
+def _weak(bike: int, severe: int) -> bool:
+    """The reports' rule for a corner on too few crashes: ``FEW`` or fewer, none severe."""
+    return bike <= FEW and severe == 0
+
+
 WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
 MOST = 25  # the most corners a full report lists; the briefing lists its first ten
 ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
@@ -656,7 +664,7 @@ def choose(
     weak: list[Corner] = []
     left: list[dict[str, Any]] = []
     for corner in corners:
-        (weak if crash_history.weak(corner.bike, corner.severe) else kept).append(corner)
+        (weak if _weak(corner.bike, corner.severe) else kept).append(corner)
     kept.sort(key=lambda c: (-c.score, -c.routes.kid_people, int(c.row.place)))
     weak.sort(key=lambda c: (-c.routes.demand, -c.score, int(c.row.place)))
     cut = _places_cut(kept, most)
@@ -2093,8 +2101,7 @@ def facts(
     held_back = [
         c
         for c in found
-        if (stood[id(c)] or {}).get("state") == "watching"
-        and not crash_history.weak(c.bike, c.severe)
+        if (stood[id(c)] or {}).get("state") == "watching" and not _weak(c.bike, c.severe)
     ]
     watching = [
         {

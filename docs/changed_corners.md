@@ -49,7 +49,7 @@ The rule applies to one list, "More crashes than similar intersections". That li
 the numbered places in the city report and the stand-out corners on the city page and
 the crash map. The "Risky intersections" list, which ranks corners by the model's
 prediction, is not affected. A watched corner among the report's places to watch
-(corners with two bike crashes or fewer, none of them serious) stays there, with its
+(corners with two bike crashes or fewer) stays there, with its
 note, if there is room. A corner that has left the list after its four years is not
 among the places to watch either.
 

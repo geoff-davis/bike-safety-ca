@@ -19,7 +19,7 @@ from typing import Any
 
 import pandas as pd
 
-from bike_safety_ca.report import changed, ranking
+from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.site import build, corner_history
 
 FOLDER = "corner"
@@ -43,7 +43,7 @@ def _shared(city: build.City) -> set[str]:
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not path.exists():
         return set()
-    table = ranking.top(path, 10**9)
+    table = ranking.top(path, 10**9, build.states(city))
     bases = Counter(_base(ranking.label(row)) for _, row in table.iterrows())
     return {base for base, count in bases.items() if count > 1}
 
@@ -71,14 +71,18 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             "risk": corner["c"],
             "why": corner["w"],
         }
+        # Still watched or cleared after a change: it keeps its risky rank and says what
+        # was changed and when (Geoff, 2026-12-19). A stand-out note below takes its place.
+        note = build.risky_change(city, corner["c"], corner["n"])
+        if note:
+            found[_key(corner["n"], lat, lon)]["change"] = note
     odd = build.unusual(city, watched=True)
     years = build.ranked_years(city)
-    # Changed corners (issue 414), as the crash map numbers them: one still being watched
-    # keeps a page but no number, and the corners below it move up.
-    folder = getattr(city, "folder", None)  # a stand-in city may have none
-    states = changed.load(folder / changed.FILE) if folder is not None else []
+    # Changed corners (issue 414), as the crash map numbers them (the city's corner
+    # states): one still being watched keeps a page but no number, and the corners below
+    # it move up.
     if odd is not None:
-        kept_pages = _paged_before(odd, states)
+        kept_pages = _paged_before(odd)
         number = 0
         for at_, row in odd.iterrows():
             # Those resting on too few crashes come last and are not on the city page's
@@ -99,9 +103,9 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             # so a corner on both lists is one corner (CP-03).
             lat, lon = round(lat, 6), round(lon, 6)
             name = ranking.label(row)
-            state = changed.at(states, lat, lon)
+            state = row.get("change") if isinstance(row.get("change"), dict) else None
             # Cleared (past its watching years, its record since not standing out): off
-            # the list altogether, as the crash map has it (``changed.split``), so it is
+            # the list altogether, as the crash map has it (``corner_states``), so it is
             # no list corner here. A page it had stays, as the kept page (``kept``).
             if state is not None and state.get("state") == "cleared":
                 continue
@@ -120,12 +124,17 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                     if school:
                         corner["school"] = ranking.school_words(school)
                 continue
-            # Still being watched: off the numbered list (``changed.split``).
+            # Still being watched: off the numbered list (``corner_states``).
             watched = state is not None and state.get("state") in changed.UNLISTED
             corner = found.setdefault(_key(name, lat, lon), {"name": name, "lat": lat, "lon": lon})
             if not watched:
-                number += 1
-                corner["unusual"] = number
+                number += 1  # rows taken, for the cap of TOP
+                # Its number on the crash map's list (``listed``): past a weak corner the
+                # city page leaves out, not its row there (``build.numbered``).
+                listed = row.get("listed")
+                corner["unusual"] = (
+                    int(listed) if listed is not None and not pd.isna(listed) else number
+                )
             if state is not None and state.get("state") in ("noted", "watching"):
                 corner["change"] = changed.note(state)
             corner["stands_out"] = ranking.stands_out(row, years)
@@ -148,7 +157,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
     return kept
 
 
-def _paged_before(odd: pd.DataFrame, states: list[dict[str, Any]]) -> set[Any]:
+def _paged_before(odd: pd.DataFrame) -> set[Any]:
     """The rows of the stand-out table (``build.unusual``'s, watched corners in it) that
     had a page before corners resting on too few crashes went last (2026-12-18): every
     row the list visited, in its own order (the table's index, the most extra crashes
@@ -166,8 +175,7 @@ def _paged_before(odd: pd.DataFrame, states: list[dict[str, Any]]) -> set[Any]:
         if not (math.isfinite(lat) and math.isfinite(lon)):
             continue
         found.add(at_)
-        state = changed.at(states, round(lat, 6), round(lon, 6))
-        if state is None or state.get("state") not in changed.UNLISTED:
+        if row.get("change_state") not in changed.UNLISTED:
             number += 1
     return found
 
@@ -302,7 +310,9 @@ def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
     unnamed = ranking.label(pd.Series(dtype=object))
     now: dict[str, dict[str, Any]] = {}
     tagged: dict[str, dict[str, Any]] = {}
-    rows = pd.concat([ranking.top(path, 10**9), ranking.read(path)], ignore_index=True)
+    rows = pd.concat(
+        [ranking.top(path, 10**9, build.states(city)), ranking.read(path)], ignore_index=True
+    )
     for _, row in rows.iterrows():
         name = ranking.label(row)
         where = pd.to_numeric(
@@ -312,7 +322,7 @@ def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
         if name == unnamed or not (math.isfinite(lat) and math.isfinite(lon)):
             continue
         lat, lon = round(lat, 6), round(lon, 6)
-        corner = {"name": name, "lat": lat, "lon": lon}
+        corner = {"name": name, "lat": lat, "lon": lon, "rank": row.get("rank")}
         base = _base(name)
         tag = f"{base}-{_at(lat, lon)}"
         now.setdefault(tag if base in shared else base, corner)
@@ -336,7 +346,7 @@ def kept(
         return []
     by_key = {_key(c["name"], c["lat"], c["lon"]): c for c in on_lists}
     ranked = _slugs(city)
-    states = changed.load(city.folder / changed.FILE)
+    states = build.states(city)
     out = []
     for slug in wanted:
         found = ranked.get(slug)
@@ -349,8 +359,8 @@ def kept(
         if now is not None:
             out.append({**now, "slug": slug})
             continue
-        corner = {**found, "slug": slug, "kept": True}
-        state = changed.at(states, found["lat"], found["lon"])
+        corner = {k: v for k, v in found.items() if k != "rank"} | {"slug": slug, "kept": True}
+        state = states.change(found.get("rank")) if states is not None else None
         if state is not None and state.get("state") in ("noted", "watching"):
             corner["change"] = changed.note(state)
         out.append(corner)
@@ -418,10 +428,35 @@ def on_map(
     return found
 
 
+def _rank_at(city: build.City, lat: float, lon: float) -> int | None:
+    """The rank of the one corner of the city's ranking at (``lat``, ``lon``), placed to
+    the 6 places the corner pages keep; ``None`` for none or more than one."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return None
+    table = build._table(path)
+    here = (table.latitude.round(6) == lat) & (table.longitude.round(6) == lon)
+    ranks = table.loc[here, "rank"].tolist()
+    return int(ranks[0]) if len(ranks) == 1 else None
+
+
+def _where_listed(city: build.City, corner: dict[str, Any]) -> dict[str, tuple[int, int]]:
+    """Where the crash map lists a kept corner: from the corner states the report step
+    wrote with the map (``States.on_map``, as they say how many risky corners the map
+    shows), when they know its rank; else read from the map itself (``on_map``)."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    written = corner_states.path_for(path).exists()
+    states = build.states(city) if written else None
+    rank = _rank_at(city, corner["lat"], corner["lon"]) if states is not None else None
+    if states is not None and rank is not None:
+        return states.on_map(rank)
+    return on_map(city, corner["lat"], corner["lon"], corner.get("name"))
+
+
 def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
     """The kept page's lead: that the corner is on neither list only when that is so,
     and otherwise which of the crash map's lists still holds it, with its number."""
-    where = on_map(city, corner["lat"], corner["lon"], corner.get("name"))
+    where = _where_listed(city, corner)
     if not where:
         return (
             f"This intersection is no longer on {e(city.name)}'s lists: it is not listed as"

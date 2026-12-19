@@ -50,6 +50,10 @@ def test_the_crash_map_s_own_lists_give_the_corners_and_the_count() -> None:
     corners = deck.held_corners(MAP)
     # An entry not in the map's form is left out; the rest keep the map's order.
     assert [c.number for c in corners] == [1, 2, 3]
+    # One on too few crashes to be sure is left out too: a slide cannot say so (Geoff,
+    # 2026-12-19: every 2-crash corner is said to have too few wherever it is shown).
+    few = MAP.replace('"c": 2,', '"c": 2, "f": true,', 1)
+    assert few != MAP and [c.number for c in deck.held_corners(few)] == [1, 3]
     assert corners[0].boundary and not corners[1].boundary
     assert corners[0].pattern == (3, 6, "car or truck left turn") and corners[1].pattern is None
     assert deck.ranked_count(MAP) == 7

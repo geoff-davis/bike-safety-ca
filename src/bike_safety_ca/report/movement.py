@@ -22,6 +22,7 @@ import html
 import json
 import re
 from collections import Counter
+from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 from typing import Any, cast
@@ -44,7 +45,7 @@ from bike_safety_ca.crashes.groups import MAX_AGE
 from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
-from bike_safety_ca.report import codes, diagram, ranking
+from bike_safety_ca.report import codes, diagram
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
 
@@ -1051,6 +1052,8 @@ def build(
     line: BaseGeometry | None = None,
     line_is_city: bool = True,
     drops: pd.DataFrame | None = None,
+    decide: Callable[[list[dict[str, Any]]], tuple[dict[str, Any] | None, list[dict[str, Any]]]]
+    | None = None,
 ) -> Path:
     """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
 
@@ -1068,8 +1071,12 @@ def build(
     beyond it faded: the city limit, or, with ``line_is_city`` false, the edge of a custom
     area with no city limit, which the key then names as such.
 
-    ``kind_years`` is the ranking's years: the corners where a kind of crash stands out,
-    and those of ``unusual`` resting on too few crashes, are judged from the crashes in them.
+    ``kind_years`` is the ranking's years: the corners where a kind of crash stands out
+    are judged from the crashes in them.
+
+    ``decide``, given the map's bike crashes as the page holds them, gives the stand-out
+    list and the changed-corner marks to draw in place of ``unusual`` and ``changed``
+    (``report.corner_states``, which the report step writes from the same crashes).
 
     ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
     and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
@@ -1102,11 +1109,11 @@ def build(
         at, sites = place(bike, streets, area)
     legs = {s["i"]: s["w"] for s in sites}
     rows = crash_rows(bike, parties, streets, config.child_max_age, at, legs) if len(bike) else []
-    # A stand-out corner resting on too few crashes, none serious, goes after the others
-    # and says so, judged from these crashes in the ranking's years, as the site judges it
-    # from the map's (``ranking.weak_last``, ``ranking.with_weak``).
-    if unusual:
-        unusual = ranking.weak_last(unusual, rows, kind_years)
+    # The corners' standing (``report.corner_states``) is decided from these crashes, as
+    # the map holds them: which stand-out corners rest on too few crashes, and so where
+    # each is on the list, and the changed corners' marks.
+    if decide is not None:
+        unusual, changed = decide(rows)
     # With no bike crash to show, the map is the streets alone.
     extent = bike if len(bike) else streets
     west, south, east, north = (float(v) for v in extent.total_bounds)

@@ -1653,6 +1653,8 @@ def test_a_listed_corner_opens_the_crash_map_at_that_corner(tmp_path: Path) -> N
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
     pd.read_csv(ranked).assign(
         background_bike_crashes=[0.2, 2.4],
+        # 3 on record: 2 would be too few to be sure, even with no crash map (SL-02).
+        observed_bike_crashes=[3, 3],
         chance_above_background=[0.96, 0.6],
         first_year=2019,
         last_year=2020,
@@ -1811,6 +1813,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
     table = pd.read_csv(ranked).assign(
         background_bike_crashes=[0.2, 2.4],
+        # 3 on record: 2 would be too few to be sure, even with no crash map (SL-02).
+        observed_bike_crashes=[3, 3],
         chance_above_background=[0.96, 0.6],
         first_year=2019,
         last_year=2020,
@@ -1842,11 +1846,11 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         " as they stand: over the count's 2 years an estimate comes to 0.2 times the figure"
         " shown.</p>"
     ) in city
-    # Elm Street has 2 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
+    # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
-        ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">2</td>'
+        ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
         '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'
     ) in city
@@ -3974,6 +3978,8 @@ def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Pat
     table = table.assign(
         intersection=[1, 2],
         background_bike_crashes=[0.2, 2.4] if elm == 0 else [2.4, 0.2],
+        # 3 on record: 2 would be too few to be sure, even with no crash map (SL-02).
+        observed_bike_crashes=[3, 3],
         chance_above_background=[0.96, 0.6] if elm == 0 else [0.6, 0.96],
         first_year=2019,
         last_year=2020,
@@ -4059,13 +4065,16 @@ def test_a_corner_on_the_city_line_names_the_city_across_it_and_its_rank_there(
     assert site.line_note(whole, alpha, "risk", 2, "Nowhere Lane / Main Street") == ""
     # A different junction 7 m away, first in Beta: the exact one, second, is matched;
     # two equally near give no rank (CLN-01).
+    # Each entry carries its number on the list, as the city page numbers it.
     assert (
-        site._same_corner([("x", [], (37.00006, -122.0)), ("y", [], (37.0, -122.0))], 37.0, -122.0)
+        site._same_corner(
+            [(1, "x", [], (37.00006, -122.0)), (2, "y", [], (37.0, -122.0))], 37.0, -122.0
+        )
         == 2
     )
-    pair: list[tuple[str, list[str], tuple[float, float]]] = [
-        ("x", [], (37.00005, -122.0)),
-        ("y", [], (36.99995, -122.0)),
+    pair: list[tuple[int, str, list[str], tuple[float, float]]] = [
+        (1, "x", [], (37.00005, -122.0)),
+        (2, "y", [], (36.99995, -122.0)),
     ]
     assert site._same_corner(pair, 37.0, -122.0) is None
     # Beta's ranking rewritten with the corner first: read again, not kept (CLN-02).
@@ -4537,6 +4546,8 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
     pd.read_csv(ranked).assign(
         background_bike_crashes=[0.2, 2.4],
+        # 3 on record: 2 would be too few to be sure, even with no crash map (SL-02).
+        observed_bike_crashes=[3, 3],
         chance_above_background=[0.96, 0.6],
         first_year=2019,
         last_year=2020,
@@ -4553,9 +4564,9 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     assert "<p>What the crash model saw: " in elm
     # No message to city staff on a corner's page: that is the city page's alone.
     assert "share-letter" not in elm and "share-staff" not in elm
-    assert '<p class="lead">2 bike crashes recorded in 2019–2020, where a similar' in elm
+    assert '<p class="lead">3 bike crashes recorded in 2019–2020, where a similar' in elm
     assert "<title>Elm Street / Main Street, Exampleton | " in elm
-    assert '<meta name="description" content="2 bike crashes recorded' in elm
+    assert '<meta name="description" content="3 bike crashes recorded' in elm
     # The recorded crashes, close on the corner (this map has no pin for it to name).
     assert 'href="../../crash-map.html#37.00000,-122.00000,18"' in elm
     assert html.escape(site.CRASH_CREDIT) in elm
@@ -4795,6 +4806,9 @@ def test_a_cleared_corner_is_on_no_list_and_its_published_page_is_a_kept_one(
             "background_bike_crashes": [1.1, 0.8, 0.3],
             "chance_above_background": [0.95, 0.93, 0.92],
             "weak": [False, False, True],
+            # The corner states' change at each (``corner_states.listing_rows``).
+            "change": [states[0], None, states[1]],
+            "change_state": ["cleared", None, "cleared"],
         }
     )
     elm = {"name": "Elm Street / Main Street", "lat": 37.0, "lon": -122.0}

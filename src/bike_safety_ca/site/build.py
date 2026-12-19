@@ -31,7 +31,7 @@ import shutil
 import statistics
 import subprocess
 import tempfile
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -50,7 +50,7 @@ from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
-from bike_safety_ca.report import changed, ranking
+from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
 from bike_safety_ca.site import share
 
@@ -579,21 +579,29 @@ def corners(city: City, n: int = TOP) -> list[dict[str, Any]]:
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not path.exists():
         return []
-    return ranking.markers(ranking.top(path, n), ranking.period(path, None))
+    return ranking.markers(_top(city, n), ranking.period(path, None))
 
 
-def _ranked(path: Path) -> tuple[pd.DataFrame, pd.DataFrame | None]:
-    """A ranking's top corners and its corners with unusually many crashes, read once while
-    the file stays as it was: every city page and the region page look at every other
-    city's lists, and a ranking rewritten at the same path is read again (CLN-02)."""
+def _top(city: City, n: int = TOP) -> pd.DataFrame:
+    """The ranking's first ``n`` corners on the city's risky list (its corner states')."""
+    path = city.folder / "ranking" / "intersection_ranking.csv"
+    held = states(city)
+    assert held is not None
+    return corner_states.risky_rows(_table(path), held).head(n).reset_index(drop=True)
+
+
+def _table(path: Path) -> pd.DataFrame:
+    """A ranking as ``ranking.read`` gives it, read once while the file stays as it was:
+    every city page and the region page look at every other city's lists, and a ranking
+    rewritten at the same path is read again (CLN-02). Not to be changed in place."""
     found = path.stat()
-    return _read_ranked(path, found.st_mtime_ns, found.st_size)
+    return _read_table(path, found.st_mtime_ns, found.st_size)
 
 
 @functools.lru_cache(maxsize=64)
-def _read_ranked(path: Path, _mtime: int, _size: int) -> tuple[pd.DataFrame, pd.DataFrame | None]:
-    """``_ranked``'s reading, kept for the path as last modified."""
-    return ranking.top(path, TOP), ranking.unusual(path)
+def _read_table(path: Path, _mtime: int, _size: int) -> pd.DataFrame:
+    """``_table``'s reading, kept for the path as last modified."""
+    return ranking.read(path)
 
 
 # A corner on two cities' lists is the same corner where they put it within this many
@@ -601,7 +609,7 @@ def _read_ranked(path: Path, _mtime: int, _size: int) -> tuple[pd.DataFrame, pd.
 SAME_CORNER = 1e-4
 
 
-def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, float]]]]:
+def _listed(city: City) -> dict[str, list[tuple[int, str, list[str], tuple[float, float]]]]:
     """The city's top ``TOP`` corners in each view (``risk``, ``unusual``), in order: each
     corner's name, the cities across the line from it (``[""]`` for a corner on the line
     whose neighbour is not known, ``[]`` for one inside the city) and where it is
@@ -609,9 +617,7 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not path.exists():
         return {"risk": [], "unusual": []}
-    top, odd = _ranked(path)
-    odd = changed.unwatched(odd, changed.load(city.folder / changed.FILE))
-    odd = ranking.with_weak(odd, map_crashes(city), ranked_years(city), school_kept(city))
+    top, odd = _top(city), unusual(city)
 
     def across(row: pd.Series) -> list[str]:
         if str(row.get("on_city_line", "")).lower() != "true":
@@ -625,10 +631,12 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
         )
         return float(where[0]), float(where[1])
 
-    def rows(table: pd.DataFrame | None) -> list[tuple[str, list[str], tuple[float, float]]]:
+    def rows(
+        table: pd.DataFrame | None,
+    ) -> list[tuple[int, str, list[str], tuple[float, float]]]:
         if table is None:
             return []
-        return [(ranking.label(row), across(row), at(row)) for _, row in table.iterrows()]
+        return [(n, ranking.label(row), across(row), at(row)) for n, row in numbered(table)]
 
     return {
         "risk": rows(None if top is None else top.head(TOP)),
@@ -637,14 +645,14 @@ def _listed(city: City) -> dict[str, list[tuple[str, list[str], tuple[float, flo
 
 
 def _same_corner(
-    listed: list[tuple[str, list[str], tuple[float, float]]], lat: float, lon: float
+    listed: list[tuple[int, str, list[str], tuple[float, float]]], lat: float, lon: float
 ) -> int | None:
     """Which of a list's corners (its number, from 1) is the one at ``lat``, ``lon``: the
     nearest within ``SAME_CORNER``, and only if no other is as near (CLN-01): two
     junctions a few metres apart can both be in reach, and list order must not choose."""
     near = sorted(
         (math.hypot(la - lat, lo - lon), i)
-        for i, (_, _, (la, lo)) in enumerate(listed, start=1)
+        for i, _, _, (la, lo) in listed
         if abs(la - lat) <= SAME_CORNER and abs(lo - lon) <= SAME_CORNER
     )
     if not near or (len(near) > 1 and near[1][0] - near[0][0] <= 1e-7):
@@ -662,10 +670,10 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     own notes; it is found in the neighbour's list by where it is, and without a place no
     rank is given (CLN-01).  Nothing for a corner inside the city, or where the list's
     ``number``-th corner is not ``name``."""
-    held = _listed(city)[view]
-    if not 1 <= number <= len(held) or held[number - 1][0] != name or not held[number - 1][1]:
+    held = {n: (named, sides, at) for n, named, sides, at in _listed(city)[view]}
+    if number not in held or held[number][0] != name or not held[number][1]:
         return ""
-    _, sides, (lat, lon) = held[number - 1]
+    _, sides, (lat, lon) = held[number]
     others = {c.name: c for c in site.cities if c.id != city.id}
     named = []
     for across in sides:
@@ -719,20 +727,12 @@ def road_note(city: City, view: str, number: int, name: str) -> str:
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not path.exists():
         return ""
-    top, odd = _ranked(path)
     # Numbered as the city's page numbers them: without changed corners still watched,
     # and with those resting on too few crashes last (``unusual``).
-    table = (
-        top
-        if view == "risk"
-        else ranking.with_weak(
-            changed.unwatched(odd, changed.load(city.folder / changed.FILE)),
-            map_crashes(city),
-            ranked_years(city),
-            school_kept(city),
-        )
-    )
-    if table is None or not 1 <= number <= min(TOP, len(table)):
+    table = _top(city) if view == "risk" else unusual(city)
+    # A stand-out corner's number is its place on the crash map's whole list (``listed``),
+    # which can be past TOP for one kept for its school routes (``numbered``).
+    if table is None or not 1 <= number <= (min(TOP, len(table)) if view == "risk" else len(table)):
         return ""
     row = table.iloc[number - 1]
     if ranking.label(row) != name:
@@ -740,6 +740,26 @@ def road_note(city: City, view: str, number: int, name: str) -> str:
     keys = row.get("street_keys")
     owner = road_owner(keys) if isinstance(keys, str) else ""
     return f'<span class="sub">{owner}</span>' if owner else ""
+
+
+def risky_change(city: City, number: int, name: str) -> str:
+    """The dated change note of the ``number``-th corner of the city's risky list, if it
+    is ``name`` and is still watched or cleared after a change: it keeps its risky rank
+    and says what was changed and when (Geoff, 2026-12-19), from the city's corner
+    states (``States.risky_note``). Nothing for any other corner."""
+    held = states(city)
+    if held is None or not 1 <= number <= TOP:
+        return ""
+    top = _top(city)
+    if number > len(top) or ranking.label(top.iloc[number - 1]) != name:
+        return ""
+    return held.risky_note(top.iloc[number - 1]["rank"]) or ""
+
+
+def _risky_change_html(city: City, number: int, name: str) -> str:
+    """``risky_change`` as a line under the corner's name."""
+    note = risky_change(city, number, name)
+    return f'<span class="sub change-note">{e(note)}</span>' if note else ""
 
 
 def _drops(city: City) -> pd.DataFrame | None:
@@ -894,21 +914,12 @@ def estimated(city: City) -> bool:
     return path.exists() and ranking.has_estimates(pd.read_csv(path))
 
 
-def _any_watching(city: City, table: pd.DataFrame | None) -> bool:
-    """Whether any corner in ``table`` is a changed one still being watched (not cleared)."""
-    if table is None or table.empty:
+def _any_watching(table: pd.DataFrame | None) -> bool:
+    """Whether any corner in ``table`` (``unusual``'s) is a changed one still being
+    watched (not cleared), as the city's corner states say."""
+    if table is None or table.empty or "change_state" not in table:
         return False
-    states = changed.load(city.folder / changed.FILE)
-    for lat, lon in zip(
-        pd.to_numeric(table.latitude, errors="coerce"),
-        pd.to_numeric(table.longitude, errors="coerce"),
-        strict=True,
-    ):
-        if math.isfinite(lat) and math.isfinite(lon):
-            row = changed.at(states, float(lat), float(lon))
-            if row is not None and row.get("state") == "watching":
-                return True
-    return False
+    return bool(table.change_state.eq("watching").any())
 
 
 def map_crashes(city: City) -> list[dict[str, Any]] | None:
@@ -930,7 +941,7 @@ def _read_crashes(page: Path, _mtime: int, _size: int) -> list[dict[str, Any]] |
     return [{k: c.get(k) for k in ("si", "y", "sv")} for c in crashes]
 
 
-_SCHOOL_KEPT: dict[tuple[Any, ...], dict[int, int]] = {}
+_STATES: dict[tuple[Any, ...], corner_states.States] = {}
 
 
 def _route_inputs(studies: list[dict[str, Any]]) -> tuple[tuple[str, int | None, int | None], ...]:
@@ -958,78 +969,98 @@ def _route_inputs(studies: list[dict[str, Any]]) -> tuple[tuple[str, int | None,
     return tuple(found)
 
 
+def _stamp(path: Path | None) -> tuple[str, int, int] | None:
+    try:
+        held = path.stat() if path is not None else None
+    except OSError:
+        return None
+    return (str(path), held.st_mtime_ns, held.st_size) if held is not None else None
+
+
+def states(city: City) -> corner_states.States | None:
+    """The city's corner states (``report.corner_states``): which corners stand out and
+    where each is on that list, which rest on too few crashes, which are kept for their
+    school routes, what a listed change does to each, and the risky list's order. Every
+    page reads them here. Those the report step wrote beside the ranking, checked to be
+    from the city's change file and route studies; for a folder made before the report
+    step wrote them, decided here by the same rule, from the crash map's crashes.
+    ``None`` without a ranking."""
+    folder = getattr(city, "folder", None)  # a stand-in city may have none
+    if folder is None:
+        return None
+    path = folder / "ranking" / "intersection_ranking.csv"
+    if not path.exists():
+        return None
+    changes = city.folder / changed.FILE
+    routes = tuple(getattr(city, "routes", None) or ())
+    held = corner_states.load(path)
+    if held is not None:
+        corner_states.check_inputs(
+            held, corner_states.path_for(path), changes, corner_states.route_names(routes)
+        )
+        # States written with no crash map to read (a summary-only run) do not know the
+        # corners' serious crashes, which order the few-crash corners. Beside a map that
+        # holds them they would list those corners otherwise than the map: stop (SL-05).
+        if held.has_standouts and not held.severity and map_crashes(city) is not None:
+            raise corner_states.StaleStates(
+                f"{corner_states.path_for(path)} was written with no crash map's crashes,"
+                f" but {found(city, 'crash-map.html')} holds them: remake the report folder"
+            )
+        return held
+    # Keyed on what the states are decided from, so a ranking, map, change file or
+    # route study written again at the same path is read again (SK-03).
+    key = (
+        _stamp(path),
+        _stamp(found(city, "crash-map.html")),
+        _stamp(changes),
+        _route_inputs(route_studies(city)) if routes else (),
+    )
+    if key not in _STATES:
+        _STATES[key] = corner_states.States(
+            corner_states.decide(
+                path,
+                crashes=map_crashes(city),
+                years=ranked_years(city),
+                changes=changed.load(changes),
+                school=lambda points: _school_students(city, points),
+                changes_digest=corner_states.digest(changes),
+                routes=corner_states.route_names(routes),
+            )
+        )
+    return _STATES[key]
+
+
+def _school_students(city: City, points: list[tuple[int, float, float]]) -> dict[int, int]:
+    """For ``states`` decided here: the students a school day on the city's route
+    studies' modeled routes through each weak corner (``points``: intersection and
+    place), for those heavily used by children; none for a city without a route study."""
+    if not tuple(getattr(city, "routes", None) or ()):
+        return {}
+    return dict(corner_states.schools_from(route_studies(city))(points))
+
+
 def school_kept(city: City) -> dict[int, int]:
     """By intersection, the students a school day on modeled routes to school through
     each stand-out corner resting on too few crashes that is heavily used by children
-    (``facts.heavy_school``, from the city's route studies as its report reads them):
-    such a corner may fill the city page's remaining top rows, after every stronger
-    corner (Geoff, 2026-12-18). Nothing for a city without a route study."""
-    routes = tuple(getattr(city, "routes", None) or ())
-    path = city.folder / "ranking" / "intersection_ranking.csv"
-    crashes = map_crashes(city)
-    if not routes or not path.exists() or crashes is None:
-        return {}
-    judged = ranking.with_weak(ranking.unusual(path), crashes, ranked_years(city))
-    # The intersection column is optional (``ranking.standouts``): without it no corner
-    # can be matched to the map's or the page's (SK-02).
-    if judged is None or "weak" not in judged or "intersection" not in judged:
-        return {}
-    weak = judged[judged.weak.astype(bool)]
-    ids = pd.to_numeric(weak.intersection, errors="coerce")
-    lats = pd.to_numeric(weak.latitude, errors="coerce")
-    lons = pd.to_numeric(weak.longitude, errors="coerce")
-    usable = [
-        (int(si), (float(la), float(lo)))
-        for si, la, lo in zip(ids, lats, lons, strict=True)
-        if all(math.isfinite(x) for x in (si, la, lo)) and float(si).is_integer()
-    ]
-    sites = [si for si, _ in usable]
-    points = [at for _, at in usable]
-    from bike_safety_ca.actions import facts  # it imports this module
-
-    studies = route_studies(city)
-    held = path.stat()
-    # Keyed on what the studies read, so a study written again at the same path is read
-    # again (SK-03).
-    key = (
-        str(path),
-        held.st_mtime_ns,
-        held.st_size,
-        _route_inputs(studies),
-        tuple(sites),
-        tuple(points),
-    )
-    if key not in _SCHOOL_KEPT:
-        uses = facts.route_use(studies, points) if points else []
-        _SCHOOL_KEPT[key] = {
-            si: facts.school_students(use)
-            for si, use in zip(sites, uses, strict=True)
-            if facts.heavy_school(use)
-        }
-    return _SCHOOL_KEPT[key]
+    (``facts.heavy_school``, from the city's route studies as its report reads them),
+    as the city's corner states hold them: such a corner may fill the city page's
+    remaining top rows, after every stronger corner (Geoff, 2026-12-18). Nothing for a
+    city without a route study."""
+    held = states(city)
+    return held.school() if held is not None else {}
 
 
 def unusual(city: City, watched: bool = False) -> pd.DataFrame | None:
-    """The city's corners with unusually many crashes; ``None`` if its ranking cannot say.
-    A changed corner still being watched (``report.changed``) is left out, as the crash
-    map leaves it out of its list, unless ``watched``. Those resting on too few crashes,
-    none serious, come after the others, marked ``weak``, as the crash map lists them
-    (``ranking.with_weak``, judged from the map's crashes)."""
+    """The city's corners with unusually many crashes, as its corner states list them
+    (``corner_states.listing_rows``); ``None`` if its ranking cannot say. A changed
+    corner still being watched or cleared (``report.changed``) is left out, as the crash
+    map leaves it out of its list, unless ``watched``. Those resting on too few crashes
+    come after the others, marked ``weak``, as the crash map lists them."""
     path = city.folder / "ranking" / "intersection_ranking.csv"
-    table = ranking.unusual(path) if path.exists() else None
-    table = ranking.with_weak(table, map_crashes(city), ranked_years(city), school_kept(city))
-    states = changed.load(city.folder / changed.FILE)
-    if table is None or watched or not states:
-        return table
-
-    def kept(row: pd.Series) -> bool:
-        lat, lon = pd.to_numeric(pd.Series([row.get("latitude"), row.get("longitude")]))
-        if not (math.isfinite(lat) and math.isfinite(lon)):
-            return True
-        state = changed.at(states, float(lat), float(lon))
-        return state is None or state.get("state") not in changed.UNLISTED
-
-    return table[table.apply(kept, axis=1)] if len(table) else table
+    held = states(city)
+    if held is None or not path.exists():
+        return None
+    return corner_states.listing_rows(_table(path), held, watched)
 
 
 # How a crash map holds the corners with unusually many crashes that it can show
@@ -1057,20 +1088,35 @@ def first_listed(table: pd.DataFrame | None, n: int = TOP) -> pd.DataFrame | Non
     return table[kept].head(n)
 
 
+def numbered(table: pd.DataFrame) -> list[tuple[int, pd.Series]]:
+    """``first_listed``'s rows with their numbers on the crash map's list (``listed``,
+    from the city's corner states), so a page, its links and its lookups number a corner
+    as the map does even where a weak corner it leaves out comes before it; a table
+    without them is numbered from 1."""
+    out = []
+    for i, (_, row) in enumerate(table.iterrows(), start=1):
+        listed = row.get("listed")
+        out.append((int(listed) if listed is not None and not pd.isna(listed) else i, row))
+    return out
+
+
 def as_listed(city: City, held: Any) -> Any:
-    """A crash map's stand-out corners (its ``UNUSUAL``) as the site lists them: those
-    resting on too few crashes last and every corner numbered again
-    (``ranking.weak_last``), judged from the map's own crashes. A map made before the
-    map put them last is then numbered as the city page numbers it, and one made since
-    is as it was. Anything not in the form the map writes, or a map whose crashes cannot
-    be read, is left as it is."""
-    crashes = map_crashes(city)
-    if crashes is None or not isinstance(held, dict) or not isinstance(held.get("c"), list):
+    """A crash map's stand-out corners (its ``UNUSUAL``) as the site lists them: in the
+    order of the city's corner states, those resting on too few crashes last, every
+    corner numbered again (``corner_states.map_lists``). A map made before the map put
+    them last, or before its list came from the states, is then numbered as the city
+    page numbers it, and one made since is as it was. Anything not in the form the map
+    writes, or a city whose corners' crashes the states did not read (no map crashes:
+    ``States.severity``), is left as it is."""
+    found = states(city)
+    if found is None or not found.severity:
+        return held
+    if not isinstance(held, dict) or not isinstance(held.get("c"), list):
         return held
     if not all(isinstance(c, dict) for c in held["c"]):
         return held
     try:
-        return ranking.weak_last(held, crashes, ranked_years(city), school_kept(city))
+        return corner_states.map_lists(found, held, (), ranked_years(city))[0]
     except KeyError, TypeError, ValueError:
         return held
 
@@ -1287,7 +1333,7 @@ def _unusual(site: Site, city: City) -> str:
     watched_all = held is not None and not held.empty
     # Some of them still watched (dashed rings on the map), or every one cleared after its
     # watching years (no mark at all: WR-02).
-    still_watched = watched_all and _any_watching(city, held)
+    still_watched = watched_all and _any_watching(held)
     common = map_shared(city)
     holds = map_holds(city)
     places = map_places(city)["unusual"]
@@ -1318,7 +1364,7 @@ def _unusual(site: Site, city: City) -> str:
     # with no row left for it (``first_listed``).
     schooled = sum(1 for _, row in shown.iterrows() if ranking.school_trips(row))
     few = sum(1 for _, row in corners.iterrows() if ranking._weak(row)) - schooled
-    for number, (_, row) in enumerate(shown.iterrows(), start=1):
+    for number, row in numbered(shown):
         streets = ranking.label(row)
         key = (number, streets)
         also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
@@ -1349,7 +1395,7 @@ def _unusual(site: Site, city: City) -> str:
             " corners.</p>"
             if still_watched
             else "<p>Every intersection that met this test has only"
-            f" {crash_history.FEW} bike crashes, none serious or fatal: too few to be sure, so"
+            f" {crash_history.FEW} bike crashes: too few to be sure, so"
             " none is listed here. They are on the crash map.</p>"
             if few
             else "<p>Every intersection that met this test has been changed by the city, and"
@@ -1381,6 +1427,11 @@ def _unusual(site: Site, city: City) -> str:
         from bike_safety_ca.actions.facts import HEAVY_SCHOOL_TRIPS  # it imports this module
 
         strong = len(rows) - schooled
+        # Their order (``corner_states.ORDER["few"]``): a serious crash ahead of students.
+        serious = "severe" in shown and any(
+            ranking.school_trips(row) and ranking._count_of(row, "severe") > 0
+            for _, row in shown.iterrows()
+        )
         more += (
             (f" Of {len(corners)}, these are listed:" if len(corners) > len(rows) else " Listed:")
             + (
@@ -1390,16 +1441,24 @@ def _unusual(site: Site, city: City) -> str:
                 else ""
             )
             + f" {'one' if schooled == 1 else schooled} with only {crash_history.FEW} bike"
-            " crashes, none serious or fatal, on routes to school used by"
+            " crashes on routes to school used by"
             f" {HEAVY_SCHOOL_TRIPS} or more students a day"
-            + (", the most students first." if schooled > 1 else ".")
+            + (
+                (
+                    ", any with a serious or fatal crash first, then the most students."
+                    if serious
+                    else ", the most students first."
+                )
+                if schooled > 1
+                else "."
+            )
         )
     if few:
         # Left out of the list as the printed report leaves them out of its numbered
         # places (``crash_history.weak``); the crash map lists them last.
         more += (
             f" {'One intersection' if few == 1 else f'{few} intersections'} with only"
-            f" {crash_history.FEW} bike crashes, none serious or fatal, {'is' if few == 1 else 'are'}"
+            f" {crash_history.FEW} bike crashes {'is' if few == 1 else 'are'}"
             " not listed here: so few crashes can happen by chance, too few to be sure."
             " The crash map lists them last."
         )
@@ -1444,8 +1503,14 @@ def ranked_years(city: City) -> tuple[int, int] | None:
 
 def route_studies(city: City) -> list[dict[str, Any]]:
     """The walkbike-routes exports for the city that may be published."""
+    return route_studies_in(city.routes)
+
+
+def route_studies_in(folders: Iterable[Path]) -> list[dict[str, Any]]:
+    """The walkbike-routes exports in ``folders`` (``route_studies``), each checked to be
+    one this build reads and of real data."""
     found = []
-    for folder in city.routes:
+    for folder in folders:
         meta = json.loads((folder / "site.json").read_text())
         if meta.get("version") != ROUTES_VERSION:
             raise ValueError(
@@ -2073,6 +2138,7 @@ def city_page(
                 shown
                 + line_note(site, city, "risk", corner["c"], corner["n"])
                 + road_note(city, "risk", corner["c"], corner["n"])
+                + _risky_change_html(city, corner["c"], corner["n"])
                 + corner_pages.link(city, "risk", corner["c"], corner["n"])
             )
 
@@ -2465,7 +2531,7 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
             if odd is None
             else {
                 (i, ranking.label(row))
-                for i, (_, row) in enumerate(first_listed(odd).iterrows(), 1)  # type: ignore[union-attr]
+                for i, row in numbered(first_listed(odd))  # type: ignore[arg-type]
             },
         }
         held: set[str] = set()
@@ -2474,7 +2540,9 @@ def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
                 if (number, name) in shown.get(view, set()) and name not in held:
                     held.add(name)
                     where = f"{city.id}/crash-map.html?view={view}&corner={place}"
-                    ranked.append([name, city.name, where])
+                    # A risky corner still watched or cleared says what was changed, and when.
+                    note = risky_change(city, number, name) if view == "risk" else ""
+                    ranked.append([name, city.name, where] + ([note] if note else []))
         for study in route_studies(city):
             slug = _slug(str(study["study"]))
             # destination_maps keeps the export's order of the destinations it has
@@ -3027,6 +3095,8 @@ def region_page(site: Site) -> str:
         for number, name in rows:
             place = places.get((number, name))
             note = line_note(site, city, view, number, name) + road_note(city, view, number, name)
+            if view == "risk":
+                note += _risky_change_html(city, number, name)
             items.append(
                 f'<li><a href="../{city.id}/crash-map.html?view={view}&amp;corner={place}">'
                 f"{e(name)}</a>{note}</li>"
@@ -3044,10 +3114,7 @@ def region_page(site: Site) -> str:
         stand = (
             [
                 (number, ranking.label(row))
-                for number, (_, row) in enumerate(
-                    first_listed(odd, REGION_TOP).iterrows(),  # type: ignore[union-attr]
-                    start=1,
-                )
+                for number, row in numbered(first_listed(odd, REGION_TOP))  # type: ignore[arg-type]
             ]
             if odd is not None
             else []
@@ -5055,7 +5122,7 @@ def _same_pdf(root: Path, pdf: object, saved: dict[str, Any]) -> bool:
 def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:
     """Write the site to ``out`` and check it; returns the pages written. With
     ``reports``, also each city's printable report where cities.yaml switches it on."""
-    _SCHOOL_KEPT.clear()  # one build's: the next reads the route studies again (SK-03)
+    _STATES.clear()  # one build's: the next reads the route studies again (SK-03)
     _fresh(out)
     written: list[Path] = []
 

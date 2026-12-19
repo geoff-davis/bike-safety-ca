@@ -114,10 +114,25 @@ FOOTER = (
 )
 
 
-def top(path: Path, n: int = 20) -> pd.DataFrame:
+def top(path: Path, n: int = 20, states: Any = None) -> pd.DataFrame:
     """The ``n`` highest-ranked intersections: in the city or on its line when the ranking
-    has a city limit (none, if no corner is), otherwise in the whole area."""
-    return _in_city(read(path)).head(n).reset_index(drop=True)
+    has a city limit (none, if no corner is), otherwise in the whole area. Their order
+    is the risky list's in the city's corner states (``corner_states``: ``states``, or
+    those written beside the ranking); without any, the ranking's own."""
+    table = read(path)
+    held = states if states is not None else _states(path)
+    if held is None:
+        return _in_city(table).head(n).reset_index(drop=True)
+    from bike_safety_ca.report import corner_states  # it imports this module
+
+    return corner_states.risky_rows(table, held).head(n).reset_index(drop=True)
+
+
+def _states(path: Path) -> Any:
+    """The corner states written beside the ranking at ``path``, if any."""
+    from bike_safety_ca.report import corner_states  # it imports this module
+
+    return corner_states.load(path)
 
 
 def read(path: Path) -> pd.DataFrame:
@@ -227,8 +242,22 @@ def namer(table: pd.DataFrame) -> Any:
     return name
 
 
-def unusual(path: Path) -> pd.DataFrame | None:
-    """The city's corners with unusually many bike crashes, the most extra crashes first.
+def unusual(path: Path, states: Any = None) -> pd.DataFrame | None:
+    """The city's corners with unusually many bike crashes, the most extra crashes first,
+    as the city's corner states list them (``corner_states``: ``states``, or those
+    written beside the ranking); without any, decided here by ``_unusual_table``.
+    ``None`` when the ranking cannot say; an empty table means no corner stands out."""
+    held = states if states is not None else _states(path)
+    if held is None:
+        return _unusual_table(read(path))
+    from bike_safety_ca.report import corner_states  # it imports this module
+
+    return corner_states.standout_rows(read(path), held)
+
+
+def _unusual_table(table: pd.DataFrame) -> pd.DataFrame | None:
+    """The corners of a ranking (``read``'s table) with unusually many bike crashes, the
+    most extra crashes first: the rule ``corner_states.decide`` applies once for a city.
 
     Which corners is ``crash_history.unusual``'s rule: enough bike crashes on record and
     a high enough chance of being above the background.  They are in
@@ -238,7 +267,7 @@ def unusual(path: Path) -> pd.DataFrame | None:
     the blend has none, and a ranking written before the column was added records none.
     An empty table means no corner in the city stands out.
     """
-    table = _in_city(read(path)).reset_index(drop=True)
+    table = _in_city(table).reset_index(drop=True)
     table["place"] = range(1, len(table) + 1)
     if not {"background_bike_crashes", "chance_above_background"} <= set(table.columns):
         return None
@@ -311,16 +340,35 @@ def few_words(observed: Any) -> str:
 
 
 def _weak(row: pd.Series) -> bool:
-    """Whether a row of ``with_weak``'s table rests on too few crashes; a table not
-    judged has no ``weak`` column, and no corner in it is."""
-    return row.get("weak") in (True,)  # numpy's True too; a missing or NaN one is not
+    """Whether a row of ``corner_states.listing_rows``' table rests on too few crashes; a
+    table with no ``weak`` column (one not read through the corner states) is judged by
+    its count, all the rule needs (``crash_history.weak``, SL-02)."""
+    if "weak" in row.index:
+        return row.get("weak") in (True,)  # numpy's True too; a NaN one is not
+    return crash_history.weak(int(row.observed_bike_crashes), None)
+
+
+def _count_of(row: pd.Series, column: str) -> int:
+    value = row.get(column)
+    return int(value) if value is not None and pd.notna(value) else 0
+
+
+def severe_said(row: pd.Series) -> str:
+    """How many of a weak corner's crashes were serious or fatal, as its own sentence
+    after "too few to be sure" (``crash_history.severe_words``), from the ``severe`` and
+    ``fatal`` of ``corner_states.listing_rows``' table; nothing for none."""
+    return crash_history.severe_words(
+        _count_of(row, "severe"), _count_of(row, "fatal"), int(row.observed_bike_crashes)
+    )
 
 
 def chance(row: pd.Series) -> str:
     """Whether an unusual corner's record could be chance alone, briefly; for one
-    resting on too few crashes (``with_weak``), that it has too few to be sure."""
+    resting on too few crashes (``corner_states``), that it has too few to be sure, and
+    how many were serious or fatal when any was (``severe_said``)."""
     if _weak(row):
-        return few_words(row.observed_bike_crashes)
+        said = severe_said(row)
+        return few_words(row.observed_bike_crashes) + (f". {said}" if said else "")
     return "Very unlikely" if float(row.chance_above_background) >= VERY_LIKELY else "Unlikely"
 
 
@@ -329,20 +377,27 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
 
     Both figures are for the ranking's years, so they compare directly; the years are
     named when known, so the count is not read as the risky list's figure per ``PER``
-    years. A corner resting on too few crashes (``with_weak``) is said to have too few
-    to be sure, not how unlikely chance alone is.
+    years. A corner resting on too few crashes (``corner_states``) is said to have too few
+    to be sure, not how unlikely chance alone is, then how many were serious or fatal.
     """
+    weak = _weak(row)
     return _record(
         row.observed_bike_crashes,
         float(row.background_bike_crashes),
         float(row.chance_above_background),
         years,
-        _weak(row),
+        weak,
+        severe_said(row) if weak else "",
     )
 
 
 def _record(
-    observed: Any, background: float, chance: float, years: tuple[int, int] | None, few: bool
+    observed: Any,
+    background: float,
+    chance: float,
+    years: tuple[int, int] | None,
+    few: bool,
+    severe: str = "",
 ) -> str:
     when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
     sure = "very likely" if chance >= VERY_LIKELY else "likely"
@@ -350,6 +405,7 @@ def _record(
         f"{_count(observed, 'bike crash', 'bike crashes')} recorded{when}, "
         f"where a similar intersection would usually have {_typical(background)}{over}."
         f" {few_words(observed) if few else UNLIKELY_CHANCE[sure]}."
+        + (f" {severe}" if severe else "")
     )
 
 
@@ -370,10 +426,15 @@ def held_crashes(text: str) -> list[dict[str, Any]] | None:
     return [c for c in held if isinstance(c, dict)] if isinstance(held, list) else None
 
 
-def severe_at(crashes: Iterable[Mapping[str, Any]], years: tuple[int, int] | None) -> Counter[int]:
+def severe_at(
+    crashes: Iterable[Mapping[str, Any]],
+    years: tuple[int, int] | None,
+    codes: tuple[str, ...] = crash_history.SEVERE,
+) -> Counter[int]:
     """The serious and fatal bike crashes among a crash map's (``held_crashes``, or the
     rows it is made from), by the intersection each is placed at (``si``, the ranking's
-    ``intersection``), in the ranking's ``years`` when known."""
+    ``intersection``), in the ranking's ``years`` when known; with ``codes`` ("1",) the
+    fatal ones only."""
     found: Counter[int] = Counter()
     for crash in crashes:
         site, year = crash.get("si"), crash.get("y")
@@ -381,107 +442,35 @@ def severe_at(crashes: Iterable[Mapping[str, Any]], years: tuple[int, int] | Non
             continue
         if years is not None and not (isinstance(year, int) and years[0] <= year <= years[1]):
             continue
-        if crash.get("sv") in crash_history.SEVERE:
+        if crash.get("sv") in codes:
             found[site] += 1
     return found
 
 
-def _is_weak(observed: Any, site: Any, severe: Mapping[int, int]) -> bool:
-    try:
-        number = int(site)
-    except TypeError, ValueError:
-        number = None
-    return crash_history.weak(int(observed), severe.get(number, 0) if number is not None else 0)
-
-
 def school_words(students: Any) -> str:
     """The second line of a corner resting on too few crashes that is kept among the
-    first listed for its school routes (``with_weak``'s ``school``)."""
+    first listed for its school routes (``corner_states``' ``school``)."""
     return f"On school routes used by about {int(students)} students a day"
 
 
 def school_trips(row: pd.Series) -> int:
     """The students a day on modeled school routes that keep a weak corner among the
-    first listed (``with_weak``); 0 for any other corner."""
+    first listed (``corner_states.listing_rows``); 0 for any other corner."""
     value = pd.to_numeric(row.get("school_trips", 0), errors="coerce")
     return int(value) if pd.notna(value) else 0
 
 
-def _students(school: Mapping[int, int], site: Any) -> int:
-    try:
-        return int(school.get(int(site), 0))
-    except TypeError, ValueError:
-        return 0
+def weak_record(
+    observed: Any, background: float, years: tuple[int, int] | None, severe: str = ""
+) -> str:
+    """A weak stand-out corner's record in words (``stands_out``'s, saying it has too few
+    crashes to be sure in place of how unlikely chance alone is), then ``severe``, how
+    many were serious or fatal (``crash_history.severe_words``)."""
+    # The chance is not needed: a weak corner's words do not give it.
+    return _record(observed, background, 0.0, years, True, severe)
 
 
-def with_weak(
-    table: pd.DataFrame | None,
-    crashes: Iterable[Mapping[str, Any]] | None,
-    years: tuple[int, int] | None,
-    school: Mapping[int, int] | None = None,
-) -> pd.DataFrame | None:
-    """``unusual``'s table with whether each corner rests on too few crashes (``weak``,
-    by ``crash_history.weak``, its serious crashes counted from the crash map's
-    ``crashes``), those after the others, each part in its own order: as the crash map
-    lists them (``weak_last``). Without the crashes no corner is judged, and the table
-    is as it was.
-
-    ``school``: the students a day on modeled school routes through each heavily used
-    corner, by its intersection. A weak one of those (``school_trips``) comes right after
-    the stronger corners, the most students first, then the other weak ones."""
-    if table is None or crashes is None:
-        return table
-    severe = severe_at(crashes, years)
-    school = school or {}
-    out = table.copy()
-    out["weak"] = [
-        _is_weak(row.observed_bike_crashes, row.get("intersection"), severe)
-        for _, row in out.iterrows()
-    ]
-    out["school_trips"] = [
-        _students(school, row.get("intersection")) if row.weak else 0 for _, row in out.iterrows()
-    ]
-    group = out.weak.astype(int) * 2 - (out.school_trips > 0).astype(int)
-    order = sorted(range(len(out)), key=lambda i: (group.iloc[i], -int(out.school_trips.iloc[i])))
-    return out.iloc[order]
-
-
-def weak_last(
-    standouts: Mapping[str, Any],
-    crashes: Iterable[Mapping[str, Any]],
-    years: tuple[int, int] | None,
-    school: Mapping[int, int] | None = None,
-) -> dict[str, Any]:
-    """The crash map's stand-out corners (``standouts``) with those resting on too few
-    crashes after the others, each part in its order, numbered again: each such corner
-    marked (``f``) and its record (``w``) saying it has too few to be sure, as the city
-    page lists them (``with_weak``). A weak one heavily used by children (``school``)
-    comes right after the stronger ones, the most students first, its students (``sd``: ``s`` is its own streets)
-    said in its record too."""
-    severe = severe_at(crashes, years)
-    school = school or {}
-    strong: list[dict[str, Any]] = []
-    kept: list[dict[str, Any]] = []
-    weak: list[dict[str, Any]] = []
-    for corner in standouts.get("c", []):
-        if _is_weak(corner["o"], corner.get("si"), severe):
-            # The chance is not needed: a weak corner's words do not give it.
-            words = _record(corner["o"], float(corner["t"]), 0.0, years, True)
-            students = _students(school, corner.get("si"))
-            if students:
-                words += f" {school_words(students)}."
-                kept.append(dict(corner) | {"f": True, "w": words, "sd": students})
-            else:
-                weak.append(dict(corner) | {"f": True, "w": words})
-        else:
-            strong.append(dict(corner))
-    kept.sort(key=lambda c: -c["sd"])  # stable: ties keep the list's order
-    return dict(standouts) | {
-        "c": [corner | {"c": n} for n, corner in enumerate(strong + kept + weak, start=1)]
-    }
-
-
-def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
+def standouts(path: Path, years: tuple[int, int] | None, states: Any = None) -> dict[str, Any]:
     """The city's corners with unusually many bike crashes, as the crash map draws them.
 
     In the list's order (``unusual``), each with its number in the list (``c``), its
@@ -491,9 +480,10 @@ def standouts(path: Path, years: tuple[int, int] | None) -> dict[str, Any]:
     likely or likely above its background (``v``: the circle's colour), its bike crashes
     recorded (``o``) and typical (``t``), and its record in the words of the city's page
     (``w``).  ``y`` is the ranking's years.  No corners
-    when the ranking has no background, or none stands out.
+    when the ranking has no background, or none stands out. Every stand-out corner is
+    here, in that order: ``corner_states.map_lists`` makes the map's list of it.
     """
-    listed = unusual(path)
+    listed = unusual(path, states)
     rows = [] if listed is None else list(listed.iterrows())
     return {
         "y": _period(years),
@@ -766,8 +756,16 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
     ]
 
 
-def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> str:
-    """The one-page list of the top corners."""
+def markdown(
+    table: pd.DataFrame,
+    city: str,
+    years: tuple[int, int] | None,
+    notes: Mapping[int, str] | None = None,
+) -> str:
+    """The one-page list of the top corners. ``notes``, by rank, are the dated change
+    notes of corners still watched or cleared after a change
+    (``corner_states.States.risky_notes``), said under the corner's name."""
+    notes = notes or {}
     lines = [
         f"# Risky intersections: {city}",
         "",
@@ -789,6 +787,9 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
     for place, (_, row) in enumerate(table.iterrows(), start=1):
         area = f" {int(row['rank'])} |" if gaps else ""
         name = f"{html.escape(label(row))}{line_tag(row)}"
+        note = notes.get(int(row["rank"]))
+        if note:
+            name += f"<br><em>{html.escape(note)}</em>"
         lines.append(f"| {place} |{area} {name} | {why(row, years)} |")
     note = (
         "*The rank in area is among all intersections in the area the model was fitted on, "
@@ -813,10 +814,16 @@ def markdown(table: pd.DataFrame, city: str, years: tuple[int, int] | None) -> s
 
 
 def write(
-    table: pd.DataFrame, city: str, years: tuple[int, int] | None, out: Path, pdf: bool
+    table: pd.DataFrame,
+    city: str,
+    years: tuple[int, int] | None,
+    out: Path,
+    pdf: bool,
+    notes: Mapping[int, str] | None = None,
 ) -> list[Path]:
-    """Write ``top_corners.md``, and ``top_corners.pdf`` when ``pdf`` is set."""
-    text = markdown(table, city, years)
+    """Write ``top_corners.md``, and ``top_corners.pdf`` when ``pdf`` is set, with the
+    corners' change ``notes`` (``markdown``)."""
+    text = markdown(table, city, years, notes)
     out.mkdir(parents=True, exist_ok=True)
     written = [out / "top_corners.md"]
     written[0].write_text(text + "\n")
@@ -927,14 +934,25 @@ def unusual_markdown(
 
 def _order(table: pd.DataFrame) -> str:
     """The order of a list of stand-out corners, said in words. One judged for too few
-    crashes (``with_weak``) is not in order of extra crashes overall: the others come
+    crashes (``corner_states``) is not in order of extra crashes overall: the others come
     first in that order, then those resting on too few crashes (FW-03)."""
     if "weak" not in table:
         return "the most extra bike crashes first"
-    return (
+    said = (
         "those with more crashes first, by their extra bike crashes, then any with only"
-        f" {crash_history.FEW} bike crashes, none serious or fatal, last: too few to be sure"
+        f" {crash_history.FEW} bike crashes last: too few to be sure"
     )
+    # Their order (``corner_states.ORDER["few"]``), said where it moves one of them.
+    weak = table.weak.astype(bool)
+    first = []
+    if "severe" in table and (weak & (table.severe.fillna(0) > 0)).any():
+        first.append("any with a serious or fatal crash")
+    if "school_trips" in table and (weak & (table.school_trips > 0)).any():
+        first.append("those most used on routes to school")
+    if first:
+        said += f" ({first[0]} first, {''.join(f'then {x}, ' for x in first[1:])}"
+        said += "then by extra bike crashes)"
+    return said
 
 
 UNUSUAL_LIST = ("unusual_list.md", "unusual_list.pdf")
