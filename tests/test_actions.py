@@ -1214,6 +1214,8 @@ def test_the_briefing_fills_two_pages_where_it_can(
         "names",
     ]
     assert "<h2>Places to watch</h2>" in page and 'src="corner-1.webp"' in page
+    # How the places to watch are ordered, said plainly where the list is (Geoff, 2026-12-19).
+    assert "Those with a serious or fatal crash come first" in page
     assert "A made-up note." in page and "The model's estimate for this intersection" in page
     # The lists come before the next steps that name them.
     assert page.index("<h2>Places to watch</h2>") < page.index("<h2>Suggested next steps</h2>")
@@ -3558,6 +3560,52 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     assert "also had more bike crashes" not in section[: section.index("</section>")]
 
 
+def test_the_band_maps_key_says_only_the_marks_it_has() -> None:
+    # Geoff, 2026-12-19: the map at the top numbers only the report's own places, its
+    # places to watch as W1 and on, and draws the site's other stand-out corners with no
+    # number; the caption is its key, and names only the marks the picture has.
+    from bike_safety_ca.site import city_report
+
+    corner = {"lat": 34.0, "lon": -118.0}
+    held: dict[str, Any] = {
+        "entries": [{"corners": [corner]}, {"corners": [corner, corner, corner]}],
+        "watch": [{"place": 1}, {"place": 2}],
+        "numbers": {"city.standout_corners": {"value": 9, "text": "9"}},
+    }
+    key = city_report.band_key(city_report.Facts(held))
+    assert "A number is the place's number in this report." in key
+    assert "W1 to W2 are the places to watch." in key
+    assert "one of the site's other such intersections" in key  # 9 > 4 + 2
+    assert "dashed" not in key
+    # Every stand-out corner in the report, one place to watch, one changed corner still
+    # watched: no unnumbered circles to name, and the dashed ring said.
+    held["watch"] = [{"place": 1}]
+    held["changed_watching"] = [{"name": "A Street / B Street"}]
+    held["numbers"]["city.standout_corners"]["value"] = 6
+    key = city_report.band_key(city_report.Facts(held))
+    assert "W1 is the place to watch." in key and "other such" not in key
+    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
+    # No places to watch: no W.
+    held["watch"] = []
+    assert "W1" not in city_report.band_key(city_report.Facts(held))
+    # RM-01: a place to watch the city has changed and still watches is a dashed ring
+    # with no W; the key says so, and counts it once among the marks.
+    ring = {"change_note": {"state": "watching"}}
+    held["changed_watching"] = []
+    held["watch"] = [{"place": 1, **ring}]
+    held["numbers"]["city.standout_corners"]["value"] = 5  # 4 listed corners + the ring
+    key = city_report.band_key(city_report.Facts(held))
+    assert "W1" not in key and "other such" not in key
+    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
+    assert key.endswith("Place to watch 1 is one.")
+    # One of two: the other keeps its own number.
+    held["watch"] = [{"place": 1, **ring}, {"place": 2, "change_note": {"state": "noted"}}]
+    held["numbers"]["city.standout_corners"]["value"] = 7
+    key = city_report.band_key(city_report.Facts(held))
+    assert "W2 is a place to watch." in key and "W1" not in key
+    assert "Place to watch 1 is one." in key and "other such" in key  # 7 > 4 + 1 + 1
+
+
 def test_the_restyled_report_and_briefing(tmp_path: Path) -> None:
     # Geoff, 2026-12-15: a title band with the stand-out corners map, the findings set
     # apart, the method folded away, each place's comparison as bars, and in the
@@ -4023,6 +4071,14 @@ def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: P
     assert kept["change_note"]["state"] == "watching"
     assert found["changed_watching"] == []
     assert [e["name"] for e in found["entries"]] == [e["name"] for e in before["entries"]]
+    # RM-01: on the band map it is the crash map's dashed ring, with no W label, and
+    # the map's key says so.
+    from bike_safety_ca.site import build, city_report
+
+    assert '"W1"' not in build.report_marks(found)
+    key = city_report.band_key(city_report.Facts(found))
+    assert "W1" not in key and "Place to watch 1 is one." in key
+    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
     rows = [_changed([w["lat"], w["lon"]], "noted", "no_lower")]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     (kept,) = F.facts(city)["watch"]

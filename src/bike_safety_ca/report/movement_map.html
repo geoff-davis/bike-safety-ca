@@ -973,8 +973,9 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
   if(marked.has("changed"))for(const k of CHW){const r=dia?32:lv===0?9:lv===1?13:32;
     L_.circleMarker([k.lat,k.lon],{renderer:mkLines,radius:r,fill:false,color:"#fff",weight:small?5:6}).bindPopup(()=>chPop(k)).addTo(mkLayer);
     L_.circleMarker([k.lat,k.lon],{renderer:mkLines,radius:r,fill:false,color:CHGREY,weight:2,dashArray:"5 4",interactive:false}).addTo(mkLayer);}
-  // A changed corner that keeps its place: a green tick at the top right of its ring or circle.
-  for(const k of CHANGED){const key=at(k.lat,k.lon);if(k.s!=="noted"||!unBy.has(key)||!(v==="unusual"||rg.has(key)))continue;
+  // A changed corner that keeps its place: a green tick at the top right of its ring or circle. None in a report's picture, whose
+  // caption names its marks (see REPORTED): the report says what was changed at each of its places.
+  for(const k of Array.isArray(window.REPORT_MARKS)?[]:CHANGED){const key=at(k.lat,k.lon);if(k.s!=="noted"||!unBy.has(key)||!(v==="unusual"||rg.has(key)))continue;
     const r=v==="unusual"&&!dia?ur(unBy.get(key).x):seat(key,allAt.get(key)||0)+9,p=map.latLngToContainerPoint([k.lat,k.lon]),
       ll=map.containerPointToLatLng({x:p.x+r*.72,y:p.y-r*.72});
     L_.marker(ll,{pane:"marks",interactive:false,keyboard:false,icon:L_.divIcon({className:"chtick",html:"✓",iconSize:[14,14]})}).addTo(mkLayer);}}
@@ -1119,9 +1120,13 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.targe
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
 const UCAP=50,UNNOTE=`Each circle is an intersection with more bike crashes on record in ${esc(UNUSUAL.y)} than a similar intersection would usually have, judged from its car crashes and from the bike crashes along its streets. A bigger circle has more extra crashes. A place to look first, not a finding that the intersection is unsafe: more people may ride through it than its streets suggest.`;
 const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
-// The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones: see unusualTable).
+// A city report's picture of this view (build.report_marks): [lat, lon, label] for each of the report's own places, numbered as the
+// report numbers them ("W1" and on for its places to watch). Only those corners are numbered; the site's other stand-out corners
+// are drawn without one. Matched within about a metre, as the report rounds its places' positions. Never set on the site's map.
+const REPORTED=Array.isArray(window.REPORT_MARKS)?UNUSUAL.c.flatMap(k=>{const m=window.REPORT_MARKS.find(([la,lo])=>Math.abs(la-k.lat)<1e-5&&Math.abs(lo-k.lon)<1e-5);return m?[{...k,c:String(m[2])}]:[];}):null;
+// The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones, see unusualTable; in a report's picture its own places, see REPORTED).
 const renumber=()=>{const at=shown()+map.getZoom();if(at===numbersAt)return;numbersAt=at;
-  if(risk())numbers(rkNums,RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,rkAt,true);if(odd())numbers(unNums,UNUSUAL.c.slice(0,UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,unAt,false);};
+  if(risk())numbers(rkNums,RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,rkAt,true);if(odd())numbers(unNums,REPORTED||UNUSUAL.c.slice(0,UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,unAt,false);};
 // In the key at half the map's size, which keeps the key small and the two sizes in proportion.
 const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};
 // The corner tables show their first TOP rows, and a button for the rest (on paper, all of them); opened, the focus goes to

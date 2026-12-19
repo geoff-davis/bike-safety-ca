@@ -467,6 +467,53 @@ BAND_MAP = "band"
 BAND_ALT = "Map of {city}: intersections with more bike crashes than similar intersections"
 
 
+def ringed(watch: Mapping[str, Any]) -> bool:
+    """Whether a place to watch is a corner the city has changed and still watches: the
+    crash map draws it as a dashed ring with no number, off its stand-out circles, so
+    the band map gives it no W label (``build.report_marks``)."""
+    return (watch.get("change_note") or {}).get("state") == "watching"
+
+
+def band_key(facts: Facts) -> str:
+    """The band map's caption, its key: what each mark on it is, saying only those it
+    has. The picture numbers only this report's places, as the report numbers them, and
+    its places to watch as W1 and on (``build.report_marks``); the site's other stand-out
+    corners are circles with no number, and a corner the city changed that is still
+    watched a dashed ring, a place to watch among them (Geoff, 2026-12-19)."""
+    held = facts.held
+    watch = held.get("watch", [])
+    labelled = [f"W{w['place']}" for w in watch if not ringed(w)]
+    rings = [str(w["place"]) for w in watch if ringed(w)]
+    said = [
+        "Each circle is an intersection with more bike crashes than a similar one would"
+        " usually have. A bigger circle has more extra crashes.",
+        "A number is the place's number in this report.",
+    ]
+    if labelled and len(labelled) == len(watch):
+        said.append(
+            "W1 is the place to watch."
+            if len(watch) == 1
+            else f"W1 to W{len(watch)} are the places to watch."
+        )
+    elif labelled:
+        said.append(
+            f"{_and(labelled)} {'is a place' if len(labelled) == 1 else 'are places'} to watch."
+        )
+    watched = len(held.get("changed_watching") or []) + int(held.get("changed_watching_below") or 0)
+    watched += len(rings)
+    shown = sum(len(x["corners"]) for x in held["entries"]) + len(labelled) + watched
+    if "city.standout_corners" in facts.numbers and facts.value("city.standout_corners") > shown:
+        said.append("A circle with no number is one of the site's other such intersections.")
+    if watched:
+        said.append("A dashed grey ring is a corner the city has changed, still being watched.")
+    if rings:
+        said.append(
+            f"Place{'' if len(rings) == 1 else 's'} to watch {_and(rings)}"
+            f" {'is one' if len(rings) == 1 else 'are among them'}."
+        )
+    return " ".join(said)
+
+
 def _band(
     facts: Facts, text: str, code: str, pictures: Mapping[str, str] | None, cut: bool = False
 ) -> str:
@@ -477,8 +524,7 @@ def _band(
     shown = (
         f'<figure class="bmap"><img src="{e(picture)}" width="{BAND_SIZE[0]}"'
         f' height="{BAND_SIZE[1]}" alt="{BAND_ALT.format(city=city)}">'
-        "<figcaption>Each circle is an intersection with more bike crashes than a similar"
-        " one would usually have. A bigger circle has more extra crashes.</figcaption></figure>"
+        f"<figcaption>{band_key(facts)}</figcaption></figure>"
         if picture
         else ""
     )
@@ -2859,7 +2905,8 @@ def _brief_watch(facts: Facts) -> str:
         )
     return (
         '<section class="watch"><h2>Places to watch</h2>'
-        f"<p>{e(facts.held['watch_rule'])} The full report says how the list is chosen.</p>"
+        f"<p>{e(facts.held['watch_rule'])} Those with a serious or fatal crash come first; the"
+        " full report says how the rest are ordered.</p>"
         f'<ol class="watch">{"".join(rows)}</ol></section>'
     )
 
