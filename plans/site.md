@@ -57,6 +57,23 @@ Los Altos and Berkeley pages, a kept corner page
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. The 44
 new corner addresses are added to `site/published-corners.txt`.
 
+On 2026-12-19 at about 15:50 UTC `main` at `d19d3b1` was published with
+`make publish` (`make site`, no `--reports`) as deployment `82d0027e`; the one
+before it, `9e181e24`, is the rollback. It carries cleared corners off the lists
+and the map lists named on kept pages (PR 451), one shared corner-state list per
+city (PR 452), route maps drawn from the 2026-12-19 exports (PR 453), the city
+page's folds, "Changed, still watching" section and Map # column (PR 454), and
+the folders rebuilt with all of it in the 22 cities (PR 457): 314 pages, 240 of
+them corner pages. Checked before the upload: no `report/`, `slides/`,
+briefing or residents' pages, `public: false`, `X-Robots-Tag: noindex` in
+`_headers`, all 240 earlier corner addresses present and no kept page with the
+old "neither list" sentence. Checked live: the home page; the Los Altos,
+Oakland and Berkeley pages (folds, watched section, Map # column); the kept
+Foothill Expressway / West Edith Avenue page ("still #6 of the 20 risky
+intersections"); the Merritt Court / North Gordon Way page; `noindex` sent; and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
+corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
