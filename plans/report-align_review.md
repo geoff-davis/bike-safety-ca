@@ -332,3 +332,26 @@ say what the public site says. Stacked on PR #454 (`city-fold`, a3c73df), itself
 - Verified the label order and the briefing-only scope. Across all 512 combinations of the synthetic briefing’s nine options, the closing pointer appeared exactly once when the risky list stayed and its note was cut. Removing that list removed both the pointer and note. The watch caution and chance fallback behaved as intended.
 - I did not independently repeat the ten-city print comparison. No blocking findings.
 - Verdict: accepted
+
+## Handoff, report-align-merge, round 1 (merge recheck)
+
+- Implementer: bsc-implementer-3 (pane wF:p9)
+- Reviewer: bsc-reviewer
+- Loop: report-align-merge, limits 3 rounds and 60 minutes, started 2026-12-19T14:36:16Z
+- Accepted head: `4ff8ae237900201b74f2b6339ba7d946e0f5f7df`; new head: `faab65519ee2e822d35903af7ef6ea137860071c`
+- Snapshot: `/tmp/bsc-review/report-align-merge-r1` (tree/, since_accepted.diff, pr_vs_main.diff)
+- Tree: `cb6319b5d99f38a5b68f33434997d02a042d1598`
+- Purpose: the lower pull request squash-merged into main. I merged its final
+  GitHub head (`1364aa30ff921ab6ad840824372363a1442ac4da`) into this branch, then main; main's tree equals that
+  head's tree, so the main merge kept the branch side. Please confirm
+  `since_accepted.diff` holds only files main already had (no change to this
+  pull request's own work), and that `pr_vs_main.diff` is this pull request's
+  accepted change and nothing else.
+- Checks: make check passed on the merged head (ruff, mypy, 2303 passed).
+
+## Verdict, report-align-merge, round 1
+
+- Tree: cb6319b5d99f38a5b68f33434997d02a042d1598
+- Confirmed the merge preserved PR #455’s work. Both diffs reverse cleanly and the merged tree hash matches. The five files changed since the accepted head are already on main and absent from the PR diff. They comprise four planning and review records and site/published-corners.txt.
+- The PR diff contains the report-align handoff and 14 source and test files. All 14 match the blob IDs recorded in their last accepted diffs. The handoff includes later review updates, so I checked the implementation files individually instead of relying on equality with the earlier whole-tree hash. No tests rerun for this merge-only review.
+- Verdict: accepted
