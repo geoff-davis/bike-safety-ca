@@ -97,7 +97,7 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
         ("Cedar", "Very unlikely"),
         ("Alder", FEW_SAID),
     ]
-    table = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    table = page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     assert (
         '<br><span class="sub">On school routes used by about 80 students a day (modeled, not counted)</span>'
         in table
@@ -135,7 +135,7 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     city = _city(tmp_path, CORNERS)
     page = (city / "index.html").read_text()
     assert [name for name, _ in _rows(page)] == ["Birch", "Cedar", "Dogwood", "Elder", "Fir"]
-    assert "school routes" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    assert "school routes" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     # Under "Show more", seventh as on the map, with both lines; its page (from the risky
     # list) says both too.
     assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]

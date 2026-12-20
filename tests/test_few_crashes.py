@@ -279,7 +279,7 @@ def _city(
 def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     """The stand-out table's rows (``folded``: those under its "Show more" fold): each
     corner's first street and what Chance alone says."""
-    table = page[page.index('<h3 id="unusual"') :]
+    table = page[page.index('<h2 id="unusual"') :]
     if folded:
         table = table[table.index('<details class="fold">') :]
     table = table[: table.index("</table>")]
@@ -303,7 +303,7 @@ MORE = [
 
 def _numbers(page: str, folded: bool = False) -> list[int]:
     """The stand-out table's numbers (the crash map's), or its fold's."""
-    table = page[page.index('<h3 id="unusual"') :]
+    table = page[page.index('<h2 id="unusual"') :]
     if folded:
         table = table[table.index('<details class="fold">') :]
     table = table[: table.index("</table>")]
@@ -322,7 +322,7 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
         ("Elder", "Very unlikely"),
         ("Fir", "Very unlikely"),
     ]
-    assert "Alder" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    assert "Alder" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     # Under "Show more", the rest of the crash map's first 10, numbered as on the map:
     # Gum, then Alder with its words for too few crashes (Geoff, 2026-12-19).
     assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
@@ -379,7 +379,7 @@ def test_a_map_made_before_weak_corners_went_last_keeps_its_links(tmp_path: Path
     assert old["c"][0]["n"].startswith("Alder") and "f" not in old["c"][0]
     city = _city(tmp_path / "site_root", CORNERS, old)
     page = (city / "index.html").read_text()
-    table = page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    table = page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     assert table.count("crash-map.html?view=unusual&amp;corner=") == 5
     assert "Birch Street / First Street</a>" in table  # number 1 on the page and the map
     copied = ranking.held_unusual((city / "crash-map.html").read_text())
@@ -455,7 +455,7 @@ def test_a_weak_corner_keeps_the_page_it_had_at_the_same_address(tmp_path: Path)
     site.build(site.load(config, tmp_path / "root"), out, thumbnails=False)
     city = out / "exampleton"
     page = (city / "index.html").read_text()
-    assert "Alder" not in page[page.index('<h3 id="unusual"') :].split("</table>")[0]
+    assert "Alder" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     assert _numbers(page, folded=True) == [6, 7, 8, 9, 10]
     assert "Alder" not in _rows(page, folded=True)
     assert (
@@ -509,7 +509,7 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
     fold = fold[: fold.index("</details>")]
     assert 'href="corner/alder-street-first-street/index.html">Page for' in fold
-    assert "Birch" not in page[page.index('<h3 id="unusual"') : page.index('id="watching"')]
+    assert "Birch" not in page[page.index('<h2 id="unusual"') : page.index('id="watching"')]
     watching = page[page.index('<h3 id="watching">Changed, still watching</h3>') :]
     watching = watching[: watching.index("</ul>")]
     assert (
@@ -517,7 +517,7 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
         ' Street</a><span class="sub">Changed: Protected bike lane on Birch Street, May'
         " 2022.</span></li>" in watching
     )
-    assert "left out of the list above for a few years after the change" in watching
+    assert "left out of that list for a few years after the change" in watching
 
 
 def _alder_changed(tmp_path: Path, state: str, published: bool = False) -> tuple[str, str]:
