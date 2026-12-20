@@ -4,7 +4,7 @@ A report must never imply a corner lacks a crosswalk or bike lane that is there.
 This cuts the few OpenStreetMap features that say so from a regional extract
 (such as Geofabrik's ``norcal-latest.osm.pbf``) into ``osm_facilities.json`` in
 the city's output folder, with the map's date; the facts (``facts.py``) read it
-when it is there and give each listed corner and place to watch what is mapped
+when it is there and give each listed corner what is mapped
 within ``NEAR_M`` metres.
 
 Kept: nodes tagged as traffic signals, stop or yield signs, or crossings, and

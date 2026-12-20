@@ -184,7 +184,19 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
             )
             + f'<span class="n">{e(number)}</span> {e(x["name"])}'
             + (' <span class="tag">School route</span>' if _school(x) else "")
-            + "</a></li>"
+            # Its number on the site's crash map, where that differs (R2C-07).
+            + (f' <span class="tag map">{e(tag)}</span>' if (tag := cr.site_tag(x)) else "")
+            # A place on too few crashes says so in the list, as on its card (``_few_tag``).
+            + (f' <span class="tag few">{e(tag)}</span>' if (tag := _few_tag(x)) else "")
+            + "</a>"
+            # A group's weak intersections by name, with their counts and serious crashes
+            # (``few_line``), under its row: most groups have no slide of their own.
+            + (
+                f'<p class="fewline">{e(cr.few_line(x))}</p>'
+                if x["kind"] == "corridor" and cr.few_line(x)
+                else ""
+            )
+            + "</li>"
         )
 
     city = e(facts.held["city"]["name"])
@@ -200,7 +212,10 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
         if len(chunks) > 1 and chunk:
             heading += f": {chunk[0]['place']} to {chunk[-1]['place']}"
         rows = "".join(row(x) for x in chunk)
-        notes = f"{school}{cr.on_line_count(facts)}" if first else ""
+        # How the numbers match the site's crash map, said once (R2C-07).
+        said = cr.site_numbers_said(facts).strip()
+        numbers = f'<p class="note">{said}</p>' if said else ""
+        notes = f"{numbers}{school}{cr.on_line_count(facts)}" if first else ""
         slides.append(
             _slide(
                 f'<h2>{heading}</h2><ol class="places">{rows}</ol>{notes}',
@@ -210,17 +225,30 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
     return slides
 
 
+def _few_tag(entry: Mapping[str, Any]) -> str:
+    """A listed place's tag where it rests on too few crashes: an intersection's count
+    and serious crash as its card says them ("Only 2 crashes: too few to be sure · One
+    was serious"), a group's share of such intersections, so a group with stronger
+    corners is not all called too few; "" for none. Said on the list, since a place past
+    the deck's own slides has no other."""
+    corners = entry.get("corners") or []
+    few = [c for c in corners if c.get("few")]
+    if not few:
+        return ""
+    if len(corners) == 1:
+        return cr.few_tag(entry)
+    if len(few) < len(corners):
+        return f"{len(few)} of its {len(corners)} intersections: too few crashes to be sure"
+    return "Each intersection: too few crashes to be sure"
+
+
 def _linked_numbers(label: str, places: set[str]) -> str:
-    """A next step's label with each listed place's number a link to it (``#place-N``),
-    but not the numbers of the places to watch, which the deck does not list."""
-    cut = re.search(r"places? to watch", label, re.IGNORECASE)  # AP-02
-    head, tail = (label[: cut.start()], label[cut.start() :]) if cut else (label, "")
-    linked = re.sub(
+    """A next step's label with each listed place's number a link to it (``#place-N``)."""
+    return re.sub(
         r"\b(\d+)\b",
         lambda m: f'<a href="#place-{m[1]}">{m[1]}</a>' if m[1] in places else m[1],
-        head,
+        label,
     )
-    return linked + tail
 
 
 def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str]) -> str:
@@ -229,17 +257,24 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
     lines = cr._brief_facts(cr.Facts({**facts.held, "plan_lines": None}), entry)
     plan = _plan_line(facts, entry)
     severe = facts.value(entry["figures"]["severe_crashes"])
+    # A place on too few crashes says so, with its serious crashes (``few_line``), as its
+    # card in the reports does; the line for the serious ones is not said twice.
+    said = cr.few_line(entry)
+    few = f'<p class="note"><b>{e(said)}</b></p>' if said else ""
     hurt = (
         f'<p class="note">{facts.text(entry["figures"]["severe_crashes"])} of the bike crashes'
         f" {'was' if severe == 1 else 'were'} serious or fatal.</p>"
-        if severe
+        if severe and not (said and entry["kind"] != "corridor")
         else ""
     )
     words = (
         f'<div class="words"><p class="kicker">Place {e(str(entry["place"]))}</p>'
-        f"<h2>{e(entry['name'])}</h2>{_pair(facts, entry, _top(facts, [entry]), name=False)}"
+        f"<h2>{e(entry['name'])}</h2>"
+        # Its number on the site's crash map, only where that differs (Geoff, 2026-12-20).
+        + (f'<p class="note">{e(cr.site_note(entry))}</p>' if cr.site_note(entry) else "")
+        + f"{_pair(facts, entry, _top(facts, [entry]), name=False)}"
         # A dated change note, as the reports give it (``city_report._change_notes``).
-        f"{hurt}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
+        f"{few}{hurt}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
     )
     src = diagrams.get(entry["id"])
     # A place of several intersections is pictured at its first (``diagram_view``): the
@@ -292,8 +327,10 @@ def _patterns(facts: cr.Facts) -> str:
     )
     return _slide(
         '<div class="words"><h2>What the crashes have in common</h2>'
-        f'<p class="note">Across the {facts.text("city.listed")} intersections in the report.'
-        " The pattern found at the most intersections comes first.</p></div>"
+        # Said first what the slide is (Geoff, 2026-12-20), not a fragment.
+        '<p class="note">These are things that the bike crashes at several of the report\'s'
+        f" {facts.text('city.listed')} intersections share. The one found at the most"
+        " intersections comes first.</p></div>"
         f'<div class="bars common">{rows}{more}</div>',
         "Patterns",
         "",
@@ -410,7 +447,7 @@ def _end(
         f'<a href="../{e(briefing)}">The two-page briefing</a> · '
         f'<a href="{e(cr._site(facts, cr.CRASH_MAP))}">The crash map</a></p>'
         f'<p class="small">Places are compared with others in the city only. The next steps are'
-        " questions to ask, not designs: what each place needs is for the city's engineers to"
+        " questions to ask, not designs. What each place needs is for the city's engineers to"
         " decide.</p>"
         + (f'<p class="small">{e(caution)}</p>' if caution else "")
         + f'<p class="small">Sources: {sources}</p></div>',
@@ -438,6 +475,8 @@ padding:0 .6cqw;margin-left:.6cqw;letter-spacing:0}
 .wide .note{margin-top:.8cqw}
 .places .n{font-weight:700;color:var(--accent);min-width:2cqw}
 .tag{font-size:1cqw;white-space:nowrap;margin-left:auto;background:#fff;border:1px solid var(--line);border-radius:.4cqw;padding:0 .5cqw}
+.tag.few{white-space:normal;max-width:15cqw;text-align:right}
+.places .fewline{font-size:1.1cqw;color:var(--muted);margin:.1cqw 0 0 9cqw}
 .place .words{flex:0 0 46%}
 .place h2{font-size:2.6cqw;margin-bottom:1.6cqw}
 .compared{gap:1cqw}.wide h2{margin-bottom:1.4cqw}.compared .pair .where{font-size:1.6cqw;margin:0 0 .3cqw}
@@ -462,6 +501,7 @@ vertical-align:-.15cqw;border:.2cqw solid var(--c);background:var(--b)}
   .common .pair .where,.compared .pair .where{font-size:15px}.place h2{font-size:22px}
   .tag{white-space:normal}
   .wide .inner>p:not([class]){font-size:14px}
+  .places .fewline{font-size:13px;margin-left:0}.tag.few{max-width:45%}
 }
 """.replace("STACKED", deck.STACKED)
 
