@@ -23,7 +23,6 @@ from typing import Any
 
 import yaml
 
-from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.actions import narrative as nv
 from bike_safety_ca.site import city_report as cr
 
@@ -258,11 +257,10 @@ def _raise(
         places = cr._places([str(x["place"]) for x in kids])
         steps.append(
             f"<li><strong>For {places}, also contact the {name}.</strong>"
-            f" {'It is' if len(kids) == 1 else 'Each is'} on an estimated busy school route."
-            " The walking or cycling routes to school of an estimated"
-            f" {facts_module.HEAVY_SCHOOL_TRIPS} or more students pass through it every school"
-            " day. Schools and parent groups there may already be"
-            " asking about it.</li>"
+            # What a busy school route is was said in the opening (``_summary``), which
+            # names the places on one whenever this step is given.
+            f" {'It is' if len(kids) == 1 else 'Each is'} on an estimated busy school route,"
+            " so schools and parent groups there may already be asking about it.</li>"
         )
     line, many = _on_line_places(held)
     if line:
@@ -274,33 +272,50 @@ def _raise(
             " A change there may need work from both sides.</li>"
         )
     if plan_source and plan_source.get("url"):
-        named = cr._linked(e(plan_source["url"]), e(plan_source["name"]))
+        # "The Los Altos ... Plan", but "Let's Bike Oakland, Oakland Bike Plan (2019)" with no
+        # "The" before its own title (``city_report._the_name``), as the staff report says it.
+        named = cr._linked(e(plan_source["url"]), e(cr._the_name(plan_source["name"], True)))
         listed = {x["id"]: str(x["place"]) for x in held["entries"]}
-        found = [
-            f"place {e(listed[k])} ({e(str(v['row'])) if v.get('row') else 'page ' + e(str(v['page']))})"
+        cited = [
+            (e(listed[k]), e(str(v["row"])) if v.get("row") else "page " + e(str(v["page"])), v)
             for k, v in sorted(plans.items(), key=lambda kv: int(listed.get(kv[0], "0")))
             if k in listed
         ]
-        # A plan read from its project tables is cited by table row, not PDF page.
+        found = [f"place {place} ({ref})" for place, ref, _ in cited]
+        # A plan read from its project tables is cited by table row, not PDF page; said
+        # before the list, so the list is not followed by a clause about it.
         by = (
-            "by the row of the plan's project tables"
+            "each with its row in the plan's project tables"
             if any(v.get("row") for v in plans.values())
-            else "by the page of the plan's PDF"
+            else "each with its page in the plan's PDF"
         )
+
+        def projects(verb: str) -> str:
+            """ " It has projects at these places, each with ...: place 1 (page 12) and
+            place 3 (page 14).", or for one place " It has a project at place 1 (page 12
+            of the plan's PDF)." (review RW-02: "these places" said of one did not read)."""
+            if not found:
+                return ""
+            if len(cited) == 1:
+                place, ref, v = cited[0]
+                where = ", in the plan's project tables" if v.get("row") else " of the plan's PDF"
+                return f" It {verb} a project at place {place} ({ref}{where})."
+            return f" It {verb} projects at these places, {by}: {cr._and(found)}."
+
         if plan_source.get("draft"):
             # A draft has not been adopted: its projects are proposals, not agreements.
             steps.append(
-                f"<li><strong>Point to the city's own plan.</strong> The {named} is a draft"
+                f"<li><strong>Point to the city's own plan.</strong> {named} is a draft"
                 " plan for walking and cycling, not yet adopted when this report was made."
-                + (f" It proposes projects at {cr._and(found)}, {by}." if found else "")
+                + projects("proposes")
                 + " Ask whether the plan has been adopted since, and where a place stands in"
                 " it: that keeps the talk on what the city has proposed.</li>"
             )
         else:
             steps.append(
-                f"<li><strong>Point to the city's own plan.</strong> The {named} sets the"
+                f"<li><strong>Point to the city's own plan.</strong> {named} sets the"
                 " city's priorities for walking and cycling."
-                + (f" It has projects at {cr._and(found)}, {by}." if found else "")
+                + projects("has")
                 + " Asking where a place stands in the plan keeps the talk on what the city"
                 " has already agreed.</li>"
             )
@@ -313,7 +328,8 @@ def _raise(
     )
     return (
         '<section class="steps"><h2>How to raise this</h2>'
-        f"<p>Who at the City of {city} handles street safety, and how to reach them.</p>"
+        f"<p>Who at the City of {city} handles street safety, how to reach them, and what to"
+        " bring.</p>"
         f"<ol>{''.join(steps)}</ol></section>"
     )
 
@@ -340,7 +356,9 @@ def body(
     names = {x["id"]: str(x["place"]) for x in entries}
     spots = {x["id"]: f"place {x['place']}" for x in entries}
     printed = cr._site(facts, cr.CRASH_MAP)
-    opening = cr._summary(facts)
+    # The opening above (``_lead``) has said what the list is and what a similar
+    # intersection is.
+    opening = cr._summary(facts, introduced=True)
     listed = cr.with_lead(facts, entries, [cr._entry(facts, x, pictures or {}) for x in entries])
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (

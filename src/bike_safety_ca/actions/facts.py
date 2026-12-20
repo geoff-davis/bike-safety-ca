@@ -1239,14 +1239,15 @@ def route_findings(
             # the cap on changes.
             "The route studies estimate the routes people walk and cycle to places such as"
             " schools and downtown. From each study, this section gives the highest-ranked"
-            " crossing and street for walking and for cycling that are on the estimated routes"
-            f" of at least {SHOWN_TRIPS} people. It also gives up to {TOP_BARRIERS} changes,"
-            " each the one of its kind that would make routes easier for the most people."
+            " crossing and street for walking and for cycling, among those on the estimated"
+            f" routes of at least {SHOWN_TRIPS} people. It also gives up to {TOP_BARRIERS}"
+            " changes the study models, each the one of its kind that would make routes"
+            " easier for the most people; kinds of change are not compared with each other."
             # A mapped crosswalk lowers a crossing's score but does not drop one that still
             # qualifies (``still_priority``); a change the map shows is skipped (R2C-10).
-            " A crosswalk or signal on the map can lower a crossing's score. The crossing is"
-            " kept if it still scores enough. A change the map shows is already there is"
-            " skipped. Kinds of change are not compared with each other."
+            " A change the map shows is already there is skipped. A crosswalk or signal on"
+            " the map can lower a crossing's score, but the crossing is kept if it still"
+            " scores enough."
         ),
     }
 
@@ -2291,15 +2292,14 @@ def facts(
         "years": ranking._period(years),
         # Short plain sentences (Geoff, 2026-12-20). The order in full is said where
         # the list starts (``city_report.order``, ``few_lead``), not again here.
+        # The order is said in full where the list starts, and "too few to be sure"
+        # (even with a serious or fatal crash) in the limits' line on chance, so neither
+        # is said a third time here.
         "rule": (
-            f"The list covers {city.name} only. Intersections in {city.name} are compared"
+            f"The list covers {city.name} only: intersections in {city.name} are compared"
             " with each other, never with other cities. An intersection is listed when it had"
             " more bike crashes than a similar intersection would usually have. The order is"
-            f" the site's, explained where the list starts. Among those with more than {FEW}"
-            " bike crashes, a serious or fatal crash is noted at its place but does not move it"
-            f" up. An intersection with only {FEW} bike crashes or fewer comes last and is"
-            " marked too few to be sure, even where one was serious or fatal. So few crashes"
-            " can happen by chance."
+            " the site's, explained where the list starts."
         ),
         "entries": entries,
         "left_out": left,
