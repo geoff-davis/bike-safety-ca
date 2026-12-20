@@ -132,7 +132,7 @@ STEPS = {
         " each place that is a group of intersections along one street."
     ),
     "srts_funding": (
-        "Bring each of these intersections to the schools' Safe Routes to School team."
+        "Bring each of these places to the schools' Safe Routes to School team."
         " Include each in the city's next Safe Routes to School or Active Transportation"
         " Program application."
     ),
@@ -600,6 +600,9 @@ class Corner:
     standout: int = 0
     school: int = 0
     order: dict[str, Any] | None = None
+    # Its number on the site's stand-out list and crash map (the states' ``listed``, 1..N
+    # with no gap), so a report's reader can find it there; none for a corner off it.
+    listed: int | None = None
 
     @property
     def name(self) -> str:
@@ -879,6 +882,7 @@ def candidates(city: build.City) -> tuple[list[Corner], tuple[int, int] | None]:
             standout=int(held.get("standout", number)),
             school=int(held.get("school", 0)),
             order=states.order,
+            listed=int(held["listed"]) if held.get("listed") is not None else None,
         )
         # The report counts serious and fatal crashes from the map, as the states did:
         # a map whose counts differ from what the states decided from is another build's,
@@ -1525,6 +1529,7 @@ def _watch(
         "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
         **_city_line(corner),
         **_road_owner(corner.row),
+        **({"site_number": corner.listed} if corner.listed is not None else {}),
     }
     existing = _existing(osm, out["lat"], out["lon"])
     if existing is not None:
@@ -1532,6 +1537,15 @@ def _watch(
     out["routes"] = _school_facts(numbers, key, [use], [(out["lat"], out["lon"])])
     out.update(_route_items(numbers, key, [use], osm))
     out.update(_trips_facts(numbers, key, busiest_trips([use])))
+    if corner.school > 0:
+        # The figure the places to watch are ordered by (``_watch_order``), from the city's
+        # corner states, so each entry shows it and the order can be read off the list.
+        out["students"] = numbers.add(
+            f"{key}.students",
+            corner.school,
+            unit="students whose estimated routes to school pass through it a school day,"
+            " the figure the places to watch are ordered by (modeled, not counted)",
+        )
     return out
 
 
@@ -1859,12 +1873,17 @@ def steps(
     ``modelled_risk``) as a whole."""
     for_step: dict[str, list[str]] = {name: [] for name in STEPS}
     for entry in entries:
+        # The Safe Routes to School step is for the places on estimated busy school routes,
+        # the ones the report's opening counts and names, a group of intersections among
+        # them; a place on a quieter school route has the safety study instead, so the
+        # step's places and the opening's count are the same places.
+        busy = bool(entry["routes"].get("heavy_children"))
         if entry["kind"] == "corridor":
             for_step["corridor_study"].append(entry["id"])
-        elif entry["routes"]["kid_route"]:
-            for_step["srts_funding"].append(entry["id"])
-        else:
+        elif not busy:
             for_step["safety_study"].append(entry["id"])
+        if busy:
+            for_step["srts_funding"].append(entry["id"])
         if entry["_severe"]:
             for_step["severe_crash_review"].append(entry["id"])
         if entry["shared_conflict"]:
@@ -2257,6 +2276,7 @@ def facts(
                     ),
                     **_city_line(m),
                     **_road_owner(m.row),
+                    **({"site_number": m.listed} if m.listed is not None else {}),
                     **(
                         {"change_note": _change_line(stood[id(m)] or {})}
                         if stood.get(id(m))

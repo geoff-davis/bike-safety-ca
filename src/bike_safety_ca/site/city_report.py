@@ -834,16 +834,18 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> str:
             continue
         seen.add(said)
         kept.append(place)
-    for place in kept:
-        out.append(_found(_place(facts, place), place))
+    for place, studies in _across_studies(facts, kept):
+        out.append(_found(_place(facts, place), place, studies))
     for barrier in _one_each(facts, routes.get("barriers", [])):
         out.append(_found(_barrier(facts, barrier), barrier))
     return "".join(f'<p class="routes">{line}</p>' for line in out)
 
 
-def _found(text: str, item: Mapping[str, Any]) -> str:
+def _found(text: str, item: Mapping[str, Any], studies: Sequence[str] = ()) -> str:
     """A route study's finding under a corner, starting with what was found and naming
-    the study after it: "A difficult crossing at ... (Los Altos schools route study)"."""
+    the study after it: "A difficult crossing at ... (Los Altos schools route study)".
+    ``studies``: every study that found it (``_across_studies``), named together: "(Los
+    Altos schools and Downtown Los Altos route studies)"."""
     lead = f"{_study(item)} "
     if not item.get("study") or not text.startswith(lead):
         return text
@@ -851,7 +853,63 @@ def _found(text: str, item: Mapping[str, Any]) -> str:
         # An estimate keeps who made it as its subject: "The Town schools route study
         # estimates that a bike lane ...".
         return f"The {e(str(item['study']))} route study {text[len(lead) :]}"
-    return f"{_finding_first(text[len(lead) :])} ({e(str(item['study']))} route study)"
+    named = list(dict.fromkeys(studies)) or [str(item["study"])]
+    by = f"{e(named[0])} route study" if len(named) == 1 else f"{e(_and(named))} route studies"
+    return f"{_finding_first(text[len(lead) :])} ({by})"
+
+
+def _across_studies(
+    facts: Facts, places: Sequence[Mapping[str, Any]]
+) -> list[tuple[Mapping[str, Any], list[str]]]:
+    """The route studies' places at one corner, a finding two studies make alike (the same
+    kind, mode, spot and reasons: a difficult street both a schools and a downtown study
+    flag) given once, with the larger count of people, and every study that found it.
+    Each study models other trips, so the counts are never added: the larger is the
+    least that use it, as each trip figure is (Geoff, 2026-12-14). Only other studies'
+    findings are joined: two spots one study words alike are two places."""
+
+    def spot(where: object) -> str:
+        return re.sub(r"\s+", " ", str(where or "")).strip().lower()
+
+    groups: list[tuple[tuple[object, ...], list[Mapping[str, Any]]]] = []
+    for place in places:
+        # A street a study found in several stretches (``facts._stretches``) is matched
+        # by all of them, not by its first: two studies' findings are joined only where
+        # they cover the same stretches, so no study is credited with one it did not find.
+        spots = [spot(x.get("where")) for x in place.get("stretches") or [place]]
+        key = (
+            place.get("kind"),
+            place.get("mode") or place.get("run"),
+            tuple(sorted(spots)) if all(spots) else (),
+            _plain(str(place.get("why") or "")),
+        )
+        # A place with no words for where it is, or from no named study, is matched with
+        # none.
+        twin = next(
+            (
+                found
+                for k, found in groups
+                if key[2]
+                and place.get("study")
+                and k == key
+                and all(x.get("study") and x["study"] != place["study"] for x in found)
+            ),
+            None,
+        )
+        if twin is None:
+            groups.append((key, [place]))
+        else:
+            twin.append(place)
+
+    def people(place: Mapping[str, Any]) -> float:
+        n = place.get("people")
+        return facts.value(n) if n else 0.0
+
+    out = []
+    for _, found in groups:
+        best = max(found, key=people)
+        out.append((best, [str(x["study"]) for x in found if x.get("study")]))
+    return out
 
 
 def _study(item: Mapping[str, Any]) -> str:
@@ -1034,12 +1092,12 @@ UNNAMED = re.compile(r"unnamed [a-z_ ]+?(?: \((?P<a>.+?) to (?P<b>.+)\)| near (?
 
 def _unnamed(named: str) -> str:
     """An unnamed street named by the streets at its ends, without OpenStreetMap's road
-    class: "the unnamed street between North El Monte Avenue and Jay Street"."""
+    class: "the street between North El Monte Avenue and Jay Street"."""
     found = UNNAMED.fullmatch(named.strip())
     if not found:
         return named
     if found["a"]:
-        return f"the unnamed street between {found['a']} and {found['b']}"
+        return f"the street between {found['a']} and {found['b']}"
     if found["near"]:
         return f"an unnamed street near {found['near']}"
     return "an unnamed street"
@@ -1297,6 +1355,26 @@ def _figure(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str])
     )
 
 
+def _site_numbers(place: Mapping[str, Any]) -> str:
+    """A place's number on the site's stand-out list and crash map, in square brackets
+    after its name ("[site 3]"; a group's, each corner's: "[site 3, 6, 14]"), so a reader
+    can find it there: the report numbers its places for itself (``SITE_NUMBERS``). A
+    corner off the site's list (still watched after a change) gives none; the risky
+    intersections keep their own numbers, in their own list."""
+    found = [c["site_number"] for c in (place.get("corners") or [place]) if c.get("site_number")]
+    if not found:
+        return ""
+    return f' <span class="site-no">[site {", ".join(str(n) for n in found)}]</span>'
+
+
+# Said once where a list of places starts, where any place has a site number.
+SITE_NUMBERS = (
+    "The places are numbered for this report. The number in square brackets after a"
+    " name is its number on the site's list and crash map, to find it there; a group of"
+    " intersections gives each one's."
+)
+
+
 def _entry(
     facts: Facts,
     entry: Mapping[str, Any],
@@ -1311,7 +1389,8 @@ def _entry(
     redesigns = "".join(_redesign(facts, r) for r in entry.get("recent_redesigns", []))
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
-        f'<h3><span class="num">{e(str(entry["place"]))}</span> {title}'
+        f'<h3><span class="num">{e(str(entry["place"]))}</span>'
+        f' <span class="place-name">{title}{_site_numbers(entry)}</span>'
         f"{_city_lines(facts, entry)}</h3>{_corner_intro(entry)}"
         f"{written}{_figures(facts, entry, written, slots)}{corners}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_change_notes(entry)}"
@@ -1448,9 +1527,12 @@ def _capped(
 
 def _the_name(name: object, first: bool = False) -> str:
     """A plan by its name in a sentence: "the Berkeley Bicycle Plan (2026)", with no
-    second "the" where the name has its own. ``first``: it starts the sentence."""
+    second "the" where the name has its own, and none before a plan's own title ahead of
+    what it is ("Let's Bike Oakland, Oakland Bike Plan (2019)": not "the Let's Bike
+    Oakland"). ``first``: it starts the sentence."""
     said = str(name)
-    if not said.lower().startswith("the "):
+    titled = ", " in re.sub(r"\([^)]*\)", "", said)  # a comma outside its brackets
+    if not said.lower().startswith("the ") and not titled:
         said = f"the {said}"
     return said[:1].upper() + said[1:] if first else said
 
@@ -1635,6 +1717,22 @@ def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     return ' <span class="plan">The city\'s plan does not name it.</span>'
 
 
+def _watch_students(facts: Facts, w: Mapping[str, Any]) -> str:
+    """A place to watch's students on estimated school routes, the figure its list is
+    ordered by after a serious crash (``facts.students``), with the badge where they are
+    50 or more: "Estimated busy school route. The routes to school of an estimated 169
+    students pass through this intersection each school day." Empty where it has none
+    (or the facts are from before the figure was kept)."""
+    if not w.get("students") or not facts.value(w["students"]):
+        return ""
+    kids = w.get("routes", {})
+    badge = f"{_school_badge(facts, kids)} " if kids.get("heavy_children") else ""
+    return (
+        f"{badge}The routes to school of an estimated {facts.text(w['students'])} students"
+        " pass through this intersection each school day."
+    )
+
+
 def _watch(facts: Facts) -> str:
     watch = facts.held.get("watch", [])
     if not watch:
@@ -1648,22 +1746,31 @@ def _watch(facts: Facts) -> str:
         )
         line = (
             # The name in bold, so the list is easy to scan (Geoff, 2026-12-11).
-            f'<strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">{e(w["name"])}</a></strong>:'
+            f'<strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">{e(w["name"])}</a></strong>'
+            f"{_site_numbers(w)}:"
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), kid)}"
             f"{_severe_said(w)}"
         )
         kids = w.get("routes", {})
-        # The schools are left out here, to keep each place to watch short; the trips,
-        # which the list is ordered by, are always shown.
+        # The students on its school routes, which the list is ordered by after a serious
+        # crash, are always shown, so the order can be read off the list; the schools are
+        # left out, to keep each place short.
+        students = _watch_students(facts, w)
         trips = _trips(facts, w)
-        # Where only schools were studied, the badge leads the trips and the school count
-        # is left out: the same students by another count (Geoff, 2026-12-13).
-        badged = bool(trips) and bool(kids.get("heavy_children"))
-        badged = badged and w.get("destination_kinds") == ["school"]
+        # Where only schools were studied, the trips are the same students by another
+        # count (Geoff, 2026-12-13): the students alone are given, or, in facts from
+        # before they were kept, the badge leads the trips and the school count is left
+        # out.
+        school_only = w.get("destination_kinds") == ["school"]
+        if students and school_only:
+            trips = ""
+        badged = not students and bool(trips) and bool(kids.get("heavy_children")) and school_only
         if trips:
             line += f" {_school_badge(facts, kids) + ' ' if badged else ''}{trips}"
         # After the corner's name, so it is read as this corner's and not the last one's.
-        if kids.get("heavy_children") and not badged:
+        if students:
+            line += f" {students}"
+        elif kids.get("heavy_children") and not badged:
             line += f" {_by_children(facts, kids)}"
         said = _mapped(w["existing"]) if w.get("existing") else []
         if said:
@@ -1673,7 +1780,10 @@ def _watch(facts: Facts) -> str:
         line += _road_tag(w)
         if w.get("change_note"):
             line += _watch_change(w["change_note"])
-        found = [_found(_place(facts, x), x) for x in w.get("priority_places", [])]
+        found = [
+            _found(_place(facts, x), x, studies)
+            for x, studies in _across_studies(facts, w.get("priority_places", []))
+        ]
         found += [_found(_barrier(facts, x), x) for x in _one_each(facts, w.get("barriers", []))]
         rows.append(
             f'<li class="{"heavy" if kids.get("heavy_children") else ""}">{line}'
@@ -2127,9 +2237,10 @@ STEP_WORDS = {
         "ask the city for a safety study of the whole street (a corridor safety study).",
     ),
     "srts_funding": (
-        "bring this intersection to the schools' Safe Routes to School team. Include it in"
+        # "place": a group of intersections along one street can be on the list too.
+        "bring this place to the schools' Safe Routes to School team. Include it in"
         " the city's next Safe Routes to School or Active Transportation Program application.",
-        "bring these intersections to the schools' Safe Routes to School team. Include them"
+        "bring these places to the schools' Safe Routes to School team. Include them"
         " in the city's next Safe Routes to School or Active Transportation Program"
         " application.",
     ),
@@ -2226,11 +2337,14 @@ def _steps(facts: Facts, names: Mapping[str, str], brief: bool = False) -> str:
         # The city's own plan by its name, not always "active transportation plan": a
         # bicycle plan or a Vision Zero plan is not one (Geoff, 2026-12-14).
         draft = bool(facts.held.get("plan_draft"))
-        aside = ", a draft," if draft and "draft" not in str(named).lower() else ","
+        aside = ", a draft," if draft and "draft" not in str(named).lower() else ""
+        # The plan's name in a sentence of its own: a name with its own commas ("Let's
+        # Bike Oakland, Oakland Bike Plan (2019)") between commas did not read.
         shown["plan_check"] = several["plan_check"] = (
-            f"compare the list with the city's plan, {_the_name(named)}{aside} and with its"
-            " capital improvement program. Ask how each place is covered"
+            f"compare the list with the city's plan{aside} and with its capital improvement"
+            " program. Ask how each place is covered"
             + (", and whether the plan has been adopted." if draft else ".")
+            + f" The plan is {_the_name(named)}."
         )
     watched = {w["id"]: str(w["place"]) for w in facts.held.get("watch", [])}
     far = IN_FULL if brief else ""
@@ -2635,10 +2749,16 @@ def _summary(facts: Facts, partial: bool = False) -> str:
             f"1 of the {noun}s, {names}, is on an estimated busy school route. {routes('it')}"
         )
     elif kids:
+        # A long list of names is cut to the first few, counted: the places list marks
+        # each one (Geoff, 2026-12-19: 17 names in one sentence did not read).
+        first = e(_and([str(x["name"]) for x in kids[:NAMED]]))
         lines.append(
             f"{len(kids)} of the {noun}s are on estimated busy school routes: {names}."
-            f" {routes('each of them')}"
+            if len(kids) <= NAMED + 1
+            else f"{len(kids)} of the {noun}s are on estimated busy school routes, among"
+            f" them {first}."
         )
+        lines[-1] += f" {routes('each of them')}"
     elif held.get("route_studies"):
         # Said once here and once in the limits, not at each place (Geoff, 2026-12-19).
         lines.append("The route figures in this report are estimates: modeled, not counted.")
@@ -2861,6 +2981,11 @@ def body(
     )
 
 
+# The most names a sentence lists before it counts the rest: a list one longer is given
+# whole, since "and 1 more" says no less than the name.
+NAMED = 3
+
+
 def _key(text: str) -> str:
     """The report's opening findings, set apart before the detail; "" without any."""
     return f'<section class="key"><h2>What this report finds</h2>{text}</section>' if text else ""
@@ -2874,7 +2999,16 @@ def _listed_rule(facts: Facts) -> str:
         f"These are the places in {city} where police recorded more bike crashes than at"
         f" similar intersections. {SIMILAR} {order(facts)} {_covers(facts)}".rstrip()
         + " Each place name links to the crash map there."
+        + site_numbers_said(facts)
     )
+
+
+def site_numbers_said(facts: Facts) -> str:
+    """``SITE_NUMBERS`` after a space, where any listed place or place to watch has a
+    number on the site's list; else nothing. Said where each report's list starts (the
+    residents' report has its own start)."""
+    places = [*facts.held.get("entries", []), *facts.held.get("watch", [])]
+    return f" {SITE_NUMBERS}" if any(_site_numbers(p) for p in places) else ""
 
 
 def fill(part: str, text: str) -> str:
@@ -2955,7 +3089,8 @@ def _brief_place(
         f'<li class="corner{" severe" if severe else ""}">'
         f"{fill('pictures', _figure(facts, entry, pictures or {}))}<div>"
         f'<h3><span class="num">{e(str(entry["place"]))}</span>'
-        f' <a href="{link}">{e(entry["name"])}</a>{_city_lines(facts, entry)}</h3>'
+        f' <span class="place-name"><a href="{link}">{e(entry["name"])}</a>{_site_numbers(entry)}</span>'
+        f"{_city_lines(facts, entry)}</h3>"
         f"{_brief_corners(entry)}{_figures(facts, entry, brief=True)}"
         f"{fill('chance', _sure(entry))}{fill('details', more)}</div></li>"
     )
@@ -2981,11 +3116,17 @@ def _brief_watch(facts: Facts) -> str:
         )
         tag = f' <span class="tag">{_city_line(facts, w)}</span>' if _city_line(facts, w) else ""
         tag += _road_tag(w)
+        # The figure the list is ordered by after a serious crash, as in the full report.
+        students = (
+            f" On the routes to school of an estimated {facts.text(w['students'])} students a day."
+            if w.get("students") and facts.value(w["students"])
+            else ""
+        )
         rows.append(
             f'<li><strong><a href="{crash_link(facts, w["lat"], w["lon"], place=w)}">'
-            f"{e(w['name'])}</a></strong>:"
+            f"{e(w['name'])}</a></strong>{_site_numbers(w)}:"
             f" {_lead(facts, w['bike_crashes'], w.get('typical_crashes'), kid)}"
-            f"{_severe_said(w)}{tag}</li>"
+            f"{_severe_said(w)}{students}{tag}</li>"
         )
     return (
         '<section class="watch"><h2>Places to watch</h2>'
