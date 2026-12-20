@@ -3,6 +3,7 @@ tags, its watched corners), on made-up data (no real records)."""
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -253,7 +254,7 @@ def test_chance_lines_give_way_to_every_other_part(
     held = F.facts(_city(tmp_path))
     page = city_report.briefing(held, "December 2026")
     parts = city_report.filled(page)
-    assert {"chance", "risk", "patterns", "watch"} <= set(parts)
+    assert {"chance", "risk", "patterns"} <= set(parts)
     target = tmp_path / city_report.BRIEFING
 
     def print_url(_url: str, out: Path) -> Path:  # the "print" is the page as it stands
@@ -287,20 +288,24 @@ def test_chance_lines_give_way_to_every_other_part(
     assert "chance" in city_report.filled(printed) and city_report.CHANCE_CUT not in printed
 
 
-def test_the_too_few_caveat_stays_when_the_places_to_watch_are_cut(tmp_path: Path) -> None:
+def test_the_too_few_caveat_stays_on_its_card_whatever_the_briefing_cuts(
+    tmp_path: Path,
+) -> None:
+    """Geoff, 2026-12-20: a corner on 2 crashes is a numbered place, and its "too few to
+    be sure" is on its card, never cut to fit the two pages as the chance lines are."""
     held = F.facts(_city(tmp_path))
-    assert held["watch"]
+    few = [x for x in held["entries"][: city_report.BRIEF_PLACES] if city_report.few_line(x)]
+    assert few and "watch" not in held
     page = city_report.briefing(held, "December 2026")
-    cut = city_report.settle(city_report.unfill(page, "watch"))
-    # The template's opening says it already: not said twice.
-    assert cut.count("too few crashes to be sure") == 1
-    # A written opening that leaves it out: said where the list was.
-    told = {"summary": [{"text": "A written opening.", "facts": []}]}
-    page = city_report.briefing(held, "December 2026", narrative=told)
-    cut = city_report.settle(city_report.unfill(page, "watch"))
-    assert "place to watch, with too few crashes to be sure." in cut
-    kept = city_report.settle(page)
-    assert "The full report also lists" not in kept
+    cut = city_report.plain(page)  # every part the build may cut, cut
+    for x in few:
+        card = cut[cut.index(f'<span class="num">{x["place"]}</span>') :]
+        card = card[: card.index("</div></li>")]
+        # A single corner's as its tag (coordinator, 2026-12-20), a group's in words.
+        said = city_report.few_tag(x) or city_report.few_line(x)
+        assert html.escape(said) in card
+        assert "too few to be sure" in card and 'class="sure"' not in card.replace("sure few", "")
+    assert "Places to watch" not in page and "place to watch" not in page
 
 
 def test_a_deck_place_carries_its_change_note(tmp_path: Path) -> None:

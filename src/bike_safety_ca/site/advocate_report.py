@@ -47,6 +47,7 @@ COLUMNS = (
     "typical_crashes",
     "high_estimated_school_travel",
     "on_city_line",
+    "caveat",
 )
 
 
@@ -115,7 +116,7 @@ def residents_facts(held: Mapping[str, Any]) -> dict[str, Any]:
       reach the mark.
     """
     out: dict[str, Any] = copy.deepcopy(dict(held))
-    for part in ("entries", "watch", "route_findings"):
+    for part in ("entries", "route_findings"):
         if part in out:
             out[part] = _without(out[part], "barriers")
     found = out.get("route_findings")
@@ -183,6 +184,9 @@ def counts_rows(held: Mapping[str, Any]) -> list[dict[str, Any]]:
                 ),
                 # Geoff, 2026-12-11: corners on the city line are pointed out everywhere.
                 "on_city_line": _on_line(x),
+                # As its card says it: "Only 2 crashes: too few to be sure. One was
+                # serious." (Geoff, 2026-12-20: such places are in the main list).
+                "caveat": cr.few_line(x),
             }
         )
     return rows
@@ -210,17 +214,13 @@ def _lead(city: str) -> str:
 
 
 def _on_line_places(held: Mapping[str, Any]) -> tuple[str, int]:
-    """The listed places and places to watch on the city line, as the staff report's
-    next step names them, and how many; ("", 0) with none."""
+    """The listed places on the city line, as the staff report's next step names them,
+    and how many; ("", 0) with none."""
     ids: list[str] = next(
         (s["for"] for s in held.get("next_steps", []) if s["step"] == "city_line"), []
     )
     listed = [str(x["place"]) for x in held["entries"] if x["id"] in ids]
-    watched = [str(w["place"]) for w in held.get("watch", []) if w["id"] in ids]
-    said = [cr._places(listed)] if listed else []
-    if watched:
-        said.append(f"place{'' if len(watched) == 1 else 's'} to watch {cr._and(watched)}")
-    return " and ".join(said), len(listed) + len(watched)
+    return (cr._places(listed) if listed else ""), len(listed)
 
 
 def _raise(
@@ -339,13 +339,9 @@ def body(
     entries = held["entries"]
     names = {x["id"]: str(x["place"]) for x in entries}
     spots = {x["id"]: f"place {x['place']}" for x in entries}
-    spots |= {w["id"]: f"place to watch {w['place']}" for w in held.get("watch", [])}
     printed = cr._site(facts, cr.CRASH_MAP)
     opening = cr._summary(facts)
-    listed = "".join(cr._entry(facts, x, pictures or {}) for x in entries)
-    watch = cr._watch(facts).replace(
-        "<h2>Places to watch</h2>", "<h2>Places to watch (too few crashes to be sure)</h2>"
-    )
+    listed = cr.with_lead(facts, entries, [cr._entry(facts, x, pictures or {}) for x in entries])
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
         f'<div class="report"><div class="band">{cr.qr(cr._site(facts, "report/" + PAGE), cr.WEB_VERSION)}'
@@ -362,7 +358,7 @@ def body(
         f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
         f" to the crash map there.{cr.site_numbers_said(facts)}</p>"
         f'{cr._plan_para(facts)}<ol class="corners">{listed}</ol>'
-        f"{cr._patterns(facts)}{watch}{cr._risk(facts, names)}"
+        f"{cr._patterns(facts)}{cr._risk(facts, names)}"
         # Corners the city has rebuilt and still watches, as the staff report and the
         # city page name them.
         f"{cr._findings(facts, spots)}{cr._changed_watching(held)}{cr._limits(facts, steps=False)}"
@@ -370,8 +366,9 @@ def body(
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"
         " police recorded, the number a similar intersection would usually have (an"
-        " estimate from the crash model), the serious or fatal crashes, and whether the"
-        " place is on an estimated busy school route."
+        " estimate from the crash model), the serious or fatal crashes, whether the place is"
+        " on an estimated busy school route, and whether it rests on too few crashes to be"
+        " sure."
         f" Download them (CSV): {_counts_link(facts)}. The file holds counts only. It lists"
         f" no crash on its own.{cr._rounded_note()}</p></section></div>"
     )

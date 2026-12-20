@@ -1,8 +1,8 @@
 """A stand-out corner resting on too few crashes (Geoff, 2026-12-18): 2 or fewer bike
 crashes, however serious (Geoff, 2026-12-19), is weak evidence; a serious or fatal one
-among them is said as a fact of its own. The printed report keeps it out of its
-numbered places; the city page, the crash map and the corner pages list it after the
-others and say "Only 2 crashes: too few to be sure". One rule, ``crash_history.weak``,
+among them is said as a fact of its own. The city page, the crash map, the corner pages
+and the printed reports list it after the others and say "Only 2 crashes: too few to be
+sure" (the reports since Geoff, 2026-12-20: "match the site's order"). One rule, ``crash_history.weak``,
 for all of them. Every corner and crash here is made up."""
 
 from __future__ import annotations
@@ -51,13 +51,14 @@ def _corner(bike: int, crashes: list[dict[str, Any]]) -> facts.Corner:
     return facts.Corner(row, crashes)
 
 
-def test_the_report_keeps_out_the_corners_the_rule_calls_weak() -> None:
+def test_the_report_lists_the_corners_the_rule_calls_weak_after_the_others() -> None:
     weak = _corner(2, [{"sv": "3"}, {"sv": "4"}])
     serious = _corner(2, [{"sv": "2"}, {"sv": "4"}])
     strong = _corner(3, [{"sv": "3"}, {"sv": "4"}, {"sv": "4"}])
-    kept, watch, _ = facts.choose([weak, serious, strong])
-    # Both 2-crash corners are places to watch, the one with a serious crash first.
-    assert kept == [strong] and watch == [serious, weak]
+    kept, left = facts.choose([weak, serious, strong])
+    # Both 2-crash corners follow the stronger one, the one with a serious crash first, as
+    # the site's order puts them (none here is on a school route).
+    assert kept == [strong, serious, weak] and left == []
 
 
 # Made-up stand-out corners, in the order of their extra crashes: (intersection, streets,

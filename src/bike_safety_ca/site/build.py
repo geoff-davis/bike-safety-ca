@@ -1630,8 +1630,8 @@ def _unusual(site: Site, city: City) -> str:
         )
     more += folds
     if few:
-        # Left out of the list as the printed report leaves them out of its numbered
-        # places (``crash_history.weak``); the crash map lists them last.
+        # Left out of the table, resting on too few crashes (``crash_history.weak``); the
+        # crash map lists them last, and the city reports after their other places.
         more += (
             f" {'One intersection' if few == 1 else f'{few} intersections'} with only"
             f" {crash_history.FEW} bike crashes {'is' if few == 1 else 'are'}"
@@ -4595,7 +4595,12 @@ def print_briefing(page: Path, name: str = "") -> Path:
     lines last), up to the first that does not fit, so one goes only once every one
     before it in that order has gone. A briefing past two pages without any stops the
     build, since the city's page and the report promise two (#303). ``name`` is the
-    print's file name (``briefing_pdf``)."""
+    print's file name (``briefing_pdf``).
+
+    The parts in ``city_report.KEEP`` (the band's map, the cards' figures, the pictures
+    and the risky intersections) are never cut where giving places on too few crashes
+    in short makes room for them (``city_report.compact``): the fewest such places, the
+    lowest-ranked first, and none where the briefing has room for them with full cards."""
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
 
@@ -4603,11 +4608,14 @@ def print_briefing(page: Path, name: str = "") -> Path:
     found = city_report.filled(text)
     labels = [label for label in city_report.LABELS if label in found]
     parts = [part for part in found if part not in labels]
+    short = city_report.compactable(text)
     best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
 
-    def fits(kept: list[str]) -> tuple[bool, Path, int]:
+    def fits(kept: list[str], n: int = 0) -> tuple[bool, Path, int]:
+        """Whether the briefing prints on two pages with the parts ``kept`` and its last
+        ``n`` places that can be given in short given so."""
         nonlocal best
-        shown = text
+        shown = city_report.compact(text, short[len(short) - n :] if n else ())
         for part in found:
             if part not in kept:
                 shown = city_report.unfill(shown, part)
@@ -4625,15 +4633,26 @@ def print_briefing(page: Path, name: str = "") -> Path:
     ok, target, pages = fits(found)
     if ok:
         return target
-    ok, target, pages = fits([])
-    if not ok:
+    keep = [part for part in parts if part in city_report.KEEP]
+    n = next((n for n in range(len(short) + 1) if fits(keep, n)[0]), None)
+    if n is None and keep:
+        # Not all of them even with every such place in short: each in turn that fits
+        # so, then as few places in short as those need.
+        room: list[str] = []
+        for part in keep:
+            if fits([*room, part], len(short))[0]:
+                room.append(part)
+        keep = room
+        n = next((n for n in range(len(short) + 1) if fits(keep, n)[0]), None)
+    if n is None:
+        _, target, pages = fits([], len(short))
         raise SystemExit(f"{target}: the briefing prints on {pages} pages, not {BRIEF_PAGES}")
-    kept: list[str] = []
+    kept = list(keep)
     for part in parts:
-        if fits([*kept, part])[0]:
+        if part not in kept and fits([*kept, part], n)[0]:
             kept.append(part)
     for label in reversed(labels):
-        if not fits([*kept, label])[0]:
+        if not fits([*kept, label], n)[0]:
             break
         kept.append(label)
     # BF-01: the page and print last measured to fit, not a reprint, which could differ.
@@ -4718,19 +4737,11 @@ def small_map(
 def report_marks(held: Mapping[str, Any]) -> str:
     """The script that has the crash map's stand-out view number only a report's own
     places, for the picture at the top of the report: each corner of a listed place by
-    the place's number (every corner of a corridor), each place to watch as "W" and its
-    number; the site's other stand-out corners are drawn without one (Geoff,
-    2026-12-19). The map reads ``window.REPORT_MARKS`` before its own script runs."""
-    from bike_safety_ca.site import city_report
-
+    the place's number (every corner of a corridor, and those on too few crashes to be
+    sure, which the reports number among the others); the site's other stand-out corners
+    are drawn without one (Geoff, 2026-12-19). The map reads ``window.REPORT_MARKS``
+    before its own script runs."""
     marks = [[c["lat"], c["lon"], str(x["place"])] for x in held["entries"] for c in x["corners"]]
-    # A place to watch the city has changed and still watches is a dashed ring on the
-    # map, with no number (``city_report.ringed``); the others keep their own W numbers.
-    marks += [
-        [w["lat"], w["lon"], f"W{w['place']}"]
-        for w in held.get("watch", [])
-        if not city_report.ringed(w)
-    ]
     return f"<script>window.REPORT_MARKS={json.dumps(marks)};</script>"
 
 

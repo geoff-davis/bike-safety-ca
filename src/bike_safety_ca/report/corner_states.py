@@ -239,23 +239,14 @@ def _site_number(site: Any) -> int | None:
 # takes the stronger corners and then the first group, so its rows and its fold are the
 # list's first numbers in order, with no gap (Geoff, 2026-12-19: "one order everywhere").
 # A file written before then names the order without "route"; its ``listed`` numbers
-# follow the order it names, which its readers take from it. The reports' places to
-# watch keep their own order ("watch"): a serious or fatal crash first, then students,
-# then extra crashes, so a serious corner off the school routes is not pushed out of
-# their five (Geoff, 2026-12-19: "keep serious crashes first" there).
+# follow the order it names, which its readers take from it. The city reports follow
+# this order too, those on too few crashes among their numbered places with the others
+# (Geoff, 2026-12-20: "match the site's order"); they no longer keep a separate list of
+# places to watch in an order of its own.
 ORDER: dict[str, Any] = {
     "strong": {"site": "extra"},
     "few": ["route", "serious", "school", "extra"],
-    "watch": ["serious", "school", "extra"],
 }
-# The places to watch's order where a file names none: as it was before "watch".
-WATCH_ORDER = ["serious", "school", "extra"]
-
-
-def watch_how(order: Mapping[str, Any]) -> list[str]:
-    """How the reports order their places to watch by a file's ``order`` (``ORDER``'s
-    "watch"; a file written before it was named orders them as ``WATCH_ORDER``)."""
-    return list(order.get("watch") or WATCH_ORDER)
 
 
 def strong_how(order: Mapping[str, Any]) -> str:
@@ -274,9 +265,8 @@ def strong_key(how: str, *, extra: int) -> tuple[float, ...]:
 
 
 def few_key(order: Sequence[str], *, severe: int, school: int, extra: int) -> tuple[int, ...]:
-    """A corner on too few crashes' sort key by ``order`` (``ORDER["few"]``'s or
-    ``["watch"]``'s): on a
-    route to school heavily used by children ("route": any ``school``, which only such a
+    """A corner on too few crashes' sort key by ``order`` (``ORDER["few"]``'s): on a route
+    to school heavily used by children ("route": any ``school``, which only such a
     corner is given), any serious or fatal crash ("serious"), its students on school
     routes ("school"), its place in order of extra crashes ("extra")."""
     parts = {
@@ -288,17 +278,30 @@ def few_key(order: Sequence[str], *, severe: int, school: int, extra: int) -> tu
     return tuple(parts[k] for k in order)
 
 
+def listing_key(
+    order: Mapping[str, Any], *, weak: bool, extra: int, severe: int = 0, school: int = 0
+) -> tuple[float, ...]:
+    """A stand-out corner's place in the one numbered list's order (``ORDER``, or a file's
+    ``order``): the stronger corners by ``strong_key``, then those on too few crashes to be
+    sure (``weak``) by ``few_key``. ``extra`` is its place in order of extra crashes, from
+    1; ``severe`` and ``school`` matter only for a weak one. The site, the crash map and
+    the city reports all take it."""
+    if weak:
+        return (1, *few_key(order["few"], severe=severe, school=school, extra=extra))
+    return (0, *strong_key(strong_how(order), extra=extra), extra)
+
+
 def _listing(
     corner: Mapping[str, Any], order: Mapping[str, Any] | None = None
 ) -> tuple[float, ...]:
-    """A stand-out corner's place in the crash map's list order (``ORDER``, or the
-    file's ``order``): the stronger corners, then those on too few crashes to be sure."""
-    order = order or ORDER
-    extra = int(corner["standout"])
-    if corner.get("weak"):
-        school, severe = int(corner.get("school", 0)), int(corner.get("severe", 0))
-        return (1, *few_key(order["few"], severe=severe, school=school, extra=extra))
-    return (0, *strong_key(strong_how(order), extra=extra), extra)
+    """A stand-out corner's place in the crash map's list order (``listing_key``)."""
+    return listing_key(
+        order or ORDER,
+        weak=bool(corner.get("weak")),
+        extra=int(corner["standout"]),
+        severe=int(corner.get("severe", 0)),
+        school=int(corner.get("school", 0)),
+    )
 
 
 def write(path: Path, states: Mapping[str, Any]) -> Path:

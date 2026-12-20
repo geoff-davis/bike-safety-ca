@@ -4152,8 +4152,9 @@ def test_the_report_map_numbers_only_the_reports_places(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Geoff, 2026-12-19: the picture at the top of a report numbers its own places as
-    # the report does, every corner of a corridor by the corridor's number, and its
-    # places to watch W1 and on; the map reads the marks before its own script runs.
+    # the report does, every corner of a corridor by the corridor's number; the map
+    # reads the marks before its own script runs. (The places to watch and their W marks
+    # are gone, Geoff 2026-12-20: facts from before that still holding them draw none.)
     held = {
         "entries": [
             {"place": 1, "corners": [{"lat": 34.0, "lon": -118.0}]},
@@ -4168,17 +4169,8 @@ def test_the_report_map_numbers_only_the_reports_places(
         [34.0, -118.0, "1"],
         [34.1, -118.1, "2"],
         [34.2, -118.2, "2"],
-        [34.3, -118.3, "W1"],
     ]
     assert site.report_marks({"entries": []}) == f"{start}[]{end}"
-    # RM-01: a place to watch the city has changed and still watches is a dashed ring on
-    # the map, never labelled; the next keeps its own number.
-    held["watch"] = [
-        {"place": 1, "lat": 34.3, "lon": -118.3, "change_note": {"state": "watching"}},
-        {"place": 2, "lat": 34.4, "lon": -118.4, "change_note": {"state": "noted"}},
-    ]
-    marks = json.loads(site.report_marks(held).removeprefix(start).removesuffix(end))
-    assert marks[-1] == [34.4, -118.4, "W2"] and len(marks) == 4
     # small_map puts it in the copy's head, after the style that hides all but the map.
     seen: list[tuple[str, str, str, str]] = []
     _browser(monkeypatch, seen)

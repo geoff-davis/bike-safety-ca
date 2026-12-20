@@ -21,18 +21,19 @@ Read from what the site build already has for the city (``site/cities.yaml``):
 - the streets the corridor model expects the most bike crashes on, from the table
   ``checks.corridors --out <city folder>/corridors`` writes, where it has been run.
 
-Corners are compared within the city only, never across cities. The stronger ones
-are in the site's order, by the model's extra crashes (``corner_states.ORDER``): a
-serious or fatal crash is said at its corner but does not move it up (Geoff,
-2026-12-19). A corner whose standing rests on ``FEW`` crashes or fewer is not
-listed, however serious (``crash_history.weak``): up to ``WATCH`` of those are
-places to watch, in the reports' order for them (``corner_states.ORDER["watch"]``): any
-with a serious or fatal crash first, then the most students on modeled school routes,
-then the most extra crashes; but only where fewer than ``ROOM`` corners have stronger
-evidence. One is heavily used when its potential trips (the most people on modeled
-routes to one destination in one mode, ``RouteUse.busiest``) are at least the median
-over all the city's stand-out corners (within the city only). ``CORRIDOR``
-or more kept corners on one street, each within ``CORRIDOR_M`` of another, become
+Corners are compared within the city only, never across cities. They are in the
+site's order (``corner_states.listing_key``), so a report numbers its places as the
+site's list does, a group of corners on one street taking its best corner's place: the
+stronger ones first, by the model's extra crashes (a serious or fatal crash is said at
+its corner but does not move it up, Geoff, 2026-12-19), then those whose standing rests
+on ``FEW`` crashes or fewer (``crash_history.weak``), each said to be too few to be
+sure: first those on routes to school heavily used by children, then the others; within
+each, any with a serious or fatal crash first, then the most students on modeled school
+routes, then the most extra crashes (Geoff, 2026-12-20: "match the site's order"; the
+reports' separate list of places to watch is gone). One is heavily used when its
+potential trips (the most people on modeled routes to one destination in one mode,
+``RouteUse.busiest``) are at least the median over all the city's stand-out corners
+(within the city only). ``CORRIDOR`` or more kept corners on one street, each within ``CORRIDOR_M`` of another, become
 one corridor entry, and at most ``MOST`` places (a corridor counting as one) are
 kept.
 """
@@ -66,12 +67,11 @@ from bike_safety_ca.site import build
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
 SEVERE = crash_history.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
-# A corner with this many bike crashes or fewer is a place to watch at most, however
-# serious: the rule is ``crash_history.weak``, which the site and the crash map use too.
+# A corner with this many bike crashes or fewer rests on too few crashes to be sure,
+# however serious: the rule is ``crash_history.weak``, which the site and the crash map
+# use too. A report lists it after the stronger corners, as the site does, and says so.
 FEW = crash_history.FEW
-WATCH = 5  # the most places to watch: corners left out for resting on FEW crashes
-MOST = 25  # the most corners a full report lists; the briefing lists its first ten
-ROOM = 10  # places to watch only where fewer corners than this have stronger evidence
+MOST = 25  # the most places a full report lists; the briefing lists its first ten
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 # One kind of crash standing out at a corner (Highway Safety Manual's "excess proportion"
 # screen, Geoff 2026-12-14): a corner with at least KIND_LEAST bike crashes, KIND_MATCH or
@@ -153,12 +153,9 @@ STEPS = {
         " next Safe Routes to School walk audit. Ask whether each is already in the city's"
         " adopted plans."
     ),
-    "watch_recheck": (
-        "Look at the places to watch again when new crash records arrive. Move any that"
-        " gain crashes into the main list."
-    ),
-    "watch_visit": (
-        "Ask for an early site visit at the places to watch on an estimated busy school route."
+    "few_recheck": (
+        "Look again at each place resting on only a few crashes, too few to be sure, when"
+        " new crash records arrive."
     ),
     "risk_review": (
         # Every one of them may already have crashes recorded, so not "before crashes
@@ -646,73 +643,35 @@ class Corner:
 
 def choose(
     corners: Iterable[Corner], most: int = MOST
-) -> tuple[list[Corner], list[Corner], list[dict[str, Any]]]:
-    """The corners a report lists, best first; the places to watch (corners resting on
-    ``FEW`` crashes or fewer) in the reports' order for them (``_watch_order``); and those
-    left out of both
-    with why. A weak corner left out is marked ``weak``: the report
-    names only the stronger ones it leaves out."""
+) -> tuple[list[Corner], list[dict[str, Any]]]:
+    """The corners a report lists, in the site's order (``corner_states.listing_key``):
+    the stronger ones, then those resting on ``FEW`` crashes or fewer, as many as make
+    ``most`` places; and those left out, with why. One left out that rests on too few
+    crashes is marked ``weak``: the report counts those and names only the stronger ones
+    it leaves out."""
     if not 1 <= most <= MOST:
         raise ValueError(f"a report lists 1 to {MOST} corners, not {most}")
-    kept: list[Corner] = []
-    weak: list[Corner] = []
-    left: list[dict[str, Any]] = []
-    for corner in corners:
-        (weak if corner.weak else kept).append(corner)
-    order = next((c.order for c in kept + weak if c.order), corner_states.ORDER)
-    how = corner_states.strong_how(order)
+    kept = list(corners)
+    order = next((c.order for c in kept if c.order), corner_states.ORDER)
     kept.sort(
         key=lambda c: (
-            *corner_states.strong_key(how, extra=c.standout),
+            *corner_states.listing_key(
+                order, weak=c.weak, extra=c.standout, severe=c.severe, school=c.school
+            ),
             -c.routes.kid_people,
             int(c.row.place),
         )
     )
-    weak.sort(key=lambda c: _watch_order(c, order))
     cut = _places_cut(kept, most)
-    for corner in kept[cut:]:
-        left.append({"name": corner.name, "why": f"below the first {most} places"})
-    # Places to watch only where few corners have stronger evidence: with more, weak
-    # ones would be named in place of strong ones (Geoff, 2026-12-14).
-    enough = min(ROOM, most)
-    room = len(kept) < enough
-    watch = weak[:WATCH] if room else []
-    for corner in weak[len(watch) :]:
-        why = (
-            f"is not among the {WATCH} places to watch"
-            if room
-            else f"and {enough} or more intersections have stronger evidence"
-        )
-        left.append(
-            {
-                "name": corner.name,
-                "why": (
-                    f"had {count(corner.bike, 'crash', 'crashes')},"
-                    f" {crash_history.severe_phrase(corner.severe, corner.fatal, corner.bike)},"
-                    f" {why}"
-                ),
-                "weak": True,
-            }
-        )
-    return kept[:cut], watch, left
-
-
-def _watch_order(corner: Corner, order: Mapping[str, Any]) -> tuple[float, ...]:
-    """A place to watch's place in its list, in the reports' order for them
-    (``corner_states.few_key`` by ``corner_states.watch_how``, the states' ``order``):
-    any serious or fatal crash first, then the students on its school routes, then extra
-    crashes (Geoff, 2026-12-19). The site's numbered list puts the corners on busy school
-    routes first instead (``ORDER["few"]``); the reports keep a serious crash first, so a
-    serious corner off the school routes stays among their five."""
-    return (
-        *corner_states.few_key(
-            corner_states.watch_how(order),
-            severe=corner.severe,
-            school=corner.school,
-            extra=corner.standout,
-        ),
-        int(corner.row.place),
-    )
+    left = [
+        {
+            "name": c.name,
+            "why": f"below the first {most} places",
+            **({"weak": True} if c.weak else {}),
+        }
+        for c in kept[cut:]
+    ]
+    return kept[:cut], left
 
 
 def corridors(kept: Sequence[Corner], least: int = CORRIDOR) -> list[list[Corner]]:
@@ -1195,8 +1154,8 @@ def route_findings(
 ) -> dict[str, Any]:
     """City-wide, what the route studies rank first: each study's first ``TOP_PLACES``
     priority crossings and streets for each mode, in its own order, and the change of each kind that
-    helps the most people, up to ``TOP_BARRIERS``. ``spots``: the listed corners and
-    places to watch, (entry id, corner name, lat, lon), named where an item reaches one."""
+    helps the most people, up to ``TOP_BARRIERS``. ``spots``: the listed corners,
+    (entry id, corner name, lat, lon), named where an item reaches one."""
     places = []
     for study in studies:
         runs = first_runs(study)
@@ -1301,7 +1260,7 @@ def _city_line(corner: Corner) -> dict[str, Any]:
 
 
 def _on_line(place: Mapping[str, Any]) -> bool:
-    """Whether a listed place or place to watch has a corner on the city line."""
+    """Whether a listed place has a corner on the city line."""
     return any(c.get("on_city_line") for c in place.get("corners") or [place])
 
 
@@ -1467,8 +1426,8 @@ def _school_map(
 def heavy_use(demand: Sequence[float]) -> float | None:
     """The potential trips a day that mark a corner as heavily used: the top quarter
     (75th percentile) of ``demand``, the trips at every corner of the city on a route
-    study's routes; None when no corner has any. Stand-out corners and places to watch are
-    judged by this one rule, which their crashes play no part in."""
+    study's routes; None when no corner has any. Every stand-out corner is judged by
+    this one rule, which their crashes play no part in."""
     on = sorted(d for d in demand if d > 0)
     if not on:
         return None
@@ -1484,69 +1443,6 @@ def city_demand(city: build.City, studies: Sequence[dict[str, Any]]) -> list[flo
     table = ranking._in_city(pd.read_csv(path))
     points = [(float(a), float(b)) for a, b in zip(table.latitude, table.longitude, strict=True)]
     return [use.demand for use in route_use(studies, points)]
-
-
-def _watch(
-    numbers: Numbers,
-    n: int,
-    corner: Corner,
-    heavy: float | None,
-    osm: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """A place to watch: a corner whose crashes alone are weak evidence, with the
-    walking and cycling the route studies estimate through it. ``heavy``: the trips
-    that mark heavy use (``heavy_use``)."""
-    key = f"watch.{n}"
-    use = corner.routes
-    out: dict[str, Any] = {
-        "id": key,
-        "place": n,
-        "name": corner.name,
-        "lat": round(float(corner.row.latitude), 6),
-        "lon": round(float(corner.row.longitude), 6),
-        "intersection": int(corner.row.intersection),
-        "bike_crashes": numbers.add(
-            f"{key}.bike_crashes", corner.bike, unit="bike crashes recorded by police"
-        ),
-        # How many were serious or fatal, said after its crashes when any was: one does
-        # not make so few crashes stronger evidence, but is a fact of its own.
-        "severe_crashes": numbers.add(
-            f"{key}.severe_crashes", corner.severe, unit="serious or fatal crashes"
-        ),
-        "severe_said": crash_history.severe_words(corner.severe, corner.fatal, corner.bike),
-        "child_crashes": numbers.add(
-            f"{key}.child_crashes",
-            sum(bool(c.get("child")) for c in corner.crashes),
-            unit="crashes with a child cyclist",
-        ),
-        "typical_crashes": numbers.add(
-            f"{key}.typical_crashes",
-            corner.typical,
-            about(corner.typical),
-            unit="bike crashes a similar intersection would usually have over the same years",
-        ),
-        "destinations": sorted({use.names[k] for k in use.destinations}),
-        "heavy_use": heavy is not None and use.demand > 0 and use.demand >= heavy,
-        **_city_line(corner),
-        **_road_owner(corner.row),
-        **({"site_number": corner.listed} if corner.listed is not None else {}),
-    }
-    existing = _existing(osm, out["lat"], out["lon"])
-    if existing is not None:
-        out["existing"] = existing
-    out["routes"] = _school_facts(numbers, key, [use], [(out["lat"], out["lon"])])
-    out.update(_route_items(numbers, key, [use], osm))
-    out.update(_trips_facts(numbers, key, busiest_trips([use])))
-    if corner.school > 0:
-        # The figure the places to watch are ordered by (``_watch_order``), from the city's
-        # corner states, so each entry shows it and the order can be read off the list.
-        out["students"] = numbers.add(
-            f"{key}.students",
-            corner.school,
-            unit="students whose estimated routes to school pass through it a school day,"
-            " the figure the places to watch are ordered by (modeled, not counted)",
-        )
-    return out
 
 
 def _existing(osm: dict[str, Any] | None, lat: float, lon: float) -> dict[str, Any] | None:
@@ -1857,6 +1753,12 @@ def streets_to_study(numbers: Numbers, city: build.City, n: int = STREET_TOP) ->
     return out
 
 
+def _few_entry(entry: Mapping[str, Any]) -> bool:
+    """Whether every corner of a listed place rests on too few crashes to be sure (each
+    corner's ``few``)."""
+    return all(c.get("few") for c in entry.get("corners") or [{}])
+
+
 def _order(key: str) -> tuple[int, str]:
     tail = key.rsplit(".", 1)[-1]
     return (int(tail), key) if tail.isdigit() else (0, key)
@@ -1864,13 +1766,14 @@ def _order(key: str) -> tuple[int, str]:
 
 def steps(
     entries: Sequence[dict[str, Any]],
-    watch: Sequence[dict[str, Any]] = (),
     findings: Mapping[str, Any] | None = None,
     risk: Sequence[dict[str, Any]] = (),
 ) -> list[dict[str, Any]]:
     """The next steps from the fixed menu (``STEPS``), each with what it is for: listed
-    entries, places to watch, or a section (``route_findings``, ``watch``,
-    ``modelled_risk``) as a whole."""
+    entries, or a section (``route_findings``, ``modelled_risk``) as a whole. A place
+    resting on too few crashes to be sure (``_few_entry``) is looked at again when new
+    records arrive rather than given a safety study of its own; one on a busy school
+    route still goes to the Safe Routes to School team."""
     for_step: dict[str, list[str]] = {name: [] for name in STEPS}
     for entry in entries:
         # The Safe Routes to School step is for the places on estimated busy school routes,
@@ -1878,9 +1781,13 @@ def steps(
         # them; a place on a quieter school route has the safety study instead, so the
         # step's places and the opening's count are the same places.
         busy = bool(entry["routes"].get("heavy_children"))
+        few = _few_entry(entry)
+        # A group of intersections all on too few crashes gets no study of the street
+        # either; one that mixes them keeps it, for its stronger corners.
         if entry["kind"] == "corridor":
-            for_step["corridor_study"].append(entry["id"])
-        elif not busy:
+            if not few:
+                for_step["corridor_study"].append(entry["id"])
+        elif not busy and not few:
             for_step["safety_study"].append(entry["id"])
         if busy:
             for_step["srts_funding"].append(entry["id"])
@@ -1888,17 +1795,14 @@ def steps(
             for_step["severe_crash_review"].append(entry["id"])
         if entry["shared_conflict"]:
             for_step["pattern_review"].append(entry["id"])
+        if few:
+            for_step["few_recheck"].append(entry["id"])
     for_step["plan_check"] = ["city"]
     if findings and any(p.get("kind") == "crossing" for p in findings.get("places", [])):
         for_step["walk_audit"] = ["route_findings"]
-    if watch:
-        for_step["watch_recheck"] = ["watch"]
-        for_step["watch_visit"] = [
-            w["id"] for w in watch if w.get("routes", {}).get("heavy_children")
-        ]
     if risk:
         for_step["risk_review"] = ["modelled_risk"]
-    for_step["city_line"] = [x["id"] for x in [*entries, *watch] if _on_line(x)]
+    for_step["city_line"] = [x["id"] for x in entries if _on_line(x)]
     return [
         {"id": f"step.{name}", "step": name, "text": STEPS[name], "for": ids}
         for name, ids in for_step.items()
@@ -2172,14 +2076,18 @@ def facts(
     # rank with a physical change in its watching years leaves the ranked list, and the
     # places below it move up; a cleared one leaves it with no mark; only those the list would have shown are named under
     # "Changed, still watching" (CS-07: none is promoted into the list in their place).
-    # Any other keeps its place with a dated note. A place to watch stays a place to
-    # watch, with the note: that list is not ranked.
+    # Any other keeps its place with a dated note. One on too few crashes to be sure that
+    # is still watched is named there too, as the city page names it, off the list as it
+    # is off the site's.
     stood = {id(c): c.change for c in found}
     # A corner past its watching years whose record since the change does not stand out
     # is off the list altogether (Geoff, 2026-12-18): not ranked, not watched.
     found = [c for c in found if (stood[id(c)] or {}).get("state") != "cleared"]
-    ranked = {id(c) for c in choose(found, most)[0]}
-    held_back = [c for c in found if (stood[id(c)] or {}).get("state") == "watching" and not c.weak]
+    watched = {id(c) for c in found if (stood[id(c)] or {}).get("state") == "watching"}
+    ranked = {
+        id(c) for c in choose([c for c in found if not (c.weak and id(c) in watched)], most)[0]
+    }
+    held_back = [c for c in found if id(c) in watched and not c.weak]
     watching = [
         {
             "name": c.name,
@@ -2191,11 +2099,9 @@ def facts(
         for c in held_back
         if id(c) in ranked
     ]
-    back = {id(c) for c in held_back}
-    kept, weak, left = choose([c for c in found if id(c) not in back], most)
+    kept, left = choose([c for c in found if id(c) not in watched], most)
     # A watched corner on too few crashes to be sure is named here too, as the city page
-    # names it, unless it is a place to watch, where it keeps its note (CS-04).
-    watched_few = {id(c) for c in weak}
+    # names it.
     watching += [
         {
             "name": c.name,
@@ -2207,7 +2113,7 @@ def facts(
             "severe_said": crash_history.severe_words(c.severe, c.fatal, c.bike),
         }
         for c in found
-        if c.weak and (stood[id(c)] or {}).get("state") == "watching" and id(c) not in watched_few
+        if c.weak and id(c) in watched
     ]
     watching.sort(key=lambda w: (w["month"], w["name"]))
     # How many still watched would have ranked below the list's cut: said, not named.
@@ -2228,6 +2134,13 @@ def facts(
         unit="intersections in the city with more bike crashes than similar intersections",
     )
     numbers.add("city.listed", len(kept), unit="intersections in the report")
+    # Those of them resting on too few crashes to be sure: the opening says how many, so
+    # the list is not all read as strong evidence.
+    numbers.add(
+        "city.listed_few",
+        sum(c.weak for c in kept),
+        unit=f"intersections in the report with only {FEW} bike crashes or fewer: too few to be sure",
+    )
     numbers.add(
         "city.listed_places",
         len(corridors(kept)),
@@ -2277,6 +2190,16 @@ def facts(
                     **_city_line(m),
                     **_road_owner(m.row),
                     **({"site_number": m.listed} if m.listed is not None else {}),
+                    # Said plainly at the corner, as the site says it: "Only 2 crashes: too
+                    # few to be sure. One was serious." (``ranking.chance``).
+                    **(
+                        {
+                            "few": f"Only {count(m.bike, 'crash', 'crashes')}: too few to be sure.",
+                            "severe_said": crash_history.severe_words(m.severe, m.fatal, m.bike),
+                        }
+                        if m.weak
+                        else {}
+                    ),
                     **(
                         {"change_note": _change_line(stood[id(m)] or {})}
                         if stood.get(id(m))
@@ -2335,20 +2258,14 @@ def facts(
             entry["trips_corner"] = members[top.corner].name
         busiest = top.people
         entry["heavy_use"] = heavy is not None and busiest > 0 and busiest >= heavy
-    watch = [
-        _watch(numbers, n, corner, heavy, osm)
-        | ({"change_note": _change_line(stood[id(corner)] or {})} if stood.get(id(corner)) else {})
-        for n, corner in enumerate(weak, start=1)
-    ]
     spots = [(x["id"], c["name"], c["lat"], c["lon"]) for x in entries for c in x["corners"]]
-    spots += [(w["id"], w["name"], w["lat"], w["lon"]) for w in watch]
     findings = route_findings(numbers, studies, osm, spots) if studies else None
     found_patterns = patterns(numbers, grouped)
     beyond = beyond_line(city, years)
     risk = modelled_risk(numbers, city, years, found, grouped, beyond=beyond)
     stand_out_kinds = crash_kinds(numbers, city, years, grouped, beyond=beyond)
     to_study = streets_to_study(numbers, city)
-    next_steps = steps(entries, watch, findings, risk)
+    next_steps = steps(entries, findings, risk)
     for entry in entries:
         del entry["_severe"]
     credits = [ranking.CREDIT.strip("*")]
@@ -2368,26 +2285,16 @@ def facts(
             f"The list covers {city.name} only. Intersections are compared with other"
             f" intersections in {city.name}, never with other cities. An intersection is"
             " listed when it had more bike crashes than a similar intersection would usually"
-            " have. The order is the site's: by how many more the model expects there. A"
-            " serious or fatal crash is said at its place but does not move it up. An"
-            f" intersection with {FEW} bike crashes or fewer is not listed, even where one"
-            " was serious or fatal" + (" (see the places to watch)." if watch else ".")
+            " have. The order is the site's: by how many more the model expects there. Among"
+            f" those with more than {FEW} bike crashes, a serious or fatal crash is said at its"
+            f" place but does not move it up. An intersection with only {FEW} bike crashes or"
+            " fewer comes after them and is marked too few to be sure, even where one was"
+            " serious or fatal: so few crashes can happen by chance. Among those, ones on"
+            " estimated busy school routes come first; then, in each group, ones with a"
+            " serious or fatal crash, then those with the most students on estimated school"
+            " routes, then those with the most extra bike crashes."
         ),
         "entries": entries,
-        "watch": watch,
-        "watch_rule": (
-            "These intersections also had more bike crashes than similar intersections. But"
-            f" each had only {FEW} bike crashes or fewer: too few to be sure, because so few"
-            " crashes can happen by chance, even where one was serious or fatal."
-        ),
-        # How the places to watch are picked and ordered: the full report says it, the
-        # briefing leaves it to the full report.
-        "watch_order": (
-            f"The list has up to {WATCH} intersections. Those with a serious or fatal crash"
-            " come first, then those with the most students on estimated school routes,"
-            " then those with the most extra bike crashes. The list appears"
-            f" only where fewer than {ROOM} intersections have stronger evidence."
-        ),
         "left_out": left,
         "osm_facilities": (
             {"as_of": osm["as_of"], "within_m": facilities.NEAR_M, "source": osm["source"]}

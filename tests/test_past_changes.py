@@ -132,17 +132,6 @@ def test_the_watching_section_lists_what_was_built_and_when_only() -> None:
     assert city_report._changed_watching({}) == ""
 
 
-def test_a_changed_place_to_watch_gets_only_a_dated_note() -> None:
-    for line in (
-        _line(state="watching", reason="watch_years", month="2025-08"),
-        _line(state="watching", reason="no_record"),
-        _line(),
-    ):
-        said = city_report._watch_change(line)
-        assert said.endswith("Protected bike lane on Elm Street, May 2022.</p>")
-        _plain(said)
-
-
 def test_the_report_has_no_section_on_how_past_changes_have_gone() -> None:
     assert not hasattr(city_report, "_past_changes")
     assert not hasattr(F, "past_changes")

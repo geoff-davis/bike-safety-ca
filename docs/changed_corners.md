@@ -48,10 +48,11 @@ each change marked by its date.
 The rule applies to one list, "More crashes than similar intersections". That list is
 the numbered places in the city report and the stand-out corners on the city page and
 the crash map. The "Risky intersections" list, which ranks corners by the model's
-prediction, is not affected. A watched corner among the report's places to watch
-(corners with two bike crashes or fewer) stays there, with its
-note, if there is room. A corner that has left the list after its four years is not
-among the places to watch either.
+prediction, is not affected. A watched corner with two bike crashes or fewer, which
+the report would list after the others, is taken off the list like any other and
+named under "Changed, still watching" with "too few to be sure", as the city page
+names it (since 2026-12-20; before then it stayed among the report's places to watch).
+A corner that has left the list after its four years is not listed either.
 
 Six cities have lists of changes so far: San Francisco, Oakland, Berkeley, Cupertino,
 Palo Alto and Los Altos.

@@ -1356,17 +1356,28 @@ reports). Nearby corners on one street are still grouped into one place. The fil
 read it before passing it on.
 
 Corners that also stand out but rest on two crashes or fewer, however serious,
-are listed apart as places to watch (`watch` in the file): up to five, in the
-reports' order for them (`corner_states.ORDER["watch"]`): any with a serious or
-fatal crash first, then the most students on modeled school routes, then the
-most extra crashes. The site numbers every stand-out corner once, 1 to N with
-no gap, the same on the crash map, the city page, the corner pages and the
-printed list (`corner_states.ORDER["few"]` for the two-crash corners): the
-stronger corners, then two-crash corners on modeled routes to school used by 50
-or more students a day, then the other two-crash corners; in each of those two
-groups, any with a serious or fatal crash first, then the most students, then
-the most extra crashes. One with at least as many modeled trips as half of the city's stand-out
-corners is marked as heavily used.
+come after the stronger ones among the same numbered places, in the site's order
+(since 2026-12-20; before then the reports listed up to five of them apart, as
+places to watch). The site numbers every stand-out corner once, 1 to N with no
+gap, the same on the crash map, the city page, the corner pages, the printed
+list and the reports (`corner_states.ORDER["few"]` for the two-crash corners):
+the stronger corners, then two-crash corners on modeled routes to school used
+by 50 or more students a day, then the other two-crash corners; in each of
+those two groups, any with a serious or fatal crash first, then the most
+students, then the most extra crashes. Each such place says "Only 2 crashes:
+too few to be sure" (and "One was serious" where one was) as a tag beside its
+counts on its card, on its slide and in its row of the residents' counts file
+(`caveat`); a short lead-in inside the list comes before the first of them, and
+the report's opening says how many of its places rest on so few crashes. Where
+the briefing's full cards leave no room on its two pages for its title map, the
+cards' figures, the pictures or the risky intersections, such places are given
+in one line each in the same numbered list (number, name, the caveat and the
+students a day on busy school routes), the lowest-ranked first and only as many
+as the room needs (`site.build.print_briefing`, since 2026-12-20). The full report
+still lists 25 places at most and the briefing 10, so where the stronger
+corners fill the list (Berkeley, Oakland, San Francisco) the two-crash corners
+are counted under the list, not named. One with at least as many modeled trips
+as half of the city's stand-out corners is marked as heavily used.
 
 A corner's modeled trips are the most people whose routes to one destination,
 in one mode, pass through it. A route study models the same people once
@@ -1380,8 +1391,8 @@ areas hold different homes, and the larger mode is the count, so 50 or more
 students in one mode marks a heavy children's route.
 
 So that a report never implies a corner lacks a crosswalk or bike lane that is
-there, the facts say what OpenStreetMap already shows at each listed corner and
-place to watch, within 30 m: a traffic signal or all-way stop, marked
+there, the facts say what OpenStreetMap already shows at each listed corner,
+within 30 m: a traffic signal or all-way stop, marked
 crosswalks (or crossings at a signal whose markings the map does not give),
 bike lanes, shared-lane markings and bike paths. They give no counts, because
 one crosswalk is often mapped as several crossings. These come from
@@ -1397,8 +1408,8 @@ uv run --locked python -m bike_safety_ca.actions.facilities los-altos mountain-v
 Without that file the facts and the report leave this out. The report gives the
 map's date and says the map can be incomplete.
 
-From the city's route studies, the facts also hold, at each listed corner and
-place to watch, the study's priority places and barrier changes within 30 m,
+From the city's route studies, the facts also hold, at each listed corner, the
+study's priority places and barrier changes within 30 m,
 and city-wide (`route_findings`) each study's first priority crossing and
 street for walking and for cycling, in its own order, with the change of each
 kind that helps the most people. The barrier screen is read from the data the study's route map page
@@ -1439,8 +1450,7 @@ uv run --locked python -m bike_safety_ca.site --root . --out output/site --repor
 ```
 
 The page holds nothing the facts file does not: each figure in its words, a
-picture of the crash map at each listed place, the places to watch, children's
-routes to school (for a city with a route study), the shared patterns, the next
+picture of the crash map at each listed place, children's routes to school (for a city with a route study), the shared patterns, the next
 steps and the limits. The check against the city's plan stays off it.
 
 `python -m bike_safety_ca.actions.plan_check FACTS ITEMS --ranking CSV` is an
@@ -1493,8 +1503,7 @@ uv run --locked python -m bike_safety_ca.plan_items match output/reports/los-alt
 It places each item as the plan check places a row (a spot where its street
 meets `cross_a`, a segment along its street from `cross_a` to `cross_b`,
 streets matched by `road_key`) and writes `plan_match.json` and
-`plan_match.md` beside the facts: for each corner, place to watch and
-route-study finding, the items in it (within 50 m) or near it (150 m), with
+`plan_match.md` beside the facts: for each corner and route-study finding, the items in it (within 50 m) or near it (150 m), with
 type and PDF page. A match on walking items alone is labelled walking only.
 An item whose limits cannot be placed ("city limit", "N of Covington Rd", an
 unnamed end) is not guessed: it is listed as needing a human look for every
@@ -1507,13 +1516,14 @@ file only: the AI writer's drafts (`make narrative`) stay off the pages
 (`WRITER` in `actions/report_edits.py`). The template opens with what the
 listed corners are and why they matter: their crashes against the typical
 count for corners like them, the ones on routes many children take to
-school, the largest shared pattern and how many places to watch follow.
+school, the largest shared pattern and how many places rest on only two
+crashes or fewer.
 
 The written passages of a city report can be replaced by your own words, part
 by part, in `config/report_edits/<city id>.yaml` (`los-altos.yaml`). Each
 top-level key is the part it replaces: `summary`, `routes`, `patterns` or
-`next_steps` (a paragraph, given as `sentences`), or one line, `corner.3` or
-`watch.2` (given as `text`):
+`next_steps` (a paragraph, given as `sentences`), or one line, `corner.3`
+(given as `text`):
 
 ```yaml
 corner.2:

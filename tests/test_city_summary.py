@@ -14,8 +14,12 @@ def n(value: float) -> dict[str, Any]:
     return {"value": value, "text": f"{value:g}"}
 
 
-def made_up(corners: int = 3, kids: int = 2, watch: int = 2) -> dict[str, Any]:
+def made_up(corners: int = 3, kids: int = 2, few: int = 0) -> dict[str, Any]:
+    """A made-up city's facts: ``corners`` listed intersections, the first ``kids`` on
+    busy school routes, the last ``few`` resting on too few crashes to be sure."""
     numbers: dict[str, Any] = {
+        "city.listed": n(corners),
+        "city.listed_few": n(few),
         "city.listed_bike_crashes": n(12),
         "city.listed_severe_crashes": n(2),
         "city.first_year": {"value": 2015, "text": "2015"},
@@ -35,6 +39,16 @@ def made_up(corners: int = 3, kids: int = 2, watch: int = 2) -> dict[str, Any]:
                 "name": f"Elm Road / Oak Street {i}",
                 "figures": {"typical_crashes": f"corner.{i}.typical_crashes"},
                 "routes": {"kid_route": i <= kids, "heavy_children": i <= kids},
+                "corners": [
+                    {
+                        "name": f"Elm Road / Oak Street {i}",
+                        **(
+                            {"few": "Only 2 crashes: too few to be sure."}
+                            if i > corners - few
+                            else {}
+                        ),
+                    }
+                ],
             }
         )
     return {
@@ -42,7 +56,6 @@ def made_up(corners: int = 3, kids: int = 2, watch: int = 2) -> dict[str, Any]:
         "records_through": "Nov 2026",
         "years": "2015–2026",
         "entries": entries,
-        "watch": [{"id": f"watch.{i}", "place": i} for i in range(1, watch + 1)],
         "patterns": [
             {
                 "id": "pattern.1",
@@ -80,26 +93,58 @@ def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
         " intersections are on estimated busy school routes: Elm Road / Oak Street 1 and Elm"
         " Road / Oak Street 2. The walking or cycling routes to school of an estimated 50 or"
         " more students pass through each of them every school day. These routes are modeled,"
-        " not counted. Of the 12 bike crashes, 8 were broadside crashes. The report also lists"
-        " 2 places to watch, with too few crashes to be sure."
+        " not counted. Of the 12 bike crashes, 8 were broadside crashes."
     )
 
 
+def test_the_opening_says_how_many_rest_on_too_few_crashes() -> None:
+    """Geoff, 2026-12-20: the corners on 2 crashes join the numbered places, so the opening
+    does not count them as strong evidence: it says how many there are."""
+    text = summary(made_up(corners=10, kids=0, few=8))
+    assert (
+        "Similar intersections would usually have about 5.0 bike crashes in total over the same"
+        " years. 8 of the 10 intersections had only 2 bike crashes or fewer each: too few to"
+        " be sure. They are listed after the others." in text
+    )
+    assert "1 of the 3 intersections had only 2 bike crashes or fewer: too few to be sure." in (
+        summary(made_up(few=1))
+    )
+    assert "Both intersections had only 2 bike crashes or fewer each" in summary(
+        made_up(corners=2, kids=0, few=2)
+    )
+    assert "It had only 2 bike crashes or fewer: too few to be sure." in summary(
+        made_up(corners=1, kids=0, few=1)
+    )
+    # Where every such corner's count is known and the same, the count itself.
+    facts = made_up(corners=3, kids=0, few=2)
+    for i in (2, 3):
+        facts["entries"][i - 1]["figures"]["bike_crashes"] = f"corner.{i}.bike_crashes"
+        facts["numbers"][f"corner.{i}.bike_crashes"] = n(2)
+    assert "2 of the 3 intersections had only 2 bike crashes each: too few" in summary(facts)
+    # A group of intersections takes its best corner's place, so one on too few crashes
+    # inside it can come before the others: "listed after the others" is not said then.
+    facts["entries"][0]["kind"] = "corridor"
+    facts["entries"][0]["corners"].append({"name": "x", "few": "Only 2 crashes."})
+    facts["numbers"]["city.listed_few"] = n(3)
+    facts["numbers"]["city.listed"] = n(4)
+    assert "too few to be sure." in summary(facts) and "after the others" not in summary(facts)
+
+
 def test_the_opening_leaves_out_what_is_not_there() -> None:
-    facts = made_up(kids=0, watch=0)
+    facts = made_up(kids=0)
     facts["patterns"][1]["crashes"] = "pattern.1.crashes"  # no pattern stands out
     text = summary(facts)
     assert (
         "school" not in text
         and "children" not in text
-        and "watch" not in text
+        and "too few" not in text
         and "bike crashes," not in text
     )
     assert text.endswith("in total over the same years.")
 
 
 def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
-    one = summary(made_up(corners=1, kids=1, watch=1))
+    one = summary(made_up(corners=1, kids=1))
     assert one.startswith("Police recorded 12 bike crashes at this intersection in Testville ")
     # An estimate below 1 says so before the figure.
     assert (
@@ -108,7 +153,6 @@ def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
         " school of an estimated 50 or more students pass through it every school day. These"
         " routes are modeled, not counted." in one
     )
-    assert "lists 1 place to watch" in one
     assert "Both are on estimated busy school routes. The walking" in summary(
         made_up(corners=2, kids=2)
     )
@@ -156,7 +200,7 @@ def test_heavily_used_by_children_is_fifty_modelled_school_trips_a_day() -> None
     assert not both["heavy_children"]
 
 
-def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() -> None:
+def test_next_steps_cover_route_findings_few_crash_places_and_riskiest_corners() -> None:
     from bike_safety_ca.actions import facts as F
 
     entry: dict[str, Any] = {
@@ -165,13 +209,17 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
         "routes": {"kid_route": True, "heavy_children": True},
     }
     entry |= {"_severe": False, "shared_conflict": False}
-    watch = [
-        {"id": "watch.1", "place": 1, "routes": {"heavy_children": False}},
-        {"id": "watch.2", "place": 2, "routes": {"heavy_children": True}},
+    # Places on too few crashes to be sure (Geoff, 2026-12-20: in the main list): looked at
+    # again when new records arrive, in place of a safety study; one on a busy school route
+    # still goes to the Safe Routes to School team.
+    few = [
+        {**entry, "id": f"corner.{i}", "corners": [{"few": "Only 2 crashes."}], "routes": r}
+        for i, r in ((2, {"heavy_children": False}), (3, {"heavy_children": True}))
     ]
     found = {"places": [{"kind": "crossing"}]}
-    made = {s["step"]: s["for"] for s in F.steps([entry], watch, found, [{"id": "risk.1"}])}
-    assert made["srts_funding"] == ["corner.1"]
+    made = {s["step"]: s["for"] for s in F.steps([entry, *few], found, [{"id": "risk.1"}])}
+    assert made["srts_funding"] == ["corner.1", "corner.3"]
+    assert made["few_recheck"] == ["corner.2", "corner.3"] and "safety_study" not in made
     # The Safe Routes to School step is for the places on busy school routes, the ones the
     # opening counts, a group among them; a quieter school route has the safety study.
     quiet = {**entry, "id": "corner.2", "routes": {"kid_route": True, "heavy_children": False}}
@@ -180,12 +228,11 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     assert some["srts_funding"] == ["corner.1", "corridor.3"]
     assert some["safety_study"] == ["corner.2"] and some["corridor_study"] == ["corridor.3"]
     assert made["walk_audit"] == ["route_findings"] and made["risk_review"] == ["modelled_risk"]
-    assert made["watch_recheck"] == ["watch"] and made["watch_visit"] == ["watch.2"]
     held = made_up()
     held["next_steps"] = [
         {"id": f"step.{k}", "step": k, "text": F.STEPS[k], "for": v} for k, v in made.items()
     ]
-    page = c._steps(c.Facts(held), {"corner.1": "1"})
+    page = c._steps(c.Facts(held), {"corner.1": "1", "corner.2": "2", "corner.3": "3"})
     # A group of intersections alone on a busy route reads as a place too.
     alone = [{**entry, "id": "corridor.3", "kind": "corridor"}]
     steps = [
@@ -196,24 +243,25 @@ def test_next_steps_cover_route_findings_places_to_watch_and_riskiest_corners() 
     assert "<strong>Place 3:</strong> bring this place to the schools" in grouped
     assert "intersection to the schools" not in grouped
     # Each step starts with what it is for: the places by number, or a section by its heading.
-    assert "<strong>Place to watch 2:</strong> ask for an early site visit." in page
+    assert (
+        "<strong>Places 2 and 3:</strong> look at them again when new crash records arrive."
+        " Each rests on too few crashes to be sure." in page
+    )
     assert (
         "<strong>Risky intersections, where the model expects the most bike crashes:</strong>"
         " consider them for a safety review" in page
     )
-    assert "<strong>Places to watch:</strong> look at them again" in page
     assert "<strong>Route-study findings:</strong> ask city staff to include" in page
-    assert "<strong>Place 1:</strong> bring this place to the schools" in page
+    assert "<strong>Places 1 and 3:</strong> bring these places to the schools" in page
     assert "<strong>All places:</strong> compare the list with" in page
     assert "<h2>Suggested next steps</h2>" in page
     # In the two-page briefing those sections may be cut to fit, so their steps point to
     # the full report; a step for listed places does not.
-    brief = c._steps(c.Facts(held), {"corner.1": "1"}, brief=True)
-    assert "<strong>Places to watch (in the full report):</strong>" in brief
-    assert "<strong>Place to watch 2 (in the full report):</strong>" in brief
+    brief = c._steps(c.Facts(held), {"corner.1": "1", "corner.2": "2", "corner.3": "3"}, brief=True)
     assert "most bike crashes (in the full report):</strong>" in brief
-    assert "<strong>Place 1:</strong>" in brief and "<strong>All places:</strong>" in brief
-    # No route findings, places to watch or riskiest corners: none of those steps.
+    assert "<strong>Places 2 and 3:</strong> look at them again" in brief
+    assert "<strong>Places 1 and 3:</strong>" in brief and "<strong>All places:</strong>" in brief
+    # No route findings, few-crash places or riskiest corners: none of those steps.
     plain = {s["step"] for s in F.steps([entry])}
     assert plain == {"srts_funding", "plan_check"}
 
@@ -394,7 +442,7 @@ def test_a_corner_s_trips_never_add_modes_or_overlapping_destinations() -> None:
     assert numbers.held["corner.1.trips"]["value"] == 550
     assert "2 destinations" in numbers.held["corner.1.trips"]["unit"]
     # TC-04: a group's count is not said to be one destination's, in the writer's slot
-    # words as in the rule for places to watch.
+    # words as in the rule for a place's trips.
     from bike_safety_ca.actions import narrative_slots
 
     words = dict(narrative_slots.LABELS)
@@ -508,10 +556,11 @@ def test_the_list_says_how_it_is_ordered_and_who_is_a_child() -> None:
     held = made_up()
     said = c.order(c.Facts(held))
     assert said == (
+        # One sentence now, the same points (coordinator, 2026-12-20: at most two).
         "The list is in the site's order: by how many more bike crashes the model expects"
-        " at each place than at a similar intersection. A serious or fatal crash is said at"
-        " its place but does not move it up. So a place with fewer crashes can rank above"
-        " one with more."
+        " at each place than at a similar intersection, so a place with fewer crashes can"
+        " rank above one with more, and a serious or fatal crash is said at its place but"
+        " does not move it up."
     )
     held["child_max_age"] = 18
     assert c.order(c.Facts(held)).endswith(
@@ -761,7 +810,7 @@ def test_an_estimate_is_rounded_once_for_its_place_its_total_and_its_qualifier()
     assert c._small(f.about(0.949)) == "fewer than 1 (about 0.9)"
     assert c._small("about 11") == "about 11" and c._small("under 0.1") == "fewer than 0.1"
     for typical, words in ((10.54, "about 11"), (11.4999, "about 11"), (0.951, "about 1.0")):
-        facts = made_up(corners=1, kids=0, watch=0)
+        facts = made_up(corners=1, kids=0)
         # As the facts store it (``facts._corner_figures``): the estimate, unrounded.
         facts["numbers"]["corner.1.typical_crashes"] = {"value": typical, "text": f.about(typical)}
         assert f.about(typical) == words
@@ -770,7 +819,7 @@ def test_an_estimate_is_rounded_once_for_its_place_its_total_and_its_qualifier()
         assert f"A similar intersection would usually have {words} over" in summary(facts)
         assert c._estimate(c.Facts(facts), "corner.1.typical_crashes") == words
     # Several places: the sum of the estimates, worded by the same rule.
-    facts = made_up(corners=2, kids=0, watch=0)
+    facts = made_up(corners=2, kids=0)
     for i, typical in enumerate((10.54, 0.3), 1):
         facts["numbers"][f"corner.{i}.typical_crashes"] = {"value": typical, "text": "x"}
     assert "would usually have about 11 bike crashes in total" in summary(facts)

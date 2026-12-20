@@ -221,14 +221,18 @@ def _study(
 def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
     found = F.facts(_city(tmp_path))
     names = [e["name"] for e in found["entries"]]
-    # Corner 4 rests on two crashes, neither severe; corner 7 does not stand out.
-    assert "Ash Street / Birch Street" not in names
+    # Corner 7 does not stand out.
     assert "Pine Street / Oak Street" not in names
-    # It is a place to watch instead, with its weak evidence said.
+    # Corner 4 rests on two crashes, neither severe: it is listed after the others, as on
+    # the site, with its weak evidence said on it (Geoff, 2026-12-20: "match the site's
+    # order"; it was a place to watch before).
     assert found["left_out"] == []
-    assert [w["name"] for w in found["watch"]] == ["Ash Street / Birch Street"]
-    assert found["numbers"][found["watch"][0]["bike_crashes"]]["value"] == 2
-    assert "2 bike crashes or fewer" in found["watch_rule"]
+    assert names[-1] == "Ash Street / Birch Street"
+    last = found["entries"][-1]
+    assert last["corners"][0]["few"] == "Only 2 crashes: too few to be sure."
+    assert found["numbers"][last["figures"]["bike_crashes"]]["value"] == 2
+    assert found["numbers"]["city.listed_few"]["value"] == 1
+    assert "2 bike crashes or fewer" in found["rule"]
     # Three listed corners on Main Street make one corridor entry, at its best corner's place.
     assert found["entries"][0]["kind"] == "corridor"
     assert found["entries"][0]["name"] == "Main Street"
@@ -238,7 +242,7 @@ def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
         "Main Street / Pine Street",
     ]
     # Corner 5: 3 crashes, 2.9 extra, plus 1 for its fatal crash, above corner 6's 2.7.
-    assert names[1:] == ["Cedar Street / Fir Street", "Cedar Street / Elm Street"]
+    assert names[1:3] == ["Cedar Street / Fir Street", "Cedar Street / Elm Street"]
 
 
 def test_figures_have_ids_and_words(tmp_path: Path) -> None:
@@ -382,6 +386,11 @@ def test_plan_check(tmp_path: Path) -> None:
     city = _city(tmp_path)
     path = city.folder / "ranking" / "intersection_ranking.csv"
     found = F.facts(city)
+    # Corner 4 (two crashes) is listed last since Geoff's 2026-12-20 "match the site's
+    # order"; it is dropped here, as the 25-place cap drops one, so that a top-tier item
+    # at a stand-out corner the report leaves out is still checked.
+    assert found["entries"][-1]["name"] == "Ash Street / Birch Street"
+    found = {**found, "entries": found["entries"][:-1]}
     plan = tmp_path / "plan_items.json"
     rows = [
         # A segment along Main Street from Elm to Pine: the corridor's corners are on it.
@@ -411,7 +420,7 @@ def test_plan_check(tmp_path: Path) -> None:
     assert tags["Cedar Street / Fir Street"] == "not in plan"
     unflagged = {p["plan_id"]: p for p in result["top_tier_not_flagged"]}
     assert set(unflagged) == {"P2"}  # P3 is not top tier, P4 could not be placed
-    # P2's spot is the stand-out corner left out for resting on two crashes.
+    # P2's spot is the stand-out corner left out.
     assert [s["name"] for s in unflagged["P2"]["standout_corners_near"]] == [
         "Ash Street / Birch Street"
     ]
@@ -481,19 +490,19 @@ def test_the_report_lists_the_stronger_corners_in_the_sites_order() -> None:
     three_serious = _corner(2, 3, 0.3, 1)
     four_serious = _corner(3, 4, 0.1, 1)
     four.standout, three_serious.standout, four_serious.standout = 1, 2, 3
-    kept, _, _ = F.choose([four_serious, three_serious, four])
+    kept, _ = F.choose([four_serious, three_serious, four])
     assert [c.name for c in kept] == ["Corner 1", "Corner 2", "Corner 3"]
     # A states file written before the change, naming the reports' old order, is read
     # with the site's order all the same.
     old = {"strong": {"site": "extra", "report": "score"}, "few": ["serious", "school", "extra"]}
     for corner in (four, three_serious, four_serious):
         corner.order = old
-    kept, _, _ = F.choose([four_serious, three_serious, four])
+    kept, _ = F.choose([four_serious, three_serious, four])
     assert [c.name for c in kept] == ["Corner 1", "Corner 2", "Corner 3"]
-    # Two crashes, one serious, rest on too few to be sure: a place to watch, not a place
-    # (Geoff, 2026-12-19).
-    kept, watch, _ = F.choose([_corner(4, 2, 0.1, 1), four])
-    assert [c.name for c in kept] == ["Corner 1"] and [c.name for c in watch] == ["Corner 4"]
+    # Two crashes, one serious, rest on too few to be sure: listed after the stronger
+    # corners, as on the site (Geoff, 2026-12-20; a place to watch before).
+    kept, left = F.choose([_corner(4, 2, 0.1, 1), four])
+    assert [c.name for c in kept] == ["Corner 1", "Corner 4"] and left == []
 
 
 def _changes(tmp: Path, body: str) -> Path:
@@ -852,11 +861,12 @@ def test_an_item_gives_changes_or_notes_not_both(tmp_path: Path) -> None:
         F.street_changes(_changes(tmp_path, body), "town")
 
 
-def test_places_to_watch_by_walking_and_cycling() -> None:
-    # Weak corners go to the watch list, most students on school routes first (the
-    # site's order, Geoff 2026-12-19), up to WATCH; one with heavy use is marked; the
-    # rest are left out with why.
-    weak = [_corner(si, 2, 0.1, 0) for si in range(1, F.WATCH + 3)]
+def test_few_crash_corners_follow_the_others_by_school_routes() -> None:
+    # Geoff, 2026-12-20 ("match the site's order"): weak corners are listed after the
+    # stronger ones, those on busy school routes first (only they have a ``school``
+    # count), most students first. They were a capped list of places to watch before;
+    # now all of them are listed while the places fit (no cap of their own).
+    weak = [_corner(si, 2, 0.1, 0) for si in range(1, 8)]
     for corner, trips in zip(weak, [0, 10, 300, 49, 50, 5, 1], strict=True):
         corner.school = trips
         if trips:
@@ -864,30 +874,34 @@ def test_places_to_watch_by_walking_and_cycling() -> None:
             corner.routes.names[("s", str(corner.row.intersection))] = "A school"
             corner.routes.kinds[("s", str(corner.row.intersection))] = "school"
     strong = _corner(99, 4, 0.1, 0)
-    kept, watch, left = F.choose([*weak, strong])
-    assert [c.name for c in kept] == ["Corner 99"]
-    assert [c.name for c in watch] == ["Corner 3", "Corner 5", "Corner 4", "Corner 2", "Corner 6"]
-    assert [x["name"] for x in left] == ["Corner 7", "Corner 1"]
-    assert "not among the 5 places to watch" in left[0]["why"]
-    numbers = F.Numbers()
+    kept, left = F.choose([*weak, strong])
+    assert [c.name for c in kept] == [
+        "Corner 99",
+        "Corner 3",
+        "Corner 5",
+        "Corner 4",
+        "Corner 2",
+        "Corner 6",
+        "Corner 7",
+        "Corner 1",
+    ]
+    assert left == []
+    # A shorter list cuts them first, counted as weak.
+    kept, left = F.choose([*weak, strong], most=3)
+    assert [c.name for c in kept] == ["Corner 99", "Corner 3", "Corner 5"]
+    assert all(x["weak"] for x in left) and left[0]["why"] == "below the first 3 places"
     # Heavy use is the top quarter of the corners with any trips (here 1, 5, 10, 49, 50
-    # and 300), no longer the median of the stand-out corners: Geoff asked for one rule
-    # for stand-out corners and places to watch that does not rest on their crashes.
+    # and 300), no longer the median of the stand-out corners.
     heavy = F.heavy_use([c.routes.demand for c in [*weak, strong]])
     assert heavy == 49.75
-    marked = [F._watch(numbers, n, c, heavy) for n, c in enumerate(watch, start=1)]
-    assert [m["heavy_use"] for m in marked] == [True, True, False, False, False]
     assert F.heavy_use([0.0, 0.0]) is None  # no route study's trips at all
     assert F.heavy_use([0.0, 7.0]) == 7.0
-    assert marked[0]["destination_kinds"] == ["school"]
-    assert numbers.held[marked[0]["trips"]]["value"] == 300
 
 
-def test_a_serious_two_crash_corner_is_a_place_to_watch_and_comes_first() -> None:
+def test_a_serious_two_crash_corner_is_listed_with_the_weak_and_says_so() -> None:
     # Geoff, 2026-12-19: a 2-crash corner with a serious or fatal crash is weak like the
-    # others. It is a place to watch, ahead of those with none (which keep their order by
-    # students on school routes), within the same cap of WATCH, and only where strong
-    # corners leave room.
+    # others. Geoff, 2026-12-20: it is listed after the stronger corners, as on the site:
+    # off the school routes, after those on them, serious first, then by extra crashes.
     none = [_corner(si, 2, 0.1, 0) for si in range(1, 5)]
     for corner, trips in zip(none, [5, 300, 50, 1], strict=True):
         corner.school = trips
@@ -899,35 +913,32 @@ def test_a_serious_two_crash_corner_is_a_place_to_watch_and_comes_first() -> Non
     # number, 1 first) comes first.
     serious[0].standout, serious[1].standout = 7, 6
     strong = _corner(99, 4, 0.1, 0)
-    kept, watch, left = F.choose([*none, *serious, strong])
-    assert [c.name for c in kept] == ["Corner 99"]
-    # Both serious first, by extra crashes; then by students; five in all.
-    assert [c.name for c in watch] == ["Corner 12", "Corner 11", "Corner 2", "Corner 3", "Corner 1"]
-    assert [x["name"] for x in left] == ["Corner 4"]
-    assert left[0]["why"].startswith("had 2 crashes, none serious or fatal, is not among")
-    # Left out, a serious one says so, not "none serious or fatal".
-    many_strong = [_corner(90 + n, 5, 0.1, 0) for n in range(F.ROOM)]
-    _, watch, left = F.choose([*many_strong, serious[0], none[0]])
-    assert watch == []  # strong corners fill the list: no places to watch
-    said = {x["name"]: x["why"] for x in left if x.get("weak")}
-    assert said["Corner 11"].startswith("had 2 crashes, one serious, and ")
-    assert said["Corner 1"].startswith("had 2 crashes, none serious or fatal, and ")
-    # The place to watch says its serious crash after its count, in both reports.
-    numbers = F.Numbers()
-    held = F._watch(numbers, 1, serious[0], None)
-    assert held["severe_said"] == "One was serious."
-    assert numbers.held[held["severe_crashes"]]["value"] == 1
-    assert F._watch(numbers, 2, none[0], None)["severe_said"] == ""
+    kept, left = F.choose([*none, *serious, strong])
+    # The school-route ones by students, then the serious ones by extra crashes. Before,
+    # the five places to watch put both serious ones first and left Corner 4 out.
+    assert [c.name for c in kept] == [
+        "Corner 99",
+        "Corner 2",
+        "Corner 3",
+        "Corner 1",
+        "Corner 4",
+        "Corner 12",
+        "Corner 11",
+    ]
+    assert left == []
+    # Where the stronger corners fill the list, the weak ones are left out, marked weak.
+    many_strong = [_corner(90 + n, 5, 0.1, 0) for n in range(F.MOST)]
+    kept, left = F.choose([*many_strong, serious[0], none[0]])
+    assert len(kept) == F.MOST and not any(c.weak for c in kept)
+    assert {x["name"] for x in left if x.get("weak")} == {"Corner 11", "Corner 1"}
 
 
-def test_the_reports_and_the_site_each_order_the_few_crash_corners_as_the_file_says() -> None:
-    # Geoff, 2026-12-19: both orders are decided once in the shared file
-    # (``corner_states.ORDER``). The site's numbered list puts the corners on routes to
-    # school used by 50 or more students a day first (only they have a ``school`` count),
-    # then the others, serious first in each ("one order everywhere", 1..N). The reports'
-    # places to watch keep a serious crash first, then students, then extra crashes
-    # ("keep serious crashes first"), so a serious corner off the school routes stays
-    # among their five.
+def test_the_reports_and_the_site_order_the_few_crash_corners_alike() -> None:
+    # Geoff, 2026-12-20 ("match the site's order"): the reports list the few-crash
+    # corners in the site's order, decided once in the shared file
+    # (``corner_states.ORDER``): those on routes to school used by 50 or more students a
+    # day first (only they have a ``school`` count), then the others, serious first in
+    # each. The reports' own "watch" order (serious first, then students) is gone.
     from bike_safety_ca.report import corner_states
 
     # (number, serious or fatal crashes, students on school routes, stand-out number)
@@ -945,24 +956,26 @@ def test_the_reports_and_the_site_each_order_the_few_crash_corners_as_the_file_s
     def both(order: dict | None) -> tuple[list[int], list[int]]:
         for corner in corners:
             corner.order = order
-        _, watch, _ = F.choose(corners)
+        kept, _ = F.choose(corners)
         states = corner_states.States({"corners": site, **({"order": order} if order else {})})
-        return [int(c.row.intersection) for c in watch], [c["rank"] for c in states.listing()]
+        return [int(c.row.intersection) for c in kept], [c["rank"] for c in states.listing()]
 
-    report, shown = both(None)
-    assert report == [5, 2, 3, 4, 1]  # serious first, as on main
-    assert shown == [5, 3, 2, 4, 1]  # school routes first (5 serious, then 3), then 2, 4, 1
-    # A file written before "watch" was named orders the places to watch as before.
+    # School routes first (5 serious, then 3), then 2 (serious), 4, 1: the same in both.
+    # Before, the reports' places to watch read 5, 2, 3, 4, 1.
+    assert both(None) == ([5, 3, 2, 4, 1], [5, 3, 2, 4, 1])
+    # A file written before the school routes came first orders both as it says, and a
+    # file that still names a "watch" order is read without it.
     old = {"strong": {"site": "extra"}, "few": ["serious", "school", "extra"]}
     assert both(old) == ([5, 2, 3, 4, 1], [5, 2, 3, 4, 1])
-    # A file that says other orders is followed by each, as it says.
     other = {**corner_states.ORDER, "few": ["extra", "serious"], "watch": ["extra", "school"]}
     assert both(other) == ([4, 5, 1, 3, 2], [4, 5, 1, 3, 2])
     # The stronger corners: the site's order, for the reports too (Geoff, 2026-12-19).
     assert corner_states.ORDER["strong"] == {"site": "extra"}
+    assert "watch" not in corner_states.ORDER
 
 
-def test_a_place_to_watch_says_its_serious_crash_in_both_reports(tmp_path: Path) -> None:
+def test_a_few_crash_place_says_its_serious_crash_in_both_reports(tmp_path: Path) -> None:
+    # Its caveat and its serious crash are said on its own card, in both reports.
     from bike_safety_ca.site import city_report
 
     city = _city(tmp_path)
@@ -970,55 +983,53 @@ def test_a_place_to_watch_says_its_serious_crash_in_both_reports(tmp_path: Path)
     crashes[[n for n, c in enumerate(crashes) if c["si"] == 4][0]]["sv"] = "2"
     _page(city.folder / "crash_movement_map.html", crashes)
     held = F.facts(city)
-    (watch,) = held["watch"]
-    assert watch["name"] == "Ash Street / Birch Street"
-    assert watch["severe_said"] == "One was serious."
+    place = held["entries"][-1]
+    assert place["name"] == "Ash Street / Birch Street"
+    assert place["corners"][0]["severe_said"] == "One was serious."
     for page in (city_report.briefing(held, "December 2026"), city_report.body(held, "x")):
-        part = page[page.index("Ash Street / Birch Street") :].split("</li>")[0]
-        assert "One was serious." in part
-    assert "even where one was serious or fatal" in held["watch_rule"]
+        part = page[page.index("Ash Street / Birch Street") :].split("</div></li>")[0]
+        # A tag beside the counts now, not a sentence (coordinator, 2026-12-20: each card
+        # says it in a few words).
+        assert '<li class="few">Only 2 crashes: too few to be sure · One was serious</li>' in part
+    assert "even where one was serious or fatal" in held["rule"]
 
 
-def test_a_report_without_places_to_watch_does_not_point_to_them(tmp_path: Path) -> None:
-    # Where the watch list is empty, neither report sends the reader looking for it.
+def test_no_report_points_to_places_to_watch(tmp_path: Path) -> None:
+    # The places-to-watch list is gone (Geoff, 2026-12-20): neither report sends the
+    # reader looking for it, with or without few-crash places.
     from bike_safety_ca.site import city_report
 
     city = _city(tmp_path)
     _with_months(city)
     held = F.facts(city, changes=F.street_changes(_changes(tmp_path, ELM), "town"))
-    assert held["watch"]  # the fixture has some, and the pages name them
-    assert "places to watch" in city_report.briefing(held, "December 2026")
-    held = {**held, "watch": [], "rule": held["rule"].replace(" (see the places to watch)", "")}
-    # (Its next steps are built with the list, so only these pointers are checked here.)
     brief, full = city_report.briefing(held, "December 2026"), city_report.body(held, "x")
-    assert "plans and places to watch" not in brief and "estimated routes and plans:" in brief
-    assert "and place to watch" not in full
+    for page in (brief, full):
+        assert "to watch" not in page.lower()
+    assert "estimated routes and plans:" in brief
     # Geoff, 2026-12-15: the limits say plainly what the next steps are, in both pages.
     plain = "The suggested next steps are questions to ask, not designs. What each place needs"
     assert plain in brief and plain in full
 
 
-def test_no_places_to_watch_when_enough_corners_have_stronger_evidence() -> None:
-    # Geoff, 2026-12-14: where ROOM or more corners have stronger evidence (Oakland has
-    # 42), weak ones are not named in their stead; they are left out, marked weak, why.
-    strong = [_corner(si, 4, 0.1, 0) for si in range(1, F.ROOM + 1)]
+def test_the_stronger_corners_come_first_when_the_list_is_full() -> None:
+    # Geoff, 2026-12-14: where the stronger corners fill the list (Oakland has 42), weak
+    # ones are not named in their stead; they are left out, marked weak. (Their own room,
+    # ROOM, went with the places to watch: the one cap is MOST, or the briefing's 10.)
+    strong = [_corner(si, 4, 0.1, 0) for si in range(1, F.MOST + 1)]
     weak = [_corner(si, 2, 0.1, 0) for si in range(50, 53)]
-    kept, watch, left = F.choose([*weak, *strong])
-    assert len(kept) == F.ROOM and watch == []
+    kept, left = F.choose([*weak, *strong])
+    assert len(kept) == F.MOST and not any(c.weak for c in kept)
     weak_left = [x for x in left if x["name"] in {c.name for c in weak}]
     assert len(weak_left) == 3 and all(x["weak"] for x in weak_left)
-    assert all(
-        f"{F.ROOM} or more intersections have stronger evidence" in x["why"] for x in weak_left
-    )
-    # The full report lists up to MOST, past the briefing's ten.
+    # The full report lists up to MOST.
     many = [_corner(si, 4, 0.1, 0) for si in range(1, F.MOST + 2)]
-    kept, watch, left = F.choose(many)
-    assert len(kept) == F.MOST > F.ROOM and watch == [] and not left[0].get("weak")
-    # With fewer, they are shown again; a shorter list asked for sets the bar lower.
-    kept, watch, _ = F.choose([*weak, *strong[: F.ROOM - 1]])
-    assert len(kept) == F.ROOM - 1 and len(watch) == 3
-    kept, watch, _ = F.choose([*weak, *strong[:4]], most=4)
-    assert len(kept) == 4 and watch == []
+    kept, left = F.choose(many)
+    assert len(kept) == F.MOST and not left[0].get("weak")
+    # With fewer stronger corners, the weak ones fill the rest; a shorter list cuts them.
+    kept, left = F.choose([*weak, *strong[:10]])
+    assert len(kept) == 13 and [c.weak for c in kept[10:]] == [True] * 3 and left == []
+    kept, left = F.choose([*weak, *strong[:4]], most=4)
+    assert len(kept) == 4 and not any(c.weak for c in kept) and len(left) == 3
 
 
 def test_the_report_names_only_the_stronger_corners_left_out(tmp_path: Path) -> None:
@@ -1096,11 +1107,12 @@ def test_the_briefing_keeps_the_reports_essentials(
     assert 'href="https://bikesafetyca.org/town/crash-map.html?view=unusual"' in page
     # A city whose route studies are of stations, not schools (San Francisco), is not
     # promised routes to school: both pointers to the full report say "estimated routes"
-    # (the places-to-watch line names the studied destinations itself).
+    # (the old places-to-watch line, now gone, named the studied destinations itself).
     assert "and the routes to school" not in page and "details, routes to school" not in page
     assert "the estimated walking and cycling routes, <a" in page
     # With the chance lines kept (``settle``), the line names no chance; cut, it does.
-    assert "Each place's details, estimated routes, plans" in city_report.settle(page)
+    # (Without places to watch, the line ends "estimated routes and plans".)
+    assert "Each place's details, estimated routes and plans" in city_report.settle(page)
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")
@@ -1203,8 +1215,8 @@ def test_the_briefing_fills_two_pages_where_it_can(
     page = city_report.briefing(held, "December 2026", pictures=pictures)
     risk = page[page.index('<ol class="risk">') :]
     assert "On the boundary with Elsewhere.</li>" in risk[: risk.index("</ol>")]
+    # ("watch" went with the places to watch, Geoff 2026-12-20.)
     assert city_report.filled(page) == [
-        "watch",
         "risk",
         "details",
         "pictures",
@@ -1213,12 +1225,15 @@ def test_the_briefing_fills_two_pages_where_it_can(
         "count",
         "names",
     ]
-    assert "<h2>Places to watch</h2>" in page and 'src="corner-1.webp"' in page
-    # How the places to watch are ordered, said plainly where the list is (Geoff, 2026-12-19).
-    assert "Those with a serious or fatal crash come first" in page
+    assert "Places to watch" not in page and 'src="corner-1.webp"' in page
+    # How the places are ordered, the 2-crash one after the others, said plainly where
+    # the list is (Geoff, 2026-12-19 and 2026-12-20).
+    # Cut to two sentences (coordinator, 2026-12-20); the order among those on 2 crashes
+    # is said where they start in the full report (``few_lead``).
+    assert "Places with only 2 bike crashes or fewer come last" in page
     assert "A made-up note." in page and "The model's estimate for this intersection" in page
     # The lists come before the next steps that name them.
-    assert page.index("<h2>Places to watch</h2>") < page.index("<h2>Suggested next steps</h2>")
+    assert page.index('<ol class="risk">') < page.index("<h2>Suggested next steps</h2>")
     # On screen, the full report a click away.
     assert '<a href="index.html">read the full report</a>' in page
     # Held back (a city whose details are being checked): no details, the rest kept.
@@ -1226,7 +1241,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
     assert "A made-up note." not in held_back and "details" not in city_report.filled(held_back)
     # Cutting one part removes every copy of it; cutting all leaves the plain briefing.
     assert "<!--fill:pictures-->" not in city_report.unfill(page, "pictures")
-    assert "<h2>Places to watch</h2>" in city_report.unfill(page, "pictures")
+    assert '<ol class="risk">' in city_report.unfill(page, "pictures")
     plain = city_report.unfill(page)
     assert city_report.filled(plain) == [] and "<!--" not in plain
     assert "<h2>Suggested next steps</h2>" in plain
@@ -1241,9 +1256,10 @@ def test_the_briefing_fills_two_pages_where_it_can(
         return out
 
     monkeypatch.setattr(build.pdf, "print_url", print_url)
-    size = {"chance": 0, "watch": 3, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
+    size = {"chance": 0, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
     size |= {"count": 0, "names": 0}
-    room = {"left": 7}
+    # 4, not 7: the 3 the places to watch took before are gone, so the same parts fit.
+    room = {"left": 4}
 
     def counted(_path: Path) -> list[str]:
         used = sum(size[p] for p in city_report.filled(target.read_text()))
@@ -1252,7 +1268,6 @@ def test_the_briefing_fills_two_pages_where_it_can(
     monkeypatch.setattr(plan_items, "pdf_pages", counted)
     assert build.print_briefing(target) == printed
     assert city_report.filled(target.read_text()) == [
-        "watch",
         "details",
         "pictures",
         "chance",
@@ -1272,6 +1287,85 @@ def test_the_briefing_fills_two_pages_where_it_can(
     with pytest.raises(SystemExit, match="prints on 3 pages"):
         build.print_briefing(target)
     assert city_report.filled(target.read_text()) == []
+
+
+def test_the_briefing_gives_places_on_too_few_crashes_in_short_before_cutting_its_lists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Coordinator, 2026-12-20: no briefing loses the risky list, the cards' figures or the
+    # pictures where places on 2 crashes can be given in one line instead, in the same
+    # numbered list, the lowest-ranked first and only as many as the room needs.
+    import copy
+
+    from bike_safety_ca import plan_items
+    from bike_safety_ca.site import build, city_report
+
+    city = _city(tmp_path)
+    held = F.facts(city)
+    few = held["entries"][-1]
+    assert city_report.is_few(few)
+    for n, name in enumerate(("Fir Street / Gum Street", "Holly Street / Ivy Street"), 1):
+        more = copy.deepcopy(few)
+        more |= {"id": f"corner.9{n}", "place": few["place"] + n, "name": name}
+        held["entries"].append(more)
+    held["entries"][-1]["routes"] = {**(few.get("routes") or {}), "school_trips": "n.trips"}
+    held["numbers"]["n.trips"] = {"value": 120, "text": "120"}
+    first = next(x for x in held["entries"] if x["kind"] == "corner")
+    page = city_report.briefing(held, "December 2026", pictures={first["id"]: "corner-1.webp"})
+    places = [str(few["place"] + n) for n in range(3)]
+    assert city_report.compactable(page) == places
+    # Unprinted, each place keeps its full card and nothing is given in short.
+    assert "corner short" not in city_report.settle(page)
+    assert "<!--card:" not in city_report.plain(page)
+    # The lead-in before the first of them, inside the list.
+    lead = f'<li class="lead">Places {places[0]} to {places[-1]} had only 2 bike crashes each'
+    assert lead in page
+    assert page.index(lead) < page.index(f'<span class="num">{places[0]}</span>')
+
+    target = tmp_path / city_report.BRIEFING
+    target.write_text(page)
+
+    def print_url(_url: str, out: Path) -> Path:  # the "print" is the page as it stands
+        out.write_text(target.read_text())
+        return out
+
+    monkeypatch.setattr(build.pdf, "print_url", print_url)
+    size = dict.fromkeys(city_report.filled(page), 0) | {"risk": 5, "pictures": 2}
+    room = {"left": 8}
+
+    def counted(_path: Path) -> list[str]:
+        shown = target.read_text()
+        cards = len(places) - shown.count('class="corner short')
+        used = sum(size[p] for p in city_report.filled(shown)) + cards
+        return ["page"] * (3 if used > room["left"] else 2)
+
+    monkeypatch.setattr(plan_items, "pdf_pages", counted)
+    build.print_briefing(target)
+    shown = target.read_text()
+    # Room for one full card beside the lists: the last two in short, the lists kept.
+    assert {"risk", "pictures"} <= set(city_report.filled(shown))
+    assert shown.count('class="corner short') == 2
+    assert shown.count(city_report.SHORT_LEAD) == 1
+    assert shown.index(city_report.SHORT_LEAD) < shown.index("Fir Street / Gum Street")
+    (line,) = re.findall(r'<li class="corner short[^"]*"><p>.*?</p></li>', shown)[-1:]
+    assert f'<span class="num">{places[-1]}</span>' in line
+    assert "Holly Street / Ivy Street</a>" in line
+    assert "Only 2 crashes: too few to be sure." in line
+    assert "120 students a day on estimated school routes." in line
+    assert "<!--" not in shown.replace("<!--fill:", "").replace("<!--/fill:", "")
+    # With room, every card full.
+    target.write_text(page)
+    room["left"] = 99
+    build.print_briefing(target)
+    assert "corner short" not in target.read_text()
+    # With no room for the lists even with every one in short: the parts give way as
+    # before, and no more places are given in short than the parts left need.
+    target.write_text(page)
+    room["left"] = 3
+    build.print_briefing(target)
+    shown = target.read_text()
+    assert "risk" not in city_report.filled(shown) and "pictures" in city_report.filled(shown)
+    assert shown.count('class="corner short') == 2
 
 
 def test_each_report_links_its_sources_with_their_addresses(tmp_path: Path) -> None:
@@ -1380,8 +1474,9 @@ def test_the_shared_patterns_say_their_order_and_lead_with_the_corners(tmp_path:
     assert "The pattern found at the most intersections comes first." in shown
     assert "the one with more crashes comes first." in shown
     assert (
-        "<li><strong>9 am to 3 pm</strong>: at 4 of the 5 intersections, in 4 of the 16 bike"
-        " crashes (25%).</li><li><strong>6 to 9 am</strong>: at 3 of the 5 intersections,"
+        # Of the 6 listed intersections: the 2-crash corner is one since 2026-12-20.
+        "<li><strong>9 am to 3 pm</strong>: at 4 of the 6 intersections, in 4 of the 16 bike"
+        " crashes (25%).</li><li><strong>6 to 9 am</strong>: at 3 of the 6 intersections,"
         " in 6 of the 16 bike crashes (38%).</li>"
     ) in shown
 
@@ -1394,37 +1489,32 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     from bike_safety_ca.site import city_report
 
     held = F.facts(_city(tmp_path))
-    # TC-01: the rule for places to watch gives its numbers. How the list is ordered and
-    # when it appears is a second text, so the briefing can give the rule alone.
-    assert "{" not in held["watch_rule"] + held["watch_order"]
-    assert f"fewer than {F.ROOM} intersections" in held["watch_order"]
-    assert (
-        # "Modeled, not counted" is said in the opening and the limits, not here (Geoff,
-        # 2026-12-19).
-        "Those with a serious or fatal crash come first, then those with the most students on"
-        " estimated school routes, then those with the most extra bike crashes."
-        in held["watch_order"]
-    )
+    # (The places to watch, with their rule, order and trips line, are gone since Geoff's
+    # 2026-12-20 "match the site's order": a 2-crash corner is a place, checked as one.)
+    assert "watch_rule" not in held and "watch_order" not in held
     one = next(x for x in held["entries"] if x["kind"] == "corner")
-    watch = held["watch"][0]
-    for place, n in ((one, "one"), (watch, "watch")):
-        figures = {"trips": 180, "school_trips": 162, "walk": 70, "bike": 162}
-        for k, v in figures.items():
-            held["numbers"][f"{n}.{k}"] = {"value": v, "text": f"{v:,}"}
-        place |= {
-            "trips": f"{n}.trips",
-            "trips_mode": "walking",
-            "trips_to": ["Main Street"],
-            "destination_kinds": ["downtown"],
-        }
-        place["routes"] = {
-            "heavy_children": True,
-            "school_trips": f"{n}.school_trips",
-            "school_mode": "cycling",
-            "school_walk_trips": f"{n}.walk",
-            "school_bike_trips": f"{n}.bike",
-            "schools": ["Elm Elementary School"],
-        }
+    figures = {"trips": 180, "school_trips": 162, "walk": 70, "bike": 162}
+    for k, v in figures.items():
+        held["numbers"][f"one.{k}"] = {"value": v, "text": f"{v:,}"}
+    one |= {
+        "trips": "one.trips",
+        "trips_mode": "walking",
+        "trips_to": ["Main Street"],
+        "destination_kinds": ["downtown"],
+    }
+    one["routes"] = {
+        "heavy_children": True,
+        "school_trips": "one.school_trips",
+        "school_mode": "cycling",
+        "school_walk_trips": "one.walk",
+        "school_bike_trips": "one.bike",
+        "schools": ["Elm Elementary School"],
+    }
+
+    def card_of(page: str) -> str:
+        card = page[page.index(f">{html.escape(one['name'])}<") :]
+        return card[: card.index("</div></li>")]
+
     page = city_report.body(held, "December 2026")
     badge = (
         "<strong>Estimated busy school route.</strong> The cycling routes to school of an"
@@ -1434,37 +1524,22 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
         "At least 180 people's estimated walking routes to Main Street pass through this"
         " intersection each day"
     )
-    card = page[page.index(f">{html.escape(one['name'])}<") : page.index("Places to watch")]
+    card = card_of(page)
     assert badge in card and trips + "." in card
     assert "On estimated routes to Elm Elementary." in card
-    item = page[page.index('<ol class="watch">') :]
-    item = item[: item.index("</li>")]
-    assert trips in item and badge in item
-    for shown in (card, item):
-        assert "232" not in shown and "walking and cycling" not in shown
-        assert "trips in all" not in shown and "70" not in shown
-    # Where schools are all that was studied, the school count says it on a card; a place
-    # to watch keeps its trips, the figure its list is ordered by, with the badge.
-    for place in (one, watch):
-        place |= {"destination_kinds": ["school"], "trips_to": ["Elm Elementary School"]}
-    page = city_report.body(held, "December 2026")
-    card = page[page.index(f">{html.escape(one['name'])}<") : page.index("Places to watch")]
+    assert "232" not in card and "walking and cycling" not in card
+    assert "trips in all" not in card and "70" not in card
+    # Where schools are all that was studied, the school count says it on a card.
+    one |= {"destination_kinds": ["school"], "trips_to": ["Elm Elementary School"]}
+    card = card_of(city_report.body(held, "December 2026"))
     assert badge in card and "180" not in card
-    item = page[page.index('<ol class="watch">') :]
-    item = item[: item.index("</li>")]
-    assert (
-        "<strong>Estimated busy school route.</strong> At least 180 people's estimated walking"
-        " routes to Elm Elementary School pass through this intersection each day"
-    ) in item
-    assert "162" not in item
     # Below the badge, the mode with more is said, with the schools.
-    for place in (one, watch):
-        place["destination_kinds"] = ["downtown"]
-        place["routes"] = {
-            "school_walk_trips": place["routes"]["school_walk_trips"],
-            "school_bike_trips": place["routes"]["school_bike_trips"],
-            "schools": ["Elm Elementary School"],
-        }
+    one["destination_kinds"] = ["downtown"]
+    one["routes"] = {
+        "school_walk_trips": one["routes"]["school_walk_trips"],
+        "school_bike_trips": one["routes"]["school_bike_trips"],
+        "schools": ["Elm Elementary School"],
+    }
     page = city_report.body(held, "December 2026")
     assert (
         "On estimated routes to Elm Elementary. At least 162 students' cycling routes to school"
@@ -1544,7 +1619,11 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     trimmed = {**held, "numbers": dict(held["numbers"])}
     del trimmed["numbers"]["city.listed_severe_crashes"]
     assert 'class="sev"><b>' not in city_report._headline(city_report.Facts(trimmed))
-    assert "Places to watch" in page and "Ash Street / Birch Street" in page
+    # The 2-crash corner is a numbered place now, with its caveat (Geoff, 2026-12-20).
+    assert "Places to watch" not in page and "Ash Street / Birch Street" in page
+    # Its caveat as a tag (coordinator, 2026-12-20), and the lead-in before it.
+    assert '<li class="few">Only 2 crashes: too few to be sure</li>' in page
+    assert '<li class="lead">Place 4 had only 2 bike crashes: too few to be sure.</li>' in page
     assert "Changed recently." in page and "planned date" in page
     assert "Too few crashes to tell" not in page  # no counts, so nothing to caution
     # The school routes are said on each card, so there is no section of them.
@@ -1553,7 +1632,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # The patterns follow the corners they describe, before anything else.
     if held["patterns"]:
         assert "What the crashes at these intersections have in common" in page
-        assert page.index('</ol><section class="patterns">') < page.index("Places to watch")
+        assert '</ol><section class="patterns">' in page
     assert "compared with others in the city only" in page
     # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
     assert held["entries"][0]["kind"] == "corridor"
@@ -1563,11 +1642,11 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # latest years, and no second sentence of the period.
     assert "First in" not in page and "of records from" not in page
     # An estimated busy school route (modeled school trips) is the badge, on a corner's card
-    # as on a place to watch; the all-trip count is said without one. The badge never says
+    # the all-trip count is said without one. The badge never says
     # children use the corner, and "estimated" comes before the count (#304).
     routes = held["entries"][0].setdefault("routes", {})
     # A count at or over SHOWN_TRIPS, so given (a crash count stood in before the floor).
-    trips = held["numbers"][held["watch"][0]["bike_crashes"]]
+    trips = held["numbers"][held["entries"][-1]["figures"]["bike_crashes"]]
     held["numbers"]["test.trips"] = {**trips, "value": 60, "text": "60"}
     routes |= {"heavy_children": True, "school_trips": "test.trips"}
     held["entries"][0]["trips"] = "test.trips"
@@ -1604,36 +1683,18 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     held["entries"][0]["routes"] = {}
     assert "Estimated busy school route.</" not in city_report.body(held, "December 2026")
     routes = held["entries"][0]["routes"]
-    # On a place to watch the badge follows the corner's name, inside its own item, so it
-    # is not read as the item above's.
-    watch = held["watch"][0]
-    watch["routes"] = {"heavy_children": True, "school_trips": watch["bike_crashes"]}
-    listed = city_report.body(held, "December 2026")
-    item = listed[listed.index('<li class="heavy">') :]
-    item = item[: item.index("</li>")]
-    assert item.index(watch["name"]) < item.index("Estimated busy school route")
-    # The site-visit step says the route is estimated, in the facts (a written narrative's
-    # input) as on the page (#304, review STW-02): never that children use the place.
-    assert "on an estimated busy school route" in F.STEPS["watch_visit"]
-    steps = held.get("next_steps")
-    held["next_steps"] = [
-        {"id": "step.watch_visit", "step": "watch_visit", "text": F.STEPS["watch_visit"], "for": []}
-    ]
-    shown = city_report.body(held, "December 2026")
-    assert "places to watch on an estimated busy school route." in shown
-    assert "used by children" not in shown
-    held["next_steps"] = steps if steps is not None else []
-    watch["routes"] = {}
-    # RW-01: a place to watch's route finding starts with what was found, as a corner's.
-    watch["priority_places"] = [
+    # (The places to watch, with their own badge, site-visit step and route lines, are
+    # gone, Geoff 2026-12-20; their route lines are a place's, checked here on one.)
+    # RW-01: a route finding starts with what was found.
+    routes["priority_places"] = [
         {"study": "s", "mode": "bike", "tag": "W9", "where": None, "why": "busy"}
     ]
-    watched = city_report.body(held, "December 2026")
-    assert "A priority place for cycling: busy. (s route study)" in watched
-    assert "The route study s marks" not in watched
-    watch["priority_places"] = []
+    found = city_report.body(held, "December 2026")
+    assert "A priority place for cycling: busy. (s route study)" in found
+    assert "The route study s marks" not in found
+    routes["priority_places"] = []
     # RW-02: a barrier on an unnamed street is named without its road class.
-    watch["barriers"] = [
+    routes["barriers"] = [
         {
             "study": "s",
             "mode": "bike",
@@ -1642,7 +1703,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
             "treatment": "bike lane",
             "along": True,
             "label": "unnamed secondary link (Elm Avenue to Jay Street)",
-            "helped": watch["bike_crashes"],
+            "helped": held["entries"][-1]["figures"]["bike_crashes"],
         }
     ]
     lane = city_report.body(held, "December 2026")
@@ -1651,12 +1712,12 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
         " and Jay Street would make cycling routes easier for"
     ) in lane
     assert "secondary link" not in lane
-    watch["barriers"] = []
+    routes["barriers"] = []
     # CRP-01: patterns are counted in corners, not places.
     if held["patterns"]:
         # The intersections lead each line ("at 4 of the 5 intersections, in ..."), Geoff
-        # 2026-12-13.
-        assert " of the 5 intersections, in " in page and "listed places" not in page
+        # 2026-12-13. Six: the 2-crash corner is listed too since 2026-12-20.
+        assert " of the 6 intersections, in " in page and "listed places" not in page
     # CRP-04: a priority place with its optional words missing still renders.
     held["entries"][0]["routes"]["priority_places"] = [
         {"study": None, "mode": "bike", "tag": "S1", "where": None, "why": None}
@@ -1780,7 +1841,9 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
         ("Main Street and Oak Street", "bike-kid", False),
     ]
     assert found["numbers"][near[0]["helped"]]["value"] == 50
-    assert found["watch"][0]["barriers"][0]["label"] == "Far Street and Elm Street"
+    # Ash / Birch (two crashes) is the last place since 2026-12-20, no longer watch.1.
+    last = found["entries"][-1]
+    assert last["routes"]["barriers"][0]["label"] == "Far Street and Elm Street"
     city = found["route_findings"]
     assert [p["tag"] for p in city["places"]] == ["C1"]
     # CRL-04: the corner reached, not only its corridor.
@@ -1791,7 +1854,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
         "Main Street and Oak Street",
         "Far Street and Elm Street",
     ]
-    assert [n["id"] for n in city["barriers"][2]["near"]] == ["watch.1"]
+    assert [n["id"] for n in city["barriers"][2]["near"]] == [last["id"]]
     assert found["route_studies"] == [
         {"study": "Town schools", "page": "routes-town-schools/map.html"}
     ]
@@ -1819,7 +1882,8 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     opening = page[page.index("<h2>What this report finds</h2>") : page.index("Places to start")]
     limits = page[page.index("<h2>How the list was made, and its limits</h2>") :]
     assert "modeled, not counted" in opening and "modeled, not counted" in limits
-    assert '<span class="at">At place to watch 1.</span></li>' in page
+    # Place 4: Ash / Birch, listed since 2026-12-20 (it was place to watch 1).
+    assert '<span class="at">At place 4.</span></li>' in page
     # City-wide, grouped under the study's name: each line starts with what it found.
     assert '<h3>Town schools</h3><ul class="findings"><li>A difficult crossing at <a' in page
     assert "At place 1 (Main Street / Oak Street).</span></li>" in page
@@ -1828,7 +1892,7 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     brief = city_report.briefing(found, "December 2026")
     assert "findings" in city_report.filled(brief)
     assert '<h3>Town schools</h3><ul class="findings"><li>A difficult crossing at <a' in brief
-    assert "At place 1 (Main Street / Oak Street)." in brief and "At place to watch 1." in brief
+    assert "At place 1 (Main Street / Oak Street)." in brief and "At place 4." in brief
     assert "scores 3 or more points" not in brief
 
 
@@ -2492,12 +2556,16 @@ def test_residents_report_lists_the_staff_reports_places_with_their_counts(tmp_p
     assert "uggested next steps" not in page and html.escape(build.CRASH_CREDIT) in page
     assert "next steps" not in page  # nor its limits, which point at the staff report's
     assert f'href="{A.COUNTS}"' in page
-    if found.get("watch"):
-        assert "<h2>Places to watch (too few crashes to be sure)</h2>" in page
+    assert "Places to watch" not in page  # gone, Geoff 2026-12-20
     # The counts file: one row a place, counts only, the crash credit on each row.
     rows = list(csv.DictReader(io.StringIO(A.counts_csv(found, build.CRASH_CREDIT))))
     assert [r["name"] for r in rows] == [x["name"] for x in found["entries"]]
     assert set(rows[0]) == {*A.COLUMNS, "source"}
+    # A place on 2 crashes carries its caveat in the counts too (Geoff, 2026-12-20).
+    assert rows[-1]["caveat"] == "Only 2 crashes: too few to be sure."
+    assert all(r["caveat"] == "" for r in rows[:-1])
+    # On its card, as a tag (coordinator, 2026-12-20).
+    assert '<li class="few">Only 2 crashes: too few to be sure</li>' in page
     assert all(r["source"] == build.CRASH_CREDIT for r in rows)
     held = found["numbers"]
     first = found["entries"][0]["figures"]
@@ -2648,7 +2716,6 @@ def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
         "routes": {"heavy_children": True, "barriers": [{"treatment": "protected bike lane"}]},
     }
     found["entries"][0] = corridor
-    found.setdefault("watch", [])
     found["route_findings"] = {"barriers": [{"treatment": "marked crosswalk"}], "places": []}
     held = A.residents_facts(found)
     assert held["entries"][0]["routes"] == {"heavy_children": False, "barriers": []}
@@ -2795,11 +2862,9 @@ def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None
     )
     section = page[page.index("<h2>Places to start") :]
     assert section[: section.index('<ol class="corners">')].endswith(named)
-    # One line for each listed place the plan does not name (and for each place to watch
-    # and corner the model ranks, none of them named either).
-    others = len(held.get("watch", [])) + sum(
-        1 for r in held.get("modelled_risk") or [] if not r.get("listed")
-    )
+    # One line for each listed place the plan does not name (and for each corner the
+    # model ranks, none of them named either).
+    others = sum(1 for r in held.get("modelled_risk") or [] if not r.get("listed"))
     assert page.count("The city's plan does not name this place.") == len(rest) + others
     assert f"The Made-up Active Plan names 1 of the {len(rest) + 1} places listed here." in page
     # PL-04: a plan whose url plan_sources.yaml does not mark as opening the PDF itself
@@ -2886,30 +2951,33 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     plan = {"plan": "Made-up Plan", "url": "https://example.org/p.pdf", "page_links": True}
     held = {
         "entries": [{"id": "corner.1"}],
-        "watch": [{"id": "watch.1"}, {"id": "watch.2"}],
         "modelled_risk": [{"id": "risk.1", "listed": False}, {"id": "risk.2", "listed": True}],
         "route_findings": {"places": places, "barriers": [barrier]},
         "plan_lines": {
             "plan": plan,
-            "entries": {"corner.1": [item], "watch.2": [item], route_id(places[0]): [item, item]},
+            "entries": {"corner.1": [item], route_id(places[0]): [item, item]},
             "nearest": {route_id(barrier): {**item, "street": "Pine", "metres": 64}},
         },
     }
     facts = cr.Facts(held)
     # The plan named once in the count, section by section; a corner already listed
-    # above is not counted again among the model's.
+    # above is not counted again among the model's. (No places to watch to count since
+    # Geoff's 2026-12-20 "match the site's order".)
     assert cr.plan_summary(facts) == (
-        '<p class="plan">The Made-up Plan names 1 of the 1 places listed here. It also names 1'
-        " of the 2 places to watch, 0 of the 1 intersections where the model expects the most"
-        " bike crashes (not counting the places listed here) and 1 of the 3 route-study"
-        " findings.</p>"
+        '<p class="plan">The Made-up Plan names 1 of the 1 places listed here. It also names 0'
+        " of the 1 intersections where the model expects the most bike crashes (not counting"
+        " the places listed here) and 1 of the 3 route-study findings.</p>"
     )
     # RRF-04: with no main list (and so none of the model's corners left out), no note
-    # points back to one; a place to watch that is also the model's is counted in both.
+    # points back to one.
     bare = {**held, "entries": [], "modelled_risk": [{"id": "risk.1", "listed": False}]}
     said_bare = cr.plan_summary(cr.Facts(bare))
     assert "not counting" not in said_bare and "places listed here" not in said_bare
-    assert "intersections where the model expects the most bike crashes and 1 of the 3" in said_bare
+    # The model's section leads now that no places to watch come before it.
+    assert (
+        "names 0 of the 1 intersections where the model expects the most bike crashes. It also"
+        " names 1 of the 3"
+    ) in said_bare
     link = '<a href="https://example.org/p.pdf#page=7">page 7</a>'
     said = f"Oak St, A to B (cycling, no priority given), {link}"
     # The same item twice is said once.
@@ -2923,9 +2991,9 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
         ' <span class="plan">The city\'s plan does not name it. The nearest item in the plan is'
         f" about 210 feet away: {said.replace('Oak St', 'Pine')}.</span>"
     )
-    # Every section says a plan item the same way: a place to watch's line and a route
-    # finding's note give the same words for it.
-    assert f"In the city's plan: {said}." in cr._in_plan(facts, {"id": "watch.2"})
+    # Every section says a plan item the same way: a place's line and a route finding's
+    # note give the same words for it.
+    assert f"In the city's plan: {said}." in cr._in_plan(facts, {"id": "corner.1"})
     # PRF-03: one segment described from either end is said once.
     turned = {**item, "cross_a": "B", "cross_b": "A", "page": 9}
     lines: dict[str, Any] = held["plan_lines"]  # type: ignore[assignment]
@@ -3016,27 +3084,38 @@ def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() 
             "shared_conflict": False,
         },
     ]
-    watch = [{"id": "w1", "name": "E / F", "place": "E / F", **line, "shared_with": []}]
-    steps = F.steps(entries, watch)
+    # A third place, on the line with no one named across it. (It was a place to watch
+    # before Geoff's 2026-12-20 "match the site's order"; it is numbered now.)
+    entries.append(
+        {
+            "id": "c3",
+            "place": "3",
+            "kind": "corner",
+            "corners": [{"name": "E / F", **line, "shared_with": []}],
+            "routes": {"kid_route": False},
+            "_severe": False,
+            "shared_conflict": False,
+        }
+    )
+    steps = F.steps(entries)
     assert [s for s in steps if s["step"] == "city_line"] == [
         {
             "id": "step.city_line",
             "step": "city_line",
             "text": F.STEPS["city_line"],
-            "for": ["c1", "w1"],
+            "for": ["c1", "c3"],
         }
     ]
-    assert all(s["step"] != "city_line" for s in F.steps(entries[1:]))
-    steps = F.steps(entries, watch)
-    held: dict[str, Any] = {"city": {"name": "Exampleton"}, "entries": entries, "watch": watch}
+    assert all(s["step"] != "city_line" for s in F.steps(entries[1:2]))
+    held: dict[str, Any] = {"city": {"name": "Exampleton"}, "entries": entries}
     held["next_steps"] = steps
     facts = city_report.Facts(held)
     assert city_report._across(facts, {"id": "c1", "corner": "A / B"}) == "Elmtown"
-    assert city_report._across(facts, {"id": "w1", "corner": "E / F"}) == ""
+    assert city_report._across(facts, {"id": "c3", "corner": "E / F"}) == ""
     assert city_report._across(facts, {"id": "c2", "corner": "C / D"}) is None
-    said = city_report._steps(facts, {"c1": "1", "c2": "2"})
+    said = city_report._steps(facts, {"c1": "1", "c2": "2", "c3": "3"})
     assert (
-        "<li><strong>Place 1 and place to watch E / F:</strong> ask who is responsible for the"
+        "<li><strong>Places 1 and 3:</strong> ask who is responsible for the"
         " other side of the boundary. A change there may need work from both sides.</li>"
     ) in said
     # CL-05: who is across the line is asked, not assumed; CL-06: residents are told too.
@@ -3045,11 +3124,11 @@ def test_corners_on_the_city_line_get_a_next_step_and_a_tag_on_route_findings() 
     )
     from bike_safety_ca.site import advocate_report as A
 
-    assert A._on_line_places(held) == ("place 1 and place to watch E / F", 2)
+    assert A._on_line_places(held) == ("places 1 and 3", 2)
     assert A._on_line_places({**held, "next_steps": []}) == ("", 0)
     raised = A._raise(facts, {}, {}, None)
     assert (
-        "For place 1 and place to watch E / F, ask who is responsible for the other side of the"
+        "For places 1 and 3, ask who is responsible for the other side of the"
         " boundary.</strong> Each is on the city boundary. A change there may need work from both"
         " sides.</li>"
     ) in raised
@@ -3187,7 +3266,7 @@ def test_the_list_holds_most_places_not_most_corners() -> None:
     # Geoff, 2026-12-14: a corridor counts as one place, so grouping never shortens it.
     near = [_on(1, "OAK", 37.000), _on(2, "OAK", 37.005), _on(3, "OAK", 37.010)]
     rest = [_on(si, f"ST {si}", 37.2 + si / 100) for si in range(10, 14)]
-    kept, _, left = F.choose([*near, *rest], most=3)
+    kept, left = F.choose([*near, *rest], most=3)
     assert len(F.corridors(kept)) == 3 and len(kept) == 5  # the corridor and two more
     assert all(x["why"] == "below the first 3 places" for x in left) and len(left) == 2
 
@@ -3197,7 +3276,7 @@ def test_a_corner_that_completes_a_corridor_can_still_fit() -> None:
     alone = [_on(si, f"ST {si}", 37.2 + si / 100) for si in range(10, 34)]
     oak = [_on(si, "OAK", 37.5 + (si - 101) / 500) for si in (101, 102, 103)]
     assert [len(F.corridors([*alone, *oak][:n])) for n in (25, 26, 27)] == [25, 26, 25]
-    kept, _, left = F.choose([*alone, *oak])
+    kept, left = F.choose([*alone, *oak])
     assert len(kept) == 27 and not left
 
 
@@ -3310,8 +3389,7 @@ def test_a_draft_plan_is_never_called_adopted() -> None:
     held: dict[str, Any] = {
         "city": {"name": "Exampleton"},
         "entries": entries,
-        "watch": [],
-        "next_steps": F.steps(entries, [], findings),
+        "next_steps": F.steps(entries, findings),
     }
     source = {"name": "Exampleton Active Plan (draft)", "url": "https://example.org/p.pdf"}
     adopted = city_report._steps(city_report.Facts(held), {"c1": "1"})
@@ -3578,49 +3656,31 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
 
 
 def test_the_band_maps_key_says_only_the_marks_it_has() -> None:
-    # Geoff, 2026-12-19: the map at the top numbers only the report's own places, its
-    # places to watch as W1 and on, and draws the site's other stand-out corners with no
-    # number; the caption is its key, and names only the marks the picture has.
+    # Geoff, 2026-12-19: the map at the top numbers only the report's own places and draws
+    # the site's other stand-out corners with no number; the caption is its key, and
+    # names only the marks the picture has. (The W marks for places to watch went with
+    # them, Geoff 2026-12-20: a 2-crash corner is a numbered place.)
     from bike_safety_ca.site import city_report
 
     corner = {"lat": 34.0, "lon": -118.0}
     held: dict[str, Any] = {
         "entries": [{"corners": [corner]}, {"corners": [corner, corner, corner]}],
-        "watch": [{"place": 1}, {"place": 2}],
         "numbers": {"city.standout_corners": {"value": 9, "text": "9"}},
     }
     key = city_report.band_key(city_report.Facts(held))
     assert "A number is the place's number in this report." in key
-    assert "W1 to W2 are the places to watch." in key
-    assert "one of the site's other such intersections" in key  # 9 > 4 + 2
-    assert "dashed" not in key
-    # Every stand-out corner in the report, one place to watch, one changed corner still
-    # watched: no unnumbered circles to name, and the dashed ring said.
-    held["watch"] = [{"place": 1}]
+    assert "one of the site's other such intersections" in key  # 9 > 4
+    assert "dashed" not in key and "W1" not in key and "to watch" not in key
+    # Every stand-out corner in the report and one changed corner still watched: no
+    # unnumbered circles to name, and the dashed ring said.
     held["changed_watching"] = [{"name": "A Street / B Street"}]
+    held["numbers"]["city.standout_corners"]["value"] = 5
+    key = city_report.band_key(city_report.Facts(held))
+    assert "other such" not in key
+    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
+    # One more stand-out corner than the marks: it is a circle with no number.
     held["numbers"]["city.standout_corners"]["value"] = 6
-    key = city_report.band_key(city_report.Facts(held))
-    assert "W1 is the place to watch." in key and "other such" not in key
-    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
-    # No places to watch: no W.
-    held["watch"] = []
-    assert "W1" not in city_report.band_key(city_report.Facts(held))
-    # RM-01: a place to watch the city has changed and still watches is a dashed ring
-    # with no W; the key says so, and counts it once among the marks.
-    ring = {"change_note": {"state": "watching"}}
-    held["changed_watching"] = []
-    held["watch"] = [{"place": 1, **ring}]
-    held["numbers"]["city.standout_corners"]["value"] = 5  # 4 listed corners + the ring
-    key = city_report.band_key(city_report.Facts(held))
-    assert "W1" not in key and "other such" not in key
-    assert "A dashed grey ring is a corner the city has changed, still being watched." in key
-    assert key.endswith("Place to watch 1 is one.")
-    # One of two: the other keeps its own number.
-    held["watch"] = [{"place": 1, **ring}, {"place": 2, "change_note": {"state": "noted"}}]
-    held["numbers"]["city.standout_corners"]["value"] = 7
-    key = city_report.band_key(city_report.Facts(held))
-    assert "W2 is a place to watch." in key and "W1" not in key
-    assert "Place to watch 1 is one." in key and "other such" in key  # 7 > 4 + 1 + 1
+    assert "other such" in city_report.band_key(city_report.Facts(held))
 
 
 def test_the_restyled_report_and_briefing(tmp_path: Path) -> None:
@@ -4080,23 +4140,20 @@ def test_a_findings_deck_lists_every_place_and_links_each_number_to_a_slide(
 def test_next_step_numbers_link_only_the_places_the_deck_lists() -> None:
     from bike_safety_ca.site import findings_deck
 
-    label = "Places 2 and 13, and places to watch 1 and 3 in the full report"
+    # Place 20 is not on the deck's slides: its number is said, not linked.
+    label = "Places 2, 13 and 20"
     linked = findings_deck._linked_numbers(label, {"1", "2", "13"})
-    assert linked.startswith(
-        'Places <a href="#place-2">2</a> and <a href="#place-13">13</a>, and places to watch 1'
-    )
+    assert linked == ('Places <a href="#place-2">2</a>, <a href="#place-13">13</a> and 20')
     with pytest.raises(ValueError, match="place 7"):
         findings_deck._numbered(['<section aria-label="x"><a href="#place-7">7</a></section>'])
 
 
-def test_a_watch_only_step_and_a_stacked_deck_s_links(tmp_path: Path) -> None:
-    # AP-02: "Place to watch 1" leads its label and is not a listed place; AP-01: a
-    # stacked deck (a phone) scrolls to the slide a number links to, also on a second
-    # tap of a link to the slide already in the address (no hashchange fires then).
-    from bike_safety_ca.site import deck, findings_deck
+def test_a_stacked_deck_s_links() -> None:
+    # AP-01: a stacked deck (a phone) scrolls to the slide a number links to, also on a
+    # second tap of a link to the slide already in the address (no hashchange fires
+    # then). (AP-02's "Place to watch 1" label went with the places to watch.)
+    from bike_safety_ca.site import deck
 
-    label = findings_deck._linked_numbers("Place to watch 1 in the full report", {"1"})
-    assert "href" not in label
     assert "else if(s[asked()])s[asked()].scrollIntoView();" in deck.SCRIPT
     assert "addEventListener('hashchange',go)" in deck.SCRIPT
     # AP-03: only a slide number (#n) is handled; #main (Skip to content) keeps the
@@ -4157,31 +4214,41 @@ def test_a_cleared_corner_leaves_the_list_altogether(tmp_path: Path) -> None:
     assert [e["place"] for e in found["entries"]] == list(range(1, len(found["entries"]) + 1))
 
 
-def test_a_changed_place_to_watch_stays_a_place_to_watch_with_a_note(tmp_path: Path) -> None:
-    # CS-04: the places to watch are not ranked, so a changed one keeps its place there,
-    # with what is known so far, and is not moved to "Changed, still watching".
+def test_a_changed_few_crash_corner_still_watched_is_named_with_its_caveat(
+    tmp_path: Path,
+) -> None:
+    # CS-04 before 2026-12-20: a changed place to watch kept its place there, since that
+    # list was not ranked. Now a 2-crash corner is a ranked place (Geoff, "match the
+    # site's order"), so a changed one still watched leaves the list as any watched
+    # corner does, and is named under "Changed, still watching" with its caveat, as the
+    # city page names it.
     city = _city(tmp_path)
     before = F.facts(city)
-    (w,) = before["watch"]
+    w = before["entries"][-1]["corners"][0]
+    assert w["name"] == "Ash Street / Birch Street" and w["few"]
     rows = [_changed([w["lat"], w["lon"]], "watching", "fewer")]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
     found = F.facts(city)
-    (kept,) = found["watch"]
-    assert kept["name"] == w["name"]
-    assert kept["change_note"]["state"] == "watching"
-    assert found["changed_watching"] == []
-    assert [e["name"] for e in found["entries"]] == [e["name"] for e in before["entries"]]
-    # RM-01: on the band map it is the crash map's dashed ring, with no W label, and
-    # the map's key says so.
+    (watched,) = found["changed_watching"]
+    assert watched["name"] == w["name"] and watched["state"] == "watching"
+    assert watched["few"] == "Only 2 crashes: too few to be sure."
+    assert [e["name"] for e in found["entries"]] == [e["name"] for e in before["entries"][:-1]]
+    assert found["left_out"] == []
+    # On the band map it is the crash map's dashed ring, with no number, and the map's
+    # key says so.
     from bike_safety_ca.site import build, city_report
 
     assert '"W1"' not in build.report_marks(found)
     key = city_report.band_key(city_report.Facts(found))
-    assert "W1" not in key and "Place to watch 1 is one." in key
     assert "A dashed grey ring is a corner the city has changed, still being watched." in key
+    page = city_report.body(found, "December 2026")
+    changed = page[page.index('<table class="changed">') :]
+    row = changed[changed.index(html.escape(w["name"])) :]
+    assert "too few to be sure" in row[: row.index("</tr>")]
+    # Only noted: it keeps its place, with the note.
     rows = [_changed([w["lat"], w["lon"]], "noted", "no_lower")]
     (city.folder / "rough_change.json").write_text(json.dumps({"corners": rows}))
-    (kept,) = F.facts(city)["watch"]
+    kept = F.facts(city)["entries"][-1]["corners"][0]
     assert kept["name"] == w["name"] and kept["change_note"]["reason"] == "no_lower"
 
 
@@ -4216,52 +4283,6 @@ def test_no_watching_corner_is_promoted_into_the_list(tmp_path: Path) -> None:
     assert "ranked below the 0" not in city_report.body(F.facts(city, most=1), "December 2026")
 
 
-def test_a_place_to_watch_shows_the_students_its_list_is_ordered_by(tmp_path: Path) -> None:
-    # Report follow-up (2026-12-19): the places to watch are ordered by their students on
-    # estimated school routes after a serious crash, so each entry gives that figure; a
-    # place whose only destinations are schools gave its trips (another count of the same
-    # students), so a place with more students could read as having fewer.
-    from bike_safety_ca.site import city_report
-
-    held = F.facts(_city(tmp_path))
-    watch = held["watch"][0]
-    for k, v in {"students": 169, "trips": 142}.items():
-        held["numbers"][f"watch.{k}"] = {"value": v, "text": f"{v:,}"}
-    watch |= {
-        "students": "watch.students",
-        "trips": "watch.trips",
-        "trips_mode": "cycling",
-        "trips_to": ["Elm High School"],
-        "destination_kinds": ["school"],
-        "routes": {"heavy_children": True, "schools": ["Elm High School"]},
-    }
-
-    def item() -> str:
-        page = city_report.body(held, "December 2026")
-        found = page[page.index('<ol class="watch">') :]
-        return found[: found.index("</li>")]
-
-    said = (
-        "<strong>Estimated busy school route.</strong> The routes to school of an estimated"
-        " 169 students pass through this intersection each school day."
-    )
-    assert said in item() and "142" not in item()
-    # Other destinations studied: their trips are another figure, and both are given.
-    watch["destination_kinds"] = ["school", "downtown"]
-    assert said in item() and "At least 142 people" in item()
-    # Under 50 students: the figure without the badge.
-    held["numbers"]["watch.students"] = {"value": 30, "text": "30"}
-    watch["routes"] = {"heavy_children": False}
-    assert "busy school route" not in item()
-    assert "The routes to school of an estimated 30 students" in item()
-    # The briefing's one-line rows give the figure too, with the site's number.
-    brief = city_report.briefing(held, "December 2026")
-    row = brief[brief.index('<ol class="watch">') :]
-    row = row[: row.index("</li>")]
-    assert "On the routes to school of an estimated 30 students a day." in row
-    assert f"[site {watch['site_number']}]</span>:" in row
-
-
 def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
     # Report follow-up (2026-12-19): a schools study and a downtown study flagging the same
     # stretch for the same reasons read as one finding said twice. It is given once, with
@@ -4269,7 +4290,14 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
     from bike_safety_ca.site import city_report
 
     held = F.facts(_city(tmp_path))
-    watch = held["watch"][0]
+    # Checked on the 2-crash place, a place to watch before Geoff's 2026-12-20 change.
+    place = held["entries"][-1]
+    watch = place["routes"]
+
+    def card(page: str) -> str:
+        found = page[page.index(html.escape(place["name"])) :]
+        return found[: found.index("</div></li>")]
+
     for k, v in {"few": 29, "many": 492}.items():
         held["numbers"][f"watch.{k}"] = {"value": v, "text": f"{v:,}"}
     street = {
@@ -4283,8 +4311,7 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
         {**street, "study": "Downtown Town", "people": "watch.many"},
     ]
     page = city_report.body(held, "December 2026")
-    found = page[page.index('<ol class="watch">') :]
-    found = found[: found.index("</li>")]
+    found = card(page)
     assert found.count("A difficult street for cycling on the street between Elm Avenue") == 1
     assert "about 492 people" in found and "about 29 people" not in found
     assert "(Town schools and Downtown Town route studies)" in found
@@ -4294,8 +4321,7 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
         {**street, "study": "Town schools", "people": "watch.many", "lat": 37.1, "lon": -122.1},
     ]
     page = city_report.body(held, "December 2026")
-    found = page[page.index('<ol class="watch">') :]
-    found = found[: found.index("</li>")]
+    found = card(page)
     assert found.count("A difficult street for cycling") == 2
     # A street one study found in two stretches and another in one of them is two
     # findings: neither study is credited with a stretch it did not find.
@@ -4322,8 +4348,7 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
         },
     ]
     page = city_report.body(held, "December 2026")
-    found = page[page.index('<ol class="watch">') :]
-    found = found[: found.index("</li>")]
+    found = card(page)
     assert "(Town schools route study)" in found and "(Downtown Town route study)" in found
     assert "route studies)" not in found
 
@@ -4337,13 +4362,13 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
     held = F.facts(_city(tmp_path))
     numbers = [c["site_number"] for e in held["entries"] for c in e["corners"]]
     assert numbers == list(range(1, len(numbers) + 1))
-    assert held["watch"][0]["site_number"] == len(numbers) + 1
+    # The 2-crash corner is the last place, numbered as on the site (Geoff, 2026-12-20).
+    assert held["entries"][-1]["name"] == "Ash Street / Birch Street"
     page = city_report.body(held, "December 2026")
     assert page.count(city_report.SITE_NUMBERS) == 1
     for entry in held["entries"]:
         said = ", ".join(str(c["site_number"]) for c in entry["corners"])
         assert f'<span class="site-no">[site {said}]</span>' in page
-    assert f"[site {len(numbers) + 1}]</span>:" in page
     # The residents' report starts its list in its own words, and says it there too.
     from bike_safety_ca.site import advocate_report
 
@@ -4353,8 +4378,71 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
     for entry in held["entries"]:
         for corner in entry["corners"]:
             corner.pop("site_number")
-    held["watch"][0].pop("site_number")
     page = city_report.body(held, "December 2026")
     assert 'class="site-no"' not in page and city_report.SITE_NUMBERS not in page
     resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
     assert city_report.SITE_NUMBERS not in resident
+
+
+def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review R2C-01 to R2C-04 (2026-12-20): a group of intersections where only some rest
+    # on too few crashes keeps its street study, names the weak ones with their caveat and
+    # the others with their chance line (cross streets escaped), and its deck tag says how
+    # many of its intersections are too few; a group all on too few crashes has no street
+    # study, only the look again. The names are made up.
+    from bike_safety_ca.site import city_report, findings_deck
+
+    rows = list(CORNERS)
+    rows[0] = (1, "A <West> / Main Street", "A WEST; MAIN STREET", *CORNERS[0][3:])
+    rows[2] = (*CORNERS[2][:3], 2, *CORNERS[2][4:])  # Pine Street: two crashes
+    monkeypatch.setitem(globals(), "CORNERS", rows)
+    found = F.facts(_city(tmp_path / "mixed"))
+    group = found["entries"][0]
+    assert group["kind"] == "corridor" and group["name"] == "Main Street"
+    assert [bool(c.get("few")) for c in group["corners"]] == [False, False, True]
+    page = city_report.body(found, "x")
+    assert "A <West>" not in page and "At A &lt;West&gt; and Oak Street, " in page
+    assert "At Pine Street: only 2 crashes: too few to be sure." in page
+    steps = {s["step"]: s["for"] for s in found["next_steps"]}
+    assert group["id"] in steps["corridor_study"]
+    assert group["id"] not in steps.get("few_recheck", [])
+    assert findings_deck._few_tag(group) == "1 of its 3 intersections: too few crashes to be sure"
+    places = "".join(findings_deck._places(city_report.Facts(found), {}))
+    assert "1 of its 3 intersections: too few crashes to be sure" in places
+    # A serious crash moves a weak corner up among the weak only: the words say so.
+    words = city_report.order(city_report.Facts(found))
+    assert "and among places with more than 2 bike crashes, a serious or fatal crash" in words
+    assert "Among those with more than 2 bike crashes, a serious" in found["rule"]
+    # One corner alone: its count and its serious crash, as its card says them.
+    single = found["entries"][-1]
+    assert findings_deck._few_tag(single) == "Only 2 crashes: too few to be sure"
+    serious = {**single, "corners": [{**single["corners"][0], "severe_said": "One was serious."}]}
+    assert findings_deck._few_tag(serious) == (
+        "Only 2 crashes: too few to be sure · One was serious"
+    )
+    # Every corner of the group on two crashes: no street study, a look again.
+    rows = [(*r[:3], 2, *r[4:]) if r[0] in (1, 2, 3) else r for r in rows]
+    monkeypatch.setitem(globals(), "CORNERS", rows)
+    found = F.facts(_city(tmp_path / "few"))
+    group = next(x for x in found["entries"] if x["kind"] == "corridor")
+    steps = {s["step"]: s["for"] for s in found["next_steps"]}
+    assert group["id"] not in steps.get("corridor_study", [])
+    assert group["id"] in steps["few_recheck"]
+    assert findings_deck._few_tag(group) == "Each intersection: too few crashes to be sure"
+    # Round 2: a group past the deck's own slides says each weak intersection's count and
+    # serious crash under its row. Here it ranks below a stronger corner and is fourth.
+    assert group["corners"][0]["severe_said"] == "One was serious."  # the serious crash at 1
+    others = [x for x in found["entries"] if x is not group]
+    order = [*others[:3], group, *others[3:]]
+    held = {**found, "entries": [{**x, "place": n} for n, x in enumerate(order, start=1)]}
+    assert group["id"] not in {x["id"] for x in findings_deck.shown(held)}
+    places = "".join(findings_deck._places(city_report.Facts(held), {}))
+    row = places[places.index('data-place="4"') :]
+    row = row[: row.index("</li>")]
+    assert (
+        '<p class="fewline">At A &lt;West&gt;: only 2 crashes: too few to be sure. One was'
+        " serious. At Oak Street: only 2 crashes: too few to be sure. At Pine Street: only 2"
+        " crashes: too few to be sure.</p>"
+    ) in row

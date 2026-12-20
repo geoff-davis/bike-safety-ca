@@ -585,9 +585,6 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
 .report table.along td.sev { color: var(--sev); font-weight: 600; }
 .report a.pic img { display: block; width: 160px; height: auto; border: 1px solid var(--line); }
 .report .routes { color: var(--muted); }
-/* A place to watch's route findings, one to a line under its counts. */
-.report ol.watch .routes { display: block; padding-left: .8em; text-indent: -.8em; }
-.report ol.watch .routes::before { content: "– "; }
 .report .redesign { border-left: 3px solid var(--accent); padding-left: 8px; margin-top: 6px; font-size: 0.95em; }
 .report :is(ul.patterns, ul.findings, ol.risk) { padding-left: 20px; }
 .report ul.since { padding-left: 18px; margin: 2px 0 4px; }
@@ -639,7 +636,7 @@ main.report { max-width: 760px; --sev: #9b1c1c; }
   .report ul.stats { margin: 1px 0 3px; gap: 2px 4px; }
   .report ul.stats li { font-size: 7.5pt; padding: 0 4px; }
   .report table.along { font-size: 7.5pt; margin: 1px 0 3px; }
-  .report .watch li, .report .findings li, .report .risk li { break-inside: avoid; }
+  .report .findings li, .report .risk li { break-inside: avoid; }
   .report .sub { font-size: 8pt; }
   .report a { color: inherit; text-decoration: none; }
   .report section.credits p { font-size: 6.5pt; line-height: 1.2; }
@@ -747,6 +744,20 @@ main.report { max-width: 960px; }
 @media print {
   .report.briefing .cmp .row { grid-template-columns: .95in minmax(0, 1fr) .3in; }
   .report.briefing ul.stats { margin: 0 0 1px; }
+}
+/* A place on too few crashes to be sure: its tag beside the counts; the lead-in before
+   the first such place, across the list; in the briefing, where room runs out, such a
+   place in one line (city_report.py: few_tag, few_lead, _brief_short). */
+.report ul.stats li.few { border-style: dashed; color: var(--muted); }
+.report ol.corners li.lead { grid-column: 1 / -1; font-weight: 600; margin: 4px 0 0; }
+.report ol.corners li.corner.short { display: block; border: 0; border-left: 3px solid var(--line);
+  border-radius: 0; padding: 2px 0 2px 8px; break-inside: avoid; }
+.report ol.corners li.corner.short.severe { border-left-color: var(--sev); }
+.report li.corner.short p { margin: 0; }
+.report li.corner.short .num { display: inline-block; margin-right: 2px; }
+@media print {
+  .report ol.corners li.lead { font-size: 8pt; margin: 2px 0 1px; break-after: avoid; }
+  .report.briefing ol.corners li.corner.short { margin: 0 0 2px; padding: 0 0 0 6px; font-size: 8pt; }
 }
 /* The QR code comes first in the band, for the float without a map; with one, last. */
 .report .band:has(> figure.bmap) figure.qr { order: 3; }
