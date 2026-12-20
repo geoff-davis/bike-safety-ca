@@ -162,11 +162,22 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
     entries = facts.held["entries"]
     busy = sum(1 for x in entries if _school(x))
     n = len(entries)
+    # "The one listed place", "Both places", "All 5 places", "One of the 9 places", "4 of
+    # the 9 places": never "1 of the 1"; and the routes pass through each one (review RW-03).
+    if n == 1:
+        who = "The one listed place"
+    elif busy == n:
+        who = "Both places" if n == 2 else f"All {n} places"
+    elif busy == 1:
+        who = f"One of the {n} places"
+    else:
+        who = f"{busy} of the {n} places"
     school = (
-        f'<p class="note"><b>{busy} of the {n} places</b> {"is" if busy == 1 else "are"} on'
-        " an estimated busy school route: the route studies estimate that the walking or"
-        f" the cycling routes to school of {facts_module.HEAVY_SCHOOL_TRIPS} or more students"
-        " pass through each school day (modeled, not counted).</p>"
+        f'<p class="note"><b>{who}</b> {"is" if busy == 1 else "are"} on'
+        f" {'an estimated busy school route' if busy == 1 else 'estimated busy school routes'}:"
+        " the route studies estimate that the walking or the cycling routes to school of"
+        f" {facts_module.HEAVY_SCHOOL_TRIPS} or more students pass through"
+        f" {'it' if busy == 1 else 'each of them'} every school day (modeled, not counted).</p>"
         if busy
         else ""
     )
@@ -262,7 +273,9 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
     said = cr.few_line(entry)
     few = f'<p class="note"><b>{e(said)}</b></p>' if said else ""
     hurt = (
-        f'<p class="note">{facts.text(entry["figures"]["severe_crashes"])} of the bike crashes'
+        # "Of the 14 bike crashes, 1 was ...", not a sentence led by a bare count.
+        f'<p class="note">Of the {facts.text(entry["figures"]["bike_crashes"])} bike crashes,'
+        f" {facts.text(entry['figures']['severe_crashes'])}"
         f" {'was' if severe == 1 else 'were'} serious or fatal.</p>"
         if severe and not (said and entry["kind"] != "corridor")
         else ""
@@ -328,8 +341,8 @@ def _patterns(facts: cr.Facts) -> str:
     return _slide(
         '<div class="words"><h2>What the crashes have in common</h2>'
         # Said first what the slide is (Geoff, 2026-12-20), not a fragment.
-        '<p class="note">These are things that the bike crashes at several of the report\'s'
-        f" {facts.text('city.listed')} intersections share. The one found at the most"
+        '<p class="note">These are patterns shared by the bike crashes at several of the'
+        f" report's {facts.text('city.listed')} intersections. The one found at the most"
         " intersections comes first.</p></div>"
         f'<div class="bars common">{rows}{more}</div>',
         "Patterns",

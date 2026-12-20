@@ -219,6 +219,8 @@ def _study(
 
 
 def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
+    from bike_safety_ca.site import city_report
+
     found = F.facts(_city(tmp_path))
     names = [e["name"] for e in found["entries"]]
     # Corner 7 does not stand out.
@@ -232,7 +234,9 @@ def test_choose_rank_and_leave_out(tmp_path: Path) -> None:
     assert last["corners"][0]["few"] == "Only 2 crashes: too few to be sure."
     assert found["numbers"][last["figures"]["bike_crashes"]]["value"] == 2
     assert found["numbers"]["city.listed_few"]["value"] == 1
-    assert "2 bike crashes or fewer" in found["rule"]
+    # The rule no longer repeats where weak places come (report-wording pass,
+    # 2026-12-20: said once, where the list starts, and in the limits' line on chance).
+    assert "2 bike crashes or fewer" in city_report.order(city_report.Facts(found))
     # Three listed corners on Main Street make one corridor entry, at its best corner's place.
     assert found["entries"][0]["kind"] == "corridor"
     assert found["entries"][0]["name"] == "Main Street"
@@ -995,7 +999,9 @@ def test_a_few_crash_place_says_its_serious_crash_in_both_reports(tmp_path: Path
         # A tag beside the counts now, not a sentence (coordinator, 2026-12-20: each card
         # says it in a few words).
         assert '<li class="few">Only 2 crashes: too few to be sure · One was serious</li>' in part
-    assert "even where one was serious or fatal" in held["rule"]
+    # Said in the limits' line on chance now, not in the rule (report-wording pass,
+    # 2026-12-20: one place on the page for it).
+    assert "even where one was serious or fatal" in city_report.body(held, "x")
 
 
 def test_no_report_points_to_places_to_watch(tmp_path: Path) -> None:
@@ -1503,7 +1509,10 @@ def test_the_shared_patterns_say_their_order_and_lead_with_the_corners(tmp_path:
     shown = city_report._patterns(city_report.Facts(held))
     # Geoff (2026-12-20): the intro says first what the section is, then the order in
     # one short sentence; the tie order is left to the list itself.
-    assert shown.count("These are things that the bike crashes at several of the listed") == 1
+    # Report-wording pass (2026-12-20): "patterns shared by" for "things that ... share".
+    assert (
+        shown.count("These are patterns shared by the bike crashes at several of the listed") == 1
+    )
     assert "The one found at the most intersections comes first." in shown
     assert (
         # Of the 6 listed intersections: the 2-crash corner is one since 2026-12-20.
@@ -1665,7 +1674,8 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     if held["patterns"]:
         assert "What the crashes at these intersections have in common" in page
         assert '</ol><section class="patterns">' in page
-    assert "compared with others in the city only" in page
+    # The rule says it (report-wording pass, 2026-12-20: the limits' own bullet repeated it).
+    assert "compared with each other, never with other cities" in page
     # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
     assert held["entries"][0]["kind"] == "corridor"
     assert " similar intersections would usually have about " in page
@@ -2268,7 +2278,8 @@ def test_a_crossing_priority_only_for_a_missed_crosswalk_is_left_out(
     study = {"study": "s", "priority": [kept], "_folder": tmp_path / "site"}
     found = F.route_findings(F.Numbers(), [study], osm, [])
     assert [p["tag"] for p in found["places"]] == ["C4"]
-    assert "can lower a crossing's score. The crossing is kept if it still" in found["rule"]
+    # Report-wording pass (2026-12-20): one sentence for the two.
+    assert "can lower a crossing's score, but the crossing is kept if it still" in found["rule"]
     assert "Crossings and changes" not in found["rule"]
 
 
@@ -2695,7 +2706,8 @@ def test_residents_report_points_to_the_plan_page_of_each_place_in_it(tmp_path: 
         plans={first["id"]: {"page": 12, **plan}},
         plan_source=plan,
     )
-    assert "Town Active Plan" in page and f"place {first['place']} (page 12)" in page
+    # One place in the plan is cited directly (report-wording pass, review RW-02).
+    assert "Town Active Plan" in page and f"place {first['place']} (page 12 of the" in page
     # Without a listed plan the step is left out; with no place in it, no pages.
     assert "Point to the city's own plan" not in A.body(found, "December 2026", WHO)
     alone = A.body(found, "December 2026", WHO, plan_source=plan)
@@ -2973,7 +2985,8 @@ def test_a_place_on_a_street_the_plan_names_without_limits() -> None:
         f' <span class="plan">The city\'s plan names this street but not where along it: {said}.</span>'
     )
     # The count of places the plan names is not raised by a street named without limits.
-    assert "0 of the 2 places listed here" in cr.plan_summary(facts)
+    # "none of the 2", not "0 of the 2" (report-wording pass, 2026-12-20): the count is the same.
+    assert "none of the 2 places listed here" in cr.plan_summary(facts)
 
 
 def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
@@ -3009,10 +3022,12 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     # The plan named once in the count, section by section; a corner already listed
     # above is not counted again among the model's. (No places to watch to count since
     # Geoff's 2026-12-20 "match the site's order".)
+    # A list of one is "the one" or "no" (report-wording pass, 2026-12-20: "1 of the 1
+    # places" and "0 of the 1 intersections" did not read); the counts are as before.
     assert cr.plan_summary(facts) == (
-        '<p class="plan">The Made-up Plan names 1 of the 1 places listed here. It also names 0'
-        " of the 1 intersections where the model expects the most bike crashes (not counting"
-        " the places listed here) and 1 of the 3 route-study findings.</p>"
+        '<p class="plan">The Made-up Plan names the one place listed here. It also names no'
+        " intersection where the model expects the most bike crashes (not counting the"
+        " places listed here) and 1 of the 3 route-study findings.</p>"
     )
     # RRF-04: with no main list (and so none of the model's corners left out), no note
     # points back to one.
@@ -3021,7 +3036,7 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     assert "not counting" not in said_bare and "places listed here" not in said_bare
     # The model's section leads now that no places to watch come before it.
     assert (
-        "names 0 of the 1 intersections where the model expects the most bike crashes. It also"
+        "names no intersection where the model expects the most bike crashes. It also"
         " names 1 of the 3"
     ) in said_bare
     link = '<a href="https://example.org/p.pdf#page=7">page 7</a>'
@@ -3272,8 +3287,9 @@ def test_corners_on_the_city_line_are_counted_in_the_summary_and_the_counts_file
     facts = city_report.Facts(held)
     # CL-02: the listed places are the denominator; neighbours are not tied to each place.
     assert city_report.on_line_count(facts) == (
-        '<p class="line">2 of the 3 places are on the city boundary. Changes there may need work'
-        " from both sides of it.</p>"
+        # Not led by a bare count (report-wording pass, 2026-12-20).
+        '<p class="line">Of the 3 places, 2 are on the city boundary. Changes there may need'
+        " work from both sides of it.</p>"
     )
     # With a different city across at each place, no one city is named for both;
     # one shared by every place is.
@@ -3448,7 +3464,17 @@ def test_a_draft_plan_is_never_called_adopted() -> None:
     plans = {"c1": {"page": 12}}
     raised = A._raise(drafted, {}, plans, {**source, "draft": True})
     assert "is a draft plan for walking and cycling" in raised
-    assert "proposes projects at place 1 (page 12)" in raised
+    # Report-wording pass (2026-12-20, review RW-02): one place is cited directly, with
+    # what its page is a page of; several are listed after what the list cites.
+    assert "It proposes a project at place 1 (page 12 of the plan's PDF)." in raised
+    two = {"c1": {"page": 12}, "c2": {"page": 14}}
+    held2 = {**held, "entries": [*entries, {**entries[0], "id": "c2", "place": "2"}]}
+    drafted2 = city_report.Facts({**held2, "plan_draft": True})
+    assert (
+        "It proposes projects at these places, each with its page in the plan's PDF: place 1"
+        " (page 12) and place 2 (page 14)."
+        in A._raise(drafted2, {}, two, {**source, "draft": True})
+    )
     assert "already agreed" not in raised and "sets the city" not in raised
     assert "already agreed" in A._raise(drafted, {}, plans, source)
 
@@ -3863,8 +3889,13 @@ def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None
         plans={first["id"]: plans["corner.1"]},
         plan_source={"name": plan["plan"], "url": plan["url"]},
     )
-    assert f"place {first['place']} (proposed projects, ID 3007)" in page
-    assert "by the row of the plan's project tables" in page and "PDF" not in page
+    # Report-wording pass (2026-12-20, review RW-02): one place, cited directly as a row
+    # of the plan's project tables.
+    assert (
+        f"It has a project at place {first['place']} (proposed projects, ID 3007, in the plan's"
+        " project tables)." in page
+    )
+    assert "PDF" not in page
 
 
 def test_a_place_gives_three_plan_items_and_counts_the_rest() -> None:
@@ -4369,7 +4400,8 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
     ]
     page = city_report.body(held, "December 2026")
     found = card(page)
-    assert found.count("A difficult street for cycling on the street between Elm Avenue") == 1
+    # Report-wording pass (2026-12-20): an unnamed street after a comma, not "on the street".
+    assert found.count("A difficult street for cycling, the street between Elm Avenue") == 1
     assert "about 492 people" in found and "about 29 people" not in found
     assert "(Town schools and Downtown Town route studies)" in found
     # One study's two spots worded alike are two places.
@@ -4504,11 +4536,14 @@ def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
     words = city_report.order(city_report.Facts(found))
     # Short sentences (coordinator, 2026-12-20): the stronger places first, by the model.
     assert "Places with more than 2 bike crashes come first, ordered by how many" in words
-    assert "A serious or fatal crash is noted at its place but does not move it up." in words
+    assert "serious or fatal crash is noted at its place but does not move it up." in words
     # The rule no longer repeats the order said where the list starts (Geoff,
     # 2026-12-20: no repetition), but a serious crash still moves a weak place up among
     # the weak, so "does not move it up" is said of the stronger only (R2C-08).
-    assert "Among those with more than 2 bike crashes, a serious" in found["rule"]
+    # Report-wording pass (2026-12-20): the rule no longer gives the order at all, and the
+    # list's start says "does not move it up" of the stronger places only.
+    assert "Among them, a serious or fatal crash is noted at its place" in words
+    assert "serious" not in found["rule"]
     # One corner alone: its count and its serious crash, as its card says them.
     single = found["entries"][-1]
     assert findings_deck._few_tag(single) == "Only 2 crashes: too few to be sure"

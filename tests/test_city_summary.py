@@ -86,14 +86,24 @@ def summary(facts: dict[str, Any]) -> str:
 
 def test_the_opening_says_what_the_corners_are_and_why_they_matter() -> None:
     # Plain wording (2026-12-14): who recorded what, one idea a sentence, counts in digits.
+    # Report-wording pass (2026-12-20): what the list is and what a similar intersection
+    # is come first, the model is named with its figure, and no sentence opens on a bare
+    # count. The figures are as before.
     assert summary(made_up()) == (
+        "This report lists 3 intersections in Testville where police recorded more bike"
+        " crashes than at similar intersections. A similar intersection is one with the same"
+        " kinds of streets, traffic and surroundings. Police recorded 12 bike crashes at them"
+        " from 2015 through Nov 2026. Of those, 2 were serious or fatal. By the site's crash"
+        " model, similar intersections would usually have about 1.5 bike crashes in total"
+        " over the same years. Of the 3 intersections, 2 are on estimated busy school routes:"
+        " Elm Road / Oak Street 1 and Elm Road / Oak Street 2. The walking or cycling routes"
+        " to school of an estimated 50 or more students pass through each of them every"
+        " school day. These routes are modeled, not counted. Of the 12 bike crashes, 8 were"
+        " broadside crashes."
+    )
+    # Where the page has said what the list is (the residents' opening), the counts lead.
+    assert c._summary(c.Facts(made_up()), introduced=True).startswith(
         "Police recorded 12 bike crashes at these 3 intersections in Testville from 2015"
-        " through Nov 2026. Of those, 2 were serious or fatal. Similar intersections would"
-        " usually have about 1.5 bike crashes in total over the same years. 2 of the"
-        " intersections are on estimated busy school routes: Elm Road / Oak Street 1 and Elm"
-        " Road / Oak Street 2. The walking or cycling routes to school of an estimated 50 or"
-        " more students pass through each of them every school day. These routes are modeled,"
-        " not counted. Of the 12 bike crashes, 8 were broadside crashes."
     )
 
 
@@ -102,11 +112,12 @@ def test_the_opening_says_how_many_rest_on_too_few_crashes() -> None:
     does not count them as strong evidence: it says how many there are."""
     text = summary(made_up(corners=10, kids=0, few=8))
     assert (
-        "Similar intersections would usually have about 5.0 bike crashes in total over the same"
-        " years. 8 of the 10 intersections had only 2 bike crashes or fewer each: too few to"
-        " be sure. They are listed after the others." in text
+        # Report-wording pass (2026-12-20): not led by a bare count.
+        "similar intersections would usually have about 5.0 bike crashes in total over the same"
+        " years. At 8 of the 10 intersections, police recorded only 2 bike crashes or fewer"
+        " each: too few to be sure. They are listed after the others." in text
     )
-    assert "1 of the 3 intersections had only 2 bike crashes or fewer: too few to be sure." in (
+    assert "At 1 of the 3 intersections, police recorded only 2 bike crashes or fewer: too few" in (
         summary(made_up(few=1))
     )
     assert "Both intersections had only 2 bike crashes or fewer each" in summary(
@@ -120,7 +131,9 @@ def test_the_opening_says_how_many_rest_on_too_few_crashes() -> None:
     for i in (2, 3):
         facts["entries"][i - 1]["figures"]["bike_crashes"] = f"corner.{i}.bike_crashes"
         facts["numbers"][f"corner.{i}.bike_crashes"] = n(2)
-    assert "2 of the 3 intersections had only 2 bike crashes each: too few" in summary(facts)
+    assert "At 2 of the 3 intersections, police recorded only 2 bike crashes each: too" in (
+        summary(facts)
+    )
     # A group of intersections takes its best corner's place, so one on too few crashes
     # inside it can come before the others: "listed after the others" is not said then.
     facts["entries"][0]["kind"] = "corridor"
@@ -145,20 +158,29 @@ def test_the_opening_leaves_out_what_is_not_there() -> None:
 
 def test_the_opening_for_one_corner_and_for_all_on_children_s_routes() -> None:
     one = summary(made_up(corners=1, kids=1))
-    assert one.startswith("Police recorded 12 bike crashes at this intersection in Testville ")
+    # Report-wording pass (2026-12-20): what the list is first, then its counts.
+    assert one.startswith("This report lists one intersection in Testville where police")
+    assert "Police recorded 12 bike crashes at it from 2015" in one
     # An estimate below 1 says so before the figure.
     assert (
-        "A similar intersection would usually have fewer than 1 (about 0.5) over the same"
+        "a similar intersection would usually have fewer than 1 (about 0.5) over the same"
         " years. It is on an estimated busy school route. The walking or cycling routes to"
         " school of an estimated 50 or more students pass through it every school day. These"
         " routes are modeled, not counted." in one
     )
-    assert "Both are on estimated busy school routes. The walking" in summary(
+    # Review RW-01 (report-wording pass, 2026-12-20): the noun is said, as the sentence
+    # before can be about the places with too few crashes ("They are listed after ...").
+    assert "Both intersections are on estimated busy school routes. The walking" in summary(
         made_up(corners=2, kids=2)
     )
     assert (
-        "1 of the intersections, Elm Road / Oak Street 1, is on an estimated busy school route."
-        in (summary(made_up(kids=1)))
+        "One of the 3 intersections, Elm Road / Oak Street 1, is on an estimated busy school"
+        " route." in summary(made_up(kids=1))
+    )
+    mixed = summary(made_up(corners=3, kids=1, few=2))
+    assert (
+        "They are listed after the others. One of the 3 intersections, Elm Road / Oak Street"
+        " 1, is on an estimated busy school route." in mixed
     )
 
 
@@ -817,7 +839,7 @@ def test_an_estimate_is_rounded_once_for_its_place_its_total_and_its_qualifier()
         assert f.about(typical) == words
         total = nv.writer_input(facts, {})["numbers"]["city.listed_typical_crashes"]
         assert total == {"value": typical, "text": words}
-        assert f"A similar intersection would usually have {words} over" in summary(facts)
+        assert f"a similar intersection would usually have {words} over" in summary(facts)
         assert c._estimate(c.Facts(facts), "corner.1.typical_crashes") == words
     # Several places: the sum of the estimates, worded by the same rule.
     facts = made_up(corners=2, kids=0)
@@ -852,11 +874,12 @@ def test_a_long_list_of_school_route_places_is_counted_with_the_first_few() -> N
     # Report follow-up (2026-12-19): 17 names in one sentence did not read. Up to four are
     # named; more are counted, with the first three named.
     four = summary(made_up(corners=5, kids=4))
-    assert "4 of the intersections are on estimated busy school routes: Elm Road" in four
+    # Report-wording pass (2026-12-20): not led by a bare count.
+    assert "Of the 5 intersections, 4 are on estimated busy school routes: Elm Road" in four
     assert "Oak Street 4." in four
     many = summary(made_up(corners=6, kids=5))
     assert (
-        "5 of the intersections are on estimated busy school routes, among them Elm Road / Oak"
+        "Of the 6 intersections, 5 are on estimated busy school routes, among them Elm Road / Oak"
         " Street 1, Elm Road / Oak Street 2 and Elm Road / Oak Street 3. The walking" in many
     )
     assert "Oak Street 4" not in many
@@ -869,3 +892,63 @@ def test_the_full_reports_pages_are_footed_as_a_report() -> None:
     report = css[css.index("@page report") :]
     report = report[: report.index("}\n")]
     assert "bike safety report" in report and "briefing" not in report
+
+
+def test_templated_joins_read_for_none_one_and_many() -> None:
+    """Report-wording pass (2026-12-20): place numbers in a row as a run, "all 4" and
+    "none of the 5" for a plan's count, "the other one" for a group's chance line. Made-up
+    figures."""
+    assert c._places(["3"]) == "place 3"
+    assert c._places(["2", "3"]) == "places 2 and 3"
+    assert c._places(["2", "3", "4", "5"]) == "places 2 to 5"
+    assert c._places(["1", "3", "4", "5", "8", "10", "11"]) == "places 1, 3 to 5, 8, 10 and 11"
+    assert c._places(["5", "3", "4"]) == "places 5, 3 and 4"  # not in order: as given
+    what = ("places listed here", "place listed here")
+    assert c._of(7, 10, *what) == "7 of the 10 places listed here"
+    assert c._of(4, 4, *what) == "all 4 places listed here"
+    assert c._of(0, 5, *what) == "none of the 5 places listed here"
+    assert c._of(1, 1, *what) == "the one place listed here"
+    assert c._of(0, 1, *what) == "no place listed here"
+
+    def group(*very: bool) -> dict[str, Any]:
+        corners = [
+            {"name": f"Main Street / {i} Street", "very_likely": v} for i, v in enumerate(very)
+        ]
+        return {"kind": "corridor", "name": "Main Street", "corners": corners}
+
+    assert c._chance(group(True, True, False)) == (
+        "At 2 of these intersections, very unlikely to be chance alone; at the other one, unlikely."
+    )
+    assert c._chance(group(True, False, False)) == (
+        "At one of these intersections, very unlikely to be chance alone; at the other 2, unlikely."
+    )
+    assert c._chance(group(True, True)) == (
+        "At each of these intersections, very unlikely to be chance alone."
+    )
+
+
+def test_slides_school_note_reads_for_one_some_and_all() -> None:
+    """Review RW-03 (report-wording pass, 2026-12-20): the slides' note on busy school
+    routes never says "1 of the 1 places", and several places each have the routes pass
+    through them. Made-up figures."""
+    import re
+
+    from bike_safety_ca.site import findings_deck
+
+    def note(corners: int, kids: int) -> str:
+        held = made_up(corners=corners, kids=kids)
+        for i, x in enumerate(held["entries"], 1):
+            x.setdefault("place", str(i))
+        found = re.search(
+            r'<p class="note">(.*?)</p>', "".join(findings_deck._places(c.Facts(held), {}))
+        )
+        assert found
+        return re.sub(r"</?b>", "", found.group(1))
+
+    assert note(1, 1).startswith("The one listed place is on an estimated busy school route:")
+    assert note(1, 1).endswith("pass through it every school day (modeled, not counted).")
+    assert note(2, 2).startswith("Both places are on estimated busy school routes:")
+    assert note(3, 3).startswith("All 3 places are on estimated busy school routes:")
+    assert note(3, 1).startswith("One of the 3 places is on an estimated busy school route:")
+    assert note(3, 2).startswith("2 of the 3 places are on estimated busy school routes:")
+    assert "pass through each of them every school day" in note(3, 2)

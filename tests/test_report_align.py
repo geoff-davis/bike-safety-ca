@@ -403,7 +403,9 @@ def test_one_place_of_several_intersections_says_how_many(tmp_path: Path) -> Non
     assert len(entry["corners"]) == 3
     facts = city_report.Facts(held)
     assert "1</b><span>place listed (3 intersections)</span>" in city_report._headline(facts)
-    assert "at this place (3 intersections)" in city_report._summary(facts)
+    # Report-wording pass (2026-12-20): the opening first says what the list is.
+    assert "This report lists one place (3 intersections) in" in city_report._summary(facts)
+    assert "at this place (3 intersections)" in city_report._summary(facts, introduced=True)
 
 
 def _fit(

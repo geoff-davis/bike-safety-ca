@@ -102,7 +102,9 @@ def _plain(text: str) -> None:
 def test_a_ranked_changed_corner_gets_only_a_dated_note() -> None:
     note = city_report._change_note(_line())
     assert note == (
-        '<p class="change-note"><strong>Changed:</strong> Protected bike lane on Elm Street,'
+        # "Changed." (report-wording pass, 2026-12-20): a change's own words often hold a
+        # colon, and two in a row read badly.
+        '<p class="change-note"><strong>Changed.</strong> Protected bike lane on Elm Street,'
         " May 2022.</p>"
     )
     paint = _line(
@@ -114,7 +116,7 @@ def test_a_ranked_changed_corner_gets_only_a_dated_note() -> None:
         _plain(city_report._change_note(_line(reason=reason)))
     assert city_report._change_note(_line(state="watching")) == ""
     many = city_report._change_notes({"corners": [{"name": "A / B", "change_note": _line()}] * 2})
-    assert many.count("<strong>Changed at A / B:</strong>") == 2
+    assert many.count("<strong>Changed at A / B.</strong>") == 2
 
 
 def test_the_watching_section_lists_what_was_built_and_when_only() -> None:
