@@ -831,15 +831,21 @@ def test_an_estimate_is_rounded_once_for_its_place_its_total_and_its_qualifier()
     assert "would usually have fewer than 1 (about 0.9) bike crashes in total" in summary(facts)
 
 
-def test_the_model_s_list_says_how_many_met_the_main_list_s_test() -> None:
-    """RPW-01: the count is of intersections that met both parts of the test (at least 2
-    bike crashes, and more than chance is likely to explain), so with none the page does
-    not say none "had more bike crashes": one with 1 crash against 0.5 did."""
-    none = c._also(0, "0")
-    assert none.endswith("None of the intersections below met that test.")
-    assert "at least 2 bike crashes" in none and "chance" in none
-    assert c._also(3, "3").endswith("3 of the intersections below also met that test.")
-    assert "had more bike crashes" not in none + c._also(3, "3")
+def test_the_model_s_list_names_the_places_on_both_lists() -> None:
+    """Geoff (2026-12-20): no "met that test" jargon. The risky list does not leave out
+    the main list's places, so it names those on both by place number, and says when
+    none is."""
+    names = {"corner.3": "3", "corner.5": "5"}
+
+    def risky(*entries: str | None) -> list[dict[str, object]]:
+        return [{"listed": x is not None, "entry": x} for x in entries]
+
+    assert c._also(risky(None, None), names) == "None of the intersections below is on that list."
+    assert c._also(risky("corner.3", None), names) == "Place 3 is on both lists."
+    both = c._also(risky("corner.3", "corner.5", "corner.3"), names)
+    assert both == "Places 3 and 5 are on both lists."
+    assert c._also(risky("corner.9"), names) == "1 intersection below is also on that list."
+    assert "test" not in c._also(risky("corner.3", "corner.9"), names)
 
 
 def test_a_long_list_of_school_route_places_is_counted_with_the_first_few() -> None:

@@ -23,7 +23,6 @@ import segno
 
 from bike_safety_ca.actions import facts as facts_module
 from bike_safety_ca.actions import narrative as nv
-from bike_safety_ca.model import crash_history
 from bike_safety_ca.model.ranking import LINE_M
 from bike_safety_ca.plan_items import name_key as _name_key
 from bike_safety_ca.plan_items import route_id
@@ -1450,23 +1449,71 @@ def _figure(facts: Facts, entry: Mapping[str, Any], pictures: Mapping[str, str])
     )
 
 
-def _site_numbers(place: Mapping[str, Any]) -> str:
-    """A place's number on the site's stand-out list and crash map, in square brackets
-    after its name ("[site 3]"; a group's, each corner's: "[site 3, 6, 14]"), so a reader
-    can find it there: the report numbers its places for itself (``SITE_NUMBERS``). A
-    corner off the site's list (still watched after a change) gives none; the risky
-    intersections keep their own numbers, in their own list."""
-    found = [c["site_number"] for c in (place.get("corners") or [place]) if c.get("site_number")]
-    if not found:
+def _site_number(place: Mapping[str, Any]) -> int | None:
+    """A one-corner place's number on the site's stand-out list and crash map; None for
+    a group of intersections or a corner off the site's list (still watched after a
+    change)."""
+    if place.get("kind") == "corridor" and len(place.get("corners") or []) > 1:
+        return None
+    corners = place.get("corners") or [place]
+    found = corners[0].get("site_number")
+    return int(found) if found is not None else None
+
+
+def _group_numbers(place: Mapping[str, Any]) -> list[int]:
+    """A group's corners' numbers on the site's crash map, in their order along the
+    street (``along``); [] for one corner or where none has one."""
+    if place.get("kind") != "corridor" or len(place.get("corners") or []) < 2:
+        return []
+    corners, _ = along(place["corners"])
+    return [int(c["site_number"]) for c in corners if c.get("site_number") is not None]
+
+
+def site_differs(place: Mapping[str, Any]) -> bool:
+    """Whether a place's number in the report is not the one the site's crash map
+    gives it: a one-corner place numbered otherwise there, or a group, whose corners
+    each have their own number there."""
+    n = _site_number(place)
+    return bool(_group_numbers(place)) or (n is not None and n != place.get("place"))
+
+
+def site_note(place: Mapping[str, Any]) -> str:
+    """ "Number 8 on the site's map." for a one-corner place numbered otherwise there,
+    and for a group "On the site's map, its intersections are numbers 3, 6 and 14."
+    (Geoff, 2026-12-20: no bracketed site numbers where the numbers agree); "" where
+    the numbers agree or there is none."""
+    if not site_differs(place):
         return ""
-    return f' <span class="site-no">[site {", ".join(str(n) for n in found)}]</span>'
+    group = _group_numbers(place)
+    if group:
+        return f"On the site's map, its intersections are numbers {_and([str(n) for n in group])}."
+    return f"Number {_site_number(place)} on the site's map."
 
 
-# Said once where a list of places starts, where any place has a site number.
-SITE_NUMBERS = (
-    "The places are numbered for this report. The number in square brackets after a"
-    " name is its number on the site's list and crash map, to find it there; a group of"
-    " intersections gives each one's."
+def site_tag(place: Mapping[str, Any]) -> str:
+    """``site_note`` in a few words, for a row in a list of places: "Number 8 on the
+    site's map", "Numbers 3, 6 and 14 on the site's map"; "" where the numbers agree."""
+    if not site_differs(place):
+        return ""
+    group = _group_numbers(place)
+    if group:
+        return f"Numbers {_and([str(n) for n in group])} on the site's map"
+    return f"Number {_site_number(place)} on the site's map"
+
+
+def _site_line(place: Mapping[str, Any]) -> str:
+    """``site_note`` for a one-corner place as a small line under its name; "" for a
+    group, whose table gives each corner's number (``_corner_table``)."""
+    if _group_numbers(place):
+        return ""
+    note = site_note(place)
+    return f'<p class="site-no">{e(note)}</p>' if note else ""
+
+
+# Said once where a list of places starts (``site_numbers_said``).
+SITE_NUMBERS = "The numbers are the same as on the site's crash map."
+SITE_NUMBERS_DIFFER = (
+    "Where a place has another number on the site's crash map, the place gives it."
 )
 
 
@@ -1485,8 +1532,8 @@ def _entry(
     return (
         f'<li class="corner{" severe" if severe else ""}" id="{e(entry["id"])}">{figure}<div>'
         f'<h3><span class="num">{e(str(entry["place"]))}</span>'
-        f' <span class="place-name">{title}{_site_numbers(entry)}</span>'
-        f"{_city_lines(facts, entry)}</h3>{_corner_intro(entry)}"
+        f' <span class="place-name">{title}</span>'
+        f"{_city_lines(facts, entry)}</h3>{_site_line(entry)}{_corner_intro(entry)}"
         f"{written}{_figures(facts, entry, written, slots)}{corners}{_routes(facts, entry)}"
         f"{_existing(facts, entry)}{_in_plan(facts, entry)}{redesigns}{_change_notes(entry)}"
         f"{_notes(entry)}</div></li>"
@@ -1536,10 +1583,13 @@ def _corner_table(facts: Facts, entry: Mapping[str, Any]) -> str:
         for c in corners
         if "school_trips" in c["figures"]
     )
+    # Each corner's number on the site's crash map, where any has one (Geoff, 2026-12-20).
+    mapped = any(c.get("site_number") is not None for c in corners)
     rows = []
     for c in corners:
         f = c["figures"]
         link = crash_link(facts, c["lat"], c["lon"], place=entry)
+        number = str(c["site_number"]) if c.get("site_number") is not None else "–"
         sev = ' class="sev"' if facts.value(f["severe_crashes"]) > 0 else ""
         trips = facts.text(f["school_trips"]) if "school_trips" in f else "–"
         rows.append(
@@ -1547,6 +1597,7 @@ def _corner_table(facts: Facts, entry: Mapping[str, Any]) -> str:
             f"<td>{facts.text(f['bike_crashes'])}</td><td>{facts.text(f['typical_crashes'])}</td>"
             f"<td{sev}>{facts.text(f['severe_crashes'])}</td>"
             + (f"<td>{trips}</td>" if school else "")
+            + (f"<td>{number}</td>" if mapped else "")
             + "</tr>"
         )
     head = (
@@ -1560,6 +1611,7 @@ def _corner_table(facts: Facts, entry: Mapping[str, Any]) -> str:
             if school
             else ""
         )
+        + ('<th scope="col">Number on the site\'s map</th>' if mapped else "")
         + "</tr>"
     )
     return f'<table class="along"><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table>'
@@ -1573,7 +1625,7 @@ def _brief_corners(entry: Mapping[str, Any]) -> str:
     names = _and([cross(c["name"], entry["name"]) for c in corners])
     return (
         f'<p class="sub">This place is {len(corners)} intersections on {e(entry["name"])}.'
-        f" From {words}: {e(names)}.</p>"
+        f" From {words}: {e(names)}.{(' ' + e(site_note(entry))) if site_note(entry) else ''}</p>"
     )
 
 
@@ -1810,19 +1862,34 @@ def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     return ' <span class="plan">The city\'s plan does not name it.</span>'
 
 
-def _also(n: float, text: str) -> str:
-    """How many of the model's list also met the test the main list is drawn by
-    (``crash_history.unusual``): never "had more bike crashes than similar
-    intersections", which an intersection with 1 crash against 0.5 did without meeting
-    it (RPW-01)."""
-    test = (
-        "The main list is drawn from intersections that met a test: at least"
-        f" {crash_history.UNUSUAL_CRASHES} bike crashes, and more of them than chance is"
-        " likely to explain at a similar intersection."
-    )
-    if not n:
-        return f"{test} None of the intersections below met that test."
-    return f"{test} {text} of the intersections below also met that test."
+def _also(risky: Sequence[Mapping[str, Any]], names: Mapping[str, str]) -> str:
+    """Which of the model's list are on the main list above, by place number: "None of
+    the intersections below is on that list.", "Place 3 is on both lists." or "Places 3
+    and 5 are on both lists." (Geoff, 2026-12-20). The risky list does not leave out the
+    main list's places (``facts.modelled_risk``)."""
+    places: list[str] = []
+    unnamed = 0
+    for r in risky:
+        if not r["listed"]:
+            continue
+        name = names.get(str(r.get("entry")))
+        if name is None:
+            unnamed += 1
+        elif name not in places:
+            places.append(name)
+    said = []
+    if len(places) == 1:
+        said.append(f"Place {e(places[0])} is on both lists.")
+    elif places:
+        said.append(f"Places {e(_and(places))} are on both lists.")
+    if unnamed:
+        other = " other" if places else ""
+        said.append(
+            f"1{other} intersection below is also on that list."
+            if unnamed == 1
+            else f"{unnamed}{other} intersections below are also on that list."
+        )
+    return " ".join(said) or "None of the intersections below is on that list."
 
 
 def _per_ten(facts: Facts, r: Mapping[str, Any]) -> str:
@@ -1877,8 +1944,17 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         line += f": police recorded {_crashes(facts, r['bike_crashes'])}."
         line += _risk_estimate(facts, r)
         if r["standout"] and not r["listed"]:
-            # One of those the count above the list is of (``_also``), in its words.
-            line += " It also met the main list's test."
+            # Off the report's list (past its places, or still watched after a change),
+            # but met the list's rule. One on too few crashes keeps that caution (R2C-09).
+            few = facts.value(r["bike_crashes"]) <= facts_module.FEW
+            line += " It also had more bike crashes than similar intersections" + (
+                ", but too few to be sure." if few else ", more than chance would likely explain."
+            )
+            line += (
+                " The city rebuilt it recently, so it is watched rather than ranked."
+                if r.get("change_note")
+                else " It is not one of the places in this report."
+            )
         if r.get("city_line"):
             line += f" {e(r['city_line'])}"
         line += _road_tag(r)
@@ -1886,22 +1962,17 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
         changed = _plain_change(r["change_note"]) if r.get("change_note") else ""
         # A corner listed above has its plan line there.
         rows.append(f"<li>{line}{changed}{'' if r['listed'] else _in_plan(facts, r)}</li>")
-    overlap = _also(facts.value("risk.standout"), facts.text("risk.standout"))
     method = METHODS
     return (
         f'<section class="risk"><h2>{RISK_HEADING}</h2>'
-        "<p>This is a second list, made a different way. For each intersection, the site's"
-        " crash model estimates how many bike crashes to expect there over the same years."
-        " The estimate starts from the intersection's car crashes and the bike crashes along"
-        " its streets. It is then adjusted partway toward the intersection's own bike crash"
-        " count. These are mostly busy intersections, because car crashes and nearby bike"
-        " crashes are a sign of how much traffic an intersection has.</p>"
-        "<p>The main list above is different. It shows intersections that had more bike"
-        " crashes than similar intersections, which can point to how an intersection is"
-        " laid out. An intersection on both lists has two different figures. The figure here"
-        " is the estimate for the intersection itself and includes its own crashes. The"
-        " figure in the main list is for a similar intersection and leaves this"
-        f" intersection's crashes out. {overlap} {_covers(facts)}</p>"
+        # Geoff's wording (2026-12-20), but over the record's years: the estimate is for
+        # the years the counts cover (``facts.modelled_risk``), not the years ahead.
+        "<p>These are the intersections where the model expects the most bike crashes in"
+        " the years the crash counts cover, whether or not many were recorded there. The"
+        " estimate comes from the kind of intersection it is and from its own crash record."
+        " This is a different question from the main list above, which shows where there"
+        " have been more bike crashes than at similar intersections."
+        f" {_also(risky, names)} {_covers(facts)}</p>"
         + (_plan_para(facts) if not all(r["listed"] for r in risky) else "")
         + f'<ol class="risk">{"".join(rows)}</ol>'
         f"{CHOSEN}"
@@ -1972,13 +2043,26 @@ def _street_list(facts: Facts) -> str:
         f" {facts.text(s['between'])} of them between intersections.</li>"
         for s in found
     ]
-    how = "The site's street model covers whole streets, both at intersections and between them."
+    # What the section is first, then why, then how the figures are made (Geoff,
+    # 2026-12-20: plain words, details after).
     if fitted:
-        how += (
-            " Its estimate for a street starts from the street's length and its car crashes."
-            " It is then adjusted partway toward the street's own bike crash count."
+        what = (
+            "These are the streets where the site's street model expects the most bike"
+            " crashes in the city, at intersections and between them."
+        )
+        how = (
+            " The model's estimate for a street starts from its length and its car crashes."
+            " It is then moved partway toward the street's own bike crash count."
         )
     else:
+        none = bool(method) and not method.get("corners") and not method.get("between")
+        what = (
+            "These are the streets with the most bike crashes recorded by police in the city,"
+            " at intersections and between them."
+            if none
+            else "These are the streets with the highest figures from the site's street"
+            " model, at intersections and between them."
+        )
         parts = [
             name
             for name, ok in (
@@ -1987,25 +2071,21 @@ def _street_list(facts: Facts) -> str:
             )
             if not ok
         ]
-        how += (
-            f" Its figures {' and '.join(parts)} are the bike crashes police recorded there,"
-            " not estimates."
+        # Said even where the lead says the counts are recorded: each street's line
+        # gives its figure as the street model's.
+        how = (
+            f" Its figures {' and '.join(parts)} are the bike crashes police recorded"
+            " there, not estimates."
             if method
             else " Whether its figures are estimates or recorded counts was not given."
         )
-    if fitted:
-        lead = "The streets below are where the model expects the most bike crashes in the city."
-    elif method and not method.get("corners") and not method.get("between"):
-        lead = "The streets below had the most recorded bike crashes in the city."
-    else:
-        lead = "The list puts first the streets with the highest of these figures."
     return (
         '<section class="streets"><h2>Streets to study</h2>'
-        "<p>The intersection lists above leave out crashes between intersections, such as"
-        f" at driveways or from opening car doors. {how} {lead} Each may suit a safety study"
-        " of the whole street rather than a change at one intersection. A street's length"
-        " is its length in the city, with the two sides of a divided street counted once."
-        f" {_covers(facts)}</p>"
+        f"<p>{what} Each may suit a safety study of the whole street rather than a change at"
+        " one intersection. The intersection lists above leave out crashes between"
+        f" intersections, such as at driveways or from opening car doors.{how} A street's"
+        " length is its length in the city, with the two sides of a divided street counted"
+        f" once. {_covers(facts)}</p>"
         f'<ol class="streets">{"".join(rows)}</ol></section>'
     )
 
@@ -2191,7 +2271,8 @@ def _patterns(facts: Facts, partial: bool = False) -> str:
             f" {'pattern was' if left == 1 else 'patterns were'} found."
             f" {'It is' if left == 1 else 'They are'} not listed here.</li>"
         )
-    said = []
+    # What the section is, first (Geoff, 2026-12-20: plain words, details after).
+    said = ["These are things that the bike crashes at several of the listed intersections share."]
     if partial:
         said.append(
             "These figures cover every place in the full report, not only the places shown here."
@@ -2215,10 +2296,9 @@ def _patterns(facts: Facts, partial: bool = False) -> str:
             f"Each pattern below was found at {facts_module.CORRIDOR} or more of the"
             f" intersections {which}, or at half of them where that is fewer."
         )
-    said.append(
-        "The pattern found at the most intersections comes first. Where two are found at the"
-        " same number of intersections, the one with more crashes comes first."
-    )
+    # (Where two are found at as many intersections, the one with more crashes comes
+    # first: left to the order itself, so the intro stays short.)
+    said.append("The one found at the most intersections comes first.")
     return (
         '<section class="patterns"><h2>What the crashes at'
         f" {'the full report' + chr(39) + 's' if partial else 'these'} intersections have in"
@@ -2485,8 +2565,10 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     years = next((r.get("watch_years") for r in rows if r.get("watch_years")), None)
     span = f"for {_count_word(int(years))} years after the change" if years else "for now"
     few = (
-        " One marked <strong>too few to be sure</strong> had too few bike crashes to be"
-        " ranked before the change; it is named here as on the city's page."
+        # Its count, not a ranking it may or may not have had before (R2C-09).
+        " One marked <strong>too few to be sure</strong> had only"
+        f" {facts_module.FEW} bike crashes or fewer, too few to be sure. It is named here as"
+        " on the city's page."
         if any(r.get("few") for r in rows)
         else ""
     )
@@ -2510,14 +2592,15 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     )
     return (
         '<section class="changed-watching"><h2>Changed, still watching</h2>'
-        f"<p>Corners the city has rebuilt, taken off the ranked list {span} so that it"
-        " does not keep naming a place the city has already worked on. They are not called"
-        " fixed, and no crash counts before and since are given: a few years of crashes at"
-        " one corner can rise or fall by chance. A corner marked <strong>Still seeing"
-        " crashes</strong> has had enough bike crashes since the change to make the list on"
-        " those alone. After that time each one is ranked again on its crashes since the"
-        " change, or leaves the list if they do not stand out; one with no usable record"
-        f" since the change yet stays here until it has one.{few}</p>"
+        # What the section is first, in short sentences (Geoff, 2026-12-20).
+        f"<p>These are intersections the city has rebuilt. They are off the ranked list {span},"
+        " so the list does not keep naming places the city has already worked on. They are"
+        " not called fixed. No crash counts from before and since the change are given, because a few"
+        " years of crashes at one corner can rise or fall by chance. A corner marked"
+        " <strong>Still seeing crashes</strong> has had enough bike crashes since the change"
+        " to be listed on those alone. After that time, each one is ranked again on its"
+        " crashes since the change, or leaves the list if they do not stand out. One with no"
+        f" usable record since the change yet stays here until it has one.{few}</p>"
         f"{table}{more}</section>"
     )
 
@@ -2571,14 +2654,23 @@ def _limits(facts: Facts, steps: bool = True) -> str:
         " number of bike crashes usually recorded at an intersection with the same kinds of"
         " streets, traffic and surroundings. An intersection can have a few more crashes"
         " than that by chance. The list keeps only intersections where chance is an unlikely"
-        " explanation"
+        " explanation."
         + (
-            f", but one with only {facts_module.FEW} bike crashes or fewer is too few to be"
-            " sure whatever the model says, and is marked so"
+            f" But {facts_module.FEW} bike crashes or fewer at one intersection are too few to"
+            " be sure, whatever the model says. Such intersections are marked."
             if _few_count(facts)
             else ""
         )
-        + f". {_methods('How the model works and how it was tested')}.</li>"
+        + f" {_methods('How the model works and how it was tested')}.</li>"
+        # Moved here from the risky list's opening (Geoff, 2026-12-20).
+        + (
+            "<li>The figure in the list of risky intersections is the model's estimate for"
+            " the intersection itself, and includes its own crashes. The main list's figure"
+            " is for a similar intersection, and leaves that intersection's own crashes"
+            " out.</li>"
+            if facts.held.get("modelled_risk")
+            else ""
+        )
         + heavy
         + (
             "<li>The suggested next steps are questions to ask, not designs. What each place"
@@ -3081,11 +3173,16 @@ def _listed_rule(facts: Facts) -> str:
 
 
 def site_numbers_said(facts: Facts) -> str:
-    """``SITE_NUMBERS`` after a space, where any listed place has a number on the site's
-    list; else nothing. Said where each report's list starts (the residents' report has
-    its own start)."""
+    """Where any listed place has a number on the site's crash map, one sentence after
+    a space: that the numbers are the site's, or, where any differs, that the place
+    says its own; else nothing. Said where each report's list starts (the residents'
+    report has its own start)."""
     places = facts.held.get("entries", [])
-    return f" {SITE_NUMBERS}" if any(_site_numbers(p) for p in places) else ""
+    if not any(_site_number(p) is not None or _group_numbers(p) for p in places):
+        return ""
+    if any(site_differs(p) for p in places):
+        return f" {SITE_NUMBERS_DIFFER}"
+    return f" {SITE_NUMBERS}"
 
 
 def fill(part: str, text: str) -> str:
@@ -3169,8 +3266,8 @@ def _brief_place(
         f'<li class="corner{" severe" if severe else ""}">'
         f"{fill('pictures', _figure(facts, entry, pictures or {}))}<div>"
         f'<h3><span class="num">{e(str(entry["place"]))}</span>'
-        f' <span class="place-name"><a href="{link}">{e(entry["name"])}</a>{_site_numbers(entry)}</span>'
-        f"{_city_lines(facts, entry)}</h3>"
+        f' <span class="place-name"><a href="{link}">{e(entry["name"])}</a></span>'
+        f"{_city_lines(facts, entry)}</h3>{_site_line(entry)}"
         f"{_brief_corners(entry)}{_figures(facts, entry, brief=True)}{_few_brief(entry)}"
         f"{fill('chance', _sure(entry))}{fill('details', more)}</div></li>"
     )
@@ -3193,8 +3290,8 @@ def _brief_short(facts: Facts, entry: Mapping[str, Any]) -> str:
     return (
         f'<li class="corner short{" severe" if severe else ""}"><p>'
         f'<span class="num">{e(str(entry["place"]))}</span>'
-        f' <a href="{place_link(facts, entry)}">{e(entry["name"])}</a>{_site_numbers(entry)}:'
-        f" {said}</p></li>"
+        f' <a href="{place_link(facts, entry)}">{e(entry["name"])}</a>:'
+        f" {said}{(' ' + e(site_note(entry))) if site_note(entry) else ''}</p></li>"
     )
 
 
@@ -3299,16 +3396,16 @@ def _brief_risk(facts: Facts, names: Mapping[str, str]) -> str:
     # The site's list gives its figures per ten years: said once, not at each line, to
     # keep the two pages.
     per = (
-        f" Each figure is over the same years as the count beside it; the site's risky list"
-        f" gives them per {ranking.PER} years, so its numbers differ."
+        " Each figure covers the same years as the count beside it. The site's risky list"
+        f" gives them per {ranking.PER} years instead."
         if any(_per_ten(facts, r) for r in risky)
         else ""
     )
     return (
         f'<section class="risk"><h2>{_label("names", RISK_HEADING, RISK_HEADING_BEFORE)}</h2>'
-        "<p>These are mostly busy intersections. The figure beside each is the crash model's"
-        " estimate for that intersection. It includes the intersection's own crashes, so it"
-        " differs from the figure for a similar intersection given above"
+        "<p>These are the intersections where the model expects the most bike crashes. Its"
+        " figure for each comes from the kind of intersection it is and its own crashes, so"
+        " it is not the figure for a similar intersection given above"
         # Why the site's figures differ goes with its list's name.
         f" ({_methods('how the model works')}).{_label('names', per)}</p>"
         f'<ol class="risk">{"".join(rows)}</ol></section>'

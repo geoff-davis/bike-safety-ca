@@ -2,25 +2,26 @@
 
 ## Current state
 
-- Status: accepted (loop `report-2crash-2`, round 3)
+- Status: accepted (loop `report-2crash-3`, round 3)
 - Next action: commit and push to #474 (no merge until Geoff says)
-- Base commit: `f47943d` (PR #474 head `7b278a4`); snapshot: `/tmp/bsc-review/report-2crash-l2-r3/`
-- Open findings: none (R2C-06 resolved in round 3); Cupertino briefing parts left for the coordinator (round 2 handoff)
+- Base commit: `d79a34b` (PR #474 head); snapshot: `/tmp/bsc-review/report-2crash-l3-r3/`
+- Open findings: none (R2C-07 to R2C-10 resolved)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop 1 (`report-2crash-1`) ended at round 3 with R2C-05 open (verdict
-  below). Loop 2 is a new loop under Geoff's standing yes (2026-12-18) for
-  Codex loops on the 2-crash work, relayed by his coordinator on 2026-12-20,
-  with two more items from the coordinator (briefing compact entries, shorter
-  order paragraph and card tags). Merges and publishing still ask.
-- Loop ID and round: `report-2crash-2`, round 3 of at most 3
+- Loop 1 (`report-2crash-1`) ended at round 3 with R2C-05 open. Loop 2
+  (`report-2crash-2`) used its three rounds and was accepted in round 3
+  (commit `d79a34b`). Loop 3 is a new loop for new work under Geoff's
+  standing yes (2026-12-18) for Codex loops on report and 2-crash work,
+  relayed by his coordinator on 2026-12-20. Merges and publishing still ask.
+- Loop ID and round: `report-2crash-3`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-2crash`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-20T17:55Z`
-- Loop 1's sections follow; loop 2's start at "Loop 2, handoff, round 1".
+- Expires (UTC): `2026-12-20T19:05Z`
+- Loop 1's sections follow; loop 2's start at "Loop 2, handoff, round 1",
+  loop 3's at "Loop 3, handoff, round 1".
 
 ## Handoff, round 1
 
@@ -371,4 +372,131 @@
 - Tree: 4c0ba1bdfab8e24d079dc16eb22219b647927b82
 - R2C-06 resolved. I reran the variable page-count case with one compactable place and with none. In both cases the build printed the winning HTML once and restored that exact HTML and its matching print bytes after later attempts failed.
 - Both diffs passed the reverse check. The round changed only the fallback, its regression test and the handoff. All 10 focused briefing tests passed, including Chrome printing. I did not repeat the ten-city builds. No blocking findings remain.
+- Verdict: accepted
+
+## Loop 3, handoff, round 1
+
+- Tree: `d3a7e9d5aa84e94830446ad18397f31ca8772d9a`
+- Snapshot: `/tmp/bsc-review/report-2crash-l3-r1/` (`staged.diff` vs
+  `d79a34b`, the PR head, so it is this round's whole change).
+- Tier: Standard
+- Intended behavior (Geoff, via his coordinator, 2026-12-20): plain section
+  openings in the full report, residents' report, briefing and findings deck.
+  Say first what a section is; details after or in the method notes; no
+  compressed sentences, no undefined terms, no repetition, no "test" jargon.
+  Every number from facts.json is left as it is.
+- Risky intersections (`_risk`, shared by both reports): Geoff's wording,
+  except the period. The estimate is `expected_bike_crashes` (the EB blend of
+  the similar-intersection figure and the corner's own count) over the
+  ranking's years (`modelled_risk`, unit "over the ranking's years"), so it
+  says "in the years the crash counts cover", not "the years ahead". The risky
+  list does not leave out the main list's places, so `_also` now names those
+  on both by place number ("Place 3 is on both lists.", "Places 3 and 5 ...")
+  or says "None of the intersections below is on that list." The row text
+  "It also met the main list's test." is now a plain sentence for a corner
+  that met the list's rule but is not one of the report's places (past its
+  places, or still watched). The two-figures explanation moved to the limits
+  as two sentences, shown only with a risky list.
+- Briefing risky intro (`_brief_risk`): same length, plain; the per-10-years
+  note split into two sentences.
+- Other openings: patterns (says what it is, tie-order sentence dropped),
+  streets to study (what it is first; the fallback leads too), changed still
+  watching (full sentences), route-study findings rule (facts.py), the list
+  rule (facts.py: no semicolons, the order no longer repeated, it is said
+  where the list starts), the limits' 2-crash sentence split, deck patterns
+  note and deck next-steps note.
+- Site numbers (Geoff: "Why the [site N] designations?"): no "[site N]"
+  brackets anywhere. A city whose places all have their site number gets one
+  sentence, "The numbers are the same as on the site's crash map." Otherwise
+  the list says "Where a place has another number on the site's crash map,
+  the place gives it.", a one-corner place numbered otherwise has a small line
+  under its name ("Number 8 on the site's map."), and a group gives each
+  corner's number in a column of its own corner table (the briefing's
+  one-line group and the deck say "On the site's map, its intersections are
+  numbers 3, 6 and 14."). Same in all four outputs.
+- Tests whose pinned wording changed, each with its reason in a comment:
+  `test_past_changes.py` (changed-watching sentence), `test_actions.py`
+  (site numbers rewritten, streets leads, overlap test, risky test now finds
+  "includes its own crashes" in the limits, the list rule, patterns intro),
+  `test_city_summary.py` (`_also` test rewritten for place numbers),
+  `test_report_align.py` (per-10-years note).
+- Checks: `make check` passed (2316 tests, coverage 93.26%).
+- Ten-city build with this code, before the last two one-sentence edits
+  (the list rule's order sentence, the limits' 2-crash sentence; neither is in
+  a briefing's printed parts in a way that changes length): all 10 briefings
+  print on 2 pages. Parts match main's in 8 cities; Los Altos gains a picture;
+  Oakland drops the "chance alone" line to make room for its site-number notes.
+- Settled: movement_map.html untouched. No record data in the diff (made-up
+  names in tests only).
+
+## Verdict, report-2crash-3, round 1
+
+- Tree: d3a7e9d5aa84e94830446ad18397f31ca8772d9a
+- R2C-07 (confirmed, blocking) — `site/findings_deck.py:157–220,269,520–525`. Only the three detail slides call `site_note`. In the standard synthetic town, Ash Street / Birch Street is report place 4 and map number 6. Its deck row gives only 4 and has no detail slide. The deck also omits the one-time numbering explanation. Add the appropriate explanation to the first list slide and give differing numbers for singles and groups beyond `shown()`. Test the actual list slides, including an all-matching city.
+- R2C-08 (confirmed, blocking) — `actions/facts.py:2285–2293`. The revised rule again says a serious or fatal crash does not move an intersection up without limiting that statement to stronger intersections. With two non-school two-crash corners, `choose` puts serious corner 2 ahead of non-serious corner 1 despite their extra-crash ranks. Drop this sentence from the facts rule or explicitly qualify it.
+- R2C-09 (confirmed, blocking) — `site/city_report.py:1935–1941,2551–2555`. In the existing watched Ash / Birch fixture, the risky list says the two crashes exceed what chance would likely explain. The watching row says they are too few to be sure, and its introduction says they were too few to be ranked. The fixture ranks that corner fourth before the change. Keep the two-crash caution in the risky row and explain that the recent rebuild puts the corner on watch. Avoid inferring a pre-change ranking from the crash count.
+- R2C-10 (confirmed, blocking) — `actions/facts.py:1176–1186,1224–1243`. The new route opening promises the crossing and street the study ranks first. With walking C1 serving 5 people and C2 serving 35, only C2 appears. The code also skips crossings that no longer qualify and caps changes at four across studies. Describe the highest-ranked eligible findings and the cap so readers can reconcile the section with the source study.
+- Reverse diff check and 407 focused tests passed. I reproduced the cases with synthetic facts and did not repeat the ten-city builds.
+- Verdict: changes required
+
+## Loop 3, handoff, round 2
+
+- Tree: `976e80c022cde715b7e0a7e926290bedef1e3abc`
+- Snapshot: `/tmp/bsc-review/report-2crash-l3-r2/` (`staged.diff` vs
+  `d79a34b`; `round.diff` vs round 1's staged tree).
+- R2C-07 (fixed): the deck's list slides give a differing place's number as
+  a tag in its row ("Number 8 on the site's map"; a group "Numbers 3, 6 and
+  14 on the site's map", `city_report.site_tag`), for every place, past the
+  detail slides too. The first list slide says the numbering line once
+  (`site_numbers_said`): "The numbers are the same as on the site's crash
+  map." or the one for differing numbers. Tested on `_places` for an
+  all-matching town, one differing single and a group.
+- R2C-08 (fixed): the list rule says "Among those with more than 2 bike
+  crashes, a serious or fatal crash is noted at its place but does not move it
+  up."; the old test pin for that phrase is back.
+- R2C-09 (fixed): a risky row for a corner that met the list's rule but is
+  off the report's list says "but too few to be sure." on 2 crashes or fewer
+  and "more than chance would likely explain." otherwise; with a change note
+  (still watched) it says "The city rebuilt it recently, so it is watched
+  rather than ranked." in place of "It is not one of the places in this
+  report." The changed-watching line for a few-crash corner now gives its
+  count ("had only 2 bike crashes or fewer, too few to be sure"), not a
+  ranking before the change. Tested with a 2-crash watched risky corner.
+- R2C-10 (fixed): the route rule says it gives each study's highest-ranked
+  crossing and street for walking and for cycling on the routes of at least
+  10 people, up to 4 changes (`TOP_BARRIERS`), each the best of its kind, and
+  that crossings and changes the map shows are already there are skipped.
+  Tested beside the case where the study's first crossing serves too few.
+- Checks: `make check` passed (2316 tests, coverage 93.27%).
+
+## Verdict, report-2crash-3, round 2
+
+- Tree: 976e80c022cde715b7e0a7e926290bedef1e3abc
+- R2C-07, R2C-08 and R2C-09 resolved. I verified the fourth deck row shows map number 6 for report place 4, the facts rule limits the severity statement to stronger intersections, and the watched Ash / Birch fixture keeps the two-crash caution in both sections.
+- R2C-10 (confirmed, still blocking) — `src/bike_safety_ca/actions/facts.py:992–1010,1239–1245`. The threshold and cap are now stated, but the new opening says “Crossings and changes that the map shows are already there are skipped.” In a synthetic walking study, C1 served 5 people and C2 served 35. C2 scored 3 for traffic and 1 for a missing crosswalk. With a marked crosswalk mapped, `still_priority` drops the missing-crosswalk point and keeps C2. The same section then says “People walking here face 20,000 vehicles a day, even with marked crosswalks there”. Describe the score adjustment separately from skipping proposed changes already present. For example, “A mapped crosswalk or signal can lower a crossing’s score. We keep it if it still qualifies. We skip proposed changes the map already shows.” Cover a crossing that remains eligible after the adjustment.
+- Both diffs passed the reverse check and all 407 focused tests passed. I used synthetic fixtures and did not repeat the ten-city builds.
+- Verdict: changes required
+
+## Loop 3, handoff, round 3
+
+- Tree: `80eb1450b6fd14ce1629d1696a642dc70a90eec5`
+- Snapshot: `/tmp/bsc-review/report-2crash-l3-r3/` (`staged.diff` vs
+  `d79a34b`; `round.diff` vs round 2's staged tree).
+- R2C-10 (fixed): the route rule's last sentences now read "A crosswalk or
+  signal on the map can lower a crossing's score. The crossing is kept if it
+  still scores enough. A change the map shows is already there is skipped.
+  Kinds of change are not compared with each other." Nothing else changed.
+- Test: `test_a_crossing_priority_only_for_a_missed_crosswalk_is_left_out`
+  now runs `route_findings` on a crossing that keeps 3 points with the
+  crosswalk point off and a crosswalk mapped: it is listed, and the rule says
+  a mapped crosswalk lowers a score, not that such crossings are skipped.
+- Checks: `make lint`, `make typecheck`; `test_actions.py`,
+  `test_city_summary.py`, `test_past_changes.py`, `test_report_align.py`,
+  `test_site.py` (407 passed). Full `make check` runs again before the commit.
+
+## Verdict, report-2crash-3, round 3
+
+- Tree: 80eb1450b6fd14ce1629d1696a642dc70a90eec5
+- R2C-10 resolved. I checked both a mapped signal and a marked crosswalk. After the missing-crosswalk point came off, the report retained the crossing at three points and omitted it at two. The rendered opening now explains that distinction and separately describes skipping existing changes.
+- Both diffs passed the reverse check. All 20 focused tests and four synthetic cases passed. I did not repeat the ten-city builds. No blocking findings remain.
 - Verdict: accepted

@@ -617,7 +617,10 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     section = section[: section.index("</section>")]
     assert "The model's estimate for this intersection is about" in section
     assert "would usually have" not in section[section.index("<ol") :]
-    assert "includes its own crashes" in section
+    # Why it differs from a similar intersection's figure is a method note at the end
+    # now (Geoff, 2026-12-20), not in the section's opening.
+    limits = page[page.index('<section class="limits">') :]
+    assert "includes its own crashes" in limits and "includes its own crashes" not in section
     # Over the ranking's ten years the typical count is the per-ten-years figure.
     assert held[risky[0]["typical_crashes"]]["value"] == held[risky[0]["expected"]]["value"]
     assert "https://bikesafetyca.org/town/methods/risky-intersections.html" not in page
@@ -625,6 +628,7 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
     listed = next(r for r in risky if r["listed"])
     place = next(x["place"] for x in found["entries"] if x["id"] == listed["entry"])
     assert f"(place {place} above)" in page
+    assert "on both lists." in section and "None of the intersections below" not in section
     risky[0]["city_line"] = "On the boundary with Elsewhere."
     assert (
         "The model's estimate for this intersection is about 1.5. On the boundary with"
@@ -1497,8 +1501,10 @@ def test_the_shared_patterns_say_their_order_and_lead_with_the_corners(tmp_path:
         },
     ]
     shown = city_report._patterns(city_report.Facts(held))
-    assert "The pattern found at the most intersections comes first." in shown
-    assert "the one with more crashes comes first." in shown
+    # Geoff (2026-12-20): the intro says first what the section is, then the order in
+    # one short sentence; the tie order is left to the list itself.
+    assert shown.count("These are things that the bike crashes at several of the listed") == 1
+    assert "The one found at the most intersections comes first." in shown
     assert (
         # Of the 6 listed intersections: the 2-crash corner is one since 2026-12-20.
         "<li><strong>9 am to 3 pm</strong>: at 4 of the 6 intersections, in 4 of the 16 bike"
@@ -2089,6 +2095,11 @@ def test_city_wide_places_are_each_studys_first_by_kind_and_mode(tmp_path: Path)
         ("walk", "S1"),
         ("bike", "C1"),
     ]
+    # C0, the study's first, serves too few people: the section says it gives the
+    # highest-ranked on enough people's routes, and the cap on changes (R2C-10).
+    rule = found["rule"]
+    assert "highest-ranked crossing and street for walking and for cycling" in rule
+    assert f"at least {F.SHOWN_TRIPS} people" in rule and f"up to {F.TOP_BARRIERS} changes" in rule
     assert found["barriers"] == []
 
 
@@ -2234,7 +2245,7 @@ def test_two_places_with_the_same_words_are_both_said(tmp_path: Path) -> None:
 
 
 def test_a_crossing_priority_only_for_a_missed_crosswalk_is_left_out(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The route studies check only a junction's centre point for a crosswalk. Where the
     map shows one, the "no marked crosswalk" point comes off, and a crossing below the
@@ -2250,6 +2261,15 @@ def test_a_crossing_priority_only_for_a_missed_crosswalk_is_left_out(
     assert F.still_priority({**place, "why": two}, None) is True  # nothing mapped to say
     assert F.still_priority({**place, "why": "10,000 vehicles a day (+2)"}, osm) is True
     assert F.still_priority({**place, "tag": "S4", "why": two}, osm) is True
+    # One that still qualifies with the point off is kept, and the section's opening
+    # says a mapped crosswalk lowers a score, not that such crossings are skipped
+    # (R2C-10).
+    kept = {**place, "mode": "walk", "at": [37.0, -122.0], "why": three, "people": 35}
+    study = {"study": "s", "priority": [kept], "_folder": tmp_path / "site"}
+    found = F.route_findings(F.Numbers(), [study], osm, [])
+    assert [p["tag"] for p in found["places"]] == ["C4"]
+    assert "can lower a crossing's score. The crossing is kept if it still" in found["rule"]
+    assert "Crossings and changes" not in found["rule"]
 
 
 def _cut_with(*nodes: dict) -> dict:
@@ -3570,22 +3590,23 @@ def test_crash_kinds_refuse_a_map_from_another_build(tmp_path: Path) -> None:
         (
             ("street-length model", "length and car crash model"),
             "The street model's estimate is",
-            "The streets below are where the model expects the most bike crashes in the city.",
+            # Geoff (2026-12-20): the section says first what it is.
+            "These are the streets where the site's street model expects the most bike crashes",
         ),
         (
             ("street-length model", "past crashes"),
             "Its figures between intersections are the bike crashes police recorded there, not",
-            "The list puts first the streets with the highest of these figures",
+            "These are the streets with the highest figures from the site's street model",
         ),
         (
             ("past crashes", "past crashes"),
             "Its figures at intersections and between intersections are the bike crashes police",
-            "The streets below had the most recorded bike crashes in the city.",
+            "These are the streets with the most bike crashes recorded by police in the city",
         ),
         (
             None,
             "Whether its figures are estimates or recorded counts was not given.",
-            "The list puts first the streets with the highest of these figures",
+            "These are the streets with the highest figures from the site's street model",
         ),
     ],
 )
@@ -3652,9 +3673,9 @@ def test_an_estimate_is_stored_as_computed_and_a_group_s_is_a_total() -> None:
 def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     tmp_path: Path,
 ) -> None:
-    """RPW-01: the overlap counts intersections that met the main list's test, and the
-    fact says so; with none, the page does not say none had more bike crashes than
-    similar intersections (one crash against 0.5 is more)."""
+    """RPW-01: the overlap fact counts intersections that met the main list's test. The
+    page (Geoff, 2026-12-20) says which are on the report's list by place number, in
+    plain words with no "test", and one off the report's list that met it says so."""
     from bike_safety_ca.site import city_report
 
     found = F.facts(_city(tmp_path))
@@ -3668,17 +3689,27 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     page = city_report.body(found, "December 2026")
     section = page[page.index('<section class="risk">') :]
     section = section[: section.index("</section>")]
-    assert "None of the intersections below met that test." in section
-    assert "None of the intersections below had more" not in section
-    assert "It also met the main list's test" not in section
-    # One that met it without being listed above says so in the same words.
+    assert "None of the intersections below is on that list." in section
+    assert "that test" not in section and "list's test" not in section
+    assert "not one of the places in this report" not in section
+    # One that met it without being listed above says so in plain words.
     found["modelled_risk"][0]["standout"] = True
-    found["numbers"]["risk.standout"] = {"value": 1, "text": "1", "unit": unit}
     page = city_report.body(found, "December 2026")
-    assert "1 of the intersections below also met that test." in page
-    assert page.count("It also met the main list's test.") == 1
     section = page[page.index('<section class="risk">') :]
-    assert "also had more bike crashes" not in section[: section.index("</section>")]
+    section = section[: section.index("</section>")]
+    assert section.count("It is not one of the places in this report.") == 1
+    assert "that test" not in section and "list's test" not in section
+    # R2C-09: one on too few crashes keeps that caution, and one still watched after a
+    # change says so rather than that it is past the report's places.
+    first = found["modelled_risk"][0]
+    found["numbers"][first["bike_crashes"]]["value"] = 2
+    first["change_note"] = {"changes": [{"label": "Protected bike lane", "month": "2024-05"}]}
+    page = city_report.body(found, "December 2026")
+    section = page[page.index('<section class="risk">') :]
+    section = section[: section.index("</section>")]
+    assert "similar intersections, but too few to be sure." in section
+    assert "chance would likely explain" not in section
+    assert "The city rebuilt it recently, so it is watched rather than ranked." in section
 
 
 def test_the_band_maps_key_says_only_the_marks_it_has() -> None:
@@ -4380,10 +4411,10 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
 
 
 def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
-    # Report follow-up (2026-12-19): the report numbers its places for itself, so each
-    # gives its number on the site's stand-out list in square brackets, a group each
-    # corner's, and the list says so once where it starts.
-    from bike_safety_ca.site import city_report
+    # Geoff (2026-12-20): no "[site N]" brackets. Where every number is the site's, the
+    # list says so once; a place numbered otherwise on the site's map says so under
+    # its name, and a group gives each corner's number in its own table.
+    from bike_safety_ca.site import advocate_report, city_report, findings_deck
 
     held = F.facts(_city(tmp_path))
     numbers = [c["site_number"] for e in held["entries"] for c in e["corners"]]
@@ -4391,23 +4422,55 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
     # The 2-crash corner is the last place, numbered as on the site (Geoff, 2026-12-20).
     assert held["entries"][-1]["name"] == "Ash Street / Birch Street"
     page = city_report.body(held, "December 2026")
-    assert page.count(city_report.SITE_NUMBERS) == 1
-    for entry in held["entries"]:
-        said = ", ".join(str(c["site_number"]) for c in entry["corners"])
-        assert f'<span class="site-no">[site {said}]</span>' in page
-    # The residents' report starts its list in its own words, and says it there too.
-    from bike_safety_ca.site import advocate_report
-
+    assert "[site " not in page
+    differ = [x for x in held["entries"] if city_report.site_differs(x)]
+    said = city_report.SITE_NUMBERS_DIFFER if differ else city_report.SITE_NUMBERS
+    assert page.count(said) == 1
     resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
-    assert resident.count(city_report.SITE_NUMBERS) == 1 and 'class="site-no"' in resident
-    # A corner off the site's list gives none, and with none at all the line goes.
-    for entry in held["entries"]:
-        for corner in entry["corners"]:
-            corner.pop("site_number")
+    assert resident.count(said) == 1 and "[site " not in resident
+    # Every one-corner place numbered as on the site: the line, and no notes.
+    singles = [x for x in held["entries"] if x["kind"] != "corridor"]
+    for x in singles:
+        x["corners"][0]["site_number"] = x["place"]
+    for x in held["entries"]:
+        if x["kind"] == "corridor":
+            for c in x["corners"]:
+                c.pop("site_number", None)
     page = city_report.body(held, "December 2026")
-    assert 'class="site-no"' not in page and city_report.SITE_NUMBERS not in page
-    resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
-    assert city_report.SITE_NUMBERS not in resident
+    assert page.count(city_report.SITE_NUMBERS) == 1 and 'class="site-no"' not in page
+    assert "on the site's map" not in page
+    listed = "".join(findings_deck._places(city_report.Facts(held), {}))
+    assert listed.count(city_report.SITE_NUMBERS) == 1 and 'class="tag map"' not in listed
+    # One numbered otherwise: a note under its name, in each output, and the other line.
+    singles[0]["corners"][0]["site_number"] = 8
+    note = "Number 8 on the site&#x27;s map."
+    page = city_report.body(held, "December 2026")
+    assert page.count(city_report.SITE_NUMBERS_DIFFER) == 1
+    assert city_report.SITE_NUMBERS not in page and note in page
+    assert note in city_report.briefing(held, "December 2026")
+    assert note in advocate_report.body(held, "December 2026", {"name": "Exampleton"})
+    assert note in findings_deck._place(city_report.Facts(held), singles[0], {})
+    # The deck's list of places too, past its own slides, and its line once (R2C-07).
+    listed = "".join(findings_deck._places(city_report.Facts(held), {}))
+    assert listed.count(city_report.SITE_NUMBERS_DIFFER) == 1
+    assert '<span class="tag map">Number 8 on the site&#x27;s map</span>' in listed
+    assert listed.count('class="tag map"') == 1
+    # A group gives each corner's number in its table.
+    group = next((x for x in held["entries"] if x["kind"] == "corridor"), None)
+    if group:
+        for n, c in enumerate(group["corners"], start=20):
+            c["site_number"] = n
+        page = city_report.body(held, "December 2026")
+        assert "Number on the site's map</th>" in page and "<td>20</td>" in page
+        listed = "".join(findings_deck._places(city_report.Facts(held), {}))
+        assert re.search(r"Numbers 2\d(, 2\d)* and 2\d on the site&#x27;s map", listed)
+    # With no site numbers at all, nothing is said.
+    for x in held["entries"]:
+        for c in x["corners"]:
+            c.pop("site_number", None)
+    page = city_report.body(held, "December 2026")
+    assert city_report.SITE_NUMBERS not in page and city_report.SITE_NUMBERS_DIFFER not in page
+    assert 'class="site-no"' not in page
 
 
 def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
@@ -4442,6 +4505,9 @@ def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
     # Short sentences (coordinator, 2026-12-20): the stronger places first, by the model.
     assert "Places with more than 2 bike crashes come first, ordered by how many" in words
     assert "A serious or fatal crash is noted at its place but does not move it up." in words
+    # The rule no longer repeats the order said where the list starts (Geoff,
+    # 2026-12-20: no repetition), but a serious crash still moves a weak place up among
+    # the weak, so "does not move it up" is said of the stronger only (R2C-08).
     assert "Among those with more than 2 bike crashes, a serious" in found["rule"]
     # One corner alone: its count and its serious crash, as its card says them.
     single = found["entries"][-1]

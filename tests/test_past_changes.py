@@ -127,8 +127,9 @@ def test_the_watching_section_lists_what_was_built_and_when_only() -> None:
     assert "<h2>Changed, still watching</h2>" in page
     assert "<th>Intersection</th><th>What was built, and when</th></tr>" in page
     assert "<tr><td>Ash / Fir</td><td>Protected bike lane on Elm Street, May 2022</td></tr>" in page
-    assert "no crash counts before and since are given" in page
-    _plain(page.replace("no crash counts before and since are given", ""))
+    # Reworded as a full sentence (Geoff, 2026-12-20: plain section openings).
+    assert "No crash counts from before and since the change are given" in page
+    _plain(page.replace("No crash counts from before and since the change are given", ""))
     assert city_report._changed_watching({}) == ""
     # A full stop after the date where more follows it (coordinator, 2026-12-20: "May
     # 2021 Only 2 crashes" read as one run-on phrase).

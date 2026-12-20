@@ -1233,12 +1233,20 @@ def route_findings(
         "places": out_places,
         "barriers": out_barriers,
         "rule": (
-            "This section lists, from each route study, its top-ranked crossing and its"
-            " top-ranked street for walking and for cycling, in the study's own order. It"
-            " also lists, for each kind of change, the one that would make routes easier for"
-            " the most people, largest first. Each item is on the estimated routes of at"
-            f" least {SHOWN_TRIPS} people. The studies do not rank one kind of change against"
-            " another."
+            # What the section is first, in plain words (Geoff, 2026-12-20).
+            # What is left out is said too, so the list can be matched to the study
+            # (R2C-10): too few people, a crosswalk or change the map already shows, and
+            # the cap on changes.
+            "The route studies estimate the routes people walk and cycle to places such as"
+            " schools and downtown. From each study, this section gives the highest-ranked"
+            " crossing and street for walking and for cycling that are on the estimated routes"
+            f" of at least {SHOWN_TRIPS} people. It also gives up to {TOP_BARRIERS} changes,"
+            " each the one of its kind that would make routes easier for the most people."
+            # A mapped crosswalk lowers a crossing's score but does not drop one that still
+            # qualifies (``still_priority``); a change the map shows is skipped (R2C-10).
+            " A crosswalk or signal on the map can lower a crossing's score. The crossing is"
+            " kept if it still scores enough. A change the map shows is already there is"
+            " skipped. Kinds of change are not compared with each other."
         ),
     }
 
@@ -2281,18 +2289,17 @@ def facts(
         # the age the crash map that holds the counts was drawn with (RW-02).
         "child_max_age": map_child_age(build.found(city, "crash-map.html")),
         "years": ranking._period(years),
+        # Short plain sentences (Geoff, 2026-12-20). The order in full is said where
+        # the list starts (``city_report.order``, ``few_lead``), not again here.
         "rule": (
-            f"The list covers {city.name} only. Intersections are compared with other"
-            f" intersections in {city.name}, never with other cities. An intersection is"
-            " listed when it had more bike crashes than a similar intersection would usually"
-            " have. The order is the site's: by how many more the model expects there. Among"
-            f" those with more than {FEW} bike crashes, a serious or fatal crash is said at its"
-            f" place but does not move it up. An intersection with only {FEW} bike crashes or"
-            " fewer comes after them and is marked too few to be sure, even where one was"
-            " serious or fatal: so few crashes can happen by chance. Among those, ones on"
-            " estimated busy school routes come first; then, in each group, ones with a"
-            " serious or fatal crash, then those with the most students on estimated school"
-            " routes, then those with the most extra bike crashes."
+            f"The list covers {city.name} only. Intersections in {city.name} are compared"
+            " with each other, never with other cities. An intersection is listed when it had"
+            " more bike crashes than a similar intersection would usually have. The order is"
+            f" the site's, explained where the list starts. Among those with more than {FEW}"
+            " bike crashes, a serious or fatal crash is noted at its place but does not move it"
+            f" up. An intersection with only {FEW} bike crashes or fewer comes last and is"
+            " marked too few to be sure, even where one was serious or fatal. So few crashes"
+            " can happen by chance."
         ),
         "entries": entries,
         "left_out": left,

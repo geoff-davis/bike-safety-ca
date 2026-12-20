@@ -739,8 +739,8 @@ main.report { max-width: 960px; }
 }
 .report li.corner h3 { flex-wrap: nowrap; align-items: flex-start; }
 .report li.corner h3 .num { flex: none; }
-/* A place's site numbers stay with its name and never break inside the brackets. */
-.report .site-no { white-space: nowrap; font-weight: normal; color: #5d646c; font-size: .85em; }
+/* A place numbered otherwise on the site's crash map says so, in a small line under its name. */
+.report .site-no { margin: 0 0 .3em; color: #5d646c; font-size: .85em; }
 @media print {
   .report.briefing .cmp .row { grid-template-columns: .95in minmax(0, 1fr) .3in; }
   .report.briefing ul.stats { margin: 0 0 1px; }

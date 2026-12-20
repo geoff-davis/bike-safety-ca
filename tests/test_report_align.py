@@ -358,12 +358,13 @@ def test_places_that_group_intersections_say_how_many() -> None:
 def test_the_briefing_says_once_why_the_sites_risky_figures_differ(tmp_path: Path) -> None:
     held = F.facts(_city(tmp_path))
     plain = city_report.briefing(held, "December 2026")
-    assert "so its numbers differ" not in plain  # ten years of records: one figure
+    # Reworded in short sentences (Geoff, 2026-12-20).
+    assert "gives them per 10 years instead" not in plain  # ten years of records: one figure
     first = held["modelled_risk"][0]
     assert first["per"] == f"per {ranking.PER} years"
     held["numbers"][first["expected"]] = {"value": 1.0, "text": "about 1.0"}
     page = city_report.briefing(held, "December 2026")
-    assert page.count("so its numbers differ") == 1
+    assert page.count("gives them per 10 years instead") == 1
     assert "as the site's risky list gives it" not in page
     assert "(about 1.0 per 10 years, as the site's risky list gives it)" in city_report.body(
         held, "December 2026"

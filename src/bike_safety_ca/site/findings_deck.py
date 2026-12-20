@@ -184,6 +184,8 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
             )
             + f'<span class="n">{e(number)}</span> {e(x["name"])}'
             + (' <span class="tag">School route</span>' if _school(x) else "")
+            # Its number on the site's crash map, where that differs (R2C-07).
+            + (f' <span class="tag map">{e(tag)}</span>' if (tag := cr.site_tag(x)) else "")
             # A place on too few crashes says so in the list, as on its card (``_few_tag``).
             + (f' <span class="tag few">{e(tag)}</span>' if (tag := _few_tag(x)) else "")
             + "</a>"
@@ -210,7 +212,10 @@ def _places(facts: cr.Facts, pictures: Mapping[str, str]) -> list[str]:
         if len(chunks) > 1 and chunk:
             heading += f": {chunk[0]['place']} to {chunk[-1]['place']}"
         rows = "".join(row(x) for x in chunk)
-        notes = f"{school}{cr.on_line_count(facts)}" if first else ""
+        # How the numbers match the site's crash map, said once (R2C-07).
+        said = cr.site_numbers_said(facts).strip()
+        numbers = f'<p class="note">{said}</p>' if said else ""
+        notes = f"{numbers}{school}{cr.on_line_count(facts)}" if first else ""
         slides.append(
             _slide(
                 f'<h2>{heading}</h2><ol class="places">{rows}</ol>{notes}',
@@ -264,7 +269,10 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
     )
     words = (
         f'<div class="words"><p class="kicker">Place {e(str(entry["place"]))}</p>'
-        f"<h2>{e(entry['name'])}</h2>{_pair(facts, entry, _top(facts, [entry]), name=False)}"
+        f"<h2>{e(entry['name'])}</h2>"
+        # Its number on the site's crash map, only where that differs (Geoff, 2026-12-20).
+        + (f'<p class="note">{e(cr.site_note(entry))}</p>' if cr.site_note(entry) else "")
+        + f"{_pair(facts, entry, _top(facts, [entry]), name=False)}"
         # A dated change note, as the reports give it (``city_report._change_notes``).
         f"{few}{hurt}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
     )
@@ -319,8 +327,10 @@ def _patterns(facts: cr.Facts) -> str:
     )
     return _slide(
         '<div class="words"><h2>What the crashes have in common</h2>'
-        f'<p class="note">Across the {facts.text("city.listed")} intersections in the report.'
-        " The pattern found at the most intersections comes first.</p></div>"
+        # Said first what the slide is (Geoff, 2026-12-20), not a fragment.
+        '<p class="note">These are things that the bike crashes at several of the report\'s'
+        f" {facts.text('city.listed')} intersections share. The one found at the most"
+        " intersections comes first.</p></div>"
         f'<div class="bars common">{rows}{more}</div>',
         "Patterns",
         "",
@@ -437,7 +447,7 @@ def _end(
         f'<a href="../{e(briefing)}">The two-page briefing</a> · '
         f'<a href="{e(cr._site(facts, cr.CRASH_MAP))}">The crash map</a></p>'
         f'<p class="small">Places are compared with others in the city only. The next steps are'
-        " questions to ask, not designs: what each place needs is for the city's engineers to"
+        " questions to ask, not designs. What each place needs is for the city's engineers to"
         " decide.</p>"
         + (f'<p class="small">{e(caution)}</p>' if caution else "")
         + f'<p class="small">Sources: {sources}</p></div>',
