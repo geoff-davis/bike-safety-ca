@@ -112,6 +112,25 @@ intersections"); a Los Altos school route map; `noindex` sent; and
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
 corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-19 at about 23:30 UTC `main` at `38aaee1` was published with
+`make publish` (`make site`, no `--reports`) as deployment `28f43ba3`; the one
+before it, `dfd75d1c`, is the rollback. It carries the city page's stand-out
+corners as their own section with the finding first and headed "Streets to
+study" and crash-kind parts (PR 466), and street rankings for the other 12
+cities (PR 467): 314 pages, 240 of them corner pages. Against the build before
+it, only the 22 city pages, the 12 cities' crash maps (street data added) and
+`style.css` differ; corner pages are unchanged and the PDFs that differ have
+identical text. Checked before the upload: no `report/`, `slides/`, briefing or
+residents' pages, `X-Robots-Tag: noindex` in `_headers`, all 240 earlier corner
+addresses present, a "Streets to study" heading with three streets and a
+stand-out entry in the list of sections on all 22 city pages, the stand-out rows
+unchanged, and the crash-kind heading in the six cities that have one. Checked
+live: the home, Los Altos, Berkeley, Fremont and Hayward pages; the Fremont
+crash map's streets data; the Foothill Expressway / West Edith Avenue page
+("still #6 of the 20 risky intersections"); `noindex` sent; and
+`/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
+corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
