@@ -4597,10 +4597,12 @@ def print_briefing(page: Path, name: str = "") -> Path:
     build, since the city's page and the report promise two (#303). ``name`` is the
     print's file name (``briefing_pdf``).
 
-    The parts in ``city_report.KEEP`` (the band's map, the cards' figures, the pictures
-    and the risky intersections) are never cut where giving places on too few crashes
-    in short makes room for them (``city_report.compact``): the fewest such places, the
-    lowest-ranked first, and none where the briefing has room for them with full cards."""
+    Places on too few crashes can each be given in one line (``city_report.compact``)
+    to make room: a part is kept if it fits with every such place so, and then only as
+    many of them are given so as the parts kept need, the lowest-ranked first; none
+    where everything fits with full cards. Which parts are kept is then the same choice,
+    in the same order, as without them.
+    """
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
 
@@ -4633,24 +4635,21 @@ def print_briefing(page: Path, name: str = "") -> Path:
     ok, target, pages = fits(found)
     if ok:
         return target
-    keep = [part for part in parts if part in city_report.KEEP]
-    n = next((n for n in range(len(short) + 1) if fits(keep, n)[0]), None)
-    if n is None and keep:
-        # Not all of them even with every such place in short: each in turn that fits
-        # so, then as few places in short as those need.
-        room: list[str] = []
-        for part in keep:
-            if fits([*room, part], len(short))[0]:
-                room.append(part)
-        keep = room
-        n = next((n for n in range(len(short) + 1) if fits(keep, n)[0]), None)
-    if n is None:
-        _, target, pages = fits([], len(short))
+    # Each part in turn, in its order (``city_report.FILL``: the band's map, the cards'
+    # figures, then the risky list, and so on), kept if it fits with those kept before
+    # and every place that can be given in short given so; then as few places in short
+    # as those parts need, the lowest-ranked first; then the labels, in that room.
+    most = len(short)
+    ok, target, pages = fits([], most)
+    if not ok:
         raise SystemExit(f"{target}: the briefing prints on {pages} pages, not {BRIEF_PAGES}")
-    kept = list(keep)
+    kept: list[str] = []
     for part in parts:
-        if part not in kept and fits([*kept, part], n)[0]:
+        if fits([*kept, part], most)[0]:
             kept.append(part)
+    # Fewer than ``most`` measured afresh; ``most`` itself was measured to fit just now,
+    # and a reprint of it could differ (BF-01, R2C-06), so it is not printed again.
+    n = next((n for n in range(most) if fits(kept, n)[0]), most)
     for label in reversed(labels):
         if not fits([*kept, label], n)[0]:
             break

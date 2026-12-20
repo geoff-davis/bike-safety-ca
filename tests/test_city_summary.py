@@ -556,11 +556,12 @@ def test_the_list_says_how_it_is_ordered_and_who_is_a_child() -> None:
     held = made_up()
     said = c.order(c.Facts(held))
     assert said == (
-        # One sentence now, the same points (coordinator, 2026-12-20: at most two).
-        "The list is in the site's order: by how many more bike crashes the model expects"
-        " at each place than at a similar intersection, so a place with fewer crashes can"
-        " rank above one with more, and a serious or fatal crash is said at its place but"
-        " does not move it up."
+        # Short plain sentences, the same points (coordinator, 2026-12-20): the order
+        # is the model's extra crashes, not a place's own count.
+        "Places are in the same order as on the site. They are ordered by how many more"
+        " bike crashes the model expects at each than at a similar intersection, not by"
+        " their own count. A serious or fatal crash is noted at its place but does not"
+        " move it up."
     )
     held["child_max_age"] = 18
     assert c.order(c.Facts(held)).endswith(

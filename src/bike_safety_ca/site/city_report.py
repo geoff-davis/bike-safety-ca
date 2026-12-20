@@ -342,21 +342,28 @@ def order(facts: Facts) -> str:
     (CR-11): "most first" alone read as most crashes, and a place with fewer crashes can
     come first."""
     few = _few_count(facts)
-    # At most two sentences (Geoff's coordinator, 2026-12-20): the order of those on too
-    # few crashes is said where they start (``few_lead``).
-    among = f" among places with more than {facts_module.FEW} bike crashes," if few else ""
+    # Short plain sentences (Geoff's coordinator, 2026-12-20). The order is the site's
+    # (``ranking._unusual_table``): the crashes the model expects at a corner, given its
+    # record, beyond what it expects at a similar intersection, not the corner's own
+    # count. The order among those on too few crashes is said where they start
+    # (``few_lead``).
+    first = (
+        f" Places with more than {facts_module.FEW} bike crashes come first,"
+        if few
+        else " They are"
+    )
     line = (
-        "The list is in the site's order: by how many more bike crashes the model expects"
-        " at each place than at a similar intersection, so a place with fewer crashes can"
-        f" rank above one with more, and{among} a serious or fatal crash is said at its"
-        " place but does not move it up."
+        f"Places are in the same order as on the site.{first} ordered by how many more"
+        " bike crashes the model expects at each than at a similar intersection, not by"
+        " their own count. A serious or fatal crash is noted at its place but does not"
+        " move it up."
     )
     if few:
         # As on the site (``corner_states.ORDER["few"]``; Geoff, 2026-12-20: "match the
         # site's order").
         line += (
-            f" Places with only {facts_module.FEW} bike crashes or fewer come last, because"
-            " so few crashes can happen by chance."
+            f" Places with {facts_module.FEW} bike crashes or fewer come last, because so"
+            " few crashes can happen by chance."
         )
     # A place listed for a group of corners takes the place of its highest-ranked
     # corner, not of its own totals (RW-01).
@@ -603,7 +610,7 @@ def _run(places: Sequence[str]) -> str:
     if len(places) == 1:
         return f"Place {places[0]}"
     nums = [int(p) for p in places] if all(p.isdigit() for p in places) else []
-    if nums and nums == list(range(nums[0], nums[0] + len(nums))):
+    if len(nums) > 2 and nums == list(range(nums[0], nums[0] + len(nums))):
         return f"Places {nums[0]} to {nums[-1]}"
     return f"Places {_and(list(places))}"
 
@@ -632,11 +639,16 @@ def few_lead(facts: Facts, entries: Sequence[Mapping[str, Any]], brief: bool = F
     line = f"{_run([str(x['place']) for x in few])} had {many}{each}: too few to be sure."
     if len(few) > 1 and not brief:
         line += (
-            " Among them, those on estimated busy school routes come first; then, in each"
-            " group, those with a serious or fatal crash, then those with the most students"
+            " Those on estimated busy school routes come first. In each group, places with"
+            " a serious or fatal crash come first. Then come those with the most students"
             " on estimated school routes, then those with the most extra bike crashes."
         )
-    return f'<li class="{LEAD_CLASS}">{line}</li>'
+    # In the briefing, where the first of them is given in short, the word that they are
+    # (``SHORT_LEAD``) joins this line rather than taking one of its own (``compact``).
+    return f'<li class="{LEAD_CLASS}">{line}{JOINED if brief else ""}</li>'
+
+
+JOINED = "<!--joined-->"
 
 
 def with_lead(
@@ -2451,6 +2463,13 @@ def _few_said(row: Mapping[str, Any]) -> str:
     return f" {e(said)}" if said else ""
 
 
+def _watched_cell(row: Mapping[str, Any]) -> str:
+    """A watched corner's cell: what was built and when, then, after a full stop, its
+    "too few to be sure" and the watching rule's flags where it has any."""
+    more = _few_said(row) + _watch_flags(row)
+    return _changed_what(row) + (f".{more}" if more else "")
+
+
 def _changed_watching(held: Mapping[str, Any]) -> str:
     """Listed corners the city has changed that are off the ranked list for now, with
     what was changed and when (issue 414); those on too few crashes to be sure too, as
@@ -2461,9 +2480,7 @@ def _changed_watching(held: Mapping[str, Any]) -> str:
     if not rows and not below:
         return ""
     body = "".join(
-        f"<tr><td>{e(row['name'])}</td><td>{_changed_what(row)}{_few_said(row)}"
-        f"{_watch_flags(row)}</td></tr>"
-        for row in rows
+        f"<tr><td>{e(row['name'])}</td><td>{_watched_cell(row)}</td></tr>" for row in rows
     )
     years = next((r.get("watch_years") for r in rows if r.get("watch_years")), None)
     span = f"for {_count_word(int(years))} years after the change" if years else "for now"
@@ -3160,12 +3177,7 @@ def _brief_place(
 
 
 # Said once before the first place the briefing gives in short (``compact``).
-SHORT_LEAD = "In short here, for room; the full report has each in detail."
-# The briefing's parts no place given in short may cost (``site.build.print_briefing``):
-# its title band map, each card's figures, the pictures and the risky intersections. Where
-# full cards for every place leave no room for them, places on too few crashes are given
-# in short, the lowest-ranked first (Geoff's coordinator, 2026-12-20).
-KEEP = ("bandmap", "facts", "risk", "pictures")
+SHORT_LEAD = "Given in brief here to save room. The full report has each in detail."
 
 
 def _brief_short(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -3206,24 +3218,31 @@ def compactable(page: str) -> list[str]:
 
 def compact(page: str, places: Collection[str] = ()) -> str:
     """The briefing with ``places`` given in short and every other place's full card,
-    unmarked, with ``SHORT_LEAD`` before the first place given in short."""
-    chosen, first = set(places), True
+    unmarked, with ``SHORT_LEAD`` before the first place given in short: at the end of
+    the lead-in to the places on too few crashes (``few_lead``) where that place is the
+    first of them, else on a line of its own."""
+    order = compactable(page)
+    chosen = set(places)
+    start = next((p for p in order if p in chosen), None)
+    joined = start is not None and start == order[0] and JOINED in page
+    first = True
 
     def one(m: re.Match[str]) -> str:
         nonlocal first
         if m[1] not in chosen:
             return m[2]
-        if first:
+        if first and not joined:
             first = False
             return re.sub(r"<!--/?lead-->", "", m[3])
         return re.sub(r"<!--lead-->.*?<!--/lead-->", "", m[3], flags=re.S)
 
-    return re.sub(
+    page = re.sub(
         r"<!--card:(\d+)-->(.*?)<!--/card:\1--><!--short:\1-->(.*?)<!--/short:\1-->",
         one,
         page,
         flags=re.S,
     )
+    return page.replace(JOINED, f" {SHORT_LEAD}" if joined else "")
 
 
 def _few_brief(entry: Mapping[str, Any]) -> str:

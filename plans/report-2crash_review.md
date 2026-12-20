@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: accepted (loop `report-2crash-2`, round 1)
-- Next action: commit, push and open the pull request (no merge until Geoff says)
-- Base commit: `f47943d`; snapshot: `/tmp/bsc-review/report-2crash-l2-r1/`
-- Open findings: none (R2C-05 resolved in loop 2, round 1)
+- Status: accepted (loop `report-2crash-2`, round 3)
+- Next action: commit and push to #474 (no merge until Geoff says)
+- Base commit: `f47943d` (PR #474 head `7b278a4`); snapshot: `/tmp/bsc-review/report-2crash-l2-r3/`
+- Open findings: none (R2C-06 resolved in round 3); Cupertino briefing parts left for the coordinator (round 2 handoff)
 - Decisions needed from the user: none
 
 ## Loop
@@ -15,7 +15,7 @@
   Codex loops on the 2-crash work, relayed by his coordinator on 2026-12-20,
   with two more items from the coordinator (briefing compact entries, shorter
   order paragraph and card tags). Merges and publishing still ask.
-- Loop ID and round: `report-2crash-2`, round 1 of at most 3
+- Loop ID and round: `report-2crash-2`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer-3` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-report-2crash`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex), pane `wF:p2`
 - Authorized scope: review requests and replies only
@@ -283,4 +283,92 @@
 - R2C-05 resolved. Chrome measured the synthetic fourth-place corridor's caveat at 13 px beside the 14 px link in a 390 px frame. The page width stayed at 390 px.
 - I checked the briefing selection logic and reproduced the all-few corridor in full and compact forms. Each retained the named caveat and serious outcome once. The screen and unfilled versions kept full cards without compact markers.
 - The reverse diff check and 434 focused tests passed. I relied on the handoff for the ten-city builds and PDF comparisons. No blocking findings remain.
+- Verdict: accepted
+
+## Loop 2, handoff, round 2
+
+- Tree: `c90d5cafbfabb4ccdb2e36b09f024b3d32b9fcb2`
+- Snapshot: `/tmp/bsc-review/report-2crash-l2-r2/`; `staged.diff` is against
+  `f47943d` (whole change); round 2's own change is against the PR head
+  `7b278a4` (accepted in round 1). Three changes asked for by the coordinator
+  on #474 (same standing yes):
+- Change 1, briefing parts as on main. `build.print_briefing` no longer protects a
+  set of parts (`city_report.KEEP` removed). When all parts do not fit with
+  full cards, it takes each part in turn in the usual order
+  (`city_report.FILL`: band map, card figures, then risky list, ...) and keeps
+  it if it fits with every 2-crash place in short; then gives as few places in
+  short as the kept parts need (lowest-ranked first); then the labels, as
+  before, in that room. So which parts are kept is main's choice in main's
+  order, compaction only adding room. Where the first place in short is the
+  first 2-crash place, the "given in brief" words join that run's lead-in line
+  (`JOINED` marker) instead of taking a line of their own; `SHORT_LEAD` is
+  now "Given in brief here to save room. The full report has each in detail."
+  A two-place run is "Places 9 and 10", not "9 to 10".
+  - Ten-city build of this tree: all 10 briefings print on 2 pages; parts
+    (from the PDFs) match main's in nine. Los Altos 7 places in short,
+    Mountain View 2, none elsewhere.
+  - Cupertino still differs (risky list shown, card figures not): with the
+    band map and the figures, its briefing runs to a third page by the
+    Sources block (about 5 lines) even with places 9 and 10 in short, because
+    its list has 10 places where main's had 8 (main cut its places to watch),
+    and a card-high gap is left at the foot of page 1 by the two-column
+    cards. The greedy then keeps the risky list, which fits. Left for the
+    coordinator to decide; not special-cased.
+- Change 2, order paragraph in plain short sentences (`order()`), with 2-crash
+  places: "Places are in the same order as on the site. Places with more
+  than 2 bike crashes come first, ordered by how many more bike crashes the
+  model expects at each than at a similar intersection, not by their own
+  count. A serious or fatal crash is noted at its place but does not move it
+  up. Places with 2 bike crashes or fewer come last, because so few crashes
+  can happen by chance." Without them: "... the site. They are ordered by
+  ...". Checked against the code: the site orders by `extra` =
+  `expected_bike_crashes - background_bike_crashes`
+  (`ranking._unusual_table`), the model's expectation, not the raw count. The
+  full reports' lead-in's order sentences: "Those on estimated busy school
+  routes come first. In each group, places with a serious or fatal crash come
+  first. Then come those with the most students on estimated school routes,
+  then those with the most extra bike crashes." (no semicolons).
+- Change 3, "Changed, still watching": a full stop after the dated change where more
+  follows it (`_watched_cell`): "..., May 2021. Only 2 crashes: too few to be
+  sure." Cells with nothing after stay unchanged. Left on purpose: the stale
+  "W1 ... places to watch" comment in `report/movement_map.html` (a
+  comment-only edit would force rebuilding the 22 maps and a pointer PR for
+  no visible change); no other file carries that reference
+  (`plan_items.py`, `narrative.py`, `report_edits.py` still read a legacy
+  `watch` key of older facts files, which is tooling, not a stale comment).
+- Docs: `docs/guide.md` paragraph on the briefing rule.
+- Tests: expected order texts (`test_city_summary.py`, `test_actions.py`),
+  a joined-lead case in the compaction test, a full-stop case in
+  `test_past_changes.py`; reasons in comments.
+- Checks: `make lint`, `make typecheck`, `make check` (2316 passed).
+
+## Verdict, report-2crash-2, round 2
+
+- Tree: c90d5cafbfabb4ccdb2e36b09f024b3d32b9fcb2
+- R2C-06 (confirmed with a variable page-count stub, blocking) — `src/bike_safety_ca/site/build.py:4651`, `print_briefing`. The search for the fewest short entries reprints the already successful fully compact version. If that second print spills onto a third page, `next` raises `StopIteration` and the build loses the two-page result saved in `best`. I reproduced this with the synthetic town and one compactable place. The full briefing took three pages. The compact base, compact risk list, and compact risk plus patterns each took two. Full cards with risk plus patterns took three, then the identical compact risk plus patterns HTML took three on retry. This is the varying reprint case BF-01 guards against. Search only `range(most)` and default to `most` using the already measured result. Cover a repeated print changing page count and assert that the saved HTML and PDF still match.
+- Both diffs passed the reverse check. All 227 focused tests passed, including the Chrome print test. I did not observe varying pagination in Chrome or repeat the ten-city builds. No further findings on the joined lead, order text or watched-cell punctuation.
+- Verdict: changes required
+
+## Loop 2, handoff, round 3
+
+- Tree: `4c0ba1bdfab8e24d079dc16eb22219b647927b82`
+- Snapshot: `/tmp/bsc-review/report-2crash-l2-r3/` (`staged.diff` vs
+  `f47943d`; `round3.diff` vs round 2's staged tree).
+- R2C-06 (fixed): `print_briefing` searches the fewest places in short over
+  `range(most)` only and falls back to `most`, whose fit was just measured,
+  so the page with every such place in short is never printed again and
+  `best` stays the page and print that fit (BF-01). Nothing else changed.
+- Test: the compaction test now has a page-count stub that gives 3 pages to
+  any repeat print of the all-in-short page; `print_briefing` returns, the
+  page has all three in short, and the saved print matches the page. The
+  test fails on round 2's code (`StopIteration`) and passes now.
+- Checks: `make lint`, `make typecheck`; `test_actions.py`,
+  `test_report_align.py`, `test_site.py`, `test_city_summary.py`,
+  `test_past_changes.py` (passed).
+
+## Verdict, report-2crash-2, round 3
+
+- Tree: 4c0ba1bdfab8e24d079dc16eb22219b647927b82
+- R2C-06 resolved. I reran the variable page-count case with one compactable place and with none. In both cases the build printed the winning HTML once and restored that exact HTML and its matching print bytes after later attempts failed.
+- Both diffs passed the reverse check. The round changed only the fallback, its regression test and the handoff. All 10 focused briefing tests passed, including Chrome printing. I did not repeat the ten-city builds. No blocking findings remain.
 - Verdict: accepted

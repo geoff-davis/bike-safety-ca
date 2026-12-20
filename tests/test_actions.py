@@ -1230,7 +1230,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
     # the list is (Geoff, 2026-12-19 and 2026-12-20).
     # Cut to two sentences (coordinator, 2026-12-20); the order among those on 2 crashes
     # is said where they start in the full report (``few_lead``).
-    assert "Places with only 2 bike crashes or fewer come last" in page
+    assert "Places with 2 bike crashes or fewer come last" in page
     assert "A made-up note." in page and "The model's estimate for this intersection" in page
     # The lists come before the next steps that name them.
     assert page.index('<ol class="risk">') < page.index("<h2>Suggested next steps</h2>")
@@ -1292,9 +1292,9 @@ def test_the_briefing_fills_two_pages_where_it_can(
 def test_the_briefing_gives_places_on_too_few_crashes_in_short_before_cutting_its_lists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Coordinator, 2026-12-20: no briefing loses the risky list, the cards' figures or the
-    # pictures where places on 2 crashes can be given in one line instead, in the same
-    # numbered list, the lowest-ranked first and only as many as the room needs.
+    # Coordinator, 2026-12-20: where places on 2 crashes given in one line (in the same
+    # numbered list, the lowest-ranked first, only as many as the room needs) make room
+    # for a part, the part is kept; which parts are kept is chosen in their usual order.
     import copy
 
     from bike_safety_ca import plan_items
@@ -1353,13 +1353,39 @@ def test_the_briefing_gives_places_on_too_few_crashes_in_short_before_cutting_it
     assert "Only 2 crashes: too few to be sure." in line
     assert "120 students a day on estimated school routes." in line
     assert "<!--" not in shown.replace("<!--fill:", "").replace("<!--/fill:", "")
+    # Room for no full card of theirs: all three in short, and the word that they are
+    # joins the lead-in to them rather than taking a line of its own.
+    target.write_text(page)
+    room["left"] = 7
+    build.print_briefing(target)
+    shown = target.read_text()
+    assert shown.count('class="corner short') == 3
+    assert f"too few to be sure. {city_report.SHORT_LEAD}</li>" in shown
+    assert shown.count(city_report.SHORT_LEAD) == 1 and "<!--joined-->" not in shown
+    # R2C-06: a reprint of the page last measured to fit, all in short, could run longer;
+    # it is never reprinted, so the briefing and its print are the ones that fit.
+    target.write_text(page)
+    room["left"] = 7
+    seen: set[str] = set()
+
+    def flaky(_path: Path) -> list[str]:
+        shown = target.read_text()
+        again = shown in seen and shown.count('class="corner short') == 3
+        seen.add(shown)
+        return ["page"] * 3 if again else counted(_path)
+
+    monkeypatch.setattr(plan_items, "pdf_pages", flaky)
+    printed = build.print_briefing(target)
+    assert target.read_text().count('class="corner short') == 3
+    assert printed.read_text() == target.read_text()
+    monkeypatch.setattr(plan_items, "pdf_pages", counted)
     # With room, every card full.
     target.write_text(page)
     room["left"] = 99
     build.print_briefing(target)
     assert "corner short" not in target.read_text()
-    # With no room for the lists even with every one in short: the parts give way as
-    # before, and no more places are given in short than the parts left need.
+    # With no room for the risky list even with every one in short: it gives way, the
+    # pictures after it are kept, and no more places in short than the pictures need.
     target.write_text(page)
     room["left"] = 3
     build.print_briefing(target)
@@ -4413,7 +4439,9 @@ def test_a_group_mixing_few_crash_corners_says_each_part_plainly(
     assert "1 of its 3 intersections: too few crashes to be sure" in places
     # A serious crash moves a weak corner up among the weak only: the words say so.
     words = city_report.order(city_report.Facts(found))
-    assert "and among places with more than 2 bike crashes, a serious or fatal crash" in words
+    # Short sentences (coordinator, 2026-12-20): the stronger places first, by the model.
+    assert "Places with more than 2 bike crashes come first, ordered by how many" in words
+    assert "A serious or fatal crash is noted at its place but does not move it up." in words
     assert "Among those with more than 2 bike crashes, a serious" in found["rule"]
     # One corner alone: its count and its serious crash, as its card says them.
     single = found["entries"][-1]

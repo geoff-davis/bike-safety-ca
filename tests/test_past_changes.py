@@ -130,6 +130,15 @@ def test_the_watching_section_lists_what_was_built_and_when_only() -> None:
     assert "no crash counts before and since are given" in page
     _plain(page.replace("no crash counts before and since are given", ""))
     assert city_report._changed_watching({}) == ""
+    # A full stop after the date where more follows it (coordinator, 2026-12-20: "May
+    # 2021 Only 2 crashes" read as one run-on phrase).
+    few = _line(name="Gum / Ivy", state="watching", reason="watch_years")
+    few |= {"few": "Only 2 crashes: too few to be sure.", "severe_said": "One was serious."}
+    cell = city_report._watched_cell(few)
+    assert cell == (
+        "Protected bike lane on Elm Street, May 2022. Only 2 crashes: too few to be sure."
+        " One was serious."
+    )
 
 
 def test_the_report_has_no_section_on_how_past_changes_have_gone() -> None:

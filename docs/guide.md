@@ -1369,11 +1369,12 @@ too few to be sure" (and "One was serious" where one was) as a tag beside its
 counts on its card, on its slide and in its row of the residents' counts file
 (`caveat`); a short lead-in inside the list comes before the first of them, and
 the report's opening says how many of its places rest on so few crashes. Where
-the briefing's full cards leave no room on its two pages for its title map, the
-cards' figures, the pictures or the risky intersections, such places are given
-in one line each in the same numbered list (number, name, the caveat and the
-students a day on busy school routes), the lowest-ranked first and only as many
-as the room needs (`site.build.print_briefing`, since 2026-12-20). The full report
+the briefing's full cards leave no room on its two pages for one of its optional
+parts (its title map, the cards' figures, the risky intersections and so on,
+tried in that order), such places are given in one line each in the same
+numbered list (number, name, the caveat and the students a day on busy school
+routes), the lowest-ranked first and only as many as the parts kept need
+(`site.build.print_briefing`, since 2026-12-20). The full report
 still lists 25 places at most and the briefing 10, so where the stronger
 corners fill the list (Berkeley, Oakland, San Francisco) the two-crash corners
 are counted under the list, not named. One with at least as many modeled trips
