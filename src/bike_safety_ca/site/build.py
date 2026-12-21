@@ -52,7 +52,7 @@ from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
-from bike_safety_ca.site import share
+from bike_safety_ca.site import route_popups, share
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
@@ -4825,7 +4825,8 @@ def host_links(crash_map: Path, address: str, city: str) -> str:
     crash map"): ``address`` is the crash map's address from the route map, and
     ``covers`` the corners of the crashes the map holds, left out when its table of
     crashes cannot be read. The crash map opens on a ``#lat,lng,zoom`` view, which the
-    route map fills in for each place."""
+    route map fills in for each place. ``popups`` is the address of the crash map's
+    pop-ups for the route map's crash layers (``route_popups``), when there are some."""
     entry: dict[str, Any] = {
         "area": address,
         "place": address + "#{lat},{lng},{zoom}",
@@ -4839,6 +4840,10 @@ def host_links(crash_map: Path, address: str, city: str) -> str:
     if rows:
         lats, lons = [row["lat"] for row in rows], [row["lon"] for row in rows]
         entry["covers"] = [[min(lats), min(lons)], [max(lats), max(lons)]]
+    # The crash map's pop-ups for the route map's crash layers, beside the crash map
+    # (``route_popups``), when the build has written them.
+    if crash_map.with_name(route_popups.FILE).is_file():
+        entry["popups"] = posixpath.join(posixpath.dirname(address), route_popups.FILE)
     # Nothing in the block, a city's name included, can close the script tag.
     text = json.dumps({"crash_map": entry}).replace("</", "<\\/")
     return f'<script type="application/json" id="host-links">{text}</script>'
@@ -5609,6 +5614,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             raise ValueError(f"{city.name}: no crash map in {city.folder}")
         _copy(crash_map, out / city.id / "crash-map.html")
         relist_map(out / city.id / "crash-map.html", city)
+        if route_studies(city):  # the pop-ups its route maps' crash layers show
+            route_popups.write(out / city.id / "crash-map.html")
         for name, source in pdfs(city).items():
             _copy(source, out / city.id / name)
         for study in route_studies(city):
