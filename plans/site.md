@@ -131,6 +131,27 @@ crash map's streets data; the Foothill Expressway / West Edith Avenue page
 `/san-francisco/report/` and `/palo-alto/report/slides/` returning 404. No new
 corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-21 at about 17:15 UTC `main` at `65f3c44` was published with
+`make publish` (`make site`, no `--reports`) as deployment `f24f718e`; the one
+before it, `28f43ba3`, is the rollback. It carries the route maps' crash
+pop-ups (#314): the 14 route studies re-exported after walkbike-routes PR 207
+(PR 478), each city's `crash-map-popups.json` (PR 477), and the "Crash map"
+button in every route map's top bar (PR 476), with the report wording passes
+(PRs 474, 475) on main but no report pages built. 314 pages, 240 of them corner
+pages. Against a build of `38aaee1`: the 11 pop-up files added; all 230
+route-study pages, the 22 crash maps (the top bar's styles) and `style.css`
+changed; PDFs with only the print date changed; `search.json` in another order
+only; city and corner pages unchanged. Checked before the upload: no
+`report/`, `slides/`, briefing or residents' pages, `X-Robots-Tag: noindex`
+in `_headers`, all 240 earlier corner addresses present, and the build the same
+as the one checked at phone width for PR 478 apart from two deck images and
+the order in `search.json`. Checked live: the Mountain View schools route map
+has the Crash map button, draws its crash layers from the pop-up file, and a
+stand-out, a risky and a crash-dot pop-up each link to the same pop-up on the
+crash map; `noindex` sent; `/san-francisco/report/`,
+`/palo-alto/report/slides/` and two Mountain View report pages return 404. No
+new corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
