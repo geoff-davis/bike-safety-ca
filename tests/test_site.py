@@ -2351,6 +2351,31 @@ def test_host_links_cannot_close_their_script_and_need_no_table(tmp_path: Path) 
     assert "covers" not in links["crash_map"]
 
 
+def test_a_route_map_finds_its_crash_map_s_pop_ups(tmp_path: Path) -> None:
+    # The crash map's pop-ups for the route map's crash layers (site/route_popups.py) are
+    # written beside the crash map of a city with route maps, which find them through
+    # their block of links; a city with none gets no file.
+    config = _outputs(tmp_path)
+    rows = [{"si": None, "lat": 37.0, "lon": -122.02, "la": True, "y": 2020}] * 13  # the summary's
+    lists = (
+        f'const DATA={json.dumps(rows)};const CIRCLES={{"y":"","c":[]}};'
+        'const UNUSUAL={"y":"","c":[]};const SITES=[];'
+    )
+    for page in ("exampleton/exampleton-crash-map.html", "plainville/crash_movement_map.html"):
+        (tmp_path / "out" / page).write_text(f"<html><body><script>{lists}</script></body></html>")
+    export = tmp_path / "routes" / "exampleton" / "site"
+    (export / "map.html").write_text('<html><body><div id="site-bar"></div>routes</body></html>')
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    text = (out / "exampleton" / "routes-exampleton-schools" / "map.html").read_text()
+    links = _host_links(text)
+    assert links is not None and links["crash_map"]["popups"] == "../crash-map-popups.json"
+    made = json.loads((out / "exampleton" / "crash-map-popups.json").read_text())
+    assert made["format"] == 1 and made["standout"] == made["risky"] == []
+    assert len(made["crashes"]) == 13
+    assert not (out / "plainville" / "crash-map-popups.json").exists()
+
+
 def test_the_bar_marks_the_part_of_the_site_a_page_is_in() -> None:
     made = site.Site("Bike safety in Exampleton", "", (), {}, ())
     index = site.shell(made, "Methods", "", 1, [("Methods", None)], part="methods")
