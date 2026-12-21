@@ -1995,8 +1995,15 @@ def test_a_guide_to_the_site_has_its_page_and_a_link_on_every_page(tmp_path: Pat
             here = (
                 ' aria-current="page"' if where == "how-to/index.html" else ' aria-current="true"'
             )
-        assert f'<nav class="site"><a href="{up}how-to/index.html"{here}>How to use</a>' in (
-            page.read_text()
+        # A route map's bar has its city's crash map first (issue #314), then the guide.
+        crashes = (
+            '<a class="crash-map" href="../crash-map.html">Exampleton crash map</a>'
+            if "/routes-" in where
+            else ""
+        )
+        assert (
+            f'<nav class="site">{crashes}<a href="{up}how-to/index.html"{here}>How to use</a>'
+            in page.read_text()
         ), page
     # The home page says what it is for, under its opening words.
     home = (out / "index.html").read_text()
@@ -2337,6 +2344,67 @@ def test_a_route_map_links_its_places_to_the_city_s_crash_map(tmp_path: Path) ->
     assert bar < text.index('id="host-links"') < text.index("</div>routes")
     assert text.count('id="host-links"') == 1
     assert 'id="host-links"' not in (out / "exampleton" / "crash-map.html").read_text()
+
+
+def test_every_route_map_s_bar_links_the_city_s_crash_map(tmp_path: Path) -> None:
+    # The route map's own links to the crash map sit low in its panel or in pop-ups that
+    # start hidden; the bar holds one any width shows (issue #314): first among the
+    # site's links (so first in a phone's menu) and, on a phone, beside the title.
+    routes = {
+        **ROUTES,
+        "destinations": [
+            {"id": "elm", "name": "Elm Elementary", "kind": "school"},
+            {"id": "oak", "name": "Oak Middle", "kind": "school"},
+        ],
+        "files": {"map": "map.html", "destinations": {"elm": "elm.html"}},
+    }
+    config = _outputs(tmp_path, routes)
+    export = tmp_path / "routes" / "exampleton" / "site"
+    for name in ("map.html", "elm.html"):
+        (export / name).write_text('<html><body><div id="site-bar"></div>routes</body></html>')
+    out = tmp_path / "site"
+    site.build(site.load(config, tmp_path), out, thumbnails=False)
+    folder = out / "exampleton" / "routes-exampleton-schools"
+    for name in ("map.html", "elm.html"):
+        text = (folder / name).read_text()
+        first = '<a class="crash-map" href="../crash-map.html">Exampleton crash map</a>'
+        assert f'<nav class="site">{first}<a href="../../credits/index.html">' in text
+        assert f'<nav class="site-menu" aria-label="Site">{first}<a href=' in text
+        pill = (
+            '<a class="crash-pill" href="../crash-map.html" aria-label="Exampleton crash map">'
+            "Crash map</a>"
+        )
+        # In the phone's bar, after the title and before the share control and the menu.
+        assert text.count(pill) == 1
+        assert text.index("<p>") < text.index(pill) < text.index('<details class="menu"')
+        # The link is to the same crash map as the route map's own (host_links).
+        links = _host_links(text)
+        assert links is not None and links["crash_map"]["area"] == "../crash-map.html"
+        assert (folder / "../crash-map.html").is_file()
+    # The crash map's own bar does not link to itself.
+    crash = (out / "exampleton" / "crash-map.html").read_text()
+    assert 'class="crash-map"' not in crash and 'class="crash-pill"' not in crash
+
+
+def test_a_crash_map_link_in_the_bar_shows_on_a_phone_only_and_is_escaped(tmp_path: Path) -> None:
+    style = site.MAP_HEADER_STYLE
+    phone = style.index("@media (max-width:480px)")
+    # Hidden wide, where the row of the site's links carries it; shown in a phone's bar.
+    assert style.index("#site-bar a.crash-pill{display:none}") < phone
+    assert style.index("#site-bar a.crash-pill{display:inline-flex;", phone) > phone
+    # A phone's bar, and its open menu, stay above a route map's own header (z-index 1100).
+    assert "position:relative;z-index:1200}" in style[phone:]
+    page = tmp_path / "map.html"
+    page.write_text('<html><body><div id="site-bar"></div></body></html>')
+    site.add_bar(page, "../../", [("A & B", None)], crash_map=site.crash_links("../c.html", "A&B"))
+    text = page.read_text()
+    assert '<a class="crash-map" href="../c.html">A&amp;B crash map</a>' in text
+    assert 'aria-label="A&amp;B crash map">Crash map</a>' in text
+    # Without crash_map (a crash map's own bar, other pages) there is neither link.
+    page.write_text('<html><body><div id="site-bar"></div></body></html>')
+    site.add_bar(page, "../../", [("A", None)])
+    bare = page.read_text()
+    assert 'class="crash-map"' not in bare and 'class="crash-pill"' not in bare
 
 
 def test_host_links_cannot_close_their_script_and_need_no_table(tmp_path: Path) -> None:
