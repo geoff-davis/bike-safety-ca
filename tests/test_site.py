@@ -2349,7 +2349,7 @@ def test_a_route_map_links_its_places_to_the_city_s_crash_map(tmp_path: Path) ->
 def test_every_route_map_s_bar_links_the_city_s_crash_map(tmp_path: Path) -> None:
     # The route map's own links to the crash map sit low in its panel or in pop-ups that
     # start hidden; the bar holds one any width shows (issue #314): first among the
-    # site's links (so first in a phone's menu) and, on a phone, beside the title.
+    # site's links, so first in a phone's menu. The phone's bar has no button for it.
     routes = {
         **ROUTES,
         "destinations": [
@@ -2370,13 +2370,7 @@ def test_every_route_map_s_bar_links_the_city_s_crash_map(tmp_path: Path) -> Non
         first = '<a class="crash-map" href="../crash-map.html">Exampleton crash map</a>'
         assert f'<nav class="site">{first}<a href="../../credits/index.html">' in text
         assert f'<nav class="site-menu" aria-label="Site">{first}<a href=' in text
-        pill = (
-            '<a class="crash-pill" href="../crash-map.html" aria-label="Exampleton crash map">'
-            "Crash map</a>"
-        )
-        # In the phone's bar, after the title and before the share control and the menu.
-        assert text.count(pill) == 1
-        assert text.index("<p>") < text.index(pill) < text.index('<details class="menu"')
+        assert "crash-pill" not in text and ">Crash map</a>" not in text
         # The link is to the same crash map as the route map's own (host_links).
         links = _host_links(text)
         assert links is not None and links["crash_map"]["area"] == "../crash-map.html"
@@ -2386,12 +2380,10 @@ def test_every_route_map_s_bar_links_the_city_s_crash_map(tmp_path: Path) -> Non
     assert 'class="crash-map"' not in crash and 'class="crash-pill"' not in crash
 
 
-def test_a_crash_map_link_in_the_bar_shows_on_a_phone_only_and_is_escaped(tmp_path: Path) -> None:
+def test_the_bar_crash_map_link_is_escaped_and_has_no_phone_button(tmp_path: Path) -> None:
     style = site.MAP_HEADER_STYLE
     phone = style.index("@media (max-width:480px)")
-    # Hidden wide, where the row of the site's links carries it; shown in a phone's bar.
-    assert style.index("#site-bar a.crash-pill{display:none}") < phone
-    assert style.index("#site-bar a.crash-pill{display:inline-flex;", phone) > phone
+    assert "crash-pill" not in style
     # A phone's bar, and its open menu, stay above a route map's own header (z-index 1100).
     assert "position:relative;z-index:1200}" in style[phone:]
     page = tmp_path / "map.html"
@@ -2399,7 +2391,7 @@ def test_a_crash_map_link_in_the_bar_shows_on_a_phone_only_and_is_escaped(tmp_pa
     site.add_bar(page, "../../", [("A & B", None)], crash_map=site.crash_links("../c.html", "A&B"))
     text = page.read_text()
     assert '<a class="crash-map" href="../c.html">A&amp;B crash map</a>' in text
-    assert 'aria-label="A&amp;B crash map">Crash map</a>' in text
+    assert text.count("crash map</a>") == 2  # the row of links and the phone's menu
     # Without crash_map (a crash map's own bar, other pages) there is neither link.
     page.write_text('<html><body><div id="site-bar"></div></body></html>')
     site.add_bar(page, "../../", [("A", None)])

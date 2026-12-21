@@ -4769,7 +4769,7 @@ ICON = (
 )
 BACK_ICON, MENU_ICON = ICON.format("M13 5l-6 6 6 6"), ICON.format("M3 6h16M3 11h16M3 16h16")
 MAP_HEADER_STYLE = (
-    "<style>#site-bar .map-head,#site-bar .menu{display:none}#site-bar a.crash-pill{display:none}"
+    "<style>#site-bar .map-head,#site-bar .menu{display:none}"
     "@media (max-width:480px){#site-bar{height:52px;box-sizing:border-box;flex-wrap:nowrap;"
     "align-items:center;gap:4px;padding:0 4px 0 8px;position:relative;z-index:1200}"
     "#site-bar nav.crumbs,#site-bar nav.site{display:none}"
@@ -4787,11 +4787,7 @@ MAP_HEADER_STYLE = (
     "#site-bar .menu[open] .site-menu{position:absolute;left:0;right:0;top:100%;"
     f"display:flex;flex-direction:column;background:#fff;border-bottom:3px solid {ACCENT};"
     "box-shadow:0 6px 12px rgba(0,0,0,.12)}"
-    "#site-bar .site-menu a{padding:12px 20px;font-size:16px;border-top:1px solid #d0d7d4}"
-    # A route map's link to its city's crash map (``crash_links``), in the bar itself.
-    "#site-bar a.crash-pill{display:inline-flex;align-items:center;flex:none;height:36px;"
-    f"box-sizing:border-box;padding:0 12px;border:2px solid {ACCENT};border-radius:18px;"
-    "font-size:14px;font-weight:700;white-space:nowrap;text-decoration:none}}"
+    "#site-bar .site-menu a{padding:12px 20px;font-size:16px;border-top:1px solid #d0d7d4}}"
     "</style>"
 )
 
@@ -4849,17 +4845,12 @@ def host_links(crash_map: Path, address: str, city: str) -> str:
     return f'<script type="application/json" id="host-links">{text}</script>'
 
 
-def crash_links(address: str, city: str) -> tuple[str, str]:
-    """A route map's links to its city's crash map at ``address`` (the one its
-    ``host_links`` name), for the bar: one first among the site's links, so first in a
-    phone's menu, and one a phone shows in the bar itself, beside the title, so the
-    crash map is a tap away on any route map without opening its panel (issue #314).
-    The phone's says "Crash map", the city's name being under the title beside it."""
-    label = f"{city} crash map"
-    return (
-        f'<a class="crash-map" href="{e(address)}">{e(label)}</a>',
-        f'<a class="crash-pill" href="{e(address)}" aria-label="{e(label)}">Crash map</a>',
-    )
+def crash_links(address: str, city: str) -> str:
+    """A route map's link to its city's crash map at ``address`` (the one its
+    ``host_links`` name), for the bar: first among the site's links, so first in a
+    phone's menu (issue #314). The bar has no button of its own for it (Geoff,
+    2026-12-21: not needed once the route map's crash pop-ups link to the crash map)."""
+    return f'<a class="crash-map" href="{e(address)}">{e(city)} crash map</a>'
 
 
 def add_bar(
@@ -4870,13 +4861,13 @@ def add_bar(
     guide: bool = False,
     section: str = "",
     extra: str = "",
-    crash_map: tuple[str, str] = ("", ""),
+    crash_map: str = "",
 ) -> None:
     """Put the site's bar (breadcrumbs, then the site's links) at the top of a map page;
     ``guide`` when the site has a guide to using it, its link opening at ``section``
     when one is given. ``extra`` goes at the end of the bar (a route map's
-    ``host_links``). ``crash_map`` is the pair of links ``crash_links`` makes, for a
-    route map: the first goes before the site's links, the second in a phone's bar.
+    ``host_links``). ``crash_map`` is the link ``crash_links`` makes, for a route map: it
+    goes before the site's links.
 
     A walkbike-routes map leaves an empty ``<div id="site-bar"></div>`` for it and
     lays out around it; the bar goes inside. A page without one gets the bar after
@@ -4884,15 +4875,13 @@ def add_bar(
     otherwise, like an export written before the slot, it is left as it is.
     """
     text = page.read_text()
-    first, pill = crash_map
-    links = first + _links(up, guide, section=section)
+    links = crash_map + _links(up, guide, section=section)
     inner = (
         f"{BAR_STYLE}{_font_face(up)}{MAP_HEADER_STYLE}{_crumbs(up, trail)}"
         f'<nav class="site">{links}</nav>'
-        # On a phone the control sits beside the menu, at the right of the map's bar,
-        # and a route map's crash map link before it.
+        # On a phone the control sits beside the menu, at the right of the map's bar.
         + _map_head(trail, links).replace(
-            '<details class="menu"', pill + share.SLOT + '<details class="menu"', 1
+            '<details class="menu"', share.SLOT + '<details class="menu"', 1
         )
         + extra
     )
