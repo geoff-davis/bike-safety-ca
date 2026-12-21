@@ -89,3 +89,45 @@ fragile.
 
 1. A reviewed PR (Codex loop), not merged without Geoff's word.
 2. A site rebuild and one publish, on Geoff's word.
+
+## Implementation notes (for picking up after a context reset)
+
+- **Hook point.** `build.py`, in the per-city loop, right after
+  `local_crash_links(out / city.id / "crash-map.html", ...)` and before
+  `for study in route_studies(city):`. The new step should be called something
+  like `add_route_links(page, city, studies)`. It does nothing for a city with
+  no studies.
+- **Route map address.**
+  - The folder is `out/<city>/routes-{_slug(study['study'])}/`.
+  - The page is `map.html`, linked as `routes-<slug>/map` relative to the
+    crash map. Check how the city page links to it and use the same form.
+  - The label should be the city page's own name for the study. Find where
+    `city_page` lists the route studies and reuse that wording.
+- **Corners to look up.**
+  - Read the points from the pop-up file written by #477
+    (`route_popups.FILE`, beside the crash map): the `at` and the tag of every
+    standout, changed, risky and intersection-crash entry. An entry whose
+    `link` has `crash=` is a crash away from an intersection, so skip it.
+  - Run `facts.route_use(studies, points)` once for all the points.
+  - Take each study's figure the way `_trips`/`busiest` do in
+    `city_report.py`.
+  - Only school studies say "student trips a day". The words for the other
+    kinds should follow `city_report._trips`.
+- **Route-map link.** The hash is `#<lat>,<lon>,17,,<tag>:<lat>:<lon>:0,<layer>`.
+  - Write `lat` and `lon` as JSON writes the file's numbers, as `json.dumps`
+    does.
+  - `<layer>` is the route map's layer name for that tag. Confirm the names in
+    the `linked`/`showLayers` code of walkbike's `map.html`.
+- **The pop-up hook.** It runs on `map.on("popupopen", e => ...)`.
+  - The key is `e.popup._source.getLatLng()`, with each coordinate written to
+    five places.
+  - It appends `<div class="rl">Who rides and walks here: ...</div>` once,
+    marked by a class so a second opening doesn't add it again.
+  - The crash map's global is `map`. Check that it is visible from an added
+    `<script>`.
+- **Tests.**
+  - Made-up studies in `tests/test_site.py`, built the way the existing
+    route-study tests build them.
+  - Cover: a link only where the study has a route; a count under 10 left out
+    but the link kept; no table for a city with no studies; and the pop-up file
+    not changed.
