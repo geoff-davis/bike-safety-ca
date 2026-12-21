@@ -152,6 +152,23 @@ crash map; `noindex` sent; `/san-francisco/report/`,
 `/palo-alto/report/slides/` and two Mountain View report pages return 404. No
 new corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-21 at about 18:55 UTC `main` at `ae22917` was published with
+`make publish` (`make site`, no `--reports`) as deployment `f6fd87e1`; the one
+before it, `f24f718e`, is the rollback. It takes the "Crash map" button out of
+a phone's bar on the route maps (PR 480; the "<City> crash map" menu entry and
+the menu's z-index stay) and carries the publish log of PR 479. 314 pages, 240
+of them corner pages. Against the build of `f24f718e`: the 230 route-study
+pages and the 22 crash maps (the bar's style) changed, `search.json` in another
+order only and two deck images; nothing added or removed. Checked before the
+upload: no `report/`, `slides/`, briefing or residents' pages,
+`X-Robots-Tag: noindex` in `_headers`, all 240 earlier corner addresses
+present. Checked live at 360 and 390 px on the Mountain View and Oakland
+school route maps: no button, titles whole, the menu open in full with the
+city's crash map first, and a stand-out pop-up's link opening that corner's
+pop-up on the crash map; `noindex` sent; `/san-francisco/report/`,
+`/palo-alto/report/slides/` and a Mountain View briefing return 404. No new
+corner addresses, so `site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
