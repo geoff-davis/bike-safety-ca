@@ -61,13 +61,13 @@ cities:
   - id: berkeley
     name: Berkeley
     county: alameda
-    folder: output/berkeley_border_share_watch_rf_2026-12-19
+    folder: output/berkeley_border_share_watch_rp_2026-12-21
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/berkeley_schools_2026-12-19/site
+      - ../walkbike-routes-reports/berkeley_schools_2026-12-21/site
   - id: concord
     name: Concord
     county: contra-costa
@@ -78,13 +78,13 @@ cities:
   - id: cupertino
     name: Cupertino
     county: santa-clara
-    folder: output/cupertino_placed_share_watch_rf_2026-12-19
+    folder: output/cupertino_placed_share_watch_rp_2026-12-21
     files: cupertino
     summary: cupertino
     config: ../config/cupertino.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/cupertino_schools_2026-12-19/site
+      - ../walkbike-routes-reports/cupertino_schools_2026-12-21/site
   - id: fairfield
     name: Fairfield
     county: solano
@@ -109,7 +109,7 @@ cities:
   - id: los-altos
     name: Los Altos
     county: santa-clara
-    folder: output/los_altos_share_watch_rf_2026-12-19
+    folder: output/los_altos_share_watch_rp_2026-12-21
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
@@ -121,22 +121,22 @@ cities:
     # walkbike-routes exports (site.json and map.html), published with the
     # sources' credits; see walkbike-routes docs/site-export.md.
     routes:
-      - ../walkbike-routes-reports/los_altos_schools_2026-12-19/site
-      - ../walkbike-routes-reports/los_altos_downtown_2026-12-19/site
+      - ../walkbike-routes-reports/los_altos_schools_2026-12-21/site
+      - ../walkbike-routes-reports/los_altos_downtown_2026-12-21/site
   - id: menlo-park
     name: Menlo Park
     county: san-mateo
-    folder: output/menlo_park_border_r3_watch_rf_2026-12-19
+    folder: output/menlo_park_border_r3_watch_rp_2026-12-21
     files: menlo-park
     summary: menlo_park
     config: ../config/menlo_park.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/menlo_park_schools_2026-12-19/site
+      - ../walkbike-routes-reports/menlo_park_schools_2026-12-21/site
   - id: mountain-view
     name: Mountain View
     county: santa-clara
-    folder: output/mountain_view_placed_r3_watch_rf_2026-12-19
+    folder: output/mountain_view_placed_r3_watch_rp_2026-12-21
     files: mountain-view
     summary: mountain_view
     config: ../config/mountain_view.yaml
@@ -144,9 +144,9 @@ cities:
     # Its briefing leaves out each place's details until #321 is checked.
     hold_brief_details: true
     routes:
-      - ../walkbike-routes-reports/mountain_view_schools_2026-12-19/site
-      - ../walkbike-routes-reports/mountain_view_downtown_2026-12-19/site
-      - ../walkbike-routes-reports/mountain_view_caltrain_2026-12-19/site
+      - ../walkbike-routes-reports/mountain_view_schools_2026-12-21/site
+      - ../walkbike-routes-reports/mountain_view_downtown_2026-12-21/site
+      - ../walkbike-routes-reports/mountain_view_caltrain_2026-12-21/site
   - id: napa
     name: Napa
     county: napa
@@ -157,23 +157,23 @@ cities:
   - id: oakland
     name: Oakland
     county: alameda
-    folder: output/oakland_border_share_watch_rf_2026-12-19
+    folder: output/oakland_border_share_watch_rp_2026-12-21
     files: oakland
     summary: oakland
     config: ../config/oakland.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/oakland_schools_2026-12-19/site
+      - ../walkbike-routes-reports/oakland_schools_2026-12-21/site
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
-    folder: output/palo_alto_placed2_share_watch_rf_2026-12-19
+    folder: output/palo_alto_placed2_share_watch_rp_2026-12-21
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
     report: true  # a printable report, as for Los Altos (only with --reports)
     routes:
-      - ../walkbike-routes-reports/palo_alto_schools_2026-12-19/site
+      - ../walkbike-routes-reports/palo_alto_schools_2026-12-21/site
   - id: pleasanton
     name: Pleasanton
     county: alameda
@@ -184,12 +184,12 @@ cities:
   - id: redwood-city
     name: Redwood City
     county: san-mateo
-    folder: output/redwood_city_border_r3_watch_rf_2026-12-19
+    folder: output/redwood_city_border_r3_watch_rp_2026-12-21
     files: redwood-city
     summary: redwood_city
     config: ../config/redwood_city.yaml
     routes:
-      - ../walkbike-routes-reports/redwood_city_schools_2026-12-19/site
+      - ../walkbike-routes-reports/redwood_city_schools_2026-12-21/site
   - id: richmond
     name: Richmond
     county: contra-costa
@@ -200,23 +200,23 @@ cities:
   - id: san-francisco
     name: San Francisco
     county: san-francisco
-    folder: output/san_francisco_border_r3_watch_rf_2026-12-19
+    folder: output/san_francisco_border_r3_watch_rp_2026-12-21
     files: san-francisco
     summary: san_francisco
     config: ../config/san_francisco.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/sf_stations_2026-12-19/site
+      - ../walkbike-routes-reports/sf_stations_2026-12-21/site
   - id: san-mateo
     name: San Mateo
     county: san-mateo
-    folder: output/san_mateo_border_r3_watch_rf_2026-12-19
+    folder: output/san_mateo_border_r3_watch_rp_2026-12-21
     files: san-mateo
     summary: san_mateo
     config: ../config/san_mateo.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/san_mateo_schools_2026-12-19/site
+      - ../walkbike-routes-reports/san_mateo_schools_2026-12-21/site
   - id: san-rafael
     name: San Rafael
     county: marin
@@ -241,10 +241,10 @@ cities:
   - id: sunnyvale
     name: Sunnyvale
     county: santa-clara
-    folder: output/sunnyvale_placed_r3_watch_rf_2026-12-19
+    folder: output/sunnyvale_placed_r3_watch_rp_2026-12-21
     files: sunnyvale
     summary: sunnyvale
     config: ../config/sunnyvale.yaml
     report: true
     routes:
-      - ../walkbike-routes-reports/sunnyvale_schools_2026-12-19/site
+      - ../walkbike-routes-reports/sunnyvale_schools_2026-12-21/site
