@@ -156,6 +156,7 @@ table.index tr.county th { height: auto; padding: 1.4rem .75rem .5rem;
 /* The index's headings in sentence case, as the mock has them, over an ink rule. */
 table.index thead th { text-transform: none; letter-spacing: 0; vertical-align: bottom; }
 table.index td.sub, table.index td.n { white-space: nowrap; }
+table.index td .missing { display: block; font-size: 13px; }
 table.index tr.county h3 { margin: 0; font-size: 18px; }
 table.index tr.county h3 span.count { font-size: 15px; }
 /* The index's heading, with the way to the hospital figures beside it (on a phone, under
@@ -470,7 +471,11 @@ p.to-sections { display: none; }
     white-space: normal; }
   table.index tbody tr:not(.county) > :nth-child(2) { order: 2; font-size: 16px;
     text-align: right; }
-  table.index tbody tr:not(.county) > :nth-child(2):not(:empty)::after { content: " crashes";
+  /* "293 crashes, some reports missing", on one line. */
+  table.index tbody tr:not(.county) > :nth-child(2):has(.missing)::after { content: none; }
+  table.index td .missing { display: inline; }
+  table.index td .missing::before { content: "crashes, "; }
+  table.index tbody tr:not(.county) > :nth-child(2):not(:empty):not(:has(.missing))::after { content: " crashes";
     font-size: 13px; font-weight: 400; color: var(--muted); }
   table.index tbody tr:not(.county) > :nth-child(2) span.bar { display: none; }
   table.index a { padding: .35rem 0; }

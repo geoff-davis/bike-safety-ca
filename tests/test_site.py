@@ -1852,7 +1852,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
         ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
-        '<td data-label="Chance alone">Very unlikely</td></tr></tbody>'
+        '<td data-label="Chance">Hard to explain by chance</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
     assert "when it has 2 or more bike crashes on record and at least a 90% chance" in city
@@ -1878,7 +1878,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        '<td data-label="Chance alone">Very unlikely</td>'
+        '<td data-label="Chance">Hard to explain by chance</td>'
         f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
     )
     found = with_corner(elm | {"p": [2, 3, hook]})
@@ -1889,8 +1889,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # column. A corner the map holds under no matching number and streets is not said to
     # share nothing, nor to be missing from the map, which may list it under another
     # number (RC-003): its pattern is not available.
-    alone = '<td data-label="Chance alone">Very unlikely</td></tr>'
-    absent = '<td data-label="Chance alone">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
+    alone = '<td data-label="Chance">Hard to explain by chance</td></tr>'
+    absent = '<td data-label="Chance">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
     for corner, row in (
         (elm, alone),
         (elm | {"c": 2, "p": [2, 3, hook]}, absent),
@@ -1909,7 +1909,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
     assert (
-        '<td data-label="Chance alone">Very unlikely</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
+        '<td data-label="Chance">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
         in page
     )
     assert "Not on the crash map" not in page
@@ -3223,6 +3223,19 @@ def test_a_draft_study_and_a_reporting_warning_share_one_caution_look() -> None:
     assert "color: #8a6a00" in rule("div.reporting svg.warn-ic")
 
 
+def test_a_city_with_missing_reports_has_a_mark_beside_its_count(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    city = site.City("a", "Exampleton", "example", tmp_path, "a", "a")
+    look = types.SimpleNamespace(years=(2015, 2024), cyclist=521)
+    monkeypatch.setattr(site, "glance", lambda _: look)
+    assert "missing" not in site._city_row(city, 521)
+    monkeypatch.setattr(site, "reporting_caution", lambda _: "Reports for 2023 appear short.")
+    row = site._city_row(city, 521)
+    assert '<span class="sub missing" title="Reports for 2023 appear short.">' in row
+    assert row.index("521") < row.index("some reports missing") < row.index("2015–2024")
+
+
 def test_the_home_page_says_when_cities_records_end_in_different_years() -> None:
     def city(name: str, end: int) -> types.SimpleNamespace:
         return types.SimpleNamespace(name=name, years=(2015, end))
@@ -3845,13 +3858,11 @@ def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:
 def test_a_city_page_reads_an_expected_figure_under_a_tenth_from_the_why() -> None:
     # The why says "under 0.1" for a tiny estimate, as the map's table does (REW-01).
     why = "Main roads meet. Recorded in 2015–2024: 0 bike crashes and 3 car-only crashes."
-    assert site._counted(
-        why + " Expected at an intersection like this: under 0.1 bike crashes"
-    ) == (
+    assert site._counted(why + " Our estimate for this intersection: under 0.1 bike crashes") == (
         "0",
         "under 0.1",
     )
-    assert site._counted(why + " Expected at an intersection like this: about 2.6 bike crashes")[
+    assert site._counted(why + " Our estimate for this intersection: about 2.6 bike crashes")[
         1
     ] == ("about 2.6")
 
@@ -4774,8 +4785,8 @@ def test_two_corners_of_one_name_keep_their_own_addresses_whatever_their_ranks()
     class Town:
         name = "Town"
 
-    a = {"n": "A St / B St", "lat": 37.1, "lon": -122.1, "w": "x"}
-    b = {"n": "A St / B St", "lat": 37.2, "lon": -122.2, "w": "y"}
+    a = {"n": "A St / B St", "lat": 37.1, "lon": -122.1, "wl": ["x"]}
+    b = {"n": "A St / B St", "lat": 37.2, "lon": -122.2, "wl": ["y"]}
 
     def slugs(rows: list[dict[str, object]]) -> dict[float, str]:
         ranked = [{**row, "c": i} for i, row in enumerate(rows, start=1)]

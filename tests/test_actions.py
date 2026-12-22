@@ -606,6 +606,11 @@ def test_modelled_risk_beside_the_standouts(tmp_path: Path) -> None:
         assert r["entry"] == entries.get(r["name"])
         assert r["listed"] == (r["entry"] is not None)
     assert held["risk.standout"]["value"] == sum(r["standout"] for r in risky)
+    # Each carries whether it is at 95% or more, from the ranking's own column.
+    chances = F.ranking.top(
+        city.folder / "ranking" / "intersection_ranking.csv", len(risky)
+    ).chance_above_background
+    assert [r["very_likely"] for r in risky] == [float(c) >= 0.95 for c in chances]
     page = city_report.body(found, "December 2026")
     assert "Risky intersections: where the model expects the most bike crashes" in page
     # Each opens the corner's recorded crashes, its collision diagrams drawn (it once
@@ -3725,6 +3730,16 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     section = section[: section.index("</section>")]
     assert section.count("It is not one of the places in this report.") == 1
     assert "that test" not in section and "list's test" not in section
+    # Chance is spoken of only at 95% or more (CRF-01).
+    first = found["modelled_risk"][0]
+    said = "It also had more bike crashes than similar intersections"
+    for sure, words in ((False, f"{said}. It is not"), (True, f"{said}, which is hard to explain")):
+        first["very_likely"] = sure
+        found["numbers"][first["bike_crashes"]]["value"] = 3
+        page = city_report.body(found, "December 2026")
+        section = page[page.index('<section class="risk">') :]
+        section = section[: section.index("</section>")]
+        assert words in section and ("by chance" in section) == sure
     # R2C-09: one on too few crashes keeps that caution, and one still watched after a
     # change says so rather than that it is past the report's places.
     first = found["modelled_risk"][0]
@@ -3734,7 +3749,7 @@ def test_no_overlap_with_the_main_list_is_not_no_intersection_with_more_crashes(
     section = page[page.index('<section class="risk">') :]
     section = section[: section.index("</section>")]
     assert "similar intersections, but too few to be sure." in section
-    assert "chance would likely explain" not in section
+    assert "by chance" not in section
     assert "The city rebuilt it recently, so it is watched rather than ranked." in section
 
 
