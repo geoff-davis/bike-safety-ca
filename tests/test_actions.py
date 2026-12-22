@@ -1000,10 +1000,25 @@ def test_a_few_crash_place_says_its_serious_crash_in_both_reports(tmp_path: Path
     assert place["name"] == "Ash Street / Birch Street"
     assert place["corners"][0]["severe_said"] == "One was serious."
     for page in (city_report.briefing(held, "December 2026"), city_report.body(held, "x")):
-        part = page[page.index("Ash Street / Birch Street") :].split("</div></li>")[0]
+        part = page[page.index("Ash Street / Birch Street</a>") :][:900]
         # A tag beside the counts now, not a sentence (coordinator, 2026-12-20: each card
         # says it in a few words).
-        assert '<li class="few">Only 2 crashes: too few to be sure · One was serious</li>' in part
+        assert (
+            'Only <b>2</b> bike crashes: <span class="few">too few to be sure</span>'
+            ' · <b class="sev">One was serious</b>'
+        ) in part
+        # Each figure once: not "2 bike crashes, 1 serious or fatal" beside it.
+        assert "1 serious or fatal" not in part and "Only 2 crashes" not in part
+    # Its slide too: once, with the comparison; a line of its own only without one.
+    from bike_safety_ca.site import findings_deck
+
+    slide = findings_deck._place(city_report.Facts(held), place, {})
+    text = re.sub(r"<[^>]+>", "", slide)
+    assert "Only 2 bike crashes: too few to be sure · One was serious · fewer than 1" in text
+    assert text.count("too few to be sure") == 1 and "1 serious or fatal" not in text
+    bare = {k: v for k, v in place["figures"].items() if k != "typical_crashes"}
+    slide = findings_deck._place(city_report.Facts(held), {**place, "figures": bare}, {})
+    assert "<b>Only 2 crashes: too few to be sure. One was serious.</b>" in slide
     # Said in the limits' line on chance now, not in the rule (report-wording pass,
     # 2026-12-20: one place on the page for it).
     assert "even where one was serious or fatal" in city_report.body(held, "x")
@@ -1125,14 +1140,14 @@ def test_the_briefing_keeps_the_reports_essentials(
     # (the old places-to-watch line, now gone, named the studied destinations itself).
     assert "and the routes to school" not in page and "details, routes to school" not in page
     assert "the estimated walking and cycling routes, <a" in page
-    # With the chance lines kept (``settle``), the line names no chance; cut, it does.
-    # (Without places to watch, the line ends "estimated routes and plans".)
-    assert "Each place's details, estimated routes and plans" in city_report.settle(page)
+    # How sure each listing is, which the briefing's table leaves out, is pointed to.
+    pointer = f"Each place's details, {city_report.CHANCE_CUT}, estimated routes and plans"
+    assert pointer in city_report.settle(page)
     # Past its limit, the rest are counted and left to the full report.
     monkeypatch.setattr(city_report, "BRIEF_PLACES", 1)
     page = city_report.briefing(held, "December 2026")
     # Not in the list of places (the model's riskiest corners, after it, may name it).
-    listed = page.split('<ol class="corners">')[1].split("</ol>")[0]
+    listed = page.split('<table class="places">')[1].split("</table>")[0]
     assert html.escape(held["entries"][1]["name"]) not in listed
     rest = len(held["entries"]) - 1
     assert f"{rest} more place{'' if rest == 1 else 's'} in the full report." in page
@@ -1233,30 +1248,26 @@ def test_the_briefing_fills_two_pages_where_it_can(
     # ("watch" went with the places to watch, Geoff 2026-12-20.)
     assert city_report.filled(page) == [
         "risk",
-        "details",
-        "pictures",
         "patterns",
-        "chance",
         "count",
         "names",
     ]
-    assert "Places to watch" not in page and 'src="corner-1.webp"' in page
+    assert "Places to watch" not in page
     # How the places are ordered, the 2-crash one after the others, said plainly where
     # the list is (Geoff, 2026-12-19 and 2026-12-20).
     # Cut to two sentences (coordinator, 2026-12-20); the order among those on 2 crashes
     # is said where they start in the full report (``few_lead``).
     assert "Places with 2 bike crashes or fewer come last" in page
-    assert "A made-up note." in page and "The model's estimate for this intersection" in page
+    assert "The model's estimate for this intersection" in page
     # The lists come before the next steps that name them.
     assert page.index('<ol class="risk">') < page.index("<h2>Suggested next steps</h2>")
     # On screen, the full report a click away.
     assert '<a href="index.html">read the full report</a>' in page
-    # Held back (a city whose details are being checked): no details, the rest kept.
-    held_back = city_report.briefing(held, "December 2026", pictures=pictures, details=False)
-    assert "A made-up note." not in held_back and "details" not in city_report.filled(held_back)
+    # Each place's picture and kept notes are the full report's: the table has no room.
+    assert "A made-up note." not in page and "corner-1.webp" not in page
     # Cutting one part removes every copy of it; cutting all leaves the plain briefing.
-    assert "<!--fill:pictures-->" not in city_report.unfill(page, "pictures")
-    assert '<ol class="risk">' in city_report.unfill(page, "pictures")
+    assert "<!--fill:patterns-->" not in city_report.unfill(page, "patterns")
+    assert '<ol class="risk">' in city_report.unfill(page, "patterns")
     plain = city_report.unfill(page)
     assert city_report.filled(plain) == [] and "<!--" not in plain
     assert "<h2>Suggested next steps</h2>" in plain
@@ -1271,9 +1282,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
         return out
 
     monkeypatch.setattr(build.pdf, "print_url", print_url)
-    size = {"chance": 0, "risk": 5, "details": 2, "pictures": 2, "patterns": 1}
-    size |= {"count": 0, "names": 0}
-    # 4, not 7: the 3 the places to watch took before are gone, so the same parts fit.
+    size = {"risk": 5, "patterns": 1, "count": 0, "names": 0}
     room = {"left": 4}
 
     def counted(_path: Path) -> list[str]:
@@ -1283,9 +1292,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
     monkeypatch.setattr(plan_items, "pdf_pages", counted)
     assert build.print_briefing(target) == printed
     assert city_report.filled(target.read_text()) == [
-        "details",
-        "pictures",
-        "chance",
+        "patterns",
         "count",
         "names",
     ]
@@ -1302,111 +1309,6 @@ def test_the_briefing_fills_two_pages_where_it_can(
     with pytest.raises(SystemExit, match="prints on 3 pages"):
         build.print_briefing(target)
     assert city_report.filled(target.read_text()) == []
-
-
-def test_the_briefing_gives_places_on_too_few_crashes_in_short_before_cutting_its_lists(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Coordinator, 2026-12-20: where places on 2 crashes given in one line (in the same
-    # numbered list, the lowest-ranked first, only as many as the room needs) make room
-    # for a part, the part is kept; which parts are kept is chosen in their usual order.
-    import copy
-
-    from bike_safety_ca import plan_items
-    from bike_safety_ca.site import build, city_report
-
-    city = _city(tmp_path)
-    held = F.facts(city)
-    few = held["entries"][-1]
-    assert city_report.is_few(few)
-    for n, name in enumerate(("Fir Street / Gum Street", "Holly Street / Ivy Street"), 1):
-        more = copy.deepcopy(few)
-        more |= {"id": f"corner.9{n}", "place": few["place"] + n, "name": name}
-        held["entries"].append(more)
-    held["entries"][-1]["routes"] = {**(few.get("routes") or {}), "school_trips": "n.trips"}
-    held["numbers"]["n.trips"] = {"value": 120, "text": "120"}
-    first = next(x for x in held["entries"] if x["kind"] == "corner")
-    page = city_report.briefing(held, "December 2026", pictures={first["id"]: "corner-1.webp"})
-    places = [str(few["place"] + n) for n in range(3)]
-    assert city_report.compactable(page) == places
-    # Unprinted, each place keeps its full card and nothing is given in short.
-    assert "corner short" not in city_report.settle(page)
-    assert "<!--card:" not in city_report.plain(page)
-    # The lead-in before the first of them, inside the list.
-    lead = f'<li class="lead">Places {places[0]} to {places[-1]} had only 2 bike crashes each'
-    assert lead in page
-    assert page.index(lead) < page.index(f'<span class="num">{places[0]}</span>')
-
-    target = tmp_path / city_report.BRIEFING
-    target.write_text(page)
-
-    def print_url(_url: str, out: Path) -> Path:  # the "print" is the page as it stands
-        out.write_text(target.read_text())
-        return out
-
-    monkeypatch.setattr(build.pdf, "print_url", print_url)
-    size = dict.fromkeys(city_report.filled(page), 0) | {"risk": 5, "pictures": 2}
-    room = {"left": 8}
-
-    def counted(_path: Path) -> list[str]:
-        shown = target.read_text()
-        cards = len(places) - shown.count('class="corner short')
-        used = sum(size[p] for p in city_report.filled(shown)) + cards
-        return ["page"] * (3 if used > room["left"] else 2)
-
-    monkeypatch.setattr(plan_items, "pdf_pages", counted)
-    build.print_briefing(target)
-    shown = target.read_text()
-    # Room for one full card beside the lists: the last two in short, the lists kept.
-    assert {"risk", "pictures"} <= set(city_report.filled(shown))
-    assert shown.count('class="corner short') == 2
-    assert shown.count(city_report.SHORT_LEAD) == 1
-    assert shown.index(city_report.SHORT_LEAD) < shown.index("Fir Street / Gum Street")
-    (line,) = re.findall(r'<li class="corner short[^"]*"><p>.*?</p></li>', shown)[-1:]
-    assert f'<span class="num">{places[-1]}</span>' in line
-    assert "Holly Street / Ivy Street</a>" in line
-    assert "Only 2 crashes: too few to be sure." in line
-    assert "120 students a day on estimated school routes." in line
-    assert "<!--" not in shown.replace("<!--fill:", "").replace("<!--/fill:", "")
-    # Room for no full card of theirs: all three in short, and the word that they are
-    # joins the lead-in to them rather than taking a line of its own.
-    target.write_text(page)
-    room["left"] = 7
-    build.print_briefing(target)
-    shown = target.read_text()
-    assert shown.count('class="corner short') == 3
-    assert f"too few to be sure. {city_report.SHORT_LEAD}</li>" in shown
-    assert shown.count(city_report.SHORT_LEAD) == 1 and "<!--joined-->" not in shown
-    # R2C-06: a reprint of the page last measured to fit, all in short, could run longer;
-    # it is never reprinted, so the briefing and its print are the ones that fit.
-    target.write_text(page)
-    room["left"] = 7
-    seen: set[str] = set()
-
-    def flaky(_path: Path) -> list[str]:
-        shown = target.read_text()
-        again = shown in seen and shown.count('class="corner short') == 3
-        seen.add(shown)
-        return ["page"] * 3 if again else counted(_path)
-
-    monkeypatch.setattr(plan_items, "pdf_pages", flaky)
-    printed = build.print_briefing(target)
-    assert target.read_text().count('class="corner short') == 3
-    assert printed.read_text() == target.read_text()
-    monkeypatch.setattr(plan_items, "pdf_pages", counted)
-    # With room, every card full.
-    target.write_text(page)
-    room["left"] = 99
-    build.print_briefing(target)
-    assert "corner short" not in target.read_text()
-    # With no room for the risky list even with every one in short: it gives way, the
-    # pictures after it are kept, and no more places in short than the pictures need.
-    target.write_text(page)
-    room["left"] = 3
-    build.print_briefing(target)
-    shown = target.read_text()
-    assert "risk" not in city_report.filled(shown) and "pictures" in city_report.filled(shown)
-    assert shown.count('class="corner short') == 2
 
 
 def test_each_report_links_its_sources_with_their_addresses(tmp_path: Path) -> None:
@@ -1558,7 +1460,7 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     }
 
     def card_of(page: str) -> str:
-        card = page[page.index(f">{html.escape(one['name'])}<") :]
+        card = page[page.rindex(f">{html.escape(one['name'])}<", 0, page.index("</ol>")) :]
         return card[: card.index("</div></li>")]
 
     page = city_report.body(held, "December 2026")
@@ -1638,12 +1540,11 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # Figures appear in the facts' own words.
     first = held["entries"][0]["figures"]
     # The counts as a row of figures; the corner with a serious or fatal crash marked.
-    # The bike crashes are said once in words, in the line by the bars, not again in the
-    # row (Geoff, 2026-12-19).
+    # The bike crashes are said once at the place and once in the table at the top
+    # (Geoff, 2026-12-22).
     crashes = held["numbers"][first["bike_crashes"]]["text"]
-    assert f"<b>{crashes}</b> bike crashes" not in page
-    assert f"Police recorded {crashes} bike crashes" in page
-    assert 'class="corner severe"' in page and '<li class="sev"><b>' in page
+    assert page.count(f"<b>{crashes}</b> bike crashes") == 2
+    assert 'class="corner severe"' in page and '<b class="sev">' in page
     # The first page's headline figures are the facts' own.
     listed = held["numbers"]["city.listed_bike_crashes"]
     assert listed["value"] == sum(
@@ -1668,7 +1569,7 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     # The 2-crash corner is a numbered place now, with its caveat (Geoff, 2026-12-20).
     assert "Places to watch" not in page and "Ash Street / Birch Street" in page
     # Its caveat as a tag (coordinator, 2026-12-20), and the lead-in before it.
-    assert '<li class="few">Only 2 crashes: too few to be sure</li>' in page
+    assert 'Only <b>2</b> bike crashes: <span class="few">too few to be sure</span>' in page
     assert '<li class="lead">Place 4 had only 2 bike crashes: too few to be sure.</li>' in page
     assert "Changed recently." in page and "planned date" in page
     assert "Too few crashes to tell" not in page  # no counts, so nothing to caution
@@ -1683,8 +1584,8 @@ def test_the_report_page_is_written_from_the_facts_alone(tmp_path: Path) -> None
     assert "compared with each other, never with other cities" in page
     # CRP-02: a corridor's typical count is its corners' together, over the ranking years.
     assert held["entries"][0]["kind"] == "corridor"
-    assert " similar intersections would usually have about " in page
-    assert " in total over the same years." in page
+    assert "Similar intersections would have about " in page
+    assert "Similar intersections would usually have " in page and " in total." in page
     # One lead line: the count and the typical count over the same years, no first and
     # latest years, and no second sentence of the period.
     assert "First in" not in page and "of records from" not in page
@@ -1923,12 +1824,12 @@ def test_route_findings_at_each_place_and_city_wide(tmp_path: Path) -> None:
     assert ">Main Street and Oak Street</a>" in page
     assert "A difficult crossing is one that scores 3 or more points in the study." in page
     assert "What the route studies found" in page
-    # "Modeled, not counted" once in the opening and once in the limits, not at each
-    # place (Geoff, 2026-12-19).
-    assert page.count("modeled, not counted") == 2
-    opening = page[page.index("<h2>What this report finds</h2>") : page.index("Places to start")]
+    # "Modeled, not counted" once in the limits, and "modeled" at the head of the table's
+    # students (Geoff, 2026-12-22), not at each place (Geoff, 2026-12-19).
+    assert page.count("modeled, not counted") == 1
+    assert "on school routes (modeled)</th>" in page
     limits = page[page.index("<h2>How the list was made, and its limits</h2>") :]
-    assert "modeled, not counted" in opening and "modeled, not counted" in limits
+    assert "modeled, not counted" in limits
     # Place 4: Ash / Birch, listed since 2026-12-20 (it was place to watch 1).
     assert '<span class="at">At place 4.</span></li>' in page
     # City-wide, grouped under the study's name: each line starts with what it found.
@@ -2627,7 +2528,7 @@ def test_residents_report_lists_the_staff_reports_places_with_their_counts(tmp_p
     assert rows[-1]["caveat"] == "Only 2 crashes: too few to be sure."
     assert all(r["caveat"] == "" for r in rows[:-1])
     # On its card, as a tag (coordinator, 2026-12-20).
-    assert '<li class="few">Only 2 crashes: too few to be sure</li>' in page
+    assert 'Only <b>2</b> bike crashes: <span class="few">too few to be sure</span>' in page
     assert all(r["source"] == build.CRASH_CREDIT for r in rows)
     held = found["numbers"]
     first = found["entries"][0]["figures"]
@@ -2790,7 +2691,7 @@ def test_residents_report_shows_no_street_design_and_no_corridor_child_claim(
     assert rows[0]["high_estimated_school_travel"] == "not judged for a group of intersections"
     page = A.body(found, "December 2026", WHO)
     # The group is said as one on its card (the counts table that also said so is gone).
-    assert " similar intersections would usually have about " in page
+    assert "Similar intersections would have about " in page
     assert "protected bike lane" not in page and "marked crosswalk" not in page
 
 
@@ -3374,7 +3275,7 @@ def test_a_corridor_lists_each_corner_with_its_own_counts(tmp_path: Path) -> Non
     severe = value(entry["figures"]["severe_crashes"])
     assert sum(value(f["severe_crashes"]) for f in each) == severe
     page = city_report.body(found, "December 2026")
-    table = page[page.index('<table class="along">') : page.index("</table>")]
+    table = page[page.index('<table class="along">') :].split("</table>")[0]
     corners, words = city_report.along(entry["corners"])
     names = [city_report.cross(c["name"], "Main Street") for c in corners]
     assert sorted(names) == ["Elm Street", "Oak Street", "Pine Street"]
@@ -3385,14 +3286,11 @@ def test_a_corridor_lists_each_corner_with_its_own_counts(tmp_path: Path) -> Non
     intro = (
         f"This place is 3 intersections on Main Street. The table below lists them from {words}."
     )
-    assert intro in page and page.index(intro) < page.index("at these 3 intersections")
+    assert intro in page and page.index(intro) < page.index('<ul class="each">')
     for c in corners:
         assert f"crash-map.html?corner={c['lat']:.5f},{c['lon']:.5f}" in table
     brief = city_report.briefing(found, "December 2026")
-    assert (
-        f"This place is 3 intersections on Main Street. From {words}: {names[0]}, {names[1]} and"
-        f" {names[2]}."
-    ) in brief
+    assert " at 3 intersections</span>" in brief
     # TC-02: the school column says students for counts of one mode, and trips for
     # older facts' added modes.
     figures = entry["corners"][0]["figures"]
@@ -3802,15 +3700,14 @@ def test_the_restyled_report_and_briefing(tmp_path: Path) -> None:
     assert '<!--fill:bandmap--><figure class="bmap">' in brief
     assert "<!--fill:" not in full
     timed = [x for x in held["entries"] if x["figures"].get("typical_crashes") is not None]
-    assert timed and full.count('<div class="cmp"') == len(timed)
-    places = brief[brief.index('<ol class="corners">') : brief.index("</ol>")]
-    assert places.count('<div class="cmp"') == min(len(timed), city_report.BRIEF_PLACES)
-    assert "<p>Police recorded" not in places and "<p>Police recorded" in full
-    # The bars' second figure is the similar intersection's, said without "about".
-    assert '<div class="row e"><span>Similar' in full and "<b>about" not in full
+    assert timed and full.count('<div class="crashes">') == len(timed)
+    # A table of the places opens both; in the briefing it takes the cards' place.
+    for page in (full, brief):
+        assert page.count('<table class="places">') == 1
+    assert '<ol class="corners">' in full and '<ol class="corners">' not in brief
 
 
-def test_a_briefing_card_says_what_the_plan_says_of_its_place() -> None:
+def test_a_slide_says_what_the_plan_says_of_its_place() -> None:
     # RRS-02: the card's plan line keeps the full report's three cases: the place named,
     # its street named with no limits, or neither.
     from bike_safety_ca.site import city_report as cr
@@ -3831,41 +3728,6 @@ def test_a_briefing_card_says_what_the_plan_says_of_its_place() -> None:
     assert "<b>City plan:</b> Named in the Made-up Plan." in said[1]
     assert "The Made-up Plan names this street but does not say where along it." in said[2]
     assert "<b>City plan:</b> Not named in the Made-up Plan." in said[3]
-    # The facts are a part the build may cut from the briefing to keep it to two pages.
-    card = cr._figures(
-        facts,
-        {
-            "id": "corner.3",
-            "kind": "corner",
-            "corners": [{}],
-            "figures": {
-                "bike_crashes": "n",
-                "injury_crashes": "n",
-                "severe_crashes": "z",
-                "child_crashes": "z",
-            },
-        },
-        brief=True,
-    )
-    assert '<!--fill:facts--><ul class="facts">' in card
-
-
-def test_the_two_bars_of_a_place_share_one_scale() -> None:
-    # RRS-04: each row of the comparison sizes its own grid, so every track but the bar
-    # is a fixed length: a wider figure in one row must not shorten that row's bar.
-    from importlib import resources
-
-    css = resources.files("bike_safety_ca.site").joinpath("style.css").read_text()
-    rows = re.findall(
-        r"\.report(?: \.report\.briefing)? \.cmp \.row \{[^}]*grid-template-columns:([^;]*);", css
-    )
-    rows += re.findall(
-        r"\.report(?:\.briefing)? \.cmp \.row \{ grid-template-columns:([^;]*);", css
-    )
-    assert rows
-    for tracks in rows:
-        assert "max-content" not in tracks and "auto" not in tracks, tracks
-        assert re.search(r"(\d|em|in|px)\s*$", tracks.strip()), tracks
 
 
 def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None:
@@ -4056,7 +3918,7 @@ def test_a_city_s_findings_deck_is_its_report_in_slides(tmp_path: Path) -> None:
     facts = city_report.Facts(held)
     for x in entries[:shown]:
         assert f"Place {x['place']}" in page
-        assert f"<b>{facts.text(x['figures']['bike_crashes'])}</b> recorded" in page
+        assert f"{city_report._count(facts, x['figures'])} recorded" in page
     # Its links: the full report and the briefing beside it, and the sources.
     assert 'href="../index.html">The full report' in page
     assert 'href="../briefing.html">The two-page briefing' in page
@@ -4247,6 +4109,9 @@ def test_next_step_numbers_link_only_the_places_the_deck_lists() -> None:
     label = "Places 2, 13 and 20"
     linked = findings_deck._linked_numbers(label, {"1", "2", "13"})
     assert linked == ('Places <a href="#place-2">2</a>, <a href="#place-13">13</a> and 20')
+    # Counts of places are not places: neither number is a link.
+    for counted in ("5 of the 8 places", "All places", "11 of the 25 places"):
+        assert findings_deck._linked_numbers(counted, {str(n) for n in range(1, 26)}) == counted
     with pytest.raises(ValueError, match="place 7"):
         findings_deck._numbered(['<section aria-label="x"><a href="#place-7">7</a></section>'])
 
@@ -4398,7 +4263,7 @@ def test_two_studies_finding_one_street_are_said_once(tmp_path: Path) -> None:
     watch = place["routes"]
 
     def card(page: str) -> str:
-        found = page[page.index(html.escape(place["name"])) :]
+        found = page[page.rindex(f">{html.escape(place['name'])}<", 0, page.index("</ol>")) :]
         return found[: found.index("</div></li>")]
 
     for k, v in {"few": 29, "many": 492}.items():
@@ -4508,7 +4373,7 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
         for n, c in enumerate(group["corners"], start=20):
             c["site_number"] = n
         page = city_report.body(held, "December 2026")
-        assert "Number on the site's map</th>" in page and "<td>20</td>" in page
+        assert "Number on the site&#x27;s map</th>" in page and ">20</td>" in page
         listed = "".join(findings_deck._places(city_report.Facts(held), {}))
         assert re.search(r"Numbers 2\d(, 2\d)* and 2\d on the site&#x27;s map", listed)
     # With no site numbers at all, nothing is said.

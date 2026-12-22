@@ -3879,8 +3879,9 @@ def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
         'tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {\n    content: attr(data-label) ": "; }'
         in phone
     )
-    # Every label ends in a colon: "Evidence: Hard to explain by chance".
-    assert phone.count('attr(data-label) ": "') == phone.count("attr(data-label)") == 3
+    # Every label ends in a colon: "Evidence: Hard to explain by chance". Five: these three,
+    # and the reports' two stacked tables (``table.places``, ``table.along``).
+    assert phone.count('attr(data-label) ": "') == phone.count("attr(data-label)") == 5
 
 
 def test_city_page_chips_wrap_on_a_phone_rather_than_scroll() -> None:

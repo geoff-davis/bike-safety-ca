@@ -1368,17 +1368,22 @@ students, then the most extra crashes. Each such place says "Only 2 crashes:
 too few to be sure" (and "One was serious" where one was) as a tag beside its
 counts on its card, on its slide and in its row of the residents' counts file
 (`caveat`); a short lead-in inside the list comes before the first of them, and
-the report's opening says how many of its places rest on so few crashes. Where
-the briefing's full cards leave no room on its two pages for one of its optional
-parts (its title map, the cards' figures, the risky intersections and so on,
-tried in that order), such places are given in one line each in the same
-numbered list (number, name, the caveat and the students a day on busy school
-routes), the lowest-ranked first and only as many as the parts kept need
-(`site.build.print_briefing`, since 2026-12-20). The full report
+the report's opening says how many of its places rest on so few crashes. The
+full report
 still lists 25 places at most and the briefing 10, so where the stronger
 corners fill the list (Berkeley, Oakland, San Francisco) the two-crash corners
 are counted under the list, not named. One with at least as many modeled trips
 as half of the city's stand-out corners is marked as heavily used.
+
+Each report opens with one table of its places (since 2026-12-22): number,
+name, crashes, students a day on modeled school routes, the city plan's page
+and a first step. The first step is the first of the place's assigned steps in
+the fixed order of `site.city_report.FIRST_STEPS`. In the briefing the table
+stands in place of the places' cards, which leave no room for both on two
+pages. A city set to `hold_brief_details` has no plan column there while its
+plan pages are checked. Crashes are drawn one dot each, red for serious or
+fatal. Where any single intersection in the report has more than 20
+(`site.crash_scale.DOTS_TO`), the whole report uses bars on one scale instead.
 
 A corner's modeled trips are the most people whose routes to one destination,
 in one mode, pass through it. A route study models the same people once

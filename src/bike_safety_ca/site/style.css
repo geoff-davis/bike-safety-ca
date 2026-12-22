@@ -694,24 +694,16 @@ main.report { max-width: 960px; }
 .report li.corner h3 { font-size: 1.2rem; gap: 10px; align-items: center; }
 .report .num { min-width: 1.9em; height: 1.9em; line-height: 1.9em; padding: 0; background: var(--accent); font-weight: 700; }
 .report ul.stats li { border-radius: 999px; padding: 0 9px; }
-.report .cmp { margin: 8px 0 10px; max-width: 520px; }
-.report .cmp .row { display: grid; grid-template-columns: minmax(84px, 150px) minmax(40px, 1fr) 3.2em; gap: 8px; align-items: center; font-size: 14px; }
-.report .cmp .row + .row { margin-top: 4px; }
-.report .cmp i { display: block; height: 12px; border-radius: 6px; background: var(--accent); }
-.report .cmp .row.e i { background: #9aa8a1; }
-.report .cmp b { text-align: right; font-variant-numeric: tabular-nums; }
 .report ul.facts { list-style: none; padding: 0; margin: 4px 0 0; font-size: 14px; }
 .report ul.facts li { margin: 2px 0; line-height: 1.4; }
 .report ul.facts b { color: var(--accent); }
-.report.briefing ol.corners { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 @media (max-width: 700px) {
   .report li.corner { grid-template-columns: minmax(0, 1fr); }
   .report li.corner > a.pic { order: 0; }
   .report a.pic img { width: 100%; }
-  .report .cmp .row { grid-template-columns: 120px minmax(40px, 1fr) 3.2em; }
 }
 @media print {
-  .report :is(.band, section.key, .cmp i) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report :is(.band, section.key, :is(.cdots, .cbars) i) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .report .band { padding: 8px 12px; border-radius: 6px; }
   .report .band:has(> figure.bmap) { grid-template-columns: minmax(0, 1fr) 2.2in auto; gap: 12px; }
   .report .band figure.qr { float: none; width: 1in; margin: 0; background: #fff; color: var(--fg); padding: 4px; border-radius: 4px; }
@@ -732,42 +724,23 @@ main.report { max-width: 960px; }
   .report li.corner h3 { font-size: 9.5pt; gap: 5px; margin: 0 0 1px; }
   .report .num { font-size: 8pt; min-width: 1.6em; height: 1.6em; line-height: 1.6em; }
   .report ul.stats li { padding: 0 5px; }
-  .report .cmp { margin: 2px 0 3px; max-width: 3.6in; }
-  .report .cmp .row { grid-template-columns: 1.1in minmax(0, 1fr) .35in; font-size: 7.5pt; gap: 4px; line-height: 1.15; }
-  .report .cmp .row + .row { margin-top: 1px; }
-  .report .cmp i { height: 6px; }
   .report ul.facts { font-size: 7.8pt; margin: 1px 0 0; }
   .report ul.facts li { margin: 0; line-height: 1.22; }
-  .report.briefing ol.corners { display: block; columns: 2; column-gap: 8px; }
-  .report.briefing li.corner { display: block; margin: 0 0 5px; }
   .report.briefing details.how p { font-size: 7.8pt; line-height: 1.25; margin: 0; }
 }
 .report li.corner h3 { flex-wrap: nowrap; align-items: flex-start; }
 .report li.corner h3 .num { flex: none; }
 /* A place numbered otherwise on the site's crash map says so, in a small line under its name. */
 .report .site-no { margin: 0 0 .3em; color: #5d646c; font-size: .85em; }
-@media print {
-  .report.briefing .cmp .row { grid-template-columns: .95in minmax(0, 1fr) .3in; }
-  .report.briefing ul.stats { margin: 0 0 1px; }
-}
 /* A place on too few crashes to be sure: its tag beside the counts; the lead-in before
-   the first such place, across the list; in the briefing, where room runs out, such a
-   place in one line (city_report.py: few_tag, few_lead, _brief_short). */
+   the first such place, across the list (city_report.py: few_tag, few_lead). */
 .report ul.stats li.few { border-style: dashed; color: var(--muted); }
 .report ol.corners li.lead { grid-column: 1 / -1; font-weight: 600; margin: 4px 0 0; }
-.report ol.corners li.corner.short { display: block; border: 0; border-left: 3px solid var(--line);
-  border-radius: 0; padding: 2px 0 2px 8px; break-inside: avoid; }
-.report ol.corners li.corner.short.severe { border-left-color: var(--sev); }
-.report li.corner.short p { margin: 0; }
-.report li.corner.short .num { display: inline-block; margin-right: 2px; }
 @media print {
   .report ol.corners li.lead { font-size: 8pt; margin: 2px 0 1px; break-after: avoid; }
-  .report.briefing ol.corners li.corner.short { margin: 0 0 2px; padding: 0 0 0 6px; font-size: 8pt; }
 }
 /* The QR code comes first in the band, for the float without a map; with one, last. */
 .report .band:has(> figure.bmap) figure.qr { order: 3; }
-/* A briefing card with its picture needs the width of one: one card a row (RRS-01). */
-.report.briefing ol.corners:has(a.pic) { grid-template-columns: minmax(0, 1fr); }
 
 /* A corner page's crash history: the crash map pop-up's timeline, larger (corner_history.py). */
 figure.corner-history { margin: .4rem 0 1rem; max-width: 30em; }
@@ -777,3 +750,86 @@ svg.corner-timeline { width: 100%; height: auto; display: block; }
 .tl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .tl-key i.span { width: 14px; height: 4px; border-radius: 0; vertical-align: 2px; }
 ol.corner-changes li { margin-bottom: .5rem; }
+/* A report's crash counts on one scale (crash_scale.py): a dot a crash, or bars where one
+   intersection has more than 20. Red is serious or fatal, which the words say too. The
+   longest bar is --bar wide in every layout, so a crash is as long in all of them. */
+.report { --bar: 190px; }
+.report .crashes { margin: 6px 0 10px; }
+.report p.count { margin: 0 0 6px; max-width: none; }
+.report p.count .also { color: var(--muted); }
+.report b.sev { color: var(--sev); }
+.report .few { color: var(--muted); border-bottom: 1px dashed currentColor; }
+.report .cdots { display: flex; flex-wrap: wrap; gap: 4px; }
+.report .cdots i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); flex: none; }
+.report :is(.cdots, .cbars) i.s { background: var(--sev); }
+.report .cbars { display: block; width: var(--bar); }
+.report .cbars > span { display: flex; height: 12px; }
+.report .cbars > span + span { height: 4px; margin-top: 2px; }
+.report .cbars i { display: block; background: var(--accent); }
+.report .cbars i.u { background: #9aa8a1; }
+.report ul.each { list-style: none; padding: 0; margin: 0; max-width: 560px; }
+.report ul.each li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 2.2em; gap: 10px;
+  align-items: center; margin: 4px 0; font-size: 14px; }
+.report ul.each li:has(.cbars) { grid-template-columns: minmax(0, 11rem) var(--bar) 2.2em; }
+.report ul.each b { text-align: right; font-variant-numeric: tabular-nums; }
+.report div.line { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 2px 12px; margin: 6px 0;
+  font-size: 15px; }
+.report div.line p { margin: 0 0 4px; }
+/* The missing-reports note in the green header: its triangle and edge light on the green. */
+.report .band svg.warn-ic { color: #ffd66b; width: 20px; height: 20px; }
+/* The opening table of places; on a phone, a stack of labeled lines a place. */
+.report table.places { width: 100%; border-collapse: collapse; font-size: 14px; margin: 18px 0 4px; }
+.report table.places :is(td, th) { text-align: left; vertical-align: top; padding: 8px 8px; border-top: 1px solid var(--line); }
+.report table.places thead th { border: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.report table.places tbody th { font-weight: 600; width: 24%; font-size: 14px; color: var(--fg); text-transform: none;
+  letter-spacing: 0; }
+.report table.places .shares { display: block; color: var(--muted); }
+.report table.places .said { display: block; }
+.report table.places .cdots { max-width: 164px;  margin-bottom: 4px; }
+.report table.places .cbars { margin-bottom: 5px; }
+.report table.places thead th:nth-child(3) { min-width: 190px; }
+.report table.places thead th.kids { width: 12%; }
+.report table.places thead th:is(.plan, .step) { width: 19%; }
+@media (max-width: 700px) {
+  .report { --bar: 150px; }
+  .report ul.each li:has(.cbars) { grid-template-columns: minmax(0, 1fr) var(--bar) 2.2em; }
+  .report table.places, .report table.places tbody { display: block; }
+  .report table.places thead { display: none; }
+  .report table.places tr { display: block; position: relative; padding: 10px 0 10px 40px; border-top: 1px solid var(--line); }
+  .report table.places :is(td, th) { display: block; border: 0; padding: 2px 0; width: auto !important; }
+  .report table.places td.n { position: absolute; left: 0; top: 10px; }
+  .report table.places td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .report table.places :is(.cdots, .cbars) { margin-top: 3px; }
+  .report div.line { grid-template-columns: minmax(0, 1fr); }
+  /* A group's table of intersections, the same way: a labeled line for each figure. */
+  .report table.along, .report table.along :is(tbody, tr, th, td) { display: block; }
+  .report table.along thead { display: none; }
+  .report table.along tr { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .report table.along :is(tbody th, td) { border: 0; text-align: left; }
+  .report table.along td::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 400; }
+  .report .tag { display: block; width: fit-content; margin: 4px 0; padding: 2px 8px; line-height: 1.35; }
+  .report li.corner h3 { flex-wrap: wrap; }
+  .report li.corner h3 .place-name { flex: 1 1 calc(100% - 3.5em); }
+  .report li.corner h3 .tag { margin: 0; }
+}
+@media print {
+  .report .tag { font-size: 7pt; line-height: 1.2; padding: 0 5px; margin: 1px 0 0; }
+  .report .crashes { margin: 1px 0 2px; }
+  .report p.count { margin: 0 0 1px; }
+  .report .cdots { gap: 2px; }
+  .report .cdots i { width: 6px; height: 6px; }
+  .report { --bar: 1.2in; }
+  .report .cbars > span { height: 6px; }
+  .report .cbars > span + span { height: 2px; margin-top: 1px; }
+  .report ul.each li { font-size: 7.5pt; margin: 1px 0; grid-template-columns: 1.3in minmax(0, 1fr) .3in; }
+  .report ul.each li:has(.cbars) { grid-template-columns: 1.3in var(--bar) .3in; }
+  .report div.line { grid-template-columns: .85in minmax(0, 1fr); font-size: 8pt; margin: 2px 0; }
+  .report div.line p { margin: 0; }
+  .report table.places { font-size: 7.5pt; margin: 4px 0 2px; }
+  .report table.places :is(td, th) { padding: 2px 4px; }
+  .report table.places tbody th { font-size: 7.5pt; }
+  .report table.places thead th { font-size: 6.5pt; }
+  .report table.places thead th:nth-child(3) { min-width: 1.4in; }
+  .report table.places tr { break-inside: avoid; }
+  .report table.places .cbars { margin-bottom: 1px; }
+}

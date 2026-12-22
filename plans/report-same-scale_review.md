@@ -1,0 +1,116 @@
+# Review: report-same-scale
+
+## Current state
+
+- Status: complete, accepted in round 3
+- Next action: none
+- Base commit: `a53214a6a30245973d001e84c10847915b73a1f6`; snapshot: `/tmp/bsc-review/report-same-scale-r3/`
+- Open findings: none
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `report-same-scale-1`, round 3 of at most 3
+- Implementer: `bsc-bridge-design` (Claude, no Herdr pane: do not prompt it, it polls this file), worktree `/home/geoff/Projects/personal/bike-safety-ca/.claude/worktrees/bridge-reports-dots`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-22T19:35Z`
+
+## Handoff, round 1
+
+- Tree: `037c00deebbbe428bc4cac3a257dcdae944c0d3c`
+- Tier: Standard
+- Intended behavior and acceptance criteria (city reports only: full, residents', briefing, slides):
+  - Crash counts are drawn on one scale per report (`site/crash_scale.py`): a dot a crash,
+    red for serious or fatal; where any single intersection has more than 20, every count is
+    a bar instead, scaled by the largest single intersection. A group has a row for each
+    intersection. Never mixed. The words always give the count and the serious ones.
+  - Each report opens with one table of its places (`places_table`): number, name, crashes,
+    students a day (modeled; none shown where the facts withhold a small count), the city
+    plan's page, first step. It stacks on a phone and holds 25 places.
+  - The first step is the first of a place's assigned steps in `FIRST_STEPS`' fixed order.
+  - Place entries say the count once, then labeled lines; the route-study scoring rules are
+    a fold after the limits. Next steps count places ("5 of the 8 places") past three names.
+  - The briefing has the table in place of the cards and still prints on two pages; the
+    short one-line places and the chance lines went with the cards.
+  - The title map numbers the first ten places, taken at 490 px so they read on a phone.
+- Changed areas: `site/city_report.py`, `advocate_report.py`, `findings_deck.py`,
+  `crash_scale.py`, `build.py` (`print_briefing`, `report_marks`), `style.css`, `docs/guide.md`, tests.
+- Verification: `make check` on this tree: 2366 passed, lint and types clean. Reports for a
+  small, a large (25 places) and a bars city viewed at 390 px and desktop: no sideways
+  scroll. Each city's briefing printed on two pages.
+- Condition inventory:
+
+  | Condition | Test | Result |
+  | --- | --- | --- |
+  | 20 crashes is dots, 21 is bars | `tests/test_crash_scale.py` | caught |
+  | a group's total does not set the scale | same | caught |
+  | first step order | same, six cases | caught |
+  | 25 rows; map numbers ten | same | caught |
+  | plan column left out when held back | same | caught |
+  | briefing parts and labels cut in order | `tests/test_report_align.py`, `test_actions.py` | caught |
+
+- Settled decisions (do not re-report): the owner chose the table, the dots, the bars past
+  20, the ten numbers, and that the table takes the briefing cards' place; the order of
+  places, with two-crash corners in the main list, does not change.
+- Known limitations: in the briefing, the risky list, route findings and crash patterns are
+  kept only where they fit.
+
+## Verdict, report-same-scale-1, round 1
+
+- Tree: 037c00deebbbe428bc4cac3a257dcdae944c0d3c
+- RSS-01 (confirmed, blocking). In src/bike_safety_ca/site/style.css lines 763–770, 786 and 817–828, the table, single entries and grouped entries give bars different amounts of space. In Chrome at one desktop viewport, 21 crashes measured 420 CSS pixels in a single entry, 333 in a group and 150 in the opening table. A grouped 10-crash bar measured 159 pixels, longer than the table's 21-crash bar. Use a common rendered width for the maximum at each viewport and in print. Test actual lengths across the three layouts.
+- RSS-02 (confirmed, blocking). In src/bike_safety_ca/site/city_report.py lines 2505–2507 and site/findings_deck.py lines 415–423 and 241–246, the deck turns aggregate counts into place links. With a step assigned to the first five of eight places, “5 of the 8 places” links to #place-5 and #place-8. Place 8 does not have that step. Link only explicit place identifiers and test that aggregate counts remain plain text.
+- RSS-03 (confirmed, blocking). In src/bike_safety_ca/site/city_report.py lines 549–575, the count and the caution repeat the same figures. A two-crash intersection with one serious crash reads “2 bike crashes, 1 serious or fatal” followed by “Only 2 crashes: too few to be sure · One was serious”. Keep the caution and specific severity information while stating each count once. Preserve standalone labels where the counts are absent.
+- Verification covered 47 passing focused tests, including the two-page print test on rerun, plus synthetic rendering and link checks.
+- Verdict: changes required
+
+## Handoff, round 2
+
+- Tree: `d3651c7452ce73956c9e70fbdca0774d66b2b839`
+- RSS-01, fixed. `style.css` sets one width for the longest bar, `--bar` (190 px, 150 px on a
+  phone, 1.2 in on paper), and the opening table, single entries and grouped rows all use
+  it. The slides' two layouts share one width too (`findings_deck.py`). New test
+  `test_a_crash_is_as_long_in_every_layout` measures the bars in Chrome with the desktop,
+  phone and print rules: 10 and 21 crashes, in a table, an entry and a group.
+- RSS-02, fixed. `_linked_numbers` links only a label that names places ("Places 2 and 13").
+  "5 of the 8 places" stays plain text; tested.
+- RSS-03, fixed. `_said` gives a place on too few crashes its count once: "Only 2 bike
+  crashes: too few to be sure · One was serious", in the table and the entries. The slides'
+  standalone tag, with no count beside it, is unchanged. Tested in both reports.
+- Verification: `make lint` and `make typecheck` clean; `tests/test_actions.py`,
+  `test_crash_scale.py`, `test_report_align.py`, `test_narrative.py` and `test_site.py`: 516
+  passed. The three cities' reports, slides and briefings were drawn again and looked at:
+  each briefing still prints on two pages, with the same parts cut as before.
+
+## Verdict, report-same-scale-1, round 2
+
+- Tree: d3651c7452ce73956c9e70fbdca0774d66b2b839
+- RSS-01 resolved. The desktop, phone and print-rule Chrome tests passed for equal counts across table, single and grouped layouts.
+- RSS-02 resolved. Aggregate counts stay plain and explicit place numbers still link.
+- RSS-03 (confirmed, blocking) remains open on individual place slides. In src/bike_safety_ca/site/findings_deck.py lines 62 and 260–269, `_place` renders both `_pair` and `few_line`. Using the synthetic Ash Street / Birch Street fixture from test_a_few_crash_place_says_its_serious_crash_in_both_reports, place 4 reads “2 bike crashes, 1 serious or fatal recorded” and then “Only 2 crashes: too few to be sure. One was serious.” The report table and entries are fixed. On single-place slides with a comparison, combine the caution and counts once, retaining the comparison. Preserve the standalone list tag, the fallback when `_pair` is absent and the separate corridor cautions. Test the rendered place slide as well.
+- Verification covered 36 passing focused tests and a direct render of the synthetic place slide.
+- Verdict: changes required
+
+## Handoff, round 3
+
+- Tree: `e56adb0801db901f4f8ebd61aefe13f34e59dd44`
+- RSS-03, fixed on the slides. `_pair` gives a place on too few crashes the reports' own
+  words (`city_report._said`), so its slide reads "Only 2 bike crashes: too few to be sure ·
+  One was serious · fewer than 1 (about 0.1) for a similar intersection". `_place` adds the
+  `few_line` sentence only for a group or where there is no comparison. The list's
+  standalone tag and the groups' cautions are unchanged. The test named in the finding now
+  renders the place slide both with and without the comparison.
+- Only `findings_deck.py` and `tests/test_actions.py` changed since round 2.
+- Verification: `make lint` and `make typecheck` clean; `tests/test_actions.py`,
+  `test_crash_scale.py`, `test_report_align.py`, `test_narrative.py` and `test_site.py` pass.
+  A small city's report, briefing, residents' version and slides were read for repeated
+  counts: none.
+
+## Verdict, report-same-scale-1, round 3
+
+- Tree: e56adb0801db901f4f8ebd61aefe13f34e59dd44
+- RSS-03 resolved. The individual slide now states the crash count, caution and severity once alongside the comparison. Without a comparison it retains the standalone warning. The list tag and separate corridor cautions remain intact.
+- RSS-01 and RSS-02 remain resolved. No open findings.
+- Verification covered 45 passing focused tests, including the rendered slide with and without a comparison. The three Chrome layout checks passed in round 2 and were not rerun this round.
+- Verdict: accepted

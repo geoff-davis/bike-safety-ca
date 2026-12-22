@@ -235,8 +235,8 @@ class City:
     # Whether the build may write its printable report of priority corners
     # (``<city>/report/``); written only when the build is asked for reports.
     report: bool = False
-    # True: its briefing leaves out each place's details (what is mapped there, the
-    # plan's line, kept notes) while a person checks them against their sources.
+    # True: its briefing's table leaves out where the city's plan names each place, while
+    # a person checks the plan's pages against their sources.
     hold_brief_details: bool = False
 
 
@@ -4661,17 +4661,10 @@ def print_briefing(page: Path, name: str = "") -> Path:
     kept if the briefing with it and those kept before still prints on two pages; then
     its newer labels (``city_report.LABELS``) where there is still room. The labels never
     take a part's room: a briefing keeps every part it would keep without them. They
-    come back in the reverse of the order they give way (road tags first, the chance
-    lines last), up to the first that does not fit, so one goes only once every one
+    come back in the reverse of the order they give way (road tags first), up to the first that does not fit, so one goes only once every one
     before it in that order has gone. A briefing past two pages without any stops the
     build, since the city's page and the report promise two (#303). ``name`` is the
     print's file name (``briefing_pdf``).
-
-    Places on too few crashes can each be given in one line (``city_report.compact``)
-    to make room: a part is kept if it fits with every such place so, and then only as
-    many of them are given so as the parts kept need, the lowest-ranked first; none
-    where everything fits with full cards. Which parts are kept is then the same choice,
-    in the same order, as without them.
     """
     from bike_safety_ca.plan_items import pdf_pages
     from bike_safety_ca.site import city_report
@@ -4680,14 +4673,12 @@ def print_briefing(page: Path, name: str = "") -> Path:
     found = city_report.filled(text)
     labels = [label for label in city_report.LABELS if label in found]
     parts = [part for part in found if part not in labels]
-    short = city_report.compactable(text)
     best: tuple[str, bytes] | None = None  # the last page that fitted, and its print
 
-    def fits(kept: list[str], n: int = 0) -> tuple[bool, Path, int]:
-        """Whether the briefing prints on two pages with the parts ``kept`` and its last
-        ``n`` places that can be given in short given so."""
+    def fits(kept: list[str]) -> tuple[bool, Path, int]:
+        """Whether the briefing prints on two pages with the parts ``kept``."""
         nonlocal best
-        shown = city_report.compact(text, short[len(short) - n :] if n else ())
+        shown = text
         for part in found:
             if part not in kept:
                 shown = city_report.unfill(shown, part)
@@ -4705,23 +4696,18 @@ def print_briefing(page: Path, name: str = "") -> Path:
     ok, target, pages = fits(found)
     if ok:
         return target
-    # Each part in turn, in its order (``city_report.FILL``: the band's map, the cards'
-    # figures, then the risky list, and so on), kept if it fits with those kept before
-    # and every place that can be given in short given so; then as few places in short
-    # as those parts need, the lowest-ranked first; then the labels, in that room.
-    most = len(short)
-    ok, target, pages = fits([], most)
+    # Each part in turn, in its order (``city_report.FILL``: the band's map, the risky
+    # list, and so on), kept if it fits with those kept before; then the labels, in the
+    # room left.
+    ok, target, pages = fits([])
     if not ok:
         raise SystemExit(f"{target}: the briefing prints on {pages} pages, not {BRIEF_PAGES}")
     kept: list[str] = []
     for part in parts:
-        if fits([*kept, part], most)[0]:
+        if fits([*kept, part])[0]:
             kept.append(part)
-    # Fewer than ``most`` measured afresh; ``most`` itself was measured to fit just now,
-    # and a reprint of it could differ (BF-01, R2C-06), so it is not printed again.
-    n = next((n for n in range(most) if fits(kept, n)[0]), most)
     for label in reversed(labels):
-        if not fits([*kept, label], n)[0]:
+        if not fits([*kept, label])[0]:
             break
         kept.append(label)
     # BF-01: the page and print last measured to fit, not a reprint, which could differ.
@@ -4810,7 +4796,14 @@ def report_marks(held: Mapping[str, Any]) -> str:
     sure, which the reports number among the others); the site's other stand-out corners
     are drawn without one (Geoff, 2026-12-19). The map reads ``window.REPORT_MARKS``
     before its own script runs."""
-    marks = [[c["lat"], c["lon"], str(x["place"])] for x in held["entries"] for c in x["corners"]]
+    from bike_safety_ca.site import city_report
+
+    marks = [
+        [c["lat"], c["lon"], str(x["place"])]
+        # More than this do not read at the picture's size (Geoff, 2026-12-22).
+        for x in held["entries"][: city_report.BAND_PLACES]
+        for c in x["corners"]
+    ]
     return f"<script>window.REPORT_MARKS={json.dumps(marks)};</script>"
 
 
