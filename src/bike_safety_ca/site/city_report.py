@@ -1592,7 +1592,7 @@ def _entry(
         # The pages alone, on screen: the fold and the print have each item in full.
         + (f'<div class="screen">{_line("City plan", pages)}</div>' if pages else "")
         + f"{_line('Changes', redesigns, _change_notes(entry))}"
-        f"{_line('First step', first_step(facts, entry)[1])}"
+        f"{_line(step_heading(facts), shown_step(facts, entry)[1])}"
         + (
             f'<details class="how more"><summary>More about this place</summary>{more}</details>'
             if more
@@ -2624,24 +2624,69 @@ SHORT_STEPS = {
 
 
 def _steps_key(facts: Facts, entries: Sequence[Mapping[str, Any]]) -> str:
-    """What each short first step in the briefing's table means, those it uses only."""
-    used = {first_step(facts, x)[0] for x in entries}
+    """What each short step in the briefing's table means, those it uses only."""
+    used = {shown_step(facts, x)[0] for x in entries}
     said = "; ".join(
         f"<b>{SHORT_STEPS[k]}</b>: {words[:1].lower()}{words[1:]}"
         for k, words in FIRST_STEPS.items()
         if k in used
     )
-    return f" First steps. {said}." if said else ""
+    return f" {step_heading(facts)}s. {said}." if said else ""
 
 
-def first_step(facts: Facts, entry: Mapping[str, Any]) -> tuple[str, str]:
+def first_step(facts: Facts, entry: Mapping[str, Any], after: str = "") -> tuple[str, str]:
     """A place's first step, by ``FIRST_STEPS``' fixed order: its name and its words; two
-    empty strings where the facts assign none."""
+    empty strings where the facts assign none. ``after``: a step to pass over."""
     given = {s["step"]: s["for"] for s in facts.held.get("next_steps", [])}
     for step, words in FIRST_STEPS.items():
+        if step == after:
+            continue
         if entry["id"] in given.get(step, ()) or (step == "plan_check" and step in given):
             return step, words
     return "", ""
+
+
+# The one first step said once above the table when most of a report's places share it
+# (Geoff, 2026-12-22: 19 of San Francisco's 25). No other step gives way: past Safe Routes
+# to School, say, the next is often only "look again when new crash records arrive".
+SHARED_STEP = "severe_crash_review"
+
+
+def step_shared(facts: Facts) -> bool:
+    """Whether more than half of the report's places start with ``SHARED_STEP``. Asked of
+    the whole list, so the briefing's first places and every entry agree with it."""
+    entries = facts.held["entries"]
+    starts = sum(first_step(facts, x)[0] == SHARED_STEP for x in entries)
+    return len(entries) > 1 and 2 * starts > len(entries)
+
+
+def shown_step(facts: Facts, entry: Mapping[str, Any]) -> tuple[str, str]:
+    """The step a place's row and entry show: its first, or the one after ``SHARED_STEP``
+    where that is said once for them all. A place with no other step keeps it."""
+    first = first_step(facts, entry)
+    if first[0] != SHARED_STEP or not step_shared(facts):
+        return first
+    after = first_step(facts, entry, after=SHARED_STEP)
+    return after if after[0] else first
+
+
+def step_heading(facts: Facts) -> str:
+    """What the step in a row and an entry is called."""
+    return "Next step" if step_shared(facts) else "First step"
+
+
+def _shared_said(facts: Facts, entries: Sequence[Mapping[str, Any]]) -> str:
+    """The step most places share, said once above the table of ``entries``."""
+    if not step_shared(facts):
+        return ""
+    starts = sum(first_step(facts, x)[0] == SHARED_STEP for x in entries)
+    if not starts:
+        return ""
+    many = f"{starts} of the {len(entries)} places" if starts < len(entries) else "every place"
+    return (
+        f'<p class="sub shared-step">At {many} below, the first step is to review the police'
+        " reports of the serious or fatal crashes there; the table shows what to do next.</p>"
+    )
 
 
 def _students(facts: Facts, entry: Mapping[str, Any]) -> str:
@@ -2688,8 +2733,8 @@ def places_table(
     plans: bool = True,
 ) -> str:
     """The report's opening table (Geoff, 2026-12-22): every place in ``entries`` with its
-    number, name, crashes, students a day, city plan page and first step. A column with
-    nothing in it is left out. On a phone each row is a stack of labeled lines
+    number, name, crashes, students a day, city plan page and first step (``shown_step``). A
+    column with nothing in it is left out. On a phone each row is a stack of labeled lines
     (``style.css``). ``detail``: names link to the place's entry on this page, else to the
     crash map, and the row also has what the card had said that no column does: what the
     crashes share, a dated change note and a map number that differs. ``plans``: with
@@ -2717,13 +2762,13 @@ def places_table(
             x,
             _students(facts, x),
             _plan_cell(facts, x, PLAN_CAP if detail else BRIEF_REFS) if plans else "",
-            first_step(facts, x)[1] if detail else SHORT_STEPS.get(first_step(facts, x)[0], ""),
+            shown_step(facts, x)[1] if detail else SHORT_STEPS.get(shown_step(facts, x)[0], ""),
         )
         for x in entries
     ]
     # The briefing's key says what its shorter heading leaves out.
     kids = "Students a day on school routes (modeled)" if detail else "Students a day"
-    heads = (kids, "City plan", "First step")
+    heads = (kids, "City plan", step_heading(facts))
     used = [any(row[i + 1] for row in rows) for i in range(3)]
     head = "".join(
         f'<th scope="col" class="{k}">{h}</th>'
@@ -2760,7 +2805,8 @@ def places_table(
         " a similar intersection would have."
     )
     return (
-        '<table class="places"><thead><tr><th scope="col">No.</th><th scope="col">Place</th>'
+        _shared_said(facts, entries)
+        + '<table class="places"><thead><tr><th scope="col">No.</th><th scope="col">Place</th>'
         f'<th scope="col">Bike crashes</th>{head}</tr></thead><tbody>{"".join(out)}</tbody>'
         f'</table><p class="sub places-key">{key}{"" if detail else brief_key}</p>'
     )
