@@ -23,6 +23,7 @@ import posixpath
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypeGuard
 
@@ -347,13 +348,24 @@ def _usual(value: float) -> str:
     return "under 0.1" if value < 0.05 else f"{value:.1f}"
 
 
+# "1 in N" is said of a share this close to it, as a fraction of the whole. The steps from
+# 1 in 2 to 1 in 3 and 1 in 4 are wide: 42% is nearest "1 in 2" and well short of a half.
+ONE_IN_WITHIN = Fraction(3, 100)
+
+
 def _one_in(part: int, whole: int) -> str:
-    """A share as "1 in 3", or as a percentage where it is over half."""
+    """A share to open a line with: "1 in 3" where that is within ``ONE_IN_WITHIN`` of it,
+    otherwise "About 4 in 10" where that is closer, or a percentage where it is over half."""
     if part <= 0 or whole <= 0 or part > whole:
         return ""
     if 2 * part > whole:
         return f"{round(100 * part / whole)}%"
-    return f"1 in {round(whole / part)}"
+    share = Fraction(part, whole)  # exact, so 28% is within 3 points of a quarter
+    n, tenths = round(whole / part), round(10 * share)
+    off = abs(share - Fraction(1, n))
+    if off > ONE_IN_WITHIN and abs(share - Fraction(tenths, 10)) < off:
+        return f"About {tenths} in 10"
+    return f"1 in {n}"
 
 
 def _bars(corners: Sequence[Corner]) -> str:
