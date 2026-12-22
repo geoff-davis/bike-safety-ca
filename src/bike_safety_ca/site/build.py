@@ -52,7 +52,7 @@ from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
 from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
-from bike_safety_ca.site import route_popups, share
+from bike_safety_ca.site import route_links, route_popups, share
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
@@ -1822,6 +1822,27 @@ def ranked_years(city: City) -> tuple[int, int] | None:
 def route_studies(city: City) -> list[dict[str, Any]]:
     """The walkbike-routes exports for the city that may be published."""
     return route_studies_in(city.routes)
+
+
+def study_links(folder: Path, city: City) -> list[dict[str, Any]]:
+    """The city's route studies as the crash map's pop-ups link to them
+    (``route_links.table``): the city page's name for each, its folder on the site beside
+    the crash map in ``folder``, and the layers its route map starts with."""
+    found = []
+    for study in route_studies(city):
+        slug = f"routes-{_slug(study['study'])}"
+        page = folder / slug / "map.html"
+        found.append(
+            {
+                "study": study,
+                "label": study["study"],
+                "folder": slug,
+                "export": str(study["_folder"]),
+                "start": route_links.start_layers(page.read_text() if page.exists() else ""),
+                "schools": _noun(study) == "schools",
+            }
+        )
+    return found
 
 
 def route_studies_in(folders: Iterable[Path]) -> list[dict[str, Any]]:
@@ -5677,6 +5698,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             local_model_links(out / city.id / "crash-map.html", "../", methods(site)[MODEL_PAGE][1])
         if CRASH_PAGE in methods(site):
             local_crash_links(out / city.id / "crash-map.html", "../", methods(site)[CRASH_PAGE][1])
+        # The crash map's pop-ups link to the route studies with routes through the corner.
+        route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")

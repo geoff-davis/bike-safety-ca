@@ -14,10 +14,17 @@ On the crash map of a city with route studies, in these pop-ups:
 - an intersection's crashes
 - changed corners still being watched
 
-The line reads:
+The line reads (as built):
 
-> Who rides and walks here: School routes (about 60 student trips a day) ·
-> Downtown routes
+> Estimated walking and cycling routes here: Mountain View schools (112 students a
+> school day) · Downtown Mountain View (at least 129 people a day) · Mountain View
+> Caltrain stations (at least 74 people a day)
+
+A school study gives its students a school day, in the mode with more
+(`facts.school_students`, as the reports' school figures); any other study the
+most people on routes to one destination or one `nearest` group in one mode
+(`RouteUse.busiest`, "at least", as the reports' trips). The label is the
+study's name as the city page heads it.
 
 There is one link for each route study with a route through the corner. The
 study's label is the city page's name for it. A crash away from an
