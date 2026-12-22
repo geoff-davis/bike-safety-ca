@@ -211,6 +211,20 @@ and explains "Also a risky intersection". 327 pages and 253 corner pages, none
 added: the 21 city pages with a stand-out table, `style.css`, `search.json` and
 three deck images changed. Checked on the live site.
 
+Published on 2026-12-22 at 21:35 UTC, from main `7ef2fb5`: deployment
+`fe1c4f3c`; the one before it, `d065271e`, is the rollback. It carries the
+plainer wording on the pages, crash maps and route maps (PRs 491, 495 and 497,
+and walkbike-routes PR 209), the new front and city pages (PR 492), street links
+for names with a compass word (PR 493) and the city report changes (PRs 494 and
+496), which are not part of the public build. 327 pages, 253 of them corner
+pages, none added or removed. Checked before the upload: no `report/`, `slides/`
+or briefing pages, every address in `site/published-corners.txt` present (it is
+unchanged), and `noindex` in `_headers`. Checked live: all 313 folder pages, four
+crash maps, the Los Altos route maps, `style.css` and `city.js` the same as the
+build apart from Cloudflare's email hiding and analytics (some served the earlier
+version, and `city.js` a 404, for the first few minutes); `noindex` sent; and the
+three report addresses above returning 404.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
