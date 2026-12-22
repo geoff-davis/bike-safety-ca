@@ -906,6 +906,16 @@ The criteria, fixed in the plan, and the results:
   asked for. We read A as passed on A1 and A2, a reading decided after the
   result was seen. Of the 30 cities with any listed corner, 19 recorded more
   than the background there; in 26 of them the background was under two crashes.
+- *Run again with the shared spread (December 2026).* With the spread power of 1.4
+  (section 12.2), the same command on the same 37 scored cities lists 226 corners. They
+  recorded 109 later crashes against 41.3 from their background and 112.9
+  from the estimate: A1 is 2.64 (2.17–3.16) and A2 0.97 (0.79–1.15). Six
+  cities now have a background of two or more later crashes, all above it, so
+  A3 can be scored and passes; B1 still passes and C1 still fails. This run
+  came after the first had been read, and the spread was chosen on the 22 site
+  cities, eight of which are among these, so it updates the figure and
+  is not a second independent test. The city pages quote it. Running the old
+  spread again gives the table's figures exactly.
 - *B, repeated patterns.* A usable crash has two parties, one a cyclist,
   both directions of travel recorded and both movements among codes A to Q
   (5,364 crashes to 2020, 3,261 after). Of the later usable crashes at

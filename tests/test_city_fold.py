@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pytest
 from test_few_crashes import CORNERS, _crashes, _numbers, _ranking, _rows
 from test_site import _outputs
 
-from bike_safety_ca.actions import facts
-from bike_safety_ca.report import changed
+from bike_safety_ca.report import changed, ranking
 from bike_safety_ca.site import build as site
 
 # Made-up stand-out corners past ``CORNERS``, each with 4 crashes, fewer extra crashes
@@ -152,27 +152,62 @@ def test_the_stand_out_fold_stops_at_the_crash_map_s_tenth(tmp_path: Path) -> No
     assert "One intersection with only 2 bike crashes is not listed here" in page
 
 
-def test_the_sentence_above_the_stand_out_table_counts_the_listed_corners(
+def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     tmp_path: Path,
 ) -> None:
-    # Seven stand-out corners: 2+5+3+4+6+3+4 = 27 bike crashes, where similar
-    # intersections would usually have 7 x 0.2 = 1.4, said plainly, no ratio.
+    # Seven stand-out corners, one of them (2 crashes) on too few to be sure: the test's
+    # figure leads, and the list's crashes are not totalled against the usual count.
     page, _ = _town(tmp_path, CORNERS)
     said = (
-        "Together, the 7 intersections on this list had 27 bike crashes recorded in"
-        " 2019–2020, where similar intersections would usually have had about 1.4 over those"
-        " years."
+        f"{ranking.UNUSUAL_RESULT}. Of the 7 on this list, 6 have more than 2 bike crashes"
+        " on record. The other has only 2, too few to be sure."
     )
     assert f'<p class="finding">{said}</p>' in page
     assert page.index(said) < page.index('<table class="corners"', page.index('id="unusual"'))
-    # The same count as the report's (``facts.listed_record``, ``facts.about``).
-    table = _ranking(CORNERS)
-    assert facts.listed_record(table) == (7, 27, 7 * 0.2)
+    assert "Together, the" not in page
+    # The figure once, its range in the caveat below; the card counts the six.
+    assert page.count("2.6 times") == 1
+    assert f"The test's figure is {ranking.UNUSUAL_RANGE}." in page
+    assert (
+        "<b>6</b><span>intersections with more bike crashes recorded than similar"
+        " intersections would usually have, 2019–2020. 1 other has only 2 crashes: too few"
+        " to be sure</span>" in page
+    )
+    # One corner on enough crashes, with and without one on too few: "1 intersection".
+    for n, (corners, more) in enumerate(
+        ((CORNERS[1:2], ""), (CORNERS[:2], ". 1 other has only 2 crashes: too few to be sure"))
+    ):
+        page, _ = _town(tmp_path / str(n), corners)
+        assert (
+            "<b>1</b><span>intersection with more bike crashes recorded than similar"
+            f" intersections would usually have, 2019–2020{more}</span>" in page
+        )
     # A city with no stand-out corner has no sentence.
     quiet = [(c[0], c[1], c[2], c[3], 0.5) for c in CORNERS]
     page, _ = _town(tmp_path / "quiet", quiet)
     assert 'class="finding"' not in page
     assert "No intersection in the city has more crashes than similar" in page
+
+
+@pytest.mark.parametrize(
+    ("weak", "said"),
+    [
+        ([], ""),
+        ([False], " The one intersection on this list has more than 2 bike crashes on record."),
+        ([True], " The one intersection on this list has only 2 bike crashes on record, too few"),
+        ([True] * 3, " All 3 on this list have only 2 bike crashes on record, too few"),
+        ([False] * 3, " All 3 on this list have more than 2 bike crashes on record."),
+        ([False, True, True], " Of the 3 on this list, 1 has more than 2 bike crashes on record."),
+        (
+            [False, False, True, True],
+            " 2 have more than 2 bike crashes on record. The other 2 have",
+        ),
+    ],
+)
+def test_the_finding_says_how_many_rest_on_too_few_crashes(weak: list[bool], said: str) -> None:
+    found = site.listed_finding(pd.DataFrame({"weak": weak}))
+    assert said in found
+    assert bool(found) == bool(weak)
 
 
 def test_changed_corners_still_watched_are_listed_with_their_notes(tmp_path: Path) -> None:
@@ -320,8 +355,8 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     assert "too few to be sure, so none is in the table.</p>" in page
     assert "“Show more” has the crash map's first 1, numbered as on the map" in page
     assert (
-        '<p class="finding">The one intersection on this list had 2 bike crashes recorded in'
-        " 2019–2020" in page
+        " The one intersection on this list has only 2 bike crashes on record, too few to be"
+        " sure.</p>" in page
     )
     assert "See these intersections on the map" in page
     assert "is not listed here" not in page
@@ -377,7 +412,7 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     order = [
         page.index(said, section)
         for said in (
-            '<p class="finding">Together, the',
+            '<p class="finding">In a test on the later',
             '<p class="def"><b>More crashes than similar intersections:</b>',
             '<table class="corners"',
             '<details class="fold"><summary>Show more: the rest of the crash map',
