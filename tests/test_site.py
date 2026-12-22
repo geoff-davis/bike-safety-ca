@@ -1849,10 +1849,10 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
     assert (
-        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">Also a'
-        ' risky intersection</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
+        '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">'
+        'Also a <a href="#model">risky intersection</a> (#2): one of the places in the city where the crash model estimates the most bike crashes</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
         '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
-        '<td data-label="Chance">Hard to explain by chance</td></tr></tbody>'
+        '<td data-label="Evidence">Hard to explain by chance</td></tr></tbody>'
     ) in city
     assert "Pattern on the crash map" not in city
     assert "when it has 2 or more bike crashes on record and at least a 90% chance" in city
@@ -1878,7 +1878,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
-        '<td data-label="Chance">Hard to explain by chance</td>'
+        '<td data-label="Evidence">Hard to explain by chance</td>'
         f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
     )
     found = with_corner(elm | {"p": [2, 3, hook]})
@@ -1889,8 +1889,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     # column. A corner the map holds under no matching number and streets is not said to
     # share nothing, nor to be missing from the map, which may list it under another
     # number (RC-003): its pattern is not available.
-    alone = '<td data-label="Chance">Hard to explain by chance</td></tr>'
-    absent = '<td data-label="Chance">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
+    alone = '<td data-label="Evidence">Hard to explain by chance</td></tr>'
+    absent = '<td data-label="Evidence">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
     for corner, row in (
         (elm, alone),
         (elm | {"c": 2, "p": [2, 3, hook]}, absent),
@@ -1909,7 +1909,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     page = (out / "exampleton" / "index.html").read_text()
     assert (
-        '<td data-label="Chance">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
+        '<td data-label="Evidence">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
         in page
     )
     assert "Not on the crash map" not in page
@@ -1925,7 +1925,8 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
     page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
     assert (
-        '<td data-label="Intersection">unnamed<span class="sub">Also a risky intersection</span>'
+        '<td data-label="Intersection">unnamed<span class="sub">'
+        'Also a <a href="#model">risky intersection</a> (#2): one of the places in the city where the crash model estimates the most bike crashes</span>'
         in page
     )
     # In the risky intersections' table (its cells labelled for a phone) and in the
@@ -3875,9 +3876,11 @@ def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
         "table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+3) { display: block;" in phone
     )
     assert (
-        'tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {\n    content: attr(data-label) " "; }'
+        'tr:has(> td:nth-child(5)) td:nth-child(n+4)::before {\n    content: attr(data-label) ": "; }'
         in phone
     )
+    # Every label ends in a colon: "Evidence: Hard to explain by chance".
+    assert phone.count('attr(data-label) ": "') == phone.count("attr(data-label)") == 3
 
 
 def test_city_page_chips_wrap_on_a_phone_rather_than_scroll() -> None:

@@ -288,7 +288,7 @@ def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     for row in table.split("<tr>")[2:]:
         cell = row.split('data-label="Intersection">')[1]
         name = cell.removeprefix("<a ").split(">", 1)[1] if cell.startswith("<a ") else cell
-        said = row.split('data-label="Chance">')[1].split("<")[0]
+        said = row.split('data-label="Evidence">')[1].split("<")[0]
         found.append((name.split(" ")[0], said))
     return found
 

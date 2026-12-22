@@ -173,6 +173,8 @@ def away(scope: str) -> str:
 
 ROUTES_CODE = "https://github.com/geoff-davis/walkbike-routes"
 TOP = 5  # corners listed on a city page
+# What a stand-out corner's row says a risky intersection is (``ranking.RISKY_DEF`` in short).
+ALSO_RISKY = "one of the places in the city where the crash model estimates the most bike crashes"
 # How far a city page's "Show more" folds under its two tables reach (Geoff, 2026-12-19):
 # the risky list to the rank the crash map and the printed list stop at, the stand-out
 # list to the crash map's tenth, however many a big city has.
@@ -1507,7 +1509,12 @@ def _unusual(site: Site, city: City) -> str:
     def row_html(number: int, row: pd.Series, folded: bool) -> str:
         streets = ranking.label(row)
         key = (number, streets)
-        also = '<span class="sub">Also a risky intersection</span>' if row.place <= TOP else ""
+        also = (
+            f'<span class="sub">Also a <a href="#model">risky intersection</a> (#{int(row.place)}):'
+            f" {ALSO_RISKY}</span>"
+            if row.place <= TOP
+            else ""
+        )
         also += line_note(site, city, "unusual", number, streets)
         also += road_note(city, "unusual", number, streets)
         # A folded row has a page only where it has one already (Geoff, 2026-12-19).
@@ -1541,7 +1548,7 @@ def _unusual(site: Site, city: City) -> str:
     # list and its own page.
     head = (
         '<tr><th class="n">Rank</th><th>Intersection</th><th class="n">Recorded</th>'
-        '<th class="n">A similar intersection would have</th><th>Chance</th>'
+        '<th class="n">A similar intersection would have</th><th>Evidence</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
     )
