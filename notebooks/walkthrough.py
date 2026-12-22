@@ -371,7 +371,7 @@ def _(CAR, CYCLISTS, crashes, junctions, rank_intersections, roads, sites):
     )
     bike = junctions.count_at(hits[hits.group.isin(CYCLISTS)], sites.index)
     car = junctions.count_at(hits[hits.group.eq(CAR)], sites.index)
-    ranked = rank_intersections(bike, car, roads.to_dict())
+    ranked = rank_intersections(bike, car, roads.to_dict(), roads=sites[["major", "minor"]])
     ranking = (
         sites[["name", "major", "minor"]]
         .assign(bike_crashes=bike, car_crashes=car, score=ranked["score"])

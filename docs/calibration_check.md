@@ -84,7 +84,9 @@ uv run python -m bike_safety_ca.checks.calibration --synthetic
 ```
 
 - Without `--spread-power` the check fits each half the way the ranking does: since
-  #445 (December 2026), backgrounds at a power of 1 and the spread refitted at 1.4.
+  #445 (December 2026), backgrounds at a power of 1 and the spread refitted at 1.4, and
+  since later that month with road size in the backgrounds. The options below keep road
+  size in, so they no longer give the old model's figures exactly.
 - `--spread-power P` keeps the backgrounds and refits only the spread at `P`.
   `--spread-power 1` checks the model the ranking used before #445, called "the old
   model" below.
@@ -217,6 +219,31 @@ the shift around 2020 (see "Limits"), corners rebuilt after listing, and reporti
 that is uneven from year to year. Cutting the record in three (listing on 2019–2022
 and forecasting the years either side) gave 3–4 ratios over 1 under both powers. So
 the shortfall depends on where the record is cut.
+
+### With road size
+
+The ranking since December 2026 also has the size of a corner's roads in its background
+(`docs/forecasting_model.md`, section 12.7). The check run on 2026-12-21, on the same
+folders, without and with it:
+
+| Crashes when listed | Without road size | With road size (the ranking now) |
+| --- | --- | --- |
+| 2 | 0.90 (244), 0.78–1.04 | 0.94 (201), 0.78–1.14 |
+| 3–4 | 0.80 (255), 0.71–1.07 | 0.84 (236), 0.74–1.07 |
+| 5 or more | 0.95 (164), 0.70–1.02 | 0.94 (162), 0.68–1.01 |
+| All | 0.90 (663), 0.81–1.00 | 0.91 (599), 0.81–1.01 |
+
+| Background | Without road size | With road size |
+| --- | ---: | ---: |
+| under 0.5 | 0.94 | 0.91 |
+| 0.5–1 | 0.82 | 0.86 |
+| 1–2 | 0.96 | 1.00 |
+| 2–4 | 0.81 | 0.81 |
+| 4 or more | 0.96 | 0.95 |
+
+There are 599 listings at 558 distinct corners, against 663 at 619. The forecasts for corners
+listed on 2 and on 3–4 crashes are a little closer, well inside the intervals; the rest barely
+moves. The 3–4 shortfall is smaller but still there.
 
 ### Two crashes, one of them serious
 

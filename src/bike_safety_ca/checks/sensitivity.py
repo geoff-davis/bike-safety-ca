@@ -73,7 +73,14 @@ def scores(
     areas = {}
     if limit is not None:
         areas[config.city] = sites.index[sites.geometry.within(limit)]
-    table = holdout(hits, sites.index, streets.to_dict(), config.holdout_windows, areas)
+    table = holdout(
+        hits,
+        sites.index,
+        streets.to_dict(),
+        config.holdout_windows,
+        areas,
+        roads=sites[["major", "minor"]],
+    )
     model = table[table.ranking.eq(MODEL)]
     row: dict[str, object] = {
         "intersections": len(sites),
@@ -181,7 +188,8 @@ def by_place(
     car = count([CAR], 0, train_to)
     for outcome, groups in OUTCOMES.items():
         later = count(groups, test_from, test_to)
-        score = rankings(count(groups, 0, train_to), car, streets.to_dict())[0][MODEL]
+        early = count(groups, 0, train_to)
+        score = rankings(early, car, streets.to_dict(), sites[["major", "minor"]])[0][MODEL]
         label = age_label(outcome, config.child_max_age)
         for name, mask in subsets.items():
             rows[name]["intersections"] = int(mask.sum())
@@ -207,7 +215,11 @@ def by_place(
 
 
 def severity_windows(
-    windows: Sequence[Window], sites: pd.Index, streets: pd.Series, hits: pd.DataFrame
+    windows: Sequence[Window],
+    sites: pd.Index,
+    streets: pd.Series,
+    hits: pd.DataFrame,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame | None:
     """The scores behind ``by_severity``, one row per window, ranking and kind of later crash.
 
@@ -232,7 +244,7 @@ def severity_windows(
     for number, (train_to, test_from, test_to) in enumerate(windows):
         for trained, frame in kinds.items():
             early = count(frame, CYCLISTS, 0, train_to)
-            scores, method = rankings(early, count(frame, [CAR], 0, train_to), names)
+            scores, method = rankings(early, count(frame, [CAR], 0, train_to), names, roads)
             for target, later_frame in kinds.items():
                 later = count(later_frame, CYCLISTS, test_from, test_to)
                 enough = int(later.sum()) >= MIN_LATER
@@ -258,7 +270,11 @@ def severity_windows(
 
 
 def by_severity(
-    windows: Sequence[Window], sites: pd.Index, streets: pd.Series, hits: pd.DataFrame
+    windows: Sequence[Window],
+    sites: pd.Index,
+    streets: pd.Series,
+    hits: pd.DataFrame,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame | None:
     """Does leaving out "complaint of pain" crashes change the ranking?
 
@@ -283,7 +299,7 @@ def by_severity(
     severity recorded counts only among all injury crashes.  None when the
     crash table has no severity column.
     """
-    scored = severity_windows(windows, sites, streets, hits)
+    scored = severity_windows(windows, sites, streets, hits, roads)
     if scored is None:
         return None
     kinds = (EVERY, VISIBLE)
@@ -356,7 +372,9 @@ def main() -> None:
         print(f"\nArea built from the city list, {split.attrs['window']}")
         print(split.to_string())
     sites, streets, hits = placed(config, args.crashes, ways, outline)
-    severity = by_severity(config.holdout_windows, sites.index, streets, hits)
+    severity = by_severity(
+        config.holdout_windows, sites.index, streets, hits, sites[["major", "minor"]]
+    )
     if severity is not None:
         print("\nWith and without complaint-of-pain crashes, mean rank score over the test windows")
         print(severity.to_string())

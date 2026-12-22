@@ -123,6 +123,7 @@ def city_parts(
     streets: Mapping[Any, Collection[str]],
     labels: pd.Series,
     rng: np.random.Generator,
+    roads: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Everything one city contributes: the sums for A, B and C, and D's inputs.
 
@@ -137,7 +138,7 @@ def city_parts(
     bike = hits[hits.group.isin(CYCLISTS)]
     before, after = bike[bike.year.le(TRAIN_TO)], bike[bike.year.between(TEST_FROM, TEST_TO)]
     early, car = count(before), count(hits[hits.group.eq(CAR) & hits.year.le(TRAIN_TO)])
-    ranked = crash_history.rank_intersections(early, car, streets)
+    ranked = crash_history.rank_intersections(early, car, streets, roads=roads)
     out: dict[str, Any] = {"training crashes": int(early.sum())}
     if ranked["fit"] is None:
         enough = early.sum() >= crash_history.MIN_CRASHES
@@ -399,7 +400,9 @@ def main() -> None:
                 "DIR_OF_TRAVEL", "MOVE_PRE_ACC", "AT_FAULT", "PARTY_AGE",
             ],
         )  # fmt: skip
-        parts = city_parts(hits, sites.index, streets.to_dict(), patterns(parties), rng)
+        parts = city_parts(
+            hits, sites.index, streets.to_dict(), patterns(parties), rng, sites[["major", "minor"]]
+        )
         if "D" in parts:
             corners.append(parts.pop("D"))
         rows[name] = parts
