@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Status: complete, accepted in round 3
+- Status: complete, accepted; the merge with main accepted too
 - Next action: none
 - Base commit: `a53214a6a30245973d001e84c10847915b73a1f6`; snapshot: `/tmp/bsc-review/report-same-scale-r3/`
 - Open findings: none
@@ -113,4 +113,30 @@
 - RSS-03 resolved. The individual slide now states the crash count, caution and severity once alongside the comparison. Without a comparison it retains the standalone warning. The list tag and separate corridor cautions remain intact.
 - RSS-01 and RSS-02 remain resolved. No open findings.
 - Verification covered 45 passing focused tests, including the rendered slide with and without a comparison. The three Chrome layout checks passed in round 2 and were not rerun this round.
+- Verdict: accepted
+
+## Handoff, report-same-scale-merge, round 1
+
+- Loop: `report-same-scale-merge`, one round of at most 3, expires 2026-12-22T19:58Z;
+  implementer `bsc-bridge-design` (no Herdr pane: polls this file); reviewer `bsc-reviewer`;
+  snapshot `/tmp/bsc-review/report-same-scale-merge-r1/`
+- Tree: `9aaf350329b85037249e4427a443ad4993a91b28`
+- Why: main gained #491 and #492 after the accepted round, and two conflicts were resolved
+  by hand. #493 (accepted, `street_map_links`) goes into main first, so this tree holds it too.
+- To review: only the merge. Nothing in the reports' own change was edited.
+  - `src/bike_safety_ca/site/style.css`: both sides added a block at the end; both are kept,
+    the reports' block first, then main's.
+  - `tests/test_site.py`: main's line, `>= 3` stacked labels, in place of the reports' `== 5`.
+  - Every other file merged with no conflict.
+- `staged.diff` is this tree against main with #493 in it: what the pull request will change.
+  Except for that test line it has the same changed lines as the accepted round.
+- Verification: `make check` on the merge before #493 was added: 2378 passed, lint and types
+  clean. Run again on this tree: 2379 passed.
+
+## Verdict, report-same-scale-merge, round 1
+
+- Tree: 9aaf350329b85037249e4427a443ad4993a91b28
+- Findings: none in the merge. Both CSS blocks are intact. The report rules precede the city and home page rules. The retained test in tests/test_site.py checks every stacked label for its trailing colon and allows the additional labels. That file has no diff against the supplied base.
+- The staged diff passed the reverse application check. All 37 focused tests passed, including the stacked labels, Chrome bar measurements for desktop, phone and print rules, and the slide regressions.
+- Scope: I checked the merged tree and the supplied diff against main with #493. The previous snapshot was unavailable for a byte-by-byte comparison.
 - Verdict: accepted

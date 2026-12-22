@@ -527,3 +527,20 @@ def test_a_street_to_study_opens_the_map_at_it_only_where_the_map_knows_it(
     assert '<a href="crash-map.html?view=streets&amp;find=Elm%20Street">Elm Street</a>' in page
     # "Route 90" is not "Route 9": the map's search would only offer a guess.
     assert "<li>Route 9</li>" in page
+
+
+def test_a_street_the_map_names_with_a_compass_word_is_linked_by_that_name(
+    tmp_path: Path,
+) -> None:
+    study = [{"c": n, "name": name} for n, name in enumerate(["Elm Street", "Oak Street"], 1)]
+    labels = ["West Elm Street", "North Oak Street", "South Oak Street", "Key West Elm Street"]
+    script = (
+        f"const STUDY={json.dumps(study)};const LABELS="
+        f"{json.dumps([[name, 37.0, -122.0] for name in labels])};"
+    )
+    page, _ = _town(tmp_path, CORNERS, script=script, streets=["Elm Street", "Oak Street"])
+    assert (
+        '<a href="crash-map.html?view=streets&amp;find=West%20Elm%20Street">Elm Street</a>' in page
+    )
+    # The map has Oak Street in two parts, and a link to one would leave the other out.
+    assert "<li>Oak Street</li>" in page
