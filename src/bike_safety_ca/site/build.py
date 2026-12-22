@@ -1672,7 +1672,7 @@ def _unusual(site: Site, city: City) -> str:
                 )
                 + "."
             )
-    finding = listed_finding(city, corners) if rows or fold_rows else ""
+    finding = listed_finding(corners) if rows or fold_rows else ""
     return (
         f'<h2 id="unusual" title="{e(ranking.UNUSUAL_HINT)}">'
         f"{_icon('unusual', 22)}{e(ranking.UNUSUAL)}</h2>"
@@ -1688,30 +1688,46 @@ def _unusual(site: Site, city: City) -> str:
         f" {crash_history.UNUSUAL_CRASHES} or more bike crashes on record and at least a"
         f" {crash_history.UNUSUAL_CHANCE:.0%} chance of being above what a similar"
         f" intersection would usually have.{more}</p>"
-        f'<p class="caveat">{ranking.UNUSUAL_TESTED} An intersection can be here because'
+        '<p class="caveat">'
+        + (
+            f"The test's figure is {ranking.UNUSUAL_RANGE}."
+            if finding  # which gives the figure itself
+            else ranking.UNUSUAL_TESTED
+        )
+        + " An intersection can be here because"
         " something about it leads to crashes, or because more people ride through it than"
         " its streets suggest.</p>" + _other_views(city) + _watching(city, pages)
     )
 
 
-def listed_finding(city: City, corners: pd.DataFrame) -> str:
-    """One sentence above the stand-out table: the bike crashes recorded at every corner
-    on the crash map's stand-out list (``corners``, ``unusual``'s) against what similar
-    intersections would usually have had, in plain counts, as the city's report counts
-    them (``facts.listed_record``); nothing without a corner."""
-    from bike_safety_ca.actions import facts  # it imports this module
-
+def listed_finding(corners: pd.DataFrame) -> str:
+    """The finding above the stand-out table: what the held-out test found of corners
+    picked this way (``ranking.UNUSUAL_RESULT``), then how many of ``corners``
+    (``unusual``'s) rest on enough crashes and how many on too few to be sure. The city's
+    own crashes are not set against the usual count as a total: the corners were picked
+    for high counts, so that total is bound to look high. Nothing without a corner."""
     if corners.empty:
         return ""
-    n, bike, typical = facts.listed_record(corners)
-    years = ranked_years(city)
-    when = f" in {ranking._period(years)}" if years else ""
-    which = "The one intersection" if n == 1 else f"Together, the {n:,} intersections"
-    return (
-        f"{which} on this list had {facts.count(bike, 'bike crash', 'bike crashes')}"
-        f" recorded{when}, where similar intersections would usually have had"
-        f" {facts.about(typical)}{' over those years' if years else ''}."
-    )
+    n, few = len(corners), int(corners.weak.sum())
+    sure, only = n - few, f"only {crash_history.FEW} bike crashes on record"
+    if n == 1:
+        here = " The one intersection on this list has " + (
+            f"{only}, too few to be sure."
+            if few
+            else f"more than {crash_history.FEW} bike crashes on record."
+        )
+    elif few == n:
+        here = f" All {n:,} on this list have {only}, too few to be sure."
+    elif few:
+        here = (
+            f" Of the {n:,} on this list, {sure:,} {'has' if sure == 1 else 'have'} more than"
+            f" {crash_history.FEW} bike crashes on record. The other"
+            + (f" {few:,} have" if few > 1 else " has")
+            + f" only {crash_history.FEW}, too few to be sure."
+        )
+    else:
+        here = f" All {n:,} on this list have more than {crash_history.FEW} bike crashes on record."
+    return f"{ranking.UNUSUAL_RESULT}.{here}"
 
 
 def _watching(city: City, pages: Callable[[], corner_pages.Pages]) -> str:
@@ -2341,11 +2357,19 @@ def city_page(
         # What a stand-out corner is, and over which years, said on the card (#313).
         ranked = ranked_years(city)
         over = f", {ranked[0]}–{ranked[1]}" if ranked else ""
+        # Those on too few crashes to be sure are said apart, not in the figure.
+        few = int(odd.weak.sum()) if len(odd) else 0
+        others = (
+            f". {few:,} {'other has' if few == 1 else 'others have'} only"
+            f" {crash_history.FEW} crashes: too few to be sure"
+            if few
+            else ""
+        )
         cards.append(
             _card(
-                f"{len(odd):,}",
-                "intersections with more bike crashes recorded than similar intersections"
-                f" would usually have{over}",
+                f"{len(odd) - few:,}",
+                f"intersection{'' if len(odd) - few == 1 else 's'} with more bike crashes recorded than similar intersections"
+                f" would usually have{over}{others}",
             )
         )
     parts = [
