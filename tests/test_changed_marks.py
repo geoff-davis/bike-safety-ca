@@ -231,7 +231,7 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: P
     }.items():
         monkeypatch.setattr(build, name, lambda city, value=value: value)
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full if watched else full[:0])
-    city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city"))
+    city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city", name="City"))
 
     def states(*pairs: str) -> None:
         # The corner states' change state for each corner (``corner_states.listing_rows``).

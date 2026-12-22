@@ -516,7 +516,7 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     ]
     fold = fold[: fold.index("</details>")]
     assert 'href="corner/alder-street-first-street/index.html">Page for' in fold
-    assert "Birch" not in page[page.index('<h2 id="unusual"') : page.index('id="watching"')]
+    assert "Birch" not in page[page.index('<h2 id="unusual"') : page.index('<h2 id="model"')]
     watching = page[page.index('<h3 id="watching">Changed, still watching</h3>') :]
     watching = watching[: watching.index("</ul>")]
     assert (
@@ -585,7 +585,8 @@ def test_a_weak_corner_watched_keeps_its_page_and_a_cleared_one_is_on_no_list(
     # Its kept page is linked from its row in the risky list's fold (it is 7th there),
     # and nowhere else on the city page.
     assert page.count("alder-street-first-street") == 1
-    risky = page[page.index('<details class="fold"><summary>Show rank') :]
+    risky = page[page.index('<h2 id="model"') :]
+    risky = risky[risky.index('<details class="fold"><summary>Show rank') :]
     assert "alder-street-first-street" in risky[: risky.index("</details>")]
     assert 'id="watching"' not in page
     for said in (FEW_SAID, "chance", "Changed"):
