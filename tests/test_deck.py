@@ -46,6 +46,41 @@ Text.
 """
 
 
+@pytest.mark.parametrize(
+    ("part", "whole", "said"),
+    [
+        (70, 166, "About 4 in 10"),  # Los Altos, 42%: "1 in 2" overstates it
+        (140, 330, "About 4 in 10"),  # Pleasanton, 42%
+        (124, 332, "About 4 in 10"),  # Menlo Park, 37%: "1 in 3" understates it
+        (96, 330, "About 3 in 10"),  # Fairfield, 29%
+        (91, 296, "1 in 3"),  # Cupertino, 31%: close enough
+        (67, 244, "1 in 4"),  # San Mateo, 27%
+        (98, 437, "1 in 4"),  # Redwood City, 22%
+        (199, 5718, "1 in 29"),  # San Francisco
+        (28, 100, "1 in 4"),  # just at the margin
+        (279, 1000, "1 in 4"),
+        (281, 1000, "About 3 in 10"),
+        (2, 49, "1 in 24"),
+        (45, 100, "1 in 2"),
+        (449, 1000, "About 4 in 10"),
+        (50, 100, "1 in 2"),
+        (48, 100, "1 in 2"),
+        (46, 100, "1 in 2"),  # 5 in 10 is no closer
+        (51, 100, "51%"),
+        (0, 10, ""),
+        (3, 0, ""),
+    ],
+)
+def test_a_share_is_one_in_n_only_where_that_is_close(part: int, whole: int, said: str) -> None:
+    assert deck._one_in(part, whole) == said
+
+
+def test_no_share_is_said_more_than_five_points_from_itself() -> None:
+    for part in range(1, 501):
+        a, b = re.search(r"(\d+) in (\d+)", deck._one_in(part, 1000)).groups()  # type: ignore[union-attr]
+        assert abs(int(a) / int(b) - part / 1000) <= 0.05
+
+
 def test_the_crash_map_s_own_lists_give_the_corners_and_the_count() -> None:
     corners = deck.held_corners(MAP)
     # An entry not in the map's form is left out; the rest keep the map's order.
@@ -464,6 +499,11 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     assert f"{close.name}: {close.recorded} bike crashes where about" in last
     assert f"{alike.name}: 3 of 5, a car or truck was turning right" in last
     assert "1 in 3 bike crashes involved a rider 18 or under" in last
+    fewer = dataclasses.replace(found, child=126)
+    assert (
+        "About 4 in 10 bike crashes involved a rider 18 or under"
+        in (deck.slides(s, city, fewer, taken)[-1])
+    )
     assert deck.EVIDENCE in last
     # Each picture opens the view it shows.
     assert (
