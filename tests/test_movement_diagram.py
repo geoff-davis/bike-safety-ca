@@ -49,7 +49,7 @@ def _script() -> str:
         start = page.index(f"\nfunction {name}(") + 1
         end = page.index("\nfunction ", start)
         parts.append(page[start:end])
-    return "\n".join(["const scale=()=>1,SITE={};", *parts])
+    return "\n".join(["const scale=()=>1,SITE={},inWords=k=>k;", *parts])
 
 
 def _place(parties: list[dict], **record: object) -> dict:

@@ -32,6 +32,7 @@ import pandas as pd
 
 from bike_safety_ca import links
 from bike_safety_ca.model import crash_history
+from bike_safety_ca.report import movement
 
 # Estimates are shown per this many years.
 PER = 10
@@ -68,7 +69,7 @@ RISKY_BLEND_DEF = (
     " intersections, not an estimate, a per-trip risk or a forecast."
 )
 STANDOUT_DEF = (
-    f"{UNUSUAL}: more bike crashes on record than a similar intersection would usually have,"
+    f"{UNUSUAL} (“Stand-out” for short): more bike crashes on record than a similar intersection would usually have,"
     " so a quiet intersection can be on this list."
 )
 
@@ -81,10 +82,8 @@ def bases(years: tuple[int, int] | None) -> str:
         return ""
     span = years[1] - years[0] + 1
     return (
-        f"The crash counts cover {_period(years)}, which is {span} years, and the estimates"
-        f" are per {PER} years. The two cover different spans, so they do not compare as they"
-        f" stand: over the count's {span} years an estimate comes to {span / PER:.1f} times the"
-        " figure shown."
+        f"Don't compare the two columns directly. Recorded covers"
+        f" {_count(span, 'year', 'years')}, and the estimate covers {PER}."
     )
 
 
@@ -298,6 +297,9 @@ UNLIKELY_CHANCE = {
     "very likely": "Hard to explain by chance",
     "likely": "",
 }
+# What the lists' evidence column says of the "likely" ones, in place of a dash: not
+# "probably not chance", which the figures above do not support for the group.
+MAYBE_CHANCE = "Could still be chance"
 
 
 def has_estimates(table: pd.DataFrame) -> bool:
@@ -324,10 +326,11 @@ def estimates(years: tuple[int, int] | None, estimated: bool = True) -> str:
             "order, not an expected count."
         )
     return (
-        f"The crash model gives each intersection the bike crashes expected {unit(years)} at "
-        "an intersection like it, from its car crashes, the bike crashes along its streets and "
-        f"its own bike crashes{over}. It is a rate for comparing intersections, not a forecast "
-        "of how many crashes will happen."
+        f"The crash model estimates how many bike crashes each intersection would have"
+        f" {f'in {PER} years' if years else 'over the years used'}. It uses the car crashes"
+        " there, the size of the roads, the bike crashes along its streets and its own bike"
+        f" crashes{over}. It is a rate for comparing intersections, not a forecast of how many"
+        " crashes will happen."
     )
 
 
@@ -371,15 +374,15 @@ def severe_said(row: pd.Series) -> str:
 
 
 def chance(row: pd.Series) -> str:
-    """Whether an unusual corner's record is hard to explain by chance, briefly ("–"
-    where nothing is claimed, ``UNLIKELY_CHANCE``); for one
+    """Whether an unusual corner's record is hard to explain by chance, briefly
+    (``MAYBE_CHANCE`` where that is not claimed, ``UNLIKELY_CHANCE``); for one
     resting on too few crashes (``corner_states``), that it has too few to be sure, and
     how many were serious or fatal when any was (``severe_said``)."""
     if _weak(row):
         said = severe_said(row)
         return few_words(row.observed_bike_crashes) + (f". {said}" if said else "")
     sure = float(row.chance_above_background) >= VERY_LIKELY
-    return UNLIKELY_CHANCE["very likely"] if sure else "–"
+    return UNLIKELY_CHANCE["very likely"] if sure else MAYBE_CHANCE
 
 
 def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
@@ -671,16 +674,49 @@ def why_lines(
         if same and years and years[1] - years[0] + 1 != PER:
             line += f" That is {shown(expected)} over {_period(years)}, the years of the count."
         lines.append(line)
-        # Fewer bike crashes recorded here than the model expects over the same years: the
-        # estimate is pulled up by the corner's car crashes and the bike crashes along its
-        # streets, which the line says, so a corner with few bike crashes of its own near the
-        # top is not read as a mistake. It does not say they make up most of the estimate.
         if row.observed_bike_crashes < expected:
-            lines.append(
-                "Fewer bike crashes are recorded here than the model expects: its car crashes"
-                " and the bike crashes along its streets raise the estimate above its own count."
-            )
+            lines.append(ABOVE_COUNT)
     return lines
+
+
+# Said of a corner with fewer bike crashes recorded than the model estimates over the same
+# years, so one with few bike crashes of its own near the top is not read as a mistake.
+# "Over the same years", since the estimate shown is per ``PER`` years and can be the smaller
+# figure; and it does not say which of the inputs made up the difference.
+ABOVE_COUNT = (
+    "Over the same years, the estimate is higher than the recorded count because it also uses"
+    " the car crashes here, the size of the roads and the bike crashes along these streets."
+)
+
+
+def basis(row: pd.Series, years: tuple[int, int] | None = None) -> str:
+    """``why`` as the intersection page says it, in one piece: the roads and the crashes
+    recorded, then the estimate over the count's own years with the figure per ``PER``
+    years beside it, so the two compare. A corner ranked by the blend has no estimate."""
+    roads, _, *_ = why_lines(row, years)
+    said = (
+        f"What the {'estimate' if _estimate(row.expected_bike_crashes) is not None else 'rank'}"
+        f" is based on: {roads[0].lower()}{roads[1:-1]}, with"
+        f" {_count(row.observed_bike_crashes, 'bike crash', 'bike crashes')} and"
+        f" {_count(row.car_crashes, 'crash', 'crashes')} involving only cars in {_period(years)}."
+    )
+    expected = _estimate(row.expected_bike_crashes)
+    if expected is None:
+        return said
+    if years and years[1] - years[0] + 1 != PER:
+        per = shown(expected * scale(years)).removeprefix("about ")
+        said += (
+            " Our estimate for this intersection over the same years is"
+            f" {shown(expected)} bike crashes ({per} {unit(years)})."
+        )
+    else:
+        said += (
+            f" Our estimate for this intersection is {shown(expected * scale(years))} bike"
+            f" crashes {unit(years)}."
+        )
+    if row.observed_bike_crashes < expected:
+        return f"{said} {ABOVE_COUNT}"
+    return f"{said} It also uses the size of the roads and the bike crashes along these streets."
 
 
 def _line(row: pd.Series) -> str:
@@ -768,6 +804,12 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
     ]
 
 
+def _warned(caution: str) -> str:
+    """The sentences on the city's police reporting, the first in bold."""
+    first, _, rest = caution.partition(". ")
+    return f"**{first}.** {rest}" if rest else f"**{first}**"
+
+
 def markdown(
     table: pd.DataFrame,
     city: str,
@@ -789,7 +831,7 @@ def markdown(
         "A rank marks a place worth a closer look, not a finding. Deciding what is wrong at "
         "an intersection, and what to change, is for an engineer who has looked at it.",
         "",
-        *([f"**Some reports missing.** {caution}", ""] if caution else []),
+        *([_warned(caution), ""] if caution else []),
     ]
     # Ranks are the city's own, 1 to n; the area's rank is shown too when it differs.
     # The words are aligned left, as text is; the ranks right, as numbers are.
@@ -916,7 +958,7 @@ def unusual_markdown(
         "a place worth a closer look, not a finding. Deciding what is wrong there, and what "
         "to change, is for an engineer who has looked at it.",
         "",
-        *([f"**Some reports missing.** {caution}", ""] if caution else []),
+        *([_warned(caution), ""] if caution else []),
         "| # | Intersection | Recorded | Similar intersection | Evidence |"
         + (" Pattern on the crash map |" if patterns else ""),
         "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
@@ -930,7 +972,7 @@ def unusual_markdown(
         if patterns:
             common = patterns.get((number, name))
             if common:
-                line += f" {common[0]} of {common[1]}: {html.escape(common[2])} |"
+                line += f" {common[0]} of {common[1]}: {html.escape(movement.plain(common[2]))} |"
             elif held is not None and (number, name) not in held:
                 line += " Not available |"
             else:

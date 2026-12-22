@@ -302,16 +302,14 @@
     note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
-      \ - bike lane\u2026"
+    map_label: "Charleston Road (Alma Street to Middlefield Road): bike lanes, crosswalks"
     label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
       bike lane upgrades, crosswalks, signals'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
   - month: 2024-07
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (at Alma Street): remaining corridor rebuild - bike\
-      \ lanes,\u2026"
+    map_label: "Charleston Road (at Alma Street): bike lanes, crosswalks, wider sidewalks"
     label: 'Charleston Road (at Alma Street): remaining corridor rebuild - bike lanes,
       crosswalks, wider sidewalks, signals, public art'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
@@ -326,8 +324,7 @@
   - month: 2020-11
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
-      \ - bike lane\u2026"
+    map_label: "Charleston Road (Alma Street to Middlefield Road): bike lanes, crosswalks"
     label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
       bike lane upgrades, crosswalks, signals'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
@@ -343,8 +340,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (Alma Street to Middlefield Road): corridor rebuild\
-      \ - bike lane\u2026"
+    map_label: "Charleston Road (Alma Street to Middlefield Road): bike lanes, crosswalks"
     label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild -
       bike lane upgrades, crosswalks, signals'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
@@ -352,8 +348,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\
-      \ corridor\u2026"
+    map_label: "Charleston Road (Middlefield Road to San Antonio Road): bike lanes, crosswalks"
     label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor
       rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
@@ -401,8 +396,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: bike_lane
-    map_label: "Charleston Road (Middlefield Road to San Antonio Road): remaining\
-      \ corridor\u2026"
+    map_label: "Charleston Road (Middlefield Road to San Antonio Road): bike lanes, crosswalks"
     label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor
       rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project

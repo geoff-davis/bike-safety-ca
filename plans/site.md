@@ -204,6 +204,13 @@ build apart from Cloudflare's email hiding and analytics; `noindex` sent; and
 the three report addresses above returning 404. No new corner addresses, so
 `site/published-corners.txt` is unchanged.
 
+Published again on 2026-12-22 at 16:21 UTC, from main `183a484` (PR 490):
+deployment `d065271e`; the one before it, `7a7e25c0`, is the rollback. It names
+the stand-out table's evidence column, ends the row labels on a phone in a colon
+and explains "Also a risky intersection". 327 pages and 253 corner pages, none
+added: the 21 city pages with a stand-out table, `style.css`, `search.json` and
+three deck images changed. Checked on the live site.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates

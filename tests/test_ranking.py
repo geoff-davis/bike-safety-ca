@@ -456,7 +456,7 @@ def test_the_printed_list_says_where_police_reports_are_missing() -> None:
     )
     said = "Reports for 2023 appear short."
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2023), caution=said)
-    assert f"**Some reports missing.** {said}\n\n| # |" in text
+    assert f"**{said}**\n\n| # |" in text
     assert "missing" not in report_ranking.unusual_markdown(table, "Exampleton", (2019, 2023))
 
 
@@ -482,11 +482,11 @@ def test_the_stand_out_list_gives_the_crash_maps_pattern_where_it_has_one(tmp_pa
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns)
     assert "| Evidence | Pattern on the crash map |" in text
     assert "| 3 | about 0.4 | Hard to explain by chance | 2 of 3: right turns |" in text
-    assert "| 4 | under 0.1 | – | None repeated |" in text
+    assert "| 4 | under 0.1 | Could still be chance | None repeated |" in text
     # A corner the map does not hold is "Not available", as on the city page (R3T-02).
     held = {(1, names[0])}
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns, held)
-    assert "| 4 | under 0.1 | – | Not available |" in text
+    assert "| 4 | under 0.1 | Could still be chance | Not available |" in text
     # Without a pattern anywhere the column is left out, as on the city page.
     plain = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020))
     assert "Pattern" not in plain and "| 3 | about 0.4 | Hard to explain by chance |\n" in plain

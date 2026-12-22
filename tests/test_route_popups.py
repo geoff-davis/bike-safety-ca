@@ -104,6 +104,7 @@ def _page(**over: Any) -> str:
             },
         ],
         "RANKED": RANKED,
+        "SAID": {"broadside": "a car hit the cyclist's side"},
         "KINDS": [
             {
                 "c": 1,
@@ -188,7 +189,8 @@ def test_a_stand_out_corner_says_what_its_crash_map_pop_up_says() -> None:
             "✓ Paint.",
             "3 of its 6 bike crashes on this map: car turning left.",
             "Also rank 2 among the risky intersections.",
-            "One kind of crash is unusually common here: broadside, 4 of its 6 bike crashes in"
+            "One kind of crash is unusually common here: a car hit the cyclist's side. That is"
+            " 4 of its 6 bike crashes in"
             " 2015–2024 whose movements are recorded. At the city's other intersections 20% are"
             " of this kind.",
         ],
@@ -235,6 +237,11 @@ def test_a_map_with_no_risky_list_has_no_risky_marks() -> None:
     assert len(made["crashes"][0]["more"]) == 1  # the stand-out line, no risky rank
 
 
+def test_a_rank_with_no_estimate_gives_the_rank_alone() -> None:
+    made = _made(RANKED=[{**k, "e": None} for k in RANKED])
+    assert made["crashes"][0]["more"][1] == "Risky intersection, rank 2."
+
+
 def test_an_intersection_s_crashes_are_the_city_s_as_the_crash_map_opens() -> None:
     site, alone = _made()["crashes"]
     assert site["title"] == "Elm Street / Main Street" and site["n"] == 2
@@ -246,8 +253,8 @@ def test_an_intersection_s_crashes_are_the_city_s_as_the_crash_map_opens() -> No
     assert site["worst"] == "serious injury" and site["table"] == []
     assert site["more"][0]["lead"] == "More crashes than similar intersections, number 1:"
     assert site["more"][1] == {
-        "lead": "Risky intersection, rank 2:",
-        "text": "about 3.0 bike crashes expected per 10 years at an intersection like this.",
+        "lead": "Risky intersection, rank 2.",
+        "text": "Our estimate for this intersection: about 3.0 bike crashes per 10 years.",
     }
     assert site["link"] == "crash-map.html?corner=37.00000,-122.00000&open=1"
     # A crash away from an intersection: its heading, when and the worst injury, no more.

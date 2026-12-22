@@ -181,7 +181,7 @@ def test_the_age_group_hurt_most_is_named_only_where_it_clearly_is() -> None:
             _site(Path(".")), _site(Path(".")).cities[0], deck.Facts("X", hospital=clear), []
         )
     )
-    assert "Ages 10–14 are hurt most on bikes" in page and '<p class="big">245</p>' in page
+    assert "Ages 10–14 have the highest injury rate" in page and '<p class="big">245</p>' in page
     assert "against 100–110 for all ages" in page
 
 
@@ -462,7 +462,7 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     last = deck.slides(s, city, found, taken)[-1]
     assert "3 questions it helps answer for Exampleton" in last
     assert f"{close.name}: {close.recorded} bike crashes where about" in last
-    assert f"{alike.name}: 3 of 5, car or truck right turn" in last
+    assert f"{alike.name}: 3 of 5, a car or truck was turning right" in last
     assert "1 in 3 bike crashes involved a rider 18 or under" in last
     assert deck.EVIDENCE in last
     # Each picture opens the view it shows.

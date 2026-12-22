@@ -44,7 +44,7 @@ SEVERITY_WORDS = {
 ORDER = {"1": 0, "2": 1, "3": 2, "4": 3, "0": 4}
 SPANS = {
     "covid": ("#8f969c", "COVID-19"),
-    "low": ("#d9a400", "a low year"),
+    "low": ("#d9a400", "unusually few reports"),
     "drop": ("#d4622a", "police reporting fell"),
     "stop": ("#7a1f1f", "an agency stopped filing"),
     "ccrs": ("#3d7cc9", "reports still coming in"),
@@ -110,6 +110,16 @@ def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(dx, dy)
 
 
+def _same_label(shown: str, listed: str) -> bool:
+    """Whether a map's label is a listed change's: the same words, or, on a map made before
+    the list's long labels were rewritten, words cut short with "…" for the same stretch of
+    street ("Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III…")."""
+    if shown == listed:
+        return True
+    place, colon, _ = shown.partition("): ")
+    return bool(colon) and shown.endswith("…") and listed.startswith(f"{place}): ")
+
+
 def merged(shown: list[Any], listed: list[list[Any]]) -> list[Any]:
     """The listed changes, each once (by place to four decimals, month and label: CC-04),
     at their own places, and the map's that are not one of them, in date order.
@@ -146,7 +156,7 @@ def merged(shown: list[Any], listed: list[list[Any]]) -> list[Any]:
         )
         for i, (event, p) in enumerate(placed)
         for j, other in enumerate(kept)
-        if str(event[2])[:7] == str(other[2])[:7] and str(event[4]) == str(other[4])
+        if str(event[2])[:7] == str(other[2])[:7] and _same_label(str(event[4]), str(other[4]))
     )
     copies: set[int] = set()
     used: set[int] = set()
@@ -408,13 +418,16 @@ def common(rows: list[dict[str, Any]]) -> list[str]:
             these = [r for r in rows if str(r.get("coll")) == top]
             lines.append((f"{n} of the {total} were {top} collisions", these))
     for words, test in (
-        ("killed someone or seriously injured them", lambda r: str(r.get("sv")) in ("1", "2")),
-        ("involved a child", lambda r: bool(r.get("child"))),
-        ("happened in the dark", lambda r: r.get("lt") in codes.DARK),
+        (
+            "In {n} of the {total}, someone was killed or seriously injured",
+            lambda r: str(r.get("sv")) in ("1", "2"),
+        ),
+        ("{n} of the {total} involved a child", lambda r: bool(r.get("child"))),
+        ("{n} of the {total} happened in the dark", lambda r: r.get("lt") in codes.DARK),
     ):
         these = [r for r in rows if test(r)]
         if len(these) > 1:
-            lines.append((f"{len(these)} of the {total} {words}", these))
+            lines.append((words.format(n=len(these), total=total), these))
     return [line + "." for line, _ in lines]
 
 
@@ -458,9 +471,9 @@ def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str
                 f'(<a href="{e(c["source"])}" rel="noopener">source</a>)</li>'
             )
         html.append(
-            '</ol><p class="sub">Changes come from local knowledge. A few crashes either'
-            " way say little about what a change did, so the page gives no counts before and"
-            " since it.</p>"
+            '</ol><p class="sub">We know of these changes from local knowledge. A few'
+            " crashes more or fewer can't show whether a change worked, so we don't give"
+            " before-and-after counts.</p>"
         )
     lines = common(rows)
     if lines:

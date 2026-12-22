@@ -132,18 +132,21 @@ def test_caution_names_each_run_with_its_amount_and_partly_short_years():
         "Testville",
     )
     assert text == (
-        "Police crash reporting in Testville was flagged as unusual in 2015 to 2016 (nearly"
-        " all of the city police's crash reports there appear to be missing from the state"
-        " records) and 2022 (perhaps half or more), and partly short in 2021, so crash"
-        " counts for those years are at least the numbers shown."
+        "Some police reports appear to be missing. For 2015 to 2016, the state records may"
+        " lack nearly all of the Testville police's crash reports; for 2022, half or more;"
+        " and some reports for 2021 appear to be missing too. The real number of crashes in"
+        " those years is probably higher than shown, and a drop does not mean the streets got safer."
     )
 
 
 def test_caution_with_partly_short_years_alone_and_none():
     assert short_caution(_years([]), "Testville") is None
+    for level, amount in ((0.55, "nearly half"), (0.5, "half or more")):
+        said = short_caution(_years([(2021, level, "short")]), "Testville")
+        assert said is not None and f"may lack {amount} of the Testville police's" in said
     assert short_caution(_years([(2021, 0.7, "part")]), "Testville") == (
-        "Police crash reporting in Testville was flagged as unusual: partly short in 2021,"
-        " so crash counts for those years are at least the numbers shown."
+        "Some police reports for 2021 appear to be missing from the state records. The real"
+        " number of crashes in that year is probably higher than shown, and a drop does not mean the streets got safer."
     )
 
 
@@ -160,7 +163,7 @@ def test_the_site_prefers_the_short_years_table(tmp_path):
     )
     said = reporting_caution(city)  # type: ignore[arg-type]
     assert said is not None and said.startswith(
-        "Police crash reporting in Testville was flagged as unusual in 2024 (perhaps half"
+        "Some police reports appear to be missing. For 2024, the state records may lack half"
     )
 
 

@@ -86,8 +86,9 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
         "A major road meets a main road. Recorded in 2015–2024: 1 bike crash and "
         "16 car-only crashes. Our estimate for this intersection: about 4.2 bike crashes "
-        "per 10 years. Fewer bike crashes are recorded here than the model expects: its car"
-        " crashes and the bike crashes along its streets raise the estimate above its own count."
+        "per 10 years. Over the same years, the estimate is higher than the recorded count"
+        " because it also uses the car crashes here, the size of the roads and the bike"
+        " crashes along these streets."
     )
     # Five years of records: the estimate over them is doubled to make ten.
     assert "about 8.5 bike crashes per 10 years." in ranking.why(top.iloc[0], (2020, 2024))
@@ -96,7 +97,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     # As many bike crashes recorded as expected: the rank needs no word on its streets.
     busy = top.iloc[0].copy()
     busy["observed_bike_crashes"] = 5
-    assert "along its streets" not in ranking.why(busy, (2015, 2024))
+    assert "along these streets" not in ranking.why(busy, (2015, 2024))
     # No estimate (the blend) and no second road class: none is made up.
     assert ranking.why(top.iloc[1], (2015, 2024)) == (
         "Connecting streets meet. Recorded in 2015–2024: 2 bike crashes and 1 car-only crash."
@@ -153,7 +154,7 @@ def test_the_one_pager_lists_the_corners_with_the_credits(tmp_path: Path) -> Non
     assert "Far Road" not in text and "2015–2024" in text and "TIMS" in text and "CCRS" in text
     assert "rank in area" in text
     # The estimate's period and meaning, and how the order was tested, are stated.
-    assert "expected per 10 years at an intersection like it, from its car crashes" in text
+    assert "It uses the car crashes there, the size of the roads" in text
     assert (
         "own bike crashes, all recorded in 2015–2024." in text and "street-length model" not in text
     )
@@ -462,3 +463,18 @@ def test_a_renamed_corner_keeps_its_streets_for_the_map(tmp_path: Path) -> None:
     assert ranking._streets_if_renamed(renamed) == {"s": "Oak Road"}
     kept = pd.Series({"streets": "Oak Road / Elm Street", "place_name": "Oak Road / Elm Street"})
     assert ranking._streets_if_renamed(kept) == {}
+
+
+def test_the_intersection_page_says_what_an_estimate_is_based_on(tmp_path: Path) -> None:
+    row = ranking.top(_ranking(tmp_path / "r.csv"), 3).iloc[0]
+    # The estimate is given over the count's own years first, so the two compare.
+    assert ranking.basis(row, (2020, 2024)).startswith(
+        "What the estimate is based on: a major road meets a main road, with 1 bike crash and"
+        " 16 crashes involving only cars in 2020–2024. Our estimate for this intersection over"
+        " the same years is about 4.2 bike crashes (8.5 per 10 years)."
+    )
+    assert "is about 4.2 bike crashes per 10 years." in ranking.basis(row, (2015, 2024))
+    blend = row.copy()
+    blend["expected_bike_crashes"] = float("nan")
+    assert ranking.basis(blend, (2015, 2024)).startswith("What the rank is based on: ")
+    assert "estimate" not in ranking.basis(blend, (2015, 2024))

@@ -15,7 +15,7 @@ Where OpenStreetMap is missing a bike lane, a crosswalk or a signal, and the stu
 
 In Los Altos, a route study flagged the crossing of Cuesta Drive at Fordham Way with "no marked crosswalk on the map". There are painted ladder crosswalks across Cuesta on both sides of the junction, and they have been in OpenStreetMap since 2021.
 
-The map was right; the check was wrong. It looked for crossing details only on the point where the two streets meet, and OpenStreetMap puts crosswalks where they are painted, a few metres along each street. The same mistake turned up at South San Antonio Road and Whitney Street. It is [written up on GitHub](https://github.com/geoff-davis/walkbike-routes/issues/178) to be fixed.
+The map was right; the check was wrong. It looked for crossing details only on the point where the two streets meet, and OpenStreetMap puts crosswalks where they are painted, a few meters along each street. The same mistake turned up at South San Antonio Road and Whitney Street. It is [written up on GitHub](https://github.com/geoff-davis/walkbike-routes/issues/178) to be fixed.
 
 The mistake could be caught because someone had mapped those crosswalks carefully, with how they are painted. Where a crossing is not on the map at all, no check can tell "no crosswalk" from "nobody has mapped it". Complete, well-tagged map data is what lets mistakes like this be found.
 
@@ -32,7 +32,7 @@ These are the layers that would help most. Each is useful as a simple file, such
 | **Counts** | Traffic counts, and bicycle and pedestrian counts, with where and when each was taken |
 | **Street changes** | Each change to a street: what changed, where, and when it opened, such as a new bike lane, a road diet, a rebuilt crossing or a retimed signal |
 
-Dated street changes tell us which corners a city has already worked on. When the crash map has dated bike crashes at a ranked or stand-out corner, the corner's pop-up has a timeline of them, month by month. A change at that corner, with its date and a link to where anyone can check it, can be marked on the timeline once we have checked the source. The timeline shows the dates and the source; it does not judge what a change did. A city that publishes its project dates, or simply tells us about them, lets the timelines show them.
+Dated street changes tell us which intersections a city has already worked on. When the crash map has dated bike crashes at a ranked or stand-out intersection, the intersection's pop-up has a timeline of them, month by month. A change at that intersection, with its date and a link to where anyone can check it, can be marked on the timeline once we have checked the source. The timeline shows the dates and the source; it does not judge what a change did. A city that publishes its project dates, or simply tells us about them, lets the timelines show them.
 
 ### Send us your finished projects
 
@@ -45,21 +45,21 @@ The most useful single thing a city can send is a list of the street projects it
 
 A spreadsheet is fine, and so is a link to a page that already lists them. Send it to [info@bikesafetyca.org](mailto:info@bikesafetyca.org).
 
-This lets us mark the corners that have already been changed. A corner physically rebuilt leaves the “More crashes than similar intersections” list for four years. After that, its crashes since the change alone decide whether it comes back. Paint alone does not take a corner off. The month matters: when a source gives only the year, we can't tell which crashes came before the change and which came after, so we have to leave that project out.
+This lets us mark the intersections that have already been changed. An intersection physically rebuilt leaves the “More crashes than similar intersections” list for four years. After that, its crashes since the change alone decide whether it comes back. Paint alone does not take an intersection off. The month matters: when a source gives only the year, we can't tell which crashes came before the change and which came after, so we have to leave that project out.
 
 ## Licensing: let OpenStreetMap use it
 
-Publishing data is not enough for OpenStreetMap to use it: the licence has to allow it. "Open data" does not always mean OpenStreetMap can use it. The OpenStreetMap Foundation's [licence compatibility page](https://osmfoundation.org/wiki/Licence/Licence_Compatibility) is the authority; in short:
+Publishing data is not enough for OpenStreetMap to use it: the license has to allow it. "Open data" does not always mean OpenStreetMap can use it. The OpenStreetMap Foundation's [license compatibility page](https://osmfoundation.org/wiki/Licence/Licence_Compatibility) is the authority; in short:
 
-- **Public domain or CC0: works.** Data a city places in the public domain, or publishes under Creative Commons CC0, is in general compatible with OpenStreetMap. Data from the US federal government is public domain; a city's or a county's is not automatically, so the city should say plainly which licence applies.
-- **ODbL: works.** It is the licence OpenStreetMap itself uses.
+- **Public domain or CC0: works.** Data a city places in the public domain, or publishes under Creative Commons CC0, is in general compatible with OpenStreetMap. Data from the US federal government is public domain; a city's or a county's is not automatically, so the city should say plainly which license applies.
+- **ODbL: works.** It is the license OpenStreetMap itself uses.
 - **CC BY: needs a waiver.** Every version of Creative Commons Attribution (CC BY) has terms that make it incompatible with OpenStreetMap unless the city also signs an explicit waiver. The Foundation has [cover letter and waiver templates](https://osmfoundation.org/wiki/Licence/Waiver_and_Permission_Templates) for CC BY 4.0 and for the older versions.
 - **Share-alike, non-commercial or no-derivatives terms: do not work.** CC BY-SA, CC BY-NC and CC BY-ND data cannot be used in OpenStreetMap.
-- **No licence stated: ask.** Without a licence or written permission, mappers have to assume they may not copy the data. A city can give OpenStreetMap explicit written permission; the wiki's page on [getting permission](https://wiki.openstreetmap.org/wiki/Import/Getting_permission) has example letters.
+- **No license stated: ask.** Without a license or written permission, mappers have to assume they may not copy the data. A city can give OpenStreetMap explicit written permission; the wiki's page on [getting permission](https://wiki.openstreetmap.org/wiki/Import/Getting_permission) has example letters.
 
 Make sure the city owns what it releases. Data bought from a vendor or made with a partner may carry the vendor's rights, and those need clearing too.
 
-Even with a compatible licence, a city's data should not be copied into OpenStreetMap in bulk without talking to the local mapping community first: imports have their own [guidelines](https://wiki.openstreetmap.org/wiki/Import/Guidelines), and mappers will want to check the data against what is already on the map.
+Even with a compatible license, a city's data should not be copied into OpenStreetMap in bulk without talking to the local mapping community first: imports have their own [guidelines](https://wiki.openstreetmap.org/wiki/Import/Guidelines), and mappers will want to check the data against what is already on the map.
 
 ## How to fix OpenStreetMap
 
@@ -67,7 +67,7 @@ Anyone can fix OpenStreetMap, city staff and residents alike. Small, careful edi
 
 1. **Make an account** at [openstreetmap.org](https://www.openstreetmap.org/). City staff editing as part of their job should say so on their profile.
 2. **Open the iD editor.** Zoom to a street on openstreetmap.org and press **Edit**: iD opens in the browser and offers a short walkthrough the first time. The [beginners' guide](https://wiki.openstreetmap.org/wiki/Beginners%27_guide) covers the rest.
-3. **Use only allowed sources.** Use what you have seen yourself, the city's own data if its licence allows (see above), and the imagery and street-level photos built into the editor. Never copy from Google Maps, Google Street View, Apple Maps or any other copyrighted map. OpenStreetMap's rule is: if unsure, do not use it.
+3. **Use only allowed sources.** Use what you have seen yourself, the city's own data if its license allows (see above), and the imagery and street-level photos built into the editor. Never copy from Google Maps, Google Street View, Apple Maps or any other copyrighted map. OpenStreetMap's rule is: if unsure, do not use it.
 4. **Describe each change** in a short comment when you save, such as "Added marked crosswalks at Main St and 1st Ave, seen on site".
 
 ### Tags for crossings
@@ -83,7 +83,7 @@ Two tags then say what the crossing is like:
 | | `zebra`, `ladder`, `lines`, `dashes` | How it is painted: `zebra` for the US "continental" bars, `lines` for two plain lines, `ladder` for both |
 | `crossing:signals` | `yes` or `no` | Whether a traffic signal controls the crossing |
 
-The older tags `crossing=marked`, `crossing=uncontrolled`, `crossing=unmarked`, `crossing=traffic_signals` and `crossing=zebra` are still common on the map, and editors may still offer them, but the wiki's [page on crossings](https://wiki.openstreetmap.org/wiki/Key:crossing) now marks them as deprecated in favour of the two tags above. A crossing that has the old tag can keep it; add the new ones beside it. A refuge island in the middle is `crossing:island=yes`.
+The older tags `crossing=marked`, `crossing=uncontrolled`, `crossing=unmarked`, `crossing=traffic_signals` and `crossing=zebra` are still common on the map, and editors may still offer them, but the wiki's [page on crossings](https://wiki.openstreetmap.org/wiki/Key:crossing) now marks them as deprecated in favor of the two tags above. A crossing that has the old tag can keep it; add the new ones beside it. A refuge island in the middle is `crossing:island=yes`.
 
 ### Tags for bike lanes
 
@@ -109,4 +109,4 @@ The wiki pages linked here are written by the community and change over time; th
 
 ## Tell us
 
-If you know of a street change that should be on a crash timeline, a layer your city has published, or a place where the map or this site gets something wrong, write to [info@bikesafetyca.org](mailto:info@bikesafetyca.org), the address at the foot of every page. For a change at a corner, say what changed, where, when, and a web address where anyone can check it.
+If you know of a street change that should be on a crash timeline, a layer your city has published, or a place where the map or this site gets something wrong, write to [info@bikesafetyca.org](mailto:info@bikesafetyca.org), the address at the foot of every page. For a change at an intersection, say what changed, where, when, and a web address where anyone can check it.

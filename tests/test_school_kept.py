@@ -103,9 +103,7 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
         in table
     )
     assert (
-        " Listed: the 2 with the most extra crashes among those with enough crashes to be"
-        " sure, then one with only 2 bike crashes on modeled routes to school"
-        " used by 50 or more students a day." in page
+        " Intersections with more than 2 crashes come first. Those with only 2 come after." in page
     )
     assert "with the most extra crashes are listed" not in page
     assert "is not listed here" not in page and "Every intersection that met" not in page
@@ -139,7 +137,9 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     # Under "Show more", seventh as on the map, with both lines; its page (from the risky
     # list) says both too.
     assert _rows(page, folded=True) == [("Gum", "Hard to explain by chance"), ("Alder", FEW_SAID)]
-    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = page[
+        page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
+    ]
     assert (
         "On school routes used by about 400 students a day (modeled, not counted)"
         in fold.split("</details>")[0]
@@ -278,7 +278,9 @@ def test_a_school_heavy_weak_corner_left_out_keeps_its_page_rules(
     assert f"{FEW_SAID}." in alder and school in alder
     assert "More crashes than similar intersections #" not in alder
     # Seventh on the map's list: under the city page's "Show more", its page linked there.
-    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = page[
+        page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
+    ]
     fold = fold[: fold.index("</details>")]
     assert "alder-street-first-street" in fold and school in fold
     page, alder = _alder_changed(tmp_path / "watching", "watching")

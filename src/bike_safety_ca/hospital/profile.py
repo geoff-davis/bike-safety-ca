@@ -556,17 +556,17 @@ def _pick(
         return str(tied[0]), text(_at(frame, tied[0]))
     wide = _AS_RANGE.get(text, text)  # the overlap shown, not hidden in "about"
     each = [f"{wide(_at(frame, g))} at {g}" for g in tied]
-    names = ", ".join(tied[:-1]) + f" or {tied[-1]} ({TIED})"
+    names = ", ".join(tied[:-1]) + f" and {tied[-1]} ({TIED})"
     return names, ", ".join(each[:-1]) + f" and {each[-1]}"
 
 
 # Said of groups whose figures overlap, so that any of them could be the highest or lowest.
-TIED = "their figures overlap: too close to tell apart"
+TIED = "too close to rank"
 
 
 def _names(picked: tuple[str, str]) -> list[str]:
     """The groups a ``_pick`` names."""
-    return picked[0].removesuffix(f" ({TIED})").replace(" or ", ", ").split(", ")
+    return picked[0].removesuffix(f" ({TIED})").replace(" and ", ", ").split(", ")
 
 
 def _ends(
@@ -644,8 +644,7 @@ def admitted_point(ratio: tuple[float, float]) -> str:
         )
     return (
         "**Too few cases to tell whether e-bike injuries were admitted more or less often** "
-        f"than ordinary-bike injuries to riders of the same ages: the estimate is {times} "
-        "times as often."
+        "than ordinary-bike injuries to riders of the same ages."
     )
 
 
@@ -886,6 +885,20 @@ def _change(before: pd.Series, after: pd.Series) -> str:
     return f"{one:+d}%" if one == two else f"{one:+d} to {two:+d}%"
 
 
+# A change whose range runs both ways and is at least this wide (percentage points) says
+# only that the cases are too few.
+WIDE_CHANGE = 100
+
+
+def _too_wide(before: pd.Series, after: pd.Series) -> bool:
+    """Whether the change between two figures' ranges is too wide to show a rise or fall."""
+    if not before["low"] or not before["high"]:
+        return False
+    low, high = after["low"] / before["high"] - 1, after["high"] / before["low"] - 1
+    # Rounded as in ``_change``, so float noise does not decide a width of exactly 100.
+    return low < 0 < high and round((high - low) * 100, 9) >= WIDE_CHANGE
+
+
 def _rose(before: pd.Series, after: pd.Series) -> bool | None:
     """True if every figure the ranges allow rose, False if every one fell, else None."""
     if after["low"] > before["high"]:
@@ -949,6 +962,20 @@ def trend_points(
             f"{_span(a['low'], a['high'])} in {EBIKE_CODES}, {_span(b['low'], b['high'])} in {last}"
         )
 
+    ebike_ends, other_ends = (
+        (_at(counts[kind], EBIKE_CODES), _at(counts[kind], last)) for kind in (True, False)
+    )
+    # The counts by year are in the appendix table either way.
+    others = "" if _too_wide(*other_ends) else f"Other bicycles: {_change(*other_ends)}."
+    unsure = _too_wide(*ebike_ends)
+    said = (
+        f"Too few e-bike injuries to tell whether they rose or fell from {EBIKE_CODES} to {last}."
+        if unsure
+        else f"E-bike injuries treated, {EBIKE_CODES} to {last}: {_change(*ebike_ends)}."
+    )
+    ebike_change = f"- **{f'{said} {others}'.strip()}** " + (
+        "" if unsure else f"E-bikes: {count_text(True)}. "
+    )
     return {
         "trend_rates": [
             f"- **Over {first}–{last}, {span_lead}:** "
@@ -962,12 +989,12 @@ def trend_points(
             f"- **The share with a motor vehicle involved was lowest in {low_year}** "
             f"({_share_text(_at(vehicle, low_year))}), against {_share_text(_at(vehicle, first))} "
             f"in {first} and {_share_text(_at(vehicle, last))} in {last}.",
-            f"- **E-bike injuries treated, {EBIKE_CODES} to {last}: "
-            f"{_change(*(_at(counts[True], y) for y in (EBIKE_CODES, last)))}; other bicycles: "
-            f"{_change(*(_at(counts[False], y) for y in (EBIKE_CODES, last)))}.** E-bikes: "
-            f"{count_text(True)}. Other bicycles: "
-            f"{count_text(False)}. Part of a "
-            "rise in e-bike injuries may be coders taking up the new code.",
+            f"{ebike_change}Other bicycles: {count_text(False)}."
+            + (
+                ""
+                if unsure
+                else " Part of a rise in e-bike injuries may be coders taking up the new code."
+            ),
         ],
     }
 

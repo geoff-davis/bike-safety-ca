@@ -815,3 +815,27 @@ def test_an_area_given_with_area_is_not_named_for_the_configured_margin() -> Non
     assert not _from_margin(replace(config, area_file=Path("near.geojson")), None, alder, near)
     assert not _from_margin(replace(config, area_margin_m=None), None, alder, clipped)
     assert not _from_margin(config, None, None, clipped)
+
+
+def test_every_kind_of_crash_is_shown_in_plain_words_of_its_own() -> None:
+    ways = [*movement.RELATION.values(), "direction not stated"]
+    kinds = {
+        f"{who} {move}; {party} {other}, {way}"
+        for who in ("cyclist", "cyclist, direction not stated,")
+        for move in codes.MOVES.values()
+        for party in movement.PARTY_WORDS
+        for other in codes.MOVES.values()
+        for way in ways
+        if who == "cyclist" or way == "direction not stated"
+    }
+    kinds |= {f"cyclist {move}{movement.NO_OTHER}" for move in codes.MOVES.values()}
+    said = {kind: movement.plain(kind) for kind in kinds}
+    assert not [kind for kind, words in said.items() if words == kind]
+    assert len(set(said.values())) == len(kinds)  # no two kinds read alike
+    assert said["cyclist going straight; car or truck right turn, same direction"] == (
+        "the cyclist was going straight and a car or truck was turning right in the same direction"
+    )
+    assert movement.plain("car or truck going straight, crossing") == (
+        "a car or truck was going straight across the cyclist's path"
+    )
+    assert movement.plain("words of another kind") == "words of another kind"
