@@ -1386,6 +1386,14 @@ plan pages are checked. Crashes are drawn one dot each, red for serious or
 fatal. Where any single intersection in the report has more than 20
 (`site.crash_scale.DOTS_TO`), the whole report uses bars on one scale instead.
 
+A place's entry keeps its counts and their caution, a busy school route, the
+plan's pages, dated changes and the first step in view. The rest is a "More
+about this place" fold, as are the method, most of the limits and each route
+study's findings past the first two. Paper prints every fold open. On a phone
+the full report's table leaves out the students and plan columns. The
+briefing's table uses short first steps (`SHORT_STEPS`) with a key, and its
+parts give way in the order of `site.city_report.FILL`, last first.
+
 A corner's modeled trips are the most people whose routes to one destination,
 in one mode, pass through it. A route study models the same people once
 walking and once cycling, and a home near several destinations once for each,

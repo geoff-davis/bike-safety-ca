@@ -787,7 +787,19 @@ ol.corner-changes li { margin-bottom: .5rem; }
   .report table.places td.n { position: absolute; left: 0; top: 10px; }
   .report table.places td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   .report table.places :is(.cdots, .cbars) { margin-top: 3px; }
-  .report div.line { grid-template-columns: minmax(0, 1fr); }
+  .report div.line { display: block; }
+  .report div.line > b::after { content: ": "; }
+  .report div.line > div, .report div.line > div > p:first-child { display: inline; }
+  .report li.corner details.more, .report ol.risk details.more, .report .findings + details.more {
+    border: 0; padding: 0; margin: 4px 0; }
+  .report li.corner > a.pic img { height: 114px; object-fit: cover; }
+  /* The full report's table is a short list: students and plan pages are in each entry. */
+  .report:not(.briefing) table.places :is(td.kids, td.plan) { display: none; }
+  .report:not(.briefing) table.places td.crash::before { content: none; }
+  .report:not(.briefing) table.places tr { padding: 6px 0 6px 36px; }
+  .report:not(.briefing) table.places td.n { top: 6px; }
+  .report:not(.briefing) table.places .cdots { max-width: none; margin-bottom: 0; }
+  .report:not(.briefing) table.places :is(td, th) { padding: 0; line-height: 1.35; }
   /* A group's table of intersections, the same way: a labeled line for each figure. */
   .report table.along, .report table.along :is(tbody, tr, th, td) { display: block; }
   .report table.along thead { display: none; }
@@ -818,6 +830,25 @@ ol.corner-changes li { margin-bottom: .5rem; }
   .report table.places thead th { font-size: 6.5pt; }
   .report table.places thead th:nth-child(3) { min-width: 1.4in; }
   .report table.places tr { break-inside: avoid; }
+  /* The briefing's: a line a place where it can be, its crashes beside their count. */
+  .report.briefing table.places { font-size: 7.2pt; }
+  .report.briefing table.places :is(td, th) { padding: 1px 4px; }
+  .report.briefing table.places td.crash:not(:has(.cdots ~ .cdots, .cbars ~ .cbars)) :is(.cdots, .cbars) {
+    display: inline-block; vertical-align: middle; margin: 0 6px 0 0; }
+  .report.briefing table.places td.crash:not(:has(.cdots ~ .cdots, .cbars ~ .cbars)) .said { display: inline; }
+  .report.briefing table.places .cdots i { display: inline-block; margin-right: 2px; }
+  .report.briefing table.places .cdots { font-size: 0; margin: 0 0 1px; }
+  .report.briefing table.places thead th:first-child { width: 4%; }
+  .report.briefing table.places thead th:nth-child(3) { width: 31%; }
+  .report.briefing table.places tbody th { width: 27%; }
+  .report.briefing table.places thead th.kids { width: 8%; }
+  .report.briefing table.places thead th.plan { width: 20%; }
+  .report.briefing table.places thead th.step { width: 10%; }
+  .report.briefing table.places .cbars { width: 1.2in; }
+  .report.briefing table.places .cbars > span { height: 4px; }
+  .report.briefing table.places .cbars > span + span { height: 1px; margin-top: 0; }
+  .report.briefing table.places .num { width: 1.5em; height: 1.5em; line-height: 1.5em; }
+  .report.briefing .places-key { font-size: 7pt; line-height: 1.25; margin: 2px 0; }
   .report table.places .cbars { margin-bottom: 1px; }
 }
 

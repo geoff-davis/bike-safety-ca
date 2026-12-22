@@ -1249,6 +1249,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
     assert city_report.filled(page) == [
         "risk",
         "patterns",
+        "placenotes",  # the map number under a count, last of the parts
         "count",
         "names",
     ]
@@ -1282,7 +1283,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
         return out
 
     monkeypatch.setattr(build.pdf, "print_url", print_url)
-    size = {"risk": 5, "patterns": 1, "count": 0, "names": 0}
+    size = {"risk": 5, "patterns": 1, "placenotes": 0, "count": 0, "names": 0}
     room = {"left": 4}
 
     def counted(_path: Path) -> list[str]:
@@ -1293,6 +1294,7 @@ def test_the_briefing_fills_two_pages_where_it_can(
     assert build.print_briefing(target) == printed
     assert city_report.filled(target.read_text()) == [
         "patterns",
+        "placenotes",  # the map number under a count, last of the parts
         "count",
         "names",
     ]
@@ -2304,7 +2306,9 @@ def test_a_priority_street_reads_like_a_hard_crossing() -> None:
     # A child's and an adult's cycling model saying the same of one spot: said once.
     bike = {**street, "mode": "bike", "why": "high traffic stress", "lat": 37.0, "lon": -122.0}
     entry = {"routes": {"priority_places": [{**bike, "run": "kid"}, {**bike, "run": "adult"}]}}
-    assert city_report._routes(city_report.Facts(held), entry).count("difficult street") == 1
+    assert (
+        "".join(city_report._routes(city_report.Facts(held), entry)).count("difficult street") == 1
+    )
 
 
 def test_alike_stretches_of_one_street_are_one_item() -> None:
@@ -3283,9 +3287,7 @@ def test_a_corridor_lists_each_corner_with_its_own_counts(tmp_path: Path) -> Non
         table.index(f">{n}</a>") for n in names
     )
     # Said under the place's name, before the counts "at these 3 intersections".
-    intro = (
-        f"This place is 3 intersections on Main Street. The table below lists them from {words}."
-    )
+    intro = f"This place is 3 intersections on Main Street, listed below from {words}."
     assert intro in page and page.index(intro) < page.index('<ul class="each">')
     for c in corners:
         assert f"crash-map.html?corner={c['lat']:.5f},{c['lon']:.5f}" in table
@@ -4359,7 +4361,15 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
     page = city_report.body(held, "December 2026")
     assert page.count(city_report.SITE_NUMBERS_DIFFER) == 1
     assert city_report.SITE_NUMBERS not in page and note in page
-    assert note in city_report.briefing(held, "December 2026")
+    # A briefing cut to fit without the map numbers says where they are instead (RSS-04).
+    brief = city_report.briefing(held, "December 2026")
+    kept, cut = city_report.settle(brief), city_report.unfill(brief, "placenotes")
+    assert note in kept and note not in cut
+    assert kept.count(city_report.SITE_NUMBERS_DIFFER) == 1
+    assert city_report.SITE_NUMBERS_FULL not in kept
+    assert cut.count(city_report.SITE_NUMBERS_FULL) == 1
+    assert city_report.SITE_NUMBERS_DIFFER not in cut
+    assert city_report.SITE_NUMBERS_FULL not in page
     assert note in advocate_report.body(held, "December 2026", {"name": "Exampleton"})
     assert note in findings_deck._place(city_report.Facts(held), singles[0], {})
     # The deck's list of places too, past its own slides, and its line once (R2C-07).

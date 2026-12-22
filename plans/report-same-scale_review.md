@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: complete, accepted; the merge with main accepted too
-- Next action: none
+- Status: accepted (report-same-scale-shorter, round 2)
+- Next action: commit and push; merge only on the owner's go-ahead
 - Base commit: `a53214a6a30245973d001e84c10847915b73a1f6`; snapshot: `/tmp/bsc-review/report-same-scale-r3/`
 - Open findings: none
 - Decisions needed from the user: none
@@ -139,4 +139,62 @@
 - Findings: none in the merge. Both CSS blocks are intact. The report rules precede the city and home page rules. The retained test in tests/test_site.py checks every stacked label for its trailing colon and allows the additional labels. That file has no diff against the supplied base.
 - The staged diff passed the reverse application check. All 37 focused tests passed, including the stacked labels, Chrome bar measurements for desktop, phone and print rules, and the slide regressions.
 - Scope: I checked the merged tree and the supplied diff against main with #493. The previous snapshot was unavailable for a byte-by-byte comparison.
+- Verdict: accepted
+
+## Handoff, report-same-scale-shorter, round 1
+
+- Loop: `report-same-scale-shorter`, round 1 of at most 3, expires 2026-12-22T20:12Z;
+  implementer `bsc-bridge-design` (no Herdr pane: polls this file); reviewer `bsc-reviewer`;
+  snapshot `/tmp/bsc-review/report-same-scale-shorter-r1/`; base commit `fdf8abd`
+- Tree: `04bd5c68c09a0590558e696ae693e4a112b09105`
+- To review: `staged.diff`, this tree against `fdf8abd` (everything before it is accepted).
+- Intended behavior (the owner asked for both, 2026-12-22):
+  - The full and residents' reports are shorter on a phone. An entry keeps in view its counts
+    and caution, a busy school route, the plan's pages, dated changes and first step. The rest
+    is a `details.how more` fold. The method, the other limits, the findings' rule, a risky
+    intersection's plan line and each study's findings past two fold too. Nothing is
+    dropped, and print opens every fold (`details.how` rules, already in `style.css`).
+  - On a phone the full report's table hides the students and plan columns, which each
+    entry has. The briefing's table keeps them.
+  - The briefing's table is tighter: short first steps with a key, one plan reference, crashes
+    beside their count. Its parts are kept in the order bandmap, risk, patterns, findings,
+    placenotes (what the crashes share and the map number, under a count). A caution
+    (`card_few`) and a change note are never cut.
+- Verification: `make check` on this tree: 2381 passed, lint and types clean. A small city's
+  full report at 390 px went from 22,384 to 14,986 px, with no sideways scroll. All ten
+  cities' briefings print on two pages, each with its risky list, and with the crash
+  patterns wherever the report has any.
+- Settled: which parts fold, the order of the briefing's parts, the 114 px entry map on a
+  phone, and that route findings give way first of the older parts.
+
+## Verdict, report-same-scale-shorter, round 1
+
+- Tree: 04bd5c68c09a0590558e696ae693e4a112b09105
+- RSS-04 (confirmed, blocking). In src/bike_safety_ca/site/city_report.py lines 2698–2707, 3561 and 3797–3798, cutting placenotes removes the differing map numbers but leaves the promise that each differing number is given with its place. In the synthetic Town briefing, all four places had map notes before unfill(page, "placenotes") and none had them afterward, yet SITE_NUMBERS_DIFFER remained. Make that promise conditional on keeping the notes in the briefing, or direct readers to the full report when the notes are cut. Test both versions.
+- RSS-05 (confirmed, blocking). In src/bike_safety_ca/site/city_report.py lines 2321–2330, the special case for FINDINGS_SHOWN + 1 defeats the two-finding limit. With the synthetic Town schools study's three barriers alone, `_finding_lists` rendered three visible rows and no fold. Keep two visible in the full and residents' reports and use a singular summary for one remaining finding. Preserve the briefing's unfolded list. Cover three findings alongside two and four.
+- The staged diff passed the reverse application check. 31 focused tests passed. The two cases above were reproduced separately with synthetic fixtures. I did not run the browser or PDF tests this round.
+- Verdict: changes required
+
+## Handoff, report-same-scale-shorter, round 2
+
+- Loop: `report-same-scale-shorter`, round 2 of at most 3, expires 2026-12-22T20:12Z;
+  implementer `bsc-bridge-design` (no Herdr pane: polls this file); reviewer `bsc-reviewer`;
+  snapshot `/tmp/bsc-review/report-same-scale-shorter-r2/`; base commit `fdf8abd`
+- Tree: `c1d6bffe93bc6d4aa7aa09375f3fa50196a8ed48`
+- To review: the two fixes, `since-r1.diff` in the snapshot. `staged.diff` is the whole change.
+- RSS-04: a briefing cut without `placenotes` now says "the full report gives that number"
+  (`SITE_NUMBERS_FULL`). With the notes kept, and on every other page, the sentence is as
+  before. Both versions are tested in `tests/test_actions.py`.
+- RSS-05: a study keeps two findings in view whenever it has more, with "1 more finding" for
+  one. The briefing's list stays unfolded. Two, three and four are tested in
+  `tests/test_plan_items.py`.
+- Verification: `make lint` and `make typecheck` clean. Tests passed: `test_actions`,
+  `test_plan_items`, `test_city_summary`, `test_crash_scale`, `test_narrative` (395).
+
+## Verdict, report-same-scale-shorter, round 2
+
+- Tree: c1d6bffe93bc6d4aa7aa09375f3fa50196a8ed48
+- RSS-04 resolved. In the synthetic Town briefing, keeping the notes retained all four map references and the matching explanation. Cutting placenotes or using the plain briefing directed readers to the full report instead.
+- RSS-05 resolved. The three-barrier study showed two rows and folded the third under “1 more finding about Town schools”. The two-, three- and four-finding tests also confirmed that briefing lists stay unfolded.
+- Both supplied diffs passed reverse application checks. Eight focused tests passed. I reviewed the two fixes and did not rerun the browser or PDF tests. No open findings.
 - Verdict: accepted

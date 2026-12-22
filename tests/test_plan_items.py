@@ -713,6 +713,36 @@ def test_a_walking_crossing_near_a_cycling_project_is_not_said_to_be_on_its_stre
     assert "on this street" not in shown and "In the city" not in shown
 
 
+@pytest.mark.parametrize(
+    ("count", "fold"), [(2, ""), (3, "1 more finding"), (4, "2 more findings")]
+)
+def test_a_study_keeps_two_findings_in_view(count: int, fold: str):
+    """The rest open below them, all in the page; a briefing folds none (RSS-05)."""
+    from bike_safety_ca.site import city_report
+
+    places = [
+        {
+            "study": "Town schools",
+            "kind": "crossing",
+            "where": f"Pine Street and Elm {n}",
+            "why": "",
+            "lat": 37.4 + n / 100,
+            "lon": -122.1,
+        }
+        for n in range(count)
+    ]
+    facts = city_report.Facts({"entries": [], "route_findings": {"places": places, "barriers": []}})
+    shown = city_report._finding_lists(facts, {})
+    assert shown.count("<li>") == count
+    assert shown.split("<details", 1)[0].count("<li>") == 2
+    if fold:
+        assert f"<summary>{fold} about Town schools</summary>" in shown
+    else:
+        assert "<details" not in shown
+    brief = city_report._finding_lists(facts, {}, plans=False)
+    assert brief.count("<li>") == count and "<details" not in brief
+
+
 # --- a plan's own project tables (made-up rows in the shape of Oakland's spreadsheet) ---
 
 SEGMENTS = (

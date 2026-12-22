@@ -181,3 +181,50 @@ def test_a_crash_is_as_long_in_every_layout(tmp_path: Path, look: str) -> None:
         [longest * 10 / 21, longest, longest], abs=0.3
     )
     assert found[3] == "false"  # nothing past the page's edge
+
+
+def test_a_place_keeps_its_caution_in_view_and_folds_the_rest() -> None:
+    # The phone page was 22,000 px long: what is not needed to weigh a place is a fold,
+    # which paper prints open (``details.how``), and nothing is dropped.
+    plan = {"plan": "Made-up Plan", "url": "https://example.org/p"}
+    item = {"type": "bike", "street": "Elm Street", "cross_a": "", "cross_b": "", "page": 7}
+    lines = {"plan": plan, "entries": {"corner.1": [item | {"id": "a"}]}, "street": {}}
+    few = {"few": "Only 2 crashes: too few to be sure.", "severe_said": "One was serious."}
+    entry = _corner(1, 2, 1, street_notes=[{"text": "A made-up note.", "source": "https://n.org"}])
+    entry["corners"] = [entry["corners"][0] | few]
+    routes = {
+        "heavy_children": True,
+        "school_trips": "n.90",
+        "school_walk_trips": "n.90",
+        "schools": ["Fir School"],
+    }
+    held = [{"step": "severe_crash_review", "for": ["corner.1"]}]
+    facts = _facts([entry | {"routes": routes}], plan_lines=lines, next_steps=held)
+    shown = cr._entry(facts, facts.held["entries"][0], {})
+    view, fold = shown.split('<details class="how more">')
+    assert "too few to be sure" in view and "One was serious" in view
+    assert "busy school route" in view and "page 7" in view and "Review the police" in view
+    assert (
+        "A made-up note." in fold
+        and "estimated routes to Fir" in fold
+        and "In the city's plan" in fold
+    )
+    assert "too few" not in fold
+    css = (resources.files("bike_safety_ca.site") / "style.css").read_text()
+    assert ".report details.how::details-content { content-visibility: visible; }" in css
+
+
+def test_the_briefings_table_is_short_with_a_key() -> None:
+    entries = [_corner(1, 4, 1), _corner(2, 4)]
+    steps = [
+        {"step": "severe_crash_review", "for": ["corner.1"]},
+        {"step": "safety_study", "for": ["corner.1", "corner.2"]},
+    ]
+    facts = _facts(entries, next_steps=steps)
+    page = cr.places_table(facts, entries, detail=False)
+    assert ">Crash reports</td>" in page and ">Safety study</td>" in page
+    key = page[page.index("places-key") :]
+    assert "<b>Crash reports</b>: review the police reports of its serious or fatal crashes" in key
+    assert "<b>Safety study</b>: ask for a traffic safety study" in key
+    assert "Walk audit" not in key  # only the steps the table uses
+    assert set(cr.SHORT_STEPS) == set(cr.FIRST_STEPS)
