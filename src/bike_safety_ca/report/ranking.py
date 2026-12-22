@@ -917,7 +917,7 @@ def unusual_markdown(
         "to change, is for an engineer who has looked at it.",
         "",
         *([f"**Some reports missing.** {caution}", ""] if caution else []),
-        "| # | Intersection | Recorded | Similar intersection | Chance |"
+        "| # | Intersection | Recorded | Similar intersection | Evidence |"
         + (" Pattern on the crash map |" if patterns else ""),
         "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
     ]

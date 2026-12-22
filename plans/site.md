@@ -189,6 +189,21 @@ apart from Cloudflare's email hiding and analytics;
 `/palo-alto/report/slides/` returning 404. The 13 new addresses are added to
 `site/published-corners.txt`.
 
+On 2026-12-22 at about 15:48 UTC `main` at `23319c4` was published as
+deployment `7a7e25c0`, built and uploaded the same way; the one before it,
+`7c683f71`, is the rollback. It carries the new sentence above each city's
+stand-out table (PR 489) and the publish log of PR 488. 327 pages, 253 of them
+corner pages, none added or removed. Against the build of `7c683f71`: the 21
+city pages that have a stand-out table, four deck images and `search.json`.
+Checked before the upload: the new sentence on those 21 pages, the old one
+nowhere, no `report/`, `slides/`, briefing or residents' pages, and `noindex` in
+`_headers`. Checked live: the new sentence on all 21 pages (Berkeley and
+Cupertino served the earlier page for a minute or so); the home, Los Altos,
+Mountain View crash map and risky-intersections methods pages the same as the
+build apart from Cloudflare's email hiding and analytics; `noindex` sent; and
+the three report addresses above returning 404. No new corner addresses, so
+`site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
