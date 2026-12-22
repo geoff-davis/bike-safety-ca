@@ -1896,14 +1896,15 @@ def _other_views(city: City) -> str:
     how = study_streets.method(city.folder)
     drawn = {str(s.get("name")) for s in _map_list(city, MAP_STUDY)}
     crash_map = found(city, "crash-map.html") if drawn else None
-    known = {s.casefold() for s in map_streets(crash_map.read_text())} if crash_map else set()
+    names = map_streets(crash_map.read_text()) if crash_map else []
 
     def street(name: str) -> str:
-        """The street's name, opening the map's streets view at it where the map knows a
-        street of exactly that name (its search goes straight to one)."""
-        if name.casefold() not in known:
+        """The street's name, opening the map's streets view at it where the map surely
+        has that street (its search goes straight to one of exactly the name given)."""
+        there = map_name(name, names)
+        if there is None:
             return e(name)
-        return f'<a href="crash-map.html?view=streets&amp;find={quote(name)}">{e(name)}</a>'
+        return f'<a href="crash-map.html?view=streets&amp;find={quote(there)}">{e(name)}</a>'
 
     if streets:
         out += (
@@ -3017,6 +3018,9 @@ SEARCH_INDEX = "search.json"
 MAP_LABELS = re.compile(r"\bLABELS\s*=\s*")
 
 
+COMPASS = ("north", "south", "east", "west")
+
+
 def map_streets(text: str) -> list[str]:
     """The street names a crash map page writes on its streets, each once, in order;
     none when the page has no such table."""
@@ -3029,6 +3033,18 @@ def map_streets(text: str) -> list[str]:
         return []
     names = {str(x[0]) for x in labels if isinstance(x, list) and x and x[0]}
     return sorted(names, key=str.casefold)
+
+
+def map_name(name: str, names: list[str]) -> str | None:
+    """The one of a crash map's street ``names`` that is the street ``name``: the same
+    name, or the same after a compass word when only one is ("West El Camino Real" for
+    "El Camino Real"). None when the map has no such name, or has the street in parts
+    ("North" and "South"), where a link to one part would leave the other out."""
+    want = name.casefold()
+    if want in {n.casefold() for n in names}:
+        return name
+    parts = [n for n in names if n.casefold() in {f"{way} {want}" for way in COMPASS}]
+    return parts[0] if len(parts) == 1 else None
 
 
 def search_index(site: Site, out: Path) -> dict[str, list[Any]]:
