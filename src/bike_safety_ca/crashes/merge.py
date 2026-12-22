@@ -43,7 +43,10 @@ Duplicate checks, in order (all counts go to crashes_merge_report.json):
    CROSS_AGENCY_MAX_METRES). Two reports from one agency with different report
    numbers are flagged under tighter limits (SAME_AGENCY_MAX_MINUTES,
    SAME_AGENCY_MAX_METRES) and only when both list the same parties (type,
-   sex, age), because a chain-reaction crash is filed as separate reports.
+   sex, age), because a chain-reaction crash is filed as separate reports; or within
+   SAME_CYCLIST_MAX_MINUTES at the same road pair, both with coordinates within
+   SAME_AGENCY_MAX_METRES, when both name the same cyclist
+   by sex and age, however the other party is coded.
    Coordinates decide location when both records have them; road names
    only otherwise (a shared freeway pair can be kilometres apart). The lower-priority record (CCRS-only before TIMS,
    no-injury before injury, CHP/Sheriff before city) gets possible_duplicate_of;
@@ -93,6 +96,9 @@ FAR_PENALTY = ATTRIBUTE_MAX_MINUTES + 15  # more than time and name differences 
 CROSS_AGENCY_MAX_MINUTES = 15
 CROSS_AGENCY_MAX_METRES = 100.0
 SAME_AGENCY_MAX_MINUTES = 2
+# One agency's two reports naming the same cyclist, by sex and exact age, at the same
+# road pair: the times may differ by up to an hour (a rounded or corrected time).
+SAME_CYCLIST_MAX_MINUTES = 60
 SAME_AGENCY_MAX_METRES = 100.0
 
 log = logging.getLogger(__name__)
@@ -784,7 +790,7 @@ def duplicate_reports(crashes: gpd.GeoDataFrame, crs: str) -> pd.DataFrame:
     pairs = frame.merge(frame, on="date", suffixes=("_a", "_b"))
     pairs = pairs[
         (pairs.merged_id_a < pairs.merged_id_b)
-        & (pairs.minute_a - pairs.minute_b).abs().le(CROSS_AGENCY_MAX_MINUTES)
+        & (pairs.minute_a - pairs.minute_b).abs().le(SAME_CYCLIST_MAX_MINUTES)
     ].copy()
     if pairs.empty:
         return pd.DataFrame(
@@ -807,7 +813,12 @@ def duplicate_reports(crashes: gpd.GeoDataFrame, crs: str) -> pd.DataFrame:
     # Two agencies describe people differently, but not a cyclist as a driver:
     # a report with a cyclist or pedestrian and one without are two crashes.
     kinds = np.array([same_kinds(a, b) for a, b in zip(pairs.parties_a, pairs.parties_b)])
-    cross = ~pairs.same_agency & place(CROSS_AGENCY_MAX_METRES) & kinds
+    cross = (
+        ~pairs.same_agency
+        & minutes.le(CROSS_AGENCY_MAX_MINUTES)
+        & place(CROSS_AGENCY_MAX_METRES)
+        & kinds
+    )
     # One agency filing twice lists the same people; a chain-reaction crash does not.
     same = (
         pairs.same_agency
@@ -815,7 +826,17 @@ def duplicate_reports(crashes: gpd.GeoDataFrame, crs: str) -> pd.DataFrame:
         & place(SAME_AGENCY_MAX_METRES)
         & pairs.same_parties
     )
-    pairs = pairs[cross | same]
+    # The other party may be coded differently (a driver who left is a driver in one
+    # report and "other" in the next), so a cyclist known by sex and age is enough.
+    cyclist = np.array([same_cyclist(a, b) for a, b in zip(pairs.parties_a, pairs.parties_b)])
+    again = (
+        pairs.same_agency
+        & minutes.le(SAME_CYCLIST_MAX_MINUTES)
+        & pairs.metres_apart.le(SAME_AGENCY_MAX_METRES)  # both points known: false without
+        & pairs.same_roads
+        & cyclist
+    )
+    pairs = pairs[cross | same | again]
     a_first = pairs.priority_a <= pairs.priority_b
     pairs["keep"] = np.where(a_first, pairs.merged_id_a, pairs.merged_id_b)
     pairs["duplicate"] = np.where(a_first, pairs.merged_id_b, pairs.merged_id_a)
@@ -892,6 +913,20 @@ def same_kinds(a: str, b: str) -> bool:
     if set(left) != set(right):
         return False
     return all(any(alike(x, y) for x in left[kind] for y in right[kind]) for kind in left)
+
+
+def same_cyclist(a: str, b: str) -> bool:
+    """Both reports list the same cyclists, each with a recorded sex and the same age."""
+
+    def cyclists(signature: str) -> list[str]:
+        return sorted(item for item in signature.split(",") if item.startswith("4:"))
+
+    left = cyclists(a) if a else []
+    known = all(
+        sex in ("M", "F") and age.isdigit() and int(age) < 998
+        for _, sex, age in (item.split(":") for item in left)
+    )
+    return bool(left) and known and left == cyclists(b or "")
 
 
 def same_parties(a: str, b: str) -> bool:

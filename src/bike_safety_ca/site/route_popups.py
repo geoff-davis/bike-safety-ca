@@ -311,9 +311,7 @@ class _Map:
         else:
             head = None
             shown = fixed(expected, 1) if _number(expected) else "–"
-            lines = [
-                f"Expected at an intersection like this: about {shown} bike crashes {self.per}."
-            ]
+            lines = [f"Our estimate for this intersection: about {shown} bike crashes {self.per}."]
             across = self.line_at.get(place)
         return {
             "at": [lat, lon],

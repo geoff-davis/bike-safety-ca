@@ -1432,7 +1432,7 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     assert (out / "unusual_list.pdf").exists()
     listed = (out / "unusual_list.md").read_text()
     assert listed.startswith("# More crashes than similar intersections: ") and "| 1 | " in listed
-    assert "| 3 | about 0.4 | Very unlikely |" in listed
+    assert "| 3 | about 0.4 | Hard to explain by chance |" in listed
     odd = next(c for c in printed if c[-1].endswith("crash_movement_map.html?view=unusual"))
     assert "--virtual-time-budget=15000" in odd
     # Without --pdf the map still has the view, and nothing is printed.

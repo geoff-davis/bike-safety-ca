@@ -828,6 +828,18 @@ def reporting_caution(city: City) -> str | None:
     return None if drops is None else reporting.caution(drops, city.name)
 
 
+# Beside a figure of a city whose police reports appear to run short (site review
+# 2026-12-21): the city's page says which years, and how many.
+MISSING = "some reports missing"
+
+
+def missing_mark(city: City) -> str:
+    """``MISSING`` as a small mark after a city's crash figure or its name, where the city
+    page carries ``reporting_caution``; "" elsewhere."""
+    said = reporting_caution(city)
+    return f' <span class="sub missing" title="{e(said)}">{MISSING}</span>' if said else ""
+
+
 def caution_block(city: City) -> str:
     """``reporting_caution`` as a page's note, in the city page's reporting style."""
     said = reporting_caution(city)
@@ -1529,7 +1541,7 @@ def _unusual(site: Site, city: City) -> str:
     # list and its own page.
     head = (
         '<tr><th class="n">Rank</th><th>Intersection</th><th class="n">Recorded</th>'
-        '<th class="n">A similar intersection would have</th><th>Chance alone</th>'
+        '<th class="n">A similar intersection would have</th><th>Chance</th>'
         + ("<th>Pattern on the crash map</th>" if common else "")
         + "</tr>"
     )
@@ -3009,7 +3021,9 @@ def _city_row(city: City, most: int = 0) -> str:
     )
     cells = [
         f'<th scope="row"><a href="{city.id}/index.html">{e(city.name)}</a></th>',
-        f'<td class="n">{look.cyclist:,}{bar}</td>' if look.years else '<td class="n"></td>',
+        f'<td class="n">{look.cyclist:,}{bar}{missing_mark(city)}</td>'
+        if look.years
+        else '<td class="n"></td>',
         f'<td class="sub">{years}</td>',
         f"<td>{door('Map', 'crashes')}</td>",
         f"<td>{door('Intersections', 'model') if ranked else none('Intersections not yet ranked')}</td>",
@@ -3520,7 +3534,7 @@ def region_page(site: Site) -> str:
             blended.append(city.name)
         cards.append(
             f'<section class="region-city"><h2><a href="../{city.id}/index.html">{e(city.name)}</a>'
-            f'</h2><div class="region-cols"><div><h3>Risky intersections</h3>'
+            f'{missing_mark(city)}</h2><div class="region-cols"><div><h3>Risky intersections</h3>'
             f"{column(city, 'risk', risky)}</div><div><h3>{e(ranking.UNUSUAL)}</h3>"
             f"{column(city, 'unusual', stand)}</div></div></section>"
         )

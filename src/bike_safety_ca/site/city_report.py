@@ -530,45 +530,31 @@ def _bars(facts: Facts, entry: Mapping[str, Any]) -> str:
 
 def _chance(entry: Mapping[str, Any]) -> str:
     """How sure it is that a place's record is more than chance, in the site's words
-    (``ranking.UNLIKELY_CHANCE``): "Very unlikely to be chance alone." For a corridor,
+    (``ranking.UNLIKELY_CHANCE``): "Hard to explain by chance." For a corridor,
     said of each intersection, or of how many are each; nothing for facts from before
     the corners carried it. The briefing gives it where it fits on its two pages, else
     one line for all (``CHANCE_CUT``)."""
     corners = [c for c in entry.get("corners") or [] if not c.get("few")]
     if not corners or not all("very_likely" in c for c in corners):
         return ""
-    very = sum(bool(c["very_likely"]) for c in corners)
+    likely = [c for c in corners if c["very_likely"]]
+    if not likely:
+        return ""  # nothing is claimed about chance (``ranking.UNLIKELY_CHANCE``)
     if entry["kind"] != "corridor":
-        return ("Very unlikely" if very else "Unlikely") + " to be chance alone."
+        return "Hard to explain by chance."
     if len(corners) < len(entry["corners"]):
         # The others are too few to be sure (``few_line``): said of these by name.
-        def at(group: list[Mapping[str, Any]]) -> str:
-            return _and([cross(c["name"], entry["name"]) for c in group])
-
-        likely = [c for c in corners if c["very_likely"]]
-        unsure = [c for c in corners if not c["very_likely"]]
-        if not unsure or not likely:
-            return (
-                f"At {at(corners)}, {'very unlikely' if likely else 'unlikely'} to be chance alone."
-            )
-        return f"At {at(likely)}, very unlikely to be chance alone; at {at(unsure)}, unlikely."
-    if very in (0, len(corners)):
-        sure = "very unlikely" if very else "unlikely"
-        return f"At each of these intersections, {sure} to be chance alone."
-
-    # "At one of these intersections ... at the other one", not "the other 1".
-    def num(n: int) -> str:
-        return "one" if n == 1 else str(n)
-
-    return (
-        f"At {num(very)} of these intersections, very unlikely to be chance alone;"
-        f" at the other {num(len(corners) - very)}, unlikely."
-    )
+        named = _and([cross(c["name"], entry["name"]) for c in likely])
+        return f"At {named}, hard to explain by chance."
+    if len(likely) == len(corners):
+        return "At each of these intersections, hard to explain by chance."
+    many = "one" if len(likely) == 1 else str(len(likely))
+    return f"At {many} of these intersections, hard to explain by chance."
 
 
 def few_line(entry: Mapping[str, Any]) -> str:
-    """What is said of a place resting on too few crashes, in place of how unlikely
-    chance alone is, as the site says it: "Only 2 crashes: too few to be sure. One was
+    """What is said of a place resting on too few crashes, in place of
+    anything about chance, as the site says it: "Only 2 crashes: too few to be sure. One was
     serious." For a group of intersections, each such one by its cross street. Never cut
     from the briefing, unlike the chance line (``_chance``). "" for none."""
     few = [c for c in entry.get("corners") or [] if c.get("few")]
@@ -1977,7 +1963,11 @@ def _risk(facts: Facts, names: Mapping[str, str]) -> str:
             # but met the list's rule. One on too few crashes keeps that caution (R2C-09).
             few = facts.value(r["bike_crashes"]) <= facts_module.FEW
             line += " It also had more bike crashes than similar intersections" + (
-                ", but too few to be sure." if few else ", more than chance would likely explain."
+                ", but too few to be sure."
+                if few
+                else ", which is hard to explain by chance."
+                if r.get("very_likely")
+                else "."
             )
             line += (
                 " The city rebuilt it recently, so it is watched rather than ranked."
@@ -2708,8 +2698,8 @@ def _limits(facts: Facts, steps: bool = True) -> str:
         "<li>The figure for a similar intersection comes from the crash model. It is the"
         " number of bike crashes usually recorded at an intersection with the same kinds of"
         " streets, traffic and surroundings. An intersection can have a few more crashes"
-        " than that by chance. The list keeps only intersections where chance is an unlikely"
-        " explanation."
+        " than that by chance. The list keeps intersections that the model"
+        " puts well above that figure, though some may still be there by chance."
         + (
             f" But {facts_module.FEW} bike crashes or fewer at one intersection are too few to"
             " be sure, whatever the model says, even where one was serious or fatal. Such"

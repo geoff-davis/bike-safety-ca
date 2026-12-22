@@ -29,7 +29,7 @@ ELM = {
     "o": 6,
     "t": 1.2,
     "w": "6 bike crashes recorded in 2015–2024, where a similar intersection would usually"
-    " have about 1.2 over those years. Very unlikely to be chance alone.",
+    " have about 1.2 over those years. Hard to explain by chance.",
     "l": ["Westfield"],
     "p": [3, 6, "car turning left"],
 }
@@ -218,7 +218,7 @@ def test_risky_corners_say_their_rank_or_their_expected_crashes() -> None:
     # Off the list: its expected crashes, rounded as JavaScript rounds (0.25 to 0.3).
     assert ash["head"] is None and ash["rank"] is None
     assert ash["lines"] == [
-        "Expected at an intersection like this: about 0.3 bike crashes per 10 years."
+        "Our estimate for this intersection: about 0.3 bike crashes per 10 years."
     ]
     assert ash["tag"] == "On the boundary with Eastfield and Westfield"
     # A listed corner below the circles' floor still has its mark; an empty list of

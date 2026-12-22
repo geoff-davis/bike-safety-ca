@@ -285,10 +285,13 @@ def _unusual_table(table: pd.DataFrame) -> pd.DataFrame | None:
     )
 
 
-# How sure it is that an unusual corner's record is more than chance, in plain words.
+# What is said of chance at an unusual corner with enough crashes. Only a "very likely" one
+# has anything said: if no corner differed from its background, about 95 corners would still
+# pass as merely "likely" over the 22 cities, where 164 do (December 2026), so the site makes
+# no claim about chance for those (Geoff, 2026-12-21).
 UNLIKELY_CHANCE = {
-    "very likely": "Very unlikely to be chance alone",
-    "likely": "Unlikely to be chance alone",
+    "very likely": "Hard to explain by chance",
+    "likely": "",
 }
 
 
@@ -335,7 +338,7 @@ def _typical(background: float) -> str:
 
 def few_words(observed: Any) -> str:
     """What is said of a stand-out corner resting on too few crashes
-    (``crash_history.weak``), in place of how unlikely chance alone is."""
+    (``crash_history.weak``), in place of anything about chance."""
     return f"Only {_count(observed, 'crash', 'crashes')}: too few to be sure"
 
 
@@ -363,13 +366,15 @@ def severe_said(row: pd.Series) -> str:
 
 
 def chance(row: pd.Series) -> str:
-    """Whether an unusual corner's record could be chance alone, briefly; for one
+    """Whether an unusual corner's record is hard to explain by chance, briefly ("–"
+    where nothing is claimed, ``UNLIKELY_CHANCE``); for one
     resting on too few crashes (``corner_states``), that it has too few to be sure, and
     how many were serious or fatal when any was (``severe_said``)."""
     if _weak(row):
         said = severe_said(row)
         return few_words(row.observed_bike_crashes) + (f". {said}" if said else "")
-    return "Very unlikely" if float(row.chance_above_background) >= VERY_LIKELY else "Unlikely"
+    sure = float(row.chance_above_background) >= VERY_LIKELY
+    return UNLIKELY_CHANCE["very likely"] if sure else "–"
 
 
 def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
@@ -378,7 +383,7 @@ def stands_out(row: pd.Series, years: tuple[int, int] | None = None) -> str:
     Both figures are for the ranking's years, so they compare directly; the years are
     named when known, so the count is not read as the risky list's figure per ``PER``
     years. A corner resting on too few crashes (``corner_states``) is said to have too few
-    to be sure, not how unlikely chance alone is, then how many were serious or fatal.
+    to be sure, with nothing about chance, then how many were serious or fatal.
     """
     weak = _weak(row)
     return _record(
@@ -401,10 +406,11 @@ def _record(
 ) -> str:
     when, over = (f" in {_period(years)}", " over those years") if years else ("", "")
     sure = "very likely" if chance >= VERY_LIKELY else "likely"
+    said = few_words(observed) if few else UNLIKELY_CHANCE[sure]
     return (
         f"{_count(observed, 'bike crash', 'bike crashes')} recorded{when}, "
         f"where a similar intersection would usually have {_typical(background)}{over}."
-        f" {few_words(observed) if few else UNLIKELY_CHANCE[sure]}."
+        + (f" {said}." if said else "")
         + (f" {severe}" if severe else "")
     )
 
@@ -465,7 +471,7 @@ def weak_record(
     observed: Any, background: float, years: tuple[int, int] | None, severe: str = ""
 ) -> str:
     """A weak stand-out corner's record in words (``stands_out``'s, saying it has too few
-    crashes to be sure in place of how unlikely chance alone is), then ``severe``, how
+    crashes to be sure in place of anything about chance), then ``severe``, how
     many were serious or fatal (``crash_history.severe_words``)."""
     # The chance is not needed: a weak corner's words do not give it.
     return _record(observed, background, 0.0, years, True, severe)
@@ -654,7 +660,7 @@ def why_lines(
     expected = row.expected_bike_crashes
     if isinstance(expected, int | float) and not math.isnan(expected):
         line = (
-            f"Expected at an intersection like this: {shown(expected * scale(years))}"
+            f"Our estimate for this intersection: {shown(expected * scale(years))}"
             f" bike crashes {unit(years)}."
         )
         if same and years and years[1] - years[0] + 1 != PER:
@@ -762,8 +768,10 @@ def markdown(
     city: str,
     years: tuple[int, int] | None,
     notes: Mapping[int, str] | None = None,
+    caution: str | None = None,
 ) -> str:
-    """The one-page list of the top corners. ``notes``, by rank, are the dated change
+    """The one-page list of the top corners, with ``caution``, the sentence on the city's
+    police reporting where some reports appear to be missing. ``notes``, by rank, are the dated change
     notes of corners still watched or cleared after a change
     (``corner_states.States.risky_notes``), said under the corner's name."""
     notes = notes or {}
@@ -776,6 +784,7 @@ def markdown(
         "A rank marks a place worth a closer look, not a finding. Deciding what is wrong at "
         "an intersection, and what to change, is for an engineer who has looked at it.",
         "",
+        *([f"**Some reports missing.** {caution}", ""] if caution else []),
     ]
     # Ranks are the city's own, 1 to n; the area's rank is shown too when it differs.
     # The words are aligned left, as text is; the ranks right, as numbers are.
@@ -821,10 +830,11 @@ def write(
     out: Path,
     pdf: bool,
     notes: Mapping[int, str] | None = None,
+    caution: str | None = None,
 ) -> list[Path]:
     """Write ``top_corners.md``, and ``top_corners.pdf`` when ``pdf`` is set, with the
-    corners' change ``notes`` (``markdown``)."""
-    text = markdown(table, city, years, notes)
+    corners' change ``notes`` and the reporting ``caution`` (``markdown``)."""
+    text = markdown(table, city, years, notes, caution)
     out.mkdir(parents=True, exist_ok=True)
     written = [out / "top_corners.md"]
     written[0].write_text(text + "\n")
@@ -882,12 +892,14 @@ def unusual_markdown(
     years: tuple[int, int] | None,
     patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
     held: set[tuple[int, str]] | None = None,
+    caution: str | None = None,
 ) -> str:
     """The printed list of the stand-out corners, as the city page's table gives them:
-    each with its bike crashes recorded and typical, how likely chance alone is, and,
+    each with its bike crashes recorded and typical, whether chance could explain it, and,
     where the crash map found any (``shared_patterns``), what its crashes share.  A
     corner the map does not hold (``held``, by number and name, when given) is "Not
-    available" there, as on the city page, not "None repeated"."""
+    available" there, as on the city page, not "None repeated".  ``caution`` is the
+    sentence on the city's police reporting, as ``markdown``'s."""
     over = _period(years)
     patterns = patterns or {}
     lines = [
@@ -899,7 +911,8 @@ def unusual_markdown(
         "a place worth a closer look, not a finding. Deciding what is wrong there, and what "
         "to change, is for an engineer who has looked at it.",
         "",
-        "| # | Intersection | Recorded | Similar intersection | Chance alone |"
+        *([f"**Some reports missing.** {caution}", ""] if caution else []),
+        "| # | Intersection | Recorded | Similar intersection | Chance |"
         + (" Pattern on the crash map |" if patterns else ""),
         "|---:|:---|---:|---:|:---|" + (":---|" if patterns else ""),
     ]
@@ -921,8 +934,8 @@ def unusual_markdown(
     lines += [
         "",
         f"*Recorded, and the figure for a similar intersection, are both bike crashes in {over}."
-        " Chance alone says whether so many crashes would be unlikely or very unlikely at a"
-        " similar intersection by chance alone. "
+        " Where so many crashes would be very unusual at a similar intersection, the list says"
+        " they are hard to explain by chance. "
         f"A small crash count can reflect chance as well as the road.* {CREDIT}",
         "",
         "*How the model works, and how well it ranked intersections in 28 California cities: "
@@ -974,6 +987,7 @@ def write_unusual(
     pdf: bool,
     patterns: dict[tuple[int, str], tuple[int, int, str]] | None = None,
     held: set[tuple[int, str]] | None = None,
+    caution: str | None = None,
 ) -> list[Path]:
     """Write ``unusual_list.md``, and ``unusual_list.pdf`` when ``pdf`` is set (site
     review 3: the risky intersections had a printed list, the stand-out corners only a
@@ -986,7 +1000,7 @@ def write_unusual(
         return []
     if not pdf:
         (out / UNUSUAL_LIST[1]).unlink(missing_ok=True)
-    text = unusual_markdown(table, city, years, patterns, held)
+    text = unusual_markdown(table, city, years, patterns, held, caution)
     out.mkdir(parents=True, exist_ok=True)
     written = [out / "unusual_list.md"]
     written[0].write_text(text + "\n")

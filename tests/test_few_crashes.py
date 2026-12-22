@@ -165,9 +165,9 @@ def test_a_weak_corner_goes_last_and_says_it_has_too_few_crashes(tmp_path: Path)
     assert judged.weak.tolist() == [False] * 6 + [True]
     alder, cedar = judged.iloc[-1], judged.iloc[1]
     assert ranking.chance(alder) == FEW_SAID
-    assert ranking.chance(cedar) == "Very unlikely"  # 3 crashes, one serious
+    assert ranking.chance(cedar) == "Hard to explain by chance"  # 3 crashes, one serious
     assert ranking.stands_out(alder, (2019, 2020)).endswith(f"over those years. {FEW_SAID}.")
-    assert ranking.stands_out(cedar, (2019, 2020)).endswith("Very unlikely to be chance alone.")
+    assert ranking.stands_out(cedar, (2019, 2020)).endswith("Hard to explain by chance.")
     # Without the map's crashes the count still judges Alder (review SL-02): it goes last
     # and says too few, and its severity is unknown, not none.
     unjudged = _judged(path, None, (2019, 2020))
@@ -175,7 +175,7 @@ def test_a_weak_corner_goes_last_and_says_it_has_too_few_crashes(tmp_path: Path)
     assert unjudged.weak.tolist() == [False] * 6 + [True]
     assert unjudged.severe.isna().all() and unjudged.fatal.isna().all()
     assert ranking.chance(unjudged.iloc[-1]) == FEW_SAID
-    assert ranking.chance(unjudged.iloc[0]) == "Very unlikely"
+    assert ranking.chance(unjudged.iloc[0]) == "Hard to explain by chance"
     # The ranking alone, with no states, judges by the count too.
     assert "weak" not in listed and ranking.chance(listed.iloc[0]) == FEW_SAID
     # A serious crash outside the ranking's years counts with no years to hold it to,
@@ -200,7 +200,7 @@ def test_the_crash_map_s_data_puts_weak_corners_last_numbered_again(tmp_path: Pa
         f" about 0.2 over those years. {FEW_SAID}."
     )
     assert cedar["n"].startswith("Cedar") and "f" not in cedar
-    assert cedar["w"].endswith("Very unlikely to be chance alone.")
+    assert cedar["w"].endswith("Hard to explain by chance.")
     # The list the report prints from the map's own crashes is numbered as the map is.
     page = f"<script>const DATA={json.dumps(_crashes())};</script>"
     assert ranking.held_crashes(page) == _crashes()
@@ -212,7 +212,7 @@ def test_the_crash_map_s_data_puts_weak_corners_last_numbered_again(tmp_path: Pa
     assert judged is not None
     text = ranking.unusual_markdown(judged, "Exampleton", (2019, 2020))
     assert f"| 7 | Alder Street / First Street | 2 | about 0.2 | {FEW_SAID} |" in text
-    assert "| 2 | Cedar Street / First Street | 3 | about 0.2 | Very unlikely |" in text
+    assert "| 2 | Cedar Street / First Street | 3 | about 0.2 | Hard to explain by chance |" in text
     assert "then any with only 2 bike crashes last: too few to be sure" in text
     assert "with the most extra" not in text
 
@@ -238,8 +238,8 @@ def test_the_crash_map_says_a_weak_corner_has_too_few_crashes() -> None:
     # Its badge and circle take the weakest colour, though its chance is "very likely".
     assert found["tier"] == [1, 0]
     assert "C / D · only 2 crashes: too few to be sure. One was serious." in found["list"]
-    assert "2 , very unlikely to be chance alone C / D" not in found["list"]
-    assert "1 , very unlikely to be chance alone A / B" in found["list"]
+    assert "2 , hard to explain by chance C / D" not in found["list"]
+    assert "1 , hard to explain by chance A / B" in found["list"]
     assert "Listed last, in light purple: those with only 2 bike crashes" in found["list"]
     assert "only 2 crashes: too few to be sure" in found["key"]
     assert f"{FEW_SAID}." in found["pop"]
@@ -279,7 +279,7 @@ def _city(
 
 def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     """The stand-out table's rows (``folded``: those under its "Show more" fold): each
-    corner's first street and what Chance alone says."""
+    corner's first street and what Chance says."""
     table = page[page.index('<h2 id="unusual"') :]
     if folded:
         table = table[table.index('<details class="fold">') :]
@@ -288,7 +288,7 @@ def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     for row in table.split("<tr>")[2:]:
         cell = row.split('data-label="Intersection">')[1]
         name = cell.removeprefix("<a ").split(">", 1)[1] if cell.startswith("<a ") else cell
-        said = row.split('data-label="Chance alone">')[1].split("<")[0]
+        said = row.split('data-label="Chance">')[1].split("<")[0]
         found.append((name.split(" ")[0], said))
     return found
 
@@ -317,16 +317,16 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     # Alder has the most extra crashes but rests on 2, none serious: not among the five.
     # Cedar, with 3 and one serious, keeps its place and its wording.
     assert _rows(page) == [
-        ("Birch", "Very unlikely"),
-        ("Cedar", "Very unlikely"),
-        ("Dogwood", "Unlikely"),
-        ("Elder", "Very unlikely"),
-        ("Fir", "Very unlikely"),
+        ("Birch", "Hard to explain by chance"),
+        ("Cedar", "Hard to explain by chance"),
+        ("Dogwood", "–"),
+        ("Elder", "Hard to explain by chance"),
+        ("Fir", "Hard to explain by chance"),
     ]
     assert "Alder" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     # Under "Show more", the rest of the crash map's first 10, numbered as on the map:
     # Gum, then Alder with its words for too few crashes (Geoff, 2026-12-19).
-    assert _rows(page, folded=True) == [("Gum", "Very unlikely"), ("Alder", FEW_SAID)]
+    assert _rows(page, folded=True) == [("Gum", "Hard to explain by chance"), ("Alder", FEW_SAID)]
     assert _numbers(page) == [1, 2, 3, 4, 5] and _numbers(page, folded=True) == [6, 7]
     assert '<th class="n">Map #</th>' not in page
     assert "One intersection with only 2 bike crashes is not listed here" not in page
@@ -335,7 +335,7 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
     assert "Risky intersection #1" in alder
     assert "More crashes than similar intersections #" not in alder
-    assert f"{FEW_SAID}." in alder and "chance alone" not in alder
+    assert f"{FEW_SAID}." in alder and "by chance" not in alder
     assert alder.index(FEW_SAID) < alder.index("What the crash model saw")
     # Gum, a stronger corner below the five and not on the risky list's five, has none:
     # its folded row has no page link, and the fold makes no page (Geoff, 2026-12-19).
@@ -350,7 +350,10 @@ def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
     # third, which stays on the crash map's list, last.
     city = _city(tmp_path, CORNERS[:3])
     page = (city / "index.html").read_text()
-    assert _rows(page) == [("Birch", "Very unlikely"), ("Cedar", "Very unlikely")]
+    assert _rows(page) == [
+        ("Birch", "Hard to explain by chance"),
+        ("Cedar", "Hard to explain by chance"),
+    ]
     # Alder has the most extra crashes of the three, so the page does not say these two
     # have the most (FW-03).
     assert "with the most extra crashes are in the table, of 3" not in page
@@ -362,7 +365,7 @@ def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
     assert _rows(page, folded=True) == [("Alder", FEW_SAID)]
     assert "See all 3 on the map" not in page  # this map has no stand-out view
     cedar = (city / "corner" / "cedar-street-first-street" / "index.html").read_text()
-    assert "Very unlikely to be chance alone." in cedar and "too few" not in cedar
+    assert "Hard to explain by chance." in cedar and "too few" not in cedar
     assert "More crashes than similar intersections #2" in cedar
     # Every corner weak: none listed, and the page says why.
     only = _city(tmp_path / "weak", CORNERS[:1])
@@ -431,7 +434,7 @@ def test_a_weak_corner_s_page_says_it_has_too_few_crashes(tmp_path: Path) -> Non
         f" have about 0.2 over those years. {FEW_SAID}." in alder
     )
     cedar = (city / "corner" / "cedar-street-first-street" / "index.html").read_text()
-    assert "Very unlikely to be chance alone." in cedar and FEW_SAID not in cedar
+    assert "Hard to explain by chance." in cedar and FEW_SAID not in cedar
 
 
 def test_a_weak_corner_keeps_the_page_it_had_at_the_same_address(tmp_path: Path) -> None:
@@ -464,7 +467,7 @@ def test_a_weak_corner_keeps_the_page_it_had_at_the_same_address(tmp_path: Path)
         "Alder Street / First Street</a>." in page
     )
     alder = (city / "corner" / "alder-street-first-street" / "index.html").read_text()
-    assert f"{FEW_SAID}." in alder and "chance alone" not in alder
+    assert f"{FEW_SAID}." in alder and "by chance" not in alder
     assert "Risky intersection #" not in alder and "More crashes than similar" not in alder
     assert not (city / "corner" / "gum-street-first-street").exists()
 

@@ -1578,6 +1578,9 @@ def modelled_risk(
                 unit="bike crashes recorded by police in the ranking's years",
             ),
             "standout": int(row.intersection) in standout,
+            # Whether chance is said to be a poor explanation (False when not known).
+            "very_likely": (ranking._estimate(row.get("chance_above_background")) or 0.0)
+            >= ranking.VERY_LIKELY,
             "listed": int(row.intersection) in listed,
             "entry": listed.get(int(row.intersection)),
             "per": ranking.unit(years),
@@ -1614,8 +1617,8 @@ def modelled_risk(
         sum(1 for r in out if r["standout"]),
         unit="of the intersections where the model expects the most bike crashes that also"
         f" met the test the main list is drawn by: at least {crash_history.UNUSUAL_CRASHES}"
-        " bike crashes, and more of them than chance is likely to explain at a similar"
-        " intersection (an intersection with more crashes than a similar one can still"
+        " bike crashes, and a high chance in the crash model of having more than a similar"
+        " intersection would (an intersection with more crashes than a similar one can still"
         " fail it)",
     )
     return out
