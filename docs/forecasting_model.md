@@ -2256,7 +2256,7 @@ So corners of small streets needed more crashes than they should to be listed, a
 collectors fewer. Car crashes do not carry what class knows after all: at the same car record,
 corners of small streets have about half the bike crashes. With the four terms of section
 11.5 the held-out fit is better in 19 of the 22 cities. Fitted on the whole record, the 22
-cities list 553 corners against 601: 521 stay, 80 leave and 32 join, and 409 of the 440
+cities list 554 corners against 601: 522 stay, 79 leave and 32 join, and 409 of the 440
 corners in the cities' top 20s are kept. The listed corners' later crashes stand about as far
 above their background as before (2.25 times against 2.31 on early and late years, 2.63
 against 2.67 on odd and even years), so the change corrects which corners are listed
