@@ -47,7 +47,11 @@ def test_one_span_of_years_where_both_reporting_checks_found_something() -> None
     assert said[0] == reporting.short_caution(YEARS, "Town")
     assert "2022" in said[0] and "2026" in said[0]
     (detail,) = said[1:]
-    assert "Police agency 1001" in detail and "70%" in detail and "2023–2025" in detail
+    assert (
+        "One police agency (code 1001)" in detail
+        and "70%" in detail
+        and "from 2023 to 2025" in detail
+    )
     for word in ("fell", "fallen", "picked up", "by late", "changed"):
         assert word not in detail
     # No yearly flag: the fall check's caution and warnings, as before.
@@ -163,7 +167,7 @@ def test_the_tour_deck_keeps_expected_for_the_risky_list() -> None:
     # #132: a stand-out corner has more crashes than similar corners; "expected" is the
     # risky list's word.
     assert "More than expected" not in deck._kinds("odd")
-    assert "More than similar corners" in deck._kinds("odd")
+    assert "Stand-out corners" in deck._kinds("odd")
 
 
 def test_school_route_use_is_called_modeled() -> None:

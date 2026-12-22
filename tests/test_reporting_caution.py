@@ -29,20 +29,28 @@ def test_no_drops_no_sentence():
 def test_ended_fall_nearly_all():
     text = caution(_drops([("9999", 2023, 300.0, 16.0, "", 2025)]), "Testville")
     assert text == (
-        "Police crash reporting in Testville was flagged as unusual for 2023–2025 (nearly all"
-        " of one police agency's crash reports there appear to be missing from the state"
-        " records), so crash counts for those years are at least the numbers shown."
+        "Some police reports appear to be missing. For 2023 to 2025, the state records may"
+        " lack nearly all of one police agency's crash reports in Testville. The real number"
+        " of crashes in those years is probably higher than shown, and a drop does not mean"
+        " the streets got safer."
     )
 
 
 def test_ongoing_fall_half_or_more():
     text = caution(_drops([("9999", 2025, 60.0, 15.0, "2026-10", None)]), "Testville")
-    assert "flagged as unusual since 2025 (perhaps half or more of one" in text
+    assert "Since 2025, the state records may lack half or more of one" in text
+
+
+def test_a_fall_of_under_half_says_nearly_half():
+    text = caution(_drops([("9999", 2025, 100.0, 55.0, "2026-10", None)]), "Testville")
+    assert "may lack nearly half of one police agency's" in text
 
 
 def test_stop_says_all_and_year_from_the_last_month():
     text = caution(_drops([("9999", None, 40.0, 0.0, "2025-03", None)]), "Testville")
-    assert "since 2024 (all of one police agency's" in text  # judged from April 2024
+    assert (
+        "Since 2024, the state records may lack all of one police agency's" in text
+    )  # judged from April 2024
 
 
 def test_small_fall_and_two_falls_join():
@@ -50,12 +58,12 @@ def test_small_fall_and_two_falls_join():
         _drops([("1", 2019, 100.0, 70.0, "", 2021), ("2", 2024, 50.0, 5.0, "", None)]),
         "Testville",
     )
-    assert "for 2019–2021 (some of one" in text
-    assert ") and since 2024 (nearly all of one" in text
+    assert "For 2019 to 2021, the state records may lack some of one" in text
+    assert "; since 2024, the state records may lack nearly all of one" in text
     assert "incomplete" not in text
 
 
 def test_single_year_and_repeats():
     row = ("1", 2020, 100.0, 50.0, "", 2020)
     text = caution(_drops([row, row]), "Testville")
-    assert text.count("for 2020 (") == 1
+    assert text.count("For 2020,") == 1

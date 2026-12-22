@@ -198,6 +198,10 @@ class _Map:
         self.dark = set(_held(text, "DARK") or [])
         # The city line, and how far beyond it the map holds crashes (``outside``).
         self.margin = _held(text, "MARGIN")
+        # What the page says for each kind of crash (``SAID``); a kind it does not hold is
+        # said as it is recorded (``inWords``).
+        said = _held(text, "SAID")
+        self.said: dict[str, str] = said if isinstance(said, dict) else {}
         self.city = html.unescape(str(_after(text, r"\bCITY\s*=\s*") or ""))
         line = (
             _after(text, r"\bCITYLINE\s*=\s*")
@@ -244,8 +248,8 @@ class _Map:
     def kind_line(self, k: Mapping[str, Any]) -> str:
         years = f" in {k['y']}" if k.get("y") else ""
         return (
-            f"One kind of crash is unusually common here: {k.get('k')}, {k.get('x')} of its"
-            f" {k.get('of')} bike crashes{years} whose movements are recorded. At the city's"
+            f"One kind of crash is unusually common here: {self.in_words(k.get('k'))}. That is"
+            f" {k.get('x')} of its {k.get('of')} bike crashes{years} whose movements are recorded. At the city's"
             f" other intersections {k.get('pc')}% are of this kind."
         )
 
@@ -257,7 +261,10 @@ class _Map:
             lines.append(f"✓ {self.noted[place].get('t', '')}")
         common = k.get("p")
         if isinstance(common, list) and len(common) == 3:
-            lines.append(f"{common[0]} of its {common[1]} bike crashes on this map: {common[2]}.")
+            lines.append(
+                f"{common[0]} of its {common[1]} bike crashes on this map:"
+                f" {self.in_words(common[2])}."
+            )
         top = self.rank_at.get(place)
         if top is not None:
             lines.append(f"Also rank {top.get('c')} among the risky intersections.")
@@ -325,6 +332,10 @@ class _Map:
             "link": self.corner_link("risk", place),
         }
 
+    def in_words(self, kind: Any) -> str:
+        """A kind of crash as the crash map says it (``inWords``)."""
+        return self.said.get(str(kind), str(kind))
+
     def model_says(self, place: str) -> list[Any]:
         """What the model's lists say of a corner, in its crashes' pop-up (``modelSays``)."""
         said: list[Any] = []
@@ -338,13 +349,10 @@ class _Map:
             )
         k = self.rank_at.get(place)
         if k is not None:
-            said.append(
-                {
-                    "lead": f"Risky intersection, rank {k.get('c')}:",
-                    "text": f"{about(k.get('e'))} bike crashes expected {self.per} at an"
-                    " intersection like this.",
-                }
-            )
+            rank, e = f"Risky intersection, rank {k.get('c')}.", k.get("e")
+            text = f"Our estimate for this intersection: {about(e)} bike crashes {self.per}."
+            # A rank from the blend has no estimate to give.
+            said.append({"lead": rank, "text": text} if _number(e) else rank)
             if place in self.risky_note:
                 said.append(str(self.risky_note[place].get("t", "")))
         return said
@@ -373,7 +381,10 @@ class _Map:
             "worst": self.sev.get(worst(rows)) if worst(rows) else None,
             "title": str(s.get("n") or "Intersection"),
             "lines": lines,
-            "table": [[count, name] for name, count in counted(r.get("pk") for r in rows)[:3]],
+            "table": [
+                [count, self.in_words(name)]
+                for name, count in counted(r.get("pk") for r in rows)[:3]
+            ],
             "more": self.model_says(place),
             # Among the recorded crashes, with the intersection's pop-up open (``open=1``).
             "link": f"{CRASH_MAP}?corner={place}&open=1",

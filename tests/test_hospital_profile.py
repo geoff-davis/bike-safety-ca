@@ -212,7 +212,7 @@ def test_the_profile_figures_match_ones_worked_out_by_hand(tmp_path, monkeypatch
     ) in text
     # Flat from 2022 in every group: no growth is claimed.
     assert "the highest changes in emergency visits were for ages under 15 and 15–24:**" in text
-    assert "**E-bike injuries treated, 2023 to 2024: +0%; other bicycles: +0%.**" in text
+    assert "**E-bike injuries treated, 2023 to 2024: +0%. Other bicycles: +0%.**" in text
     assert "E-bikes: 80 in 2023, 80 in 2024." in text
 
 
@@ -281,6 +281,11 @@ def test_a_change_is_signed_and_rounded_outwards():
     assert profile._change(figure(100, 100), figure(90, 90)) == "-10%"
     assert profile._change(figure(91, 100), figure(120, 120)) == "+20 to +32%"
     assert profile._change(figure(0, 5), figure(10, 10)) == "from none"
+    # Exactly 100 points wide, both ways: too wide, whatever the float noise.
+    assert profile._change(figure(18, 18), figure(14, 32)) == "-23 to +78%"
+    assert profile._too_wide(figure(18, 18), figure(14, 32))
+    assert not profile._too_wide(figure(18, 18), figure(14, 31))
+    assert not profile._too_wide(figure(18, 18), figure(18, 40))  # none allows a fall
 
 
 def _trend(**groups):
@@ -419,7 +424,7 @@ def test_a_group_is_named_alone_only_when_its_range_clears_the_others():
     tied = profile._pick(frame(a=(10, 12), b=(4, 30), c=(1, 2)), True, text)
     # Named in the frame's order, each figure with its group: neither is put first (#312).
     assert tied == (
-        "a or b (their figures overlap: too close to tell apart)",
+        "a and b (too close to rank)",
         "10-12 at a and 4-30 at b",
     )
     assert profile._names(tied) == ["a", "b"]
@@ -442,8 +447,8 @@ def test_groups_too_close_to_tell_apart_show_their_overlap_youngest_first():
     ).T
     line = profile._admitted_line(share, "about 9%")
     assert line == (
-        "- **The share admitted was lowest at ages 0–9 or 15–19 (their figures overlap: too "
-        "close to tell apart) and highest at 65+:** 0 to 6% at 0–9 and 2% at 15–19 against "
+        "- **The share admitted was lowest at ages 0–9 and 15–19 (too close to "
+        "rank) and highest at 65+:** 0 to 6% at 0–9 and 2% at 15–19 against "
         "about 24%."
     )
 
@@ -513,5 +518,5 @@ def test_the_e_bike_admission_point_says_when_it_cannot_tell():
     assert "admitted less often: about 0.4 to 0.8 times" in profile.admitted_point((0.4, 0.8))
     unsure = profile.admitted_point((0.1, 6.5))
     assert unsure.startswith("**Too few cases to tell whether e-bike injuries were admitted")
-    assert "the estimate is 0.1 to 6.5 times as often." in unsure
+    assert unsure.endswith("riders of the same ages.")
     assert "could be told" not in unsure

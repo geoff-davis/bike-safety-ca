@@ -310,7 +310,10 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert 'href="#routes"' not in plain and "walk and bike to school" not in plain
     # Exampleton's one study names no kind of destination, so its lead, like its routes
     # section, says around town and not to school (#195).
-    assert "walk and bike around town.</p>" in city and "bike to school" not in city
+    assert (
+        "the likely walking and cycling routes around town.</p>" in city
+        and "bike to school" not in city
+    )
     assert "Where risk is highest" not in plain
     # Corner sheets in number order, under the names the site publishes.
     assert plain.index("plainville-corner-1.pdf") < plain.index("plainville-corner-12.pdf")
@@ -1502,9 +1505,7 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     # A ranking that records no years: no dates claimed for it.
-    assert (
-        "expected over the years used at an intersection" in city and "at the rate of" not in city
-    )
+    assert "would have over the years used" in city and "at the rate of" not in city
 
     # The summary runs 2020–2021; a ranking built on 2019–2020 is dated by its own years.
     ranked = tmp_path / "out" / "exampleton" / "ranking" / "intersection_ranking.csv"
@@ -1513,7 +1514,7 @@ def test_model_section_dates_its_estimates_by_the_ranking_not_the_summary(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert "Crash data 2020–2021" in city
-    assert "expected per 10 years at an intersection like it, from its car crashes" in city
+    assert "It uses the car crashes there, the size of the roads" in city
     assert "all recorded in 2019–2020." in city and "in 2020–2021." not in city
 
 
@@ -1630,7 +1631,7 @@ def test_the_cities_side_by_side_page_lists_each_city_s_own_top_corners(tmp_path
     # The two rankings defined as on the city page, the guide and the map (#308).
     assert '</span></p><p class="def"><b>Risky intersections:</b> where the crash' in region
     assert (
-        '<p class="def"><b>More crashes than similar intersections:</b> more bike crashes on record'
+        '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b> more bike crashes on record'
         in region
     )
     assert "hand-built blend" not in region  # every list here is the fitted model's
@@ -1795,8 +1796,9 @@ def test_the_rankings_are_defined_alike_on_the_pages_the_guide_and_the_map() -> 
 def test_the_time_bases_are_said_only_when_they_differ() -> None:
     assert ranking.bases(None) == ""
     assert ranking.bases((2016, 2025)) == ""  # ten years: the same span as the estimate
-    assert ranking.bases((2015, 2026)).endswith(
-        "over the count's 12 years an estimate comes to 1.2 times the figure shown."
+    assert ranking.bases((2015, 2026)) == (
+        "Don't compare the two columns directly. Recorded covers 12 years, and the estimate"
+        " covers 10."
     )
 
 
@@ -1831,20 +1833,18 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert ">More crashes than similar intersections</h2>" in city
     # The page's wording changed with #308: each list opens on the one-line definition the
     # region page, the guide and the crash map share, and the stand-out list's years follow.
-    assert "Their bike crashes on record, 2019–2020, are set against what a similar" in city
+    assert "We compare each intersection's bike crashes in 2019–2020 with what a similar" in city
     for text in (ranking.RISKY_DEF, ranking.STANDOUT_DEF):
         name, _, rest = text.partition(": ")
         assert f'<p class="def"><b>{name}:</b> {html.escape(rest, quote=False)}</p>' in city
     assert city.index("<b>Risky intersections:</b>") < city.index('<th class="n">Rank</th>')
-    assert city.index("<b>More crashes than similar intersections:</b>") > city.index(
-        '<h2 id="unusual"'
-    )
+    assert city.index(
+        "<b>More crashes than similar intersections (“Stand-out” for short):</b>"
+    ) > city.index('<h2 id="unusual"')
     # The counts cover two years and the estimates ten, said beside the table.
     assert (
-        '</table></div><p class="sub">The crash counts cover 2019–2020, which is 2 years, and'
-        " the estimates are per 10 years. The two cover different spans, so they do not compare"
-        " as they stand: over the count's 2 years an estimate comes to 0.2 times the figure"
-        " shown.</p>"
+        '</table></div><p class="sub">Don\'t compare the two columns directly.'
+        " Recorded covers 2 years, and the estimate covers 10.</p>"
     ) in city
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
     # With no patterns on the crash map there is no column for them.
@@ -1879,7 +1879,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     hook = "cyclist going straight; car or truck right turn, same direction"
     said = (
         '<td data-label="Evidence">Hard to explain by chance</td>'
-        f'<td data-label="Pattern on the crash map">2 of 3: {hook}</td></tr>'
+        f'<td data-label="Pattern on the crash map">2 of 3: {ranking.movement.plain(hook)}</td></tr>'
     )
     found = with_corner(elm | {"p": [2, 3, hook]})
     assert said in found and "<th>Pattern on the crash map</th>" in found
@@ -3547,11 +3547,11 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     why = (
         # The site's one sentence on the reporting leads (checks.reporting.caution): 120 a
         # year to 9 is a fall of over 90%, so "nearly all".
-        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
-        " in Exampleton was flagged as unusual since 2021 (nearly all of one police agency&#x27;s"
-        " crash reports there appear to be missing from the state records), so crash counts for"
-        " those years are at least the numbers shown. Fewer crashes in these counts can mean"
-        " fewer reports, not safer streets.</span></p>"
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Some police reports'
+        " appear to be missing. Since 2021, the state records may lack nearly all of one police"
+        " agency&#x27;s crash reports in Exampleton. The real number of crashes in those years"
+        " is probably higher than shown, and a drop does not mean the streets got"
+        " safer.</span></p>"
         '<figure class="years"><figcaption>Police-reported injury crashes involving all road'
         " users in Exampleton, by year</figcaption><svg"
     )
@@ -3578,8 +3578,9 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     plain = (out / "plainville" / "index.html").read_text()
     assert (
-        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Police crash reporting'
-        " in Plainville was flagged as unusual in 2022"
+        f'<div class="reporting"><p class="why">{site.WARN_ICON}<span>Some police reports'
+        " appear to be missing. For 2022, the state records may lack half or more of the"
+        " Plainville police&#x27;s crash reports. The real number of crashes in that year"
     ) in plain
     assert 'class="detail"' not in plain
     # With no yearly table, no chart: the line does not point to one, and the agency's
@@ -3589,11 +3590,10 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
     city = (out / "exampleton" / "index.html").read_text()
     assert "Why this chart" not in city and '<figure class="years">' not in city
     assert (
-        f'<p class="why">{site.WARN_ICON}<span>Police crash reporting in Exampleton was flagged'
-        " as unusual since 2021 (nearly all of one police agency&#x27;s crash reports there appear"
-        " to be missing from the state records), so crash counts for those years are at least"
-        " the numbers shown. Fewer recorded crashes can mean fewer reports, not safer"
-        " streets.</span></p>"
+        f'<p class="why">{site.WARN_ICON}<span>Some police reports appear to be missing.'
+        " Since 2021, the state records may lack nearly all of one police agency&#x27;s crash"
+        " reports in Exampleton. The real number of crashes in those years is probably higher"
+        " than shown, and a drop does not mean the streets got safer.</span></p>"
         '<p class="detail">Police reporting appears to have changed around 2021.'
     ) in city
 
@@ -3841,7 +3841,7 @@ def test_a_city_s_lead_names_the_trips_its_studies_cover(
     city = (out / "exampleton" / "index.html").read_text()
     lead = (
         "Where cyclists are hurt in Exampleton, which intersections the crash model flags,"
-        f" and how people walk and bike {trips}."
+        f" and the likely walking and cycling routes {trips}."
     )
     assert f">{lead}</p>" in city
     assert f'<meta name="description" content="{lead}">' in city
@@ -4099,7 +4099,7 @@ def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Pat
         crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         page = (out / "exampleton" / "index.html").read_text()
-        assert (f"2 of 3: {hook}" in page) is said
+        assert (f"2 of 3: {ranking.movement.plain(hook)}" in page) is said
         assert html.escape(shown) in page
 
 
@@ -4755,7 +4755,7 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     # On both lists: one page, both ranks, the stand-out sentence leading.
     assert "<h1>Elm Street / Main Street</h1>" in elm
     assert "<strong>Risky intersection #" in elm and "<strong>More crashes than similar" in elm
-    assert "<p>What the crash model saw: " in elm
+    assert "<p>What the estimate is based on: " in elm
     # No message to city staff on a corner's page: that is the city page's alone.
     assert "share-letter" not in elm and "share-staff" not in elm
     assert '<p class="lead">3 bike crashes recorded in 2019–2020, where a similar' in elm
@@ -4795,6 +4795,8 @@ def test_two_corners_of_one_name_keep_their_own_addresses_whatever_their_ranks()
         ranked = [{**row, "c": i} for i, row in enumerate(rows, start=1)]
         with (
             mock.patch.object(corner_pages.build, "corners", return_value=ranked),
+            mock.patch.object(corner_pages.build, "_top", return_value=pd.DataFrame({"a": rows})),
+            mock.patch.object(corner_pages.ranking, "basis", return_value="x"),
             mock.patch.object(corner_pages.build, "unusual", return_value=None),
             mock.patch.object(corner_pages.build, "ranked_years", return_value=None),
             mock.patch.object(corner_pages, "_shared", return_value={"a-st-b-st"}),
@@ -4966,7 +4968,7 @@ def test_a_published_corner_page_is_kept_when_its_corner_leaves_the_lists(
     # page linked from its row; nowhere else on the city page (Geoff, 2026-12-19).
     city = (out / "exampleton" / "index.html").read_text()
     assert city.count("pine-street-main-street") == 1
-    fold = city[city.index('<details class="fold"><summary>Show more: rank 6</summary>') :]
+    fold = city[city.index('<details class="fold"><summary>Show rank 6</summary>') :]
     assert "corner/pine-street-main-street/index.html" in fold[: fold.index("</details>")]
 
 
@@ -5050,23 +5052,21 @@ def test_a_kept_page_says_which_crash_map_list_still_holds_its_corner(tmp_path: 
         assert "no longer on Town's lists: it is not listed as a risky intersection" in neither
         risk = lead(37.06, -122.00001)
         assert risk == (
-            "This intersection is no longer among the first 5 listed on Town's page, and it is"
-            " not"
-            " listed as having more crashes than similar intersections. On the crash map it is"
-            " still #6 of the 20 risky intersections."
+            "This is #6 of the 20 risky intersections on the Town crash map. It is not on the"
+            " list of intersections with more crashes than similar ones."
         )
         assert "not listed as a risky" not in risk
         assert lead(37.5, -122.5).endswith(
-            "Town's page. On the crash map it is still #1 of the 1 intersections with more"
-            " crashes than similar ones."
+            "This is the only intersection with more crashes than similar ones on the Town"
+            " crash map."
         )
     with (
         mock.patch.object(corner_pages.build, "found", return_value=page),
         mock.patch.object(corner_pages.build, "_map_unusual", return_value=odd),
     ):
         assert lead(37.06, -122.0).endswith(
-            "still #6 of the 20 risky intersections and #2 of the 2 intersections with more"
-            " crashes than similar ones."
+            "This is #6 of the 20 risky intersections and #2 of the 2 intersections with more"
+            " crashes than similar ones on the Town crash map."
         )
     with mock.patch.object(corner_pages.build, "found", return_value=None):
         assert "it is not listed as a risky intersection" in lead(37.06, -122.0)

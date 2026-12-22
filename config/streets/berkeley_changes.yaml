@@ -118,8 +118,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway + Fulton St (Bancroft Way to Dwight Way): Southside
       Complete Streets: concrete curb-protected bikeway'
@@ -143,8 +142,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
@@ -168,8 +166,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway + Dana St (Bancroft Way to Dwight Way): Southside
       Complete Streets: concrete curb-protected bikeway'
@@ -283,8 +280,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -299,8 +295,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -315,8 +310,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -331,8 +325,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -347,8 +340,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -363,8 +355,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -372,8 +363,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
@@ -388,8 +378,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -404,8 +393,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -420,8 +408,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -436,8 +423,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -452,8 +438,7 @@
   - month: 2022-05
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III\
-      \ converted\u2026"
+    map_label: "Milvia St (Hearst Ave to Blake St): separated bike lanes"
     label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted
       to a Class IV separated bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/milvia-street-bikeway-improvements-project
@@ -501,8 +486,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
@@ -517,8 +501,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
@@ -533,8 +516,7 @@
   - month: 2025-08
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project
@@ -550,8 +532,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:\
-      \ concrete\u2026"
+    map_label: "Bancroft Way (Piedmont Ave to Milvia St): curb-protected bike lanes"
     label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets:
       concrete curb-protected bikeway'
     source: https://berkeleyca.gov/your-government/our-work/capital-projects/southside-complete-streets-project

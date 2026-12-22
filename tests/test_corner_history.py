@@ -81,8 +81,8 @@ def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
     # The change is dated, with no counts before and since it (Geoff, 2026-12-18).
     assert "Before (" not in html and "Since (" not in html and "Counts since" not in html
     assert "3 of the 4 were broadside collisions." in html and "before the change" not in html
-    assert "the page gives no counts before and since it" in html
-    assert "2 of the 4 killed someone or seriously injured them." in html
+    assert "so we don't give before-and-after counts" in html
+    assert "In 2 of the 4, someone was killed or seriously injured." in html
     assert "2 of the 4 involved a child." in html
     assert "2 of the 4 happened in the dark." in html
     assert 'href="../../crash-map.html?view=risk&amp;corner=1"' in html

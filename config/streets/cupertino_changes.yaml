@@ -41,8 +41,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
-      \ bike\u2026"
+    map_label: "McClellan Road (Imperial Avenue to Stelling Road): separated bike lanes"
     label: 'McClellan Road (Imperial Avenue to Stelling Road): concrete-separated
       bike lanes both sides, intersection treatments'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -57,8 +56,7 @@
   - month: 2020-01
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
-      \ bike\u2026"
+    map_label: "McClellan Road (Imperial Avenue to Stelling Road): separated bike lanes"
     label: 'McClellan Road (Imperial Avenue to Stelling Road): concrete-separated
       bike lanes both sides, intersection treatments'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -73,8 +71,7 @@
   - month: 2020-01
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
-      \ bike\u2026"
+    map_label: "McClellan Road (Imperial Avenue to Stelling Road): separated bike lanes"
     label: 'McClellan Road (Imperial Avenue to Stelling Road): concrete-separated
       bike lanes both sides, intersection treatments'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -90,8 +87,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Imperial Avenue to Stelling Road): concrete-separated\
-      \ bike\u2026"
+    map_label: "McClellan Road (Imperial Avenue to Stelling Road): separated bike lanes"
     label: 'McClellan Road (Imperial Avenue to Stelling Road): concrete-separated
       bike lanes both sides, intersection treatments'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -99,8 +95,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
-      \ lanes\u2026"
+    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes"
     label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes
       extended'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -116,8 +111,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
-      \ lanes\u2026"
+    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes"
     label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes
       extended + Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike
       lanes extended'
@@ -125,8 +119,7 @@
   - month: 2024-06
     cutoff: confirmed
     kind: signal
-    map_label: "De Anza Boulevard (at McClellan Road): intersection rebuild - signal\
-      \ mast arms\u2026"
+    map_label: "De Anza Boulevard (at McClellan Road): signals changed, new crosswalk"
     label: 'De Anza Boulevard (at McClellan Road): intersection rebuild - signal mast
       arms moved, vehicle movements adjusted for bikes, new south-leg crosswalk across
       De Anza'
@@ -135,8 +128,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -151,7 +143,7 @@
   - month: 2021-01
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated\u2026"
+    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): separated bike lanes"
     label: 'Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated
       bikeway'
     source: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/Stevens-Creek-Boulevard-Class-IV-Bikeways
@@ -166,7 +158,7 @@
   - month: 2021-01
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated\u2026"
+    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): separated bike lanes"
     label: 'Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated
       bikeway'
     source: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/Stevens-Creek-Boulevard-Class-IV-Bikeways
@@ -182,7 +174,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated\u2026"
+    map_label: "Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): separated bike lanes"
     label: 'Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated
       bikeway'
     source: https://www.cupertino.gov/Your-City/Departments/Public-Works/Transportation-Mobility/Projects/Stevens-Creek-Boulevard-Class-IV-Bikeways
@@ -198,8 +190,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -215,8 +206,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -232,8 +222,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -249,8 +238,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -266,8 +254,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -283,8 +270,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -300,8 +286,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -317,8 +302,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -334,8 +318,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -351,8 +334,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -368,8 +350,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -385,8 +366,7 @@
     note_only: paint_only
     cutoff: confirmed
     kind: buffered_bike_lane
-    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers\
-      \ added to\u2026"
+    map_label: "De Anza Boulevard (Bollinger Road to Homestead Road): bike lane buffers painted"
     label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers
       added to existing bike lanes, green paint'
     source: https://walkbikecupertino.org/projects-and-funding/deanza-blvd-buffered-bike-lanes/
@@ -401,8 +381,7 @@
   - month: 2020-12
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
-      \ lanes\u2026"
+    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes"
     label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes
       extended'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -417,8 +396,7 @@
   - month: 2020-12
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
-      \ lanes\u2026"
+    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes"
     label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes
       extended'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -433,8 +411,7 @@
   - month: 2020-12
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike\
-      \ lanes\u2026"
+    map_label: "McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes"
     label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes
       extended'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55
@@ -450,8 +427,7 @@
     note_only: ends_here
     cutoff: confirmed
     kind: protected_bike_lane
-    map_label: "Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike\
-      \ lanes\u2026"
+    map_label: "Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike lanes"
     label: 'Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike lanes
       extended'
     source: https://storymaps.arcgis.com/stories/f67167a2e64d473d8c51fc98d6af0c55

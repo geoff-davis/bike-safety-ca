@@ -113,7 +113,7 @@ def test_the_risky_list_folds_ranks_6_to_20_with_their_change_notes(tmp_path: Pa
     page, city = _town(tmp_path, corners, changes=[_change(eighth)])
     model = page[page.index('id="model"') : page.index('<h2 id="unusual"')]
     assert _risky_numbers(model[: model.index("</table>")]) == [1, 2, 3, 4, 5]
-    fold = _fold(model, "Show more: ranks 6 to 20")
+    fold = _fold(model, "Show ranks 6 to 20")
     assert _risky_numbers(fold) == list(range(6, 21))
     assert '<table class="corners"><thead><tr><th class="n">Rank</th>' in fold
     row = fold[fold.index(corners[7][1]) :].split("</tr>")[0]
@@ -132,9 +132,9 @@ def test_the_risky_list_folds_ranks_6_to_20_with_their_change_notes(tmp_path: Pa
 
 def test_a_short_risky_list_has_a_fold_only_past_five(tmp_path: Path) -> None:
     page, _ = _town(tmp_path / "five", CORNERS[:5])
-    assert '<details class="fold"><summary>Show more: rank' not in page
+    assert '<details class="fold"><summary>Show rank' not in page.split('id="unusual"')[0]
     page, _ = _town(tmp_path / "six", CORNERS[:6])
-    assert _risky_numbers(_fold(page, "Show more: rank 6</summary>")) == [6]
+    assert _risky_numbers(_fold(page, "Show rank 6</summary>")) == [6]
 
 
 def test_the_stand_out_fold_stops_at_the_crash_map_s_tenth(tmp_path: Path) -> None:
@@ -143,13 +143,15 @@ def test_the_stand_out_fold_stops_at_the_crash_map_s_tenth(tmp_path: Path) -> No
     page, _ = _town(tmp_path, [*CORNERS, *MANY], script='const UNUSUAL={"y":"x","c":[{"c":1}]};')
     assert _numbers(page) == [1, 2, 3, 4, 5]
     assert _numbers(page, folded=True) == [6, 7, 8, 9, 10]
-    fold = _fold(page, "Show more: the rest of the crash map's first 10")
+    fold = _fold(page[page.index('id="unusual"') :], "Show ranks 6 to 10")
     assert '<th class="n">Rank</th>' in fold
     assert "See all 27 on the map" in page
-    assert "“Show more” has the rest of the crash map's first 10, numbered as on the map." in page
+    assert "The table shows the first 5 of " in page
     # Alder, weak, is the map's 27th: past the fold, said to be left out.
     assert "Alder" not in [name for name, _ in _rows(page, folded=True)]
-    assert "One intersection with only 2 bike crashes is not listed here" in page
+    assert (
+        "Another intersection has only 2 bike crashes, too few to be sure. It is at the end" in page
+    )
 
 
 def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
@@ -254,8 +256,8 @@ def test_changed_corners_still_watched_are_listed_with_their_notes(tmp_path: Pat
     assert first.count("May 2022") == 1
     for said in ("fixed", "worked", "fewer", "Recorded", "per year", "before"):
         assert said not in shown.split("</p>", 1)[1], said
-    assert "left out of that list for four years after the change" in section
-    assert "“Still seeing crashes” marks one whose bike crashes since" in section
+    assert "We leave each one off the list for four years" in section
+    assert "“Still seeing crashes” means there have already been enough since" in section
     # The cleared one is on no list; the noted one stays on the stand-out list.
     assert MANY[7][1] not in section and MANY[8][1] not in section
     # None of them has a page: named, not linked.
@@ -285,8 +287,8 @@ def test_the_crash_map_s_other_views_are_pointed_to_where_the_city_has_them(
         " crash map</a>.</p>" in page
     )
     assert (
-        '<h3 id="streets">Streets to study</h3><p>The 3 streets where the street model'
-        ' expects the most bike crashes:</p><ol class="streets"><li>Alder Street</li>'
+        '<h3 id="streets">Streets to study</h3><p>The 3 streets to look at'
+        ' first for bike crashes:</p><ol class="streets"><li>Alder Street</li>'
         "<li>Birch Street</li><li>Cedar Street</li></ol>"
         '<p><a href="crash-map.html?view=streets">See the streets to study on the crash'
         " map</a>.</p>" in page
@@ -329,14 +331,14 @@ def test_a_streets_list_partly_on_recorded_crashes_does_not_credit_the_model(
     streets = [f"{s} Street (Exampleton)" for s in ("Alder", "Birch", "Cedar")]
     # One part fell back on recorded crashes: ranked, with no model credited and no reason.
     page, _ = _town(tmp_path, CORNERS, streets=streets, methods=("past crashes", "model"))
-    assert "The 3 streets ranked first for bike crashes:</p>" in page
+    assert "The 3 streets to look at first for bike crashes:</p>" in page
     assert "street model" not in page and "too few" not in page.split("Streets to study")[1]
     # Both parts did: the streets with the most recorded crashes.
     page, _ = _town(tmp_path / "past", CORNERS, streets=streets, methods=("past crashes",) * 2)
     assert "The 3 streets with the most recorded bike crashes:</p>" in page
     # No record of how they were made: said neutrally.
     page, _ = _town(tmp_path / "old", CORNERS, streets=streets, methods=None)
-    assert "The 3 streets ranked first for bike crashes:</p>" in page
+    assert "The 3 streets to look at first for bike crashes:</p>" in page
     assert "street model" not in page
 
 
@@ -365,9 +367,8 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     # The only stand-out table is the fold's.
     assert section.index('<details class="fold">') < section.index('<table class="corners"')
     assert _numbers(page, folded=True) == [1]
-    assert "Show more: the crash map's first 1</summary>" in page
+    assert "Show rank 1</summary>" in page
     assert "too few to be sure, so none is in the table.</p>" in page
-    assert "“Show more” has the crash map's first 1, numbered as on the map" in page
     assert (
         " The one intersection on this list has had only 2 bike crashes, too few to be sure"
         " it stands out.</p>" in page
@@ -394,7 +395,7 @@ def test_a_city_with_no_ranked_corner_still_points_to_its_streets(tmp_path: Path
     assert 'id="model"' not in page
     assert (
         '<h2 id="map-views">On the crash map</h2><h3 id="streets">Streets to study</h3>'
-        "<p>The street ranked first for bike crashes:</p>"
+        "<p>The street to look at first for bike crashes:</p>"
         '<ol class="streets"><li>Elm Street</li></ol>' in page
     )
     assert 'href="crash-map.html?view=streets">See the streets to study' in page
@@ -427,9 +428,9 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
         page.index(said, section)
         for said in (
             '<p class="finding">In a test on the later',
-            '<p class="def"><b>More crashes than similar intersections:</b>',
+            '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<table class="corners"',
-            '<details class="fold"><summary>Show more: the rest of the crash map',
+            '<details class="fold"><summary>Show rank',
             '<p class="caveat">',
             '<h3 id="streets">Streets to study</h3>',
             '<h3 id="kinds">Intersections where one kind of crash is unusually common</h3>',

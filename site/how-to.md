@@ -55,7 +55,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     In the picture, a bigger and darker blue circle is an intersection where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. The panel lists the top 5 with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. Click a circle for what the model saw there.
 
-    The third button is **More than similar** (**Unusual** on a phone), short for **More crashes than similar intersections**. Busy intersections lead the risky intersections. This view shows the intersections with more crashes than a similar intersection would usually have, busy or not.
+    The third button is **Stand-out**, our short name for **More crashes than similar intersections**. Busy intersections lead the risky intersections. This view shows the intersections with more crashes than a similar intersection would usually have, busy or not.
 
     ![The crash map showing More crashes than similar intersections, with one intersection's pop-up open](../images/how-to/unusual.png)
 
@@ -98,8 +98,8 @@ Start from a city's page, under **Risky intersections**.
 
 A city's page has two lists of intersections, and they answer different questions.
 
-- **Risky intersections**: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast. The estimate is given per 10 years, beside the crashes recorded over the years of the ranking. The two cover different spans, so they do not compare as they stand: over 12 years of records, say, an estimate comes to 1.2 times the figure shown.
-- **More crashes than similar intersections**: more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list. A busy intersection with 5 crashes may be ordinary, and a quiet one with 3 may not be.
+- **Risky intersections**: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast. The estimate is given per 10 years, beside the crashes recorded over the years of the ranking. Don't compare the two directly: the records cover more years than the estimate, 12 against 10, say.
+- **More crashes than similar intersections (“Stand-out” for short)**: more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list. A busy intersection with 5 crashes may be ordinary, and a quiet one with 3 may not be.
 
 An intersection on the second list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
@@ -107,7 +107,7 @@ An intersection on the second list may be one where a change would do the most g
 
 In the picture, Miramar Avenue / North Mills Avenue is third on the second list: 6 bike crashes recorded in the years of the ranking, where a similar intersection would usually have about 1.4. It is not near the top of the first list. The crash map shows what to ask about it: the 5 right turns across cyclists in the pictures above.
 
-1. Read **Risky intersections** on the city's page. It names the top intersections, with the bike crashes recorded at each and the number the model expects at an intersection like it. "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
+1. Read **Risky intersections** on the city's page. It names the top intersections, with the bike crashes recorded at each and our estimate for that intersection. "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
 3. Read **More crashes than similar intersections**, just below. The first list is mostly busy intersections. This second list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the first list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. Where 2 or more of an intersection's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those intersections on the map. Click one for its record, then **See this intersection's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.

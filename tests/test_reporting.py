@@ -594,8 +594,8 @@ def test_a_stop_is_worded_with_the_last_month_of_records() -> None:
         "Police reporting appears to have changed by late 2025. Far fewer crash reports in"
         " Town have come from one police agency since then: 2 in the 12 months to October 2026,"
         " against about 100 a year before. Recent counts may be lower than the real number of"
-        " crashes, so take care comparing years across the change. (The agency is police"
-        " agency 1001, which filed 70% of the city's reports.)"
+        " crashes, so take care comparing years across the change. (The agency is the one"
+        " with code 1001, which filed 70% of the city's reports.)"
     )
 
 
@@ -617,7 +617,7 @@ def test_a_stop_to_nothing_says_the_reports_stopped_and_the_records_end_early() 
         "One police agency appears to have stopped filing crash reports in Town by late 2025."
         " It has filed none there in the 12 months to October 2026, against about 150 a year"
         " before. Crashes it would have recorded are missing, so recent years read low."
-        " (The agency is police agency 1001, which filed 90% of the city's reports.)"
+        " (The agency is the one with code 1001, which filed 90% of the city's reports.)"
     )
     # The crash map's collapsed warning shows the text to the first ". ": it alone says one
     # agency stopped, not police reporting as a whole (AR-01).
@@ -651,7 +651,7 @@ def test_the_warning_says_what_fell_and_names_the_agency_by_code() -> None:
         "Police reporting appears to have changed around 2021. Fewer crash reports in Town"
         " have come from one police agency since then: about 16 a year, against about 338 a"
         " year before. Later counts may be lower than the real number of crashes, so take care"
-        " comparing years across the change. (The agency is police agency 1001, which filed"
+        " comparing years across the change. (The agency is the one with code 1001, which filed"
         " 63% of the city's reports.)"
     )
 
@@ -818,15 +818,15 @@ def test_a_stop_counts_only_the_calendar_months_it_names() -> None:
 
 
 def test_known_departments_are_named_with_their_code() -> None:
-    assert reporting.agency_name("4314") == "the Santa Clara Police Department, agency 4314"
-    assert reporting.agency_name("9340") == "the California Highway Patrol, agency 9340"
-    assert reporting.agency_name("1001") == "police agency 1001"
+    assert reporting._agency_who("4314", "Santa Clara") == ("Santa Clara police", "who", "")
+    assert reporting._agency_who("4314", "Alder")[2] == " in Alder"
+    assert reporting._agency_who("9340", "Alder")[0] == "the California Highway Patrol"
+    assert reporting._agency_who("1001", "Alder")[0] == "one police agency (code 1001)"
     drops = pd.DataFrame(
         {"reporting_agency": ["4312"], "share": [0.74], "from_year": [2021],
          "before": [300.0], "after": [16.0]}
     )  # fmt: skip
     (note,) = reporting.drop_notes(drops, "Town")
     assert note.endswith(
-        "(The agency is the Palo Alto Police Department, agency 4312, which filed 74% of the"
-        " city's reports.)"
+        "(The agency is the Palo Alto police, who filed 74% of the city's reports.)"
     )

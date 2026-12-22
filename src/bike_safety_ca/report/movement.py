@@ -753,6 +753,52 @@ def conflict_clause(conflict: str) -> str:
     return f"the crash was of this kind: {conflict}"
 
 
+def plain(kind: str) -> str:
+    """A crash's pattern (``pattern``) or conflict (``conflict``) as the pages show it, a
+    plain clause: "a car or truck was turning right in the same direction as the cyclist",
+    "the cyclist was turning left and no other person or vehicle was involved". For display
+    only: the pattern itself stays the key that groups, filters and shared links use."""
+    if not kind or kind == ALONE_SHARED:
+        return kind
+    head, _, other = kind.rpartition("; ")
+    unsaid = codes.MOVES["-"]
+    lost = head.startswith("cyclist, direction not stated,")
+    move = head.removeprefix("cyclist, direction not stated,").removeprefix("cyclist").strip()
+    rider = f"the cyclist {_moving(move)}" if _moving(move) else ""
+    if head and not rider and move != unsaid:
+        return kind
+    notes = ["the cyclist's movement not stated"] if head and not rider else []
+    if lost:
+        notes.append("the cyclist's direction not stated")
+    if other == NO_OTHER.removeprefix("; "):
+        said = "no other person or vehicle was involved"
+    elif other.endswith(" other parties"):
+        said = f"{other.removesuffix(' other parties')} other people or vehicles were involved"
+    else:
+        other, _, way = other.partition(", ")
+        party = next((p for p in PARTY_WORDS if other.startswith(p + " ")), None)
+        if party is None:
+            return kind
+        moving = other.removeprefix(party + " ")
+        if not _moving(moving) and moving != unsaid:
+            return kind
+        said = f"{PARTY_WORDS[party]} {_moving(moving) or 'was involved'}"
+        if moving == unsaid:
+            notes.append("its movement not stated")
+        if way == "direction not stated":
+            if not lost:
+                notes.append("its direction not stated")
+        elif way.startswith("from the cyclist's"):
+            said += f", coming {way}"
+        elif way in WAY_WORDS:
+            against = {"same direction": " as the cyclist", "opposite direction": " to the cyclist"}
+            said += WAY_WORDS[way] + ("" if rider else against.get(way, ""))
+        elif way:
+            return kind
+    joined = f"{rider} and {said}" if rider else said
+    return f"{joined} ({'; '.join(notes)})" if notes else joined
+
+
 def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     """What the bike crashes at one intersection on the map have most in common.
 
@@ -981,6 +1027,17 @@ def page(
         "/*CITYLINE*/": compact(city_line or []),
         "/*LINE_IS_CITY*/": "true" if line_is_city else "false",
         "/*DATA*/": compact(rows),
+        "/*SAID*/": compact(
+            {
+                key: plain(key)
+                for key in sorted(
+                    {str(row.get("pk") or "") for row in rows}
+                    | {conflict(str(row.get("pk") or "")) for row in rows}
+                    | {str(k.get("k") or "") for k in kinds or []}
+                )
+                if plain(key) != key
+            }
+        ),
         "/*MOVE*/": compact(codes.MOVES),
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
         "/*CITY*/": html.escape(config.city),

@@ -60,7 +60,10 @@ def listed(city: build.City) -> list[dict[str, Any]]:
     the city: its streets, and where other corners share them, a tag for its place. A corner the ranking does not place, or whose streets have no names, gets
     no page."""
     found: dict[tuple[str, float, float], dict[str, Any]] = {}
-    for corner in build.corners(city):
+    risky = build.corners(city)
+    # The same rows of the ranking, in the same order, for what each estimate is based on.
+    rows = [row for _, row in build._top(city).iterrows()] if risky else []
+    for corner, row in zip(risky, rows, strict=True):
         lat, lon = corner["lat"], corner["lon"]
         if not (build.on_earth(lat) and build.on_earth(lon)):
             continue
@@ -69,7 +72,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             "lat": lat,
             "lon": lon,
             "risk": corner["c"],
-            "why": " ".join(corner["wl"]),  # the estimate also over the count's years
+            "why": ranking.basis(row, build.ranked_years(city)),
         }
         # Still watched or cleared after a change: it keeps its risky rank and says what
         # was changed and when (Geoff, 2026-12-19). A stand-out note below takes its place.
@@ -243,7 +246,7 @@ def _said(corner: dict[str, Any]) -> list[str]:
     if "school" in corner:
         said.append(str(corner["school"]))
     if "why" in corner:
-        said.append(f"What the crash model saw: {corner['why']}")
+        said.append(str(corner["why"]))
     return said
 
 
@@ -496,21 +499,19 @@ def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
             " a risky intersection, or as having more crashes than similar intersections."
         )
     words = {
-        "risk": "risky intersections",
-        "unusual": "intersections with more crashes than similar ones",
+        "risk": ("risky intersection", "s"),
+        "unusual": ("intersection", "s with more crashes than similar ones"),
     }
     said = " and ".join(
-        f"#{number} of the {total} {words[view]}" for view, (number, total) in where.items()
+        f"#{number} of the {total} {''.join(words[view])}"
+        if total != 1
+        else f"the only {words[view][0]}{words[view][1][1:]}"
+        for view, (number, total) in where.items()
     )
-    # The city page's first ``TOP``: one further down its lists may be under its "Show
-    # more" folds (Geoff, 2026-12-19).
-    lead = (
-        f"This intersection is no longer among the first {build.TOP} listed on"
-        f" {e(city.name)}'s page"
-    )
+    lead = f"This is {said} on the {e(city.name)} crash map."
     if "unusual" not in where:
-        lead += ", and it is not listed as having more crashes than similar intersections"
-    return f"{lead}. On the crash map it is still {said}."
+        lead += " It is not on the list of intersections with more crashes than similar ones."
+    return lead
 
 
 def kept_page(

@@ -474,16 +474,20 @@ AGENCIES = {
 }
 
 
-def agency_name(code: object) -> str:
-    """A department as a reader knows it, with its code: "the Palo Alto Police Department,
-    agency 4312"; "police agency 1234" for a code not in ``AGENCIES``.  Commas, not
-    brackets: the warning gives it inside brackets of its own."""
+def _agency_who(code: object, city: str) -> tuple[str, str, str]:
+    """A department as the warnings' subject, plainly: its name ("Los Altos police"), the
+    word that joins what it filed ("who" for police, "which" for an office), and where it
+    filed, said only for a department that is not named for ``city``."""
     code = str(code).strip()
-    if code in AGENCIES:
-        return f"the {AGENCIES[code]}, agency {code}"
+    name = AGENCIES.get(code, "")
+    if name.endswith(" Police Department"):
+        place = name.removesuffix(" Police Department")
+        return f"{place} police", "who", "" if place == city else f" in {city}"
+    if name:
+        return f"the {name}", "which", f" in {city}"
     if re.fullmatch(r"9\d{3}", code):
-        return f"the California Highway Patrol, agency {code}"
-    return f"police agency {code}"
+        return "the California Highway Patrol", "which", f" in {city}"
+    return f"one police agency (code {code})", "which", f" in {city}"
 
 
 def city_drops(crashes: pd.DataFrame, city: str, share: float = DROP_SHARE) -> pd.DataFrame:
@@ -645,38 +649,39 @@ def drop_details(drops: pd.DataFrame, city: str) -> list[str]:
     out = []
     for row in drops.to_dict("records"):
         before, after = float(row["before"]), float(row["after"])
-        named = agency_name(row["reporting_agency"])
+        named, which, there = _agency_who(row["reporting_agency"], city)
         who = (
-            f"{named[:1].upper()}{named[1:]}, which filed {float(row['share']):.0%} of the"
+            f"{named[:1].upper()}{named[1:]}, {which} filed {float(row['share']):.0%} of the"
             " city's crash reports,"
         )
-        was = f"against about {before:,.0f} a year before"
+        was = f"Before that {'they' if which == 'who' else 'it'} filed about {before:,.0f} a year."
         until = _year(row.get("until_year"))
         to = str(row.get("to_month") or "")
         if until is not None:
-            span = f"{int(row['from_year'])}–{until}"
-            out.append(f"{who} filed about {after:,.0f} a year in {city} in {span}, {was}.")
+            start = int(row["from_year"])
+            span = f"from {start} to {until}" if until > start else f"in {start}"
+            out.append(f"{who} filed about {after:,.0f} a year{there} {span}. {was}")
         elif re.fullmatch(r"\d{4}-\d{2}", to):
             month = pd.Timestamp(f"{to}-01")
             day, mine = str(row.get("to_date") or ""), str(row.get("city_month") or "")
             if after == 0:
-                out.append(f"{who} filed none in {city} in the 12 months to {month:%B %Y}, {was}.")
+                out.append(f"{who} filed none{there} in the 12 months to {month:%B %Y}. {was}")
             elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{4}-\d{2}", mine):
                 count = float(row["city_after"])
                 held = "none" if count == 0 else f"{count:,.0f}"
                 out.append(
-                    f"{who} filed {after:,.0f} in {city} in the year to"
-                    f" {pd.Timestamp(day):%-d %B %Y}, {was}, and {held} there in the 12 months"
-                    f" to {pd.Timestamp(f'{mine}-01'):%B %Y}."
+                    f"{who} filed {after:,.0f}{there} in the year to"
+                    f" {pd.Timestamp(day):%B %-d, %Y}, and {held} in the 12 months"
+                    f" to {pd.Timestamp(f'{mine}-01'):%B %Y}. {was}"
                 )
             else:
                 out.append(
-                    f"{who} filed {after:,.0f} in {city} in the 12 months to {month:%B %Y}, {was}."
+                    f"{who} filed {after:,.0f}{there} in the 12 months to {month:%B %Y}. {was}"
                 )
         else:
             out.append(
-                f"{who} has filed about {after:,.0f} a year in {city} since"
-                f" {int(row['from_year'])}, {was}."
+                f"{who} {'have' if which == 'who' else 'has'} filed about {after:,.0f} a"
+                f" year{there} since {int(row['from_year'])}. {was}"
             )
     return out
 
@@ -711,9 +716,10 @@ def drop_notes(drops: pd.DataFrame, city: str) -> list[str]:
     notes = []
     for row in drops.to_dict("records"):
         before, after = float(row["before"]), float(row["after"])
-        named = agency_name(row["reporting_agency"])
+        named, which, _ = _agency_who(row["reporting_agency"], city)
+        named = re.sub(r"^one police agency \((.*)\)$", r"the one with \1", named)
         who = (
-            f" (The agency is {named}, which filed"
+            f" (The agency is {'the ' if which == 'who' else ''}{named}, {which} filed"
             f" {float(row['share']):.0%} of the city's reports.)"
         )
         until = _year(row.get("until_year"))
@@ -1028,46 +1034,67 @@ def _and_list(items: list[str]) -> str:
 def short_caution(years: pd.DataFrame, city: str) -> str | None:
     """``caution`` from ``short_years``'s table; None when it holds no year.
 
-    Each run of short years says how much appears to be missing, in coarse words from its
-    median level: "nearly all" under 0.1, "perhaps half or more" otherwise (every short
-    year is under ``SHORT_CUT``).  The first run gives the whole phrase, later ones the
-    amount alone.  Partly short years are named after them.  The counts are called a
-    floor, never incomplete as a fact (#414 wording)."""
+    Each run of short years says how much may be missing, in coarse words from its
+    median level: "nearly all" under 0.1, "half or more" up to 0.5, "nearly
+    half" above it (every short year is under ``SHORT_CUT``).  The first run gives the whole phrase, later ones the
+    amount alone.  Partly short years are named after them.  Reports are said to appear
+    missing, never to be missing as a fact (#414 wording)."""
     if years.empty:
         return None
     tier = years.tier.astype(str)
     level = dict(zip(years.year.astype(int), pd.to_numeric(years.level), strict=True))
     short = _year_runs([int(y) for y in years.year[tier.eq("short")]])
     part = _year_runs([int(y) for y in years.year[tier.eq("part")]])
-    said = f"Police crash reporting in {city} was flagged as unusual"
     clauses = []
     for i, run in enumerate(short):
         median = float(pd.Series([level[y] for y in run]).median())
-        amount = "nearly all" if median < 0.1 else "perhaps half or more"
-        whole = (
-            " of the city police's crash reports there appear to be missing from the state records"
+        amount = (
+            "nearly all" if median < 0.1 else "half or more" if median <= 0.5 else "nearly half"
         )
-        clauses.append(f"{_run(run)} ({amount}{whole if i == 0 else ''})")
+        clauses.append(
+            f"For {_run(run)}, the state records may lack {amount} of the {city} police's crash"
+            " reports"
+            if i == 0
+            else f"for {_run(run)}, {amount}"
+        )
     partly = _and_list([_run(run) for run in part]) if part else ""
-    if clauses:
-        said += f" in {_and_list(clauses)}"
-        if partly:
-            said += f", and partly short in {partly}"
-    else:
-        said += f": partly short in {partly}"
-    return said + ", so crash counts for those years are at least the numbers shown."
+    many = len(years) > 1
+    if not clauses:
+        return (
+            f"Some police reports for {partly} appear to be missing from the state records."
+            f" {_higher(many)}"
+        )
+    # Later runs are short phrases of their own, so semicolons keep them apart.
+    said = "; ".join(clauses)
+    if partly:
+        joined = ", and" if len(clauses) == 1 else "; and"
+        said += f"{joined} some reports for {partly} appear to be missing too"
+    return f"{MISSING_LEAD} {said}. {_higher(many)}"
+
+
+# The warning's first sentence, all the crash map shows until "Read more" is pressed.
+MISSING_LEAD = "Some police reports appear to be missing."
+
+
+def _higher(many: bool) -> str:
+    """What missing reports mean for the counts, for one year or for more than one."""
+    return (
+        f"The real number of crashes in {'those years' if many else 'that year'} is probably"
+        " higher than shown, and a drop does not mean the streets got safer."
+    )
 
 
 def caution(drops: pd.DataFrame, city: str) -> str | None:
-    """The one sentence every page with the city's crash figures carries when
+    """The warning every page with the city's crash figures carries when
     ``city_drops`` found a fall in its police reporting; None when it found none.
 
-    It names the years ("for 2023–2025" for a fall that ended, "since 2025" for one
+    It names the years ("For 2023 to 2025" for a fall that ended, "Since 2025" for one
     that has not) and how much of one agency's reports appear to be missing, from the
     table's levels before and after, in coarse words: the levels are not adjusted for
-    the area's own trend, so a finer figure would claim more than they show.  The
-    counts are called a floor, never incomplete as a fact (#414 wording)."""
+    the area's own trend, so a finer figure would claim more than they show.
+    Reports are said to appear missing, never to be missing as a fact (#414 wording)."""
     clauses: list[str] = []
+    many = False
     for row in drops.to_dict("records"):
         start = _year(row.get("from_year"))
         until = _year(row.get("until_year"))
@@ -1079,7 +1106,7 @@ def caution(drops: pd.DataFrame, city: str) -> str | None:
         if until is None:
             span = f"since {start}"
         else:
-            span = f"for {start}–{until}" if until > start else f"for {start}"
+            span = f"for {start} to {until}" if until > start else f"for {start}"
         before, after = _number(row.get("before")), _number(row.get("after"))
         gone = 1 - after / before if before and before > 0 and after is not None else None
         if gone is None:
@@ -1088,22 +1115,24 @@ def caution(drops: pd.DataFrame, city: str) -> str | None:
             amount = "all"
         elif gone >= 0.9:
             amount = "nearly all"
+        elif gone >= 0.5:
+            amount = "half or more"
         elif gone >= 0.4:
-            amount = "perhaps half or more"
+            amount = "nearly half"
         else:
             amount = "some"
         clause = (
-            f"{span} ({amount} of one police agency's crash reports there appear to be"
-            " missing from the state records)"
+            f"{span}, the state records may lack {amount} of one police agency's crash reports"
+            f" in {city}"
         )
         if clause not in clauses:
             clauses.append(clause)
+        many = many or until is None or until > start
     if not clauses:
         return None
-    return (
-        f"Police crash reporting in {city} was flagged as unusual {' and '.join(clauses)},"
-        " so crash counts for those years are at least the numbers shown."
-    )
+    said = "; ".join(clauses)
+    many = many or len(clauses) > 1
+    return f"{MISSING_LEAD} {said[:1].upper()}{said[1:]}. {_higher(many)}"
 
 
 def stopped(drops: pd.DataFrame, records_end: str) -> bool:

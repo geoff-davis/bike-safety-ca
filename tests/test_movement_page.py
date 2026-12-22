@@ -28,6 +28,14 @@ from bike_safety_ca import ADULT, links
 from bike_safety_ca import config as settings
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.crashes import describe
+from bike_safety_ca.report.movement import plain
+
+
+def up(kind: str) -> str:
+    """A pattern as a list shows it: its plain words, the first letter a capital."""
+    said = plain(kind)
+    return said[:1].upper() + said[1:]
+
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -441,7 +449,7 @@ def test_a_picked_pattern_is_named_with_a_way_out_after_its_row_has_gone() -> No
         "console.log(JSON.stringify(out));",
     )
     assert found["picked"] == 4 and found["moved"] == 4
-    assert f"Picked pattern: {HOOK}. 1 in view." in found["panel"]
+    assert f"Picked pattern: {plain(HOOK)}. 1 in view." in found["panel"]
     assert "Show every crash" in found["panel"]
     assert found["cleared"] == 0
     assert found["again"] == 4 and found["filtered"] == 0  # a new filter drops the picked pattern
@@ -461,7 +469,10 @@ def test_picking_a_pattern_or_dropping_it_is_said_once() -> None:
         "console.log(JSON.stringify(out));",
     )
     assert found["opened"] == "" and found["drawn"] == ""  # nothing picked: nothing to say
-    assert found["picked"] == f"Picked pattern: {HOOK}. 2 in view. Other crashes are drawn faint."
+    assert (
+        found["picked"]
+        == f"Picked pattern: {plain(HOOK)}. 2 in view. Other crashes are drawn faint."
+    )
     assert found["moved"] == ""  # the same pattern still picked: not said again as the map moves
     assert found["dropped"] == "Every crash is drawn again."
     assert found["filtered"] == "Every crash is drawn again."  # a new filter drops it
@@ -531,7 +542,7 @@ def test_a_pattern_kept_from_the_address_is_said_only_in_the_view_it_changes() -
         "out.crashes=T_.ids.said.textContent;console.log(JSON.stringify(out));",
     )
     assert found["view"] == "risk" and found["risk"] == ""
-    assert found["crashes"].startswith(f"Picked pattern: {HOOK}.")
+    assert found["crashes"].startswith(f"Picked pattern: {plain(HOOK)}.")
 
 
 def test_the_map_and_the_lists_are_named_and_the_skip_link_comes_before_the_map() -> None:
@@ -579,7 +590,7 @@ def test_what_a_streets_crashes_have_in_common_has_a_row_of_its_own() -> None:
     page = _run(
         [_crash() for _ in range(3)], "console.log(JSON.stringify(T_.ids.panel.innerHTML));"
     )
-    assert f'<tr class="sub"><td></td><td colspan="3">{HOOK} (3; 3 sideswipe)' in page
+    assert f'<tr class="sub"><td></td><td colspan="3">{plain(HOOK)} (3; 3 sideswipe)' in page
     assert "<th>In common</th>" not in page
 
 
@@ -753,7 +764,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert popup == (
         "More crashes than similar intersections, 1 of 2 A / B 3 bike crashes recorded, where a similar"
         " intersection would usually have about 0.4."
-        f" 3 of its 3 bike crashes on this map: {RIGHT_TURN}. See this intersection's crashes"
+        f" 3 of its 3 bike crashes on this map: {plain(RIGHT_TURN)}. See this intersection's crashes"
     )
     assert other == (
         "More crashes than similar intersections, 2 of 2 C / D 2 bike crashes recorded, where a similar"
@@ -770,7 +781,7 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert seen["panel"].index("1 , hard to explain by chance A / B 3 0.4") < seen["panel"].index(
         "2 C / D 2 under 0.1"
     )
-    assert f"3 of its 3 bike crashes on this map: {RIGHT_TURN}." in popup
+    assert f"3 of its 3 bike crashes on this map: {plain(RIGHT_TURN)}." in popup
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
     assert "hard to explain by chance" in seen["key"] and "not a finding" not in seen["key"]
@@ -1565,7 +1576,7 @@ def test_each_row_of_a_list_holds_a_button() -> None:
     button = '<button type="button" class="rb'
     # A pattern's button holds its count, its words and a bar (redesign).
     assert (
-        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{hook}'
+        f'{button}" data-f="k:{hook}" aria-pressed="false"><span class="pn">3</span><span>{up(hook)}'
         in found["city"]
     )
     assert (
@@ -1750,7 +1761,7 @@ def test_the_view_buttons_say_what_each_view_shows_and_that_the_filters_are_for_
     assert both.startswith("Recorded crashes: each bike crash police reported, narrowed by")
     assert "Risky intersections: where the crash model estimates the most bike crashes" in both
     assert (
-        "More crashes than similar intersections: more bike crashes on record than a similar"
+        "More crashes than similar intersections (“Stand-out” for short): more bike crashes on"
         in both
     )
     assert both.endswith("The filters apply to recorded crashes only.")
@@ -3759,8 +3770,8 @@ def test_the_repeated_patterns_open_to_the_whole_list_and_back() -> None:
     # Opened, the focus goes to the first new row, so Tab goes on through the new rows
     # (MPNL-001); closed, it stays on the button.
     assert opened == "k:pattern 06" and closed == "morepats"
-    assert "pattern 05" in few and "pattern 06" not in few and "and 2 more" in few
-    assert "pattern 07" in every and "Show fewer" in every and "and 2 more" not in every
+    assert "Pattern 05" in few and "Pattern 06" not in few and "and 2 more" in few
+    assert "Pattern 07" in every and "Show fewer" in every and "and 2 more" not in every
     assert again == few
     assert 'style="width:100%"' in markup and 'style="width:50%"' in markup  # 4 crashes, then 2
 
@@ -4045,7 +4056,9 @@ def test_at_diagram_zoom_the_crashes_come_first_then_collapsed_sections() -> Non
         '<span class="l1"><span class="sevdot"'
     ) in panel
     assert "<b>Mar 2022, 5 pm</b> · Serious injury · after dark</span>" in panel
-    assert f'<span class="l2">{html.escape(HOOK[0].upper() + HOOK[1:])}</span>' in panel
+    assert (
+        f'<span class="l2">{html.escape(plain(HOOK)[0].upper() + plain(HOOK)[1:])}</span>' in panel
+    )
 
 
 def test_at_diagram_zoom_five_crashes_show_then_the_rest_on_request() -> None:
@@ -4096,9 +4109,9 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     for full, short in (
         ("Recorded crashes", "Crashes"),
         ("Risky intersections", "Risky"),
-        ("More than similar", "Unusual"),
     ):
         assert f'<span class="lg">{full}</span><span class="sh">{short}</span></button>' in TEMPLATE
+    assert ">Stand-out</button>" in TEMPLATE  # short enough to be the same on both
     assert "#seg .sh{display:none}" in TEMPLATE
     phone = TEMPLATE[TEMPLATE.index("@media screen and (max-width:480px){") :]
     assert phone.index("#seg .lg{display:none}#seg .sh{display:inline}") < phone.index("}}")
@@ -4613,8 +4626,8 @@ def test_the_lowered_phone_sheet_says_the_warning_s_meaning_whole() -> None:
     # The lowered sheet's one line is short and whole (RC-01: the full caution was cut off
     # in the 170 px sheet), and says counts are a floor, not incomplete as a fact.
     short = (
-        '<p class="wshort"><b>⚠ Police reporting flagged as unusual: counts are at least the'
-        " numbers shown.</b></p>"
+        '<p class="wshort"><b>⚠ Some police reports appear to be missing, so real numbers are'
+        " probably higher.</b></p>"
     )
     assert short in found["shut"] and "changed by late 2025." in found["shut"]
     assert 'id="warnmore"' in found["shut"]
@@ -4700,10 +4713,9 @@ def test_the_stand_out_corners_are_named_as_geoff_chose() -> None:
     # where the full name does not fit; the link goes to the write-up's heading of that name
     # (the write-up keeps the two older ids alive).
     assert "return `<b>More crashes than similar intersections</b>`+" in TEMPLATE
-    assert '<span class="lg">More than similar</span><span class="sh">Unusual</span>' in TEMPLATE
+    assert 'data-v="unusual" aria-pressed="false">Stand-out</button>' in TEMPLATE
     assert 'unusual:"More crashes than similar intersections, "' in TEMPLATE
     assert TEMPLATE.count("/*MODEL_DOC*/#56-more-crashes-than-similar-intersections") == 2
-    assert ">Stand-out" not in TEMPLATE  # the name the button had
 
 
 @pytest.mark.parametrize(
@@ -5573,9 +5585,8 @@ def test_the_rankings_say_what_they_answer_and_why_their_figures_differ_in_years
     found = _node(_page_script([AWAY], ranked=RANKED, circles=twelve), say)
     assert found["y"] == 12
     assert found["b"] == (
-        "The crash counts cover 2015–2026, which is 12 years, and the estimates are per 10"
-        " years. The two cover different spans, so they do not compare as they stand: over"
-        " the count's 12 years an estimate comes to 1.2 times the figure shown."
+        "Don't compare a recorded count and an estimate directly. Recorded covers 12 years,"
+        " and the estimate covers 10."
     )
     ten = {"y": "2015–2024", "u": "per 10 years", "c": [], "l": []}
     assert _node(_page_script([AWAY], ranked=RANKED, circles=ten), say)["b"] == ""
@@ -5705,7 +5716,7 @@ def test_a_distance_in_feet_is_rounded_alike_on_the_map_and_in_its_area_label() 
 @pytest.mark.parametrize(
     ("how", "said", "column"),
     [
-        ({"corners": True, "between": True}, "where the street model expects", "Expected"),
+        ({"corners": True, "between": True}, "where we estimate the most bike crashes", "Expected"),
         (
             {"corners": False, "between": True},
             "figures at intersections are the bike crashes",
@@ -5784,8 +5795,8 @@ def test_a_kind_of_crash_that_stands_out_is_marked_and_picks_out_its_crashes() -
     assert opened["view"] == "unusual" and opened["ok"] and "kinds" in opened["marks"]
     assert "One kind of crash is unusually common: 1" in opened["panel"]
     assert (
-        "car or truck right turn, 2 of its 2 bike crashes in 2019–2024 whose movements are recorded"
-        in opened["pop"]
+        "a car or truck was turning right. That is 2 of its 2 bike crashes in 2019–2024 whose"
+        " movements are recorded" in opened["pop"]
     )
     assert "10% are of this kind" in opened["pop"]
     assert 'data-mk="kinds"' in opened["menu"]
@@ -5794,7 +5805,7 @@ def test_a_kind_of_crash_that_stands_out_is_marked_and_picks_out_its_crashes() -
     picked = seen["picked"]
     assert picked["view"] == "crashes" and picked["n"] == 2
     assert picked["faded"] == [False, False, True]
-    assert "Picked: car or truck right turn at A / B" in picked["panel"]
+    assert "Picked: a car or truck was turning right, at A / B" in picked["panel"]
     assert seen["after"] is None
     # One pick at a time: choosing the kind drops a picked pattern.
     assert seen["swap"]["kind"] == ["", 2]
@@ -5845,6 +5856,14 @@ def test_changed_corners_get_a_tick_or_a_dashed_ring_and_say_why() -> None:
     assert "Changed: paint." in found["pop"]
     assert "Changed corner, still watching" in found["watch"] and "Too soon." in found["watch"]
     assert "· changed 2022" in found["table"] and "not in this list: C / D" in found["table"]
+
+
+def test_a_rank_with_no_estimate_gives_the_rank_alone() -> None:
+    says = "console.log(JSON.stringify(modelSays(at(RANKED[0].lat,RANKED[0].lon))))"
+    given = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": 2.0}]), says)
+    assert "Our estimate for this intersection: about 2.0 bike crashes" in given
+    none = _node(_page_script([AWAY], ranked=[{**RANKED[0], "e": None}]), says)
+    assert "Risky intersection, rank 1." in none and "estimate" not in none
 
 
 def test_a_changed_corner_on_the_risky_list_says_what_was_changed() -> None:

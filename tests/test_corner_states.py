@@ -330,8 +330,8 @@ def test_a_kept_page_says_where_the_file_lists_its_corner(tmp_path: Path) -> Non
     assert states.on_map(2) == {"risk": (2, 9), "unusual": (1, 6)}  # Birch
     assert states.on_map(5) == {"risk": (5, 9)}  # Elder, watched: off the stand-out list
     page = (city / "corner" / "juniper-street-first-street" / "index.html").read_text()
-    assert "On the crash map it is still #8 of the 9 risky intersections." in page
-    assert "it is not listed as having more crashes than similar intersections" in page
+    assert "This is #8 of the 9 risky intersections on the" in page
+    assert "It is not on the list of intersections with more crashes than similar ones." in page
 
 
 def test_a_school_route_corner_comes_before_a_serious_one_and_numbers_have_no_gap(
@@ -372,7 +372,9 @@ def test_a_school_route_corner_comes_before_a_serious_one_and_numbers_have_no_ga
     assert '<td class="n" data-label="Rank">1</td>' in part
     assert "corner=37.04200,-122.04200" in part and "Elm Street" not in part
     # Elm, #2, the table leaves for "Show more", with its words.
-    fold = page[page.index('<details class="fold"><summary>Show more: the rest') :]
+    fold = page[
+        page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
+    ]
     fold = fold[: fold.index("</details>")]
     assert '<td class="n" data-label="Rank">2</td>' in fold and "Elm Street" in fold
     assert "Only 2 crashes: too few to be sure. One was fatal." in fold

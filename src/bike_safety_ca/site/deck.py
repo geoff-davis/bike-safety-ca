@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from bike_safety_ca.report import ranking
+from bike_safety_ca.report import movement, ranking
 from bike_safety_ca.site import build, share
 
 e = html.escape
@@ -415,8 +415,9 @@ def _kinds(this: str) -> str:
             "odd",
             "Stand-out corners",
             # "Expected" is the risky list's word alone (``ranking.UNUSUAL``, #132).
-            "More than similar corners",
-            "Corners that do worse than similar ones. Look for a local cause.",
+            "Stand-out corners",
+            "Corners with more crashes than similar ones. Something there may be causing them,"
+            " or more people may ride there.",
         )
         + "</div>"
     )
@@ -532,9 +533,8 @@ def slides(
         out.append(
             _slide(
                 '<div class="words"><h2>Risky corners: where the most bike crashes are'
-                " expected</h2>" + _kinds("risky") + '<p class="note">An estimate from each'
-                " corner's traffic, street design and crash records, for comparing places:"
-                " not a verdict.</p></div>"
+                " expected</h2>" + _kinds("risky") + '<p class="note">An estimate from crash'
+                " records and the size of the roads, for comparing places. It is not a verdict.</p></div>"
                 + pic(RISKY, WINDOW, f"Map of {city.name} with its risky corners", on_map(RISKY)),
                 label="Risky corners",
             )
@@ -568,7 +568,7 @@ def slides(
     if a is not None and a.pattern and DIAGRAMS in has:
         shared = (
             f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
-            f'<p class="what">{e(a.pattern[2])}</p>'
+            f'<p class="what">{e(movement.plain(a.pattern[2]))}</p>'
         )
         out.append(
             _slide(
@@ -607,7 +607,7 @@ def slides(
         )
         age = most_hurt(h)
         lead = (
-            f"<h2>Ages {e(age[0])} are hurt most on bikes</h2>"
+            f"<h2>Ages {e(age[0])} have the highest injury rate</h2>"
             f'<p class="big">{_figure(age[1], age[2])}</p><p class="what">treated in hospital'
             f" per 100,000 people aged {e(age[0])} a year, against {_figure(*h.all_ages)} for all"
             f" ages, {e(h.county)}, {e(h.years)}</p>"
@@ -657,7 +657,7 @@ def slides(
             _card(
                 2,
                 "What do the crashes have in common?",
-                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(a.pattern[2])}",
+                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain(a.pattern[2]))}",
                 city.name,
                 _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {a.name}")
                 if DIAGRAMS in has
@@ -671,7 +671,7 @@ def slides(
             f"{young}{' of' if young.endswith('%') else ''} bike crashes involved a rider"
             f" {e(found.child_label)}"
             if young
-            else f"Ages {e(age[0])} are hurt most on bikes in {e(h.county)}"  # type: ignore[index,union-attr]
+            else f"Ages {e(age[0])} have the highest bike injury rate in {e(h.county)}"  # type: ignore[index,union-attr]
         )
         routes = s is not None and f"{ROUTES_SHOT}{s.slug}" in has
         cards.append(
@@ -697,7 +697,7 @@ def slides(
             + f'<p class="evidence">{EVIDENCE}</p>'
             f'<p class="link"><a href="{e(home)}">{e(shown)}</a></p>'
             '<p class="small">Free and open source, from public crash records. Police reports'
-            " miss many crashes, so a finding is a place to look, not a design."
+            " miss many crashes, so use this to decide where to look, not what to build."
             f"{contact}</p>"
             + "".join(
                 f'<p class="small">{e(said)}</p>'
