@@ -1093,9 +1093,10 @@ To add a city, follow `docs/adding_a_city.md`: `make city` fits its ranking,
 writes its report and prints the figures its entry here needs.
 
 It writes a home page (cities by county), a page per city (crash counts,
-the crash map with a picture of it, the model's top five corners and the five
-with more crashes than similar intersections, each with a closed "Show ranks" fold
-(risky ranks 6 to 20, the crash map's stand-out corners 6 to 10), the changed
+the crash map with a picture of it, the five corners with more crashes than
+similar intersections and the model's top five, at the top of the page, each with
+a map whose pins carry the list's numbers and a closed "Show ranks" fold
+(the crash map's stand-out corners 6 to 10, risky ranks 6 to 20), the changed
 corners still watched, routes from
 walkbike-routes where an export exists, links to the hospital pages, the
 PDFs), a page per county with a hospital report, a state page and a credits
