@@ -1709,24 +1709,22 @@ def listed_finding(corners: pd.DataFrame) -> str:
     if corners.empty:
         return ""
     n, few = len(corners), int(corners.weak.sum())
-    sure, only = n - few, f"only {crash_history.FEW} bike crashes on record"
+    only, enough = f"only {crash_history.FEW} bike crashes", crash_history.FEW + 1
+    one, more = "too few to be sure it stands out.", "too few to be sure they stand out."
+    every = "Both" if n == 2 else f"All {n:,}"
     if n == 1:
-        here = " The one intersection on this list has " + (
-            f"{only}, too few to be sure."
-            if few
-            else f"more than {crash_history.FEW} bike crashes on record."
+        here = " The one intersection on this list has had " + (
+            f"{only}, {one}" if few else f"at least {enough} bike crashes."
         )
     elif few == n:
-        here = f" All {n:,} on this list have {only}, too few to be sure."
+        here = f" {every} intersections on this list have had {only} each, {more}"
     elif few:
-        here = (
-            f" Of the {n:,} on this list, {sure:,} {'has' if sure == 1 else 'have'} more than"
-            f" {crash_history.FEW} bike crashes on record. The other"
-            + (f" {few:,} have" if few > 1 else " has")
-            + f" only {crash_history.FEW}, too few to be sure."
+        here = f" The evidence is stronger at {n - few:,} of these {n:,} intersections. The other"
+        here += (
+            f" {few:,} have had {only} each, {more}" if few > 1 else f" one has had {only}, {one}"
         )
     else:
-        here = f" All {n:,} on this list have more than {crash_history.FEW} bike crashes on record."
+        here = f" {every} intersections on this list have had at least {enough} bike crashes."
     return f"{ranking.UNUSUAL_RESULT}.{here}"
 
 
