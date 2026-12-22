@@ -55,13 +55,13 @@ log = logging.getLogger(__name__)
 
 
 def rankings(
-    early: pd.Series, car: pd.Series, streets: Streets
+    early: pd.Series, car: pd.Series, streets: Streets, roads: pd.DataFrame | None = None
 ) -> tuple[dict[str, pd.Series], str]:
     """Score per intersection for each ranking, from crashes in the training years.
 
     Also says which method ``rank_intersections`` used for the model's row.
     """
-    ranked = rank_intersections(early, car, streets)
+    ranked = rank_intersections(early, car, streets, roads=roads)
     scores = {
         "Past bike crashes": early.astype(float),
         "Bike + car crashes, added": (early + car).astype(float),
@@ -83,6 +83,7 @@ def holdout(
     areas: Mapping[str, pd.Index] | None = None,
     extra: Rankings | None = None,
     min_later: int = MIN_LATER,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per window, outcome, area and ranking.
 
@@ -93,6 +94,7 @@ def holdout(
     crashes, and ``training crashes`` is the number of the outcome's crashes
     the rankings were built from.  ``extra`` may add rankings from another
     model: it is given the early bike and car counts per intersection.
+    ``roads`` has each site's road classes, which the ranking's model uses.
 
     An outcome that is only some cyclists also gets an "All-cyclist ranking"
     row: the model fitted to every bike crash, scored on that outcome's
@@ -113,11 +115,11 @@ def holdout(
     rows = []
     for train_to, test_from, test_to in windows:
         car = count([CAR], 0, train_to)
-        everyone = rankings(count(CYCLISTS, 0, train_to), car, streets)
+        everyone = rankings(count(CYCLISTS, 0, train_to), car, streets, roads)
         for outcome, groups in OUTCOMES.items():
             early, later = count(groups, 0, train_to), count(groups, test_from, test_to)
             whole = set(groups) == set(CYCLISTS)
-            scores, method = everyone if whole else rankings(early, car, streets)
+            scores, method = everyone if whole else rankings(early, car, streets, roads)
             scores = dict(scores)
             if extra is not None:
                 scores.update(extra(early, car))
@@ -251,7 +253,14 @@ def city_holdout(
     if city_limit is not None:
         limit = read_shapes(city_limit).to_crs(config.crs).union_all()
         areas[config.city] = sites.index[sites.geometry.within(limit)]
-    return holdout(hits, sites.index, streets.to_dict(), config.holdout_windows, areas)
+    return holdout(
+        hits,
+        sites.index,
+        streets.to_dict(),
+        config.holdout_windows,
+        areas,
+        roads=sites[["major", "minor"]],
+    )
 
 
 KEYS = ["trained through", "outcome", "area", "ranking"]

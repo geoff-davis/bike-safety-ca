@@ -129,6 +129,7 @@ def attainable(
     windows: Sequence[Window] = WINDOWS,
     draws: int = DRAWS,
     seed: int = SEED,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per window: the real rank score of the model beside the simulated ones.
 
@@ -145,7 +146,7 @@ def attainable(
     for train_to, test_from, test_to in windows:
         early, car = count(CYCLISTS, 0, train_to), count([CAR], 0, train_to)
         later = count(CYCLISTS, test_from, test_to)
-        ranked = rank_intersections(early, car, streets)
+        ranked = rank_intersections(early, car, streets, roads=roads)
         row: dict[str, Any] = {
             "trained through": train_to,
             "scored on": f"{test_from}–{test_to or 'latest'}",
@@ -213,7 +214,13 @@ def main() -> None:
         outline = read_shapes(outline_path).to_crs(config.crs).union_all()
         sites, streets, hits = placed(config, args.crashes, ways, outline)
         table = attainable(
-            hits, sites.index, streets.to_dict(), config.holdout_windows, args.draws, args.seed
+            hits,
+            sites.index,
+            streets.to_dict(),
+            config.holdout_windows,
+            args.draws,
+            args.seed,
+            sites[["major", "minor"]],
         )
         title = config.city
     print(f"Attainable rank score on later bike crashes ({title})")

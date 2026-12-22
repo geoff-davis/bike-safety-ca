@@ -166,7 +166,7 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     assert page.index(said) < page.index('<table class="corners"', page.index('id="unusual"'))
     assert "Together, the" not in page
     # The figure once, its range in the caveat below; the card counts the six.
-    assert page.count("2.6 times") == 1
+    assert page.count("2.7 times") == 1
     assert f"The test's figure is {ranking.UNUSUAL_RANGE}." in page
     assert (
         "<b>6</b><span>intersections with more bike crashes recorded than similar"

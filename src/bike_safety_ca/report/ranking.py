@@ -90,15 +90,16 @@ def bases(years: tuple[int, int] | None) -> str:
 
 UNUSUAL_HINT = (
     "Intersections with more bike crashes on record than a similar intersection would "
-    "usually have, judged from their car crashes and from the bike crashes along their "
-    "streets."
+    "usually have, judged from their car crashes, the size of their roads and the bike "
+    "crashes along their streets."
 )
 # The held-out test's figure for the list as it is picked now, with the spread power 1.4
-# (docs/forecasting_model.md, section 5.6, "Run again"): run it again if the rule or the
-# model's spread changes. Not called held back: eight of the cities helped choose 1.4.
+# and road size in the background (docs/forecasting_model.md, section 5.6, "Run again with
+# road size"): run it again if the rule or the model changes. Not called held back: eight
+# of the cities helped choose 1.4 and the road-size columns.
 UNUSUAL_RESULT = (
     "In a test on the later years of 37 California cities, intersections picked this way "
-    "went on to have about 2.6 times the bike crashes the model judged usual for them"
+    "went on to have about 2.7 times the bike crashes the model judged usual for them"
 )
 UNUSUAL_RANGE = "between 2.2 and 3.2 times, allowing for chance"
 UNUSUAL_TESTED = f"{UNUSUAL_RESULT} ({UNUSUAL_RANGE})."

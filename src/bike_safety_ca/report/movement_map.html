@@ -465,7 +465,7 @@ const TIPS={
  inArea:"Its rank in the city; under it, its rank among every intersection the model ranked across the whole area it was fitted on, which is wider than this city.",
  recorded:"Bike crashes recorded at the intersection over the years the model used.",
  expected:"Bike crashes the model expects at an intersection like this, on the scale the heading names, from its streets and its car crashes. The circles and the pop-ups give the same figure. A dash means the intersection was ranked without an estimate.",
- typical:"Bike crashes a similar intersection would usually have over the same years, judged from its car crashes and from the bike crashes along its streets.",
+ typical:"Bike crashes a similar intersection would usually have over the same years, judged from its car crashes, the size of its roads and the bike crashes along its streets.",
  ranked:"The intersections in the city that the crash model ranks highest, from each intersection's police-recorded bike and car crashes and the roads that meet there. The number is the rank; 1 is highest. A place worth a closer look, not a finding.",
  views:"Recorded crashes: each bike crash police reported, narrowed by the filters.",
  age:"A crash whose report gives no age for the cyclist counts under all ages only, never as a child's or an adult's. The newest reports often lack the age, so the latest year's child counts run low.",
@@ -477,7 +477,7 @@ const TIPS={
  fault:"The party the reporting officer judged most at fault: the officer's view at the scene, not a court finding.",
  cause:"The primary collision factor: the officer's judgment of the main cause, as a category of California Vehicle Code violation.",
  pattern:"What the parties were doing just before the crash, such as a car turning left and a cyclist going straight.",
- unusual:"Intersections with more bike crashes on record than a similar intersection would usually have, judged from their car crashes and from the bike crashes along their streets. An intersection is listed when it has two or more bike crashes on record and at least a 90% chance of being above what a similar intersection would usually have. The most extra crashes come first, except that those with only two bike crashes come after all the others. A place to look first, not a finding that the intersection is unsafe.",
+ unusual:"Intersections with more bike crashes on record than a similar intersection would usually have, judged from their car crashes, the size of their roads and the bike crashes along their streets. An intersection is listed when it has two or more bike crashes on record and at least a 90% chance of being above what a similar intersection would usually have. The most extra crashes come first, except that those with only two bike crashes come after all the others. A place to look first, not a finding that the intersection is unsafe.",
  repeated:"Patterns with another party that appear in more than one crash in view.",
  check:"Crashes drawn with a caveat: movements that do not meet as reported, a cyclist drawn against traffic from the movements alone, or wrong side cited, but not against the cyclist.",
  serious:"Crashes whose worst injury was serious or fatal (in police terms a suspected serious injury, such as broken bones, severe cuts or burns, or loss of consciousness).",
@@ -1124,7 +1124,7 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.targe
     sheet(true);}
   p.tabIndex=-1;p.classList.add("skipped");p.addEventListener("blur",()=>p.classList.remove("skipped"),{once:true});p.focus();});}
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
-const UCAP=50,UNNOTE=`Each circle is an intersection with more bike crashes on record in ${esc(UNUSUAL.y)} than a similar intersection would usually have, judged from its car crashes and from the bike crashes along its streets. A bigger circle has more extra crashes. A place to look first, not a finding that the intersection is unsafe: more people may ride through it than its streets suggest.`;
+const UCAP=50,UNNOTE=`Each circle is an intersection with more bike crashes on record in ${esc(UNUSUAL.y)} than a similar intersection would usually have, judged from its car crashes, the size of its roads and the bike crashes along its streets. A bigger circle has more extra crashes. A place to look first, not a finding that the intersection is unsafe: more people may ride through it than its streets suggest.`;
 const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
 // A city report's picture of this view (build.report_marks): [lat, lon, label] for each of the report's own places, numbered as the
 // report numbers them ("W1" and on for its places to watch). Only those corners are numbered; the site's other stand-out corners

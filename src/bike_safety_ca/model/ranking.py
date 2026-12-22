@@ -165,7 +165,9 @@ def rank(
             "for a ranking of their own. Use the all-cyclist ranking (leave out --children), "
             "fit on a wider area, or pass --force to build it anyway."
         )
-    ranked = crash_history.rank_intersections(bike, car, streets.to_dict())
+    ranked = crash_history.rank_intersections(
+        bike, car, streets.to_dict(), roads=sites[["major", "minor"]]
+    )
     # Every placed crash dates the period, so a child ranking has the same years as the other.
     used = hits.year
     fit = ranked["fit"]

@@ -233,6 +233,11 @@ Reading the tables:
   blend, which this test scored at power 1, is not, so the order moves
   slightly: on the two halves of the 22 cities the rank score changes by
   +0.0004 on average (section 12.2).
+- **Road size** came in after this test too, in December 2026 (section 12.7). Scored on
+  the same 37 cities, which had been read by then, the model with it captures 29.3%
+  at the top against 29.2% without it, a difference of +0.09 points (−0.11 to +0.29),
+  and its rank score is 0.0027 higher (0.0008 to 0.0044). So the ranking is no worse for
+  it; the reason for adding it is the background, not the order.
 
 Which of these were claims and which are descriptions matters. Two claims
 were written down before the final test: that the model beats past bike
@@ -914,8 +919,16 @@ The criteria, fixed in the plan, and the results:
   A3 can be scored and passes; B1 still passes and C1 still fails. This run
   came after the first had been read, and the spread was chosen on the 22 site
   cities, eight of which are among these, so it updates the figure and
-  is not a second independent test. The city pages quote it. Running the old
+  is not a second independent test. Running the old
   spread again gives the table's figures exactly.
+- *Run again with road size (December 2026).* With the road-size terms of section 11.5
+  in the background as well, the same command lists 203 corners. They recorded 101 later
+  crashes against 38.0 from their background and 101.5 from the estimate: A1 is 2.66
+  (2.16–3.24) and A2 1.00 (0.81–1.20). Five cities have a background of two or more later
+  crashes, all above it, so A3 passes; B1 passes at 0.204 (0.109–0.313); C1 fails at
+  1.47 (0.62–2.63). The road-size terms were chosen on the same 22 site cities, so this
+  is an update of the figure too, not an independent test. It is the figure the city
+  pages quote.
 - *B, repeated patterns.* A usable crash has two parties, one a cyclist,
   both directions of travel recorded and both movements among codes A to Q
   (5,364 crashes to 2020, 3,261 after). Of the later usable crashes at
@@ -1665,7 +1678,7 @@ show where each is used.
    2017).
 4. **A corner's car-crash record stands in for its car traffic.** This
    follows from assumption 3 if car crashes are recorded alike across the
-   area. The record also carries street design and reporting, so it is a
+   area, once the size of the roads is allowed for (section 12.7). The record also carries street design and reporting, so it is a
    predictor of bike crashes, not a measurement of traffic. Where one department stops filing some reports, its corners' car
    terms are too low (section 7.3).
 5. **Bike traffic is similar along a named street.** Riders travel along
@@ -1701,7 +1714,7 @@ show where each is used.
 ## 11. The model
 
 In brief: sections 11.2 to 11.5 build each corner's background from its
-streets and its car crashes. Section 11.6 moves the background towards the
+streets, its car crashes and the size of its roads. Section 11.6 moves the background towards the
 corner's own count, which gives the estimate that is ranked, and 11.7
 carries it to a later period. Section 11.8 sets the three blends side by
 side, 11.9 gives the fitted values, and 11.10 reads from the same fit the
@@ -1722,6 +1735,7 @@ section 6 when there are too few crashes. The steps below follow the code.
 | $Y_r$ | Bike crashes summed over the intersections on street $r$ |
 | $t(n)$, $t^{\text{car}}(n)$ | Typical bike (car) crashes per corner on a street with $n$ intersections |
 | $Q$, $Q^{\text{car}}$ | Strength of the pull toward $t(n)$: 20 for bike crashes, 1 for car crashes |
+| $z_{ij}$ | Road-size terms, 1 or 0 (section 11.5) |
 | $\mu_i$ | The model's expectation for $i$ before its own bike count is used |
 | $p$, $\alpha$ | Spread power and scale: variance $\mu + \alpha\mu^{p}$ |
 | $s_i$ | Gamma shape at $i$: $s_i = \mu_i^{2-p}/\alpha$ |
@@ -1783,13 +1797,27 @@ both sides of the fit.
 ### 11.5 The expectation and the fit
 
 $$
-\mu_i = \exp\bigl(\gamma_0 + b\log m_i + a\log\tilde x_i\bigr)
-= e^{\gamma_0}\, m_i^{\,b}\, \tilde x_i^{\,a}.
+\mu_i = \exp\Bigl(\gamma_0 + b\log m_i + a\log\tilde x_i + \sum_{j=1}^{4} c_j z_{ij}\Bigr)
+= e^{\gamma_0}\, m_i^{\,b}\, \tilde x_i^{\,a} \prod_{j} e^{c_j z_{ij}}.
 $$
+
+The $z_{ij}$ are the road-size terms (`road_terms`, since December 2026), each 1 or 0:
+
+| Term | 1 where | Fitted factor $e^{c_j}$, median of 22 cities (range) |
+|---|---|---|
+| `both_local` | Every road at the corner is local | 0.55 (0.26–0.80) |
+| `collector` | The biggest road is a collector | 1.02 (0.69–1.32) |
+| `major_arterial` | The biggest road is a major arterial | 0.87 (0.46–1.06) |
+| `one_street` | No more than one street name at the corner (one, or none) | 0.54 (0.23–0.95) |
+
+A corner whose biggest road is an arterial is what the first three are measured from. A
+term is left out where the corners it marks, or all the others, had fewer than 5 bike
+crashes (`ROAD_CRASHES`), as `one_street` is in Alameda and San Mateo. Without `roads`,
+`rank_intersections` fits the model with no road-size terms, as it was before.
 
 The bike counts are negative binomial around $\mu_i$ with variance
 $\mu_i + \alpha\mu_i^{p}$, that is with gamma shape
-$s_i = \mu_i^{2-p}/\alpha$. For a given $p$, $(\gamma_0, b, a, \alpha)$ are
+$s_i = \mu_i^{2-p}/\alpha$. For a given $p$, $(\gamma_0, b, a, c_j, \alpha)$ are
 fitted by maximum likelihood (L-BFGS-B, started from two values of $\alpha$,
 keeping the better; a failure to converge raises an error, and the fallback
 is used). The rankings fit $\mu_i$ with $p = 1$ (`MEAN_POWER`) and then refit
@@ -1798,8 +1826,8 @@ only $\alpha$, with $\mu_i$ held, at $p = 1.4$ (`SPREAD_POWER`,
 search over $[0.5, 2.5]$ that maximises the profile log-likelihood
 (`_fit_spread`).
 
-The fitted numbers are $\gamma_0$, $b$, $a$, $\alpha$, the car shape $k$,
-and the two pairs $(\beta_0, \beta_1)$ for the typical values: nine in
+The fitted numbers are $\gamma_0$, $b$, $a$, up to four $c_j$, $\alpha$, the car shape
+$k$, and the two pairs $(\beta_0, \beta_1)$ for the typical values: up to thirteen in
 all, with $p$, $Q$ and $Q^{\text{car}}$ set beforehand.
 
 ### 11.6 The corner's own count, and what is ranked (blend C)
@@ -1833,7 +1861,7 @@ estimate is $0.6 \times 0.5 + 0.4 \times 2 = 1.1$. The weight is fitted, so
 it differs between cities and between fitting periods.
 
 In plain terms the model does three things. It estimates a background
-number of crashes for the corner from its streets and its car crashes
+number of crashes for the corner from its streets, its car crashes and the size of its roads
 (sections 11.2 to 11.5). It combines that background with the corner's own
 count, by the weighted average above. And it ranks the corners by the
 result. A corner with no crash on record is not put at zero, and a corner
@@ -1895,7 +1923,7 @@ its expectation, at $\mu_i\,s_i/(s_i + \mu_i)$.
 ### 11.9 Fitted values
 
 Los Altos study area (4,208 intersections), fitted on 2014 to the year shown
-with $p = 1$. The last column is the power the fit chooses when asked to.
+with $p = 1$ and without the road-size terms, which came later. The last column is the power the fit chooses when asked to.
 Rerun: one-off script calling `fit_street_model` on the hold-out's inputs,
 revision `3ae2f89`.
 
@@ -2054,6 +2082,9 @@ log-likelihood +49 against +111 over $p = 1$, and −16 in the cities under 400
 crashes). The ranking moves very little: on the two halves of the 22 cities
 the rank score changes by +0.0004 on average (−0.0014 to +0.0025).
 
+These figures are from before road size was in the background. With it in (section 12.7), 1.4
+is again the best shared value over the 22 cities (95% range about 1.35 to 1.5).
+
 What fixing the power costs:
 
 - **The very top of the list.** The top 25 and the top 100 had no margin of
@@ -2196,7 +2227,7 @@ rank score over the three windows:
   is in the model, car crashes already carry what class knows; length adds
   something else, whether the street is a through route. Class as corner
   factors improves the training fit a little; the gain on later crashes is
-  within noise.
+  within noise. It was left out for that reason until December 2026 (below).
 - **Measured car volumes** cover 70 streets touching 1,183 of the 4,208
   intersections. As a separate corner factor they move the rank score by
   0.003 or less, with a fitted power of about −0.3: given the same crash
@@ -2206,6 +2237,35 @@ rank score over the three windows:
   study area (resampling range +0.003 to +0.024), but not clearly in Los
   Altos. The term is not in `fit_street_model`; the trips come from a route
   model that is not in this repository.
+
+**Road size was added in December 2026, for the background.** The tests above scored the
+order of the ranking, which road class hardly moves. The list of corners with more crashes
+than similar ones also depends on the level of the background, and that had not been checked
+by road class. Over the 22 site cities, each record was cut two ways (early and late years,
+odd and even years), the model fitted on each part, and its backgrounds, scaled to the other
+part's total, compared with the crashes recorded there:
+
+| Biggest road at the corner | Background ÷ recorded, without road size | With it |
+|---|---|---|
+| Local, and every road local | 1.42 | 1.04 |
+| Collector | 0.84 | 1.00 |
+| Arterial | 0.92 | 1.00 |
+| Major arterial | 1.08 | 1.00 |
+
+So corners of small streets needed more crashes than they should to be listed, and corners on
+collectors fewer. Car crashes do not carry what class knows after all: at the same car record,
+corners of small streets have about half the bike crashes. With the four terms of section
+11.5 the held-out fit is better in 19 of the 22 cities. Fitted on the whole record, the 22
+cities list 553 corners against 601: 521 stay, 80 leave and 32 join, and 409 of the 440
+corners in the cities' top 20s are kept. The listed corners' later crashes stand about as far
+above their background as before (2.25 times against 2.31 on early and late years, 2.63
+against 2.67 on odd and even years), so the change corrects which corners are listed
+and does not make the list stronger. Listed corners match their forecast slightly better
+([the calibration check](calibration_check.md#with-road-size)).
+
+The four terms were chosen and checked on the same 22 cities. The 37-city reruns
+(sections 1.2 and 5.6) are the check from outside them, though eight cities are in both.
+The other hold-out figures in this note are from before the change unless they say otherwise.
 
 ### 12.8 Tried and dropped
 

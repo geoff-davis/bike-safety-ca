@@ -453,6 +453,7 @@ MEAN_POWER = 1.0
 # cities' ranges spanned most of 0.8 to 2, and a power fitted per city forecast the other
 # half of the record worse than the pooled one did (December 2026).
 SPREAD_POWER = 1.4
+ROAD_CRASHES = 5  # bike crashes needed on each side of a road-size column to fit it
 
 
 def respread(fit: dict[str, Any], spread_power: float) -> dict[str, Any]:
@@ -492,6 +493,33 @@ def respread(fit: dict[str, Any], spread_power: float) -> dict[str, Any]:
     }
 
 
+def road_terms(
+    bike: pd.Series, streets: Mapping[Any, Collection[str]], roads: pd.DataFrame
+) -> pd.DataFrame:
+    """The 0/1 road-size columns the rankings add to the expectation (``extra``).
+
+    ``roads`` has each intersection's bigger and smaller road class (``major`` and
+    ``minor``, as ``network.junctions`` names them).  The columns say whether both
+    roads are local, whether the bigger is a collector, whether it is a major arterial,
+    and whether the corner has no more than one street name (one, or none at all).  An arterial as the bigger road is
+    what the others are measured from.  A column is left out where the intersections it
+    marks, or all the others, had fewer than ``ROAD_CRASHES`` bike crashes: too few to
+    fit it on.
+    """
+    at = roads.reindex(bike.index)
+    names = pd.Series([len({s for s in streets.get(i, ()) if s}) for i in bike.index], bike.index)
+    terms = pd.DataFrame(
+        {
+            "both_local": at.major.eq("Local") & at.minor.eq("Local"),
+            "collector": at.major.eq("Collector"),
+            "major_arterial": at.major.eq("Major arterial"),
+            "one_street": names.le(1),
+        }
+    )
+    enough = [c for c in terms if min(bike[terms[c]].sum(), bike[~terms[c]].sum()) >= ROAD_CRASHES]
+    return terms[enough].astype(float)
+
+
 def rank_intersections(
     bike: pd.Series,
     car: pd.Series,
@@ -499,8 +527,13 @@ def rank_intersections(
     min_crashes: int = MIN_CRASHES,
     spread_power: float | tuple[float, float] | None = SPREAD_POWER,
     mean_power: float | None = MEAN_POWER,
+    roads: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Score every intersection, by the fitted model where there is enough to fit it.
+
+    ``roads`` (``major`` and ``minor`` road class per intersection) adds the road-size
+    columns of ``road_terms`` to the expectation, as the rankings do; without it the
+    model knows nothing of road size, as before December 2026.
 
     By default the expectation is fitted at ``mean_power`` and the spread then at
     ``spread_power`` (``respread``), as the rankings are.  With ``mean_power``
@@ -526,12 +559,17 @@ def rank_intersections(
         reason = f"{total} bike crashes, fewer than {min_crashes}"
     else:
         try:
+            extra = None if roads is None else road_terms(bike, streets, roads)
+            if extra is not None and extra.empty:
+                extra = None
             if mean_power is None:
-                fit = fit_street_model(bike, car, streets, spread_power=spread_power)
+                fit = fit_street_model(bike, car, streets, spread_power=spread_power, extra=extra)
             else:
                 if not isinstance(spread_power, (int, float)):
                     raise TypeError("a spread fitted after the expectation needs a number")
-                mean_fit = fit_street_model(bike, car, streets, spread_power=mean_power)
+                mean_fit = fit_street_model(
+                    bike, car, streets, spread_power=mean_power, extra=extra
+                )
                 fit = (
                     respread(mean_fit, float(spread_power))
                     if spread_power != mean_power

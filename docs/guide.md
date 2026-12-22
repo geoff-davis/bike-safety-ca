@@ -482,7 +482,7 @@ rank first.
 | `shared_with` | The other cities within 30 m of it, as `A; B`; empty if none or without the place outlines |
 | `score` | What the rank follows |
 | `expected_bike_crashes` | The model's estimate of the police-recorded bike crashes at the intersection over the whole of `first_year` to `last_year`, the same years as the two counts below. Not a count per year and not a forecast. Empty when the blend was used |
-| `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes and its streets' bike record give, over the same years. Empty when the blend was used |
+| `background_bike_crashes` | The model's figure before the intersection's own bike crashes are used: what its car crashes, the size of its roads and its streets' bike record give, over the same years. Empty when the blend was used |
 | `chance_above_background` | The chance, from 0 to 1, that the intersection's own rate is above its background. An intersection with two or more bike crashes and a chance of 0.9 or more is listed on the site under "More crashes than similar intersections". Empty when the blend was used |
 | `observed_bike_crashes`, `car_crashes` | Bike crashes and motor-vehicle-only crashes placed there |
 | `unusual` | Whether the site lists it under "More crashes than similar intersections": two or more bike crashes, a chance of 0.9 or more, and inside the city limit or on its line when there is one. Empty when the blend was used |

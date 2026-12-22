@@ -405,3 +405,94 @@ def test_respread_keeps_the_expectation_and_refits_only_alpha() -> None:
     assert np.allclose(sites.prior_shape, mean**0.6 / out["alpha"])
     assert np.allclose(sites.eb, gamma_blend(count, mean, sites.prior_shape))
     assert fit["alpha"] == 1.0  # the fit given is left as it was
+
+
+def _roads_town() -> tuple[pd.Series, pd.Series, dict, pd.DataFrame]:
+    """A made-up town where small-road corners get a third of the crashes their cars suggest."""
+    rng = np.random.default_rng(11)
+    sites = pd.RangeIndex(1200)
+    streets = {
+        i: {f"Avenue {i % 40}"} if i % 6 == 0 else {f"Avenue {i % 40}", f"Street {i % 37}"}
+        for i in sites
+    }
+    # At random, so that no avenue's own average already says how big its roads are.
+    classes = ["Local", "Collector", "Arterial", "Major arterial"]
+    major = pd.Series(rng.choice(classes, len(sites)), index=sites)
+    minor = pd.Series("Local", index=sites)
+    roads = pd.DataFrame({"major": major, "minor": minor}, index=sites)
+    car = pd.Series(rng.poisson(4, len(sites)), index=sites)
+    rate = 0.9 * np.where(major.eq("Local"), 1 / 3, 1.0)
+    bike = pd.Series(rng.poisson(rng.gamma(2, rate / 2)), index=sites)
+    return bike, car, streets, roads
+
+
+def test_road_terms_mark_each_corner_by_its_roads() -> None:
+    from bike_safety_ca.model.crash_history import road_terms
+
+    index = pd.Index(["a", "b", "c", "d", "e"])
+    bike = pd.Series(10, index=index)
+    roads = pd.DataFrame(
+        {
+            "major": ["Local", "Collector", "Arterial", "Major arterial", "Arterial"],
+            "minor": ["Local", "Local", "Local", "Collector", "Arterial"],
+        },
+        index=index,
+    )
+    streets = {"a": {"A", "B"}, "b": {"A", "B"}, "c": {"A"}, "d": {"A", "B"}, "e": {"A", "B"}}
+    # The roads may come in any order: they are matched by intersection.
+    terms = road_terms(bike, streets, roads.iloc[::-1])
+    assert list(terms.index) == list(index)
+    marked = {c: list(terms.index[terms[c].eq(1)]) for c in terms}
+    # "e", two arterials and two names, is marked by none: the others are measured from it.
+    assert marked == {
+        "both_local": ["a"],
+        "collector": ["b"],
+        "major_arterial": ["d"],
+        "one_street": ["c"],
+    }
+
+
+def test_a_road_column_with_too_few_crashes_on_either_side_is_left_out() -> None:
+    from bike_safety_ca.model.crash_history import ROAD_CRASHES, road_terms
+
+    roads = pd.DataFrame(
+        {"major": ["Local", "Collector", "Arterial"], "minor": ["Local", "Local", "Local"]}
+    )
+    streets = {i: {"A", "B"} for i in range(3)}
+    bike = pd.Series([ROAD_CRASHES, ROAD_CRASHES - 1, 50])
+    assert list(road_terms(bike, streets, roads)) == ["both_local"]
+    # A corner with no street name counts with those that have one: no more than one name.
+    arterials = roads.assign(major="Arterial")
+    names = {0: set(), 1: {"A"}, 2: {"A", "B"}}
+    unnamed = road_terms(pd.Series([1, 4, 8]), names, arterials)
+    assert unnamed.one_street.tolist() == [1, 1, 0]
+    assert road_terms(pd.Series([0, 4, 8]), names, arterials).empty
+    # Enough at the marked corners, too few at all the others together.
+    assert road_terms(pd.Series([50, 2, 2]), streets, roads).empty
+
+
+def test_road_size_lowers_the_background_of_small_road_corners() -> None:
+    from bike_safety_ca.model.crash_history import rank_intersections
+
+    bike, car, streets, roads = _roads_town()
+    small = roads.major.eq("Local")
+    plain = rank_intersections(bike, car, streets)
+    sized = rank_intersections(bike, car, streets, roads=roads)
+    assert plain["fit"] is not None and sized["fit"] is not None
+    # Made with a third of the others' rate; the fit finds it within chance.
+    assert np.exp(sized["fit"]["powers"]["both_local"]) == pytest.approx(1 / 3, abs=0.08)
+    before, after = plain["fit"]["sites"].predicted, sized["fit"]["sites"].predicted
+    recorded = bike[small].sum()
+    assert after[small].sum() == pytest.approx(recorded, rel=0.05)
+    assert before[small].sum() > 1.5 * recorded
+
+
+def test_roads_that_mark_nothing_leave_the_ranking_as_it_was() -> None:
+    from bike_safety_ca.model.crash_history import rank_intersections
+
+    bike, car, streets, roads = _roads_town()
+    named = {i: {*names, f"Lane {i % 30}"} for i, names in streets.items()}
+    same = roads.assign(major="Arterial")
+    plain = rank_intersections(bike, car, named)
+    sized = rank_intersections(bike, car, named, roads=same)
+    pd.testing.assert_series_equal(plain["score"], sized["score"])
