@@ -54,6 +54,7 @@ from bike_safety_ca.model.crash_history import (
     rank_intersections,
     rank_score,
     respread,
+    road_terms,
     top_share,
 )
 from bike_safety_ca.network.area import chosen as chosen_outlines
@@ -132,6 +133,7 @@ def compare(
     streets: Mapping[Any, Collection[str]],
     group: pd.Series,
     windows: Sequence[Window] = WINDOWS,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per window: the model with and without the flags, scored on later bike crashes.
 
@@ -157,7 +159,7 @@ def compare(
     for train_to, test_from, test_to in windows:
         early, car = count(CYCLISTS, 0, train_to), count([CAR], 0, train_to)
         later = count(CYCLISTS, test_from, test_to)
-        ranked = rank_intersections(early, car, streets)
+        ranked = rank_intersections(early, car, streets, roads=roads)
         row: dict[str, Any] = {
             "trained through": train_to,
             "scored on": f"{test_from}–{test_to or 'latest'}",
@@ -172,8 +174,10 @@ def compare(
             try:
                 # Fitted as the ranking is: the expectation at MEAN_POWER, then the
                 # spread at SPREAD_POWER, so both blends are scored the same way.
+                # The ranking's own road-size terms stay in beside the flags.
+                size = road_terms(early, streets, roads) if roads is not None else extra[[]]
                 flagged = fit_street_model(
-                    early, car, streets, spread_power=MEAN_POWER, extra=extra
+                    early, car, streets, spread_power=MEAN_POWER, extra=extra.join(size)
                 )
                 if SPREAD_POWER != MEAN_POWER:
                     flagged = respread(flagged, SPREAD_POWER)
@@ -274,7 +278,14 @@ def main() -> None:
         )
         ways = gpd.read_parquet(ways_path, columns=["osm_id", "geometry"]).to_crs(config.crs)
         group = flags(sites.geometry, ways, lane, route_ways(relations) | designated)
-        table = compare(hits, sites.index, streets.to_dict(), group, config.holdout_windows)
+        table = compare(
+            hits,
+            sites.index,
+            streets.to_dict(),
+            group,
+            config.holdout_windows,
+            sites[["major", "minor"]],
+        )
         title = config.city
     print(f"Bike-route flags, scored on later bike crashes ({title})")
     print(report(table, group.value_counts(normalize=True).reindex(GROUPS, fill_value=0)))

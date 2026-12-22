@@ -66,6 +66,7 @@ def follow_up(
     sites: Collection[Any],
     streets: Mapping[Any, Collection[str]],
     windows: Sequence[Window] = WINDOWS,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """For each window and group of corners: crashes recorded later against two figures.
 
@@ -86,7 +87,7 @@ def follow_up(
     for train_to, test_from, test_to in windows:
         early, car = count(CYCLISTS, 0, train_to), count([CAR], 0, train_to)
         later = count(CYCLISTS, test_from, test_to)
-        fit = crash_history.rank_intersections(early, car, streets)["fit"]
+        fit = crash_history.rank_intersections(early, car, streets, roads=roads)["fit"]
         if fit is None or later.sum() == 0:
             continue
         table = fit["sites"]
@@ -114,7 +115,8 @@ def city_follow_up(config: Config, crash_folder: Path, ways: Path, area: Path) -
     """Run the check on real crash tables, as ``holdout.city_holdout`` does."""
     outline = read_shapes(area).to_crs(config.crs).union_all()
     sites, streets, hits = placed(config, crash_folder, ways, outline)
-    return follow_up(hits, sites.index, streets.to_dict(), config.holdout_windows or WINDOWS)
+    windows = config.holdout_windows or WINDOWS
+    return follow_up(hits, sites.index, streets.to_dict(), windows, sites[["major", "minor"]])
 
 
 def report(table: pd.DataFrame) -> str:

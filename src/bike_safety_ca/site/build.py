@@ -1680,8 +1680,8 @@ def _unusual(site: Site, city: City) -> str:
         + (f'<p class="finding">{e(finding)}</p>' if finding else "")
         + _definition(ranking.STANDOUT_DEF)
         + f"<p>Their bike crashes on record{period} are set against what a similar"
-        " intersection would usually have, judged from their car crashes and from the bike"
-        f" crashes along their streets.{apart} Each is a place to look first, not a finding"
+        " intersection would usually have, judged from their car crashes, the size of their"
+        f" roads and the bike crashes along their streets.{apart} Each is a place to look first, not a finding"
         " that the intersection is unsafe.</p>"
         + listed
         + f'<p class="sub">{see}An intersection is listed when it has'

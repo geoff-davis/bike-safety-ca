@@ -1595,6 +1595,19 @@ def test_the_holdout_command_runs_on_the_synthetic_city_or_asks_for_a_config(
     assert stopped.value.code == 2 and "give --synthetic or --config" in capsys.readouterr().err
 
 
+def _watch_roads(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Whether each ranking the hold-out's ``rankings`` makes from here on is given road classes."""
+    given: list[bool] = []
+    real = holdout.rank_intersections
+
+    def watched(bike: Any, car: Any, streets: Any, roads: Any = None) -> Any:
+        given.append(roads is not None and roads.index.equals(bike.index) and "major" in roads)
+        return real(bike, car, streets, roads=roads)
+
+    monkeypatch.setattr(holdout, "rank_intersections", watched)
+    return given
+
+
 def test_the_sensitivity_command_writes_both_tables(
     invented: Invented,
     monkeypatch: pytest.MonkeyPatch,
@@ -1621,16 +1634,18 @@ def test_the_sensitivity_command_writes_both_tables(
     asked: list[Any] = []
     real_severity = sensitivity.by_severity
 
-    def watched_severity(windows: Any, sites: Any, streets: Any, hits: Any) -> Any:
+    def watched_severity(windows: Any, sites: Any, streets: Any, hits: Any, roads: Any) -> Any:
         asked.append((windows, len(sites), "COLLISION_SEVERITY" in hits))
-        return real_severity(windows, sites, streets, hits)
+        return real_severity(windows, sites, streets, hits, roads)
 
     monkeypatch.setattr(sensitivity, "by_severity", watched_severity)
+    roads = _watch_roads(monkeypatch)
     others = ["--other-ways", other, "--wide-ways", wide, "--leave-out", "Birch"]
     out = tmp_path / "tables"
     _run(monkeypatch, sensitivity.main, *arguments, *placed, *others, "--out", out)
     assert read.count(other) == 1 and read.count(wide) == 2  # wide: once for each table
     assert set(read) == {invented.ways, other, wide}
+    assert roads and all(roads)  # every ranking, in all three tables, is given its road classes
 
     table = pd.read_csv(out / "sensitivity.csv", index_col=0)
     assert table.index.tolist() == [
@@ -1760,6 +1775,7 @@ def test_the_cities_command_runs_each_built_city_and_names_the_ones_left_out(
 
     monkeypatch.setattr(cities.reporting, "level_steps", counted_steps)
     monkeypatch.setattr(cities, "severity_windows", counted_windows)
+    roads = _watch_roads(monkeypatch)
 
     out = tmp_path / "tables"
     arguments = ["--configs", configs, "--processed", processed, "--skip", "pool_*"]
@@ -1776,6 +1792,7 @@ def test_the_cities_command_runs_each_built_city_and_names_the_ones_left_out(
     assert "left out elm: config not usable: " in printed and "not found" in printed
     assert "\n4 cities: alder, cedar, fir, gum\n" in printed
     assert ran == {"steps": 8, "severity": 8}  # each check, once for each city, in both runs
+    assert roads and all(roads)  # every ranking is given its road classes
 
     tested = pd.read_csv(out / "holdout_windows.csv")
     assert tested.city.value_counts().to_dict() == dict.fromkeys(

@@ -160,7 +160,9 @@ def severity(cities: Cities, places: dict[str, Placed]) -> pd.DataFrame:
     """
     tables = []
     for name, (sites, streets, hits) in places.items():
-        scored = severity_windows(cities[name][0].holdout_windows, sites.index, streets, hits)
+        scored = severity_windows(
+            cities[name][0].holdout_windows, sites.index, streets, hits, sites[["major", "minor"]]
+        )
         if scored is None:
             log.warning("%s: no severity in the crash table, left out", name)
             continue
@@ -184,7 +186,14 @@ def holdouts(cities: Cities, places: dict[str, Placed]) -> pd.DataFrame:
         config, folder = cities[name]
         limit = _outline(outlines.chosen(config, folder / "boundaries")["city_limit"], config.crs)
         areas = {} if limit is None else {LIMIT: sites.index[sites.geometry.within(limit)]}
-        table = holdout(hits, sites.index, streets.to_dict(), config.holdout_windows, areas)
+        table = holdout(
+            hits,
+            sites.index,
+            streets.to_dict(),
+            config.holdout_windows,
+            areas,
+            roads=sites[["major", "minor"]],
+        )
         if table.empty:
             log.warning("%s: no hold-out windows in its config, left out", name)
             continue
@@ -237,7 +246,14 @@ def pooled(pools: Cities, cities: Cities) -> pd.DataFrame:
         if not areas:
             log.warning("%s: no city lies inside this pooled area", pool)
             continue
-        table = holdout(hits, sites.index, streets.to_dict(), config.holdout_windows, areas)
+        table = holdout(
+            hits,
+            sites.index,
+            streets.to_dict(),
+            config.holdout_windows,
+            areas,
+            roads=sites[["major", "minor"]],
+        )
         if table.empty:
             log.warning("%s: no hold-out windows in its config, left out", pool)
             continue

@@ -103,6 +103,7 @@ def fit_half(
     spread_power: float | None = None,
     refit: bool = False,
     min_crashes: int = crash_history.MIN_CRASHES,
+    roads: pd.DataFrame | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """The ranking's fit on one half's counts, and why there is none if not.
 
@@ -112,14 +113,20 @@ def fit_half(
     ``crash_history.MEAN_POWER``); without it the fit is the ranking's own. The fit
     is ``None`` with too few crashes or when it fails, and the reason says which.
     ``min_crashes`` is the ranking's floor, lowered only to try the check on a small
-    made-up area.
+    made-up area.  ``roads`` has each corner's road classes, as the ranking is given.
     """
     if refit and spread_power is not None:
         ranked = crash_history.rank_intersections(
-            bike, car, streets, min_crashes, spread_power=spread_power, mean_power=None
+            bike,
+            car,
+            streets,
+            min_crashes,
+            spread_power=spread_power,
+            mean_power=None,
+            roads=roads,
         )
         return ranked["fit"], ranked["reason"]
-    ranked = crash_history.rank_intersections(bike, car, streets, min_crashes)
+    ranked = crash_history.rank_intersections(bike, car, streets, min_crashes, roads=roads)
     fit = ranked["fit"]
     if fit is None or spread_power is None or spread_power == fit["spread_power"]:
         return fit, ranked["reason"]
@@ -146,6 +153,7 @@ def follow(
     spread_power: float | None = None,
     refit: bool = False,
     min_crashes: int = crash_history.MIN_CRASHES,
+    roads: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame | None, str | None]:
     """Listed corners of one half, with their forecast and their crashes in the other.
 
@@ -159,7 +167,7 @@ def follow(
     ``background`` on the listing half, ``forecast`` and
     ``later`` on the other.  ``None`` and the reason when the half cannot be fitted.
     """
-    fit, reason = fit_half(bike, car, streets, spread_power, refit, min_crashes)
+    fit, reason = fit_half(bike, car, streets, spread_power, refit, min_crashes, roads)
     if fit is None:
         return None, reason or "no fit"
     sites = fit["sites"]
@@ -187,6 +195,7 @@ def check(
     name: str = "",
     refit: bool = False,
     min_crashes: int = crash_history.MIN_CRASHES,
+    roads: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Both directions: each half's listed corners, followed into the other half.
 
@@ -203,7 +212,9 @@ def check(
         (FIRST, bike_a, car_a, bike_b),
         (SECOND, bike_b, car_b, bike_a),
     ):
-        rows, reason = follow(bike, car, later, streets, listable, spread_power, refit, min_crashes)
+        rows, reason = follow(
+            bike, car, later, streets, listable, spread_power, refit, min_crashes, roads
+        )
         if rows is None:
             log.warning(
                 "%s%s: listing half not fitted (%s), left out",
@@ -444,7 +455,8 @@ def city_halves(
     The corners a list may hold are those in the city limit or on its line
     (``ranking.LINE_M``), every corner without a limit.  ``years`` (first, last)
     fixes the record split (``declared_years``); crashes outside them are left out.  The last value
-    gives the years of each half and the bike counts over those years.
+    gives the years of each half, the bike counts over those years and each corner's road
+    classes.
     """
     config = load_config(config_path)
     inputs = ranking.inputs(config, crash_folder or processed / "crashes", processed)
@@ -461,6 +473,7 @@ def city_halves(
         )
         listable = sites.index[near.to_numpy()]
     info = {"years": (first, middle, last), "bike": first_half[0] + second_half[0]}
+    info["roads"] = sites[["major", "minor"]]
     return (
         first_half,
         second_half,
@@ -532,7 +545,16 @@ def run_cities(
         first, second, streets, listable, info = city_halves(
             config_path, processed, years=declared_years(config_path, last_year)
         )
-        found = check(first, second, streets, listable, spread_power, entry["id"], refit)
+        found = check(
+            first,
+            second,
+            streets,
+            listable,
+            spread_power,
+            entry["id"],
+            refit,
+            roads=info["roads"],
+        )
         rows.append(found.assign(city=entry["id"]))
         first_year, middle, last_year = info["years"]
         cities.append(
@@ -601,10 +623,18 @@ def main() -> None:
             years = declared_years(args.config, args.last_year)
         else:
             parser.error("--config needs --years or --last-year")
-        first, second, streets, listable, _ = city_halves(
+        first, second, streets, listable, info = city_halves(
             args.config, args.processed, args.crashes, years=years
         )
-        rows = check(first, second, streets, listable, args.spread_power, refit=args.refit)
+        rows = check(
+            first,
+            second,
+            streets,
+            listable,
+            args.spread_power,
+            refit=args.refit,
+            roads=info["roads"],
+        )
         title = load_config(args.config).city
     else:
         parser.error("give --synthetic, --cities, or --config with --processed")

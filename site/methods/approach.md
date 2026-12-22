@@ -36,7 +36,7 @@ This site is an independent volunteer project. It was not made by a city, an age
 - **It is done by a computer program.** The corners it lists have not been visited systematically, though a few have been looked at in person.
 - **It sees only crashes that police recorded.** Many falls and minor crashes never reach a report, and reporting habits differ between police departments and change over time.
 - **The records lag, and the model does not know about recent fixes.** The newest records can be incomplete. The model uses today's street map for every year and cannot tell when a change was made. A corner we know was physically rebuilt leaves the “More crashes than similar intersections” list for four years. After that, its crashes since the change alone decide whether it comes back; if they can't be measured, it stays watched. Paint alone does not take a corner off. A change we don't know about can't do any of this, so such a corner can still be listed.
-- **Traffic is estimated, not counted.** We have no bike counts. Car crashes and nearby bike crashes stand in for how busy a corner is.
+- **Traffic is estimated, not counted.** We have no bike counts. Car crashes, the size of the roads and nearby bike crashes stand in for how busy a corner is.
 - **The corner lists leave out crashes between intersections**, which are about a quarter of the bike crashes that can be placed, in the median city.
 - **A rank compares places within a city.** It is not a forecast of how many crashes will happen.
 
