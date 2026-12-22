@@ -228,3 +228,55 @@ def test_the_briefings_table_is_short_with_a_key() -> None:
     assert "<b>Safety study</b>: ask for a traffic safety study" in key
     assert "Walk audit" not in key  # only the steps the table uses
     assert set(cr.SHORT_STEPS) == set(cr.FIRST_STEPS)
+
+
+def _stepped(starts: int, places: int) -> cr.Facts:
+    """``places`` corners, the first ``starts`` of them with a serious crash to review; the
+    first also needs a safety study, the last a walk audit."""
+    ids = [f"corner.{n}" for n in range(1, places + 1)]
+    steps = [
+        {"step": "severe_crash_review", "for": ids[:starts]},
+        {"step": "safety_study", "for": ids[:1]},
+        {"step": "walk_audit", "for": ids[-1:]},
+    ]
+    return _facts([_corner(n, 4, 1) for n in range(1, places + 1)], next_steps=steps)
+
+
+def test_a_first_step_most_places_share_is_said_once() -> None:
+    facts = _stepped(3, 5)
+    entries = facts.held["entries"]
+    said = "At 3 of the 5 places below, the first step is to review the police reports"
+    for detail in (True, False):
+        page = cr.places_table(facts, entries, detail=detail)
+        assert page.count(said) == 1 and page.index(said) < page.index("<table")
+        assert 'data-label="Next step"' in page and "First step" not in page
+    page = cr.places_table(facts, entries)
+    # The two with no other step keep it, the first shows its study.
+    assert page.count("Review the police reports") == 2
+    assert page.count("Ask for a traffic safety study") == 1
+    assert "Include its difficult crossings" in page
+    for x in (*entries[:3], entries[4]):  # the fourth was given no step
+        shown = cr._entry(facts, x, {})
+        assert "Next step" in shown and "First step" not in shown
+        assert cr.shown_step(facts, x)[1] in shown
+    # The briefing's shorter list counts its own rows, by the whole report's rule.
+    assert "At every place below" in cr.places_table(facts, entries[:2], detail=False)
+    assert "shared-step" not in cr.places_table(facts, entries[3:], detail=False)
+
+
+@pytest.mark.parametrize(("starts", "places"), [(2, 4), (1, 1), (0, 3)])
+def test_a_first_step_half_or_fewer_share_stays_in_the_table(starts: int, places: int) -> None:
+    facts = _stepped(starts, places)
+    page = cr.places_table(facts, facts.held["entries"])
+    assert "shared-step" not in page and "Next step" not in page
+    assert page.count("Review the police reports") == starts
+
+
+def test_only_the_police_reports_are_said_once() -> None:
+    """Most places sharing another step keep it (Los Altos and Safe Routes to School)."""
+    entries = [_corner(n, 4) for n in (1, 2, 3)]
+    ids = [x["id"] for x in entries]
+    steps = [{"step": "srts_funding", "for": ids}, {"step": "few_recheck", "for": ids}]
+    page = cr.places_table(_facts(entries, next_steps=steps), entries)
+    assert "shared-step" not in page
+    assert page.count("Bring it to the Safe Routes to School team") == 3

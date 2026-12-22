@@ -1379,7 +1379,10 @@ as half of the city's stand-out corners is marked as heavily used.
 Each report opens with one table of its places (since 2026-12-22): number,
 name, crashes, students a day on modeled school routes, the city plan's page
 and a first step. The first step is the first of the place's assigned steps in
-the fixed order of `site.city_report.FIRST_STEPS`. In the briefing the table
+the fixed order of `site.city_report.FIRST_STEPS`. Where more than half of a
+report's places would start with the police reports of serious or fatal
+crashes, that step is said once above the table, and the table and entries
+show each place's next step instead (`shown_step`). In the briefing the table
 stands in place of the places' cards, which leave no room for both on two
 pages. A city set to `hold_brief_details` has no plan column there while its
 plan pages are checked. Crashes are drawn one dot each, red for serious or
