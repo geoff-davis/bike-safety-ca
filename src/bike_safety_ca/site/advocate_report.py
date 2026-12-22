@@ -358,7 +358,7 @@ def body(
     printed = cr._site(facts, cr.CRASH_MAP)
     # The opening above (``_lead``) has said what the list is and what a similar
     # intersection is.
-    opening = cr._summary(facts, introduced=True)
+    opening = cr._summary(facts, introduced=True, short=True)
     listed = cr.with_lead(facts, entries, [cr._entry(facts, x, pictures or {}) for x in entries])
     sources = cr.sources_line(held.get("credits", []) if credits is None else credits, links)
     return (
@@ -370,6 +370,7 @@ def body(
         f"{cr._headline(facts)}</div>{cr.draft_note(draft)}{_lead(city)}"
         + (f"<p>{opening}</p>" if opening else "")
         + cr.on_line_count(facts)
+        + cr.places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
         f"{_raise(facts, who, plans or {}, plan_source)}"
@@ -380,6 +381,7 @@ def body(
         # Corners the city has rebuilt and still watches, as the staff report and the
         # city page name them.
         f"{cr._findings(facts, spots)}{cr._changed_watching(held)}{cr._limits(facts, steps=False)}"
+        f"{cr.scoring(facts, spots)}"
         f'<section class="credits"><h2>Sources</h2><p>{sources}</p>'
         # The counts are said at each place, so they are a download only (Geoff, 2026-12-11).
         f"<p>The figures for each place cover {cr._years(facts)}. They are the bike crashes"

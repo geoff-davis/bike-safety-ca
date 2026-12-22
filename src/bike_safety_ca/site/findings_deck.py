@@ -21,6 +21,7 @@ from bike_safety_ca.site import city_report as cr
 FOLDER = "slides"  # under the report's folder: <city>/report/slides/index.html
 SHOWN = 3  # places given a slide of their own
 BARRED = 4  # places compared in the bars on the second slide
+BAR_ROWS = 14  # intersections drawn there, a row each, at most
 STEPS = 4  # next steps on the last slide
 PATTERNS = 5  # patterns in the bars
 DIAGRAM = "diagram-{}.webp"  # a place's crashes as collision diagrams, in FOLDER
@@ -45,43 +46,24 @@ def _slide(body: str, label: str, kind: str = "wide") -> str:
     return deck._slide(body, kind, label)
 
 
-def _pair(facts: cr.Facts, entry: Mapping[str, Any], top: float, name: bool = True) -> str:
-    """Recorded against the figure for a similar intersection, on one scale with the
-    other places' bars; "" for a place with no such figure."""
+def _pair(facts: cr.Facts, entry: Mapping[str, Any], name: bool = True) -> str:
+    """A place's recorded crashes, drawn as in the reports on their one scale
+    (``city_report.report_scale``), a row for each intersection of a group, with the
+    figure for a similar intersection in words; "" for a place with no such figure."""
     f = entry["figures"]
     typical = f.get("typical_crashes")
     if typical is None:
         return ""
     many = entry["kind"] == "corridor" and len(entry["corners"]) > 1
     who = "similar intersections" if many else "a similar intersection"
-
-    def bar(kind: str, value: float, said: str) -> str:
-        return (
-            f'<div class="bar"><span class="track"><span class="{kind}"'
-            f' style="width:{100 * value / top:.1f}%"></span></span>'
-            f'<span class="label">{said}</span></div>'
-        )
-
     where = f'<p class="where">{e(str(entry["place"]))}. {e(entry["name"])}</p>' if name else ""
+    # A place on too few crashes has its caution in its count (``city_report._said``).
+    counted = cr._said(facts, entry) + ("" if cr.few_tag(entry) else " recorded")
+    drawn = "".join(cr._drawn(facts, c["figures"]) for c in cr._alone(entry))
     return (
-        f'<div class="pair">{where}'
-        + bar(
-            "seen",
-            facts.value(f["bike_crashes"]),
-            f"<b>{facts.text(f['bike_crashes'])}</b> recorded",
-        )
-        + bar("usual", facts.value(typical), f"<b>{cr._estimate(facts, typical)}</b> for {who}")
-        + "</div>"
+        f'<div class="pair">{where}{drawn}<p class="said">{counted} ·'
+        f" <b>{cr._estimate(facts, typical)}</b> for {who}</p></div>"
     )
-
-
-def _top(facts: cr.Facts, entries: Sequence[Mapping[str, Any]]) -> float:
-    values = [facts.value(x["figures"]["bike_crashes"]) for x in entries] + [
-        facts.value(x["figures"]["typical_crashes"])
-        for x in entries
-        if x["figures"].get("typical_crashes") is not None
-    ]
-    return max(values, default=1) or 1
 
 
 def _picture(src: str, alt: str, href: str = "", said: str = "") -> str:
@@ -132,12 +114,17 @@ def _cover(facts: cr.Facts, built: str, pictures: Mapping[str, str], draft: bool
 
 def _compared(facts: cr.Facts) -> str:
     entries = facts.held["entries"]
-    barred = [x for x in entries if x["figures"].get("typical_crashes") is not None][:BARRED]
-    top = _top(facts, barred)
+    barred: list[Mapping[str, Any]] = []
+    for x in [x for x in entries if x["figures"].get("typical_crashes") is not None][:BARRED]:
+        # A long group's rows can fill the slide: no more places than have room (the
+        # first always, whatever its rows).
+        if barred and sum(len(cr._alone(y)) for y in [*barred, x]) > BAR_ROWS:
+            break
+        barred.append(x)
     rest = len(entries) - len(barred)
     more = f'<p class="note">{rest} more in the full report.</p>' if rest > 0 and barred else ""
     bars = (
-        f'<div class="bars compared">{"".join(_pair(facts, x, top) for x in barred)}{more}</div>'
+        f'<div class="bars compared">{"".join(_pair(facts, x) for x in barred)}{more}</div>'
         if barred
         else ""
     )
@@ -254,7 +241,11 @@ def _few_tag(entry: Mapping[str, Any]) -> str:
 
 
 def _linked_numbers(label: str, places: set[str]) -> str:
-    """A next step's label with each listed place's number a link to it (``#place-N``)."""
+    """A next step's label with each listed place's number a link to it (``#place-N``).
+    Only a label that names places ("Places 2 and 13"): in "5 of the 8 places" the numbers
+    are counts, not places."""
+    if not re.match(r"Places? \d", label):
+        return label
     return re.sub(
         r"\b(\d+)\b",
         lambda m: f'<a href="#place-{m[1]}">{m[1]}</a>' if m[1] in places else m[1],
@@ -267,27 +258,19 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
     # with each item's page (``_plan_line``), in place of its short one.
     lines = cr._brief_facts(cr.Facts({**facts.held, "plan_lines": None}), entry)
     plan = _plan_line(facts, entry)
-    severe = facts.value(entry["figures"]["severe_crashes"])
-    # A place on too few crashes says so, with its serious crashes (``few_line``), as its
-    # card in the reports does; the line for the serious ones is not said twice.
-    said = cr.few_line(entry)
+    # A place on too few crashes says so once: with its count in the comparison, or in a
+    # line of its own for a group or where there is no comparison (``few_line``).
+    pair = _pair(facts, entry, name=False)
+    said = "" if pair and cr.few_tag(entry) else cr.few_line(entry)
     few = f'<p class="note"><b>{e(said)}</b></p>' if said else ""
-    hurt = (
-        # "Of the 14 bike crashes, 1 was ...", not a sentence led by a bare count.
-        f'<p class="note">Of the {facts.text(entry["figures"]["bike_crashes"])} bike crashes,'
-        f" {facts.text(entry['figures']['severe_crashes'])}"
-        f" {'was' if severe == 1 else 'were'} serious or fatal.</p>"
-        if severe and not (said and entry["kind"] != "corridor")
-        else ""
-    )
     words = (
         f'<div class="words"><p class="kicker">Place {e(str(entry["place"]))}</p>'
         f"<h2>{e(entry['name'])}</h2>"
         # Its number on the site's crash map, only where that differs (Geoff, 2026-12-20).
         + (f'<p class="note">{e(cr.site_note(entry))}</p>' if cr.site_note(entry) else "")
-        + f"{_pair(facts, entry, _top(facts, [entry]), name=False)}"
+        + pair
         # A dated change note, as the reports give it (``city_report._change_notes``).
-        f"{few}{hurt}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
+        + f"{few}{lines}{plan}{cr._city_lines(facts, entry)}{cr._change_notes(entry)}</div>"
     )
     src = diagrams.get(entry["id"])
     # A place of several intersections is pictured at its first (``diagram_view``): the
@@ -492,11 +475,21 @@ padding:0 .6cqw;margin-left:.6cqw;letter-spacing:0}
 .places .fewline{font-size:1.1cqw;color:var(--muted);margin:.1cqw 0 0 9cqw}
 .place .words{flex:0 0 46%}
 .place h2{font-size:2.6cqw;margin-bottom:1.6cqw}
-.compared{gap:1cqw}.wide h2{margin-bottom:1.4cqw}.compared .pair .where{font-size:1.6cqw;margin:0 0 .3cqw}
+.compared{gap:1cqw}.compared .cdots{gap:.25cqw}.compared .cbars{margin:0 0 .25cqw}
+.compared .cbars>span{height:.6cqw}.compared .cbars>span+span{height:.2cqw;margin-top:.1cqw}
+.compared .said{font-size:1.2cqw}.compared .said b{font-size:inherit}
+.wide h2{margin-bottom:1.4cqw}.compared .pair .where{font-size:1.6cqw;margin:0 0 .3cqw}
 .facts{list-style:none;padding:0;margin:1.2cqw 0 0;font-size:1.4cqw;line-height:1.4}
 .facts li{margin:0 0 .6cqw}
 p.plan{font-size:1.4cqw;line-height:1.4;margin:.6cqw 0 0}
-.place .bar{grid-template-columns:1fr 20cqw}
+.pair .cdots{display:flex;flex-wrap:wrap;gap:.35cqw;margin:0 0 .4cqw}
+.pair .cdots i{width:1.1cqw;height:1.1cqw;border-radius:50%;background:var(--accent);flex:none}
+.pair .cbars{display:block;width:36cqw;margin:0 0 .4cqw}
+.pair .cbars>span{display:flex;height:.9cqw}.pair .cbars>span+span{height:.3cqw;margin-top:.15cqw}
+.pair .cbars i{display:block;background:var(--accent)}.pair .cbars i.u{background:#9aa8a1}
+.pair :is(.cdots,.cbars) i.s{background:#a1281f}
+.pair .said{font-size:1.4cqw;margin:.2cqw 0 0}.pair .sev{color:#a1281f}
+.pair i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .dots{list-style:none;padding:0;margin:1cqw 0;columns:2;column-gap:3cqw;font-size:1.4cqw}
 .dots li{break-inside:avoid;margin:0 0 .7cqw}
 .dot{display:inline-block;width:1.4cqw;height:1.4cqw;border-radius:50%;margin-right:.6cqw;
@@ -509,7 +502,10 @@ vertical-align:-.15cqw;border:.2cqw solid var(--c);background:var(--b)}
 @media STACKED{
   .headline b{font-size:32px}.headline span,.facts,p.plan,.dots,.places a{font-size:14px}
   .places,.dots{columns:1}.steps{font-size:15px}.tag{font-size:11px}
-  .places img{width:64px;height:46px}.place .bar{grid-template-columns:1fr 130px}
+  .places img{width:64px;height:46px}
+  .pair .cdots{gap:4px}.pair .cdots i{width:11px;height:11px}.pair .cbars{width:220px}
+  .pair .cbars>span{height:10px}
+  .pair .cbars>span+span{height:3px;margin-top:2px}.pair .said{font-size:14px}
   .dot{width:12px;height:12px}
   .common .pair .where,.compared .pair .where{font-size:15px}.place h2{font-size:22px}
   .tag{white-space:normal}

@@ -675,16 +675,15 @@ def test_a_written_corner_line_keeps_the_typical_count_and_the_conflict() -> Non
     )
     # With no passage, the whole lead: the crashes the kind is counted in are named,
     # since the sentence before it is about a similar intersection.
-    assert (
-        "<p>Police recorded 5 bike crashes here. A similar intersection would usually have fewer"
-        " than 1 (about 0.5) over the same years. In 4 of the bike crashes here, a car or truck"
-        " was turning left.</p>"
-    ) in city_report._figures(facts, entry)
+    alone = city_report._figures(facts, entry)
+    assert "<b>5</b> bike crashes" in alone
+    assert "A similar intersection would have fewer than 1 (about 0.5)" in alone
+    assert "In 4 of the bike crashes here, a car or truck was turning left." in alone
     full = (
         "Elm Road / Oak Street had 5 bike crashes, where about 0.5 would be typical;"
         " 4 involved a car or truck left turn."
     )
-    assert "<p>" not in city_report._figures(facts, entry, full)
+    assert "Pattern" not in city_report._figures(facts, entry, full)
     # NAR-09, round 2: an injury count of 3 is not a typical count of about 3.
     facts.numbers["c.typical"]["text"] = "about 3"  # type: ignore[index]
     # The value with its words: the page reads it to say "fewer than 1" before a small one.
@@ -693,7 +692,7 @@ def test_a_written_corner_line_keeps_the_typical_count_and_the_conflict() -> Non
     page = city_report._figures(
         facts, entry, "Elm Road / Oak Street had 5 bike crashes, with 3 injury crashes."
     )
-    assert "would usually have about 3" in page
+    assert "A similar intersection would have about 3" in page
 
 
 @pytest.mark.parametrize(
@@ -911,39 +910,45 @@ def test_the_report_keeps_the_typical_count_unless_given_as_such() -> None:
         "Elm Road / Oak Street had 5 bike crashes, of which 3 were injury crashes at a corner"
         " expected to see fewer."
     )
-    assert "would usually have about 3" in city_report._figures(facts, entry, written)
+    assert "A similar intersection would have about 3" in city_report._figures(
+        facts, entry, written
+    )
     # NAR-09, narrative-3: a difference of 3 is not the typical count of about 3.
     facts.numbers["c.bike"]["value"] = 6  # type: ignore[index]
     facts.numbers["c.bike"]["text"] = "6"  # type: ignore[index]
     difference = "Elm Road / Oak Street had 3 more crashes than expected."
-    assert "would usually have about 3" in city_report._figures(facts, entry, difference)
+    assert "A similar intersection would have about 3" in city_report._figures(
+        facts, entry, difference
+    )
     later = "Elm Road / Oak Street was expected to have 3 fewer bike crashes than were recorded."
-    assert "would usually have about 3" in city_report._figures(facts, entry, later)
+    assert "A similar intersection would have about 3" in city_report._figures(facts, entry, later)
     # NAR-09, round 3: the baseline named in a comparison is given.
     named = "At Elm Road / Oak Street the 6 recorded crashes were more than the expected 3."
-    assert "<p>" not in city_report._figures(facts, entry, named)
+    assert "Pattern" not in city_report._figures(facts, entry, named)
     named = (
         "At Elm Road / Oak Street the 6 recorded crashes were more than the 3 bike crashes"
         " that would be typical."
     )
-    assert "<p>" not in city_report._figures(facts, entry, named)
+    assert "Pattern" not in city_report._figures(facts, entry, named)
     # NAR-09, narrative-4 round 2: an injury count beside "typical", and "3.0" for "about 3".
     injuries = "Elm Road / Oak Street had 3 injury crashes at this typical corner."
-    assert "would usually have about 3" in city_report._figures(facts, entry, injuries)
+    assert "A similar intersection would have about 3" in city_report._figures(
+        facts, entry, injuries
+    )
     decimal = "Elm Road / Oak Street had 6 bike crashes, where about 3.0 would be typical."
-    assert "<p>" not in city_report._figures(facts, entry, decimal)
+    assert "Pattern" not in city_report._figures(facts, entry, decimal)
     # NAR-09, narrative-9: a slotted passage gives the typical count only by its slot.
     slotted = "Elm Road / Oak Street had 6 bike crashes and the study expected 3 bike crashes."
     shown = city_report._figures(facts, entry, slotted, ["c.bike", "c.injury"])
-    assert "would usually have about 3" in shown
-    assert "<p>" not in city_report._figures(facts, entry, slotted, ["c.bike", "c.typical"])
+    assert "A similar intersection would have about 3" in shown
+    assert "Pattern" not in city_report._figures(facts, entry, slotted, ["c.bike", "c.typical"])
     group = (
         "Elm Road / Oak Street had 6 bike crashes, where the typical total for a similar"
         " corner was 3."
     )
-    assert "<p>" not in city_report._figures(facts, entry, group)
+    assert "Pattern" not in city_report._figures(facts, entry, group)
     given = "Elm Road / Oak Street had 5 bike crashes, where about 3 would be typical."
-    assert "<p>" not in city_report._figures(facts, entry, given)
+    assert "Pattern" not in city_report._figures(facts, entry, given)
 
 
 def narrative_3_facts() -> dict[str, Any]:
