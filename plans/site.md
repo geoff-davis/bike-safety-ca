@@ -169,6 +169,26 @@ pop-up on the crash map; `noindex` sent; `/san-francisco/report/`,
 `/palo-alto/report/slides/` and a Mountain View briefing return 404. No new
 corner addresses, so `site/published-corners.txt` is unchanged.
 
+On 2026-12-22 at about 14:52 UTC `main` at `d62a49b` was published as
+deployment `7c683f71`; the one before it, `f6fd87e1`, is the rollback. It was
+built with the command of `make site` (no `--reports`) from a clean worktree at
+that commit, with `--root` at the main checkout, and uploaded with the
+`wrangler` command of `make publish`. It carries the rankings and maps of all 22
+cities made with road size in the model (PRs 486, 484), the crash map pop-ups'
+links to the route studies through a corner (PR 483), the stand-out finding's
+tested figure (PR 485) and the site review fixes (PR 482). 327 pages, 253 of
+them corner pages: 13 added, none removed. Checked before the upload: no
+`report/`, `slides/`, briefing or residents' pages, `X-Robots-Tag: noindex` in
+`_headers`, all 240 earlier corner addresses present, "about 2.7 times" on all 22
+city pages and "about 2.6 times" on none. Checked live: all 253 corner pages (a
+new Concord one returned 404 just after the upload and 200 on a second look);
+the Oakland pop-up file the same as the build; the home, Los Altos, Mountain
+View crash map and risky-intersections methods pages, the same as the build
+apart from Cloudflare's email hiding and analytics;
+`noindex` sent; and `/san-francisco/report/`, `/los-altos/report/` and
+`/palo-alto/report/slides/` returning 404. The 13 new addresses are added to
+`site/published-corners.txt`.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
