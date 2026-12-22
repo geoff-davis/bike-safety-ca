@@ -411,7 +411,9 @@ def test_with_no_crash_map_two_crashes_are_still_too_few(tmp_path: Path) -> None
     assert rows is not None
     text = ranking.unusual_markdown(rows, "Exampleton", YEARS)
     (line,) = [x for x in text.splitlines() if "Alder Street" in x]
-    assert "Only 2 crashes: too few to be sure |" in line and "Very unlikely" not in line
+    assert (
+        "Only 2 crashes: too few to be sure |" in line and "Hard to explain by chance" not in line
+    )
     # The crash map's list, made from those states, says so too.
     listed, _ = corner_states.map_lists(states, ranking.standouts(path, YEARS), (), YEARS)
     assert listed is not None

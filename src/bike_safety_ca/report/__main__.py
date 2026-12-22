@@ -553,7 +553,13 @@ def main() -> None:
         # A corner still watched or cleared after a change keeps its risky rank, with its
         # dated note (Geoff, 2026-12-19).
         notes = early.risky_notes()
-        for written in ranking.write(top, config.city, ranked_years, args.out, args.pdf, notes):
+        # The city page's one sentence on missing police reports, on both printed lists.
+        caution = reporting.short_caution(short, config.city) if short is not None else None
+        if caution is None and drops is not None:
+            caution = reporting.caution(drops, config.city)
+        for written in ranking.write(
+            top, config.city, ranked_years, args.out, args.pdf, notes, caution
+        ):
             logging.info("wrote %s", written)
         # What each corner's crashes share, as the map just written holds it.
         page = args.out / "crash_movement_map.html"
@@ -576,7 +582,7 @@ def main() -> None:
         }
         listed = odd_list.head(args.top) if odd_list is not None else None
         for written in ranking.write_unusual(
-            listed, config.city, ranked_years, args.out, args.pdf, patterns, held
+            listed, config.city, ranked_years, args.out, args.pdf, patterns, held, caution
         ):
             logging.info("wrote %s", written)
 

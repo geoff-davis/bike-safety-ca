@@ -69,7 +69,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             "lat": lat,
             "lon": lon,
             "risk": corner["c"],
-            "why": corner["w"],
+            "why": " ".join(corner["wl"]),  # the estimate also over the count's years
         }
         # Still watched or cleared after a change: it keeps its risky rank and says what
         # was changed and when (Geoff, 2026-12-19). A stand-out note below takes its place.

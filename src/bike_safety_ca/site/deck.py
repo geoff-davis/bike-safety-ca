@@ -103,6 +103,7 @@ class Facts:
     stand_out: int | None = None  # how many stand out (None: the ranking cannot say)
     corners: list[Corner] = field(default_factory=list)
     close: Corner | None = None  # the one shown up close
+    alike: Corner | None = None  # the one whose crashes are shown to have something in common
     opens_corner: bool = False  # the crash map's address can open a corner's pop-up
     study: Study | None = None
     hospital: Hospital | None = None
@@ -146,6 +147,12 @@ def held_corners(text: str) -> list[Corner]:
             )
         )
     return found
+
+
+def _alike(corner: Corner) -> bool:
+    """At least half of the corner's crashes share one conflict (their type and direction):
+    fewer is no answer to what its crashes have in common (site review 2026-12-21)."""
+    return corner.pattern is not None and 2 * corner.pattern[0] >= corner.pattern[1] > 0
 
 
 def ranked_count(text: str) -> int:
@@ -267,6 +274,7 @@ def facts(site: build.Site, city: build.City, map_text: str) -> Facts:
     # Up close: the first that is not on the city line, so its crashes are the city's own.
     inside = [c for c in found.corners if not c.boundary]
     found.close = inside[0] if inside else None
+    found.alike = next((c for c in inside if _alike(c)), None)
     found.opens_corner = build._Links(map_text).corner
     found.study = _study(city)
     county = site.counties.get(city.county)
@@ -284,6 +292,8 @@ def views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
         lat, lon = build.as_the_map(found.close.lat), build.as_the_map(found.close.lon)
         if found.opens_corner:
             shots[CORNER] = (f"?view=unusual&corner={lat},{lon}", POPUP_WINDOW)
+    if found.alike:
+        lat, lon = build.as_the_map(found.alike.lat), build.as_the_map(found.alike.lon)
         shots[DIAGRAMS] = (f"#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
     return shots
 
@@ -399,7 +409,7 @@ def _kinds(this: str) -> str:
             "risky",
             "Risky corners",
             "Expected",
-            "Busy corners, judged by traffic and street design. Fix to prevent crashes.",
+            "Judged by crashes there and along its streets.",
         )
         + kind(
             "odd",
@@ -554,19 +564,18 @@ def slides(
                 label="One intersection up close",
             )
         )
-    if c is not None and DIAGRAMS in has:
+    a = found.alike
+    if a is not None and a.pattern and DIAGRAMS in has:
         shared = (
-            f'<p class="big">{c.pattern[0]} of {c.pattern[1]}</p>'
-            f'<p class="what">{e(c.pattern[2])}</p>'
-            if c.pattern
-            else ""
+            f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
+            f'<p class="what">{e(a.pattern[2])}</p>'
         )
         out.append(
             _slide(
-                f'<div class="words"><h2>How the crashes at {e(c.name)} happened</h2>{shared}'
+                f'<div class="words"><h2>How the crashes at {e(a.name)} happened</h2>{shared}'
                 '<p class="note">Zoom in and each crash is drawn from the police report: who'
                 " was going which way. A sketch, not a reconstruction.</p></div>"
-                + pic(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {c.name}", on_map(DIAGRAMS)),
+                + pic(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {a.name}", on_map(DIAGRAMS)),
                 label="How the crashes happened",
             )
         )
@@ -643,14 +652,14 @@ def slides(
                 else "",
             )
         )
-    if c is not None and c.pattern:
+    if a is not None and a.pattern:
         cards.append(
             _card(
                 2,
-                "What is going wrong there?",
-                f"{c.pattern[0]} of {c.pattern[1]}: {e(c.pattern[2])}",
+                "What do the crashes have in common?",
+                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(a.pattern[2])}",
                 city.name,
-                _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {c.name}")
+                _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {a.name}")
                 if DIAGRAMS in has
                 else "",
             )
@@ -1014,6 +1023,8 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     total = sum(look.cyclist for look in looks.values() if look.years)
     first = min((look.years[0] for look in looks.values() if look.years), default=None)
     counties = {d.city.county for d in shown}
+    short = sum(1 for d in shown if build.reporting_caution(d.city))
+    missing = f"<br>({build.MISSING} in {short} cit{'ies' if short != 1 else 'y'})" if short else ""
     picked = examples(site, shown)
     named = [d for _, d, _ in picked] + list(shown)
     collage = []
@@ -1070,7 +1081,7 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
             f'<p><b class="big">{len(shown)}</b><span class="what">cities</span></p>'
             f'<p><b class="big">{len(counties)}</b><span class="what">counties</span></p>'
             f'<p><b class="big">{total:,}</b><span class="what">bike crashes recorded'
-            f"{f' since {first}' if first else ''}</span></p>"
+            f"{f' since {first}' if first else ''}{missing}</span></p>"
             + (
                 f'<p><b class="big">{with_routes}</b><span class="what">with routes to'
                 " school mapped</span></p>"

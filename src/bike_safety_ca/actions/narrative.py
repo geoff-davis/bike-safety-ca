@@ -395,7 +395,7 @@ GENERAL = set(
     " routes trip trips study study's studies child children children's cyclist cyclists"
     " injury injuries injured serious fatal severe police recorded documented records"
     " reports listed list places place watch weak weaker evidence own rest line lie lies lying"
-    " few sure chance alone unlikely"
+    " few sure chance alone unlikely hard explain"
     " heavy heavily high busiest typical typically similar expected estimated potential"
     # "modelled" too: sentences written before the site took US spelling (#315) still pass.
     " modeled modelled counted involved involving involve include including included happened"

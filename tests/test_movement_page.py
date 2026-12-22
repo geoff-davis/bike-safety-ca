@@ -767,13 +767,13 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
         in seen["panel"]
     )
     # Redesign: No. · Corner · Recorded · Typical; what the crashes share is in the pop-up.
-    assert seen["panel"].index("1 , very unlikely to be chance alone A / B 3 0.4") < seen[
-        "panel"
-    ].index("2 , unlikely to be chance alone C / D 2 under 0.1")
+    assert seen["panel"].index("1 , hard to explain by chance A / B 3 0.4") < seen["panel"].index(
+        "2 C / D 2 under 0.1"
+    )
     assert f"3 of its 3 bike crashes on this map: {RIGHT_TURN}." in popup
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
-    assert "very unlikely to be chance alone" in seen["key"] and "not a finding" not in seen["key"]
+    assert "hard to explain by chance" in seen["key"] and "not a finding" not in seen["key"]
     assert seen["panel"].count("A place to look first, not a finding") == 1
     assert not seen["printed"]
     # A row of the list goes to its corner, close enough to see it.  On a narrow screen
@@ -1582,7 +1582,7 @@ def test_each_row_of_a_list_holds_a_button() -> None:
         f'<tr data-rk="1" style="cursor:pointer"><td class="n">1</td><td>{button} go" data-f="rk:1">C / D<'
         in found["risk"]
     )
-    assert f'chance alone</span></td><td>{button} go" data-f="un:1">A / B<' in found["unusual"]
+    assert f'by chance</span></td><td>{button} go" data-f="un:1">A / B<' in found["unusual"]
     for panel in found.values():
         assert '<a href="#"' not in panel
 
@@ -3250,7 +3250,7 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "oak & pine",
             [34.08, -118.02, 16],
-            "Oak Road / Pine Lane Expected at an intersection like this: about 0.4 bike crashes per 10 years. No bike crash at this intersection is on this map.",
+            "Oak Road / Pine Lane Our estimate for this intersection: about 0.4 bike crashes per 10 years. No bike crash at this intersection is on this map.",
         ),
         (
             "unusual",

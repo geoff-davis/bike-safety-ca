@@ -79,7 +79,7 @@ def test_the_pictures_are_taken_of_the_map_alone_at_the_corner_up_close(
     page.write_text(MAP)
     found = deck.Facts("Exampleton", risky=7, corners=deck.held_corners(MAP), opens_corner=True)
     # Up close: the first not on the city line, so its crashes are the city's own.
-    found.close = found.corners[1]
+    found.close = found.alike = found.corners[1]
     taken = deck.pictures(page, tmp_path / "deck", found)
     assert taken == {deck.STAND_OUT, deck.RISKY, deck.CORNER, deck.DIAGRAMS}
     assert sorted(seen) == sorted(
@@ -95,6 +95,19 @@ def test_the_pictures_are_taken_of_the_map_alone_at_the_corner_up_close(
     assert deck.CORNER not in deck.views(found)
     monkeypatch.setattr(site, "thumbnail", lambda *_, **__: False)
     assert deck.pictures(page, tmp_path / "deck2", found) == set()
+
+
+def test_the_crash_pattern_slide_needs_half_the_crashes_to_share_one() -> None:
+    _, corner, _ = deck.held_corners(MAP)
+
+    def alike(pattern: tuple[int, int, str] | None) -> bool:
+        return deck._alike(dataclasses.replace(corner, pattern=pattern))
+
+    assert alike((3, 6, "car or truck left turn")) and alike((2, 3, "car or truck left turn"))
+    assert not alike((2, 5, "car or truck left turn")) and not alike(None)
+    # With no such corner there is no picture of one, and no slide or question about it.
+    found = deck.Facts("Exampleton", close=corner)
+    assert deck.DIAGRAMS not in deck.views(found)
 
 
 def test_the_county_s_hospital_figures_are_read_from_its_report(tmp_path: Path) -> None:
@@ -228,6 +241,7 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
         stand_out=12,
         corners=corners,
         close=corners[1],
+        alike=corners[0],
         opens_corner=True,
         study=deck.Study("exampleton-schools", "schools", 9, 40, "cycling"),
         hospital=deck.Hospital(
@@ -284,7 +298,7 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
             "../crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
             "example.org/exampleton/crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
         ),
-        ("../crash-map.html#37.00100,-122.00100,19", "example.org/exampleton/crash-map.html#37"),
+        ("../crash-map.html#37.00000,-122.00000,19", "example.org/exampleton/crash-map.html#37"),
         (
             "../routes-exampleton-schools/map.html",
             "example.org/exampleton/routes-exampleton-schools/map.html",
@@ -335,6 +349,7 @@ def test_the_site_s_deck_shows_examples_from_different_cities(tmp_path: Path) ->
             stand_out=12,
             corners=corners,
             close=corners[1],
+            alike=corners[0],
             opens_corner=True,
             hospital=hospital,
         )
@@ -430,6 +445,7 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     city = s.cities[0]
     corners = deck.held_corners(MAP)
     close = dataclasses.replace(corners[1], pattern=(2, 5, "car or truck right turn"))
+    alike = dataclasses.replace(corners[2], pattern=(3, 5, "car or truck right turn"))
     found = deck.Facts(
         "Exampleton",
         period="2015 to 2024",
@@ -438,6 +454,7 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
         child_label="18 or under",
         corners=corners,
         close=close,
+        alike=alike,
         opens_corner=True,
         study=deck.Study("exampleton-schools", "schools", 9, 40, "cycling"),
     )
@@ -445,7 +462,7 @@ def test_the_last_slide_asks_three_questions_with_the_city_s_own_answers(tmp_pat
     last = deck.slides(s, city, found, taken)[-1]
     assert "3 questions it helps answer for Exampleton" in last
     assert f"{close.name}: {close.recorded} bike crashes where about" in last
-    assert "2 of 5: car or truck right turn" in last
+    assert f"{alike.name}: 3 of 5, car or truck right turn" in last
     assert "1 in 3 bike crashes involved a rider 18 or under" in last
     assert deck.EVIDENCE in last
     # Each picture opens the view it shows.
@@ -476,9 +493,11 @@ def test_a_card_goes_by_its_data_and_its_picture_only_where_taken(tmp_path: Path
     picture is named."""
     s = _site(tmp_path)
     close = dataclasses.replace(
-        deck.held_corners(MAP)[1], pattern=(2, 5, "car or truck right turn")
+        deck.held_corners(MAP)[1], pattern=(3, 5, "car or truck right turn")
     )
-    found = deck.Facts("Exampleton", cyclist=300, child=100, child_label="18 or under", close=close)
+    found = deck.Facts(
+        "Exampleton", cyclist=300, child=100, child_label="18 or under", close=close, alike=close
+    )
     last = deck.slides(s, s.cities[0], found, [])[-1]
     assert "3 questions it helps answer" in last and 'class="thumb"' not in last
     last = deck.slides(s, s.cities[0], found, [deck.DIAGRAMS])[-1]

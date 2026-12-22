@@ -3,6 +3,7 @@
 import geopandas as gpd
 import pandas as pd
 import pytest
+from shapely.geometry import Point
 
 from bike_safety_ca.config import Reassignment
 from bike_safety_ca.crashes import merge as ccrs
@@ -179,6 +180,53 @@ def test_duplicate_reports_needs_same_people_for_same_agency():
     )
     pairs = ccrs.duplicate_reports(crashes, CRS)
     assert pairs[["keep", "duplicate"]].values.tolist() == [["8100077", "CCRS-3000077"]]
+
+
+def _two_reports(times, parties, agencies=("4316", "4316"), second=("OAK ST", "OAK ST"), east=0.0):
+    # No second point as an empty one, which is made missing below.
+    points = [Point(580000, 4130000), Point() if east is None else Point(580000 + east, 4130000)]
+    crashes = gpd.GeoDataFrame(
+        {
+            "merged_id": ["8100077", "CCRS-3000077"],
+            "reporting_agency": list(agencies),
+            "collision_date": pd.to_datetime(["2018-10-01"] * 2),
+            "collision_time": list(times),
+            "PRIMARY_RD": ["MAIN ST"] * 2,
+            "SECONDARY_RD": list(second),
+            "_priority": [0, 4],
+            "_party_signature": list(parties),
+        },
+        geometry=points,
+        crs=CRS,
+    )
+    crashes.loc[crashes.geometry.is_empty, "geometry"] = None
+    return len(ccrs.duplicate_reports(crashes, CRS))
+
+
+def test_one_agency_s_two_reports_of_the_same_cyclist_are_one_crash():
+    # The other party is coded differently and the times are half an hour apart.
+    parties = ("1:M:30,4:F:41", "4:F:41,9:M:998")
+    assert _two_reports(("09:10", "09:40"), parties) == 1
+    assert _two_reports(("09:10", "10:10"), parties) == 1  # an hour, the most allowed
+    assert _two_reports(("09:10", "10:11"), parties) == 0
+    # The two points must both be known and within 100 m: the road pair is not enough.
+    assert _two_reports(("09:10", "09:40"), parties, east=100) == 1
+    assert _two_reports(("09:10", "09:40"), parties, east=101) == 0
+    assert _two_reports(("09:10", "09:40"), parties, east=None) == 0
+    # Another corner, or another agency that far apart in time, is another crash.
+    assert _two_reports(("09:10", "09:40"), parties, second=("OAK ST", "ELM ST")) == 0
+    assert _two_reports(("09:10", "09:40"), parties, agencies=("4316", "9340")) == 0
+    # So is a cyclist of another age, or one more cyclist.
+    assert _two_reports(("09:10", "09:40"), ("1:M:30,4:F:41", "1:M:30,4:F:42")) == 0
+    assert _two_reports(("09:10", "09:40"), ("1:M:30,4:F:41", "1:M:30,4:F:41,4:M:20")) == 0
+
+
+def test_a_cyclist_of_unknown_age_or_sex_is_not_known_to_be_the_same():
+    assert ccrs.same_cyclist("1:M:30,4:F:41", "9:M:998,4:F:41")
+    assert not ccrs.same_cyclist("4:F:998", "4:F:998")
+    assert not ccrs.same_cyclist("4:-:41", "4:-:41")
+    assert not ccrs.same_cyclist("1:M:30", "1:M:30")
+    assert not ccrs.same_cyclist("", "")
 
 
 def test_los_altos_crashes_under_palo_alto_code_are_reassigned_by_city_too():

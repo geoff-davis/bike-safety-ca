@@ -85,7 +85,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     # 2015–2024 is ten years, so the estimate is shown as the model gives it.
     assert ranking.why(top.iloc[0], (2015, 2024)) == (
         "A major road meets a main road. Recorded in 2015–2024: 1 bike crash and "
-        "16 car-only crashes. Expected at an intersection like this: about 4.2 bike crashes "
+        "16 car-only crashes. Our estimate for this intersection: about 4.2 bike crashes "
         "per 10 years. Fewer bike crashes are recorded here than the model expects: its car"
         " crashes and the bike crashes along its streets raise the estimate above its own count."
     )
@@ -126,7 +126,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     # pop-up's estimate also says what it comes to over the count's own years (#308). The
     # city page's words (w) are unchanged.
     assert five["wl"][2] == (
-        "Expected at an intersection like this: about 8.5 bike crashes per 10 years."
+        "Our estimate for this intersection: about 8.5 bike crashes per 10 years."
         " That is about 4.2 over 2020–2024, the years of the count."
     )
     assert "the years of the count" not in five["w"]
@@ -135,7 +135,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     assert ranking.shown(4.25) == "about 4.2" and ranking.shown(0.04) == "under 0.1"
     tiny = top.iloc[0].copy()
     tiny["expected_bike_crashes"] = 0.04
-    assert "Expected at an intersection like this: under 0.1 bike crashes" in ranking.why(
+    assert "Our estimate for this intersection: under 0.1 bike crashes" in ranking.why(
         tiny, (2015, 2024)
     )
     assert ranking.markers(top.assign(expected_bike_crashes=0.04), (2015, 2024))[0]["e"] == 0.04
@@ -316,8 +316,7 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     # enough.  Of the two left, the first has 0.65 extra crashes and the other 0.56.
     assert found["rank"].tolist() == [1, 3] and found.place.tolist() == [1, 2]
     assert ranking.stands_out(found.iloc[0]) == (
-        "6 bike crashes recorded, where a similar intersection would usually have about 3.6. "
-        "Unlikely to be chance alone."
+        "6 bike crashes recorded, where a similar intersection would usually have about 3.6."
     )
     # Two crashes are too few to be sure whatever the model says, even with no crash map
     # to judge them by (review SL-02), so that corner says so in place of the chance.
@@ -328,7 +327,7 @@ def test_corners_with_unusually_many_crashes_are_listed_by_their_extra_crashes(
     # With the ranking's years, both figures are dated, so neither is read as a rate.
     assert ranking.stands_out(found.iloc[0], (2015, 2024)) == (
         "6 bike crashes recorded in 2015–2024, where a similar intersection would usually have "
-        "about 3.6 over those years. Unlikely to be chance alone."
+        "about 3.6 over those years."
     )
     # As the crash map draws them: in the list's order, numbered, with the extra crashes
     # (the circle's size), how sure (its colour) and the page's words.  This ranking

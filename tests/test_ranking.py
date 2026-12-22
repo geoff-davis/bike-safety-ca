@@ -444,6 +444,22 @@ def test_the_flags_follow_the_rule_inside_the_city_and_on_its_line() -> None:
     assert listed.isna().all() and sure.isna().all()
 
 
+def test_the_printed_list_says_where_police_reports_are_missing() -> None:
+    table = pd.DataFrame(
+        {
+            "rank": [1],
+            "streets": ["Elm Street / Oak Avenue"],
+            "observed_bike_crashes": [3],
+            "background_bike_crashes": [0.4],
+            "chance_above_background": [0.99],
+        }
+    )
+    said = "Reports for 2023 appear short."
+    text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2023), caution=said)
+    assert f"**Some reports missing.** {said}\n\n| # |" in text
+    assert "missing" not in report_ranking.unusual_markdown(table, "Exampleton", (2019, 2023))
+
+
 def test_the_stand_out_list_gives_the_crash_maps_pattern_where_it_has_one(tmp_path: Path) -> None:
     # R3T-02: the printed list has the city page's pattern column when the map has one.
     table = pd.DataFrame(
@@ -464,16 +480,16 @@ def test_the_stand_out_list_gives_the_crash_maps_pattern_where_it_has_one(tmp_pa
     patterns = report_ranking.shared_patterns(report_ranking.held_unusual(page))
     assert patterns == {(1, names[0]): (2, 3, "right turns")}
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns)
-    assert "| Chance alone | Pattern on the crash map |" in text
-    assert "| 3 | about 0.4 | Very unlikely | 2 of 3: right turns |" in text
-    assert "| 4 | under 0.1 | Unlikely | None repeated |" in text
+    assert "| Chance | Pattern on the crash map |" in text
+    assert "| 3 | about 0.4 | Hard to explain by chance | 2 of 3: right turns |" in text
+    assert "| 4 | under 0.1 | – | None repeated |" in text
     # A corner the map does not hold is "Not available", as on the city page (R3T-02).
     held = {(1, names[0])}
     text = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020), patterns, held)
-    assert "| 4 | under 0.1 | Unlikely | Not available |" in text
+    assert "| 4 | under 0.1 | – | Not available |" in text
     # Without a pattern anywhere the column is left out, as on the city page.
     plain = report_ranking.unusual_markdown(table, "Exampleton", (2019, 2020))
-    assert "Pattern" not in plain and "| 3 | about 0.4 | Very unlikely |\n" in plain
+    assert "Pattern" not in plain and "| 3 | about 0.4 | Hard to explain by chance |\n" in plain
     # A page with no corners, or one that cannot be read, gives none.
     assert report_ranking.held_unusual("<html></html>") == []
     assert report_ranking.held_unusual("const UNUSUAL={broken") == []

@@ -917,14 +917,16 @@ def test_templated_joins_read_for_none_one_and_many() -> None:
         return {"kind": "corridor", "name": "Main Street", "corners": corners}
 
     assert c._chance(group(True, True, False)) == (
-        "At 2 of these intersections, very unlikely to be chance alone; at the other one, unlikely."
+        "At 2 of these intersections, hard to explain by chance."
     )
     assert c._chance(group(True, False, False)) == (
-        "At one of these intersections, very unlikely to be chance alone; at the other 2, unlikely."
+        "At one of these intersections, hard to explain by chance."
     )
     assert c._chance(group(True, True)) == (
-        "At each of these intersections, very unlikely to be chance alone."
+        "At each of these intersections, hard to explain by chance."
     )
+    # Nothing is claimed about chance where none is sure enough.
+    assert c._chance(group(False, False)) == ""
 
 
 def test_slides_school_note_reads_for_one_some_and_all() -> None:
