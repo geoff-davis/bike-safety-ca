@@ -111,7 +111,7 @@ def test_the_risky_list_folds_ranks_6_to_20_with_their_change_notes(tmp_path: Pa
     corners = [*CORNERS, *MANY]
     eighth = corners[7][0]
     page, city = _town(tmp_path, corners, changes=[_change(eighth)])
-    model = page[page.index('id="model"') : page.index('<h2 id="unusual"')]
+    model = page[page.index('<h2 id="model"') : page.index('<h2 id="crashes"')]
     assert _risky_numbers(model[: model.index("</table>")]) == [1, 2, 3, 4, 5]
     fold = _fold(model, "Show ranks 6 to 20")
     assert _risky_numbers(fold) == list(range(6, 21))
@@ -165,30 +165,33 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
         " intersections. The other one has had only 2 bike crashes, too few to be sure it"
         " stands out."
     )
-    assert f'<p class="finding">{said}</p>' in page
-    assert page.index(said) < page.index('<table class="corners"', page.index('id="unusual"'))
+    # What it says of this list stands above it; the test's figure is with the method.
+    result, _, here = said.partition(". ")
+    section = page[page.index('<h2 id="unusual"') : page.index('<h2 id="model"')]
+    assert section.index(here) < section.index('<table class="corners"')
+    assert section.index("<summary>How this is worked out</summary>") < section.index(result)
     assert "Together, the" not in page
-    # The figure once, its range in the caveat below; the card counts the six.
+    # The figure once, its range in the caveat below; the line above the list counts the six.
     assert page.count("2.7 times") == 1
     assert f"The test's figure is {ranking.UNUSUAL_RANGE}." in page
     assert (
-        "<b>6</b><span>intersections with more bike crashes recorded than similar"
-        " intersections would usually have, 2019–2020. 1 other has only 2 crashes: too few"
-        " to be sure</span>" in page
+        "The evidence is stronger at 6 of these 7 intersections. The other one has had only"
+        " 2 bike crashes" in section
     )
     # One corner on enough crashes, with and without one on too few: "1 intersection".
     for n, (corners, more) in enumerate(
-        ((CORNERS[1:2], ""), (CORNERS[:2], ". 1 other has only 2 crashes: too few to be sure"))
+        (
+            (CORNERS[1:2], "The one intersection on this list has had at least 3 bike crashes."),
+            (CORNERS[:2], "The evidence is stronger at 1 of these 2 intersections. The other one"),
+        )
     ):
         page, _ = _town(tmp_path / str(n), corners)
-        assert (
-            "<b>1</b><span>intersection with more bike crashes recorded than similar"
-            f" intersections would usually have, 2019–2020{more}</span>" in page
-        )
+        assert f"not a finding that an intersection is unsafe. {more}" in page
     # A city with no stand-out corner has no sentence.
     quiet = [(c[0], c[1], c[2], c[3], 0.5) for c in CORNERS]
     page, _ = _town(tmp_path / "quiet", quiet)
-    assert 'class="finding"' not in page
+    assert "Places to look first, not a finding" not in page
+    assert "on this list have" not in page and "The evidence is stronger" not in page
     assert "No intersection in the city has more crashes than similar" in page
 
 
@@ -418,19 +421,21 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
     )
     nav = page[page.index('id="sections"') : page.index("</nav>", page.index('id="sections"'))]
     links = re.findall(r'href="#([^"]+)"', nav)
-    assert links[links.index("model") + 1] == "unusual"
+    assert links[:3] == ["unusual", "model", "crashes"]
     assert "More crashes than similar intersections</a>" in nav
     model = page.index('<h2 id="model"')
     section = page.index('<h2 id="unusual"')
-    # The risky intersections end, with their way back, before the stand-out section.
-    assert page.index('<p class="to-sections">', model) < section
+    # The two lists come first on the page (Geoff, 2026-12-22): the stand-out one, then the
+    # risky one, then the menu of the page's other sections.
+    assert section < model < page.index('id="sections"') < page.index('<h2 id="crashes"')
     order = [
         page.index(said, section)
         for said in (
-            '<p class="finding">In a test on the later',
-            '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<table class="corners"',
             '<details class="fold"><summary>Show rank',
+            '<details class="fold how"><summary>How this is worked out</summary>',
+            "<p>In a test on the later",
+            '<p class="def"><b>More crashes than similar intersections (“Stand-out” for short):</b>',
             '<p class="caveat">',
             '<h3 id="streets">Streets to study</h3>',
             '<h3 id="kinds">Intersections where one kind of crash is unusually common</h3>',
@@ -439,8 +444,14 @@ def test_the_stand_out_corners_are_a_section_with_their_finding_first(tmp_path: 
         )
     ]
     assert order == sorted(order)
-    # Nothing else between the section's name and its finding.
-    assert page[section:].split("</h2>", 1)[1].startswith('<p class="finding">')
+    # Nothing else between the section's name and what the list says of itself.
+    assert (
+        page[section:]
+        .split("</h2>", 1)[1]
+        .startswith(
+            '<p class="what">Places to look first, not a finding that an intersection is unsafe.'
+        )
+    )
 
 
 def test_without_a_stand_out_test_the_streets_stay_with_the_risky_corners(
@@ -457,3 +468,62 @@ def test_without_a_stand_out_test_the_streets_stay_with_the_risky_corners(
     model = model[: model.index('<p class="to-sections">')]
     assert '<h3 id="streets">Streets to study</h3>' in model
     assert 'id="kinds"' not in page
+
+
+def test_the_switch_shows_one_list_and_both_are_there_without_it(tmp_path: Path) -> None:
+    # Both lists are in the page and shown; the switch, hidden until its script runs, is
+    # two buttons, the stand-out list pressed (Geoff, 2026-12-22).
+    page, _ = _town(tmp_path / "both", CORNERS)
+    top = page[page.index('<div class="toplists"') : page.index('id="sections"')]
+    assert top.startswith('<div class="toplists" data-switch>')
+    assert 'aria-label="Which intersections to show" hidden>' in top
+    assert (
+        '<button type="button" data-list="unusual" aria-pressed="true">Stand-out</button>'
+        '<button type="button" data-list="model" aria-pressed="false">Risky</button>'
+    ) in top
+    assert re.findall(r'<section class="toplist" id="(.*?)"', top) == ["list-unusual", "list-model"]
+    assert not re.search(r"<section class=\"toplist\"[^>]*hidden", top)
+    assert '<script src="../city.js" defer></script>' in top
+    # A city with nothing on the stand-out list shows both, with no switch.
+    quiet = [(c[0], c[1], c[2], c[3], 0.5) for c in CORNERS]
+    page, _ = _town(tmp_path / "quiet", quiet)
+    assert "data-switch" not in page and "city.js" not in page
+    assert page.index('id="list-unusual"') < page.index('id="list-model"')
+
+
+def test_the_example_on_the_home_page_is_the_surest_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The top stand-out corner of the ranked city, with its own figures and a link to it.
+    _town(tmp_path, CORNERS)
+    home = (tmp_path / "site" / "index.html").read_text()
+    assert home.count('<p class="example">') == 1
+    said = home[home.index('<p class="example">') :]
+    assert re.search(
+        r"police recorded \d+ bike crashes at .+? in Exampleton in 2019–2020\. A similar"
+        r' intersection would have .+? <a href="exampleton/corner/[a-z0-9-]+/index\.html">',
+        said,
+    )
+    held = site.load(tmp_path / "cities.yaml", tmp_path).cities
+    assert site._finding(held)
+    # Not from a city whose police reports appear to be missing, nor on a record that
+    # could still be chance.
+    with monkeypatch.context() as m:
+        m.setattr(site, "reporting_caution", lambda city: "Some are missing.")
+        assert site._finding(held) == ""
+    monkeypatch.setattr(site.ranking, "VERY_LIKELY", 1.1)
+    assert site._finding(held) == ""
+
+
+def test_a_street_to_study_opens_the_map_at_it_only_where_the_map_knows_it(
+    tmp_path: Path,
+) -> None:
+    study = [{"c": n, "name": name} for n, name in enumerate(["Elm Street", "Route 9"], 1)]
+    script = (
+        f"const STUDY={json.dumps(study)};const LABELS="
+        f"{json.dumps([['elm street', 37.0, -122.0], ['Route 90', 37.0, -122.0]])};"
+    )
+    page, _ = _town(tmp_path, CORNERS, script=script, streets=["Elm Street", "Route 9"])
+    assert '<a href="crash-map.html?view=streets&amp;find=Elm%20Street">Elm Street</a>' in page
+    # "Route 90" is not "Route 9": the map's search would only offer a guess.
+    assert "<li>Route 9</li>" in page

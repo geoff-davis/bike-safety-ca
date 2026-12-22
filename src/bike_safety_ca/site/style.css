@@ -109,7 +109,7 @@ form.find div.box svg { position: absolute; left: .75rem; top: 50%; transform: t
   color: var(--accent); pointer-events: none; }
 /* The four common tasks (#306): cards side by side on a wide screen, stacked on a phone,
    each with its picture and a menu of the places it starts from. */
-div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13.5rem, 100%), 1fr));
   gap: 1rem; margin: 1rem 0 0; }
 section.task { border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 8px;
   padding: 1rem 1rem .4rem; background: #fff; }
@@ -130,7 +130,6 @@ section.task p a { display: inline-block; padding: .5rem 0; }
 section.task p.sub { margin: 0; }
 @media (max-width: 640px) {
   /* A phone shows each task's words in brief: its title, menu and steps. */
-  section.task > p:not(.sub):not(.also) { display: none; }
   section.task { padding-top: .8rem; }
   div.task-ic { float: left; width: 32px; height: 32px; margin: -.1rem .6rem 0 0; }
 }
@@ -196,12 +195,7 @@ p.cite { border-left: 3px solid var(--line); padding-left: .75rem; }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: .8rem; padding-bottom: 2rem; }
 nav.sections { font-size: 14px; color: var(--muted); margin: .4rem 0 1rem; }
 p.lead { font-size: 19px; line-height: 1.55; max-width: 34em; margin: .2rem 0 .6rem; }
-/* A city's page: its figures in cards, then links to its sections between two rules. */
-div.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem;
-  margin: 1.5rem 0 .75rem; font-variant-numeric: tabular-nums; }
-div.card { border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.25rem; }
-div.card b { display: block; font-size: 34px; line-height: 1.15; }
-div.card span { font-size: 14px; color: var(--muted); }
+/* A city's page: links to its sections between two rules. */
 nav.actions { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 1.75rem 0 2rem;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 nav.actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
@@ -494,15 +488,8 @@ p.to-sections { display: none; }
   table.index span.none .vh { position: static; width: auto; height: auto; overflow: visible;
     clip-path: none; white-space: normal; }
 
-  /* City page: the counts as one bordered list; the page's sections as chips that
+  /* City page: the page's sections as chips that
      scroll sideways; each corner a short stack; buttons the width of the column. */
-  .cards { display: block; border: 1px solid var(--line); border-radius: 6px; }
-  .cards .card { display: flex; gap: .75rem; align-items: baseline; border: 0;
-    border-radius: 0; padding: .6rem 1rem; }
-  .cards .card + .card { border-top: 1px solid var(--hair); }
-  /* The count never shrinks into its label, and up to "9,999" it fills the same width
-     in every card, so the labels line up (#192). */
-  .cards .card b { font-size: 22px; flex: none; min-width: 5ch; }
   /* The chips wrap onto a second line rather than scroll sideways with the last one cut
      off, which hid that there was more (#229). */
   p.to-sections { display: block; font-size: 14px; margin: 1rem 0 0; text-align: right; }
@@ -777,3 +764,74 @@ svg.corner-timeline { width: 100%; height: auto; display: block; }
 .tl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .tl-key i.span { width: 14px; height: 4px; border-radius: 0; vertical-align: 2px; }
 ol.corner-changes li { margin-bottom: .5rem; }
+
+/* A city page's two lists of intersections, first on the page (build.py: _top_lists): each
+   a numbered map beside its first rows, with a switch between them that city.js shows. */
+p.short-reports { display: flex; gap: .5rem; align-items: flex-start; margin: .6rem 0; font-size: 15px; }
+p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00; }
+.toplists { margin-top: 1rem; }
+.toplist > h2 { margin: 1rem 0 .2rem; }
+.toplist > p.what { margin: 0 0 .8rem; font-size: 15px; max-width: 52em; }
+.toplist[hidden] { display: none; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; }
+.seg[hidden] { display: none; }
+.seg button { min-height: 44px; padding: 0 1.1rem; border: 0; background: #fff; color: var(--accent);
+  font: inherit; font-weight: 600; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button:focus-visible { outline: 3px solid #a85400; outline-offset: -4px; }
+.toplist .beside { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem;
+  align-items: start; }
+.toplist .beside.alone { grid-template-columns: minmax(0, 1fr); }
+.pinmap { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  background: #fafaf7; }
+.pinmap img { display: block; width: 100%; height: auto; opacity: .42; }
+.pinmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pinmap line { stroke: #532d8c; stroke-width: 3; }
+.pinmap circle { fill: #532d8c; }
+.pins > * { position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px;
+  box-sizing: border-box; border-radius: 50%; border: 2px solid #fff; background: #532d8c; color: #fff;
+  font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; text-decoration: none; }
+/* Beside the map a row is stacked at every width, as every such table is on a phone. */
+.toplist .wide:has(> table.corners) { overflow: visible; }
+.toplist table.corners, .toplist table.corners tbody { display: block; min-width: 0; margin: 0; }
+.toplist table.corners thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); }
+.toplist table.corners tbody tr { display: block; padding: .55rem 0 .6rem 2.4rem;
+  border-bottom: 1px solid var(--hair); }
+.toplist .rows table.corners tbody tr:first-child { padding-top: 0; }
+.toplist table.corners tbody td { display: block; width: auto; border: 0; padding: 0; font-size: 14px;
+  line-height: 1.4; text-align: left; white-space: normal; }
+.toplist table.corners tbody td:first-child { float: left; width: 26px; height: 26px; margin-left: -2.4rem;
+  border-radius: 50%; background: #532d8c; color: #fff; font-size: 14px; font-weight: 700;
+  line-height: 26px; text-align: center; }
+.toplist table.corners tbody td:nth-child(2) { font-size: 16px; }
+.toplist table.corners tbody td:nth-child(n+3)::before { content: attr(data-label) ": "; color: var(--muted); }
+.toplist table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(n+4)::before { content: attr(data-label) ": "; }
+.toplist table.corners td .sub { font-size: 13px; }
+/* The two counts read as one line. */
+.toplist table.corners tbody td:nth-child(3), .toplist table.corners tbody td:nth-child(4),
+.toplist table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(3),
+.toplist table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(4) { display: inline; }
+.toplist table.corners tbody tr td:nth-child(4)::before,
+.toplist table.corners tbody tr:has(> td:nth-child(5)) td:nth-child(4)::before { content: " · " attr(data-label) ": "; }
+@media (min-width: 761px) and (min-height: 600px) { .toplist .pinmap { position: sticky; top: 1rem; } }
+@media (max-width: 760px) { .toplist .beside { grid-template-columns: minmax(0, 1fr); gap: .9rem; } }
+@media print {
+  .seg { display: none; }
+  .toplist[hidden] { display: block; }
+  /* The map over its rows, which may run on to the next page: kept whole beside them, the
+     two left most of the first page blank. */
+  .toplist .beside { display: block; }
+  .toplist .pinmap { width: 4.6in; margin-bottom: .1in; break-inside: avoid; }
+  main :is(h2, h3), .toplist .what { break-after: avoid; }
+  .pins > *, .toplist table.corners tbody td:first-child { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+/* The home page's one menu of cities and the four answers it fills (home.js). */
+form.pick { max-width: 34rem; align-items: center; flex-wrap: wrap; }
+form.pick label { font-weight: 600; }
+section.task .answer b { display: block; font-size: 28px; line-height: 1.15; }
+section.task .answer b:empty { display: none; }
+section.task .go a { font-weight: 600; }
+p#picked:empty { display: none; }
+p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; max-width: none; }
+@media print { p#picked, p.example + p.also { display: none; } }

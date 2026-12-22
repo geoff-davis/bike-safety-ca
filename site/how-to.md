@@ -22,7 +22,7 @@ Start from the [list of cities](../index.html). Each city has one page, with up 
 | Part of the city's page | What it shows | What it is good for |
 | --- | --- | --- |
 | **Crash map** | Every injury crash involving a cyclist that police recorded, on a map you can filter | Seeing what has happened on a street or at an intersection, and how |
-| **Risky intersections** | The intersections a crash model ranks highest, from each one's own record and the record of similar intersections. Below them, **More crashes than similar intersections** lists the ones with more bike crashes on record than a similar intersection would usually have | Finding intersections worth a look, including busy ones with no bike crash on record and quiet ones with more crashes than similar intersections |
+| **The two lists of intersections** | At the top of the page, with a map. **Stand-out** lists the ones with more bike crashes on record than a similar intersection would usually have. **Risky** lists the ones a crash model ranks highest, from each one's own record and the record of similar intersections | Finding intersections worth a look, including busy ones with no bike crash on record and quiet ones with more crashes than similar intersections |
 | **Walking and cycling routes** | Where people would walk or cycle to a school or a downtown, and where those routes meet traffic | Finding the streets and crossings that many routes share, and the changes that would open better routes |
 | **Bike injuries treated in hospital** | Emergency visits and admissions for bicycle injuries, for the county and the state | Showing how many people are hurt, including in the falls and crashes that police reports miss |
 
@@ -94,22 +94,22 @@ The streets and crossings that many routes share and that rank as priorities are
 
 ## Find intersections to investigate
 
-Start from a city's page, under **Risky intersections**.
+Start at the top of a city's page.
 
-A city's page has two lists of intersections, and they answer different questions.
+A city's page has two lists of intersections, and they answer different questions. The numbers on the map beside each list match its rows. Press **Stand-out** or **Risky** to change which list you see. A city with nothing on the first list shows both, with no buttons.
 
 - **Risky intersections**: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast. The estimate is given per 10 years, beside the crashes recorded over the years of the ranking. Don't compare the two directly: the records cover more years than the estimate, 12 against 10, say.
 - **More crashes than similar intersections (“Stand-out” for short)**: more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list. A busy intersection with 5 crashes may be ordinary, and a quiet one with 3 may not be.
 
-An intersection on the second list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
+An intersection on the stand-out list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
 ![The Risky intersections part of a city's page, with both lists of intersections](../images/how-to/two-lists.png)
 
-In the picture, Miramar Avenue / North Mills Avenue is third on the second list: 6 bike crashes recorded in the years of the ranking, where a similar intersection would usually have about 1.4. It is not near the top of the first list. The crash map shows what to ask about it: the 5 right turns across cyclists in the pictures above.
+The picture shows an earlier layout of the page, with one list under the other. In it, Miramar Avenue / North Mills Avenue is third on the stand-out list: 6 bike crashes recorded in the years of the ranking, where a similar intersection would usually have about 1.4. It is not near the top of the risky list. The crash map shows what to ask about it: the 5 right turns across cyclists in the pictures above.
 
-1. Read **Risky intersections** on the city's page. It names the top intersections, with the bike crashes recorded at each and our estimate for that intersection. "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
+1. Press **Risky** and read **Risky intersections**. It names the top intersections, with the bike crashes recorded at each and our estimate for that intersection. Under "How this is worked out", "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
-3. Read **More crashes than similar intersections**, just below. The first list is mostly busy intersections. This second list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the first list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. Where 2 or more of an intersection's crashes on the crash map were the same kind of collision, the line names it.
+3. Press **Stand-out** and read **More crashes than similar intersections**. The risky list is mostly busy intersections. The stand-out list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the risky list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. Where 2 or more of an intersection's crashes on the crash map were the same kind of collision, the line names it.
 4. Follow the link under that list to see all of those intersections on the map. Click one for its record, then **See this intersection's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.
 5. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them.
 
