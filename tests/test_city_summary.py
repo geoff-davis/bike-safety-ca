@@ -477,10 +477,10 @@ def test_trips_in_all_name_only_the_destinations_studied() -> None:
     held = made_up(corners=1, kids=0)
     held["numbers"]["corner.1.trips"] = n(233)
     entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
-    line = c._routes(c.Facts(held), entry)
+    line = "".join(c._routes(c.Facts(held), entry))
     assert "on estimated routes to schools." in line and "other" not in line
     entry["destination_kinds"] = ["downtown", "other", "school"]
-    line = c._routes(c.Facts(held), entry)
+    line = "".join(c._routes(c.Facts(held), entry))
     assert "to downtown, other destinations and schools" in line
 
 
@@ -561,7 +561,7 @@ def test_a_corridor_names_the_corner_each_count_is_from() -> None:
         "trips_corner": "A St / 2nd",
         "routes": routes | {"schools": ["Elm School"]},
     }
-    line = c._routes(c.Facts(held), entry)
+    line = "".join(c._routes(c.Facts(held), entry))
     assert (
         "The walking routes to school of an estimated 60 students pass through A St / 1st each"
         " school day." in line
@@ -667,9 +667,9 @@ def test_a_trip_count_under_the_floor_is_not_given() -> None:
     held = made_up(corners=1, kids=0)
     held["numbers"]["corner.1.trips"] = n(F.SHOWN_TRIPS - 1)
     entry = held["entries"][0] | {"trips": "corner.1.trips", "destination_kinds": ["school"]}
-    assert "trips in all" not in c._routes(c.Facts(held), entry)
+    assert "trips in all" not in "".join(c._routes(c.Facts(held), entry))
     held["numbers"]["corner.1.trips"] = n(F.SHOWN_TRIPS)
-    assert "trips in all" in c._routes(c.Facts(held), entry)
+    assert "trips in all" in "".join(c._routes(c.Facts(held), entry))
     held["numbers"]["p.people"] = n(F.SHOWN_TRIPS - 1)
     held["numbers"]["p.walk"] = n(F.SHOWN_TRIPS - 1)
     held["numbers"]["p.bike"] = n(F.SHOWN_TRIPS + 5)
