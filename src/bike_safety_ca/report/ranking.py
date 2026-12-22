@@ -93,11 +93,15 @@ UNUSUAL_HINT = (
     "usually have, judged from their car crashes and from the bike crashes along their "
     "streets."
 )
-UNUSUAL_TESTED = (
-    "In a final test on later years in 37 cities held back while the model was built, "
-    "intersections picked this way went on to record 3.1 times the bike crashes the model "
-    "judged usual for them (between 2.5 and 3.8 times, allowing for chance)."
+# The held-out test's figure for the list as it is picked now, with the spread power 1.4
+# (docs/forecasting_model.md, section 5.6, "Run again"): run it again if the rule or the
+# model's spread changes. Not called held back: eight of the cities helped choose 1.4.
+UNUSUAL_RESULT = (
+    "In a test on the later years of 37 California cities, intersections picked this way "
+    "went on to have about 2.6 times the bike crashes the model judged usual for them"
 )
+UNUSUAL_RANGE = "between 2.2 and 3.2 times, allowing for chance"
+UNUSUAL_TESTED = f"{UNUSUAL_RESULT} ({UNUSUAL_RANGE})."
 
 CREDIT = (
     "*Data: crash records from the Transportation Injury Mapping System (TIMS), Safe "
