@@ -244,3 +244,17 @@ santa-rosa/corner/lewis-road-mendocino-avenue-steele-lane
 sunnyvale/corner/east-remington-drive-sunnyvale-saratoga-road
 sunnyvale/corner/hollenbeck-avenue-north-stelling-road-west-homestead-road
 sunnyvale/corner/north-mathilda-avenue-west-california-avenue
+# Added from the build published 2026-12-22 (d62a49b).
+alameda/corner/fernside-boulevard-gibbons-drive-high-street
+concord/corner/detroit-avenue-monument-boulevard
+concord/corner/gill-drive-grant-street-f114a8
+concord/corner/monument-boulevard-the-trees-drive-victory-lane
+fairfield/corner/beck-avenue-820c75
+hayward/corner/a-street-grand-street-western-boulevard
+los-altos/corner/north-foothill-boulevard-vista-knoll-boulevard
+mountain-view/corner/north-rengstorff-avenue-west-middlefield-road
+oakland/corner/14th-street-harrison-street
+oakland/corner/grand-avenue-harrison-street
+palo-alto/corner/alma-street-east-charleston-road
+redwood-city/corner/bridge-parkway-redwood-shores-parkway
+santa-rosa/corner/avalon-avenue-sebastopol-road
