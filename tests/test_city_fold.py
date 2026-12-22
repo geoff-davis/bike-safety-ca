@@ -159,8 +159,9 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     # figure leads, and the list's crashes are not totalled against the usual count.
     page, _ = _town(tmp_path, CORNERS)
     said = (
-        f"{ranking.UNUSUAL_RESULT}. Of the 7 on this list, 6 have more than 2 bike crashes"
-        " on record. The other has only 2, too few to be sure."
+        f"{ranking.UNUSUAL_RESULT}. The evidence is stronger at 6 of these 7"
+        " intersections. The other one has had only 2 bike crashes, too few to be sure it"
+        " stands out."
     )
     assert f'<p class="finding">{said}</p>' in page
     assert page.index(said) < page.index('<table class="corners"', page.index('id="unusual"'))
@@ -193,21 +194,34 @@ def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
     ("weak", "said"),
     [
         ([], ""),
-        ([False], " The one intersection on this list has more than 2 bike crashes on record."),
-        ([True], " The one intersection on this list has only 2 bike crashes on record, too few"),
-        ([True] * 3, " All 3 on this list have only 2 bike crashes on record, too few"),
-        ([False] * 3, " All 3 on this list have more than 2 bike crashes on record."),
-        ([False, True, True], " Of the 3 on this list, 1 has more than 2 bike crashes on record."),
+        ([False], " The one intersection on this list has had at least 3 bike crashes."),
         (
-            [False, False, True, True],
-            " 2 have more than 2 bike crashes on record. The other 2 have",
+            [True],
+            " The one intersection on this list has had only 2 bike crashes, too few to be sure"
+            " it stands out.",
+        ),
+        (
+            [True] * 3,
+            " All 3 intersections on this list have had only 2 bike crashes each, too few to be"
+            " sure they stand out.",
+        ),
+        ([False] * 2, " Both intersections on this list have had at least 3 bike crashes."),
+        ([False] * 3, " All 3 intersections on this list have had at least 3 bike crashes."),
+        (
+            [False, True, True],
+            " The evidence is stronger at 1 of these 3 intersections. The other 2 have had only"
+            " 2 bike crashes each, too few to be sure they stand out.",
+        ),
+        (
+            [False, False, True],
+            " The evidence is stronger at 2 of these 3 intersections. The other one has had only"
+            " 2 bike crashes, too few to be sure it stands out.",
         ),
     ],
 )
 def test_the_finding_says_how_many_rest_on_too_few_crashes(weak: list[bool], said: str) -> None:
     found = site.listed_finding(pd.DataFrame({"weak": weak}))
-    assert said in found
-    assert bool(found) == bool(weak)
+    assert found == (f"{ranking.UNUSUAL_RESULT}.{said}" if weak else "")
 
 
 def test_changed_corners_still_watched_are_listed_with_their_notes(tmp_path: Path) -> None:
@@ -355,8 +369,8 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     assert "too few to be sure, so none is in the table.</p>" in page
     assert "“Show more” has the crash map's first 1, numbered as on the map" in page
     assert (
-        " The one intersection on this list has only 2 bike crashes on record, too few to be"
-        " sure.</p>" in page
+        " The one intersection on this list has had only 2 bike crashes, too few to be sure"
+        " it stands out.</p>" in page
     )
     assert "See these intersections on the map" in page
     assert "is not listed here" not in page
