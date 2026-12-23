@@ -3270,6 +3270,82 @@ TASK_ICONS = {
 }
 
 
+def _task(section: str, figure: str, says: str, to: str, label: str) -> dict[str, str]:
+    """One of a city's four answers on the home page: its figure (may be empty), what the
+    figure is, and where it leads (``to`` empty: nowhere)."""
+    return {"s": section, "n": figure, "t": says, "h": to, "a": label}
+
+
+def _answers(site: Site, city: City) -> list[dict[str, str]]:
+    """What the home page says of a city once it is picked, one for each of ``HOME_TASKS``."""
+    look, county = glance(city), site.counties[city.county]
+    crashes, listed, routes, hospital = (section for section, *_ in HOME_TASKS)
+    over = f"{look.years[0]}–{look.years[1]}" if look.years else ""
+    missing = f" ({MISSING})" if reporting_caution(city) else ""
+    out = [
+        _task(
+            crashes,
+            f"{look.cyclist:,}" if look.years else "",
+            f"bike crash{'' if look.cyclist == 1 else 'es'} recorded by police, {over}{missing}"
+            if look.years
+            else "Every bike crash police recorded, on a map",
+            _door(city, "crashes"),
+            "Open the crash map",
+        )
+    ]
+    ranked = bool(corners(city))
+    odd = unusual(city) if ranked else None
+    if odd is None:
+        says = "The intersections the crash model ranks highest" if ranked else ""
+        out.append(
+            _task(listed, "", says, _door(city, "model"), "See the risky intersections")
+            if ranked
+            else _task(listed, "", f"No list of intersections for {city.name} yet", "", "")
+        )
+    else:
+        few = int(odd.weak.sum()) if len(odd) else 0
+        strong = len(odd) - few
+        says = (
+            f"intersection{'' if strong == 1 else 's'} with stronger evidence of more crashes"
+            " than similar ones"
+            + (f". {few:,} more on only {crash_history.FEW} crashes" if few else "")
+        )
+        out.append(
+            _task(listed, f"{strong:,}", says, _door(city, "unusual"), "See the intersections")
+        )
+    kinds = _study_kinds(route_studies(city))
+    if kinds:
+        to = " and ".join(
+            {"schools": "to school", "stations": "to stations"}.get(k, "around town") for k in kinds
+        )
+        out.append(
+            _task(
+                routes,
+                "",
+                f"Likely walking and cycling routes {to}",
+                _door(city, "routes"),
+                "See the routes",
+            )
+        )
+    else:
+        out.append(_task(routes, "", f"No route study for {city.name} yet", "", ""))
+    where = (
+        (f"county/{county.id}/index.html", county.name)
+        if county.hospital
+        else ("state/index.html", "California")
+    )
+    out.append(
+        _task(
+            hospital,
+            "",
+            "Bike injuries treated in hospital, by where patients live, not a city total",
+            where[0],
+            f"See {where[1]}",
+        )
+    )
+    return out
+
+
 def _finding(shown: Sequence[City]) -> str:
     """One real finding, as an example of what the site holds: of the intersections first
     on each city's stand-out list, the one with the most crashes, where the record is
@@ -3299,48 +3375,94 @@ def _finding(shown: Sequence[City]) -> str:
     )
 
 
-def _city_menu(shown: Sequence[City]) -> str:
-    """The home page's one menu of cities, under its search: the short way to a city's own
-    page (Geoff, 2026-12-23). With no script its button leads to the table of cities."""
-    if not shown:
-        return ""
-    options = "".join(
-        f'<option value="{c.id}/index.html">{e(c.name)}</option>'
+# "Use my location", beside each menu of cities: shown by pick.js where the browser can
+# answer, with a line under it for what came of it.
+LOCATE = (
+    '<button type="button" class="locate" hidden><svg width="18" height="18" viewBox="0 0 24 24"'
+    ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+    '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>'
+    "<span>Use my location</span></button>"
+)
+LOCATED = '<p class="sub located" role="status"></p>'
+
+
+def _city_options(shown: Sequence[City]) -> str:
+    """The choices of the home page's two menus of cities, the same in both."""
+    return '<option value="">Choose a city</option>' + "".join(
+        f'<option value="{c.id}/index.html" data-city="{c.id}">{e(c.name)}</option>'
         for c in sorted(shown, key=lambda c: c.name)
     )
+
+
+def _city_menu(shown: Sequence[City]) -> str:
+    """The home page's menu of cities under its search: the short way to a city's own page
+    (Geoff, 2026-12-23). With no script its button leads to the table of cities."""
+    if not shown:
+        return ""
     return (
         '<form class="pick" action="#cities"><label for="pick-city">Or pick a city</label>'
-        f'<select id="pick-city"><option value="">Choose a city</option>{options}</select>'
-        '<button type="submit">See city overview</button></form>'
+        f'<select id="pick-city">{_city_options(shown)}</select>'
+        f'<button type="submit">See city overview</button><div>{LOCATE}</div></form>{LOCATED}'
     )
+
+
+# California's outline, roughly, as ``[lat, lon, lat, lon, ...]``: the two straight lines on
+# the north and east, the Colorado River, the border with Mexico, and a line out at sea past
+# the islands. pick.js allows it 5 miles, so it only tells who is clearly out of the state.
+CALIFORNIA = (
+    *(42.0, -124.4, 42.0, -120.0, 39.0, -120.0, 35.0, -114.63, 34.87, -114.63, 34.71, -114.49),
+    *(34.45, -114.38, 34.29, -114.14, 34.17, -114.25, 34.08, -114.43, 33.93, -114.53),
+    *(33.6, -114.53, 33.41, -114.72, 33.03, -114.68, 33.03, -114.47, 32.72, -114.72),
+    *(32.53, -117.13, 32.53, -118.6, 33.2, -119.7, 33.9, -120.6, 34.6, -120.8, 35.6, -121.4),
+    *(36.6, -122.1, 37.5, -122.7, 37.7, -123.1, 38.9, -123.9, 40.4, -124.5, 42.0, -124.4),
+)
+
+
+def city_lines(shown: Sequence[City]) -> dict[str, Any]:
+    """For pick.js to find which city a visitor is in: each city's line as its crash map draws
+    it, to 4 decimals (about 10 m), and the state's. The browser asks for the file only on a
+    press."""
+    lines = {}
+    for city in shown:
+        page = found(city, "crash-map.html")
+        rings = route_popups.city_rings(page.read_text()) if page else []
+        if rings:
+            lines[city.id] = [[round(v, 4) for v in ring] for ring in rings]
+    return {"cities": lines, "state": CALIFORNIA}
 
 
 def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
-    """The home page's four common tasks: what each one shows and a link to where every city
-    has it. They are the same whatever city is chosen in the menu above, which opens the
-    city's page: nobody is likely to choose a city and then not press its button (Geoff,
-    2026-12-23)."""
+    """The home page's four common tasks under a second menu of cities (Geoff, 2026-12-23).
+    A city picked, in either menu, fills each task with its figure and its link (pick.js).
+    With no script there is no second menu, and each task links to where every city has it."""
     if not shown:
         return ""
     hospital = any(k.hospital for k in counties)
+    held = json.dumps({c.id: _answers(site, c) for c in shown}).replace("</", "<\\/")
     cards = []
     for section, title, what in HOME_TASKS:
         at_hospital = section == HOME_TASKS[3][0]
         if at_hospital and not hospital and not site.state_reports:
             continue
-        start = ("#hospital", "All counties") if at_hospital else ("#cities", "All cities")
+        # The table of cities is the same for three tasks, so once a city can be picked
+        # here, the script drops those links: they lead to no task (Geoff, 2026-12-23).
+        go = (
+            '<p class="go"><a href="#hospital">All counties</a></p>'
+            if at_hospital
+            else '<p class="go"><a href="#cities" data-plain>All cities</a></p>'
+        )
         how = (
             f'<p class="sub"><a href="{GUIDE_PAGE}#{section}">How, step by step</a></p>'
             if _in_guide(site, section)
             else ""
         )
         cards.append(
-            f'<section class="task">'
+            f'<section class="task" data-task="{section}">'
             '<div class="task-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"'
             ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
             f' stroke-linejoin="round" aria-hidden="true">{TASK_ICONS[section]}</svg></div>'
-            f"<h3>{e(title)}</h3><p>{e(what)}</p>"
-            f'<p class="go"><a href="{start[0]}">{start[1]}</a></p>{how}</section>'
+            f'<h3>{e(title)}</h3><p class="answer"><b></b> <span>{e(what)}</span></p>'
+            f"{go}{how}</section>"
         )
     also = (
         '<p class="also">Or compare <a href="region/index.html">cities side by side</a></p>'
@@ -3349,7 +3471,13 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
     )
     return (
         '<h2 id="tasks">What you can find here</h2>'
+        '<div class="pick" id="task-pick" hidden>'
+        '<label for="task-city">Pick a city to see its figures and links</label>'
+        f'<select id="task-city">{_city_options(shown)}</select>{LOCATE}'
+        f'<a class="overview" href="#cities" hidden></a></div>{LOCATED}'
         f'<div class="tasks">{"".join(cards)}</div>{_finding(shown)}{also}'
+        f'<script type="application/json" id="city-answers">{held}</script>'
+        f'<script src="{PICK_SCRIPT}" defer></script>'
     )
 
 
@@ -3403,6 +3531,9 @@ BAR_EM = 5.0
 # beside it (from report/vendor, the crash map's own copy).
 HOME_SCRIPT = "home.js"
 CITY_SCRIPT = "city.js"
+# Its two menus of cities, and the city lines "Use my location" asks for.
+PICK_SCRIPT = "pick.js"
+CITY_LINES = "city-lines.json"
 LEAFLET = ("leaflet.js", "leaflet.css", "LEAFLET_LICENSE")
 SEARCH_ICON = (
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
@@ -5782,7 +5913,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         target.write_text(text)
         written.append(target)
 
-    for name in ("style.css", SEARCH_SCRIPT, HOME_SCRIPT, CITY_SCRIPT, *ICONS, *FONTS):
+    for name in ("style.css", SEARCH_SCRIPT, HOME_SCRIPT, PICK_SCRIPT, CITY_SCRIPT, *ICONS, *FONTS):
         _copy(Path(str(resources.files("bike_safety_ca.site").joinpath(name))), out / name)
     vendor = resources.files("bike_safety_ca.report").joinpath("vendor")
     for name in LEAFLET:
@@ -6042,6 +6173,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     (out / SEARCH_INDEX).write_text(
         json.dumps(search_index(site, out), ensure_ascii=False, separators=(",", ":"))
     )
+    (out / CITY_LINES).write_text(json.dumps(city_lines(site.cities), separators=(",", ":")))
     page("404.html", missing_page(site))
     if not site.public:
         (out / HEADERS).write_text(NO_INDEX)

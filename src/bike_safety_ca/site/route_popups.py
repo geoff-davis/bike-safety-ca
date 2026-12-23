@@ -171,6 +171,21 @@ def _after(text: str, pattern: str) -> Any:
         return None
 
 
+def city_rings(text: str) -> list[list[float]]:
+    """The city line a crash map draws: its rings, each ``[lat, lon, lat, lon, ...]``. Empty
+    where the map has none, or where its line is some other area's."""
+    line = (
+        _after(text, r"\bCITYLINE\s*=\s*")
+        if _after(text, r"\bLINE_IS_CITY\s*=\s*") is True
+        else None
+    )
+    return [
+        [float(v) for v in r]
+        for r in line or []
+        if isinstance(r, list) and all(_number(v) for v in r)
+    ]
+
+
 class _Map:
     """What one crash map holds, read once, and its pop-ups' words."""
 
@@ -203,16 +218,7 @@ class _Map:
         said = _held(text, "SAID")
         self.said: dict[str, str] = said if isinstance(said, dict) else {}
         self.city = html.unescape(str(_after(text, r"\bCITY\s*=\s*") or ""))
-        line = (
-            _after(text, r"\bCITYLINE\s*=\s*")
-            if _after(text, r"\bLINE_IS_CITY\s*=\s*") is True
-            else None
-        )
-        self.rings = [
-            [(float(r[i]), float(r[i + 1])) for i in range(0, len(r) - 1, 2)]
-            for r in line or []
-            if isinstance(r, list) and all(_number(v) for v in r)
-        ]
+        self.rings = [list(zip(r[::2], r[1::2], strict=False)) for r in city_rings(text)]
         self.gaps = any(k.get("r") != i + 1 for i, k in enumerate(self.ranked))
         self.rank_at = {key(k["lat"], k["lon"]): k for k in self.ranked if self._placed(k)}
         self.un_at = {key(k["lat"], k["lon"]): k for k in self.unusual if self._placed(k)}
