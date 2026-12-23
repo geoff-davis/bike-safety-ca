@@ -61,15 +61,11 @@ BARS = 172
 RUN = "window.addEventListener('load',()=>setTimeout(()=>{%s},1500));"
 # A pop-up is photographed whole, not part-way through fading in.
 STILL = ".leaflet-popup{opacity:1!important;transition:none!important}"
-# A page of the site with only the parts of <main> from one heading to another, under
+# A page of the site with only the parts of <main> from one of its blocks to another, under
 # the words that its crashes are made up.
 PART = """
 const main=document.querySelector("main"),kids=[...main.children];
-const at=id=>kids.findIndex(k=>k.id===id);
-// Where the part after the heading named ends: the next section heading, or a card or credit
-// line, which may come without one (the city's page leaves out a section it has nothing for).
-const ends=k=>k.tagName==="H2"||k.tagName==="SECTION"||k.matches(".nostudy,.credit");
-const next=id=>{const i=at(id),j=kids.findIndex((k,n)=>n>i&&ends(k));return j<0?kids.length:j;};
+const at=what=>kids.findIndex(k=>k.matches(what));
 const first=%(first)s,last=%(last)s;
 kids.forEach((k,i)=>{if(i<first||i>=last)k.remove();});
 document.querySelector("footer").remove();
@@ -94,6 +90,9 @@ CLOSE = (
     # In the window's own unit: Chrome lays the page out again, taller, for the picture.
     'm_.style.height="calc(100vh - "+m_.getBoundingClientRect().top+"px)";map.invalidateSize();'
 )
+# The crash map without its choice of background, which lies over the map on a wide screen
+# and, in a page opened from a file as here, has a note that the site's visitors never see.
+CLEAR = 'document.querySelector(".leaflet-control-layers").style.display="none";'
 # The crash map: a box round the three view buttons.
 BOX = (
     'document.getElementById("seg").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
@@ -214,7 +213,7 @@ def main() -> None:
         # A stand-in guide, so that the pages' bar has its "How to use" link.
         (work / "how-to.md").write_text("# How to use this site\n")
         www = work / "www"
-        site.build(site.load(work / "cities.yaml", work), www, thumbnails=False)
+        site.build(site.load(work / "cities.yaml", work), www)
 
         city, crash_map = www / "demo" / "index.html", www / "demo" / "crash-map.html"
         text = crash_map.read_text()
@@ -224,11 +223,12 @@ def main() -> None:
         lat, lon = float(corner.latitude), float(corner.longitude)
 
         IMAGES.mkdir(parents=True, exist_ok=True)
-        shot(city, "city-page", (PAGE, 1200), script=part("0", 'next("")'), trim=True)
-        shot(
-            city, "two-lists", (PAGE, 2000), script=part('at("model")', 'next("model")'), trim=True
-        )
-        shot(crash_map, "crash-map", (WIDE, 800))
+        # The page's first screen, cut under the third row of its list; then its block of the
+        # two lists alone.
+        lists = 'at(".toplists")'
+        shot(city, "city-page", (PAGE, 1060), script=part("0", f"{lists}+1"))
+        shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
+        shot(crash_map, "crash-map", (WIDE, 800), script=CLEAR)
         # The corner sits below the middle, so that its pop-up is all in the picture.
         popup = POPUP % {"lat": lat, "lon": lon}
         shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
@@ -239,7 +239,7 @@ def main() -> None:
         )
         # The controls as they are before the change: the two other views put the filters away.
         shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
-        shot(crash_map, "risk", (WIDE, 800), "?view=risk")
+        shot(crash_map, "risk", (WIDE, 800), "?view=risk", CLEAR)
         # The corner's number in the list is its number on the map (``unOf`` in the page).
         opened = f"unOf.get({int(corner.name) + 1}).openPopup();"
         # The corner sits below the middle, so that its pop-up is all in the picture.
