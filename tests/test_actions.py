@@ -2201,8 +2201,16 @@ def _cut_with(*nodes: dict) -> dict:
     }
 
 
-def test_only_a_crosswalk_across_the_crossed_road_answers_a_missing_one() -> None:
-    """A route study's "crosswalk unknown" point is dropped for a marked crosswalk across
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "crosswalk unknown (none on the map)",
+        # exports made since walkbike-routes changed its words
+        "no crosswalk recorded on the map (check on site)",
+    ],
+)
+def test_only_a_crosswalk_across_the_crossed_road_answers_a_missing_one(missing: str) -> None:
+    """A route study's missing-crosswalk point is dropped for a marked crosswalk across
     the road it scores, not for one across the side street (Sladky Avenue at Springer)."""
     side = {
         "id": 1,
@@ -2219,7 +2227,7 @@ def test_only_a_crosswalk_across_the_crossed_road_answers_a_missing_one() -> Non
         "lat": 37.0,
         "lon": -122.0,
         "why": "crossing Main Road: 5,000 to 10,000 vehicles a day (+1); 35 mph or faster (+1);"
-        " crosswalk unknown (none on the map) (+1)",
+        f" {missing} (+1)",
     }
     assert F.still_priority(place, _cut_with(side))
     assert F.still_priority(place, _cut_with(far))

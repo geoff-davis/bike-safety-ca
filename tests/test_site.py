@@ -5204,3 +5204,28 @@ def test_published_corner_pages_of_a_city_the_site_does_not_show_stop_the_load(
     (config.parent / site.PUBLISHED_CORNERS).write_text("Bad Town/corner/a-b\n")
     with pytest.raises(ValueError, match="not a corner page address"):
         site.load(config, tmp_path)
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("kind", ["school", "station"])
+def test_a_route_study_s_old_and_new_reasons_read_alike(own: bool, kind: str) -> None:
+    """An export's own words changed to the site's (walkbike-routes ``Wording``): one made
+    before and one made after read the same on the city page."""
+    study = {
+        "credits": ["Local sidewalks: Made-up list"] if own else [],
+        "destinations": [{"id": "a", "kind": kind}],
+    }
+    traffic = ", on a street with 10,000 to 20,000 vehicles a day (+2); "
+    any_trip = (
+        "among the busiest 10% of streets for car trips to the destination"
+        " (such as school drop-off) (+1); "
+    )
+    school = "in the top 10% of streets for school drop-off traffic (+1); "
+    recorded = "on record" if own else "recorded on the map"
+    old = f"no known sidewalk{traffic}{any_trip}crosswalk unknown (none on the map) (+1)"
+    new = (
+        f"no sidewalk {recorded} (check on site){traffic}"
+        f"{school if kind == 'school' else any_trip}"
+        "no crosswalk recorded on the map (check on site) (+1)"
+    )
+    assert site._route_words(old, study) == site._route_words(new, study) == site._plain(new)
