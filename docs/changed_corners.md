@@ -54,8 +54,8 @@ named under "Changed, still watching" with "too few to be sure", as the city pag
 names it (since 2026-12-20; before then it stayed among the report's places to watch).
 A corner that has left the list after its four years is not listed either.
 
-Six cities have lists of changes so far: San Francisco, Oakland, Berkeley, Cupertino,
-Palo Alto and Los Altos.
+Eight cities have lists of changes so far: San Francisco, Oakland, Berkeley, Cupertino,
+Palo Alto, Los Altos, Mountain View and Menlo Park (one corner).
 
 ### What readers see
 
@@ -80,7 +80,11 @@ The changes come from lists in `config/streets/`, one per city or source.
 
 - **San Francisco.** SFMTA's quick-build updates and project pages. Each change is dated
   to the month a source gives for the end of the work. Three projects are marked paint
-  only: Brannan Street, California Street and Mission Street/Geneva Avenue.
+  only: Brannan Street, California Street and Mission Street/Geneva Avenue. Projects
+  finished since July 2022 are in a second list, `san_francisco_changes.yaml`, where
+  Guerrero Street, Larkin Street, Franklin Street and Lincoln Way are paint only. The
+  list check needs both files:
+  `--changes config/streets/sf_quick_builds.yaml config/streets/san_francisco_changes.yaml`.
 - **Oakland.** The City of Oakland's "Oakland Bikeway Projects" open dataset, dated to
   the month each project was done. Many of these projects were striped as part of
   repaving, and most are paint.
@@ -88,6 +92,10 @@ The changes come from lists in `config/streets/`, one per city or source.
   source and the words that give it. Projects whose dates could not be confirmed are
   kept apart, with the reason.
 - **Los Altos.** Known street redesigns from public sources.
+- **El Camino Real.** Caltrans's repaving, with bike lanes and new crosswalks, was
+  finished by October 2025. It is listed for all four cities it runs through: Mountain
+  View, Los Altos, Palo Alto and Menlo Park. Mountain View's list also has the
+  California Street pilot.
 
 In Oakland, Berkeley, Cupertino and Palo Alto, each project is matched to the
 intersections along it: those on the project's street within 20 m of the line of the
@@ -231,7 +239,8 @@ So the watch is four years, for every corner.
 
 ### The effect in December 2026
 
-Across the six cities, 18 changed corners that stood out on crashes over the whole
+These counts were made before San Francisco's second list, El Camino Real, Mountain View
+and Menlo Park were added. Across the six cities listed then, 18 changed corners that stood out on crashes over the whole
 record were off the lists (14 in San Francisco, 2 in Berkeley and 2 in Oakland), 10 were
 back on (8 in San Francisco, 1 in Berkeley and 1 in Cupertino), and 9 were watched (3 in
 Berkeley, 3 in Oakland, 2 in Palo Alto and 1 in Los Altos). Compared with the rule this

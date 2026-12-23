@@ -151,3 +151,17 @@
     - url: https://www.paloalto.gov/Departments/Public-Works/Engineering-Services/Engineering-Projects/Highway-101-Pedestrian-Bike-Bridge-Project
       quote: "The project was opened to the public on November 20, 2021 with a ribbon-cutting ceremony plus a community celebration."
   overlaps: []
+- id: pa-el-camino-real
+  city: Palo Alto
+  street: El Camino Real (State Route 82)
+  from: Mountain View city limit
+  to: Sand Hill Road
+  month: "2025-10"
+  precision: finished by 2025-10-06, when Caltrans announced it; the city's page says fall 2025 (actual)
+  change: repaving, Class II and Class IV bike lanes in place of parking, high-visibility crosswalks, accessible signals
+  kind: protected_bike_lane
+  sources:
+    - url: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Caltrans-El-Camino-Real-Pavement-Improvements-Project
+      quote: "End Construction: Fall 2025 (Actual)"
+  overlaps: []

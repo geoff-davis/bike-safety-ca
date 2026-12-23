@@ -1,0 +1,530 @@
+# Mountain View street projects, mapped to intersections. Gathered December 2026.
+# El Camino Real (State Route 82): Caltrans's project runs from 0.7 mile south of
+# State Route 237 to Sand Hill Road. Its bike lanes stop at Sylvan Avenue / The
+# Americana (Mountain View Voice, May 12, 2025), so that corner is ends_here and none
+# south of it is listed.
+# California Street pilot: work began in March 2025, and the Mountain View Voice called
+# it complete on July 28, 2026. No source found gives the month it was finished, so
+# 2026-07 is the latest it can be.
+# note_only: ends_here where the project only ends at the intersection. Such a change
+# gives the corner a dated note and never takes it off the ranked list.
+# Kept apart from changes.yaml, which the city reports read; the format is the same.
+- city: mountain-view
+  streets:
+  - Jordan Avenue
+  - West El Camino Real
+  at:
+  - 37.39855
+  - -122.10827
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Showers Drive
+  - West El Camino Real
+  at:
+  - 37.39933
+  - -122.10998
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - San Antonio Road
+  - West El Camino Real
+  at:
+  - 37.40127
+  - -122.1136
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Del Medio Avenue
+  - West El Camino Real
+  at:
+  - 37.40359
+  - -122.11697
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Cesano Court
+  - Los Altos Avenue
+  - West El Camino Real
+  at:
+  - 37.40465
+  - -122.11821
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - South Rengstorff Avenue
+  - West El Camino Real
+  at:
+  - 37.39577
+  - -122.10196
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Escuela Avenue
+  - West El Camino Real
+  at:
+  - 37.39308
+  - -122.09644
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Pettis Avenue
+  - West El Camino Real
+  at:
+  - 37.38953
+  - -122.09138
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Mariposa Avenue
+  - West El Camino Real
+  at:
+  - 37.39
+  - -122.09249
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - North El Monte Avenue
+  - West El Camino Real
+  at:
+  - 37.39189
+  - -122.09526
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Oak Street
+  - West El Camino Real
+  at:
+  - 37.38742
+  - -122.08707
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Miramonte Avenue
+  - South Shoreline Boulevard
+  - West El Camino Real
+  at:
+  - 37.38796
+  - -122.08838
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Mountain View Avenue
+  - West El Camino Real
+  at:
+  - 37.38839
+  - -122.08927
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Boranda Avenue
+  - West El Camino Real
+  at:
+  - 37.38432
+  - -122.08125
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Lane Avenue
+  - West El Camino Real
+  at:
+  - 37.38477
+  - -122.08217
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Hope Street
+  - West El Camino Real
+  at:
+  - 37.38541
+  - -122.08303
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Castro Street
+  - West El Camino Real
+  at:
+  - 37.38574
+  - -122.08391
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Calderon Avenue
+  - Phyllis Avenue
+  - West El Camino Real
+  at:
+  - 37.38265
+  - -122.07767
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Ehrhorn Avenue
+  - West El Camino Real
+  at:
+  - 37.38321
+  - -122.07859
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - Bonita Avenue
+  - West El Camino Real
+  at:
+  - 37.38394
+  - -122.08029
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - East El Camino Real
+  - Yuba Drive
+  at:
+  - 37.3798
+  - -122.07162
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - East El Camino Real
+  - Grant Road
+  at:
+  - 37.38038
+  - -122.07299
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - East El Camino Real
+  - Sylvan Avenue
+  - The Americana
+  at:
+  - 37.37662
+  - -122.0635
+  changes:
+  - month: 2025-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: mountain-view
+  streets:
+  - California Street
+  - Showers Drive
+  at:
+  - 37.40306
+  - -122.1062
+  changes:
+  - month: 2026-07
+    note_only: ends_here
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Ortega Avenue
+  at:
+  - 37.40137
+  - -122.10408
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - South Rengstorff Avenue
+  at:
+  - 37.39901
+  - -122.1
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Escuela Avenue
+  at:
+  - 37.3967
+  - -122.09417
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Palo Alto Avenue
+  at:
+  - 37.39394
+  - -122.08721
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Pettis Avenue
+  at:
+  - 37.39437
+  - -122.08832
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Mariposa Avenue
+  at:
+  - 37.39486
+  - -122.08953
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - South Shoreline Boulevard
+  at:
+  - 37.39302
+  - -122.08487
+  changes:
+  - month: 2026-07
+    note_only: ends_here
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
+- city: mountain-view
+  streets:
+  - California Street
+  - Mountain View Avenue
+  at:
+  - 37.3935
+  - -122.0861
+  changes:
+  - month: 2026-07
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'California Street pilot (Showers to Shoreline): fewer lanes, bikeways'
+    label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes,
+      parking-protected bikeways and mid-block crossings. Built from March 2025; complete
+      by July 2026, the month finished not found.'
+    source: https://www.mv-voice.com/transportation/2026/07/28/mountain-view-bike-lane-project-draws-mixed-reviews/
