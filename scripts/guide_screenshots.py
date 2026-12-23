@@ -61,15 +61,11 @@ BARS = 172
 RUN = "window.addEventListener('load',()=>setTimeout(()=>{%s},1500));"
 # A pop-up is photographed whole, not part-way through fading in.
 STILL = ".leaflet-popup{opacity:1!important;transition:none!important}"
-# A page of the site with only the parts of <main> from one heading to another, under
+# A page of the site with only the parts of <main> from one of its blocks to another, under
 # the words that its crashes are made up.
 PART = """
 const main=document.querySelector("main"),kids=[...main.children];
-const at=id=>kids.findIndex(k=>k.id===id);
-// Where the part after the heading named ends: the next section heading, or a card or credit
-// line, which may come without one (the city's page leaves out a section it has nothing for).
-const ends=k=>k.tagName==="H2"||k.tagName==="SECTION"||k.matches(".nostudy,.credit");
-const next=id=>{const i=at(id),j=kids.findIndex((k,n)=>n>i&&ends(k));return j<0?kids.length:j;};
+const at=what=>kids.findIndex(k=>k.matches(what));
 const first=%(first)s,last=%(last)s;
 kids.forEach((k,i)=>{if(i<first||i>=last)k.remove();});
 document.querySelector("footer").remove();
@@ -214,7 +210,7 @@ def main() -> None:
         # A stand-in guide, so that the pages' bar has its "How to use" link.
         (work / "how-to.md").write_text("# How to use this site\n")
         www = work / "www"
-        site.build(site.load(work / "cities.yaml", work), www, thumbnails=False)
+        site.build(site.load(work / "cities.yaml", work), www)
 
         city, crash_map = www / "demo" / "index.html", www / "demo" / "crash-map.html"
         text = crash_map.read_text()
@@ -224,10 +220,11 @@ def main() -> None:
         lat, lon = float(corner.latitude), float(corner.longitude)
 
         IMAGES.mkdir(parents=True, exist_ok=True)
-        shot(city, "city-page", (PAGE, 1200), script=part("0", 'next("")'), trim=True)
-        shot(
-            city, "two-lists", (PAGE, 2000), script=part('at("model")', 'next("model")'), trim=True
-        )
+        # The page's first screen, cut under the third row of its list; then its block of the
+        # two lists alone.
+        lists = 'at(".toplists")'
+        shot(city, "city-page", (PAGE, 1060), script=part("0", f"{lists}+1"))
+        shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
         shot(crash_map, "crash-map", (WIDE, 800))
         # The corner sits below the middle, so that its pop-up is all in the picture.
         popup = POPUP % {"lat": lat, "lon": lon}

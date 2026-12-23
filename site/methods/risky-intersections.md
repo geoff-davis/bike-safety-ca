@@ -11,9 +11,9 @@ Two lists come out of this, and they answer different questions:
 - **Risky intersections:** the intersections where the most bike crashes are expected. These are mostly busy intersections.
 - **More crashes than similar intersections:** the intersections with more on record than a similar intersection would usually have, busy or not.
 
-![The Risky intersections part of a city's page, with both lists of intersections](../images/how-to/two-lists.png)
+![The stand-out list on a city's page, with the Stand-out and Risky buttons above it and its five intersections numbered on a map](../images/how-to/two-lists.png)
 
-The picture is of a demo city: its streets are real, but every crash, count and rank in it is made up. The rest of this page says how each list is made, what its numbers mean and how far it has been tested.
+The picture shows the second list on a city's page, where **Stand-out** and **Risky** switch between the two. It is of a demo city: its streets are real, but every crash, count and rank in it is made up. The rest of this page says how each list is made, what its numbers mean and how far it has been tested.
 
 ## The method in brief
 

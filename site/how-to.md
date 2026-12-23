@@ -15,9 +15,9 @@ The pictures are of a demo city, Claremont. Its streets are real, but every cras
 
 ## What is on the site
 
-![The top of a city's page: its counts, and a link to each part of the page](../images/how-to/city-page.png)
+![The top of a city's page: its counts, the Stand-out and Risky buttons, and a numbered map beside the first intersections on the stand-out list](../images/how-to/city-page.png)
 
-Start from the [list of cities](../index.html). Each city has one page, with up to four parts.
+Start from the [list of cities](../index.html). Each city has one page, with up to four parts. Its counts and the two lists of intersections come first, as in the picture, and a row of links under them goes to the other parts.
 
 | Part of the city's page | What it shows | What it is good for |
 | --- | --- | --- |
@@ -34,13 +34,13 @@ Start from a city's page, then choose **Crash map**.
 
 The crash map is the record of what police wrote down, crash by crash. It shows the police-reported injury crashes involving a cyclist that could be placed on the map. Crashes with no usable location are left out. The latest year is only partly recorded, so it looks low. Start there, then see how the place compares with others.
 
-![The crash map of the demo city, with a circle at each intersection that has crashes](../images/how-to/crash-map.png)
+![The crash map of the demo city, with a circle at each intersection that has crashes and a purple ring round the ones on the stand-out list](../images/how-to/crash-map.png)
 
 1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark to see how many crashes were recorded there, in which years, how badly people were hurt and the most common kinds of collision. Zoom in further for a diagram of each collision.
 
     ![The crash map zoomed to a neighborhood, with one intersection's pop-up open](../images/how-to/corner.png)
 
-    In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 bike crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way.
+    In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 bike crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way. The purple ring round the intersection means it is on the stand-out list, and the pop-up says it is second there and 20th among the risky intersections.
 
     ![The crash map zoomed to one intersection, with a diagram of each collision](../images/how-to/diagrams.png)
 
@@ -61,9 +61,9 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     In these two views the filters are put away, with a note that they do not apply. Filters choose among recorded crashes and do not change what the model shows. They come back as you left them when you return to **Recorded crashes**.
 
-    In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. **See this intersection's crashes** in the pop-up goes to the collision diagrams.
+    In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. **See this intersection's crashes** in the pop-up goes to the collision diagrams.
 
-4. If the city has route maps, open one and look at the same place under **Where routes meet risk**.
+4. If the city has route maps, open one and look at the same place under **Where routes meet traffic danger**.
 
 The same kind of collision from the same direction, again and again, is what to show an engineer. A street with no crash on the map has not been shown to be safe.
 
@@ -81,7 +81,7 @@ The route maps have their own guide, with a picture of each layer: [How to use t
 
     ![A school's route map with the Layers box open and Where routes meet traffic danger boxed](../images/how-to/route-layers.png)
 
-    It marks the streets (S) and crossings (C) to look at first, numbered by rank, and the panel beside the map lists them, each with its reasons, such as "high traffic stress for cycling" or "no marked crosswalk on the map". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
+    It marks the streets (S) and crossings (C) to look at first, numbered by rank, and the panel beside the map lists them, each with its reasons, such as "high traffic stress for cycling" or "no crosswalk recorded on the map". The city's page lists the top places for all the schools together, as walking priorities and cycling priorities.
 
     ![The same map with the layer on: the streets and crossings marked on the map and listed beside it](../images/how-to/route-danger.png)
 
@@ -103,9 +103,9 @@ A city's page has two lists of intersections, and they answer different question
 
 An intersection on the stand-out list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
-![The Risky intersections part of a city's page, with both lists of intersections](../images/how-to/two-lists.png)
+![The stand-out list on a city's page, with the Stand-out and Risky buttons above it and its five intersections numbered on a map](../images/how-to/two-lists.png)
 
-The picture shows an earlier layout of the page, with one list under the other. In it, Miramar Avenue / North Mills Avenue is third on the stand-out list: 6 bike crashes recorded in the years of the ranking, where a similar intersection would usually have about 1.4. It is not near the top of the risky list. The crash map shows what to ask about it: the 5 right turns across cyclists in the pictures above.
+The picture shows the stand-out list, which is the one a city's page opens on. In it, Miramar Avenue / North Mills Avenue is second: 6 bike crashes recorded in the years of the ranking, where a similar intersection would usually have about 0.8. It is only 20th on the risky list. The crash map shows what to ask about it: the 5 right turns across cyclists in the pictures above.
 
 1. Press **Risky** and read **Risky intersections**. It names the top intersections, with the bike crashes recorded at each and our estimate for that intersection. Under "How this is worked out", "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
@@ -140,9 +140,9 @@ Hospital figures show how many people are hurt, including in the falls and crash
 
 ## Taking it to a meeting
 
-- **Print a map.** Every map has a print button, which prints the map as you have set it on a landscape page. On the crash map it is **Print this view**, in the row of controls. On a phone it is **Print**, and in the recorded crashes view it is at the end of **Filters**, so open Filters first. The crash map prints with the filters, the key, a scale bar, the data credits and the side panel's tables. On a route map the button is **Print**, at the right of the row above the map. On a phone it is inside **Filters**, which starts closed. A route map prints with its key and the top priority places beside it, and with the notices, sources, the view's link and the date at the foot. The side panel and the menus are left out.
+- **Print a map.** Every map has a print button, which prints the map as you have set it on a landscape page. On the crash map it is **Print**, in the row of controls. On a phone, in the recorded crashes view, it is at the end of **Filters**, so open Filters first. The crash map prints with the filters, the key, a scale bar, the data credits and the side panel's tables. On a route map the button is **Print**, at the right of the row above the map. On a phone it is inside **Filters**, which starts closed. A route map prints with its key and the top priority places beside it, and with the notices, sources, the view's link and the date at the foot. The side panel and the menus are left out.
 - **Use the ready-made prints.** Near the end of a city's page, **Printable maps and lists** has PDFs of the crash map, of the risky intersections as a map and as a list, and of a map of each top intersection.
-- **Send a link.** Every crash map and every route map has a button that copies a link to the map as you have it. That includes the map of all of a study's destinations and each destination's own map. The printable maps (PDF) have no such button. On the crash map it is **Copy link to this view** (**Copy link** on a phone). Its link opens the map at the same place, with the same view, filters and background, and with the same pop-up open, whether an intersection's or a single crash's with its collision diagram. On a route map it is **Copy link**, beside **Print** (on a phone, inside **Filters**). Its link opens the same destination, way of getting there, route model and longest trip, with the map at the same place and the same layers, background and pop-up.
+- **Send a link.** Every crash map and every route map has a button that copies a link to the map as you have it. That includes the map of all of a study's destinations and each destination's own map. The printable maps (PDF) have no such button. On the crash map it is **Copy link**. Its link opens the map at the same place, with the same view, filters and background, and with the same pop-up open, whether an intersection's or a single crash's with its collision diagram. On a route map it is **Copy link**, beside **Print** (on a phone, inside **Filters**). Its link opens the same destination, way of getting there, route model and longest trip, with the map at the same place and the same layers, background and pop-up.
 - **Say where the figures come from.** If you reuse a figure or a map, give its sources, which are on the [credits page](../credits/index.html).
 
 ## Questions and corrections
