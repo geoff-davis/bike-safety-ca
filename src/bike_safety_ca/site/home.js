@@ -1,7 +1,7 @@
-// The home page's map of the cities and its task menus (site/build.py: home_page). The search has its own script (search.js).
+// The home page's map of the cities and its menu of cities (site/build.py: home_page). The search has its own script (search.js).
 (function () {
-  // A task's menu: Go opens the place chosen. With nothing chosen the menu takes the
-  // focus. Without this script Go leads to the table of cities.
+  // The menu's button opens the page of the city chosen. With nothing chosen the menu takes
+  // the focus. Without this script the button leads to the table of cities.
   document.querySelectorAll("form.pick").forEach(function (form) {
     form.addEventListener("submit", function (event) {
       var to = form.querySelector("select");
@@ -10,34 +10,6 @@
       else to.focus();
     });
   });
-
-  // The one menu of cities fills the four answers under it with the city's own figures and
-  // links (build.py: _answers). Going back to "Choose a city" puts the first words back.
-  var menu = document.getElementById("pick-city"),
-    held = document.getElementById("city-answers");
-  if (menu && held) {
-    var answers = JSON.parse(held.textContent),
-      cards = [].map.call(document.querySelectorAll("[data-task]"), function (card) {
-        var link = card.querySelector(".go a"), says = card.querySelector(".answer span");
-        return { card: card, link: link, says: says, first: { n: "", t: says.textContent,
-          h: link.getAttribute("href"), a: link.textContent } };
-      });
-    var fill = function () {
-      var option = menu.options[menu.selectedIndex], own = answers[option.dataset.city];
-      cards.forEach(function (c) {
-        var to = own ? own.filter(function (x) { return x.s === c.card.dataset.task; })[0] : c.first;
-        c.card.querySelector(".answer b").textContent = to.n;
-        c.says.textContent = to.t;
-        c.link.textContent = to.a;
-        c.link.parentNode.hidden = !to.h;
-        if (to.h) c.link.setAttribute("href", to.h);
-        c.card.classList.toggle("filled", !!own);
-      });
-      document.getElementById("picked").textContent = own ? "Showing " + option.textContent + "." : "";
-    };
-    menu.addEventListener("change", fill);
-    fill(); // a browser may keep the choice when the page is come back to
-  }
 
   // The map: a dot for each city, its area in step with its bike crashes, that opens the
   // city's page. It is a picture to look at and pick from, so it does not pan or zoom;
