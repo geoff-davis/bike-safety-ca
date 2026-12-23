@@ -225,6 +225,17 @@ build apart from Cloudflare's email hiding and analytics (some served the earlie
 version, and `city.js` a 404, for the first few minutes); `noindex` sent; and the
 three report addresses above returning 404.
 
+Published on 2026-12-23 at 03:33 UTC, from main `51ee226`: deployment
+`7a9b759f`; the one before it, `fe1c4f3c`, is the rollback. It corrects the share
+of crashes with a rider 18 or under in four slide decks (PR 499): "About 4 in 10"
+for Los Altos, Pleasanton and Menlo Park, "About 3 in 10" for Fairfield. 327
+pages, 253 of them corner pages, none added or removed. No other page's text
+changed; a few map pictures and the order of some streets in `search.json`
+differ, as they do between two builds of the same code. The checks before the
+upload and on the live site were those of the entry above, with the four decks'
+new figures (some served the earlier page for the first few minutes).
+`site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
