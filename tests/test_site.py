@@ -3155,26 +3155,21 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     titles = re.findall(r"<h3>([^<]+)</h3>", tasks)
     assert titles == [title for _, title, _ in site.HOME_TASKS]
     assert 'Or compare <a href="region/index.html">cities side by side</a>' in tasks
-    # Each task has its picture; one menu of cities fills all four (Geoff, 2026-12-22),
-    # and with no script it and they lead to the table of cities and the counties.
+    # Each task has its picture; one menu of cities, up under the search and before the map
+    # (Geoff, 2026-12-23), opens a city's page and, with no script, leads to the table of
+    # cities. The tasks lead to that table and the counties whatever city is chosen.
     assert tasks.count('<div class="task-ic"><svg ') == 4
-    assert tasks.count('<form class="pick" action="#cities">') == tasks.count("<select") == 1
-    assert '<label for="pick-city">' in tasks and '<select id="pick-city">' in tasks
+    assert home.count('<form class="pick" action="#cities">') == home.count("<select") == 1
+    intro = home[home.index('<div class="intro">') : home.index('<div class="at-a-glance">')]
+    assert intro.index('id="find"') < intro.index('<form class="pick"')
+    assert '<label for="pick-city">Or pick a city</label><select id="pick-city">' in intro
+    assert '<button type="submit">See city overview</button>' in intro
+    for city in ("exampleton", "plainville"):
+        assert f'<option value="{city}/index.html"' in intro
     assert tasks.count('<a href="#cities">All cities</a>') == 3
     assert '<a href="#hospital">All counties</a>' in tasks
-    # Every city has a crash map; only Exampleton is ranked and has a route study.
-    found = re.search(r'id="city-answers">(.*?)</script>', tasks)
-    assert found
-    held = json.loads(found.group(1))
-    assert set(held) == {"exampleton", "plainville"}
-    to = {name: [a["h"] for a in answers] for name, answers in held.items()}
-    assert to["exampleton"][0] == "exampleton/crash-map.html"
-    assert to["plainville"][0] == "plainville/crash-map.html"
-    assert to["exampleton"][1].startswith("exampleton/index.html#")
-    assert to["exampleton"][2] == "exampleton/index.html#routes"
-    # What a city lacks is said, with no link.
-    assert to["plainville"][1:3] == ["", ""]
-    assert held["plainville"][2]["t"] == "No route study for Plainville yet"
+    for _, _, what in site.HOME_TASKS:
+        assert f"<p>{what}</p>" in tasks
     # Each task leads to its part of the guide when the guide has one.
     for section, _, _ in site.HOME_TASKS:
         assert (f'href="how-to/index.html#{section}"' in tasks) == site._in_guide(
@@ -3836,12 +3831,12 @@ def test_phone_corner_rows_fit_the_column() -> None:
 @pytest.mark.parametrize(
     ("kinds", "trips"),
     [
-        (["station", "station"], "to stations"),
-        (["downtown"], "around town"),
-        (["station", "library"], "around town"),
+        (["station", "station"], "a station"),
+        (["downtown"], "places around town"),
+        (["station", "library"], "places around town"),
     ],
 )
-def test_a_city_s_lead_names_the_trips_its_studies_cover(
+def test_a_city_s_page_names_the_trips_its_studies_cover(
     tmp_path: Path, kinds: list[str], trips: str
 ) -> None:
     # Every city with a study once read "to school and around town", whatever it
@@ -3851,14 +3846,10 @@ def test_a_city_s_lead_names_the_trips_its_studies_cover(
     out = tmp_path / "site"
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
-    # The page's lead is its totals now; the home page's answer for the city names the trips.
+    # The page's lead is its totals now; its section on routes names the trips.
     assert re.search(r'<p class="lead">Police recorded <b>[\d,]+</b> bike injury crash', city)
     assert '<meta name="description" content="Police recorded ' in city
-    home = (out / "index.html").read_text()
-    held = re.search(r'id="city-answers">(.*?)</script>', home)
-    assert held
-    said = {a["s"]: a["t"] for a in json.loads(held.group(1))["exampleton"]}
-    assert said["look-at-routes-to-a-school"] == f"Likely walking and cycling routes {trips}"
+    assert f"<p>Where people would walk or cycle to {trips}, and where" in city
 
 
 def test_a_city_s_lead_joins_the_kinds_of_its_studies() -> None:

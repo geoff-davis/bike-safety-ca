@@ -108,7 +108,7 @@ form.find div.box { position: relative; }
 form.find div.box svg { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%);
   color: var(--accent); pointer-events: none; }
 /* The four common tasks (#306): cards side by side on a wide screen, stacked on a phone,
-   each with its picture and a menu of the places it starts from. */
+   each with its picture and a link to the place it starts from. */
 div.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13.5rem, 100%), 1fr));
   gap: 1rem; margin: 1rem 0 0; }
 section.task { border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 8px;
@@ -129,9 +129,13 @@ section.task p.also { font-size: 15px; margin: .2rem 0 0; }
 section.task p a { display: inline-block; padding: .5rem 0; }
 section.task p.sub { margin: 0; }
 @media (max-width: 640px) {
-  /* A phone shows each task's words in brief: its title, menu and steps. */
-  section.task { padding-top: .8rem; }
-  div.task-ic { float: left; width: 32px; height: 32px; margin: -.1rem .6rem 0 0; }
+  /* A phone shows each task's words in brief: its title, what it shows and steps. */
+  /* The picture has a column of its own, so every line of words starts at one edge. */
+  section.task { padding-top: .8rem; display: grid; grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: .7rem; }
+  section.task > * { grid-column: 2; }
+  section.task > div.task-ic { grid-column: 1; grid-row: 1 / span 2; width: 32px; height: 32px;
+    margin: -.1rem 0 0; }
 }
 /* Words that only a screen reader says, such as what a dash in the table stands for. */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
@@ -913,12 +917,11 @@ p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00;
   main :is(h2, h3), .toplist .what { break-after: avoid; }
   .pins > *, .toplist table.corners tbody td:first-child { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
-/* The home page's one menu of cities and the four answers it fills (home.js). */
-form.pick { max-width: 34rem; align-items: center; flex-wrap: wrap; }
-form.pick label { font-weight: 600; }
-section.task .answer b { display: block; font-size: 28px; line-height: 1.15; }
-section.task .answer b:empty { display: none; }
+/* The home page's one menu of cities, under its search (home.js). */
+form.pick { max-width: 36rem; align-items: center; flex-wrap: wrap; margin-top: -.6rem; }
+form.pick label { flex-basis: 100%; font-weight: 600; }
+/* On the narrowest phones the button has a row of its own, so the city's name fits. */
+@media (max-width: 359px) { form.pick button { flex: 1 1 100%; } }
 section.task .go a { font-weight: 600; }
-p#picked:empty { display: none; }
 p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; max-width: none; }
-@media print { p#picked, p.example + p.also { display: none; } }
+@media print { p.example + p.also { display: none; } }
