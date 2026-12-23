@@ -1,16 +1,6 @@
-// The home page's map of the cities and its menu of cities (site/build.py: home_page). The search has its own script (search.js).
+// The home page's map of the cities (site/build.py: home_page). The search and the menus of cities have
+// their own scripts (search.js, pick.js).
 (function () {
-  // The menu's button opens the page of the city chosen. With nothing chosen the menu takes
-  // the focus. Without this script the button leads to the table of cities.
-  document.querySelectorAll("form.pick").forEach(function (form) {
-    form.addEventListener("submit", function (event) {
-      var to = form.querySelector("select");
-      event.preventDefault();
-      if (to.value) location.href = to.value;
-      else to.focus();
-    });
-  });
-
   // The map: a dot for each city, its area in step with its bike crashes, that opens the
   // city's page. It is a picture to look at and pick from, so it does not pan or zoom;
   // dots that would overlap (the South Bay's small cities) are pushed apart until they

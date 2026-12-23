@@ -338,7 +338,7 @@ a.badge:hover { background: var(--accent); color: #fff; }
   .wide { overflow: visible; }
   table.index { min-width: 0; }
   table.index td.sub, table.index td.n { white-space: normal; }
-  div.bay-map, p.dotnote, form.pick { display: none; }
+  div.bay-map, p.dotnote { display: none; }
 }
 p.county { margin: .1rem 0 .7rem; }
 div.indent { margin-left: 1.25rem; }
@@ -917,11 +917,40 @@ p.short-reports svg.warn-ic { flex: 0 0 auto; margin-top: .15em; color: #8a6a00;
   main :is(h2, h3), .toplist .what { break-after: avoid; }
   .pins > *, .toplist table.corners tbody td:first-child { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
-/* The home page's one menu of cities, under its search (home.js). */
+/* The home page's two menus of cities, under its search and over its tasks (pick.js). */
 form.pick { max-width: 36rem; align-items: center; flex-wrap: wrap; margin-top: -.6rem; }
 form.pick label { flex-basis: 100%; font-weight: 600; }
+form.pick div { flex-basis: 100%; }  /* "Use my location" has a row of its own */
 /* On the narrowest phones the button has a row of its own, so the city's name fits. */
 @media (max-width: 359px) { form.pick button { flex: 1 1 100%; } }
+/* A city picked: each task's figure over its words. */
+section.task .answer b { display: block; font-size: 28px; line-height: 1.15; }
+section.task .answer b:empty { display: none; }
 section.task .go a { font-weight: 600; }
+section.task .go[hidden] { display: none; }
+/* "Use my location" looks like a link, as it does less than the green button. */
+.pick button.locate { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px;
+  padding: 0 .3rem; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent);
+  background: none; border: 0; cursor: pointer; }
+.pick button.locate span { text-decoration: underline; text-underline-offset: 2px; }
+.pick button.locate:hover { background: none; color: var(--accent-hover); }
+.pick button.locate[hidden], div.pick[hidden], .pick a[hidden] { display: none; }
+p.located { margin: 0; max-width: none; }
+p.located:empty { display: none; }
+p.located button { min-height: 44px; margin: .2rem 0 .2rem .2rem; padding: 0 1rem; font: inherit; font-size: 15px;
+  font-weight: 600; color: var(--accent); background: #fff; border: 1px solid var(--accent);
+  border-radius: 6px; cursor: pointer; }
+p.located a { display: inline-block; padding: .4rem 0; }
+p.located :focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
+form.pick + p.located { margin-bottom: 1rem; }
+div.pick { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .2rem 0; }
+div.pick label { font-weight: 600; }
+div.pick select { width: 18.75rem; min-height: 44px; padding: 0 .5rem; font: inherit;
+  color: var(--fg); border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+div.pick a.overview { font-weight: 600; font-size: 15px; padding: .6rem 0; }
+div.pick :focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
+@media (max-width: 640px) { div.pick label, div.pick select, div.pick a.overview { flex: 1 0 100%; } }
+/* After the rules above, which would otherwise show them again on paper. */
+@media print { form.pick, div.pick, p.located { display: none; } }
 p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; max-width: none; }
 @media print { p.example + p.also { display: none; } }
