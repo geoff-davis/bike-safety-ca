@@ -236,6 +236,18 @@ upload and on the live site were those of the entry above, with the four decks'
 new figures (some served the earlier page for the first few minutes).
 `site/published-corners.txt` is unchanged.
 
+Published again on 2026-12-23 at about 15:35 UTC, from main `f4dc024`:
+deployment `f729ae54`; the one before it, `7a9b759f`, is the rollback. It carries
+ten new how-to pictures with the text matched to them (PR 501), the city menu
+under the front page's search (PR 502) and the hospital reports reprinted with
+the plainer wording (PR 503). The route maps are still those of the earlier
+studies. 327 pages, 253 of them corner pages, none added or removed. The checks
+before the upload were those of the entries above. Checked live: all 313 folder
+pages, `style.css`, `search.json`, the scripts, the how-to pictures and the nine
+county PDFs the same as the build apart from Cloudflare's email hiding and
+analytics; `noindex` sent; and three report addresses returning 404.
+`site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
