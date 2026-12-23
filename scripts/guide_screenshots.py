@@ -90,6 +90,9 @@ CLOSE = (
     # In the window's own unit: Chrome lays the page out again, taller, for the picture.
     'm_.style.height="calc(100vh - "+m_.getBoundingClientRect().top+"px)";map.invalidateSize();'
 )
+# The crash map without its choice of background, which lies over the map on a wide screen
+# and, in a page opened from a file as here, has a note that the site's visitors never see.
+CLEAR = 'document.querySelector(".leaflet-control-layers").style.display="none";'
 # The crash map: a box round the three view buttons.
 BOX = (
     'document.getElementById("seg").style.cssText+=";outline:3px solid #c0392b;outline-offset:3px";'
@@ -225,7 +228,7 @@ def main() -> None:
         lists = 'at(".toplists")'
         shot(city, "city-page", (PAGE, 1060), script=part("0", f"{lists}+1"))
         shot(city, "two-lists", (PAGE, 2000), script=part(lists, f"{lists}+1"), trim=True)
-        shot(crash_map, "crash-map", (WIDE, 800))
+        shot(crash_map, "crash-map", (WIDE, 800), script=CLEAR)
         # The corner sits below the middle, so that its pop-up is all in the picture.
         popup = POPUP % {"lat": lat, "lon": lon}
         shot(crash_map, "corner", (WIDE, 640), f"#{lat + 0.0007:.5f},{lon:.5f},16", popup)
@@ -236,7 +239,7 @@ def main() -> None:
         )
         # The controls as they are before the change: the two other views put the filters away.
         shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
-        shot(crash_map, "risk", (WIDE, 800), "?view=risk")
+        shot(crash_map, "risk", (WIDE, 800), "?view=risk", CLEAR)
         # The corner's number in the list is its number on the map (``unOf`` in the page).
         opened = f"unOf.get({int(corner.name) + 1}).openPopup();"
         # The corner sits below the middle, so that its pop-up is all in the picture.
