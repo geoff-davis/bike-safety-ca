@@ -3270,82 +3270,6 @@ TASK_ICONS = {
 }
 
 
-def _task(section: str, figure: str, says: str, to: str, label: str) -> dict[str, str]:
-    """One of a city's four answers on the home page: its figure (may be empty), what the
-    figure is, and where it leads (``to`` empty: nowhere)."""
-    return {"s": section, "n": figure, "t": says, "h": to, "a": label}
-
-
-def _answers(site: Site, city: City) -> list[dict[str, str]]:
-    """What the home page says of a city once it is picked, one for each of ``HOME_TASKS``."""
-    look, county = glance(city), site.counties[city.county]
-    crashes, listed, routes, hospital = (section for section, *_ in HOME_TASKS)
-    over = f"{look.years[0]}–{look.years[1]}" if look.years else ""
-    missing = f" ({MISSING})" if reporting_caution(city) else ""
-    out = [
-        _task(
-            crashes,
-            f"{look.cyclist:,}" if look.years else "",
-            f"bike crash{'' if look.cyclist == 1 else 'es'} recorded by police, {over}{missing}"
-            if look.years
-            else "Every bike crash police recorded, on a map",
-            _door(city, "crashes"),
-            "Open the crash map",
-        )
-    ]
-    ranked = bool(corners(city))
-    odd = unusual(city) if ranked else None
-    if odd is None:
-        says = "The intersections the crash model ranks highest" if ranked else ""
-        out.append(
-            _task(listed, "", says, _door(city, "model"), "See the risky intersections")
-            if ranked
-            else _task(listed, "", f"No list of intersections for {city.name} yet", "", "")
-        )
-    else:
-        few = int(odd.weak.sum()) if len(odd) else 0
-        strong = len(odd) - few
-        says = (
-            f"intersection{'' if strong == 1 else 's'} with stronger evidence of more crashes"
-            " than similar ones"
-            + (f". {few:,} more on only {crash_history.FEW} crashes" if few else "")
-        )
-        out.append(
-            _task(listed, f"{strong:,}", says, _door(city, "unusual"), "See the intersections")
-        )
-    kinds = _study_kinds(route_studies(city))
-    if kinds:
-        to = " and ".join(
-            {"schools": "to school", "stations": "to stations"}.get(k, "around town") for k in kinds
-        )
-        out.append(
-            _task(
-                routes,
-                "",
-                f"Likely walking and cycling routes {to}",
-                _door(city, "routes"),
-                "See the routes",
-            )
-        )
-    else:
-        out.append(_task(routes, "", f"No route study for {city.name} yet", "", ""))
-    where = (
-        (f"county/{county.id}/index.html", county.name)
-        if county.hospital
-        else ("state/index.html", "California")
-    )
-    out.append(
-        _task(
-            hospital,
-            "",
-            "Bike injuries treated in hospital, by where patients live, not a city total",
-            where[0],
-            f"See {where[1]}",
-        )
-    )
-    return out
-
-
 def _finding(shown: Sequence[City]) -> str:
     """One real finding, as an example of what the site holds: of the intersections first
     on each city's stand-out list, the one with the most crashes, where the record is
@@ -3375,17 +3299,29 @@ def _finding(shown: Sequence[City]) -> str:
     )
 
 
-def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
-    """The home page's one menu of cities and the four answers it fills (home.js), so a
-    visitor chooses a city once (Geoff, 2026-12-22). Until a city is chosen, and with no
-    script, each answer says what it holds and links to where every city has it."""
+def _city_menu(shown: Sequence[City]) -> str:
+    """The home page's one menu of cities, under its search: the short way to a city's own
+    page (Geoff, 2026-12-23). With no script its button leads to the table of cities."""
     if not shown:
         return ""
-    cities = sorted(shown, key=lambda c: c.name)
     options = "".join(
-        f'<option value="{c.id}/index.html" data-city="{c.id}">{e(c.name)}</option>' for c in cities
+        f'<option value="{c.id}/index.html">{e(c.name)}</option>'
+        for c in sorted(shown, key=lambda c: c.name)
     )
-    held = json.dumps({c.id: _answers(site, c) for c in cities}).replace("</", "<\\/")
+    return (
+        '<form class="pick" action="#cities"><label for="pick-city">Or pick a city</label>'
+        f'<select id="pick-city"><option value="">Choose a city</option>{options}</select>'
+        '<button type="submit">See city overview</button></form>'
+    )
+
+
+def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
+    """The home page's four common tasks: what each one shows and a link to where every city
+    has it. They are the same whatever city is chosen in the menu above, which opens the
+    city's page: nobody is likely to choose a city and then not press its button (Geoff,
+    2026-12-23)."""
+    if not shown:
+        return ""
     hospital = any(k.hospital for k in counties)
     cards = []
     for section, title, what in HOME_TASKS:
@@ -3399,11 +3335,11 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
             else ""
         )
         cards.append(
-            f'<section class="task" data-task="{section}">'
+            f'<section class="task">'
             '<div class="task-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"'
             ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
             f' stroke-linejoin="round" aria-hidden="true">{TASK_ICONS[section]}</svg></div>'
-            f'<h3>{e(title)}</h3><p class="answer"><b></b> <span>{e(what)}</span></p>'
+            f"<h3>{e(title)}</h3><p>{e(what)}</p>"
             f'<p class="go"><a href="{start[0]}">{start[1]}</a></p>{how}</section>'
         )
     also = (
@@ -3412,13 +3348,8 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
         else ""
     )
     return (
-        '<h2 id="tasks">Start with your city</h2>'
-        '<form class="pick" action="#cities"><label for="pick-city">City</label>'
-        f'<select id="pick-city"><option value="">Choose a city</option>{options}</select>'
-        '<button type="submit">Open its page</button></form>'
-        '<p id="picked" class="sub" role="status"></p>'
+        '<h2 id="tasks">What you can find here</h2>'
         f'<div class="tasks">{"".join(cards)}</div>{_finding(shown)}{also}'
-        f'<script type="application/json" id="city-answers">{held}</script>'
     )
 
 
@@ -3608,8 +3539,9 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
         '<p id="findsay" class="sub" aria-live="polite"></p><ul id="found"></ul></form>'
         f'<script src="{SEARCH_SCRIPT}" defer></script>'
     )
-    # What the site is and its search on the left; at a desktop width the map of the
-    # cities and the figures sit beside them rather than under them (#315).
+    hero.append(_city_menu(shown))
+    # What the site is, its search and its menu of cities on the left; at a desktop width the
+    # map of the cities and the figures sit beside them rather than under them (#315).
     bay = _bay_map(shown)
     hero = [
         '<div class="opening"><div class="intro">' + "".join(hero) + "</div>"

@@ -17,7 +17,7 @@ The pictures are of a demo city, Claremont. Its streets are real, but every cras
 
 ![The top of a city's page: its counts, the Stand-out and Risky buttons, and a numbered map beside the first intersections on the stand-out list](../images/how-to/city-page.png)
 
-Start from the [list of cities](../index.html). Each city has one page, with up to four parts. Its counts and the two lists of intersections come first, as in the picture, and a row of links under them goes to the other parts.
+On the [front page](../index.html), choose a city under **Or pick a city** and press **See city overview** to open its page. Each city has one page, with up to four parts. Its counts and the two lists of intersections come first, as in the picture, and a row of links under them goes to the other parts.
 
 | Part of the city's page | What it shows | What it is good for |
 | --- | --- | --- |
