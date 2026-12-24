@@ -2159,6 +2159,41 @@ def _contact(contact: str) -> str:
     return " " + e(contact)
 
 
+# The message "Request a city" opens, for the sender to edit. Only the first question needs
+# an answer: a city's maps are made from public records (``docs/adding_a_city.md``).
+CITY_REQUEST = """Which California city would you like added?
+
+
+The rest is optional, but helps:
+
+What is your role (city staff, school, advocate, resident)?
+
+What would you use the maps for, and is there a deadline, such as a plan update or a grant?
+
+Which schools, stations or streets matter most?
+
+Links to the city's bike or safety plan, and to finished projects with their dates:
+
+Could you check a draft, or suggest someone who could?
+"""
+
+
+def _request_city(contact: str) -> str:
+    """The home page's line on asking for a city that is not listed, under the table of
+    cities. Empty when the site's ``contact`` is not an email address to write to."""
+    if not EMAIL.fullmatch(contact):
+        return ""
+    # An email's lines end in CR LF, in a link's body too (RFC 6068).
+    message = quote(CITY_REQUEST.replace("\n", "\r\n"), safe="")
+    href = f"mailto:{contact}?subject={quote('Request a city')}&body={message}"
+    return (
+        f'<p id="request-a-city">Don’t see your city? <a href="{e(href)}">Request a city</a>'
+        " by email. It can be anywhere in California. Its name is all we need to start, but"
+        " more information helps: what you’d use the maps for, which places matter most, and"
+        " links to any bike or safety plan. We add cities as time allows, so we can’t promise a date.</p>"
+    )
+
+
 def _described(body: str, limit: int = 160) -> str:
     """A page's description for a search result or a shared link: its first paragraph
     as plain text, cut at a word within ``limit`` characters. Empty when the page has
@@ -3731,6 +3766,7 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
             if len(shown) > 1
             else ""
         )
+        + _request_city(site.contact)
         + _hospital_section(counties)
     )
     # Why the site picks the places it does, and why to trust it (``methods/approach.md``).
