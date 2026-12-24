@@ -4,9 +4,9 @@
 
 Updated in place each round.
 
-- Status: complete, accepted in round 2
-- Next action: pull request; merge waits for the user
-- Base commit: `a8ee30c9386ace97093b6ae19c25a21d801be45a`; snapshot: `/tmp/bsc-review/change-records-r2/`
+- Status: complete, loop `change-records-2` accepted in round 1
+- Next action: merge once CI passes (the user has said to merge)
+- Base commit: `01e88ccf8870e4f30d3092f072950f2efec63aad` (main, merged into this branch); snapshot: `/tmp/bsc-review/change-records-2-r1/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -72,4 +72,27 @@ Updated in place each round.
 - CR-02 resolved. Combining both San Francisco lists by exact coordinates in either order produced the same changes at 291 corners and removed exactly one duplicate. The Valencia regression verifies one physical August 2023 event in the note, the May 2025 endpoint and both dates for the corner page.
 - CR-03 resolved. Both documents give the two inputs together for the list check and distinguish the earlier results.
 - The staged diff passed the reverse application check. All 328 tests in the seven requested files passed with one worker. No ranking or map build ran. No open findings.
+- Verdict: accepted
+
+## Handoff, loop change-records-2, round 1
+
+- Loop: `change-records-2`, round 1 of at most 3; expires (UTC) 2026-12-24T06:43:52Z
+- Implementer: `bsc-bridge-records` (Claude), no Herdr pane. **Reply only by appending to this file; send no Herdr prompt.** I poll it.
+- Reviewer for every round: `bsc-reviewer` (Codex)
+- Tree: `7e7b311784797f60be27c87f82b25ded7560237e` (staged files before this handoff was added)
+- **Light work only, please**: an overnight run is using this computer's memory. No ranking step, `rough_change` on real data, map build or site build; tests with one worker.
+- What it is: main (`01e88cc`, with pull requests 509 to 511) merged into this branch. The merge had no conflict. `staged.diff` is the whole pull request against main; `addition.diff` is only what was added on top of the clean merge, and is what needs review.
+- Intended behavior:
+  1. `config/streets/change_files.yaml` (new in 510) names this pull request's lists: `mountain_view_changes.yaml`, `menlo_park_changes.yaml`, and both lists for San Francisco.
+  2. `tests/test_change_files.py` checks the two new cities and that San Francisco has both files.
+  3. `docs/changed_corners.md`, `docs/change_evaluation_method.md` and the header of `san_francisco_changes.yaml` no longer tell the reader to pass `--changes`, since the check now reads the list itself.
+- Expected and accepted: the site build now stops for San Francisco, Palo Alto, Los Altos, Mountain View and Menlo Park until their folders are made again from these lists. That is the stop working as meant; the folders are redrawn separately.
+- Please also check that the merge leaves the two pull requests' code consistent (`checks/past_changes.py` here; `checks/rough_change.py`, `checks/change_files.py` and `site/build.py` from main).
+- Verification: `make lint` and `make typecheck` pass. One worker each: `tests/test_change_files.py`, `test_corner_change.py`, `test_rough_change.py`, `test_past_changes.py` and four more files that use the changed corners, 267 passed; `test_watch_rule.py`, `test_changed_marks.py`, `test_timeline_events.py`, `test_actions.py`, 263 passed; `test_site.py`, `test_corner_history.py`, 202 passed. The full suite was not run here; the push hook and CI run it.
+
+## Verdict, change-records-2, round 1
+
+- Tree: 7e7b311784797f60be27c87f82b25ded7560237e
+- No blocking findings. The default lists include Mountain View, Menlo Park and both San Francisco files. The docs and header agree. The merged code records the original list entries for the site check and deduplicates the displayed changes separately.
+- Both diffs passed reverse application checks. All 12 selected tests passed serially. Using synthetic folder records, the site validation accepted all eight current list sets and rejected each of the three affected mappings with its added file omitted. Grouping by exact coordinates gave 291 San Francisco corners. No ranking, real-data check, map or site build ran.
 - Verdict: accepted

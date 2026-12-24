@@ -14,6 +14,7 @@ from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 import pandas as pd
 import pytest
@@ -148,7 +149,9 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         "style.css",
         "search.js",  # the home page's search, and its index
         "city.js",  # the switch between a city page's two lists
-        "home.js",  # the home page's map, task menus and folding counties
+        "home.js",  # the home page's map
+        "pick.js",  # its menus of cities, and the city lines "Use my location" reads
+        "city-lines.json",
         "leaflet/leaflet.js",  # the map library the home page's map draws with
         "leaflet/leaflet.css",
         "leaflet/LEAFLET_LICENSE",
@@ -926,11 +929,23 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
             ' Questions or corrections: <a href="mailto:info@example.org">info@example.org</a>.'
             "</footer>"
         ) in (out / page).read_text()
+    # The home page alone also takes requests for a city, in a message to edit.
+    home = (out / "index.html").read_text()
+    found = re.search(r'<p id="request-a-city">.*?<a href="([^"]+)">Request a city</a>', home)
+    assert found is not None
+    address, _, query = html.unescape(found.group(1)).partition("?")
+    assert address == "mailto:info@example.org"
+    fields = parse_qs(query, strict_parsing=True)
+    assert fields["subject"] == ["Request a city"]
+    assert fields["body"] == [site.CITY_REQUEST.replace("\n", "\r\n")]
+    assert home.index('id="request-a-city"') < home.index('id="hospital"')
+    assert 'id="request-a-city"' not in (out / "exampleton" / "index.html").read_text()
     # Anything else is shown as the words it is.
     config.write_text(CONFIG + "contact: Made by A & B, of Exampleton\n")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
     assert " Made by A &amp; B, of Exampleton</footer>" in home
+    assert 'id="request-a-city"' not in home
     assert "mailto:" not in home.replace("mailto:?", "")  # the share control names no one
 
 
@@ -3155,21 +3170,43 @@ def test_the_home_page_starts_with_four_tasks(tmp_path: Path) -> None:
     titles = re.findall(r"<h3>([^<]+)</h3>", tasks)
     assert titles == [title for _, title, _ in site.HOME_TASKS]
     assert 'Or compare <a href="region/index.html">cities side by side</a>' in tasks
-    # Each task has its picture; one menu of cities, up under the search and before the map
+    # Each task has its picture; a menu of cities, up under the search and before the map
     # (Geoff, 2026-12-23), opens a city's page and, with no script, leads to the table of
-    # cities. The tasks lead to that table and the counties whatever city is chosen.
+    # cities. A second one over the tasks fills them (pick.js), and is hidden without it.
     assert tasks.count('<div class="task-ic"><svg ') == 4
-    assert home.count('<form class="pick" action="#cities">') == home.count("<select") == 1
+    assert home.count('<form class="pick" action="#cities">') == 1
+    assert '<div class="pick" id="task-pick" hidden><label for="task-city">' in tasks
+    menus = re.findall(r'<select id="([^"]+)">(.*?)</select>', home)
+    assert [name for name, _ in menus] == ["pick-city", "task-city"]
+    assert menus[0][1] == menus[1][1]  # pick.js keeps them on the same choice
+    assert home.count('<button type="button" class="locate" hidden>') == 2
+    assert home.count('<p class="sub located" role="status"></p>') == 2
     intro = home[home.index('<div class="intro">') : home.index('<div class="at-a-glance">')]
     assert intro.index('id="find"') < intro.index('<form class="pick"')
     assert '<label for="pick-city">Or pick a city</label><select id="pick-city">' in intro
     assert '<button type="submit">See city overview</button>' in intro
     for city in ("exampleton", "plainville"):
         assert f'<option value="{city}/index.html"' in intro
-    assert tasks.count('<a href="#cities">All cities</a>') == 3
+    assert tasks.count('<a href="#cities" data-plain>All cities</a>') == 3
     assert '<a href="#hospital">All counties</a>' in tasks
     for _, _, what in site.HOME_TASKS:
-        assert f"<p>{what}</p>" in tasks
+        assert f'<p class="answer"><b></b> <span>{what}</span></p>' in tasks
+    # Every city has a crash map; only Exampleton is ranked and has a route study.
+    kept = re.search(r'id="city-answers">(.*?)</script>', tasks)
+    assert kept
+    held = json.loads(kept.group(1))
+    assert set(held) == {"exampleton", "plainville"}
+    to = {name: [a["h"] for a in answers] for name, answers in held.items()}
+    assert to["exampleton"][0] == "exampleton/crash-map.html"
+    assert to["plainville"][0] == "plainville/crash-map.html"
+    assert to["exampleton"][1].startswith("exampleton/index.html#")
+    assert to["exampleton"][2] == "exampleton/index.html#routes"
+    page = (out / "exampleton" / "index.html").read_text()
+    for link in to["exampleton"][1:3]:
+        assert f'id="{link.split("#")[1]}"' in page
+    # What a city lacks is said, with no link.
+    assert to["plainville"][1:3] == ["", ""]
+    assert held["plainville"][2]["t"] == "No route study for Plainville yet"
     # Each task leads to its part of the guide when the guide has one.
     for section, _, _ in site.HOME_TASKS:
         assert (f'href="how-to/index.html#{section}"' in tasks) == site._in_guide(

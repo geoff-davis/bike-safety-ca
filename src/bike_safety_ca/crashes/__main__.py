@@ -2,7 +2,8 @@
 
 Steps, in order: ``download`` (CCRS from data.ca.gov), ``tims`` (read the
 hand-made TIMS exports), ``merge`` (combine the two and place crashes that
-have no coordinates).  With no step named, ``tims`` and ``merge`` run.
+have no coordinates), ``standard`` (write the merged tables again in the
+standard layout, ``crashes.standard``).  With no step named, the last three run.
 
 Placing crashes from their street names uses ``--centerlines`` when given.
 Otherwise it uses the street table and Census city outlines that
@@ -22,7 +23,7 @@ import geopandas as gpd
 from bike_safety_ca import config as settings
 from bike_safety_ca.cli import chosen_steps
 from bike_safety_ca.config import Config
-from bike_safety_ca.crashes import merge, tims
+from bike_safety_ca.crashes import california, merge, tims
 from bike_safety_ca.crashes.locate import streets_as_centerlines
 from bike_safety_ca.download import ccrs, census
 from bike_safety_ca.network import area
@@ -41,7 +42,9 @@ def street_lines(config: Config, streets: Path, boundaries: Path) -> gpd.GeoData
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("steps", nargs="*", help="download, tims, merge (default: tims merge)")
+    parser.add_argument(
+        "steps", nargs="*", help="download, tims, merge, standard (default: all but download)"
+    )
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--raw", type=Path, default=Path("data/raw/crashes"))
     parser.add_argument("--out", type=Path, default=Path("data/processed/crashes"))
@@ -52,7 +55,8 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     config = settings.load(args.config)
-    steps = chosen_steps(parser, args.steps, ["download", "tims", "merge"], ["tims", "merge"])
+    made = ["tims", "merge", "standard"]
+    steps = chosen_steps(parser, args.steps, ["download", *made], made)
     if "merge" in steps and args.centerlines is not None and not args.centerlines.exists():
         parser.error(f"--centerlines {args.centerlines} does not exist")
     if "download" in steps:
@@ -71,6 +75,12 @@ def main() -> None:
             )
         if not merge.build(args.raw / "ccrs", args.out, config, args.centerlines, lines):
             raise SystemExit(1)
+    if "standard" in steps:
+        done = california.build(args.out, config)
+        logging.info(
+            "standard tables: %d crashes; the ranking's group differs in %d of the %d it counts",
+            *(done[k] for k in ("crashes", "differ", "counted")),
+        )
 
 
 if __name__ == "__main__":

@@ -1,11 +1,8 @@
 # San Francisco street projects finished since July 2022, mapped to intersections.
 # Earlier projects, and Valencia Street at 15th Street (August 2023), are in
 # sf_quick_builds.yaml. That file stays as it is because the study in
-# docs/change_evaluation_method.md counts it. The list check needs both files:
-#   python -m bike_safety_ca.checks.rough_change --config config/san_francisco.yaml \
-#     --processed data/processed/san_francisco \
-#     --changes config/streets/sf_quick_builds.yaml config/streets/san_francisco_changes.yaml \
-#     --out output/<the city's site folder>
+# docs/change_evaluation_method.md counts it. The list check reads both files,
+# which change_files.yaml names for San Francisco.
 # Gathered December 2026. Each month is the "Completed M/YYYY" month in SFMTA's
 # November 2026 quick-build update, unless `source` names another page.
 # Corners: where SFMTA's bike network data (https://data.sf.gov/d/ygmz-vaxd) draws

@@ -63,6 +63,30 @@ def test_groups_follow_the_youngest_cyclist() -> None:
     }
 
 
+def _grouped(party_type: str, vehicle: str, age: str, flag: bool) -> str:
+    """The group of one crash with this party, its report saying a bicycle was in it or not."""
+    crashes = _crashes()
+    crashes = crashes[crashes.merged_id.eq("child")].assign(bike_involved=flag)
+    parties = pd.DataFrame(
+        [("child", party_type, vehicle, age)],
+        columns=["CASE_ID", "PARTY_TYPE", "STWD_VEHICLE_TYPE", "PARTY_AGE"],
+    )
+    return str(group_crashes(crashes, parties).group.iloc[0])
+
+
+def test_a_rider_coded_as_a_driver_counts_by_age() -> None:
+    assert _grouped("1", " L ", "15", True) == CHILD
+    assert _grouped("1", "L", "30", True) == ADULT
+    assert _grouped("1", "A", "15", True) == UNKNOWN_AGE  # a driver of 15 is not a cyclist
+
+
+def test_a_crash_reported_without_a_bicycle_keeps_its_group() -> None:
+    # A bicycle as another party's vehicle does not make it a bike crash; a coded cyclist does.
+    assert _grouped("3", "L", "15", False) == CAR
+    assert _grouped("4", "-", "15", False) == CHILD
+    assert _grouped("4", "-", "998", False) == UNKNOWN_AGE
+
+
 def test_a_negative_age_is_not_a_child() -> None:
     parties = pd.DataFrame([("child", "4", "-1")], columns=["CASE_ID", "PARTY_TYPE", "PARTY_AGE"])
     out = group_crashes(_crashes(), parties).set_index("merged_id")

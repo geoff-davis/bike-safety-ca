@@ -248,6 +248,20 @@ county PDFs the same as the build apart from Cloudflare's email hiding and
 analytics; `noindex` sent; and three report addresses returning 404.
 `site/published-corners.txt` is unchanged.
 
+Published a third time on 2026-12-23 at about 21:45 UTC, from main `79bca07`:
+deployment `9b83329f`; the one before it, `f729ae54`, is the rollback. It carries
+the front page's second city menu, which fills the four tasks, and "Use my
+location" (PR 505), with two new files, `pick.js` and `city-lines.json`. The route
+maps are still those of the earlier studies. 327 pages, 253 of them corner pages,
+none added or removed. The checks before the upload were those of the entries
+above, and every link a city gives the four tasks leads to a page and a part of
+it. Checked live: all 313 folder pages, the scripts, `style.css`, `search.json`,
+`city-lines.json` and the how-to pictures the same as the build apart from
+Cloudflare's email hiding and analytics; both menus and the location button in a
+browser at 390 and 1280 px, with no request holding the location; the Share
+button on a phone; `noindex` sent; and three report addresses returning 404.
+`site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates

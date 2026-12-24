@@ -77,14 +77,14 @@ Palo Alto, Los Altos, Mountain View and Menlo Park (one corner).
 ### What counts as a change
 
 The changes come from lists in `config/streets/`, one per city or source.
+`change_files.yaml` there says which lists each city uses.
 
 - **San Francisco.** SFMTA's quick-build updates and project pages. Each change is dated
   to the month a source gives for the end of the work. Three projects are marked paint
   only: Brannan Street, California Street and Mission Street/Geneva Avenue. Projects
   finished since July 2022 are in a second list, `san_francisco_changes.yaml`, where
   Guerrero Street, Larkin Street, Franklin Street and Lincoln Way are paint only. The
-  list check needs both files:
-  `--changes config/streets/sf_quick_builds.yaml config/streets/san_francisco_changes.yaml`.
+  list check reads both files, which `change_files.yaml` names.
 - **Oakland.** The City of Oakland's "Oakland Bikeway Projects" open dataset, dated to
   the month each project was done. Many of these projects were striped as part of
   repaving, and most are paint.
@@ -330,7 +330,9 @@ Francisco drop" on the [method page](change_evaluation_method.md).
 - `python -m bike_safety_ca.checks.rough_change` decides each corner's state
   (`watching`, `noted` or `cleared`) and writes `rough_change.json` in the city's output
   folder. `--watch-years` (default 4) sets the watch, and `--keep-flagged` keeps the
-  short years (Los Altos). It needs the city's ranking
+  short years (Los Altos). It reads the city's lists from
+  `config/streets/change_files.yaml` and records them in `rough_change.json`; the site
+  build stops when a city's folder was made from other lists. It needs the city's ranking
   (`ranking/intersection_ranking.csv` in the same folder) and stops with an error
   without it.
 - `report/changed.py` turns that file into the map's marks and notes.

@@ -8,7 +8,7 @@ import geopandas as gpd
 import pandas as pd
 
 from bike_safety_ca import CAR, CYCLISTS
-from bike_safety_ca.crashes.groups import BICYCLE, MAX_AGE, OTHER
+from bike_safety_ca.crashes.groups import MAX_AGE, OTHER, riders
 from bike_safety_ca.report.crashes import cyclists
 
 GROUPS = [*CYCLISTS, CAR, OTHER]
@@ -49,16 +49,13 @@ def by_hour(crashes: gpd.GeoDataFrame) -> pd.DataFrame:
 
 def by_age(crashes: gpd.GeoDataFrame, parties: pd.DataFrame, child_max_age: int) -> pd.DataFrame:
     """Cyclists in the crashes by age band, with how many were coded at fault."""
-    riders = parties[
-        parties.PARTY_TYPE.astype("string").str.strip().eq(BICYCLE)
-        & parties.CASE_ID.isin(cyclists(crashes).merged_id)
-    ]
-    age = pd.to_numeric(riders.PARTY_AGE, errors="coerce")
+    people = parties[riders(parties) & parties.CASE_ID.isin(cyclists(crashes).merged_id)]
+    age = pd.to_numeric(people.PARTY_AGE, errors="coerce")
     age = age.where(age.le(MAX_AGE))
     edges = sorted({-1, 10, 13, child_max_age, 24, 44, 64, MAX_AGE})
     labels = [f"{low + 1}-{high}" for low, high in zip(edges, edges[1:], strict=False)]
     band = pd.cut(age, edges, labels=labels).astype("string").fillna(UNKNOWN)
-    fault = riders.AT_FAULT.astype("string").eq("Y").fillna(False)
+    fault = people.AT_FAULT.astype("string").eq("Y").fillna(False)
     table = pd.DataFrame(
         {"cyclists": band.value_counts(), "coded at fault": band[fault].value_counts()}
     )
