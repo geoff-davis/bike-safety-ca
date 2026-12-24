@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted in round 2
+- Status: accepted in round 3 (merge of main only)
 - Next action: open the pull request; merge waits for the user
-- Base commit: `ed6e591` (branch `map-standard`, pull request 525, accepted in its own loop); snapshot: `/tmp/bsc-review/map-optional-r2/`
+- Base commit: `ed6e591` (branch `map-standard`, pull request 525, accepted in its own loop); snapshot: `/tmp/bsc-review/map-optional-r3/`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-optional-1`, round 2 of at most 3
+- Loop ID and round: `map-optional-1`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-map-optional`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -92,4 +92,25 @@
 - Tree: 14010f442a25a11383b98b4d18ccb215194d4b8c
 - MO-01 through MO-04 verified fixed. No open findings. The standard-table adapter omits crashes with no year and preserves the dated rows. The fault key, age summary and wrong-side wording stayed out when disabled. The metric search probe returned 2.2 km alone.
 - All 558 selected tests passed. Additional Node probes exercised 32 combinations of directions, fault, ages, cause and commute at three zoom levels with synthetic inputs. The staged diff passed the reverse application check. The California template matched the base byte for byte after inserting severity tips. I did not repeat live city builds or browser checks.
+- Verdict: accepted
+
+## Handoff, round 3
+
+(Written after the verdict: the reviewer was sent the snapshot and a one-line request, but this
+section failed to save before it started.)
+
+- Tree: `9ec26e5680a97a7dcf0cb03a11aca8a3c5f11d19`
+- No code changed since round 2. Pull request 525 was squash-merged, so main was merged into
+  this branch. Main conflicts with 525's own commits, so 525's final head, which has main's
+  exact tree, was merged first (cleanly), and main was then recorded with nothing to add.
+- The implementer's own comparison: the tree differs from round 2's only in `README.md`,
+  `docs/`, `plans/site.md` (main's, from pull request 524) and this file, and the branch's
+  change against main has the same patch ID as the change accepted in round 2.
+- Verification: `make check` on the merged files, 2,647 passed.
+
+## Verdict, map-optional-1, round 3
+
+- Tree: 9ec26e5680a97a7dcf0cb03a11aca8a3c5f11d19
+- No blocking findings in the merge recheck. The snapshot retains the four round 2 fixes. All 18 tests in test_other_place.py passed. The California template matched the supplied base after inserting the severity tips.
+- I computed the tree ID from the files and modes in /tmp/bsc-review/map-optional-r3/tree because the handoff ended at round 2. The staged diff passed the reverse application check and all its resulting file hashes matched. It is the full change, so I could not independently compare the two rounds byte for byte.
 - Verdict: accepted
