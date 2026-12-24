@@ -363,7 +363,8 @@ def test_the_page_reads_street_lines_back_as_python_does() -> None:
 def test_a_corner_s_changes_say_where_they_are_known_from() -> None:
     """The list under a timeline names public records where a change has a linked source, as
     the corner's page does (``site.corner_history``); a change with none has no link."""
-    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    page = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    template = movement.for_place(page, CALIFORNIA)
     start = re.search(r"function timeline\(.*?if\(!T\)[^\n]*\n", template, re.S)
     assert start is not None
     sourced = [37.0, -122.0, "2021-05", None, "Bike lane", "https://example.org/n"]

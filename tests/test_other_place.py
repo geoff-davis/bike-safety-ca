@@ -267,6 +267,17 @@ def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
     said = "Only intersections with 2 or more crashes, and crashes where someone died, are drawn"
     assert [said in text for _, text in found] == [calm, False, False]
     assert all("202" in text for _, text in found)  # the counts are of every crash
+    # ML-02: the key says what is left out only while it is, on paper and at any width.
+    # ML-03: the recorded crashes under a model's view keep the black dot of a death.
+    key = _node(
+        script,
+        "const sz=T_.map.getSize(),out=[],says=()=>out.push(T_.key().includes('or more crashes, and'));"
+        "T_.map._size={...sz,x:390};T_.view(14);says();byId('area').selectedOptions=[{text:'x'}];toPrint();says();fromPrint();says();"
+        "T_.map._size={...sz,x:1200};draw();says();makeOv();"
+        "const black=ovCrash.getLayers().filter(m=>m.o.fillColor===sevc('1'));"
+        "out.push(black.length,black.some(m=>m.o.radius===2.5));console.log(JSON.stringify(out));",
+    )
+    assert key == [calm, False, calm, False, 2, True]
 
 
 def test_without_directions_a_corner_shares_its_kind_of_crash() -> None:

@@ -6,6 +6,7 @@ word left on the page is a piece of English that no table was asked for.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 from dataclasses import replace
@@ -13,11 +14,12 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
-from test_movement_page import NODE, _node
-from test_other_place import PLACE, WANTED, _built
+from test_movement_page import NODE, _crash, _node
+from test_other_place import CONFIG, PLACE, WANTED, _built
 
-from bike_safety_ca.report import movement, words
+from bike_safety_ca.report import movement, ranking, words
 from bike_safety_ca.report.places import CALIFORNIA, Place
 
 KEEP = re.compile(r"(<[^>]*>|/\*[A-Z_]+\*/|&\w+;|\{\d+\})")
@@ -50,6 +52,7 @@ def _language(place: Place) -> words.Language:
         "{age} ж",
         {**{piece: _said(piece) for piece in asked}, "en-US": "fi-FI"},
         {},
+        {sentence: _said(sentence) for sentence in fi["sentences"]},
     )
 
 
@@ -174,3 +177,142 @@ def test_the_finnish_table_has_every_piece_and_no_other() -> None:
     fi = json.loads(resources.files("bike_safety_ca.report").joinpath("words/fi.json").read_text())
     place = replace(PLACE, severity={"1": "fatal"}, calm=True, languages=("fi", "en"))
     assert set(fi["page"]) == set(words.pieces(movement.for_place(TEMPLATE, place, own=True)))
+
+
+def _finnish(sentence: str) -> str:
+    data = words.Data({}, words.load("fi"))
+    said = data.sentence(sentence)
+    data.done()
+    return said
+
+
+def test_every_sentence_of_the_ranking_is_said_in_finnish() -> None:
+    roads = ["Major arterial", "Arterial", "Collector", "Local"]
+    asked: set[str] = {ranking.unit(None), ranking.unit((2015, 2024)), "2015–2024"}
+    for years in ((2015, 2024), (2013, 2024)):
+        for major, minor in itertools.product(roads, [*roads, None]):
+            for bikes, cars, expected in ((0, 1, 0.02), (1, 0, 2.31), (12, 40, 3.0)):
+                row = pd.Series(
+                    {
+                        "major": major,
+                        "minor": minor,
+                        "observed_bike_crashes": bikes,
+                        "car_crashes": cars,
+                        "expected_bike_crashes": expected,
+                    }
+                )
+                asked |= set(ranking.why_lines(row, years, same=True))
+        for bikes, chance, usual in itertools.product((2, 7), (0.85, 0.999), (0.01, 1.24)):
+            row = pd.Series(
+                {
+                    "observed_bike_crashes": bikes,
+                    "background_bike_crashes": usual,
+                    "chance_above_background": chance,
+                }
+            )
+            asked.add(ranking.stands_out(row, years))
+    english = re.compile(r"\b(?:the|and|bike|crash|crashes|about|under|over|years|roads?)\b")
+    for sentence in asked:
+        said = _finnish(sentence)
+        assert not english.search(said) and "{" not in said, (sentence, said)
+        # Every figure is still there, with the decimal comma.
+        figures = re.findall(r"\d+(?:\.\d+)?", sentence)
+        found = re.findall(r"\d+(?:,\d+)?", said)
+        assert sorted(f.replace(".", ",") for f in figures) == sorted(found) or (
+            len(set(figures)) == len(set(found)) and "Only" in sentence
+        ), (sentence, said)
+
+
+def test_a_sentence_the_table_lacks_stops_the_build() -> None:
+    with pytest.raises(ValueError, match="A sentence nobody wrote"):
+        _finnish("A sentence nobody wrote.")
+
+
+def test_the_finnish_page_builds_with_its_own_table(tmp_path: Path) -> None:
+    place = replace(
+        PLACE,
+        severity={"1": "fatal"},
+        calm=True,
+        languages=("fi", "en"),
+        words={"fi": {word: _said(word) for word in DATA_WORDS}},
+    )
+    page = _built(tmp_path / "map.html", place)
+    held = re.search(r"const pages=(\{.*\}),first=\"en\";", page)
+    assert held
+    fi = json.loads(held[1])["fi"]
+    assert ">Kirjatut onnettomuudet<" in fi and ">Recorded crashes<" not in fi
+    # Decimals and the numbers' separators are the language's.
+    assert 'toLocaleString("en-US"' not in fi and 'toLocaleString("fi-FI"' in fi
+    if NODE:
+        shown = _node(_inner(fi), "console.log(JSON.stringify([figure(1.24),figure(.01),one(3)]));")
+        assert shown == ["1,2", "alle 0,1", "3,0"]
+
+
+def _pages(said: dict[str, str], **more: Any) -> dict[str, str]:
+    """A small map in Finnish and English, with two kinds of crash and ``more`` for the page."""
+    where = {"lat": 34.05, "lon": -118.05}
+    sites = [{"i": 0, "n": "Corner", **where}]
+    rows = [
+        _crash(si=0, sv=sv, k=f"a{i}", pk=pk, **where)
+        for i, (sv, pk) in enumerate([("1", "Turn"), ("", "Fall"), ("", "Turn")])
+    ]
+    table = {word: _said(word) for word in [*DATA_WORDS, "la", "sideswipe", "Improper turning"]}
+    table |= {CONFIG.city: "Kaupunki", "Turn": "Käännös", "Fall": "Kaatuminen", **said}
+    place = replace(
+        PLACE, severity={"1": "fatal"}, calm=True, languages=("fi", "en"), words={"fi": table}
+    )
+    page = movement.page(
+        rows, {k: [] for k in "MTLSP"}, [], CONFIG, (34.05, -118.05), sites, location=place, **more
+    )
+    held = re.search(r"const pages=(\{.*\}),first=\"en\";", page)
+    assert held
+    return json.loads(held[1])
+
+
+def test_what_else_the_page_is_given_is_translated_or_stops_the_build() -> None:
+    # ML-01: warnings, street changes, changed corners and street notes stayed English.
+    at = {"lat": 34.05, "lon": -118.05, "n": "Corner"}
+    more: dict[str, Any] = {
+        "warnings": ["Report gap."],
+        "events": [[34.05, -118.05, "2021-05", None, "New crossing", None]],
+        "changed": [{**at, "s": "watching", "t": "Changed: New crossing."}],
+        "kinds": [{**at, "k": "Turn"}],
+    }
+    said = {
+        "Report gap.": "Puute kirjauksissa.",
+        "New crossing": "Uusi suojatie",
+        "Changed: New crossing.": "Muutettu: uusi suojatie.",
+    }
+    fi = _pages(said, **more)["fi"]
+    assert not [english for english in said if english in fi]
+    assert all(own in fi for own in said.values())
+    for english in said:
+        with pytest.raises(ValueError, match=re.escape(english)):
+            _pages({k: v for k, v in said.items() if k != english}, **more)
+    if NODE:
+        run = "timeline(DATA,TIMELINE,sevc,edge,[['','','2021-05',null,'Uusi suojatie','https://a.example']])"
+        text = _node(_inner(fi), f"console.log(JSON.stringify([{run}]));")[0]
+        assert "toukokuu 2021: Uusi suojatie" in text
+        assert "Tietolähteet: julkiset asiakirjat ja paikallistuntemus" in text
+        assert ">lähde</a>" in text and "source" not in text
+    note = {"y": "2015–2024", "c": [{"w": "10 vuodessa", "sn": ["Long Street", "A note.", ""]}]}
+    data = words.Data({"A note.": "Huomautus.", "10 vuodessa": "x"}, words.load("fi"))
+    assert data.kinds(note)["c"][0]["sn"] == ["Long Street", "Huomautus.", ""]
+    data.done()
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_picked_kind_has_the_same_address_in_every_language() -> None:
+    # ML-04: the address held the translated kind, which the other language did not know.
+    for code, own in (("fi", "Käännös"), ("en", "Turn")):
+        script = _inner(_pages({})[code])
+        come = "globalThis.MAPLANG=window.MAPLANG={code:'',at:{search:'?pattern=Turn',hash:''},go(){}};"
+        out = "console.log(JSON.stringify([hi,state().find(([k])=>k==='pattern')]));"
+        assert _node(come, script, out) == [own, ["pattern", "Turn"]]
+
+
+def test_two_kinds_of_crash_may_not_share_a_word() -> None:
+    # ML-04, round 2: "Turn" and "Fall" under one word were one kind in Finnish and two in
+    # English, so a shared link picked other crashes in each.
+    with pytest.raises(ValueError, match="'Fall' and 'Turn' are both 'Käännös'"):
+        _pages({"Fall": "Käännös"})

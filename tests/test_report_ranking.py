@@ -9,6 +9,7 @@ import pandas as pd
 from bike_safety_ca import links
 from bike_safety_ca.hospital import pdf
 from bike_safety_ca.report import movement, ranking
+from bike_safety_ca.report.places import CALIFORNIA
 
 
 def _ranking(path: Path) -> Path:
@@ -260,7 +261,8 @@ def test_the_period_is_the_rankings_own_where_it_records_one(tmp_path: Path) -> 
 
 
 def test_the_risk_key_names_the_period_and_does_not_promise_a_forecast() -> None:
-    template = Path(movement.__file__).with_name("movement_map.html").read_text()
+    page = Path(movement.__file__).with_name("movement_map.html").read_text()
+    template = movement.for_place(page, CALIFORNIA)
     # A rate per 10 years, said to be one, with how the order was tested.
     assert "Expected bike crashes ${esc(PER)}" in template
     assert "about ${e.toFixed(1)} bike crashes ${esc(PER)}" in template

@@ -33,5 +33,10 @@
  "northbound",
  "southbound",
  "eastbound",
- "westbound"
+ "westbound",
+ "under 0.1",
+ "1 year",
+ " ({1}<span class=\"fx\"> set</span>)",
+ " (all {1})",
+ " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">source</a>)"
 ]

@@ -48,6 +48,8 @@ class Language:
     child: str  # "{age} or under"
     words: Mapping[str, str | None]  # the template's pieces
     records: Mapping[str, str]  # what any place's records may say: light, road users
+    # What ``ranking`` says of a corner, a sentence each, its values numbered as in ``words``.
+    sentences: Mapping[str, str]
 
     def records_to(self, month: str) -> str:
         """The end of the records ("November 2019") as the credit says it."""
@@ -75,6 +77,7 @@ def load(code: str) -> Language:
         found["child"],
         {**found["page"], "en-US": found["locale"]},
         found["records"],
+        found["sentences"],
     )
 
 
@@ -179,7 +182,9 @@ def _checked(piece: str, said: str, quote: str) -> str:
     top = len(had)
     if any(not 1 <= int(n) <= top for n, _, _ in has) or (has and quote != "`"):
         raise ValueError(f"a translation has a value its English does not: {said!r}")
-    if sorted(_TAG.findall(piece)) != sorted(_TAG.findall(said)):
+    # The tags as they were, but for the attributes a reader sees or hears.
+    was, now = (sorted(_TAG.findall(_ATTRIBUTE.sub(r"\1\3", text))) for text in (piece, said))
+    if was != now:
         raise ValueError(f"a translation's tags are not its English's: {said!r}")
     bare = _TAG.sub("", said)
     if re.search(r"[`\\<>]|\$\{", bare.replace("\\n", "")) or (quote != "`" and quote in bare):
@@ -282,6 +287,17 @@ class Data:
             self.missing[word] = None
         return self.table.get(word, word)
 
+    def each(self, kinds: Sequence[str]) -> list[str]:
+        """The kinds of crash in this language.  The page groups and picks crashes by these
+        words, so two kinds with one word are refused: they would become one kind here alone."""
+        said: dict[str, str] = {}
+        for kind in kinds:
+            own = self(kind)
+            if own in said:
+                raise ValueError(f"{said[own]!r} and {kind!r} are both {own!r}: give each its own")
+            said[own] = kind
+        return list(said)
+
     def row(self, row: Mapping[str, Any]) -> dict[str, Any]:
         """A crash as the page holds it, with its words in this language."""
         out = dict(row)
@@ -295,11 +311,63 @@ class Data:
 
         def one(corner: Mapping[str, Any]) -> dict[str, Any]:
             shared = corner.get("p")
+            if "w" in corner:
+                corner = {**corner, "w": self.sentence(corner["w"])}
+            if corner.get("sn"):  # the street's name, then what is said of it
+                street, *said = corner["sn"]
+                corner = {**corner, "sn": [street, *map(self.sentence, said)]}
             if not shared:
                 return dict(corner)
             return {**corner, "p": [self(v) if isinstance(v, str) else v for v in shared]}
 
-        return {**unusual, "c": [one(corner) for corner in unusual["c"]]}
+        return {
+            **unusual,
+            "y": self.sentence(unusual["y"]),
+            "c": [one(corner) for corner in unusual["c"]],
+        }
+
+    def sentence(self, text: str) -> str:
+        """A sentence of ``ranking``'s in this language, its values said the same way; one the
+        place itself has words for is said as it has them."""
+        if self.language is None or re.fullmatch(r"[\d–]*", text):
+            return text
+        if text in self.table:
+            return self.table[text]
+        for english, said in self.language.sentences.items():
+            pattern = _VALUE.sub(
+                r"(.+?)", re.escape(english).replace(r"\{", "{").replace(r"\}", "}")
+            )
+            if m := re.fullmatch(pattern, text):
+
+                def value(n: re.Match[str], found: re.Match[str] = m) -> str:
+                    own = found[int(n[1])]
+                    if n[2] is not None:
+                        return n[2] if own == "1" else n[3]
+                    return self.sentence(own)
+
+                return _VALUE.sub(value, said)
+        self.missing[text] = None
+        return text
+
+    def event(self, event: Sequence[Any]) -> list[Any]:
+        """A street change on a timeline (``events.attach``), with its label in this language."""
+        return [*event[:4], self(event[4]), *event[5:]]
+
+    def changed(self, corner: Mapping[str, Any]) -> dict[str, Any]:
+        """A changed corner, with what is said of its change."""
+        return {**corner, "t": self.sentence(corner["t"])} if corner.get("t") else dict(corner)
+
+    def ranked(self, corners: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """The risky corners, each with why it is one."""
+        out = []
+        for corner in corners:
+            lines = [self.sentence(line) for line in corner["wl"]]
+            out.append({**corner, "w": " ".join(lines), "wl": lines})
+        return out
+
+    def circles(self, found: Mapping[str, Any]) -> dict[str, Any]:
+        """The risk circles, with the years and the unit of their estimates."""
+        return {**found, **{key: self.sentence(found[key]) for key in ("y", "u") if key in found}}
 
     def done(self) -> None:
         """Raises ``ValueError`` naming the words this language lacks."""

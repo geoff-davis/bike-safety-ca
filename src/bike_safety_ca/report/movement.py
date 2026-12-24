@@ -1154,13 +1154,20 @@ def page(
             say = wording.Data(location.words.get(code, {}), language)
             kinds_said = sorted({str(row["pk"]) for row in rows if row.get("pk")})
             mine |= {
-                "/*KINDWORDS*/": compact([say(kind) for kind in kinds_said]),
+                "/*KINDWORDS*/": compact(say.each(kinds_said)),
+                "/*KINDKEYS*/": compact(kinds_said),
                 "/*LANGS*/": wording.buttons(location.languages, code),
             }
             if language is not None:
                 mine |= {
                     "/*DATA*/": compact([say.row(row) for row in rows]),
                     "/*UNUSUAL*/": compact(say.kinds(json.loads(fills["/*UNUSUAL*/"]))),
+                    "/*RANKED*/": compact(say.ranked(ranked or [])),
+                    "/*REPORTING*/": compact([say.sentence(text) for text in warnings or []]),
+                    "/*EVENTS*/": compact([say.event(event) for event in events or []]),
+                    "/*CHANGED*/": compact([say.changed(corner) for corner in changed or []]),
+                    "/*KINDS*/": compact([{**k, "k": say(str(k["k"]))} for k in kinds or []]),
+                    "/*CIRCLES*/": compact(say.circles(circles or {"y": "", "c": []})),
                     "/*SEVERITY*/": compact({k: say(v) for k, v in location.severity.items()}),
                     "/*SEVTIPS*/": compact({k: say(v) for k, v in location.severity_tips.items()}),
                     "/*LIGHT*/": compact({k: say(v) for k, v in codes.LIGHTING.items()}),

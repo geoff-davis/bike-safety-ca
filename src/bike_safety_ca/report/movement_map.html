@@ -457,7 +457,7 @@ function diagram(r){ // one crash: each party's path up to the crash point, its 
 
     html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"><circle class="hit" r="15" fill="transparent"/>${g}${ring}${dot}</svg>`});
 }
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/*?own*/const one=x=>x.toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});/*/own*/const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // Distances as the site's pages give them, the metric figure beside: "about 490 feet (150 m)", to the nearest 10 feet (100 from
 // 1,000; 5 under 100 and 1 under 10, so a short distance is not rounded up to 10 feet), and no distance as "0 feet (0 m)": the
 // same as the Area menu's label (_feet in report/__main__.py). A street's length in miles is the report's own figure (mi, from
@@ -465,7 +465,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 /*?feet*/const FEET=m=>{if(!m)return "0 feet (0 m)";const f=m*3.28084,s=f<10?1:f<100?5:f<1000?10:100,n=Math.floor(f/s+.5)*s;
   if(!n)return `less than 1 foot (${m} m)`;
   return `about ${n.toLocaleString("en-US")} ${n===1?"foot":"feet"} (${m} m)`;},/*/feet*//*!feet*/const FEET=m=>`${m} m`,/*/feet*/
-  MI=km=>km/1.609344,STMI=s=>(s.mi!=null?s.mi:MI(s.km)).toFixed(1),STKM=s=>s.km.toFixed(1);
+  MI=km=>km/1.609344,STMI=s=>(s.mi!=null?s.mi:MI(s.km)).toFixed(1),STKM=s=>/*?own*/one(s.km)/*/own*//*!own*/s.km.toFixed(1)/*/own*/;
 // What the map's terms mean, shown on hover or focus by the script at the end of the page.
 const TIPS={
  inArea:"Its rank in the city; under it, its rank among every intersection the model ranked across the whole area it was fitted on, which is wider than this city.",
@@ -527,7 +527,7 @@ function street(rs){ // one street's row in the streets table: its crashes' tota
   return {child:rs.filter(r=>r.child).length,serious:rs.filter(r=>r.sv==="1"||r.sv==="2").length,
     // its crashes in each wrong-side category (see side): coded for a cyclist, suggested by the movements, cited with no cyclist at fault
     ...Object.fromEntries(["coded","suggested","unclear"].map(k=>[k,rs.filter(r=>side(r)===k).length])),
-    common:[pattern,most(r=>r.cause&&!/unknown|not stated/i.test(r.cause)&&r.cause)].filter(Boolean).join("; ")};
+    common:[pattern,most(r=>r.cause&&/*?own*/r.cause!=="Other / unknown"&&r.cause!=="not stated"&&/*/own*//*!own*/!/unknown|not stated/i.test(r.cause)&&/*/own*/r.cause)].filter(Boolean).join("; ")};
 }
 function side(r){ // the one wrong-side category a crash is counted in (movement.wrong_side): coded for a cyclist, cited with the party unclear, or neither and suggested by the movements
   return r.wc?"coded":r.wu?"unclear":r.ws||fit(r)==="against"?"suggested":"";}
@@ -543,9 +543,9 @@ function sitePopup(s,rs){
 }
 const L_=window.L;
 /*?langs*/// Where the page stood in the other language, when the toggle brought us here; else the address says.
-const AT=window.MAPLANG&&MAPLANG.at||location,KINDWORDS=/*KINDWORDS*/;
+const AT=window.MAPLANG&&MAPLANG.at||location,KINDWORDS=/*KINDWORDS*/,KINDKEYS=/*KINDKEYS*/; // an address names a kind by its English word (KINDKEYS), so that it opens in any language
 /*/langs*/const hv=/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.hash.slice(1).split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
-const ASK=new URLSearchParams(/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.search);/*?langs*/if(AT.kind>=0)ASK.set("pattern",KINDWORDS[AT.kind]);/*/langs*/ // what the address says is shown: the view, the filters, a pattern, a corner (see address)
+const ASK=new URLSearchParams(/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.search);/*?langs*/{const i=KINDKEYS.indexOf(ASK.get("pattern"));if(i>=0)ASK.set("pattern",KINDWORDS[i]);}/*/langs*/ // what the address says is shown: the view, the filters, a pattern, a corner (see address)
 // A printed framing's own name for the place it shows ("#3 · Elm Street / Oak Avenue"): its
 // paper title says which corner it is, since the street names on the map may be cut off.
 const PLACE=(ASK.get("place")||"").slice(0,160);
@@ -732,7 +732,7 @@ const BASES=()=>YRS&&YRS!==10&&PER==="per 10 years"?`Don't compare a recorded co
 // What each ranking answers, in one line each, the same words in the lists, the keys and the view buttons' definitions (#308).
 const RISKDEF="Risky intersections: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast.";
 const STANDDEF="More crashes than similar intersections (“Stand-out” for short): more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list.";
-const circleKey=()=>CIRCLES.c.length?`<div class="note">Each circle shows our estimate for that intersection, in bike crashes ${esc(PER)}. Bigger and darker means more. Estimates under 0.5 are not drawn. A rate for comparing intersections, not a forecast. ${riskSizes().map(v=>`${dot(v)} ${v}`).join(" &nbsp;")}</div>`:"";
+const circleKey=()=>CIRCLES.c.length?`<div class="note">Each circle shows our estimate for that intersection, in bike crashes ${esc(PER)}. Bigger and darker means more. Estimates under 0.5 are not drawn. A rate for comparing intersections, not a forecast. ${riskSizes().map(v=>`${dot(v)} ${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}`).join(" &nbsp;")}</div>`:"";
 const RISKKEY=`<div>${RISKDEF}</div><div>The table lists the city's intersections the crash model ranks highest, from crashes recorded in ${esc(CIRCLES.y)}; 1 is highest.${GAPS?" It also gives each intersection's rank in the wider area the model was fitted on.":""} Ranked intersections have a dark outline. How the model works: github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md</div>`+(BASES()?`<div>${BASES()}</div>`:"")+circleKey();
 // A listed corner's circle carries its number, as its row of the list does. On a circle of minIn px or more the number is inside,
 // white on a dark fill and ink on a light one. Beside a smaller circle it is in an ink pill joined to the circle by a thin leader,
@@ -801,7 +801,7 @@ const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},
 // city's records end (one beyond the city line, at_edge). T is TIMELINE; fill and stroke colour a dot.
 function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mon=s=>{const [y,m]=s.split("-").map(Number);return y*12+m-1;},of=r=>{const [m,y]=String(r.ym||"").split(" "),i=M.indexOf(m);return i<0||!(+y)?null:+y*12+i;},RANK={"1":0,"2":1,"3":2,"4":3,/*?injured*/"5":3,/*/injured*/"0":4},rank=r=>r.sv in RANK?RANK[r.sv]:5,W=260,P=6,R=4,G=8.5,BAR=4,ROW=7,C={covid:"#8f969c",low:"#d9a400",drop:"#d4622a",stop:"#7a1f1f",ccrs:"#3d7cc9"},K={covid:"COVID-19",low:"unusually few reports",drop:"police reporting fell",stop:"an agency stopped filing",ccrs:"reports still coming in"},EVC="#2e7d4f";
   // The changes here, listed under the chart with their sources, each numbered as it is on the chart. The map says nothing of what any did.
-  const fm=s=>{const [y,m]=s.split("-");return `${M[+m-1]} ${y}`;},list=ev.length?`<div class="tl-key">Changes here, from ${ev.some(e=>e[5])?"public records and ":""}local knowledge (the map does not judge what any change did):</div><ol class="tl-ev">${ev.map(e=>`<li>${fm(e[2])}${e[3]&&e[3]!==e[2]?`–${fm(e[3])}`:e[3]?" (within the month)":""}: ${esc(e[4])}${e[5]?` (<a href="${esc(e[5])}" target="_blank" rel="noopener">source</a>)`:""}</li>`).join("")}</ol>`:"";
+  const fm=s=>{const [y,m]=s.split("-");return `${/*?own*/MONTHS/*/own*//*!own*/M/*/own*/[+m-1]} ${y}`;},list=ev.length?`<div class="tl-key">Changes here, from ${ev.some(e=>e[5])?"public records and ":""}local knowledge (the map does not judge what any change did):</div><ol class="tl-ev">${ev.map(e=>`<li>${fm(e[2])}${e[3]&&e[3]!==e[2]?`–${fm(e[3])}`:e[3]?" (within the month)":""}: ${esc(e[4])}${e[5]?` (<a href="${esc(e[5])}" target="_blank" rel="noopener">source</a>)`:""}</li>`).join("")}</ol>`:"";
   if(!T)return list?`<div class="tl">${list}</div>`:"";
   const ds=rs.map(r=>({r,m:of(r)})).filter(d=>d.m!==null&&d.m>=mon(T.a));if(!ds.length)return list?`<div class="tl">${list}</div>`:"";
   const a=mon(T.a),b=Math.max(mon(T.b),...ds.map(d=>d.m))+1,px=m=>P+(m-a)/(b-a)*(W-2*P),f=v=>v.toFixed(1);
@@ -839,7 +839,7 @@ const lineTag=k=>k.l?`<span class="tag line">${esc(k.l.length?"On the boundary w
 const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));
 // A ranked corner's pop-up gives its rank (and its rank in the wider area), its name and city line, then a line each for
 // its roads, its crashes recorded, the estimate (also over the count's years) and why the estimate tops the count (#308).
-const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Our estimate for this intersection: about ${e.toFixed(1)} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
+const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Our estimate for this intersection: about ${/*?own*/one(e)/*/own*//*!own*/e.toFixed(1)/*/own*/} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
 const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
 // Biggest first, so a small circle is never hidden under a larger neighbour.
@@ -933,7 +933,8 @@ const ovPop=(la,lo,n,sv,name)=>`<b>${esc(name||"Recorded bike crashes")}</b><br>
 const makeOv=()=>{if(ovMade)return;ovMade=true;const by=new Map();
   for(const r of DATA){const w=where(r),k=at(w[0],w[1]),s=String(r.sv in WORST?r.sv:"0"),o=by.get(k);
     if(!o)by.set(k,{w,n:1,sv:s,name:r.si!==null&&SITE[r.si]?SITE[r.si].n:""});else{o.n++;if(WORST[s]<WORST[o.sv])o.sv=s;}}
-  for(const o of [...by.values()].sort((a,b)=>b.n-a.n))L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(/*?worst*/o.sv/*/worst*//*!worst*/o.n>1?"":o.sv/*/worst*/),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);};
+  for(const o of [...by.values()].sort((a,b)=>b.n-a.n))L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(/*?worst*/o.sv/*/worst*//*!worst*/o.n>1?"":o.sv/*/worst*/),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);/*?deaths*/
+  for(const o of by.values())if(o.n>1&&o.sv==="1")L_.circleMarker(o.w,{renderer:ovLines,radius:2.5,stroke:false,fillColor:sevc("1"),fillOpacity:1,interactive:false}).addTo(ovCrash);/*/deaths*/};
 // A mark is sized by what it surrounds: the circle of every crash on the map at its corner (not those the filters keep, so the
 // filters never change a mark: CMM-01), the model's circle in its own view, or a small default.
 // The crashes panel stays about the crashes; one line says how many ringed corners are in view and where their list is.
@@ -1158,7 +1159,7 @@ const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2
 // the first new row (see panel). A figure: one decimal place, "under 0.1" below 0.05, a dash where there is none.
 // On paper each list gives its first PRINTN rows and says how many more the map has: in a big city a full list runs to pages.
 const PRINTN=10,onMap=n=>`<div class="note">and ${num(n)} more, on the map.</div>`;
-const TOP=5,figure=x=>x===null||x===undefined?"–":x<.05?"under 0.1":x.toFixed(1);
+const TOP=5,figure=x=>x===null||x===undefined?"–":x<.05?"under 0.1":/*?own*/one(x)/*/own*//*!own*/x.toFixed(1)/*/own*/;
 const shortList=(list,id)=>{if(list.length>TOP)firstHidden[id]=(id==="allrk"?"rk:":"un:")+list[TOP].c;return inPrint?list.slice(0,PRINTN):open.has(id)?list:list.slice(0,TOP);};
 // Capped (the unusual corners past UCAP have no number on the map, so none in the list), the button offers the top n, not all.
 const showAll=(id,n,capped)=>inPrint?(n>PRINTN?onMap(n-PRINTN):""):n>TOP?`<button type="button" class="lk" id="${id}" data-f="${id}" aria-expanded="${open.has(id)}">${open.has(id)?`Show the first ${TOP}`:capped?`Show the top ${n}`:`Show all ${n}`}</button>`:"";
@@ -1335,11 +1336,11 @@ const wholeYear=v=>/^\d+$/.test(v)&&inYears(+v),spotted=()=>spot&&shown()==="cra
 const unspot=()=>{if(!saved&&!spotted())spot="";};
 const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.push(["view",v]);
   for(const [i,was] of START){const now=asIs(i);if(now===was)continue;if(BOXES.includes(i))out.push([i,"1"]);else if(i[0]!=="y"||wholeYear(now))out.push([i,now]);}
-  if(hi)out.push(["pattern",hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}
+  if(hi)out.push(["pattern",/*?langs*/KINDKEYS[KINDWORDS.indexOf(hi)]||/*/langs*/hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}
   if(pick&&v==="crashes")out.push(["crash",pick]);if(map.hasLayer(osm))out.push(["bg","osm"]);
   const mk=[...marked].sort().join(",");if(mk!==MARKS0().sort().join(","))out.push(["marks",mk||"none"]);return out;};
 /*?langs*/for(const b of document.querySelectorAll("#langs button"))b.addEventListener("click",()=>{if(!window.MAPLANG||b.lang===MAPLANG.code)return;
-  const c=map.getCenter(),q=new URLSearchParams(state());MAPLANG.go(b.lang,{search:"?"+q,hash:"#"+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()],kind:hi?KINDWORDS.indexOf(hi):-1});});
+  const c=map.getCenter(),q=new URLSearchParams(state());MAPLANG.go(b.lang,{search:"?"+q,hash:"#"+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()]});});
 /*/langs*/const address=()=>{if(saved)return;const c=map.getCenter(),s=state().map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%2C/g,",")).join("&");
   try{history.replaceState(null,"",location.pathname+(s?"?"+s:"")+"#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());}catch(e){}}; // a browser that will not (some, for a page on disk) leaves the address as it was
 // A mark with a pop-up. `of` is the crash or the corner it stands for: by it an open pop-up finds its mark again after a drawing (see draw).
@@ -1372,7 +1373,7 @@ function draw(){
     if(wide.length){if(lv===2)layout(wider);more=wide.filter(r=>within(r,0,0)).length;if(lv===2)layout(all);}}
   const seen=all.filter(r=>within(r,0,0));inViewN=[seen.length,all.length];const rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
-/*?calm*/    const z=map.getZoom();calmed=lv===0&&!inPrint&&small()&&crowded(seen,calmed&&calmZoom===z?SPARSE*.7:SPARSE);calmZoom=z;
+/*?calm*/    const z=map.getZoom(),wasCalm=calmed;calmed=lv===0&&!inPrint&&small()&&crowded(seen,calmed&&calmZoom===z?SPARSE*.7:SPARSE);calmZoom=z;if(calmed!==wasCalm){legendLevel=-1;legend();} // the key says what is left out
     const left=(o,rs)=>calmed&&(o===null||rs.length<CALMN)&&!(rs.some(r=>r.sv==="1")||old&&(old.of===o||old.of===rs[0])||hi&&rs.some(r=>r.pk===hi)||hk&&rs.some(r=>hk.has(r)));
 /*/calm*/    /*?deaths*/const died=[]; // over every circle, so that none hides one
     /*/deaths*/const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
@@ -1643,7 +1644,7 @@ const GROUPKEY="<div class='grp' style='color:#5d646c'>Several numbers on one la
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" stroke="${css("--ink")}" stroke-width="1.8"/></svg>`;
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
-  return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${v}</div>`).join(""):"")+
+  return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}</div>`).join(""):"")+
     (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+(RANKED.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the intersection's streets and its estimate. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
@@ -1814,7 +1815,7 @@ const sIndex=()=>{if(sAll)return sAll;const by=new Map(),streets=[],corners=[],s
   return sAll={streets,corners};};
 // How far a street or an intersection is from the middle of the map and which way, to tell apart those of one name.
 const sAway=pts=>{const c=map.getCenter(),la=pts.reduce((t,p)=>t+p[0],0)/pts.length,lo=pts.reduce((t,p)=>t+p[1],0)/pts.length,
-  dy=(la-c.lat)*111,dx=(lo-c.lng)*111*Math.cos(c.lat*Math.PI/180),km=Math.hypot(dx,dy),far=d=>d<10?d.toFixed(1):Math.round(d);
+  dy=(la-c.lat)*111,dx=(lo-c.lng)*111*Math.cos(c.lat*Math.PI/180),km=Math.hypot(dx,dy),far=d=>d<10?/*?own*/one(d)/*/own*//*!own*/d.toFixed(1)/*/own*/:Math.round(d);
   return km<.3?"at the middle of the map":`/*?feet*/${far(MI(km))} miles (${far(km)} km)/*/feet*//*!feet*/${far(km)} km/*/feet*/ ${["east","north-east","north","north-west","west","south-west","south","south-east"][Math.round(Math.atan2(dy,dx)/(Math.PI/4)+8)%8]} of the map's middle`;};
 // The matches for what was typed, the first SMOST of them, and a line to say with them. One name finds streets, then the intersections on
 // such a street. Two names joined by "and", "&", "/" or "at" find the intersections of two such streets; where the map knows of none, the streets.
