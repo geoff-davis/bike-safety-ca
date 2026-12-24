@@ -1,7 +1,8 @@
 # Adding a city to the site
 
 The site grows a city at a time, usually when walkbike-routes starts a route
-study there and asks for the city's ranking. These are the steps, in order,
+study there and asks for the city's ranking, or when someone asks for the city.
+These are the steps, in order,
 with the checks that caught problems in the cities added so far. The commands
 run in the main checkout, where `data/` and `output/` are; the change itself
 (a config framing, a `site/cities.yaml` entry, perhaps a line of the model
@@ -10,6 +11,31 @@ document) is made in a worktree and reviewed like any other.
 The city's tables, ranking and outputs read crash records: none of them go to
 the reviewer, into a commit or into a message to another project. The figures
 below (counts, the framing, the weight) may.
+
+## Before you start
+
+- **What a request must say.** Only which city. The crash map and the
+  intersection lists are made from public records, so do not ask for crash
+  data: the same state records everywhere keep the method the same. The home
+  page's "Request a city" link opens an email with the questions below; only
+  the first needs an answer.
+  - Which California city?
+  - The person's role, what they would use the maps for, and any deadline.
+  - The schools, stations or streets that matter most.
+  - Links to the city's bike or safety plan, and to finished projects with
+    their dates (for the city reports and the notes on changed corners).
+  - Someone local who could check a draft.
+- **What a route study adds.** For each school or station: its entrances, the
+  ages it serves and, for a school, its attendance area. walkbike-routes can
+  draft these from public sources, but entrances and attendance areas need
+  checking by someone local. The city can go on the site before its study.
+- **Enough crashes.** The full model needs at least 100 bike crashes at
+  intersections (`MIN_CRASHES`). With fewer, fit the city with similar
+  neighbors ("Too few crashes to fit the model" in
+  [where the ranking helps](where_the_ranking_helps.md)).
+- **California only.** The crash tables are built from TIMS and CCRS, which
+  cover no other state. A city in a county the site does not have yet also
+  needs that county added (step 4).
 
 ## 1. The city's tables
 
@@ -36,6 +62,28 @@ names the `crashes` folder.
 The city's config is `config/<city>.yaml`, or under `config/held_back/` for a
 city the evaluation held back. Leave a held-back config where it is: the
 development checks skip that folder, and `site/cities.yaml` can point into it.
+
+**Crashes at the city line.** A city's own reports miss the crashes a neighbor's
+police filed at corners on the line. List the neighbors (and `Unincorporated`,
+where county land touches the city) under `ccrs_cities`, set
+`area_margin_m: 150`, and have the TIMS export cover those places too. Do this
+before building the tables. For a city beside another county, join the two
+counties' tables: see `area_margin_m` in `docs/guide.md`. For a held-back city,
+put these settings in a copy under `config/held_back/site/` and build it into
+`data/processed/<city>_border`, passed to `make city` as `PROCESSED=`
+(`config/held_back/README.md`).
+
+**Police reporting.** Check it before believing the ranking:
+
+```bash
+uv run --locked python -m bike_safety_ca.checks.reporting --config config/<city>.yaml \
+    --crashes data/processed/<city>/crashes --out output/<city>_reporting
+```
+
+A year far below an agency's usual count may be missing reports and not fewer
+crashes ("Check for changes in police reporting first" in `docs/guide.md`).
+Tell the user about any fall it marks, and check that the city's page carries
+the "some reports missing" caution where it should.
 
 ## 2. Ranking, report and figures
 

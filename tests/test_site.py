@@ -14,6 +14,7 @@ from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 import pandas as pd
 import pytest
@@ -928,11 +929,23 @@ def test_pages_carry_the_site_s_icon_and_a_link_to_write_to(tmp_path: Path) -> N
             ' Questions or corrections: <a href="mailto:info@example.org">info@example.org</a>.'
             "</footer>"
         ) in (out / page).read_text()
+    # The home page alone also takes requests for a city, in a message to edit.
+    home = (out / "index.html").read_text()
+    found = re.search(r'<p id="request-a-city">.*?<a href="([^"]+)">Request a city</a>', home)
+    assert found is not None
+    address, _, query = html.unescape(found.group(1)).partition("?")
+    assert address == "mailto:info@example.org"
+    fields = parse_qs(query, strict_parsing=True)
+    assert fields["subject"] == ["Request a city"]
+    assert fields["body"] == [site.CITY_REQUEST.replace("\n", "\r\n")]
+    assert home.index('id="request-a-city"') < home.index('id="hospital"')
+    assert 'id="request-a-city"' not in (out / "exampleton" / "index.html").read_text()
     # Anything else is shown as the words it is.
     config.write_text(CONFIG + "contact: Made by A & B, of Exampleton\n")
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     home = (out / "index.html").read_text()
     assert " Made by A &amp; B, of Exampleton</footer>" in home
+    assert 'id="request-a-city"' not in home
     assert "mailto:" not in home.replace("mailto:?", "")  # the share control names no one
 
 
