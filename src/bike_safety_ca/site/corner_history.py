@@ -235,7 +235,7 @@ def changes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]
                 "start": start,
                 "end": start if end is None else max(start, end),
                 "label": str(event[4]),
-                "source": str(event[5]),
+                "source": str(event[5] or ""),
                 "range": end is not None,
             }
         )
@@ -466,12 +466,11 @@ def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str
             when = _said_month(c["start"])
             if c["range"] and c["end"] != c["start"]:
                 when += f"–{_said_month(c['end'])}"
-            html.append(
-                f"<li><strong>{e(when)}:</strong> {e(c['label'])} "
-                f'(<a href="{e(c["source"])}" rel="noopener">source</a>)</li>'
-            )
+            link = f' (<a href="{e(c["source"])}" rel="noopener">source</a>)' if c["source"] else ""
+            html.append(f"<li><strong>{e(when)}:</strong> {e(c['label'])}{link}</li>")
+        known = "public records and " if any(c["source"] for c in events) else ""
         html.append(
-            '</ol><p class="sub">We know of these changes from local knowledge. A few'
+            f'</ol><p class="sub">We know of these changes from {known}local knowledge. A few'
             " crashes more or fewer can't show whether a change worked, so we don't give"
             " before-and-after counts.</p>"
         )
