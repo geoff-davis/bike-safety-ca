@@ -40,6 +40,8 @@ class Place:
     records: frozenset[str]
     # The words for each severity key (``keys.SEVERITY``, ``keys.INJURED``) and what each means,
     # in the order the map's key lists them; a severity left out reads "not stated".
+    # With ``"1"`` (fatal) alone the page marks the crashes where someone died and says nothing
+    # of other injuries; with none it says nothing of either.
     severity: Mapping[str, str] = field(default_factory=lambda: dict(codes.SEVERITY))
     severity_tips: Mapping[str, str] = field(default_factory=dict)
     # How the place names its streets.
@@ -47,6 +49,9 @@ class Place:
     # Distances in feet with metres beside, or in metres alone.
     feet: bool = True
     drives_on_left: bool = False
+    # On a phone, zoomed out, draw only the intersections with two or more crashes, frame the
+    # first view on all but the outermost crashes and leave the stand-out rings off at first.
+    calm: bool = False
     # Name a crash with no street recorded by the corner it was placed at.
     named_by_corner: bool = False
     # Causes (the standard table's ``cause``) that say someone was on the wrong side.

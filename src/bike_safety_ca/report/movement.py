@@ -995,18 +995,25 @@ def rings(outline: BaseGeometry | None, crs: Any) -> list[list[float]]:
     return found
 
 
+FATAL = keys.SEVERITY[standard.FATAL]
+
+
 def for_place(template: str, location: Place) -> str:
     """The page's template with only the parts for what ``location`` records.
 
     ``/*?fault*/ ... /*/fault*/`` is kept for a place that records fault, and
     ``/*!fault*/ ... /*/fault*/`` for one that does not; the marks themselves go.  A mark
     inside another of a different name is read in its turn.  ``feet``,
-    ``injured`` (a severity for a degree not known) and ``cited`` (a cause against a party
-    at fault) are marked the same way.
+    ``injured`` (a severity for a degree not known), ``worst`` (how badly people were hurt),
+    ``deaths`` (that someone died, and nothing of other injuries) and ``cited`` (a cause
+    against a party at fault) are marked the same way, as is ``calm``, fewer marks on a phone.
     """
     has = {name: name in location.records for name in RECORDS} | {
         "feet": location.feet,
+        "calm": location.calm,
         "injured": keys.INJURED in location.severity,
+        "worst": bool(set(location.severity) - {FATAL}),
+        "deaths": set(location.severity) == {FATAL},
         "cited": {"fault", "cause"} <= location.records,
     }
     for name, there in has.items():
