@@ -107,16 +107,31 @@ def study_use(use: facts.RouteUse, folder: str) -> facts.RouteUse:
     )
 
 
+# How the site says a route study's figure, by whether the study is of schools: the one
+# place for the crash map's pop-ups and the city pages' priorities. "Up to": the model
+# sends everyone near a destination there, less only for how far they are, so a figure is
+# potential, not a forecast.
+COUNTS = {
+    True: "up to about {n:,} students a school day",
+    False: "up to about {n:,} potential trips a day",
+}
+
+
+def count(people: float, schools: bool) -> str:
+    """A figure as the site says it (``COUNTS``), or "" under ``facts.SHOWN_TRIPS``.
+    From 100 it is rounded to tens and from 1,000 to hundreds: the model is no finer."""
+    n = round(people)
+    if n < facts.SHOWN_TRIPS:
+        return ""
+    return COUNTS[schools].format(n=round(n, -2 if n >= 1000 else -1 if n >= 100 else 0))
+
+
 def trips(use: facts.RouteUse, schools: bool) -> str:
-    """A study's trips through a corner, as the reports count them, or "" where no count
-    is shown: for a school study the students a school day on routes to school, in the
+    """A study's trips through a corner, counted as the reports count them and said as the
+    site says them (``count``), or "" where no count is shown: for a school study the students a school day on routes to school, in the
     mode with more (``facts.school_students``); for another, the most people on routes
     to one destination, or one ``nearest`` group, in one mode (``RouteUse.busiest``)."""
-    if schools:
-        n = facts.school_students(use)
-        return f"{n:,} students a school day" if n >= facts.SHOWN_TRIPS else ""
-    n = round(use.busiest()[0])
-    return f"at least {n:,} people a day" if n >= facts.SHOWN_TRIPS else ""
+    return count(facts.school_students(use) if schools else use.busiest()[0], schools)
 
 
 def table(

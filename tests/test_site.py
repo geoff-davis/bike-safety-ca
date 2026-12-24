@@ -3740,6 +3740,117 @@ def test_a_reason_every_priority_shares_is_said_once() -> None:
     assert '<li><b>Made-up Lane</b><span class="sub">No sidewalk</span></li>' in items
 
 
+def _study_of(folder: Path, kinds: dict[str, tuple[str, str]], places: list[dict], **said: str):
+    """A made-up study: destination name -> (kind, ``nearest`` group), its priority places,
+    and what its route map says of who uses each (tag -> text)."""
+    page = {
+        "runs": [
+            {
+                "id": "bike-made",
+                "mode": "bike",
+                "exposure": [
+                    {"tag": p["tag"], "label": p["where"], "from": said.get(p["tag"], "")}
+                    for p in places
+                ],
+            }
+        ]
+    }
+    text = f'<script id="map-data">const D={json.dumps(page)};</script>'
+    (folder / "map.html").write_text(text)
+    return {
+        "study": "Example study",
+        "destinations": [
+            {"id": name.lower(), "name": name, "kind": kind, **({"nearest": g} if g else {})}
+            for name, (kind, g) in kinds.items()
+        ],
+        "priority": places,
+        "files": {"map": "map.html"},
+        "_folder": folder,
+    }
+
+
+def _bike_place(tag: str, people: int, why: str = "High traffic stress (+2)") -> dict:
+    return {"mode": "bike", "tag": tag, "where": f"Street {tag}", "why": why, "people": people}
+
+
+def test_each_priority_says_how_many_students_use_it(tmp_path: Path) -> None:
+    places = [_bike_place("S1", 124), _bike_place("S2", 9), _bike_place("S3", 60)]
+    schools = {"Oak": ("school", "high"), "Elm": ("school", "")}
+    study = _study_of(tmp_path, schools, places)
+    [(_, items, _)] = site._priorities(places, study)
+    # One shared reason is said once; each place still has its own number, 10 or more.
+    assert items.count("High traffic stress") == 1
+    assert (
+        '<b>Street S1</b><span class="sub people">Up to about 120 students a school day</span>'
+        in items
+    )
+    assert "<li><b>Street S2</b></li>" in items and "about 60 students" in items
+    places[2]["why"] = "No sidewalk"
+    [(_, items, _)] = site._priorities(places, study)
+    assert (
+        '<span class="sub">No sidewalk</span><span class="sub people">Up to about 60 students a'
+        " school day</span></li>" in items
+    )
+    card = site._study(study, ())
+    assert card.count("not counts of real people or forecasts") == 1
+    for place in places:
+        place["people"] = 3
+    assert "not counts of real people" not in site._study(study, ())
+
+
+def test_stations_add_up_only_within_a_nearest_group(tmp_path: Path) -> None:
+    """A home goes to its nearest station on each line, so adding the lines would count
+    it twice: a place gives its busiest line's people (Geoff, 2026-12-14)."""
+    kinds = {
+        "Red North": ("station", "red"),
+        "Red South": ("station", "red"),
+        "Blue": ("station", "blue"),
+    }
+    places = [_bike_place(f"S{n}", 1000) for n in (1, 2, 3)]
+    split = "Red North 300 (30%); Red South 250 (25%); Blue 450 (45%)"
+    study = _study_of(tmp_path, kinds, places, S1=split, S2="Blue", S3="Nobody knows 5 (1%)")
+    [(_, items, _)] = site._priorities(places, study)
+    assert "<b>Street S1</b>" in items and "Up to about 550 potential trips a day" in items
+    assert "Up to about 1,000 potential trips a day" in items  # all to one station
+    assert "<li><b>Street S3</b></li>" in items  # the map does not say: no figure
+    # With one group, the export's own total is the figure and the map is not needed.
+    kinds["Blue"] = ("station", "red")
+    one = _study_of(tmp_path, kinds, places)
+    (tmp_path / "map.html").unlink()
+    [(_, items, _)] = site._priorities(places, one)
+    assert items.count("Up to about 1,000 potential trips a day") == 3
+
+
+def test_a_station_split_that_does_not_account_for_everyone_gives_no_figure(
+    tmp_path: Path,
+) -> None:
+    """PC-01 and PC-02 (Codex, people-counts round 1)."""
+    places = [_bike_place(f"S{n}", 1000) for n in (1, 2, 3)]
+    kinds = {"Central": ("station", "red"), "Park": ("station", "blue")}
+    # Parts missing; not a number; a third that adds up.
+    said = {
+        "S1": "Central 300 (30%)",
+        "S2": "Central 1.2.3 (30%); Park 700 (70%)",
+        "S3": "Central 300 (30%); Park 701 (70%)",
+    }
+    study = _study_of(tmp_path, kinds, places, **said)
+    [(_, items, _)] = site._priorities(places, study)
+    assert "<li><b>Street S1</b></li>" in items and "<li><b>Street S2</b></li>" in items
+    assert "Up to about 700 potential trips a day" in items
+    # A part of under one person is written in words, and still accounts for everyone.
+    few = "Central 1,000 (100%); Park fewer than 1 (under 1%)"
+    [(_, items, _)] = site._priorities(places, _study_of(tmp_path, kinds, places, S1=few))
+    assert items.count("Up to about 1,000 potential trips a day") == 1
+    # Two stations of one name in different groups: neither is meant by the name.
+    study["destinations"][1]["name"] = "Central"
+    for text in ("", "Central", "Central 300 (30%); Central 700 (70%)"):
+        page = _study_of(tmp_path, kinds, places, S1=text, S2=text, S3=text)
+        page["destinations"] = study["destinations"]
+        [(_, items, _)] = site._priorities(places, page)
+        assert "potential trips" not in items
+        assert "not counts of real people" not in site._study(page, ())
+
+
 def test_a_study_s_priorities_fit_a_narrow_screen() -> None:
     """RC-004 (Codex, restyle-city round 1): the grids of tasks and of priorities never
     ask for more width than they have, so nothing is cut off at the card's edge."""
