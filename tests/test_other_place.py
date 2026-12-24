@@ -280,6 +280,63 @@ def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
     assert key == [calm, False, calm, False, 2, True]
 
 
+@pytest.mark.skipif(NODE is None, reason="needs node")
+@pytest.mark.parametrize("calm", [True, False])
+def test_a_phone_draws_the_top_corners_first(calm: bool) -> None:
+    spread = [{"lat": 34.05, "lon": -118.09 + 0.002 * i} for i in range(12)]
+    ranked = [{"r": i + 1, "c": i + 1, "n": f"C{i}", "w": "why", **spread[i]} for i in range(12)]
+    page = movement.page(
+        [_crash(k="a", **spread[0])],
+        {k: [] for k in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        ranked=ranked,
+        location=replace(PLACE, calm=calm),
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        script,
+        "const out=[],sz=T_.map.getSize(),n=()=>[...rkAt.values()].filter(c=>rkLayer.getLayers().includes(c)).length;"
+        "byId('view').value='risk';swap();"
+        "for(const [x,z] of [[390,14],[1200,14],[390,15],[390,14]]){T_.map._size={...sz,x};T_.view(z);draw();out.push(n());}"
+        "if(typeof everyOne!=='undefined'){everyOne=true;draw();}out.push(n(),state().some(([k])=>k==='all'));"
+        "console.log(JSON.stringify(out));",
+    )
+    few = 10 if calm else 12
+    assert found == [few, 12, 12, few, 12, calm]
+    # An address with the twelfth's pop-up open, zoomed out: its circle is there under it.
+    held = _node(
+        "T_.map._size={x:390,y:600};location.search='?view=risk&corner=34.05000,-118.06800';"
+        "location.hash='#34.05,-118.05,14';",
+        script,
+        "const out=[],n=()=>[...rkAt.values()].filter(c=>rkLayer.getLayers().includes(c)).length;"
+        "const has=()=>rkLayer.getLayers().includes(rkAt.get(CK));out.push(HASHED,CAME,level(),n(),has());"
+        "draw();out.push(n(),has());"
+        # MTT-01: closing it, with nothing else moved, puts its circle away again.
+        "T_.map.closePopup();setTimeout(()=>{out.push(n());draw();out.push(n());"
+        "console.log(JSON.stringify(out));},5);",
+    )
+    drawn = 11 if calm else 12
+    assert held == [True, True, 0, drawn, True, drawn, True, few, few]
+    # MTT-02: All, chosen here, is still in the address among the recorded crashes, which is
+    # what the page in the other language is opened with; back here it draws all of them.
+    address = _node(
+        "T_.map._size={x:390,y:600};location.search='?view=risk&all=1';",
+        script,
+        "byId('view').value='crashes';swap();draw();"
+        "console.log(JSON.stringify(state().map(p=>p.join('=')).join('&')));",
+    )
+    assert address == ("all=1" if calm else "")
+    again = _node(
+        f"T_.map._size={{x:390,y:600}};location.search='?{address}';",
+        script,
+        "byId('view').value='risk';swap();T_.view(14);draw();console.log(JSON.stringify("
+        "[...rkAt.values()].filter(c=>rkLayer.getLayers().includes(c)).length));",
+    )
+    assert again == 12
+
+
 def test_without_directions_a_corner_shares_its_kind_of_crash() -> None:
     rows = [{"si": 1, "pk": WANTED}, {"si": 1, "pk": WANTED}, {"si": 1, "pk": ""}]
     assert movement.shared(rows, 1, directed=False) == [2, 3, WANTED]

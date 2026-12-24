@@ -396,7 +396,9 @@
   "1 year": "1 vuoden",
   " ({1}<span class=\"fx\"> set</span>)": " ({1}<span class=\"fx\"> käytössä</span>)",
   " (all {1})": " (kaikki {1})",
-  " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">source</a>)": " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">lähde</a>)"
+  " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">source</a>)": " (<a href=\"{1}\" target=\"_blank\" rel=\"noopener\">lähde</a>)",
+  "How many intersections to show": "Montako risteystä näytetään",
+  "<button type=\"button\" data-few=\"1\">Top {1}</button><button type=\"button\" data-few=\"0\">All</button>": "<button type=\"button\" data-few=\"1\">Top {1}</button><button type=\"button\" data-few=\"0\">Kaikki</button>"
  },
  "sentences": {
   "Major roads meet.": "Pääväylien risteys.",
