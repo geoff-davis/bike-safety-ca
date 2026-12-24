@@ -1623,7 +1623,9 @@ use made-up data. Everything built from real records is written under `data/`
 or `output/`, which git ignores. Get records from the sources rather than
 from a copy, so they are current.
 
-The two sources and their terms, as published in November 2026:
+[Data usage rights](data_rights.md) lists every source, and what to check before
+adding a place elsewhere. The two sources of crash records and their terms, as
+published in November 2026:
 
 - **TIMS** ([terms of use](https://tims.berkeley.edu/about.php#terms)). The
   terms say nothing about passing data on or publishing results built from
