@@ -321,6 +321,27 @@ the 12 were read, and the route map pages were not compared); `style.css`,
 and Los Altos in a browser at phone width; and three report addresses returning
 404. `site/published-corners.txt` is unchanged by this publish.
 
+Published on 2026-12-24 at 19:16 UTC, from main `4825735`: deployment
+`f2329cdc`; the one before it, `ef2f6dbf`, is the rollback. All 22 cities' maps
+were redrawn (PR 522). 53 of the 509 stand-out intersections, in 14 cities, now
+say that crashes are high along the whole street (PR 520). The crash maps'
+timelines mark 108 listed street changes in 8 cities, where only Los Altos's 8
+were marked before (PR 521), and seven San Francisco intersection pages gained a
+list of changes. The lists say the changes are known "from public records and
+local knowledge" (PR 519). Rankings, listed intersections and their order are as
+before. One figure moved, from the correction to riders' ages in PR 511: Santa
+Clara counts 89 crashes involving a cyclist 18 or under, was 88. 328 pages, none
+added or removed. Uploaded with the `wrangler` command of `make publish` from the
+build checked for PR 522; a second build, from the merged main and without map
+pictures, had the same text outside the pictures and the deck slides that show
+them. Checked before the upload: no report, briefing or findings files; `noindex`
+in `_headers`; and all 253 published corner addresses present. Checked live: all
+919 files load, send `noindex` and match the build, apart from Cloudflare's email
+hiding and analytics; the street notes on two Fremont pages; the San Francisco
+and Oakland maps in a browser at 390 and 1200 px, with 32 and 31 changes on their
+timelines; and six report addresses returning 404. `site/published-corners.txt`
+is unchanged by this publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
