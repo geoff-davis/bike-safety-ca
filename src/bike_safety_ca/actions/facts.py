@@ -1056,10 +1056,16 @@ def already_there(b: dict[str, Any], osm: dict[str, Any] | None) -> bool:
     return bool(_crossing_check(osm, b["at"][0], b["at"][1], ALREADY[b["key"]]).get("already"))
 
 
+# How a route study ends the label of several stretches it lists as one place.
+MORE_NEARBY = re.compile(r" \((and \d+ more [a-z ]+ nearby)\)$")
+
+
 def street_name(where: str) -> tuple[str, str]:
     """A route study's street label as (street, span): "Main Street: A to B" and "Main
-    Street near A" give "Main Street" and "A to B" or "near A"."""
-    words = where.strip()
+    Street near A" give "Main Street" and "A to B" or "near A". A span is said in
+    brackets, so its own go: "A to B (and 2 more stretches nearby)" gives "A to B, and 2
+    more stretches nearby"."""
+    words = MORE_NEARBY.sub(r", \1", where.strip())
     road, sep, span = words.partition(": ")
     if sep and span:
         return road.strip(), span.strip()
