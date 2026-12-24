@@ -10,18 +10,18 @@ import pandas as pd
 import pytest
 from shapely import LineString, Point
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks import bike_routes
 from bike_safety_ca.checks.bike_routes import compare, flags, main, route_ways, routes, tagged_ways
 from bike_safety_ca.download import osm
-from bike_safety_ca.model.crash_history import (
+from bike_safety_ca.synthetic import make_city
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import (
     MEAN_POWER,
     SPREAD_POWER,
     fit_street_model,
     rank_score,
     top_share,
 )
-from bike_safety_ca.synthetic import make_city
 
 
 def _way(i: int, **tags: str) -> dict:

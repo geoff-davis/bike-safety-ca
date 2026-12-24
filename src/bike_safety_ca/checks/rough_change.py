@@ -228,7 +228,7 @@ def listed_since(observed: int, background: float, shape: float) -> bool:
     (``crash_history.unusual``): ``observed`` bike crashes against ``background``, the
     ranking's background for the corner scaled to the months since, with its prior
     ``shape``."""
-    from bike_safety_ca.model import crash_history
+    from crash_corners import crash_history
 
     if not (background > 0 and shape > 0):
         return False
@@ -486,7 +486,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     from bike_safety_ca.checks.corner_change import load, nearest_site
     from bike_safety_ca.checks.past_changes import corners, start_month
     from bike_safety_ca.config import load as load_config
-    from bike_safety_ca.io import crs_tag
+    from crash_corners.io import crs_tag
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True, help="city settings (YAML)")

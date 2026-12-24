@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca import ADULT, CAR, CHILD
 from bike_safety_ca.checks import candidates
 from bike_safety_ca.checks.candidates import (
     BLEND,
@@ -20,7 +19,8 @@ from bike_safety_ca.checks.candidates import (
     score_windows,
     summarise,
 )
-from bike_safety_ca.model.crash_history import MEAN_POWER, SPREAD_POWER, rank_intersections
+from crash_corners import ADULT, CAR, CHILD
+from crash_corners.crash_history import MEAN_POWER, SPREAD_POWER, rank_intersections
 
 WINDOWS = [(2019, 2020, 2022), (2021, 2022, None)]
 
@@ -345,7 +345,7 @@ def test_a_failed_spread_refit_falls_back_to_the_blend(
 ) -> None:
     from types import SimpleNamespace
 
-    from bike_safety_ca.model import crash_history
+    from crash_corners import crash_history
 
     hits, sites, streets = city
     bike = hits[hits.group.ne(CAR)].groupby("site").size().reindex(sites, fill_value=0)

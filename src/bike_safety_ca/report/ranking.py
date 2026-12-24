@@ -31,8 +31,9 @@ from typing import Any
 import pandas as pd
 
 from bike_safety_ca import links
-from bike_safety_ca.model import crash_history
+from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import movement
+from crash_corners import crash_history
 
 # Estimates are shown per this many years.
 PER = 10
@@ -346,17 +347,17 @@ def _typical(background: float) -> str:
 
 def few_words(observed: Any) -> str:
     """What is said of a stand-out corner resting on too few crashes
-    (``crash_history.weak``), in place of anything about chance."""
+    (``few_crashes.weak``), in place of anything about chance."""
     return f"Only {_count(observed, 'crash', 'crashes')}: too few to be sure"
 
 
 def _weak(row: pd.Series) -> bool:
     """Whether a row of ``corner_states.listing_rows``' table rests on too few crashes; a
     table with no ``weak`` column (one not read through the corner states) is judged by
-    its count, all the rule needs (``crash_history.weak``, SL-02)."""
+    its count, all the rule needs (``few_crashes.weak``, SL-02)."""
     if "weak" in row.index:
         return row.get("weak") in (True,)  # numpy's True too; a NaN one is not
-    return crash_history.weak(int(row.observed_bike_crashes), None)
+    return few_crashes.weak(int(row.observed_bike_crashes), None)
 
 
 def _count_of(row: pd.Series, column: str) -> int:
@@ -366,9 +367,9 @@ def _count_of(row: pd.Series, column: str) -> int:
 
 def severe_said(row: pd.Series) -> str:
     """How many of a weak corner's crashes were serious or fatal, as its own sentence
-    after "too few to be sure" (``crash_history.severe_words``), from the ``severe`` and
+    after "too few to be sure" (``few_crashes.severe_words``), from the ``severe`` and
     ``fatal`` of ``corner_states.listing_rows``' table; nothing for none."""
-    return crash_history.severe_words(
+    return few_crashes.severe_words(
         _count_of(row, "severe"), _count_of(row, "fatal"), int(row.observed_bike_crashes)
     )
 
@@ -443,7 +444,7 @@ def held_crashes(text: str) -> list[dict[str, Any]] | None:
 def severe_at(
     crashes: Iterable[Mapping[str, Any]],
     years: tuple[int, int] | None,
-    codes: tuple[str, ...] = crash_history.SEVERE,
+    codes: tuple[str, ...] = few_crashes.SEVERE,
 ) -> Counter[int]:
     """The serious and fatal bike crashes among a crash map's (``held_crashes``, or the
     rows it is made from), by the intersection each is placed at (``si``, the ranking's
@@ -480,7 +481,7 @@ def weak_record(
 ) -> str:
     """A weak stand-out corner's record in words (``stands_out``'s, saying it has too few
     crashes to be sure in place of anything about chance), then ``severe``, how
-    many were serious or fatal (``crash_history.severe_words``)."""
+    many were serious or fatal (``few_crashes.severe_words``)."""
     # The chance is not needed: a weak corner's words do not give it.
     return _record(observed, background, 0.0, years, True, severe)
 
@@ -1001,7 +1002,7 @@ def _order(table: pd.DataFrame) -> str:
         return "the most extra bike crashes first"
     said = (
         "those with more crashes first, by their extra bike crashes, then any with only"
-        f" {crash_history.FEW} bike crashes last: too few to be sure"
+        f" {few_crashes.FEW} bike crashes last: too few to be sure"
     )
     # Their order (``corner_states.ORDER["few"]``), said where it moves one of them:
     # those on busy routes to school first, then the others; in each, any with a

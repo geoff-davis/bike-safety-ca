@@ -24,16 +24,17 @@ def _():
     import matplotlib.pyplot as plt
     import pandas as pd
 
-    from bike_safety_ca import CAR, CYCLISTS, demo
     from bike_safety_ca import config as settings
+    from bike_safety_ca import demo
     from bike_safety_ca.checks import holdout, reporting
-    from bike_safety_ca.io import read_shapes
-    from bike_safety_ca.model.crash_history import rank_intersections
     from bike_safety_ca.network import area as outlines
     from bike_safety_ca.network import junctions
     from bike_safety_ca.network import streets as street_table
     from bike_safety_ca.report import crashes as crash_table
     from bike_safety_ca.report import movement, summary
+    from crash_corners import CAR, CYCLISTS
+    from crash_corners.crash_history import rank_intersections
+    from crash_corners.io import read_shapes
 
     ROOT = Path(__file__).resolve().parents[1]
 
@@ -326,20 +327,22 @@ def _(config, crash_folder, mo, out_root, reporting, table):
 
 @app.cell(hide_code=True)
 def _(chosen, config, crash_folder, holdout, mo, table, ways_path):
+    from crash_corners import holdout as _scoring
+
     _table = holdout.city_holdout(
         config, crash_folder, ways_path, chosen["area"], chosen["city_limit"]
     )
     # Text cells: a period with too few later crashes shows the count, not a score.
-    _wide = holdout.wide(_table)
+    _wide = _scoring.wide(_table)
     # With few crashes the street-length model gives way to a simpler blend: say so.
-    _fallback = _table[_table.ranking.eq(holdout.MODEL) & _table.method.ne("street-length model")]
+    _fallback = _table[_table.ranking.eq(_scoring.MODEL) & _table.method.ne("street-length model")]
     _note = (
         ""
         if _fallback.empty
         else "\n\nThere were too few crashes to fit the street-length model in "
         f"{_fallback[['trained through', 'outcome']].drop_duplicates().shape[0]} of the fits; "
         'those rows labelled "Street-length model" are the hand-built blend instead.\n\n'
-        + "\n\n".join(holdout.notes(_table))
+        + "\n\n".join(_scoring.notes(_table))
     )
     mo.vstack(
         [
@@ -352,7 +355,7 @@ def _(chosen, config, crash_folder, holdout, mo, table, ways_path):
                 "model also uses car crashes and the crashes along each street. These are "
                 "tests on years already seen while the method was built, so they show "
                 "that it is reasonable, not how well it will do on new years. A period with "
-                f"fewer than {holdout.MIN_LATER} later crashes shows the count in place of "
+                f"fewer than {_scoring.MIN_LATER} later crashes shows the count in place of "
                 'a score. For children, the "All-cyclist ranking" row scores the ranking '
                 "built from every cyclist crash on later child crashes; use that ranking "
                 "where there are too few child crashes to fit a ranking of their own." + _note

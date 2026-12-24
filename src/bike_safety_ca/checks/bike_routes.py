@@ -42,12 +42,14 @@ import numpy as np
 import pandas as pd
 from scipy.stats import chi2
 
-from bike_safety_ca import CAR, CYCLISTS
-from bike_safety_ca.checks.holdout import WINDOWS, Window, placed
+from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import load as load_config
 from bike_safety_ca.download import osm
-from bike_safety_ca.io import atomic_write_json, read_shapes
-from bike_safety_ca.model.crash_history import (
+from bike_safety_ca.network.area import chosen as chosen_outlines
+from bike_safety_ca.network.streets import path as street_path
+from bike_safety_ca.network.streets import read_raw
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import (
     MEAN_POWER,
     SPREAD_POWER,
     fit_street_model,
@@ -57,9 +59,8 @@ from bike_safety_ca.model.crash_history import (
     road_terms,
     top_share,
 )
-from bike_safety_ca.network.area import chosen as chosen_outlines
-from bike_safety_ca.network.streets import path as street_path
-from bike_safety_ca.network.streets import read_raw
+from crash_corners.holdout import WINDOWS, Window
+from crash_corners.io import atomic_write_json, read_shapes
 
 LANE_KEYS = ("cycleway", "cycleway:left", "cycleway:right", "cycleway:both")
 LANE_VALUES = {

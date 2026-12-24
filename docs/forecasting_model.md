@@ -460,7 +460,8 @@ what the model is for is the order.
 ### 4.1 Design
 
 Each ranking is built from crashes up to a cut-off year and scored on bike
-crashes after it (`checks/holdout.py`). Every config here uses three windows:
+crashes after it (`src/crash_corners/holdout.py`, run by
+`checks/holdout.py`). Every config here uses three windows:
 
 | Fitted on | Scored on |
 |---|---|
@@ -1465,7 +1466,7 @@ own city only.
 The commonest reasons a crash cannot be placed are a road name not found
 among the city's streets and an offset longer than the limit.
 
-**At which intersection** (`network/junctions.py`). Intersections are the
+**At which intersection** (`src/crash_corners/junctions.py`). Intersections are the
 OpenStreetMap nodes where three or more street arms meet; nodes within 25 m
 are one intersection, and the two halves of a divided road's crossing are
 joined when they share street names and lie within 60 m. A crash counts at
@@ -1722,7 +1723,7 @@ carries it to a later period. Section 11.8 sets the three blends side by
 side, 11.9 gives the fitted values, and 11.10 reads from the same fit the
 chance that a corner is above its background.
 
-The code is `fit_street_model` in `src/bike_safety_ca/model/crash_history.py`,
+The code is `fit_street_model` in `src/crash_corners/crash_history.py`,
 called through `rank_intersections`, which falls back to the blend of
 section 6 when there are too few crashes. The steps below follow the code.
 

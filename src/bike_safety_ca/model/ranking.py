@@ -15,15 +15,14 @@ from typing import Any
 import geopandas as gpd
 import pandas as pd
 
-from bike_safety_ca import CAR, CHILD, CYCLISTS, age_label
 from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import Config
-from bike_safety_ca.io import CRS_WGS84, crs_tag, read_shapes
-from bike_safety_ca.model import crash_history
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.area import chosen as chosen_outlines
 from bike_safety_ca.network.area import incorporated
 from bike_safety_ca.network.streets import path as street_path
+from crash_corners import CAR, CHILD, CYCLISTS, age_label, crash_history
+from crash_corners.io import CRS_WGS84, crs_tag, read_shapes
 
 STEM = "intersection_ranking"
 # A corner this close to the city limit is on the city line.  A boundary street's

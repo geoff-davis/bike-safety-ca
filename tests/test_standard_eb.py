@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca.model.crash_history import rank_score
 from bike_safety_ca.model.standard_eb import (
     COUNT_ONLY,
     design,
@@ -16,6 +15,7 @@ from bike_safety_ca.model.standard_eb import (
     street_context,
 )
 from bike_safety_ca.model.street_effects import fit_street_effects, rank_street_effects
+from crash_corners.crash_history import rank_score
 
 YEARS = 5.0
 

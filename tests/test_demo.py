@@ -12,11 +12,12 @@ import pytest
 
 from bike_safety_ca import config, demo
 from bike_safety_ca.checks import holdout, reporting
-from bike_safety_ca.io import read_shapes
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import crashes as crash_table
 from bike_safety_ca.report import movement
+from crash_corners import holdout as scoring
+from crash_corners.io import read_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = config.load(ROOT / "config" / "demo_claremont.yaml")
@@ -87,7 +88,7 @@ def test_the_holdout_and_the_map_run_on_the_demo(built: dict[str, Path], tmp_pat
         SETTINGS, folder, built["streets"], SETTINGS.area_file, SETTINGS.city_limit_file
     )
     scores = table[table.outcome == "All cyclists"].groupby("ranking")["rank score"].mean()
-    assert scores[holdout.MODEL] > scores["Past bike crashes"] + 0.03
+    assert scores[scoring.MODEL] > scores["Past bike crashes"] + 0.03
 
     outline = read_shapes(SETTINGS.area_file).to_crs(SETTINGS.crs).union_all()
     crashes = crash_table.load(folder, SETTINGS, outline)
@@ -158,10 +159,10 @@ def test_the_sensitivity_tables_run_on_the_demo_city(built: dict[str, Path]) -> 
     assert 0.5 < float(by_place["All cyclists"][sensitivity.WITHIN]) <= 1
     # As in the hold-out, a subset with too few later crashes keeps its count and has no score.
     # The strip has about ten later bike crashes, well under the floor in any draw.
-    assert 0 < by_place["All cyclists: later crashes"][small] < holdout.MIN_LATER
+    assert 0 < by_place["All cyclists: later crashes"][small] < scoring.MIN_LATER
     assert pd.isna(by_place["All cyclists"][small])
     child = "Cyclists 18 or under"
-    few = by_place[f"{child}: later crashes"].lt(holdout.MIN_LATER)
+    few = by_place[f"{child}: later crashes"].lt(scoring.MIN_LATER)
     assert few[small] and not few["All intersections"]
     assert by_place[child][few].isna().all() and by_place[child][~few].between(0.5, 1).all()
 

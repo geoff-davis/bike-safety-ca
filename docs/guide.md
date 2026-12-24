@@ -34,11 +34,11 @@ rank score of 0.5 is a coin toss; 1.0 is perfect.
 ## Use it on your own counts
 
 ```python
-from bike_safety_ca.model.crash_history import rank_intersections
+from crash_corners.crash_history import rank_intersections
 
 ranked = rank_intersections(bike, car, streets)
-ranked["score"]    # rank intersections by this
-ranked["method"]   # "street-length model" or "hand-built blend"
+ranked["score"]  # rank intersections by this
+ranked["method"]  # "street-length model" or "hand-built blend"
 ```
 
 `bike` and `car` are pandas Series of crash counts indexed by intersection.
@@ -58,6 +58,12 @@ later child crashes less well than the all-cyclist ranking did (see
 `docs/where_the_ranking_helps.md`). A small city can still get a child
 ranking by fitting on a wider area around it and reading the result inside
 its limit, as the Los Altos config does.
+
+The parts that hold for any place are a package of their own, `src/crash_corners/`:
+the standard crash table, street names, corners from OpenStreetMap streets, the ranking
+and the hold-out check. It uses none of the California code. A place with its own street
+naming passes its rules as a `StreetNames` (`src/crash_corners/names.py`); California's
+are in `src/bike_safety_ca/network/names.py`.
 
 ## Using it for your city: the steps in order
 
@@ -128,7 +134,7 @@ uv run python -m bike_safety_ca.crashes --config config/los_altos.yaml \
   `crashes_standard_<epsg>.parquet` and `parties_standard.parquet`: plain words
   ("serious", "left turn") in place of California's codes, in a layout that
   crash records from other places can share
-  (`src/bike_safety_ca/crashes/standard.py`). The site's pages still read the
+  (`src/crash_corners/standard.py`). The site's pages still read the
   merged tables. To add these to tables built earlier, run the command with the
   step `standard`. It reports how many crashes would fall in a different group
   for the ranking; that should be 0.

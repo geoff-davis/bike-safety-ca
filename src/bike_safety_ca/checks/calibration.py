@@ -41,12 +41,12 @@ import yaml
 from scipy.optimize import minimize_scalar
 from scipy.special import gammaln
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import load as load_config
-from bike_safety_ca.io import read_shapes
-from bike_safety_ca.model import crash_history, ranking
+from bike_safety_ca.model import ranking
 from bike_safety_ca.network import junctions
+from crash_corners import CAR, CYCLISTS, crash_history
+from crash_corners.io import read_shapes
 
 log = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@
 
 Which corners stand out (more bike crashes than similar intersections), where each
 stands on that list, which of them rest on too few crashes to be sure
-(``crash_history.weak``), which weak ones are kept near the top for their school routes,
+(``few_crashes.weak``), which weak ones are kept near the top for their school routes,
 what a listed street change does to each (``checks.rough_change``: still watched,
 cleared or only noted) and each corner's place on the risky list were decided in about
 eight places: the crash map, its printed lists, the city page, the corner pages, the
@@ -27,7 +27,7 @@ with no gap: the stronger corners, then weak ones on routes to school used by
 for one off the list, still watched or cleared after a change), ``severe`` (its
 fatal or severe-injury bike crashes in the ranking's years) and ``fatal`` (the fatal
 ones among them), which a page says after a weak corner's "too few to be sure", and
-``weak`` (``crash_history.weak``), all three when the crashes were known; and
+``weak`` (``few_crashes.weak``), all three when the crashes were known; and
 ``school`` (students a school day on its modeled routes, for a weak corner heavily used
 by children). A corner within ``changed.NEAR_M`` of a listed
 change has the change's row as ``rough_change.json`` holds it (``change``), wherever
@@ -52,7 +52,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from bike_safety_ca.model import crash_history
+from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, ranking
 
 FILE = "corner_states.json"
@@ -157,14 +157,14 @@ def decide(
             "lon": round(float(row.longitude), 6),
             "standout": place,
         }
-        # The rule stays in crash_history.weak alone; the counts are kept so a page can
+        # The rule stays in few_crashes.weak alone; the counts are kept so a page can
         # say how many of a weak corner's crashes were serious or fatal. Unknown (no
         # map) is kept apart from none: no count at all (SL-02).
         number = _site_number(entry["si"])
         if known:
             entry["severe"] = int(severe.get(number, 0)) if number is not None else 0
             entry["fatal"] = int(fatal.get(number, 0)) if number is not None else 0
-        entry["weak"] = crash_history.weak(int(row.observed_bike_crashes), entry.get("severe"))
+        entry["weak"] = few_crashes.weak(int(row.observed_bike_crashes), entry.get("severe"))
         stand.append(entry)
     if school is not None:
         weak = [
@@ -544,7 +544,7 @@ def map_lists(
             continue
         entry = {k: v for k, v in corner.items() if k not in ("f", "sd", "sx")}
         if state.get("weak"):
-            said = crash_history.severe_words(
+            said = few_crashes.severe_words(
                 int(state.get("severe", 0)), int(state.get("fatal", 0)), int(corner["o"])
             )
             entry["w"] = ranking.weak_record(corner["o"], float(corner["t"]), years, said)

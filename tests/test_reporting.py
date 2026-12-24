@@ -676,7 +676,7 @@ def test_a_stop_says_roughly_when_its_year_of_records_began() -> None:
 
 def test_the_city_check_reads_an_older_table_without_severity(tmp_path: Path) -> None:
     # Older merged tables may lack COLLISION_SEVERITY; the city check does not need it.
-    from bike_safety_ca.io import crs_tag
+    from crash_corners.io import crs_tag
 
     table = _yearly("1001", "TOWN", {2020: 2, 2021: 1}).drop(columns="COLLISION_SEVERITY")
     table = table.assign(possible_duplicate_of=None, injury_crash=True)

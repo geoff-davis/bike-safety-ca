@@ -26,7 +26,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import sparse
 
-from bike_safety_ca.model.crash_history import MIN_CRASHES, gamma_blend
+from crash_corners.crash_history import MIN_CRASHES, gamma_blend
 
 FITTED, COUNT_ONLY = "standard empirical Bayes", "past bike crashes"
 

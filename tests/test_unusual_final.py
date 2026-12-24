@@ -8,9 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca import ADULT
 from bike_safety_ca.checks import unusual_final as check
-from bike_safety_ca.model import crash_history
+from crash_corners import ADULT, crash_history
 
 
 def _party(number: int, vehicle: str, direction: str, move: str) -> dict[str, Any]:

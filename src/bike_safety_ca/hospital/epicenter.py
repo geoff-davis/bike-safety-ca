@@ -73,7 +73,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from bike_safety_ca.io import atomic_write_json, atomic_write_text
+from crash_corners.io import atomic_write_json, atomic_write_text
 
 URL = "https://skylab4.cdph.ca.gov/epicenter/"
 YEARS = (2016, 2024)

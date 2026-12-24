@@ -10,7 +10,7 @@ from typing import Any
 import geopandas as gpd
 from shapely.geometry import LineString
 
-from bike_safety_ca.io import CRS_WGS84, crs_tag, read_shapes
+from crash_corners.io import CRS_WGS84, crs_tag, read_shapes
 
 COLUMNS = ["osm_id", "highway", "name", "lanes", "oneway", "node_ids", "geometry"]
 STEM = "streets"

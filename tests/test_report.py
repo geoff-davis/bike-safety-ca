@@ -13,11 +13,11 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point, box
 
-from bike_safety_ca import ADULT, CAR, CHILD
 from bike_safety_ca import config as settings
 from bike_safety_ca.network import names
 from bike_safety_ca.report import codes, diagram, movement, summary
 from bike_safety_ca.report.crashes import describe
+from crash_corners import ADULT, CAR, CHILD
 
 CONFIG = settings.load(Path("config/los_altos.yaml"))
 CRS = 26910

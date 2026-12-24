@@ -24,11 +24,12 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point
 
-from bike_safety_ca import ADULT, links
 from bike_safety_ca import config as settings
+from bike_safety_ca import links
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.crashes import describe
 from bike_safety_ca.report.movement import plain
+from crash_corners import ADULT
 
 
 def up(kind: str) -> str:

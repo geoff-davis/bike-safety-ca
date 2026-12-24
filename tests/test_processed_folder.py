@@ -13,11 +13,12 @@ import pandas as pd
 import pytest
 import yaml
 
-from bike_safety_ca import CAR, config, demo
+from bike_safety_ca import config, demo
 from bike_safety_ca.checks import calibration, corridors, holdout
-from bike_safety_ca.io import read_shapes
 from bike_safety_ca.model import ranking
 from bike_safety_ca.network import area
+from crash_corners import CAR
+from crash_corners.io import read_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = config.load(ROOT / "config" / "demo_claremont.yaml")

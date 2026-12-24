@@ -10,10 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks import calibration
 from bike_safety_ca.checks.calibration import FIRST, SECOND, check, summary
-from bike_safety_ca.model import crash_history
+from crash_corners import CAR, CYCLISTS, crash_history
 
 
 def slow(test: Callable[[], None]) -> Callable[[], None]:

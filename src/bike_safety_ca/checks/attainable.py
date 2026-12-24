@@ -33,13 +33,14 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from bike_safety_ca import CAR, CYCLISTS
-from bike_safety_ca.checks.holdout import WINDOWS, Window, placed
+from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import load as load_config
-from bike_safety_ca.io import read_shapes
-from bike_safety_ca.model.crash_history import rank_intersections, rank_score
 from bike_safety_ca.network.area import chosen as chosen_outlines
 from bike_safety_ca.network.streets import path as street_path
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import rank_intersections, rank_score
+from crash_corners.holdout import WINDOWS, Window
+from crash_corners.io import read_shapes
 
 DRAWS = 2000
 SEED = 20261117

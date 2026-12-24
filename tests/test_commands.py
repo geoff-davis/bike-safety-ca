@@ -26,7 +26,7 @@ import shapely
 import yaml
 from shapely.geometry import Point, Polygon, box
 
-from bike_safety_ca import CAR, config, demo
+from bike_safety_ca import config, demo
 from bike_safety_ca.checks import holdout, reporting, sensitivity
 from bike_safety_ca.crashes import __main__ as crashes_command
 from bike_safety_ca.crashes import groups, merge
@@ -36,6 +36,8 @@ from bike_safety_ca.network import __main__ as network_command
 from bike_safety_ca.network import area, streets
 from bike_safety_ca.report import __main__ as report_command
 from bike_safety_ca.report import movement
+from crash_corners import CAR
+from crash_corners import holdout as scoring
 
 # pandas announces what it will stop accepting as a warning first; a new one
 # raised by these runs fails the test instead of scrolling past.
@@ -1540,7 +1542,7 @@ def test_the_holdout_command_scores_the_city_and_saves_the_table(
     in_city = table[table.area.eq("Alder")]
     assert (in_city["later crashes"].to_numpy() < everywhere["later crashes"].to_numpy()).all()
     # A row is scored only on enough later crashes; the others keep the count alone.
-    scored = table["later crashes"].ge(holdout.MIN_LATER)
+    scored = table["later crashes"].ge(scoring.MIN_LATER)
     figures = ["rank score", "found in top 25", "found in top 50", "found in top 100"]
     assert scored.any() and not scored.all()
     assert table.loc[scored, "rank score"].between(0.5, 1).all()
@@ -1598,13 +1600,13 @@ def test_the_holdout_command_runs_on_the_synthetic_city_or_asks_for_a_config(
 def _watch_roads(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     """Whether each ranking the hold-out's ``rankings`` makes from here on is given road classes."""
     given: list[bool] = []
-    real = holdout.rank_intersections
+    real = scoring.rank_intersections
 
     def watched(bike: Any, car: Any, streets: Any, roads: Any = None) -> Any:
         given.append(roads is not None and roads.index.equals(bike.index) and "major" in roads)
         return real(bike, car, streets, roads=roads)
 
-    monkeypatch.setattr(holdout, "rank_intersections", watched)
+    monkeypatch.setattr(scoring, "rank_intersections", watched)
     return given
 
 

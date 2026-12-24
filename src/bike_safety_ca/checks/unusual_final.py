@@ -21,16 +21,15 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks import cities as cross
 from bike_safety_ca.checks.candidates import _hash, _revision
 from bike_safety_ca.checks.evaluation import SEED, TEST_FROM, TEST_TO, TRAIN_TO, WORST_CODES
-from bike_safety_ca.io import crs_tag
-from bike_safety_ca.model import crash_history
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network.streets import path as street_path
 from bike_safety_ca.report import codes
 from bike_safety_ca.report.movement import party_entry, pattern
+from crash_corners import CAR, CYCLISTS, crash_history
+from crash_corners.io import crs_tag
 
 log = logging.getLogger(__name__)
 

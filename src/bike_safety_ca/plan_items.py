@@ -58,7 +58,8 @@ from bike_safety_ca.actions.plan_check import (
     intersections,
     project_of,
 )
-from bike_safety_ca.network.junctions import _STREET_TYPES, road_key
+from bike_safety_ca.network.junctions import road_key
+from bike_safety_ca.network.names import CALIFORNIA
 
 MODEL = "claude-opus-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -540,7 +541,7 @@ NAME_WORDS = {
     "ter": "terrace",
     # PS-01: every type ``road_key`` strips, by the same spellings, so a type it leaves
     # out of the key is never read here as no type at all ("Birch Expwy", "Birch Bl").
-    **{k.lower(): v.lower() for k, v in _STREET_TYPES.items() if k != v},
+    **{k.lower(): v.lower() for k, v in CALIFORNIA.every_type.items() if k != v},
 }
 STREET_TYPES = set(NAME_WORDS.values())
 DIRECTION_WORDS = {"n", "s", "e", "w", "north", "south", "east", "west"}

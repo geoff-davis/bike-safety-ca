@@ -50,10 +50,11 @@ from bike_safety_ca import links
 from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
-from bike_safety_ca.model import crash_history
+from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, movement, ranking
 from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
 from bike_safety_ca.site import route_links, route_popups, share, top_maps
+from crash_corners import crash_history
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
 MARKER = ".bike-safety-site"  # marks a folder this build made, so it may be replaced
@@ -1584,7 +1585,7 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
         f"<tbody>{''.join(rows)}</tbody></table></div>"
         if rows
         else "<p>Every intersection that met this test has only"
-        f" {crash_history.FEW} bike crashes: too few to be sure, so none is in the table."
+        f" {few_crashes.FEW} bike crashes: too few to be sure, so none is in the table."
         "</p>"
         if fold_rows
         else (
@@ -1593,7 +1594,7 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
             " corners.</p>"
             if still_watched
             else "<p>Every intersection that met this test has only"
-            f" {crash_history.FEW} bike crashes: too few to be sure, so"
+            f" {few_crashes.FEW} bike crashes: too few to be sure, so"
             " none is listed here. They are on the crash map.</p>"
             if few
             else "<p>Every intersection that met this test has been changed by the city, and"
@@ -1611,10 +1612,10 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
         see = f'<a href="crash-map.html?view=unusual">See {every} on the map</a>{opens} '
     more = _table_order(corners, len(rows))
     if few:
-        # Left out of the table, resting on too few crashes (``crash_history.weak``); the
+        # Left out of the table, resting on too few crashes (``few_crashes.weak``); the
         # crash map lists them last, and the city reports after their other places.
         more += (
-            f" {_few_left(few, bool(rows or fold_rows))} only {crash_history.FEW} bike crashes,"
+            f" {_few_left(few, bool(rows or fold_rows))} only {few_crashes.FEW} bike crashes,"
             f" too few to be sure. {'It is' if few == 1 else 'They are'} at the end of the list"
             " on the crash map."
         )
@@ -1783,8 +1784,8 @@ def _table_order(corners: pd.DataFrame, shown: int) -> str:
     if len(few) == n:
         return said + (f" It starts with {schools}." if any(few) and not all(few) else "")
     said += (
-        f" Intersections with more than {crash_history.FEW} crashes come first. Those with only"
-        f" {crash_history.FEW} come after"
+        f" Intersections with more than {few_crashes.FEW} crashes come first. Those with only"
+        f" {few_crashes.FEW} come after"
     )
     return said + (f", starting with {schools}." if any(few) and not all(few) else ".")
 
@@ -1804,7 +1805,7 @@ def standing(corners: pd.DataFrame) -> str:
     """How many of a stand-out list's ``corners`` rest on enough crashes and how many on
     too few to be sure: the part of ``listed_finding`` about this city."""
     n, few = len(corners), int(corners.weak.sum())
-    only, enough = f"only {crash_history.FEW} bike crashes", crash_history.FEW + 1
+    only, enough = f"only {few_crashes.FEW} bike crashes", few_crashes.FEW + 1
     one, more = "too few to be sure it stands out.", "too few to be sure they stand out."
     every = "Both" if n == 2 else f"All {n:,}"
     if n == 1:
@@ -3343,7 +3344,7 @@ def _answers(site: Site, city: City) -> list[dict[str, str]]:
         says = (
             f"intersection{'' if strong == 1 else 's'} with stronger evidence of more crashes"
             " than similar ones"
-            + (f". {few:,} more on only {crash_history.FEW} crashes" if few else "")
+            + (f". {few:,} more on only {few_crashes.FEW} crashes" if few else "")
         )
         out.append(
             _task(listed, f"{strong:,}", says, _door(city, "unusual"), "See the intersections")

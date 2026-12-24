@@ -42,8 +42,8 @@ from scipy.optimize import minimize
 from scipy.sparse.linalg import splu
 from scipy.special import gammaln
 
-from bike_safety_ca.model.crash_history import MIN_CRASHES, gamma_blend
 from bike_safety_ca.model.standard_eb import COUNT_ONLY, design, fit_standard_eb, membership
+from crash_corners.crash_history import MIN_CRASHES, gamma_blend
 
 FITTED = "street-effects model"
 # Limits on the search for log(k) and log(tau).

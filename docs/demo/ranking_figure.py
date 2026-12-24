@@ -14,14 +14,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-from bike_safety_ca import CAR, CYCLISTS, demo
 from bike_safety_ca import config as settings
-from bike_safety_ca.io import read_shapes
-from bike_safety_ca.model.crash_history import rank_intersections
+from bike_safety_ca import demo
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import crashes as crash_table
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import rank_intersections
+from crash_corners.io import read_shapes
 
 ROOT = Path(sys.argv[1])
 OUT = Path(sys.argv[2])

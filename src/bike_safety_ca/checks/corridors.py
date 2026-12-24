@@ -31,11 +31,11 @@ import pandas as pd
 from scipy.stats import spearmanr
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca import CAR, CHILD, CYCLISTS, age_label
-from bike_safety_ca.checks.holdout import MIN_LATER, OUTCOMES, WINDOWS, Window
 from bike_safety_ca.model.corridors import score_corridors
-from bike_safety_ca.model.crash_history import rank_score, top_share
 from bike_safety_ca.network.names import corridor
+from crash_corners import CAR, CHILD, CYCLISTS, age_label
+from crash_corners.crash_history import rank_score, top_share
+from crash_corners.holdout import MIN_LATER, OUTCOMES, WINDOWS, Window
 
 PAST = "Past crashes on the corridor"
 LENGTH = "Street length alone"
@@ -560,9 +560,9 @@ def load(
 
 def main() -> None:
     from bike_safety_ca.config import load as load_config
-    from bike_safety_ca.io import read_shapes
     from bike_safety_ca.network.area import chosen as chosen_outlines
     from bike_safety_ca.network.streets import path as street_path
+    from crash_corners.io import read_shapes
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--synthetic", action="store_true", help="use the made-up city")

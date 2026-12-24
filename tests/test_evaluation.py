@@ -8,7 +8,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca import ADULT, CAR, CHILD
 from bike_safety_ca.checks import evaluation
 from bike_safety_ca.checks.evaluation import (
     BIKE,
@@ -24,7 +23,8 @@ from bike_safety_ca.checks.evaluation import (
     score_city,
     verdict,
 )  # fmt: skip
-from bike_safety_ca.model.crash_history import top_capture
+from crash_corners import ADULT, CAR, CHILD
+from crash_corners.crash_history import top_capture
 
 
 def _city(

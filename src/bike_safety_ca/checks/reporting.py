@@ -61,7 +61,7 @@ from bike_safety_ca.crashes.tims import (
     RISE,
     agency_reporting_gaps,
 )
-from bike_safety_ca.io import crs_tag
+from crash_corners.io import crs_tag
 
 COLUMNS = [
     "merged_id",

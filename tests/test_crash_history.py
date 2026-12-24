@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca.model.crash_history import (
+from crash_corners.crash_history import (
     fit_history_model,
     fit_shape,
     fit_street_model,
@@ -230,11 +230,7 @@ def test_the_scores_do_not_depend_on_the_order_street_names_are_read_in() -> Non
     A sum of three or more street averages depends, in its last digits, on the
     order they are added in, so each intersection here is on three streets.
     """
-    from bike_safety_ca.model.crash_history import (
-        rank_intersections,
-        same_street_mean,
-        street_blend_score,
-    )
+    from crash_corners.crash_history import rank_intersections, same_street_mean, street_blend_score
 
     rng = np.random.default_rng(7)
     sites = pd.RangeIndex(600)
@@ -295,7 +291,7 @@ def test_the_fit_is_chosen_among_the_starts_that_converged(
 ) -> None:
     from types import SimpleNamespace
 
-    from bike_safety_ca.model import crash_history
+    from crash_corners import crash_history
 
     queue = iter(attempts)
 
@@ -367,7 +363,7 @@ def test_top_capture_is_not_a_number_without_later_crashes_or_places() -> None:
 
 
 def test_the_chance_of_being_above_the_background_follows_the_count() -> None:
-    from bike_safety_ca.model.crash_history import chance_above, unusual
+    from crash_corners.crash_history import chance_above, unusual
 
     sites = pd.DataFrame(
         {"observed": [0.0, 1.0, 5.0], "predicted": [1.0, 1.0, 1.0], "prior_shape": [2.0, 2.0, 2.0]}
@@ -427,7 +423,7 @@ def _roads_town() -> tuple[pd.Series, pd.Series, dict, pd.DataFrame]:
 
 
 def test_road_terms_mark_each_corner_by_its_roads() -> None:
-    from bike_safety_ca.model.crash_history import road_terms
+    from crash_corners.crash_history import road_terms
 
     index = pd.Index(["a", "b", "c", "d", "e"])
     bike = pd.Series(10, index=index)
@@ -453,7 +449,7 @@ def test_road_terms_mark_each_corner_by_its_roads() -> None:
 
 
 def test_a_road_column_with_too_few_crashes_on_either_side_is_left_out() -> None:
-    from bike_safety_ca.model.crash_history import ROAD_CRASHES, road_terms
+    from crash_corners.crash_history import ROAD_CRASHES, road_terms
 
     roads = pd.DataFrame(
         {"major": ["Local", "Collector", "Arterial"], "minor": ["Local", "Local", "Local"]}
@@ -472,7 +468,7 @@ def test_a_road_column_with_too_few_crashes_on_either_side_is_left_out() -> None
 
 
 def test_road_size_lowers_the_background_of_small_road_corners() -> None:
-    from bike_safety_ca.model.crash_history import rank_intersections
+    from crash_corners.crash_history import rank_intersections
 
     bike, car, streets, roads = _roads_town()
     small = roads.major.eq("Local")
@@ -488,7 +484,7 @@ def test_road_size_lowers_the_background_of_small_road_corners() -> None:
 
 
 def test_roads_that_mark_nothing_leave_the_ranking_as_it_was() -> None:
-    from bike_safety_ca.model.crash_history import rank_intersections
+    from crash_corners.crash_history import rank_intersections
 
     bike, car, streets, roads = _roads_town()
     named = {i: {*names, f"Lane {i % 30}"} for i, names in streets.items()}

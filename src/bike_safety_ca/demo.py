@@ -47,11 +47,11 @@ from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.config import Config
-from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import codes
 from bike_safety_ca.report.movement import Bearings
+from crash_corners.io import crs_tag, read_shapes
 
 log = logging.getLogger(__name__)
 

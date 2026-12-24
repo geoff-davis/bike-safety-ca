@@ -37,16 +37,17 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import linemerge
 from shapely.strtree import STRtree
 
-from bike_safety_ca import ADULT, CHILD, links
+from bike_safety_ca import links
 from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes.groups import MAX_AGE, rides
-from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import codes, diagram
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
+from crash_corners import ADULT, CHILD
+from crash_corners.io import CRS_WGS84
 
 PARTY_COLUMNS = [
     "CASE_ID",
