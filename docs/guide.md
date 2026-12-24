@@ -61,9 +61,12 @@ its limit, as the Los Altos config does.
 
 The parts that hold for any place are a package of their own, `src/crash_corners/`:
 the standard crash table, street names, corners from OpenStreetMap streets, the ranking
-and the hold-out check. It uses none of the California code. A place with its own street
-naming passes its rules as a `StreetNames` (`src/crash_corners/names.py`); California's
-are in `src/bike_safety_ca/network/names.py`.
+and the hold-out check. It uses none of the California code. The functions that read street names must be
+told the place's rules (`names=`): `ENGLISH` or its own `StreetNames` where names are
+English (`src/crash_corners/names.py`), a language's rules from
+`src/crash_corners/languages.py`, or `ANY` from there, which reads every script, for a
+language without its own. California's are in `src/bike_safety_ca/network/names.py`. Check a
+new language's rules on the place's own reports: how many name a street that is on the map.
 
 ## Using it for your city: the steps in order
 

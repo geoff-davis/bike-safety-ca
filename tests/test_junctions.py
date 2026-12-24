@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 
 import geopandas as gpd
 import numpy as np
@@ -10,6 +11,11 @@ from shapely.geometry import LineString, Point, box
 
 from crash_corners import junctions as jn
 from crash_corners.names import ENGLISH
+
+assign_crashes = partial(jn.assign_crashes, names=ENGLISH)
+assign_in_area = partial(jn.assign_in_area, names=ENGLISH)
+build_junctions = partial(jn.build_junctions, names=ENGLISH)
+road_lanes = partial(jn.road_lanes, names=ENGLISH)
 
 CRS = 26910
 AREA = box(-1000, -1000, 1000, 1000)
@@ -53,7 +59,7 @@ def test_crossing_takes_its_classes_lanes_and_name_from_the_roads_that_meet() ->
             ("residential", "Oak Avenue", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, streets = jn.build_junctions(ways, AREA)
+    found, streets = build_junctions(ways, AREA)
     assert len(found) == 1
     row = found.iloc[0]
     assert (row.major, row.minor, row.lanes) == ("Arterial", "Local", "4+")
@@ -65,7 +71,7 @@ def test_crossing_takes_its_classes_lanes_and_name_from_the_roads_that_meet() ->
 
 def test_a_bend_or_dead_end_is_not_an_intersection() -> None:
     ways = _ways([("residential", "Oak Avenue", None, [(0, 0), (100, 0), (100, 100)])])
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert found.empty
 
 
@@ -79,7 +85,7 @@ def test_street_split_into_two_ways_counts_as_one_road() -> None:
             ("residential", "Oak Avenue", None, [(0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert (found.major.iloc[0], found.minor.iloc[0]) == ("Arterial", "Local")
 
 
@@ -91,7 +97,7 @@ def test_on_and_off_halves_of_an_unnamed_ramp_are_one_road() -> None:
             ("residential", "Bridge Street", None, [(0, 0), (0, -200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert (found.major.iloc[0], found.minor.iloc[0]) == ("Arterial", "Local")
 
 
@@ -103,7 +109,7 @@ def test_divided_road_meeting_a_cross_street_is_one_intersection() -> None:
             ("residential", "Side Street", None, [(0, -200), (0, -20), (0, 20), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert len(found) == 1
     assert found.geometry.iloc[0].distance(Point(0, 0)) < 1
 
@@ -178,7 +184,7 @@ def test_crash_goes_to_the_named_intersection_before_the_nearest_one() -> None:
             ("midblock", (40, 60), "PINE ST", "", "N", 500),  # at no intersection
         ]
     )
-    hits = jn.assign_crashes(crashes, points, streets)
+    hits = assign_crashes(crashes, points, streets)
     assert hits.site.to_dict() == {"near": 0, "named": 0}
     assert jn.count_at(hits, points.index).tolist() == [2, 0]
 
@@ -193,7 +199,7 @@ def test_one_coded_street_is_not_enough_for_a_name_match() -> None:
             ("close", (20, 0), "MAIN ST", "", "Y", 0),  # still within 35 m of the first
         ]
     )
-    hits = jn.assign_crashes(crashes, points, streets)
+    hits = assign_crashes(crashes, points, streets)
     assert hits.site.to_dict() == {"close": 0}
 
 
@@ -210,9 +216,9 @@ def test_a_crash_put_at_a_corner_for_want_of_a_direction_counts_only_if_it_was_c
     ).assign(
         off_point_m=pd.array([121.9, 18.3, None, 121.9], dtype="Float64"),
     )
-    hits = jn.assign_crashes(crashes, points, streets)
+    hits = assign_crashes(crashes, points, streets)
     assert sorted(hits.index) == ["close", "known"]
-    plain = jn.assign_crashes(
+    plain = assign_crashes(
         crashes.assign(off_point_m=pd.array([pd.NA] * 4, dtype="Float64")), points, streets
     )
     assert len(plain) == 4  # tables without the marker behave as before
@@ -231,32 +237,32 @@ def _divided(lanes_a: str | None, lanes_b: str | None, gap: float = 12.0) -> gpd
 
 def test_divided_road_lanes_are_the_two_halves_together() -> None:
     ways = _divided("2", "3")
-    assert jn.road_lanes(ways).tolist()[:2] == [5.0, 5.0]
-    found, _ = jn.build_junctions(ways, AREA)
+    assert road_lanes(ways).tolist()[:2] == [5.0, 5.0]
+    found, _ = build_junctions(ways, AREA)
     assert found.lanes.tolist() == ["4+"]
 
 
 def test_divided_road_with_one_half_untagged_doubles_the_tagged_half() -> None:
-    lanes = jn.road_lanes(_divided("2", None))
+    lanes = road_lanes(_divided("2", None))
     assert lanes.iloc[0] == 4.0
     assert pd.isna(lanes.iloc[1])
 
 
 def test_one_way_street_without_an_opposing_half_keeps_its_lanes() -> None:
     far = _divided("2", "2", gap=80.0)
-    assert jn.road_lanes(far).tolist()[:2] == [2.0, 2.0]
+    assert road_lanes(far).tolist()[:2] == [2.0, 2.0]
     same_direction = _ways(
         [
             ("primary", "Grand Road", "2", [(-200, 0), (200, 0)]),
             ("primary", "Grand Road", "2", [(-200, 12), (200, 12)]),
         ]
     ).assign(oneway="yes")
-    assert jn.road_lanes(same_direction).tolist() == [2.0, 2.0]
+    assert road_lanes(same_direction).tolist() == [2.0, 2.0]
 
 
 def test_lanes_without_a_oneway_column_are_the_tags() -> None:
     ways = _divided("2", "3").drop(columns="oneway")
-    assert jn.road_lanes(ways).tolist()[:2] == [2.0, 3.0]
+    assert road_lanes(ways).tolist()[:2] == [2.0, 3.0]
 
 
 def test_a_short_widened_piece_does_not_decide_the_lane_group() -> None:
@@ -268,7 +274,7 @@ def test_a_short_widened_piece_does_not_decide_the_lane_group() -> None:
             ("residential", "Oak Avenue", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert found.lanes.tolist() == [jn.NOT_WIDE]
 
 
@@ -279,7 +285,7 @@ def test_three_lanes_is_not_wide() -> None:
             ("residential", "Oak Avenue", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert found.lanes.tolist() == [jn.NOT_WIDE]
 
 
@@ -292,7 +298,7 @@ def test_a_mostly_untagged_road_is_not_wide() -> None:
             ("residential", "Oak Avenue", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert found.lanes.tolist() == [jn.NOT_WIDE]
 
 
@@ -311,8 +317,8 @@ def test_nearness_does_not_count_when_both_coded_streets_are_elsewhere() -> None
         ]
     )
     kept = ["na", "nan", "none", "one_street", "unnamed"]
-    assert sorted(jn.assign_crashes(crashes, points, streets).index) == kept
-    loose = jn.assign_crashes(crashes, points, streets, check_names=False)
+    assert sorted(assign_crashes(crashes, points, streets).index) == kept
+    loose = assign_crashes(crashes, points, streets, check_names=False)
     assert sorted(loose.index) == sorted(["freeway", *kept])
 
 
@@ -335,10 +341,10 @@ def test_a_row_of_close_corners_can_be_kept_apart() -> None:
         crs=CRS,
     )
     area = box(-100, -100, 200, 200)
-    chained, _ = jn.build_junctions(ways, area)
+    chained, _ = build_junctions(ways, area)
     assert len(chained) == 1 and chained.span_m.iloc[0] == pytest.approx(60)
     assert chained.nodes.iloc[0] == 4
-    apart, _ = jn.build_junctions(ways, area, max_cluster_m=25)
+    apart, _ = build_junctions(ways, area, max_cluster_m=25)
     assert len(apart) == 2 and apart.span_m.max() <= 25
 
 
@@ -358,8 +364,8 @@ def test_a_crash_goes_to_the_nearest_intersection_it_could_describe() -> None:
             ("neither", (10, 0), "RT 85", "FREMONT AVE", "N", 300),
         ]
     )
-    assert jn.assign_crashes(crashes, points, streets).site.to_dict() == {"second": 1, "first": 0}
-    loose = jn.assign_crashes(crashes, points, streets, check_names=False)
+    assert assign_crashes(crashes, points, streets).site.to_dict() == {"second": 1, "first": 0}
+    loose = assign_crashes(crashes, points, streets, check_names=False)
     assert loose.site.to_dict() == {"second": 0, "first": 0, "neither": 0}
 
 
@@ -388,7 +394,7 @@ def test_a_street_named_by_a_direction_or_a_type_word_keeps_its_name() -> None:
             ("residential", "Oak Avenue", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, streets = jn.build_junctions(ways, AREA)
+    found, streets = build_junctions(ways, AREA)
     assert streets.iloc[0] == {"SOUTH STREET", "OAK AVENUE"}
     # Coded at the corner but 60 to 80 m off it: only the street names place them.
     crashes = _crashes(
@@ -397,7 +403,7 @@ def test_a_street_named_by_a_direction_or_a_type_word_keeps_its_name() -> None:
             ("second", (0, 78), "OAK AV", "SOUTH STREET", "Y", 0),
         ]
     )
-    hits = jn.assign_crashes(crashes, found.geometry, streets)
+    hits = assign_crashes(crashes, found.geometry, streets)
     assert hits.site.to_dict() == {"first": found.index[0], "second": found.index[0]}
 
 
@@ -418,7 +424,7 @@ def test_streets_that_share_a_name_are_apart_and_reports_match_them_by_name() ->
             ("residential", "Park Place", None, [(80, -200), (80, 0), (80, 200)]),
         ]
     )
-    found, streets = jn.build_junctions(ways, AREA)
+    found, streets = build_junctions(ways, AREA)
     site = {round(x): int(str(i)) for i, x in found.geometry.x.items()}
     assert streets[site[-80]] == {"OAK AVENUE", "PARK AVENUE"}
     assert streets[site[80]] == {"OAK AVENUE", "PARK PLACE"}
@@ -430,7 +436,7 @@ def test_streets_that_share_a_name_are_apart_and_reports_match_them_by_name() ->
             ("typed", (-30, 0), "PARK PL", "OAK AVE", "Y", 0),
         ]
     )
-    hits = jn.assign_crashes(crashes, found.geometry, streets)
+    hits = assign_crashes(crashes, found.geometry, streets)
     assert hits.site.to_dict() == {"untyped": site[80], "typed": site[-80]}
 
 
@@ -442,8 +448,8 @@ def test_opposing_one_way_streets_of_one_name_and_two_types_are_not_one_divided_
             ("residential", "Oak Lane", None, [(0, -200), (0, 0), (0, 20), (0, 200)]),
         ]
     ).assign(oneway=["yes", "yes", None])
-    assert jn.road_lanes(ways).tolist()[:2] == [2.0, 2.0]
-    found, _ = jn.build_junctions(ways, AREA)
+    assert road_lanes(ways).tolist()[:2] == [2.0, 2.0]
+    found, _ = build_junctions(ways, AREA)
     assert found.lanes.tolist() == [jn.NOT_WIDE]
 
 
@@ -454,7 +460,7 @@ def test_crossing_streets_of_one_name_and_two_types_are_two_roads() -> None:
             ("tertiary", "Park Place", None, [(0, -200), (0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert (found.major.iloc[0], found.minor.iloc[0]) == ("Arterial", "Collector")
 
 
@@ -466,7 +472,7 @@ def test_a_way_mapped_without_its_type_is_the_one_typed_street_of_that_name() ->
             ("secondary", "Main", "2", [(200, 20), (-200, 20)]),
         ]
     ).assign(oneway="yes")
-    assert jn.road_lanes(ways).tolist() == [4.0, 4.0]
+    assert road_lanes(ways).tolist() == [4.0, 4.0]
     # A spur mapped as "Main" is Main Street again, not a second road.
     spur = _ways(
         [
@@ -474,7 +480,7 @@ def test_a_way_mapped_without_its_type_is_the_one_typed_street_of_that_name() ->
             ("secondary", "Main", None, [(0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(spur, AREA)
+    found, _ = build_junctions(spur, AREA)
     assert (found.major.iloc[0], found.minor.iloc[0]) == ("Arterial", "Local")
 
 
@@ -494,7 +500,7 @@ def test_an_untyped_name_with_two_typed_streets_stays_on_its_own() -> None:
             ("tertiary", "Park", None, [(0, 0), (0, 200)]),
         ]
     )
-    found, _ = jn.build_junctions(ways, AREA)
+    found, _ = build_junctions(ways, AREA)
     assert (found.major.iloc[0], found.minor.iloc[0]) == ("Arterial", "Collector")
     opposing = _ways(
         [
@@ -502,7 +508,7 @@ def test_an_untyped_name_with_two_typed_streets_stays_on_its_own() -> None:
             ("secondary", "Park Place", "2", [(200, 20), (-200, 20)]),
         ]
     ).assign(oneway="yes")
-    assert jn.road_lanes(opposing).tolist() == [2.0, 2.0]
+    assert road_lanes(opposing).tolist() == [2.0, 2.0]
 
 
 def test_a_crash_just_outside_the_area_counts_at_an_intersection_inside_it() -> None:
@@ -515,7 +521,7 @@ def test_a_crash_just_outside_the_area_counts_at_an_intersection_inside_it() -> 
         ]
     )
     area = box(-300, -300, 5, 300)
-    sites, streets = jn.build_junctions(ways, area)
+    sites, streets = build_junctions(ways, area)
     assert len(sites) == 1  # Oak; Elm is outside
     oak = sites.index[0]
     crashes = _crashes(
@@ -527,14 +533,14 @@ def test_a_crash_just_outside_the_area_counts_at_an_intersection_inside_it() -> 
             ("too_far", (200, 0), "MAIN ST", "OAK AVE", "Y", 0),  # beyond the edge reach
         ]
     )
-    hits = jn.assign_in_area(crashes, sites.geometry, streets, ways, area)
+    hits = assign_in_area(crashes, sites.geometry, streets, ways, area)
     assert hits.site.to_dict() == {"inside": oak, "just_outside": oak, "named": oak}
     # Cut to the area first, as before, only the crash inside is counted.
     inside = crashes[crashes.geometry.within(area)]
-    assert jn.assign_crashes(inside, sites.geometry, streets).site.to_dict() == {"inside": oak}
+    assert assign_crashes(inside, sites.geometry, streets).site.to_dict() == {"inside": oak}
     # With every crash inside the area the two agree.
-    assert jn.assign_in_area(inside, sites.geometry, streets, ways, area).equals(
-        jn.assign_crashes(inside, sites.geometry, streets)
+    assert assign_in_area(inside, sites.geometry, streets, ways, area).equals(
+        assign_crashes(inside, sites.geometry, streets)
     )
 
 
@@ -550,10 +556,10 @@ def test_a_crash_beyond_the_edge_goes_to_a_better_match_farther_out() -> None:
         ]
     )
     area = box(-300, -300, 0, 300)
-    sites, streets = jn.build_junctions(ways, area)
+    sites, streets = build_junctions(ways, area)
     assert len(sites) == 1
     crashes = _crashes([("coded", (90, 0), "MAIN ST", "OAK AVE", "Y", 0)])
-    assert jn.assign_in_area(crashes, sites.geometry, streets, ways, area).empty
+    assert assign_in_area(crashes, sites.geometry, streets, ways, area).empty
 
 
 def test_a_corner_joined_with_a_node_across_the_edge_keeps_its_crashes() -> None:
@@ -568,12 +574,12 @@ def test_a_corner_joined_with_a_node_across_the_edge_keeps_its_crashes() -> None
         ]
     )
     area = box(-300, -300, 5, 300)
-    sites, streets = jn.build_junctions(ways, area)
-    wider, _ = jn.build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
+    sites, streets = build_junctions(ways, area)
+    wider, _ = build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
     assert len(sites) == 1 and len(wider) == 1
     assert not wider.geometry.iloc[0].within(area)  # the joined centre is outside
     crashes = _crashes([("between", (12, 0), "MAIN ST", "PINE ST", "N", 300)])
-    hits = jn.assign_in_area(crashes, sites.geometry, streets, ways, area)
+    hits = assign_in_area(crashes, sites.geometry, streets, ways, area)
     assert hits.site.to_dict() == {"between": sites.index[0]}
 
 
@@ -589,12 +595,12 @@ def test_a_long_chain_across_the_edge_is_still_the_areas_own_corner() -> None:
     rows += [("residential", name, None, [(x, -200), (x, 0), (x, 200)]) for x, name in cross]
     ways = _ways(rows)
     area = box(-300, -300, 5, 300)
-    sites, streets = jn.build_junctions(ways, area)
-    wider, _ = jn.build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
+    sites, streets = build_junctions(ways, area)
+    wider, _ = build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
     assert len(sites) == 1 and len(wider) == 1
     assert wider.geometry.iloc[0].distance(sites.geometry.iloc[0]) > 60
     crashes = _crashes([("coded", (70, 0), "MAIN ST", "OAK AVE", "Y", 0)])
-    hits = jn.assign_in_area(crashes, sites.geometry, streets, ways, area)
+    hits = assign_in_area(crashes, sites.geometry, streets, ways, area)
     assert hits.site.to_dict() == {"coded": sites.index[0]}
 
 
@@ -611,11 +617,11 @@ def test_a_separate_corner_beyond_the_edge_with_the_same_streets_keeps_its_crash
         ]
     )
     area = box(-300, -300, 5, 300)
-    sites, streets = jn.build_junctions(ways, area)
-    wider, _ = jn.build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
+    sites, streets = build_junctions(ways, area)
+    wider, _ = build_junctions(ways, area.buffer(2 * jn.EDGE_REACH_M))
     assert len(sites) == 1 and len(wider) == 2
     crashes = _crashes([("at_elm", (30, 0), "MAIN ST", "ELM ST", "N", 300)])
-    assert jn.assign_in_area(crashes, sites.geometry, streets, ways, area).empty
+    assert assign_in_area(crashes, sites.geometry, streets, ways, area).empty
 
 
 def test_a_corner_names_each_street_once():

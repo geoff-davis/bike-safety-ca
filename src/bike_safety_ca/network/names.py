@@ -9,6 +9,7 @@ from __future__ import annotations
 from crash_corners.names import StreetNames
 
 CALIFORNIA = StreetNames(
+    read_accents=False,
     aliases=(
         # El Camino Real is State Route 82 where this was written.  Elsewhere the
         # two names simply become one label on both sides of every comparison.

@@ -51,7 +51,9 @@ def assign_crashes(
 ) -> pd.DataFrame:
     """The package's ``assign_crashes`` on merged crashes, by ``merged_id``."""
     place = reported_place(crashes)
-    return _with_site(crashes, core.assign_crashes(place, points, streets, check_names, CALIFORNIA))
+    return _with_site(
+        crashes, core.assign_crashes(place, points, streets, check_names, names=CALIFORNIA)
+    )
 
 
 def assign_in_area(
@@ -66,6 +68,6 @@ def assign_in_area(
     """The package's ``assign_in_area`` on merged crashes, by ``merged_id``."""
     place = reported_place(crashes)
     hits = core.assign_in_area(
-        place, points, streets, ways, area, check_names, max_cluster_m, CALIFORNIA
+        place, points, streets, ways, area, check_names, max_cluster_m, names=CALIFORNIA
     )
     return _with_site(crashes, hits)
