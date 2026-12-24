@@ -562,7 +562,8 @@ def _priorities(
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
-    never ranked against the other.
+    never ranked against the other.  A school study's place says how many students the
+    model sends through it (``_students``), under its reason or the reason they all share.
     """
     modes = sorted(
         {str(p.get("mode", "")) for p in entries},
@@ -573,6 +574,7 @@ def _priorities(
         chosen = [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
         reasons = [_route_words(str(p.get("why", "")), study or {}) for p in chosen]
         shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
+        counts = [_students(p, study or {}) for p in chosen]
         items = "".join(
             f"<li><b>{e(str(p.get('where', '')))}</b>"
             + (
@@ -580,14 +582,33 @@ def _priorities(
                 if shared or not why
                 else f'<span class="sub">{e(why[:1].upper() + why[1:])}</span>'
             )
+            + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
             + "</li>"
-            for p, why in zip(chosen, reasons, strict=True)
+            for p, why, n in zip(chosen, reasons, counts, strict=True)
         )
         said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
         found.append(
             (MODES.get(mode, mode.capitalize() or "Other"), f"{said}<ol>{items}</ol>", len(chosen))
         )
     return found
+
+
+def _students(place: dict[str, Any], study: dict[str, Any]) -> str:
+    """How many students a school study's model sends through a priority place, in the
+    place's mode, as the crash map's pop-ups say it (``route_links.count``), or "". Schools
+    add up, since each has its own students. Another kind of study gives no figure: its
+    model has everyone near a station or a downtown go there, so its figures read as far
+    more people than do."""
+    if _noun(study) != "schools":
+        return ""
+    return route_links.count(float(place.get("people") or 0))
+
+
+# What the figures beside a school study's priorities are, said once for the study.
+STUDENTS_NOTE = (
+    '<p class="sub counts">Student numbers are potential trips from the route model, not counts'
+    " of real people or forecasts.</p>"
+)
 
 
 def glance(city: City) -> Glance:
@@ -2428,6 +2449,7 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
         " crossings to look at first.</p>"
         + _route_links(study, slug)
         + "</div></div>"
+        + (STUDENTS_NOTE if 'class="sub people"' in lists else "")
         + (f'<div class="lists">{lists}</div>' if lists else "")
         + (
             f'<details class="sources"><summary>Sources for this study ({len(credits)})'

@@ -3740,6 +3740,60 @@ def test_a_reason_every_priority_shares_is_said_once() -> None:
     assert '<li><b>Made-up Lane</b><span class="sub">No sidewalk</span></li>' in items
 
 
+def _study_of(kinds: dict[str, str], places: list[dict]) -> dict:
+    """A made-up study: destination name -> kind, and its priority places."""
+    return {
+        "study": "Example study",
+        "destinations": [
+            {"id": name.lower(), "name": name, "kind": kind} for name, kind in kinds.items()
+        ],
+        "priority": places,
+    }
+
+
+def _bike_place(tag: str, people: int, why: str = "High traffic stress (+2)") -> dict:
+    return {"mode": "bike", "tag": tag, "where": f"Street {tag}", "why": why, "people": people}
+
+
+def test_each_priority_says_how_many_students_use_it() -> None:
+    places = [_bike_place("S1", 124), _bike_place("S2", 9), _bike_place("S3", 60)]
+    study = _study_of({"Oak": "school", "Elm": "school"}, places)
+    [(_, items, _)] = site._priorities(places, study)
+    # One shared reason is said once; each place still has its own number, 10 or more.
+    assert items.count("High traffic stress") == 1
+    assert (
+        '<b>Street S1</b><span class="sub people">Up to about 120 students a school day</span>'
+        in items
+    )
+    assert "<li><b>Street S2</b></li>" in items and "about 60 students" in items
+    places[2]["why"] = "No sidewalk"
+    [(_, items, _)] = site._priorities(places, study)
+    assert (
+        '<span class="sub">No sidewalk</span><span class="sub people">Up to about 60 students a'
+        " school day</span></li>" in items
+    )
+    card = site._study(study, ())
+    assert card.count("not counts of real people or forecasts") == 1
+    for place in places:
+        place["people"] = 3
+    assert "not counts of real people" not in site._study(study, ())
+
+
+def test_only_a_school_study_gives_a_figure() -> None:
+    """The model has everyone near a station or a downtown go there, so its figures would
+    read as far more people than do."""
+    places = [_bike_place("S1", 20500), _bike_place("S2", 120)]
+    for kinds in (
+        {"Red": "station"},
+        {"Main Street": "downtown"},
+        {"Oak": "school", "Red": "station"},
+    ):
+        study = _study_of(kinds, places)
+        [(_, items, _)] = site._priorities(places, study)
+        assert "<li><b>Street S1</b></li>" in items and "a day" not in items
+        assert "not counts of real people" not in site._study(study, ())
+
+
 def test_a_study_s_priorities_fit_a_narrow_screen() -> None:
     """RC-004 (Codex, restyle-city round 1): the grids of tasks and of priorities never
     ask for more width than they have, so nothing is cut off at the card's edge."""
