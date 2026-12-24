@@ -78,22 +78,8 @@ def _use(**people: dict[str, float]) -> facts.RouteUse:
     return use
 
 
-def test_trips_follow_the_reports_rules() -> None:
-    # Schools add up, modes do not: the mode with more.
-    use = _use(s1={"walk": 30, "bike": 8}, s2={"walk": 25, "bike": 40}, d1={"walk": 500})
-    school = rl.study_use(use, "A")
-    assert rl.trips(school, schools=True) == "up to about 55 students a school day"
-    other = rl.study_use(use, "B")
-    assert rl.trips(other, schools=False) == "up to about 500 potential trips a day"
-    # Under SHOWN_TRIPS: no count.
-    assert rl.trips(rl.study_use(_use(s1={"walk": 9.4}), "A"), schools=True) == ""
-    assert rl.trips(rl.study_use(_use(d1={"bike": 9}), "B"), schools=False) == ""
-    busy = rl.study_use(_use(d1={"bike": 1234}), "B")
-    assert rl.trips(busy, False) == "up to about 1,200 potential trips a day"
-
-
 def test_counts_are_rounded_no_finer_than_the_model() -> None:
-    said = {n: rl.count(n, schools=True) for n in (9.4, 9.6, 84, 99.6, 124, 996, 39682)}
+    said = {n: rl.count(n) for n in (9.4, 9.6, 84, 99.6, 124, 996, 39682)}
     assert said[9.4] == ""  # under SHOWN_TRIPS before rounding
     assert said[9.6] == "up to about 10 students a school day"
     assert [said[n].split()[3] for n in (84, 99.6, 124, 996, 39682)] == [
@@ -112,7 +98,8 @@ STUDIES = [
 def test_a_corner_links_only_the_studies_with_a_route_through_it() -> None:
     corners = rl.marks(POPUPS)
     uses = [
-        _use(s1={"walk": 60}, d1={"walk": 3}),  # both; downtown's count too small
+        # Both. Schools add up, modes do not: the mode with more. Downtown has no figure.
+        _use(s1={"walk": 30, "bike": 8}, s2={"walk": 30, "bike": 40}, d1={"walk": 500}),
         _use(d1={"bike": 20}),  # downtown only
         facts.RouteUse(),  # none
         _use(s1={"walk": 2}),  # a school route, too few to count or call a school's
@@ -127,7 +114,7 @@ def test_a_corner_links_only_the_studies_with_a_route_through_it() -> None:
         "Downtown</a></div>"
     )
     assert "Schools" not in lines["37.00000,-122.12346"]
-    assert "(up to about 20 potential trips a day)" in lines["37.00000,-122.12346"]
+    assert lines["37.00000,-122.12346"].endswith(">Downtown</a></div>")
     assert lines["37.30000,-122.40000"].endswith(">Schools &amp; more</a></div>")
 
 

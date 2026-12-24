@@ -3,10 +3,10 @@
 A pop-up on the crash map of a city with route studies (a stand-out corner, a risky
 intersection, an intersection's crashes, a changed corner still being watched) gets one
 line more: the studies whose modeled routes pass through the corner, each a link that
-opens its route map on that corner with the same mark's pop-up open, and beside it the
-estimated trips a day by the reports' own rules (``facts``): never walking and cycling
-added together, a count under ``facts.SHOWN_TRIPS`` left out with the link kept (Geoff,
-2026-12-21).
+opens its route map on that corner with the same mark's pop-up open, and beside a school
+study's link the estimated students a school day by the reports' own rules (``facts``):
+never walking and cycling added together, a count under ``facts.SHOWN_TRIPS`` left out
+with the link kept (Geoff, 2026-12-21).
 
 The site build adds the line to the published page; the crash map's template is not
 changed. It writes a table, keyed by corner as the crash map keys it, into the page and a
@@ -107,31 +107,19 @@ def study_use(use: facts.RouteUse, folder: str) -> facts.RouteUse:
     )
 
 
-# How the site says a route study's figure, by whether the study is of schools: the one
-# place for the crash map's pop-ups and the city pages' priorities. "Up to": the model
-# sends everyone near a destination there, less only for how far they are, so a figure is
-# potential, not a forecast.
-COUNTS = {
-    True: "up to about {n:,} students a school day",
-    False: "up to about {n:,} potential trips a day",
-}
+# How the site says a school route study's figure: the one place for the crash map's
+# pop-ups and the city pages' priorities. "Up to": the model sends every student near a
+# school there, less only for how far they are, so a figure is potential, not a forecast.
+COUNT = "up to about {n:,} students a school day"
 
 
-def count(people: float, schools: bool) -> str:
-    """A figure as the site says it (``COUNTS``), or "" under ``facts.SHOWN_TRIPS``.
+def count(students: float) -> str:
+    """A figure as the site says it (``COUNT``), or "" under ``facts.SHOWN_TRIPS``.
     From 100 it is rounded to tens and from 1,000 to hundreds: the model is no finer."""
-    n = round(people)
+    n = round(students)
     if n < facts.SHOWN_TRIPS:
         return ""
-    return COUNTS[schools].format(n=round(n, -2 if n >= 1000 else -1 if n >= 100 else 0))
-
-
-def trips(use: facts.RouteUse, schools: bool) -> str:
-    """A study's trips through a corner, counted as the reports count them and said as the
-    site says them (``count``), or "" where no count is shown: for a school study the students a school day on routes to school, in the
-    mode with more (``facts.school_students``); for another, the most people on routes
-    to one destination, or one ``nearest`` group, in one mode (``RouteUse.busiest``)."""
-    return count(facts.school_students(use) if schools else use.busiest()[0], schools)
+    return COUNT.format(n=round(n, -2 if n >= 1000 else -1 if n >= 100 else 0))
 
 
 def table(
@@ -150,7 +138,8 @@ def table(
             mine = study_use(use, str(study["export"]))
             if not mine.destinations:
                 continue
-            said = trips(mine, bool(study["schools"]))
+            # Only a school study has a figure: another's model has everyone nearby go.
+            said = count(facts.school_students(mine)) if study["schools"] else ""
             link = (
                 f'<a href="{html.escape(href(study["folder"], corner, study["start"]))}">'
                 f"{html.escape(str(study['label']))}</a>"

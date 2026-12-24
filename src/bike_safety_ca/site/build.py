@@ -562,10 +562,9 @@ def _priorities(
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
-    never ranked against the other.  Each place says how many people the model sends
-    through it (``_place_people``), under its reason or the reason they all share.
+    never ranked against the other.  A school study's place says how many students the
+    model sends through it (``_students``), under its reason or the reason they all share.
     """
-    split = _by_destination(study or {}, entries)
     modes = sorted(
         {str(p.get("mode", "")) for p in entries},
         key=lambda m: (list(MODES).index(m) if m in MODES else len(MODES), m),
@@ -575,7 +574,7 @@ def _priorities(
         chosen = [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
         reasons = [_route_words(str(p.get("why", "")), study or {}) for p in chosen]
         shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
-        counts = [_place_people(p, study or {}, split) for p in chosen]
+        counts = [_students(p, study or {}) for p in chosen]
         items = "".join(
             f"<li><b>{e(str(p.get('where', '')))}</b>"
             + (
@@ -594,97 +593,22 @@ def _priorities(
     return found
 
 
-def _group(destination: dict[str, Any]) -> str:
-    """A destination's ``nearest`` group, or itself where it has none."""
-    near = destination.get("nearest")
-    return f"group:{near}" if near else f"own:{destination.get('id')}"
+def _students(place: dict[str, Any], study: dict[str, Any]) -> str:
+    """How many students a school study's model sends through a priority place, in the
+    place's mode, as the crash map's pop-ups say it (``route_links.count``), or "". Schools
+    add up, since each has its own students. Another kind of study gives no figure: its
+    model has everyone near a station or a downtown go there, so its figures read as far
+    more people than do."""
+    if _noun(study) != "schools":
+        return ""
+    return route_links.count(float(place.get("people") or 0))
 
 
-def _grouped(study: dict[str, Any]) -> bool:
-    """Whether a study's destinations are of more than one ``nearest`` group (``_group``)."""
-    return len({_group(d) for d in study.get("destinations", [])}) > 1
-
-
-# One destination's part of a place's people on a route map: "Egan 1,012 (60%)" or
-# "Egan fewer than 1 (under 1%)".
-PART = re.compile(r"(.+?) (<|fewer than )?(\d[\d,]*(?:\.\d+)?) \([^()]*\)")
-
-
-def _by_destination(
-    study: dict[str, Any], entries: list[dict]
-) -> dict[tuple[str, str], dict[str, float]]:
-    """For a study whose places add up more than one ``nearest`` group (``_group``) and
-    that is not of schools: each priority place's people by group, by its mode and tag.
-    A place is left out where its map does not account for all of them: a name it gives is
-    no destination's or that of two in different groups, or its parts do not add up.
-    The export gives a place's people from every destination together; its route map says
-    how many come from each."""
-    if _noun(study) == "schools" or not _grouped(study):
-        return {}
-    named: dict[str, set[str]] = {}
-    for d in study.get("destinations", []):
-        named.setdefault(str(d.get("name") or d.get("id")), set()).add(_group(d))
-    groups = {name: next(iter(of)) for name, of in named.items() if len(of) == 1}
-    from bike_safety_ca.actions import facts  # it imports this module
-
-    data = facts.map_data(study) or {}
-    listed = {
-        (str(run.get("id")), str(place.get("tag"))): place
-        for run in data.get("runs") or []
-        for place in run.get("exposure") or []
-    }
-    first = facts.first_runs(study)
-    found = {}
-    for entry in entries:
-        mode, tag = str(entry.get("mode", "")), str(entry.get("tag", ""))
-        place = listed.get((str(first.get(mode)), tag))
-        if place is None or place.get("label") != entry.get("where"):
-            continue
-        people = float(entry.get("people") or 0)
-        said = str(place.get("from") or "")
-        if said in groups:  # all of them go to one destination
-            found[mode, tag] = {groups[said]: people}
-            continue
-        parts = [PART.fullmatch(part) for part in said.split("; ")]
-        if not all(m and m[1] in groups for m in parts):
-            continue
-        sums: dict[str, float] = {}
-        slack = 1.0  # the total and each part are rounded to a whole person
-        for m in parts:
-            assert m is not None
-            n = float(m[3].replace(",", ""))
-            slack += n if m[2] else 1
-            sums[groups[m[1]]] = sums.get(groups[m[1]], 0.0) + (0.0 if m[2] else n)
-        if abs(sum(sums.values()) - people) <= slack:
-            found[mode, tag] = sums
-    return found
-
-
-def _place_people(
-    place: dict[str, Any],
-    study: dict[str, Any],
-    split: Mapping[tuple[str, str], Mapping[str, float]],
-) -> str:
-    """How many people a study's model sends through a priority place, in the place's mode,
-    as the crash map's pop-ups say it (``route_links.count``), or "". Schools add up, since
-    each has its own students; other destinations only within one ``nearest`` group, and
-    the busiest group is given (``facts.RouteUse.busiest``). Where a study has several
-    groups and its map does not say how many come from each, there is no figure."""
-    schools = _noun(study) == "schools"
-    if schools or not _grouped(study):
-        return route_links.count(float(place.get("people") or 0), schools)
-    parts = split.get((str(place.get("mode", "")), str(place.get("tag", ""))))
-    return route_links.count(max(parts.values()), schools) if parts else ""
-
-
-def _people_note(study: dict[str, Any]) -> str:
-    """What the figures beside a study's priorities are, said once for the study."""
-    what = "Student numbers are potential trips" if _noun(study) == "schools" else "Potential trips"
-    are = " are" if what == "Potential trips" else ""
-    return (
-        f'<p class="sub counts">{what}{are} from the route model, not counts of real people'
-        " or forecasts.</p>"
-    )
+# What the figures beside a school study's priorities are, said once for the study.
+STUDENTS_NOTE = (
+    '<p class="sub counts">Student numbers are potential trips from the route model, not counts'
+    " of real people or forecasts.</p>"
+)
 
 
 def glance(city: City) -> Glance:
@@ -2525,7 +2449,7 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
         " crossings to look at first.</p>"
         + _route_links(study, slug)
         + "</div></div>"
-        + (_people_note(study) if 'class="sub people"' in lists else "")
+        + (STUDENTS_NOTE if 'class="sub people"' in lists else "")
         + (f'<div class="lists">{lists}</div>' if lists else "")
         + (
             f'<details class="sources"><summary>Sources for this study ({len(credits)})'

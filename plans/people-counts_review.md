@@ -2,20 +2,21 @@
 
 ## Current state
 
-- Status: accepted at tree `8f60442b001c3ba55eb1df5c092a9a82df5f439a`
-- Next action: the user approves the wording, then merge
-- Base commit: `cab49a2`; snapshot: `/tmp/bsc-review/people-counts-r2/`
+- Status: loop 2 accepted at tree `281b05b3a0c665dafc2e2dc33ab5ca3d15f2ec95` (loop 1 was accepted at tree
+  `8f60442b001c3ba55eb1df5c092a9a82df5f439a`, commit `2cfa56b`)
+- Next action: merge
+- Base commit: `2cfa56b`; snapshot: `/tmp/bsc-review/people-counts-l1/`
 - Open findings: none
-- Decisions needed from the user: the wording, before merging
+- Decisions needed from the user: none; figures for school studies only is their decision
 
 ## Loop
 
-- Loop ID and round: `people-counts-1`, round 2 of at most 3
+- Loop ID and round: `people-counts-2`, round 1 of at most 3
 - Implementer: `walkbike-implementer-4` (Claude), no Herdr pane: it polls this file, so write the
-  verdict here and send no prompt. Worktree `bike-safety-ca-people-counts`
+  verdict here and send no prompt. Worktree `bike-safety-ca-people-counts-schools`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-24 15:48
+- Expires (UTC): 2026-12-24 16:19
 
 ## Handoff, round 1
 
@@ -85,4 +86,27 @@
 - PC-01 and PC-02 resolved. Duplicate station names across groups no longer collapse the group count. The partial and malformed splits from round 1 now suppress the figure and the study note when no other figure is shown. The new tests also cover the “fewer than 1” wording.
 - The staged diff passed the reverse application check. All 14 focused tests passed. I independently checked a card with the same tag in both modes. It showed 700 walking and 900 cycling trips separately with one note. No blocking findings remain.
 - The wording decisions for city_report.py and narrative_slots.py remain separate follow-ups.
+- Verdict: accepted
+
+## Handoff, people-counts-2, round 1
+
+- Tree: `281b05b3a0c665dafc2e2dc33ab5ca3d15f2ec95`
+- Tier: Standard
+- Intended behavior and acceptance criteria:
+  - Only a study whose destinations are all schools gives figures, on the city page's cards and in
+    the crash map's pop-ups. Stations, downtowns and mixed studies give none, and their cards do
+    not carry the note. Their links and reasons stay.
+  - School studies say what they said at the base, word for word.
+  - The split by `nearest` group, which only other studies needed, is removed with its tests.
+- Changed areas: `site/build.py` (`_students`, `STUDENTS_NOTE`), `site/route_links.py` (`COUNT`,
+  `count`, `table`), and their tests. The table's test now covers schools adding up and modes not,
+  in place of the removed `trips` test.
+- Verification: `make check` | this tree | passed (2,612 tests) | none | implementer.
+- Settled decisions (do not re-report): the wording, and no figure for other studies.
+
+## Verdict, people-counts-2, round 1
+
+- Tree: 281b05b3a0c665dafc2e2dc33ab5ca3d15f2ec95
+- No blocking findings. The cards and pop-ups use the same all-school check. School wording, rounding and the mode comparison are preserved. I found no callers left behind by removal of the split logic or the old trips helper.
+- The staged diff passed the reverse application check. All 13 focused tests passed. I also checked school, mixed, station, downtown and empty destination lists through the card and pop-up paths. Only the school case displayed the count and card note. Links and reasons remained in all five cases.
 - Verdict: accepted
