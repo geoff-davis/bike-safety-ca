@@ -1388,7 +1388,10 @@ def test_a_print_leaves_the_view_and_the_address_as_it_found_them(start: str) ->
 
 
 # What follows is the crash map on phones and by keyboard.
-TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
+# The page as California has it: the template also marks what other places leave out.
+TEMPLATE = movement.for_place(
+    (Path(movement.__file__).parent / "movement_map.html").read_text(), CALIFORNIA
+)
 # The styles of a screen up to 760 pixels wide.
 PHONE = TEMPLATE.partition("@media (max-width:760px){")[2].partition("body.printing #credits")[0]
 # The stand-in's layer groups have remove() of their own now (the marks take layers off the map);
