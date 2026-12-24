@@ -14,8 +14,8 @@ from importlib.resources import files
 
 import pytest
 
-from bike_safety_ca.report import diagram, movement
-from bike_safety_ca.report.places import CALIFORNIA
+from bike_safety_ca.report import diagram, keys, movement
+from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -40,22 +40,22 @@ FUNCTIONS = (
 )
 
 
-def _script() -> str:
+def _script(place: Place = CALIFORNIA) -> str:
     page = movement.for_place(
-        (files("bike_safety_ca.report") / "movement_map.html").read_text(), CALIFORNIA
+        (files("bike_safety_ca.report") / "movement_map.html").read_text(), place
     )
     parts = [re.search(r"^const TURN=.*$", page, re.M).group(0)]  # type: ignore[union-attr]
     parts.append(re.search(r"^const KERB=.*$", page, re.M).group(0))  # type: ignore[union-attr]
     parts.append(re.search(r"^const SOLO=.*$", page, re.M).group(0))  # type: ignore[union-attr]
     parts.append(re.search(r"^const ROAD=.*$", page, re.M).group(0))  # type: ignore[union-attr]
-    for name in FUNCTIONS:
+    for name in (*FUNCTIONS, "planRight") if place.drives_on_left else FUNCTIONS:
         start = page.index(f"\nfunction {name}(") + 1
         end = page.index("\nfunction ", start)
         parts.append(page[start:end])
     return "\n".join(["const scale=()=>1,SITE={},inWords=k=>k;", *parts])
 
 
-def _place(parties: list[dict], **record: object) -> dict:
+def _place(parties: list[dict], script: str = "", **record: object) -> dict:
     """The plan for one crash: ``fit`` is fits, against or nomeet."""
     crash = {"p": parties, "wc": False, "ws": "", **record}
     probe = (
@@ -64,7 +64,7 @@ def _place(parties: list[dict], **record: object) -> dict:
         "{fit:q.inferred?'against':'fits',x:q.x,y:q.y}));"
     )
     out = subprocess.run(
-        [NODE or "node", "-e", _script() + "\n" + probe],
+        [NODE or "node", "-e", (script or _script()) + "\n" + probe],
         capture_output=True,
         text=True,
         check=True,
@@ -356,3 +356,87 @@ def test_a_lane_change_beside_a_left_turn_sorts_the_same_on_every_bearing():
     # of the straight run on some bearings and of the slanted one on others.
     found = {b: _place([bike("J", b), car("E", b)])["fit"] for b in (0, 90, 200, 270)}
     assert set(found.values()) == {"fits"}
+
+
+# Where traffic keeps left.  The page's plan and diagram.fit both work on the mirrored crash.
+LEFT = Place(
+    credit="crash records: made up",
+    short_credit="Crash records: made up.",
+    records=RECORDS - {"fault", "cause", "commute"},
+    drives_on_left=True,
+    compass_points=8,
+)
+
+
+def _on_left(parties: list[dict], **record: object) -> dict:
+    return _place(parties, _script(LEFT), **record)
+
+
+@pytest.mark.parametrize("move", ["E", "D"])
+def test_keeping_left_the_kerb_side_turn_is_the_left_one(move):
+    # A left turn across a cyclist going the same way, on the south-west corner; a right turn
+    # in front of an oncoming cyclist.  Each needs nobody on the wrong side.
+    placed = _on_left([bike("B", 0), car(move, 0 if move == "E" else 180)])
+    assert placed["fit"] == "fits"
+    assert placed["x"] < 0  # a northbound cyclist keeps to the west side
+
+
+def test_keeping_left_a_right_turn_onto_the_cyclists_side_puts_the_cyclist_against_traffic():
+    # The mirror image of the westbound car turning right above.
+    placed = _on_left([bike("B", 180), car("E", 90)])
+    assert placed["fit"] == "against"
+    assert placed["x"] < 0 and placed["y"] < 0
+
+
+@pytest.mark.parametrize(("parties", "record"), PARITY)
+def test_keeping_left_the_page_and_python_sort_crashes_alike(parties, record):
+    crash = {"wc": False, "wu": False, "ws": "", **record}
+    legs = crash.get("w", [])
+    infer = not (crash["wc"] or crash["wu"])
+    stored = diagram.fit(parties, legs, bool(crash["ws"]), infer, on_left=True)
+    if any(p["k"] == "bicycle" for p in parties):
+        assert stored == _on_left(parties, **crash)["fit"]
+    # A crash and its mirror image are the same crash, each where traffic keeps its side.
+    seen, turned = diagram.mirrored(parties, legs)
+    assert diagram.fit(seen, turned, bool(crash["ws"]), infer) == stored
+
+
+def _facing(party: dict, points: int) -> dict:
+    return party | {"d": keys.compass(party["b"], points)}
+
+
+@pytest.mark.parametrize(
+    ("cyclist", "driver", "suggested"),
+    [
+        # The usual crashes where traffic keeps left suggest nothing.
+        (bike("B", 0), car("E", 0), ""),
+        (bike("B", 0), car("D", 180), ""),
+        # Their opposites do.
+        (bike("B", 0), car("D", 0), "car turning right met a cyclist going the same way"),
+        (bike("B", 0), car("E", 180), "car turning left met an oncoming cyclist"),
+        (bike("B", 90), car("E", 0), "car turning left met a cyclist coming from its left"),
+        (
+            bike("E", 0),
+            car("B", 0),
+            "cyclist turned left across a car going the same way",
+        ),
+    ],
+)
+@pytest.mark.parametrize("turned", [0, 45])
+def test_what_suggests_the_wrong_side_where_traffic_keeps_left(cyclist, driver, suggested, turned):
+    pair = [_facing(p | {"b": (p["b"] + turned) % 360}, 8) for p in (cyclist, driver)]
+    assert movement.wrong_side_pattern(pair, on_left=True) == suggested
+
+
+def test_eight_compass_points() -> None:
+    assert [keys.compass(b, 8) for b in (0, 45, 100, 225, 337, 338)] == [
+        "N",
+        "NE",
+        "E",
+        "SW",
+        "NW",
+        "N",
+    ]
+    # The two were turned to one street, so they went the same way though the letters differ.
+    pair = [bike("B", 60) | {"d": "NE"}, car("E", 60) | {"d": "E"}]
+    assert movement.pattern(pair).endswith("same direction")

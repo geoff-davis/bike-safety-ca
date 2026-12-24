@@ -48,7 +48,10 @@ class Place:
     names: StreetKeys = CALIFORNIA_NAMES
     # Distances in feet with metres beside, or in metres alone.
     feet: bool = True
+    # The collision diagrams put each road user on this side, and a kerb-side turn is a left one.
     drives_on_left: bool = False
+    # The compass points the records give directions in: 4, or 8 with the ones between.
+    compass_points: int = 4
     # On a phone, zoomed out, draw only the intersections with two or more crashes, frame the
     # first view on all but the outermost crashes and leave the stand-out rings off at first.
     calm: bool = False
@@ -72,8 +75,8 @@ class Place:
         unknown = self.records - RECORDS
         if unknown:
             raise ValueError(f"not something a crash record says: {', '.join(sorted(unknown))}")
-        if self.drives_on_left and "directions" in self.records:
-            raise ValueError("the collision diagrams are drawn for driving on the right")
+        if self.compass_points not in (4, 8):
+            raise ValueError("directions are given in 4 or 8 compass points")
         if not self.languages or (len(self.languages) == 1 and self.languages != ("en",)):
             raise ValueError("a page is in English, or in several languages")
         strange = set(self.severity) - {*keys.SEVERITY.values(), keys.INJURED}

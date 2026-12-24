@@ -222,12 +222,14 @@ def snap(nominal: float, candidates: list[float]) -> tuple[float, bool]:
     return (candidates[k], True) if off[k] <= SNAP_WITHIN_DEG else (nominal, False)
 
 
-def party_entry(party: Any, street_bearings: list[float], child_max_age: int) -> dict[str, Any]:
+def party_entry(
+    party: Any, street_bearings: list[float], child_max_age: int, compass_points: int = 4
+) -> dict[str, Any]:
     """One row of the standard party table as the page holds it."""
     direction, bearing, along_street = "", None, False
     if pd.notna(party.heading):
         heading = float(party.heading)
-        direction = keys.compass(heading)
+        direction = keys.compass(heading, compass_points)
         turned, along_street = snap(heading, street_bearings)
         bearing = round(turned, 1)
     band = ""
@@ -324,20 +326,55 @@ def street_names(streets: gpd.GeoDataFrame, names: StreetKeys = CALIFORNIA.names
     return kept
 
 
-def wrong_side_pattern(parties: list[dict[str, Any]]) -> str:
+def _angle(party: dict[str, Any], other: dict[str, Any]) -> int:
+    """How far clockwise ``party`` was heading from ``other``: 0, 90, 180 or 270.
+
+    From the four compass letters where the record gives those.  With eight, two directions
+    can be 45 degrees apart, and the streets the two were turned to settle it.
+    """
+    if {party["d"], other["d"]} <= set(codes.BEARINGS):
+        return int(codes.BEARINGS[party["d"]] - codes.BEARINGS[other["d"]]) % 360
+    return int(((party["b"] - other["b"]) % 360 + 45) // 90) % 4 * 90
+
+
+# The same readings where traffic keeps left: each is its mirror image.
+ON_LEFT = {
+    "cyclist turned right across a car going the same way": "cyclist turned left across a car going the same way",
+    "car turning right met a cyclist coming from its right": "car turning left met a cyclist coming from its left",
+    "car turning right met an oncoming cyclist": "car turning left met an oncoming cyclist",
+    "car turning left met a cyclist going the same way": "car turning right met a cyclist going the same way",
+}
+
+
+def wrong_side_pattern(parties: list[dict[str, Any]], on_left: bool = False) -> str:
     """Movements that suggest the cyclist rode against traffic or on the sidewalk.
 
     Only for a crash with two parties, one cyclist and one motor vehicle, with both
     directions recorded.  With anyone else in the crash (a pedestrian, say) the pair's
     movements do not show that the cyclist's own side meets nobody, so nothing is suggested.
     """
+    if on_left:
+        letter = {
+            "N": "N",
+            "E": "W",
+            "S": "S",
+            "W": "E",
+            "NE": "NW",
+            "NW": "NE",
+            "SE": "SW",
+            "SW": "SE",
+        }
+        seen, _ = diagram.mirrored(parties, [])
+        return ON_LEFT.get(
+            wrong_side_pattern([p | {"d": letter.get(p["d"], "")} for p in seen]), ""
+        )
     bikes = [p for p in parties if p["k"] == codes.BICYCLE]
     motors = [p for p in parties if p["k"] in MOTOR]
     pair = len(parties) == 2 and len(bikes) == 1 and len(motors) == 1
     if not (pair and bikes[0]["d"] and motors[0]["d"]):
         return ""
     bike, motor = bikes[0], motors[0]
-    turn = (codes.BEARINGS[bike["d"]] - codes.BEARINGS[motor["d"]]) % 360
+    turn = _angle(bike, motor)
     if bike["m"] == "D" and motor["m"] == "B" and turn == 0:
         return "cyclist turned right across a car going the same way"
     if motor["m"] == "D" and bike["m"] == "B" and turn == 270:
@@ -384,8 +421,7 @@ def pattern(parties: list[dict[str, Any]]) -> str:
     other = others[0]
     relation = "direction not stated"
     if bike["d"] and other["d"]:
-        turn = int(codes.BEARINGS[other["d"]] - codes.BEARINGS[bike["d"]]) % 360
-        relation = RELATION[turn]
+        relation = RELATION[_angle(other, bike)]
     return f"{head}; {other['k']} {codes.MOVES[other['m']]}, {relation}"
 
 
@@ -474,7 +510,10 @@ def crash_rows(
         if found is not None:
             # A party travelling one way comes from the leg the other way.
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
-            entries = [party_entry(p, near, child_max_age) for p in in_order(found).itertuples()]
+            entries = [
+                party_entry(p, near, child_max_age, location.compass_points)
+                for p in in_order(found).itertuples()
+            ]
             entries = [_recorded(entry, location) for entry in entries]
         cause = _text(crash.cause) if "cause" in location.records else ""
         # A cause is laid to the party at fault, so it says nothing where fault is not recorded.
@@ -490,7 +529,7 @@ def crash_rows(
         row: dict[str, Any] = {
             # Not for a crash that cites the wrong side with the party unclear: nothing then
             # puts the cyclist against traffic, and the crash is not counted as suggested too.
-            "ws": "" if unclear else wrong_side_pattern(entries),
+            "ws": "" if unclear else wrong_side_pattern(entries, location.drives_on_left),
             "wc": bool(coded),
             "wu": bool(unclear),
             "lat": round(float(where.y.iloc[i]), 6),
@@ -543,7 +582,11 @@ def crash_rows(
             row["fit"] = None
         elif row["si"] is None or legs is not None:
             row["fit"] = diagram.fit(
-                entries, legs or row.get("w") or [], bool(row["ws"]), not (coded or unclear)
+                entries,
+                legs or row.get("w") or [],
+                bool(row["ws"]),
+                not (coded or unclear),
+                location.drives_on_left,
             )
         row["k"] = crash_key(crash.crash_id)
         rows.append(row)
@@ -1009,12 +1052,15 @@ def for_place(template: str, location: Place, own: bool = False) -> str:
     inside another of a different name is read in its turn.  ``feet``,
     ``injured`` (a severity for a degree not known), ``worst`` (how badly people were hurt),
     ``deaths`` (that someone died, and nothing of other injuries) and ``cited`` (a cause
-    against a party at fault) are marked the same way, as is ``calm``, fewer marks on a phone,
+    against a party at fault) are marked the same way, as are ``calm``, fewer marks on a phone,
+    ``left``, traffic keeping left, ``eight``, directions in eight compass points,
     ``own``, a page in a language other than English, and ``langs``, one of several.
     """
     has = {name: name in location.records for name in RECORDS} | {
         "feet": location.feet,
         "calm": location.calm,
+        "left": location.drives_on_left,
+        "eight": location.compass_points == 8,
         "own": own,
         "langs": len(location.languages) > 1,
         "injured": keys.INJURED in location.severity,

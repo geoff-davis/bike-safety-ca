@@ -72,7 +72,17 @@ VEHICLES = {
 BEARINGS = {"N": 0.0, "E": 90.0, "S": 180.0, "W": 270.0}
 
 # Direction of travel as words.
-TRAVEL = {"N": "northbound", "S": "southbound", "E": "eastbound", "W": "westbound"}
+TRAVEL = {
+    "N": "northbound",
+    "S": "southbound",
+    "E": "eastbound",
+    "W": "westbound",
+    # For records with eight directions (``Place.compass_points``).
+    "NE": "northeast-bound",
+    "SE": "southeast-bound",
+    "SW": "southwest-bound",
+    "NW": "northwest-bound",
+}
 
 # Lighting (LIGHTING). TIMS and CCRS use the same letters.
 LIGHTING = {
