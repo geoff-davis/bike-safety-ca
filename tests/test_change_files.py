@@ -1,0 +1,139 @@
+"""Which street-change lists each city uses (``checks.change_files``), and the site
+build's stop when a city's folder was made without them. Made-up places only."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+from pathlib import Path
+
+import pytest
+import yaml
+from test_site import _outputs
+
+from bike_safety_ca.checks import change_files as cf
+from bike_safety_ca.report import changed
+from bike_safety_ca.site import build as site
+
+REPO = Path(__file__).parent.parent
+
+
+def _item(city: str, month: str = "2023-05", cutoff: str = "confirmed") -> dict:
+    change = {"month": month, "cutoff": cutoff, "label": "new lane"}
+    return {"city": city, "streets": ["Elm", "Oak"], "at": [37.0, -122.0], "changes": [change]}
+
+
+def _lists(folder: Path, mapping: dict[str, list[str]], **files: list[dict]) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / cf.MAPPING).write_text(yaml.safe_dump(mapping))
+    for name, items in files.items():
+        (folder / f"{name}.yaml").write_text(yaml.safe_dump(items))
+    return folder
+
+
+def _made(path: Path, files: list[Path], city: str, corners: int = 1) -> Path:
+    path.write_text(
+        json.dumps({"corners": [{}] * corners, cf.RECORD: cf.record(files, cf.items(files), city)})
+    )
+    return path
+
+
+def test_the_repositorys_lists_are_all_named() -> None:
+    lists = cf.load(REPO / cf.STREETS)
+    for city in ("los-altos", "berkeley", "cupertino", "oakland", "palo-alto", "san-francisco"):
+        assert any(item["city"] == city for item in cf.items(lists[city])), city
+    # The site looks a city's lists up by its id, ``rough_change`` by its config's name.
+    raw = yaml.safe_load((REPO / "site/cities.yaml").read_text())["cities"]
+    names = {
+        c["id"]: yaml.safe_load((REPO / "site" / c["config"]).read_text())["city"] for c in raw
+    }
+    assert set(lists) <= set(names)
+    assert {city: cf.slug(names[city]) for city in lists} == {city: city for city in lists}
+
+
+def test_a_list_left_out_of_the_mapping_is_an_error(tmp_path: Path) -> None:
+    folder = _lists(tmp_path, {"town": ["town_changes.yaml"]}, town_changes=[_item("town")])
+    assert cf.chosen(None, "town", folder) == [folder / "town_changes.yaml"]
+    assert cf.chosen(None, "elsewhere", folder) == []
+    assert cf.chosen([Path("other.yaml")], "town", folder) == [Path("other.yaml")]
+    _lists(tmp_path, {"town": ["town_changes.yaml"]}, port_changes=[_item("port")])
+    with pytest.raises(ValueError, match=r"port_changes\.yaml has entries for port"):
+        cf.load(folder)
+    _lists(tmp_path, {"town": ["town_changes.yaml", "gone.yaml"], "port": ["port_changes.yaml"]})
+    with pytest.raises(ValueError, match=r"town: no file .*gone\.yaml"):
+        cf.load(folder)
+    _lists(tmp_path, {"town": []})
+    with pytest.raises(ValueError, match="give each city a list"):
+        cf.load(folder)
+
+
+def test_a_folder_made_from_other_lists_is_a_problem(tmp_path: Path) -> None:
+    folder = _lists(
+        tmp_path / "streets",
+        {"town": ["town_changes.yaml"], "port": ["changes.yaml"]},
+        town_changes=[_item("town")],
+        changes=[_item("port")],
+    )
+    right, wrong = [folder / "town_changes.yaml"], [folder / "changes.yaml"]
+    made = tmp_path / changed.FILE
+    assert "has no changed corners" in (cf.problem(made, "town", right) or "")  # no file at all
+    assert cf.problem(_made(made, right, "town"), "town", right) is None
+    # What went wrong on 2026-12-21: only the default list was read, which has none of them.
+    assert "has no changed corners" in (
+        cf.problem(_made(made, wrong, "town", 0), "town", right) or ""
+    )
+    said = cf.problem(_made(made, wrong, "town"), "town", right) or ""
+    assert "was made from changes.yaml, not from town_changes.yaml" in said
+    made.write_text(json.dumps({"corners": [{}]}))  # made before the lists were recorded
+    assert "lists it does not name" in (cf.problem(made, "town", right) or "")
+    # Changed corners in a city with no list, or none and no list.
+    assert "names no change list" in (cf.problem(made, "town", []) or "")
+    assert cf.problem(tmp_path / "none.json", "town", []) is None
+
+
+def test_only_the_citys_own_entries_count(tmp_path: Path) -> None:
+    folder = _lists(tmp_path, {"town": ["changes.yaml"], "port": ["changes.yaml"]})
+    path = folder / "changes.yaml"
+    path.write_text(yaml.safe_dump([_item("town"), _item("port")]))
+    made = _made(tmp_path / changed.FILE, [path], "town")
+    path.write_text("# a note\n" + yaml.safe_dump([_item("town"), _item("port", "2024-01")]))
+    assert cf.problem(made, "town", [path]) is None
+    path.write_text(yaml.safe_dump([_item("town", "2024-01"), _item("port")]) + "\n")
+    assert "as it is now" in (cf.problem(made, "town", [path]) or "")
+    # A list with only a planned change has no changed corner to expect.
+    path.write_text(yaml.safe_dump([_item("town", cutoff="planned")]) + "\n\n")
+    assert cf.problem(_made(made, [path], "town", 0), "town", [path]) is None
+
+
+def test_the_record_is_of_the_entries_that_were_read(tmp_path: Path) -> None:
+    # CF-02: a list edited while the corners were being studied must show as another list.
+    path = tmp_path / "changes.yaml"
+    path.write_text(yaml.safe_dump([_item("town")]))
+    read = cf.items([path])
+    before = path.stat()
+    path.write_text(yaml.safe_dump([_item("town", "2024-01")]))
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))  # nor may a cache hide it (CF-03)
+    made = tmp_path / changed.FILE
+    made.write_text(json.dumps({"corners": [{}], cf.RECORD: cf.record([path], read, "town")}))
+    assert "as it is now" in (cf.problem(made, "town", [path]) or "")
+
+
+def test_the_site_build_stops_on_a_folder_made_without_its_lists(tmp_path: Path) -> None:
+    loaded = site.load(_outputs(tmp_path), tmp_path)
+    city = loaded.cities[0]
+    repo = tmp_path / "repo"
+    folder = _lists(
+        repo / cf.STREETS, {city.id: ["town_changes.yaml"]}, town_changes=[_item(city.id)]
+    )
+    ours = dataclasses.replace(loaded, repo=repo)
+    out = tmp_path / "built"
+    with pytest.raises(ValueError, match=f"{city.name}: .* has no changed corners"):
+        site.build(ours, out, thumbnails=False)
+    assert not out.exists()
+    # The same without a ranking: a map drawn without the city's changes is as wrong (CF-01).
+    (city.folder / "ranking" / "intersection_ranking.csv").unlink()
+    with pytest.raises(ValueError, match=f"{city.name}: .* has no changed corners"):
+        site.check_change_lists(ours)
+    _made(city.folder / changed.FILE, [folder / "town_changes.yaml"], city.id)
+    site.check_change_lists(ours)

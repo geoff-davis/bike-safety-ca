@@ -61,7 +61,7 @@ cities:
   - id: berkeley
     name: Berkeley
     county: alameda
-    folder: output/berkeley_border_dedup_share_watch_2026-12-22b
+    folder: output/berkeley_border_dedup_share_watch_2026-12-22c
     files: berkeley
     summary: berkeley
     config: ../config/berkeley.yaml
@@ -78,7 +78,7 @@ cities:
   - id: cupertino
     name: Cupertino
     county: santa-clara
-    folder: output/cupertino_placed_dedup_share_watch_2026-12-22b
+    folder: output/cupertino_placed_dedup_share_watch_2026-12-22c
     files: cupertino
     summary: cupertino
     config: ../config/cupertino.yaml
@@ -109,7 +109,7 @@ cities:
   - id: los-altos
     name: Los Altos
     county: santa-clara
-    folder: output/los_altos_share_watch_2026-12-22b
+    folder: output/los_altos_share_watch_2026-12-22c
     files: los-altos
     summary: los_altos
     config: ../config/los_altos.yaml
@@ -157,7 +157,7 @@ cities:
   - id: oakland
     name: Oakland
     county: alameda
-    folder: output/oakland_border_dedup_share_watch_2026-12-22b
+    folder: output/oakland_border_dedup_share_watch_2026-12-22c
     files: oakland
     summary: oakland
     config: ../config/oakland.yaml
@@ -167,7 +167,7 @@ cities:
   - id: palo-alto
     name: Palo Alto
     county: santa-clara
-    folder: output/palo_alto_placed2_dedup_share_watch_2026-12-22b
+    folder: output/palo_alto_placed2_dedup_share_watch_2026-12-22c
     files: palo-alto
     summary: palo_alto
     config: ../config/palo_alto.yaml
@@ -200,7 +200,7 @@ cities:
   - id: san-francisco
     name: San Francisco
     county: san-francisco
-    folder: output/san_francisco_border_dedup_r3_watch_2026-12-22b
+    folder: output/san_francisco_border_dedup_r3_watch_2026-12-22c
     files: san-francisco
     summary: san_francisco
     config: ../config/san_francisco.yaml

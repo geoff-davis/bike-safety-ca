@@ -480,9 +480,9 @@ def study(
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    import yaml
     from pyproj import Transformer
 
+    from bike_safety_ca.checks import change_files
     from bike_safety_ca.checks.corner_change import load, nearest_site
     from bike_safety_ca.checks.past_changes import corners, start_month
     from bike_safety_ca.config import load as load_config
@@ -492,7 +492,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--config", type=Path, required=True, help="city settings (YAML)")
     parser.add_argument("--processed", type=Path, required=True, help="the city's built folder")
     parser.add_argument(
-        "--changes", type=Path, nargs="+", default=[Path("config/streets/changes.yaml")]
+        "--changes",
+        type=Path,
+        nargs="+",
+        help="the change lists to read (default: the city's in"
+        f" {change_files.STREETS / change_files.MAPPING}; the site takes no others)",
     )
     parser.add_argument("--out", type=Path, required=True, help="the city's output folder")
     parser.add_argument("--drop", type=int, default=DROP, help="months before the change left out")
@@ -538,6 +542,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             " again; the watching rule needs it"
         )
     config = load_config(args.config)
+    slug = change_files.slug(config.city)
+    lists = change_files.chosen(args.changes, slug)
     sites, _, events = load(config, args.processed)
     marked = flagged_years(
         args.area_crashes or args.processed / "crashes", config, keep=args.keep_flagged
@@ -547,8 +553,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     def site_at(lat: float, lon: float) -> Any:
         return nearest_site(sites.geometry, *to_xy.transform(lon, lat))
 
-    slug = config.city.lower().replace(" ", "-")
-    items = [item for path in args.changes for item in (yaml.safe_load(path.read_text()) or [])]
+    items = change_files.items(lists)
     changed, missed = corners(items, slug, site_at)
     near_any = {
         site_at(*(float(x) for x in item["at"]))
@@ -589,6 +594,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         point = sites.geometry[row.pop("site")]
         lon, lat = to_ll.transform(point.x, point.y)
         row["at"] = [round(float(lat), 6), round(float(lon), 6)]
+    found[change_files.RECORD] = change_files.record(lists, items, slug)
     found["changes_not_placed"] = missed
     found["records_through"] = month_text(last)
     found["months_still_filling"] = latest - last
