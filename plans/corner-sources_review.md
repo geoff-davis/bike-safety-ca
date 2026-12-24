@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete, accepted in round 1
+- Status: complete, accepted in round 2
 - Next action: none
-- Base commit: `79789f5`; snapshot: `/tmp/bsc-review/corner-sources-r1/`
+- Base commit: `79789f5`; snapshot: `/tmp/bsc-review/corner-sources-r2/`
 - Open findings: none
 - Decisions needed from the user: the merge (not the reviewer's)
 
@@ -59,4 +59,25 @@
 - Tree: 1ea27d579a5af69b250a71c0d487495ff3ac88be
 - No blocking findings. Both renderers mention public records when at least one change has a source and link only the sourced changes. With no source they retain the local-knowledge wording.
 - The staged diff passed the reverse application check. All 87 selected tests passed. Six additional checks exercised a null source alone, a null source followed by a sourced change, and two sourced changes in both the Python section and the JavaScript timeline. I did not repeat the browser or deployment checks.
+- Verdict: accepted
+
+## Handoff, round 2 (loop corner-sources-2, at most 3 rounds)
+
+- Tree: `8a9594326d857149d07c88f577f39e6d338588eb`
+- Reviewer: `bsc-reviewer`. Expires (UTC): `2026-12-24T18:20:44Z`
+- Why: `main` moved to `8089370` (PR 518), which added its publish log entry at
+  the same place in `plans/site.md` as this change's. The conflict was resolved
+  by hand, so the merge needs its own round.
+- Intended behavior and acceptance criteria: both log entries are kept word for
+  word, 14:04 UTC first and 15:56 UTC after it, with a blank line between.
+  Nothing else differs from round 1's tree.
+- In the snapshot: `staged.diff` is the merge against this branch's last commit
+  (`3c6d746`), and `whole-change.diff` is the whole change against `main`.
+- Verification: `make check` passed on this tree (2,615 tests).
+
+## Verdict, corner-sources-2, round 2
+
+- Tree: 8a9594326d857149d07c88f577f39e6d338588eb
+- No blocking findings. The merge diff changes only `plans/site.md`. The 14:04 UTC entry precedes the 15:56 UTC entry with one blank line between them. Removing each entry in memory reproduced the other parent's file hash from the supplied diffs, confirming both entries were preserved verbatim.
+- Both diffs passed reverse application checks. I did not rerun tests for this log-only merge.
 - Verdict: accepted
