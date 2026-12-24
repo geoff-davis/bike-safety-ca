@@ -33,7 +33,7 @@ CRASH_TYPE = dict(zip("ABCDEFGH", standard.CRASH_TYPES, strict=True))
 LIGHT = dict(zip("ABCDE", standard.LIGHT, strict=True))
 MOVEMENT = dict(zip("ABCDEFGHIJKLMNOPQR", standard.MOVEMENTS, strict=True))
 # PARTY_TYPE; the vehicle type (STWD_VEHICLE_TYPE) settles the rest.
-DRIVER, PEDESTRIAN, PARKED, CYCLIST = "1", "2", "3", "4"
+DRIVER, PEDESTRIAN, PARKED = "1", "2", "3"
 # A report within this many feet of the cross street is at the intersection
 # (``network.junctions.assign_crashes``).
 AT_CORNER_FT = 50
@@ -64,8 +64,7 @@ def _kinds(parties: pd.DataFrame) -> pd.Series:
     kind = kind.mask(kind.isna() & party.eq(DRIVER).fillna(False), standard.CAR_OR_TRUCK)
     kind = kind.fillna(standard.OTHER_KIND)
     walking = party.eq(PEDESTRIAN).fillna(False) | vehicle.eq("N").fillna(False)
-    riding = party.eq(CYCLIST).fillna(False) | vehicle.eq("L").fillna(False)
-    return kind.mask(walking, standard.PEDESTRIAN).mask(riding, standard.BICYCLE)
+    return kind.mask(walking, standard.PEDESTRIAN).mask(groups.riders(parties), standard.BICYCLE)
 
 
 def standard_tables(
@@ -86,7 +85,7 @@ def standard_tables(
             "hour": crashes.collision_hour,
             # Someone was hurt and the degree is not known: "injury", not "none".
             "severity": severity.fillna(standard.INJURY).where(hurt, standard.NONE),
-            "bicycle": crashes.bike_involved,
+            "bicycle": groups.with_bicycle(crashes, parties),
             "pedestrian": crashes.ped_involved,
             "duplicate_of": crashes.possible_duplicate_of,
             "at_intersection": _code(crashes, "INTERSECTION").eq("Y").fillna(False)
@@ -105,20 +104,13 @@ def standard_tables(
     age = _numbers(parties, "PARTY_AGE")
     # Ages are whole years.  Were one not, it is rounded up: 18.4 is over 18 to the ranking.
     age = np.ceil(age.where(age.between(0, groups.MAX_AGE).fillna(False)))
-    # A few people on a bicycle are not coded as cyclists.  The map draws them as bicycles
-    # (``report.movement.party_kind``), but the ranking takes ages from coded cyclists alone
-    # (``crashes.groups``), so their ages are left out here to keep its groups the same.
-    kind = _kinds(parties)
-    age = age.mask(
-        kind.eq(standard.BICYCLE) & ~_code(parties, "PARTY_TYPE").eq(CYCLIST).fillna(False)
-    )
     fault = _code(parties, "AT_FAULT").map({"Y": True, "N": False})
     parked = _code(parties, "PARTY_TYPE").eq(PARKED).fillna(False)
     people = pd.DataFrame(
         {
             "crash_id": parties.CASE_ID,
             "party": _words(parties, "PARTY_NUMBER"),
-            "kind": kind,
+            "kind": _kinds(parties),
             "age_min": age,
             "age_max": age,
             "movement": _code(parties, "MOVE_PRE_ACC")

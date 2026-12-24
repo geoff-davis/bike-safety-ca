@@ -207,7 +207,6 @@ def groups(crashes: gpd.GeoDataFrame, parties: pd.DataFrame, child_max_age: int 
     group = pd.Series(pd.NA, index=counted.index, dtype="string")
     group[~bicycle & ~counted.pedestrian.astype(bool)] = CAR
     group[bicycle] = UNKNOWN_AGE
-    # A cyclist among the parties settles it, even where the crash's own flag says no bicycle.
-    group[counted.crash_id.isin(adult)] = ADULT
-    group[counted.crash_id.isin(child)] = CHILD
+    group[bicycle & counted.crash_id.isin(adult)] = ADULT
+    group[bicycle & counted.crash_id.isin(child)] = CHILD
     return pd.Series(group.to_numpy(), index=counted.crash_id, name="group").dropna()

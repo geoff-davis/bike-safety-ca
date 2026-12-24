@@ -107,6 +107,7 @@ def test_every_stated_code_has_its_own_word() -> None:
 
 def test_a_party_s_kind_is_the_one_the_map_draws() -> None:
     pairs = [(p, v) for p in "12345-" for v in [*codes.VEHICLES, "-"]]
+    pairs += [(f" {p} ", f" {v} ") for p, v in pairs]  # codes padded with blanks
     parties = pd.DataFrame(pairs, columns=["PARTY_TYPE", "STWD_VEHICLE_TYPE"])
     assert california._kinds(parties).tolist() == [movement.party_kind(*p) for p in pairs]
 
@@ -126,24 +127,25 @@ def test_a_changed_group_is_counted(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert california.build(folder, SETTINGS)["differ"] > 1
 
 
-def test_a_bicycle_whose_rider_is_not_coded_as_a_cyclist_does_not_change_the_group() -> None:
+def test_a_rider_not_coded_as_a_cyclist_counts_the_same_in_every_table() -> None:
     # Made up: a rider of 40, and one of 10 coded as another kind of party.
     parties = PARTIES[PARTIES.CASE_ID.eq("a")].iloc[:2].copy()
     parties["PARTY_TYPE"], parties["PARTY_AGE"] = ["4", "6"], ["40", "10"]
     parties["STWD_VEHICLE_TYPE"] = "L"
     crashes, people = california.standard_tables(_merged(), parties)
     assert people.kind.tolist() == ["bicycle", "bicycle"]
-    assert people.age_max.fillna(-1).tolist() == [40, -1]
+    assert people.age_max.tolist() == [40, 10]
     told = groups.group_crashes(_merged(), parties).set_index("merged_id").group
-    assert standard.groups(crashes, people)["a"] == told["a"] == "Cyclist over 18"
+    assert standard.groups(crashes, people)["a"] == told["a"] == "Cyclist 18 or under"
 
 
+@pytest.mark.parametrize("coded", ["4", "1", "3"])
 @pytest.mark.parametrize("flag", [True, False])
 @pytest.mark.parametrize("age", ["12", "18", "18.4", "35", "998"])
 def test_the_group_is_the_ranking_s_at_the_cutoff_and_when_the_flag_disagrees(
-    flag: bool, age: str
+    coded: str, flag: bool, age: str
 ) -> None:
-    parties = PARTIES[PARTIES.CASE_ID.eq("a")].iloc[:1].assign(PARTY_AGE=age)
+    parties = PARTIES[PARTIES.CASE_ID.eq("a")].iloc[:1].assign(PARTY_AGE=age, PARTY_TYPE=coded)
     merged = _merged(bike_involved=[flag, False, False])
     told = groups.group_crashes(merged, parties).set_index("merged_id").group
     assert standard.groups(*california.standard_tables(merged, parties))["a"] == told["a"]
