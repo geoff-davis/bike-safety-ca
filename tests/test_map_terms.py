@@ -3,9 +3,13 @@
 import re
 from importlib import resources
 
+from bike_safety_ca.report import movement
+from bike_safety_ca.report.places import CALIFORNIA
+
 
 def _template() -> str:
-    return resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+    page = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+    return movement.for_place(page, CALIFORNIA)
 
 
 def test_each_marked_term_has_a_definition() -> None:
