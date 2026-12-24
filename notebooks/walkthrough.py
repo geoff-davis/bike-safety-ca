@@ -27,6 +27,7 @@ def _():
     from bike_safety_ca import config as settings
     from bike_safety_ca import demo
     from bike_safety_ca.checks import holdout, reporting
+    from bike_safety_ca.crashes import california
     from bike_safety_ca.network import area as outlines
     from bike_safety_ca.network import junctions
     from bike_safety_ca.network import streets as street_table
@@ -52,6 +53,7 @@ def _():
         holdout,
         junctions,
         mo,
+        california,
         movement,
         outlines,
         pd,
@@ -471,11 +473,12 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(ROOT, config, crashes, gpd, limit, mo, movement, out_root, parties, show_map, ways):
+def _(
+    ROOT, california, config, crashes, gpd, limit, mo, movement, out_root, parties, show_map, ways
+):
     _centre = gpd.GeoSeries([limit], crs=config.crs) if limit is not None else None
     map_path = movement.build(
-        crashes,
-        parties[movement.PARTY_COLUMNS],
+        *california.map_tables(crashes, parties),
         ways,
         config,
         out_root / "crash_movement_map.html",

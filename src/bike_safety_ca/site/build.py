@@ -53,7 +53,8 @@ from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, movement, ranking
-from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
+from bike_safety_ca.report.movement import SCRIPT_SAFE
+from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import route_links, route_popups, share, top_maps
 from crash_corners import crash_history
 
@@ -152,7 +153,7 @@ MAP_ALONE = (
 )
 HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
-CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
+CRASH_CREDIT = RECORDS.credit[0].upper() + RECORDS.credit[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"

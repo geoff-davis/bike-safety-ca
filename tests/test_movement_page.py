@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import quote
 
 import geopandas as gpd
+import merged_records
 import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point
@@ -29,6 +30,7 @@ from bike_safety_ca import links
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.crashes import describe
 from bike_safety_ca.report.movement import plain
+from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT
 
 
@@ -308,7 +310,7 @@ def _records(crashes: list[tuple[str, list[tuple[Any, ...]]]]) -> list[dict[str,
         ],
     ).assign(ccrs_collision_id=None, source="tims")
     described = describe(table, detail, CONFIG)
-    return movement.crash_rows(described, parties, STREETS, CONFIG.child_max_age)
+    return merged_records.crash_rows(described, parties, STREETS, CONFIG.child_max_age)
 
 
 # After the page has drawn the collision diagrams around the rows: for each crash, the side
@@ -1450,9 +1452,7 @@ def test_a_phone_s_map_has_one_line_of_credits_and_the_whole_under_the_lists() -
     assert short in page and ".cw{display:none}.cs{display:inline}" in PHONE
     assert ".leaflet-control-attribution{white-space:nowrap}" in PHONE
     whole = page[page.index('<footer id="credits"') : page.index("</footer>")]
-    assert (
-        "OpenStreetMap contributors (ODbL)" in whole and html.escape(movement.REAL_CREDIT) in whole
-    )
+    assert "OpenStreetMap contributors (ODbL)" in whole and html.escape(CALIFORNIA.credit) in whole
     assert "#credits{display:block" in PHONE and "body.printing #credits{display:none}" in TEMPLATE
 
 

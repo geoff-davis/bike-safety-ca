@@ -24,6 +24,7 @@ from shapely.geometry.base import BaseGeometry
 from bike_safety_ca import config as settings
 from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.cli import chosen_steps
+from bike_safety_ca.crashes import california
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
@@ -493,8 +494,7 @@ def main() -> None:
             )
             study_how = study_streets.method(folder)
         written = movement.build(
-            shown,
-            parties[movement.PARTY_COLUMNS],
+            *california.map_tables(shown, parties),
             ways,
             config,
             args.out / "crash_movement_map.html",
