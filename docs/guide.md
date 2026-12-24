@@ -836,9 +836,11 @@ COVID-19, a low year, a fall in police reporting, an agency that stopped
 filing, and recent months still coming in (`movement.timeline`). The
 timeline claims nothing about a trend.
 
-Local knowledge can add dated changes at a corner, such as a protected lane
-opening, a signal retimed or a crossing rebuilt. A city's config names its
-file:
+The timeline also marks dated changes at the corner, such as a protected lane
+opening, a signal retimed or a crossing rebuilt. They come from the city's
+street change lists, the files `config/streets/change_files.yaml` names for it.
+The changed-corner marks and the intersection pages use the same lists, so a
+change is written down once. A city's config can also name a file of its own:
 
 ```yaml
 timeline_events: events/los_altos.yaml   # relative to the config
@@ -857,25 +859,29 @@ format, with made-up places:
 | `kind` | `bike_lane`, `protected_bike_lane`, `signal`, `crossing`, `traffic_calming`, `road_diet`, `construction` or `other` |
 | `source` | A web address where anyone can check the change |
 
-The file may instead be `streets/changes.yaml`, the known street redesigns
-the city reports name, so a change is written down once for
-both. The city's own entries are read (`city: los-altos` for `city: Los
-Altos`). An entry is drawn when it gives `at`, and each of its changes then
+In a street change list, the city's own entries are read (`city: los-altos`
+for `city: Los Altos`). An entry is drawn when it gives `at`, and each of its changes then
 needs a `kind` and a `map_label` of at most 80 characters (the report's
 `label` is longer). A change starts at `from` if given, the start of the
 work, otherwise at `month`; a planned one with `likely_done_by` runs until
 then. An entry with notes only is not drawn, and one with changes but no `at`
-is logged and left off. Los Altos's config names this file.
+is logged and left off.
 
 How a change appears:
 
 - It goes to the nearest corner the map lists, ranked or stand-out, within
-  40 m of `at`. A change with none that near is logged as a warning and left
-  off, since the corner may not be listed in this ranking.
+  40 m of `at` (30 m for a street change list, as on the intersection
+  pages). One with none that near is left off, since the corner may not be
+  listed in this ranking. Each such change in the config's own file is logged as
+  a warning; those in a street change list are only counted in the log.
 - On that corner's timeline, a numbered dashed green line marks its month.
   A change that took time also gets a green bar above the citywide ones.
 - Under the chart, a list gives each change with its source. It says the map
   does not judge what any change did.
+
+The map records which lists its timelines were made from. The site build stops
+if they have changed since, and only warns about a map drawn before it kept
+that record.
 
 Any mistake in the file stops the map with an error naming the entry. People
 who don't edit files can suggest a change with the "Crash timeline: a change

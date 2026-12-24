@@ -24,6 +24,7 @@ from html import escape as e
 from pathlib import Path
 from typing import Any
 
+from bike_safety_ca.checks import change_files
 from bike_safety_ca.report import codes, events, movement
 
 NAMES = ("DATA", "TIMELINE", "EVENTS", "SITES")
@@ -68,17 +69,12 @@ def map_data(text: str) -> dict[str, Any]:
 
 
 def listed_changes(folder: Path, city: str) -> list[list[Any]]:
-    """The city's dated changes on the street change lists in ``folder`` (``changes.yaml``
-    and ``<city>_changes.yaml``), shaped as the map's ``EVENTS``: [lat, lon, start month,
+    """The city's dated changes on its street change lists in ``folder`` (the ones
+    ``change_files.yaml`` there names for it, as the map's timelines use), shaped as the map's ``EVENTS``: [lat, lon, start month,
     end month or None, label, source]. A list that does not read is logged and skipped,
     so one bad entry does not take every corner page's history with it."""
     found: list[list[Any]] = []
-    for path in (
-        folder / "changes.yaml",
-        folder / f"{city.lower().replace(' ', '_')}_changes.yaml",
-    ):
-        if not path.exists():
-            continue
+    for path in change_files.of(city, folder):
         try:
             listed = events.load(path, city=city)
         except Exception as error:  # noqa: BLE001 - one bad list must not stop the build (CC-02)
@@ -190,7 +186,7 @@ def _here(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
         return False
 
 
-CHANGE_M = 30.0  # metres: a change this near a corner applies to it (issue 414)
+CHANGE_M = events.LIST_M  # metres: a change this near a corner applies to it (issue 414)
 
 
 def _near(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:

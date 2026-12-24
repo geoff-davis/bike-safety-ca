@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ import yaml
 STREETS = Path("config/streets")
 MAPPING = "change_files.yaml"
 RECORD = "change_lists"  # the key in rough_change.json
+UNMARKED = "was drawn before timelines were made from"  # how ``map_problem`` tells of an old map
 
 
 def slug(city: str) -> str:
@@ -69,6 +71,11 @@ def chosen(given: Sequence[Path] | None, city: str, folder: Path = STREETS) -> l
     return list(given) if given else load(folder).get(city, [])
 
 
+def of(city: str, folder: Path = STREETS) -> list[Path]:
+    """The lists of the city named ``city``; none without this folder's mapping."""
+    return load(folder).get(slug(city), []) if (folder / MAPPING).is_file() else []
+
+
 def digest(entries: Sequence[Mapping[str, Any]], city: str) -> str:
     """A digest of the entries for ``city`` (its id): what the check depends on, so a
     comment, or another city's entry, does not make a map out of date."""
@@ -83,6 +90,21 @@ def record(
     """What ``rough_change.json`` keeps on the lists it was made from: ``entries`` are the
     ones the corners were found in, not read again, so a list edited meanwhile shows."""
     return {"files": [path.name for path in files], "sha256": digest(entries, city)}
+
+
+def map_problem(page: str, city: str, files: Sequence[Path]) -> str | None:
+    """Why the crash map ``page`` marks other changes on its timelines than the city's
+    change lists give now, or ``None`` when it marks those. A map made before it kept the
+    record (``EVENTS_FROM``) marked none of them, unless its config named a file."""
+    names = ", ".join(path.name for path in files)
+    start = re.search(r"\bconst EVENTS_FROM=", page)
+    if start is None:
+        return f"{UNMARKED} {names}" if files else None
+    was = json.JSONDecoder().raw_decode(page, start.end())[0] or {}
+    if was.get("sha256") == digest(items(files), city):
+        return None
+    before = ", ".join(was.get("files") or []) or "no list"
+    return f"has timelines made from {before}, not from {names or 'no list'} as it is now"
 
 
 def problem(made: Path, city: str, files: Sequence[Path]) -> str | None:

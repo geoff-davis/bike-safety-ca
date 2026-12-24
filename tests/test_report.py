@@ -7,13 +7,16 @@ import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
 import pandas as pd
 import pytest
+import yaml
 from shapely.geometry import LineString, Point, box
 
 from bike_safety_ca import config as settings
+from bike_safety_ca.checks import change_files
 from bike_safety_ca.network import names
 from bike_safety_ca.report import codes, diagram, movement, summary
 from bike_safety_ca.report.crashes import describe
@@ -235,6 +238,47 @@ def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
     assert second["fit"] == "fits"
     assert first["p"][0]["wr"] and "wr" not in first["p"][1]  # the code moves the cyclist only
     assert first["fit"] == diagram.fit(first["p"], first.get("w") or [], True, False)
+
+
+def test_the_timelines_take_the_city_s_change_lists(
+    crashes: gpd.GeoDataFrame, tmp_path: Path
+) -> None:
+    """A city's street change lists reach its map with no setting in its config, each change
+    once, and the page keeps the record the site's build checks them by."""
+
+    def item(at: list[float], month: str, label: str, city: str = "los-altos") -> dict[str, Any]:
+        change = {"month": month, "cutoff": "confirmed", "kind": "signal", "map_label": label}
+        change |= {"label": f"{label}.", "source": "https://example.org/n"}
+        return {"city": city, "streets": ["A", "B"], "at": at, "changes": [change]}
+
+    here, there = [37.38, -122.11], [37.39, -122.12]  # there: a corner no list names
+    lists = [tmp_path / "one.yaml", tmp_path / "two.yaml"]
+    twice = item(here, "2021-05", "New signal")
+    near = item([37.38032, -122.11], "2022-01", "Down the road")  # about 36 m away
+    other = item(here, "2020-01", "Elsewhere", "port")
+    lists[0].write_text(yaml.safe_dump([twice, near, other]))
+    lists[1].write_text(
+        yaml.safe_dump([twice, item(here, "2019-03", "Bike lane"), item(there, "2020-02", "Far")])
+    )
+    ranked = [{"lat": here[0], "lon": here[1], "n": "A / B", "c": 1}]
+    for config in (CONFIG, replace(CONFIG, timeline_events=lists[1])):
+        out = movement.build(
+            crashes,
+            PARTIES,
+            STREETS,
+            config,
+            tmp_path / "map.html",
+            ranked=ranked,
+            change_lists=lists,
+        )
+        text = out.read_text()
+        events = json.JSONDecoder().raw_decode(text, text.index("const EVENTS=") + 13)[0]
+        assert [(e[:2], e[2], e[4]) for e in events] == [
+            (here, "2019-03", "Bike lane"),
+            (here, "2021-05", "New signal"),
+        ]
+        assert change_files.map_problem(text, "los-altos", lists) is None
+        assert change_files.map_problem(text, "los-altos", lists[:1]) is not None
 
 
 def test_page_is_filled_and_carries_the_credits(crashes: gpd.GeoDataFrame, tmp_path: Path) -> None:

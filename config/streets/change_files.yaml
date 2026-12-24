@@ -1,6 +1,7 @@
 # Which street-change lists each city's changed corners come from. Files are in this
 # folder. ``checks.rough_change`` reads a city's lists here when it is given no
-# ``--changes``, and the site build stops when a city's map folder was made from other
+# ``--changes``, the crash map's timelines and the intersection pages take their dated
+# changes from them, and the site build stops when a city's map folder was made from other
 # lists than these (or from none). Every ``*changes.yaml`` file here must be named, under
 # each city it has entries for.
 los-altos: [changes.yaml]

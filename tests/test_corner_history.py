@@ -143,6 +143,7 @@ def test_a_change_within_30_m_is_the_corner_s_and_one_further_is_not() -> None:
 
 
 def test_listed_changes_join_the_map_s_once(tmp_path) -> None:
+    (tmp_path / "change_files.yaml").write_text("testville: [testville_changes.yaml]\n")
     (tmp_path / "testville_changes.yaml").write_text(
         "- city: testville\n"
         "  streets: [A St, B St]\n"
@@ -162,7 +163,6 @@ def test_listed_changes_join_the_map_s_once(tmp_path) -> None:
     (tmp_path / "testville_changes.yaml").write_text(
         "- city: testville\n  streets: [A, B]\n  at: [37.5, -122.1]\n  changes: 3\n"
     )
-    (tmp_path / "changes.yaml").mkdir()  # a list that cannot be read at all
     assert ch.listed_changes(tmp_path, "Testville") == []  # logged, not raised (CC-02)
 
 
@@ -196,7 +196,8 @@ def test_a_change_on_both_lists_shows_once_and_map_changes_keep_their_corners(tm
         "      label: New signal\n      map_label: New signal\n"
         "      source: https://example.org/s\n"
     )
-    (tmp_path / "changes.yaml").write_text(entry)
+    (tmp_path / "change_files.yaml").write_text("testville: [first.yaml, testville_changes.yaml]\n")
+    (tmp_path / "first.yaml").write_text(entry)  # any name the mapping gives it
     (tmp_path / "testville_changes.yaml").write_text(entry)
     listed = ch.listed_changes(tmp_path, "Testville")
     assert len(listed) == 2 and len(ch.merged([], listed)) == 1  # CC-04

@@ -22,7 +22,7 @@ import pandas as pd
 from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import config as settings
-from bike_safety_ca.checks import reporting
+from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.cli import chosen_steps
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
@@ -520,6 +520,7 @@ def main() -> None:
             # then the check's detail, its years the caution's (``reporting.notes``).
             warnings=[] if drops is None else reporting.notes(drops, short, config.city),
             drops=drops,
+            change_lists=change_files.of(config.city),
         )
         logging.info("wrote %s", written)
         if top is not None and args.pdf:
