@@ -219,6 +219,8 @@ limits on using the data near a lawsuit.
   report's method.
 - [Corners the city has changed](docs/changed_corners.md): how a rebuilt
   intersection is watched, then ranked again.
+- [Data usage rights](docs/data_rights.md): what each source allows and asks
+  for, and what to check before adding a place.
 - [Case study: Los Altos](docs/case_study_los_altos.md).
 
 ## Development
