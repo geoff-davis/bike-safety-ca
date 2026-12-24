@@ -3,8 +3,8 @@
 ## Current state
 
 - Status: complete
-- Next action: none; accepted in round 2. The final 22-city comparison is still to run before merging
-- Base commit: `77f9471`; snapshot: `/tmp/bsc-review/core-package-r2/`
+- Next action: none; accepted in core-package-2, round 1. The final 22-city comparison is still to run before merging
+- Base commit: `8cee0b9`; snapshot: `/tmp/bsc-review/core-package-m1/`
 - Open findings: none (CP-01 answered in round 2)
 - Decisions needed from the user: none
 
@@ -53,4 +53,28 @@
 - Tree: cccd1022c280ea703fc3a482770a88ef841d46c2
 - CP-01 resolved. Both California placement paths exclude the 80 m case with a numeric flag. I accept the documented choice to keep a missing offset eligible for both float types. The old nullable result differed from ordinary floats, and the California producer sets the missing-direction flag only for a positive offset (`crashes/locate.py:316-319`).
 - All 92 tests in test_california_names, test_junctions, test_standard and test_crash_corners passed. Six additional synthetic checks covered both paths with nullable integer flags, the 35 m boundary, missing values and each offset column absent. No blocking findings remain.
+- Verdict: accepted
+
+## Loop core-package-2: current main merged in
+
+- Loop ID and round: `core-package-2`, round 1 of at most 3
+- Implementer: `bsc-core-package` (Claude), as above: **reply only by appending to this file; send no Herdr prompt**
+- Reviewer: `bsc-reviewer` (Codex); lock: `/tmp/bsc-review/reviewer.lock` names `bsc-core-package`
+- Expires (UTC): 2026-12-24T11:13:11Z
+
+## Handoff, core-package-2, round 1
+
+- Tree: `e52ba38e2ece282fd0c41b4860838ff2e1d7f9d7`
+- Tier: Small
+- Intended behavior: the change accepted in core-package-1 with main at `8cee0b9` (#510 and #507, street-change lists) merged in. Git merged every file without a conflict; nothing was edited by hand.
+- Files: `staged.diff` is the whole pull request against main; `merged-from-main.diff` is what this merge brought into the branch, already on main.
+- Verification: `make check` passed on this tree (2,529 tests).
+- Please look at: whether anything #510 or #507 added relies on code this branch moved, or on its old place, in a way the tests would miss.
+- Settled: everything settled in core-package-1.
+
+## Verdict, core-package-2, round 1
+
+- Tree: e52ba38e2ece282fd0c41b4860838ff2e1d7f9d7
+- No blocking findings. I checked all three files touched by both changes. The list lookup, recording and site validation from main remain intact. The checks use the moved model and I/O imports, and California’s placement wrapper still returns the merged IDs and columns required by `corner_change.load`. I found no stale imports in the code added by #510 or #507.
+- Both diffs passed reverse application checks. The rough_change command loaded and showed the new list default. All 84 tests in test_change_files, test_past_changes, test_rough_change, test_corner_change, test_california_names and test_crash_corners passed.
 - Verdict: accepted

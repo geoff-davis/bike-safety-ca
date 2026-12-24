@@ -50,14 +50,15 @@ def corners(
                         f"{item['streets']}: note_only must be one of {sorted(NOTE_ONLY)},"
                         f" not {note!r}"
                     )
-                corner["changes"].append(
-                    {
-                        "month": str(change["month"]),
-                        "label": str(change.get("map_label") or change.get("label", "")).strip(),
-                        "source": str(change.get("source", "")),
-                        **({"note_only": note} if note else {}),
-                    }
-                )
+                entry = {
+                    "month": str(change["month"]),
+                    "label": str(change.get("map_label") or change.get("label", "")).strip(),
+                    "source": str(change.get("source", "")),
+                    **({"note_only": note} if note else {}),
+                }
+                # The same change in two lists of one city (San Francisco's) is one change.
+                if entry not in corner["changes"]:
+                    corner["changes"].append(entry)
             else:
                 corner["planned"].append(str(change["month"]))
     for corner in found.values():

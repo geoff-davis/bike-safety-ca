@@ -906,6 +906,8 @@ For those who want to run the checks or read the code.
   intersection.
 - `config/streets/changes.yaml`: the confirmed changes.
   `config/streets/sf_quick_builds.yaml`: the San Francisco quick-build list, in the same
-  form.
+  form. `config/streets/san_francisco_changes.yaml` has the projects finished since July
+  2022. The list check reads both for San Francisco, as `config/streets/change_files.yaml`
+  names them. The study on this page used the first alone.
 - `crash_history.fit_street_model`: the street model fitted in step 1 of the per-corner
   test.

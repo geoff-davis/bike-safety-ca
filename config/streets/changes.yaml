@@ -26,22 +26,25 @@
         First reconfiguration of Jardin Drive, in place when school reopened in
         2023: a two-way protected bike lane, with parking.
       source: https://lahstalon.org/jardin-drive-slated-for-second-redesign
-    - month: 2024-08
-      cutoff: planned
-      from: 2024-06
-      likely_done_by: 2024-12
-      kind: other
-      map_label: Second Jardin Dr redesign, planned Jun-Aug 2024; likely done by Dec 2024
-      # No source found confirms when it was finished. The council accepted the
-      # 2024 street resurfacing project as complete on December 10, 2024, without
-      # naming its streets (minutes:
-      # https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf),
-      # so done by December 2024 is likely but unconfirmed.
+    - month: 2024-12
+      cutoff: confirmed
+      from: 2024-07
+      kind: bike_lane
+      map_label: Jardin Dr repaved with new bike lanes, done by Dec 2024
+      # December 2024 is the latest it can be. The city's 2024 resurfacing list
+      # (`source`) has this stretch, starting the week of July 29, 2024, for about 45
+      # days. The council accepted that year's resurfacing as complete on December 10,
+      # 2024, without naming its streets (minutes:
+      # https://mccmeetingspublic.blob.core.usgovcloudapi.net/losaltosca-meet-f16c5b7000f0412a905a80c49e06af70/ITEM-Attachment-001-558fdf424db645c794caf1dd8a58fa49.pdf).
+      # The council's June 10, 2025 packet, item 8 attachment 7, pages 221-222, lists
+      # "Mill and overlay and install new bike lane" here for fiscal year 2024-25.
+      # Not paint_only: the final design calls for traffic delineators every 5 feet
+      # (https://losaltosca.gov/sites/default/files/fileattachments/public_works/page/85224/jardin_final_design.pdf).
       label: >-
-        Second redesign, planned for June to August 2024 (final design dated June
-        25, 2024); when it was finished is not confirmed, though likely by
-        December 2024.
-      source: https://www.losaltosca.gov/595/Concepts-Plans-Community-Outreach-Event-
+        Second redesign: Jardin Drive was repaved from Valencia Drive to Alicia Way
+        with a new bike lane, in work due to start in late July 2024; the council
+        accepted that year's street resurfacing as complete on December 10, 2024.
+      source: https://losaltosca.gov/publicworks/page/annual-street-resurfacing-overlay-project-enhance-pavement-conditions
 # Santa Clara County's Foothill Expressway Pedestrian Sensors and Mast Arms
 # Installation Project. The county's project page scheduled construction for
 # December 2020 to March 2021 and, last updated February 19, 2021, said work had
@@ -83,3 +86,160 @@
         traffic signal and separated bikeways at this corner; funding for its
         final design and construction was not settled as of October 2025.
       source: https://www.vta.org/sites/default/files/2025-10/FS-Homestead-SRTS.pdf
+# Caltrans's El Camino Real project (State Route 82), finished by October 6, 2025: the
+# intersections on El Camino Real on or near Los Altos's edge. The same project is on
+# the Mountain View, Palo Alto and Menlo Park lists.
+- city: los-altos
+  streets:
+  - Del Medio Avenue
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.40359
+  - -122.11697
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Cesano Court
+  - Los Altos Avenue
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.40465
+  - -122.11821
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Monroe Drive
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.40581
+  - -122.11954
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Dinah's Court
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.40671
+  - -122.12035
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - San Antonio Road
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.40127
+  - -122.1136
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Jordan Avenue
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.39855
+  - -122.10827
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Showers Drive
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.39933
+  - -122.10998
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - South Rengstorff Avenue
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.39577
+  - -122.10196
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: los-altos
+  streets:
+  - Ortega Avenue
+  - West El Camino Real
+  what: Caltrans rebuilt El Camino Real with bike lanes and new crosswalks.
+  at:
+  - 37.39771
+  - -122.10636
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
