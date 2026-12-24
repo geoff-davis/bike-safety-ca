@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
@@ -91,11 +92,9 @@ def _tables() -> tuple[gpd.GeoDataFrame, pd.DataFrame]:
     return crashes, parties
 
 
-@pytest.fixture(scope="module")
-def page(tmp_path_factory: pytest.TempPathFactory) -> str:
+def _built(out: Path, place: Place) -> str:
     crashes, parties = _tables()
     config = replace(CONFIG, city="Madeup", first_year=2018)
-    out = tmp_path_factory.mktemp("place") / "map.html"
     movement.build(
         crash_tables.from_standard(crashes, parties, config.child_max_age),
         parties,
@@ -104,9 +103,14 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> str:
         out,
         area=box(X - 300, Y - 300, X + 300, Y + 300),
         margin_m=400,
-        location=PLACE,
+        location=place,
     )
     return out.read_text()
+
+
+@pytest.fixture(scope="module")
+def page(tmp_path_factory: pytest.TempPathFactory) -> str:
+    return _built(tmp_path_factory.mktemp("place") / "map.html", PLACE)
 
 
 def _data(page: str, name: str = "DATA") -> Any:
@@ -171,6 +175,34 @@ def test_the_page_runs_at_every_zoom(page: str) -> None:
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")
+@pytest.mark.parametrize("deaths", [True, False])
+def test_a_place_may_record_deaths_alone_or_no_severity(tmp_path: Path, deaths: bool) -> None:
+    place = replace(PLACE, severity={"1": "fatal"} if deaths else {})
+    page = _built(tmp_path / "map.html", place)
+    assert [r["sv"] for r in _data(page)] == ["", "", "1" if deaths else "", ""]
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        script,
+        "const out={};for(const z of [14,15,18]){T_.view(z);T_.count();out[z]=T_.panel()+T_.key();}"
+        "const here=DATA.filter(r=>r.si!==null);out.pop=DATA.map(r=>T_.text(popup(r)));"
+        "out.site=T_.text(sitePopup(SITE[here[0].si],here));out.one=T_.text(sitePopup(SITE[here[0].si],[here[2]]));"
+        "out.time=T_.text(timeline(here,TIMELINE,sevc,edge));"
+        "out.colors=[sevc(''),sevc('2'),sevc('1')];console.log(JSON.stringify(out));",
+    )
+    said = json.dumps(found, ensure_ascii=False).lower()
+    for word in ("injur", "serious", "worst", "severity", "not recorded", "undefined"):
+        assert word not in said, word
+    assert (
+        ("black dot: someone died here" in found["18"]) == ("someone died" in found["14"]) == deaths
+    )
+    assert [("Someone died" in pop) for pop in found["pop"]] == [False, False, deaths, False]
+    assert ("Someone died in 1 of them" in found["site"]) == deaths
+    assert ("Someone died" in found["one"]) == ("Black: someone died" in found["time"]) == deaths
+    plain, other, died = found["colors"]
+    assert plain == other and (died != plain) == deaths
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
 @pytest.mark.parametrize("missing", sorted(RECORDS))
 def test_the_page_runs_with_any_one_thing_not_recorded(missing: str) -> None:
     place = replace(CALIFORNIA, records=RECORDS - {missing})
@@ -197,6 +229,55 @@ def test_the_page_runs_with_any_one_thing_not_recorded(missing: str) -> None:
     assert {name: word in pop for name, word in said.items()} == {
         name: name != missing for name in said
     }
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+@pytest.mark.parametrize("calm", [True, False])
+def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
+    # 100 intersections with one crash and one with two; 100 crashes mid-block, one a death.
+    # They are spread over the window, so that a closer look holds fewer of them.
+    spread = [{"lat": 34.05, "lon": -118.09 + 0.0008 * i} for i in range(101)]
+    sites = [{"i": i, "n": f"Corner {i}", **spread[i]} for i in range(101)]
+    rows = [_crash(si=i, sv="", k=f"a{i}", **spread[i]) for i in [*range(101), 100]]
+    rows += [_crash(si=None, sv="1" if i == 0 else "", k=f"b{i}", **spread[i]) for i in range(100)]
+    rows[-101]["sv"] = "1"  # one of the two at the last corner
+    place = replace(PLACE, severity={"1": "fatal"}, calm=calm)
+    page = movement.page(
+        rows, {k: [] for k in "MTLSP"}, [], CONFIG, (34.05, -118.05), sites, location=place
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        script,
+        "const out=[],sz=T_.map.getSize();for(const [x,z] of [[390,14],[1200,14],[390,15]]){"
+        "T_.map._size={...sz,x};T_.view(z);"
+        "out.push([layer.getLayers().filter(m=>m.of).length,T_.text(byId('panel').innerHTML)]);}"
+        "T_.map._size={...sz,x:390};const upTo=e=>{T_.map._b={...T_.map._b,e};draw();out.push([typeof calmed!=='undefined'&&calmed]);};"
+        "T_.view(14);const w=T_.map._b.w;for(const n of [101,70,50,70,101])upTo(w+.01+.0008*n);"
+        "const big=layer.getLayers().filter(m=>m.of&&m.of.i===100)[0];"
+        "out.push([big.o.fillColor===sevc(''),layer.getLayers().some(m=>m.o.radius===3&&m.o.fillColor===sevc('1'))]);"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found.pop() == [True, True]  # its circle keeps its color, with a black dot in it
+    # Judged by the marks in the window, with some room before it switches back.
+    assert [c for (c,) in found[3:]] == ([True, True, False, False, True] if calm else [False] * 5)
+    found = found[:3]
+    drawn = [n for n, _ in found]
+    assert drawn[1] == 201 and drawn[2] >= 201  # wide, and closer in: all of them
+    assert drawn[0] == (2 if calm else 201)
+    said = "Only intersections with 2 or more crashes, and crashes where someone died, are drawn"
+    assert [said in text for _, text in found] == [calm, False, False]
+    assert all("202" in text for _, text in found)  # the counts are of every crash
+    # ML-02: the key says what is left out only while it is, on paper and at any width.
+    # ML-03: the recorded crashes under a model's view keep the black dot of a death.
+    key = _node(
+        script,
+        "const sz=T_.map.getSize(),out=[],says=()=>out.push(T_.key().includes('or more crashes, and'));"
+        "T_.map._size={...sz,x:390};T_.view(14);says();byId('area').selectedOptions=[{text:'x'}];toPrint();says();fromPrint();says();"
+        "T_.map._size={...sz,x:1200};draw();says();makeOv();"
+        "const black=ovCrash.getLayers().filter(m=>m.o.fillColor===sevc('1'));"
+        "out.push(black.length,black.some(m=>m.o.radius===2.5));console.log(JSON.stringify(out));",
+    )
+    assert key == [calm, False, calm, False, 2, True]
 
 
 def test_without_directions_a_corner_shares_its_kind_of_crash() -> None:
