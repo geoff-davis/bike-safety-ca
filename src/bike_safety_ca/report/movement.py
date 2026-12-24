@@ -330,11 +330,19 @@ def _angle(party: dict[str, Any], other: dict[str, Any]) -> int:
     """How far clockwise ``party`` was heading from ``other``: 0, 90, 180 or 270.
 
     From the four compass letters where the record gives those.  With eight, two directions
-    can be 45 degrees apart, and the streets the two were turned to settle it.
+    can be 45 degrees apart, and the streets the two were turned to settle it.  Exactly 45
+    counts as along the same line, whichever side it is on, so that a crash and its mirror
+    image, or the two parties the other way round, are read alike.
     """
     if {party["d"], other["d"]} <= set(codes.BEARINGS):
         return int(codes.BEARINGS[party["d"]] - codes.BEARINGS[other["d"]]) % 360
-    return int(((party["b"] - other["b"]) % 360 + 45) // 90) % 4 * 90
+    # In whole tenths of a degree, as the bearings are kept: 64.4 - 19.4 is a hair over 45.
+    off = (round(party["b"] * 10) - round(other["b"] * 10)) % 3600
+    if min(off, 3600 - off) <= 450:
+        return 0
+    if abs(off - 1800) <= 450:
+        return 180
+    return 90 if off < 1800 else 270
 
 
 # The same readings where traffic keeps left: each is its mirror image.

@@ -6,6 +6,7 @@ functions out of it and run them with node.  They skip where node is missing.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import shutil
@@ -72,11 +73,11 @@ def _place(parties: list[dict], script: str = "", **record: object) -> dict:
     return json.loads(out.stdout)
 
 
-def bike(move: str, bearing: float) -> dict:
+def bike(move: str, bearing: float | None) -> dict:
     return {"k": "bicycle", "m": move, "b": bearing}
 
 
-def car(move: str, bearing: float) -> dict:
+def car(move: str, bearing: float | None) -> dict:
     return {"k": "car or truck", "m": move, "b": bearing}
 
 
@@ -440,3 +441,47 @@ def test_eight_compass_points() -> None:
     # The two were turned to one street, so they went the same way though the letters differ.
     pair = [bike("B", 60) | {"d": "NE"}, car("E", 60) | {"d": "E"}]
     assert movement.pattern(pair).endswith("same direction")
+
+
+@pytest.mark.parametrize(
+    ("bearing", "relation"),
+    [(45, 0), (315, 0), (46, 90), (314, 270), (135, 180), (225, 180), (134, 90), (226, 270)],
+)
+@pytest.mark.parametrize("street", [0, 19.4, 0.1, 77.7, 333.3])
+def test_eight_points_read_the_same_from_either_side(
+    bearing: int, relation: int, street: float
+) -> None:
+    # One plain letter and one between, exactly 45 degrees apart or one degree to either side,
+    # on streets whose bearings do not subtract exactly.
+    one = car("B", round((street + bearing) % 360, 1)) | {"d": "NE"}
+    other = bike("B", street) | {"d": "N"}
+    assert movement._angle(one, other) == relation
+    assert movement._angle(other, one) == -relation % 360
+    seen, _ = diagram.mirrored([one, other], [])
+    assert movement._angle(seen[0], seen[1]) == -relation % 360
+
+
+def test_a_crash_and_its_mirror_image_suggest_the_same() -> None:
+    names = {**movement.ON_LEFT, "": ""}
+    for b, c, tilt in itertools.product(range(0, 360, 45), range(0, 360, 45), (0, 19.4, 12.3)):
+        for m, n in (("B", "D"), ("B", "E"), ("D", "B"), ("E", "B")):
+            pair = [bike(m, round((b + tilt) % 360, 1)), car(n, round((c + tilt) % 360, 1))]
+            seen, _ = diagram.mirrored(pair, [])
+            left = movement.wrong_side_pattern([_facing(p, 8) for p in pair], on_left=True)
+            assert left == names[movement.wrong_side_pattern([_facing(p, 8) for p in seen])]
+
+
+def test_nobody_with_a_direction_suggests_nothing_where_traffic_keeps_left() -> None:
+    lost = car("E", None) | {"d": ""}
+    pair = [bike("B", 0) | {"d": "N"}, lost]
+    assert movement.wrong_side_pattern(pair, on_left=True) == ""
+    assert movement.pattern(pair).endswith("direction not stated")
+    assert _on_left([bike("B", 0), car("E", None)])["fit"] == "fits"
+
+
+def test_a_u_turn_symbol_turns_away_from_the_side_traffic_keeps_to() -> None:
+    page = (files("bike_safety_ca.report") / "movement_map.html").read_text()
+    shape = {"right": "A5 5 0 0 0 -10,10", "left": "A5 5 0 0 1 10,10"}
+    for place, own, other in ((CALIFORNIA, "right", "left"), (LEFT, "left", "right")):
+        text = movement.for_place(page, place)
+        assert shape[own] in text and shape[other] not in text

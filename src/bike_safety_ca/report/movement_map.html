@@ -264,7 +264,7 @@ function glyph(p,i,n){ // a party drawn from its direction alone: the same width
     return `<g transform="rotate(${p.b}) translate(${/*?left*/-(/*/left*/p.o||4/*?left*/)/*/left*/},0)"><path d="M0,${L-8} L0,14" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="M0,${L-8} L0,14" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/><rect x="-6" y="8" width="12" height="5" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2"/>${p.f?`<circle cx="0" cy="${L-8}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;}
   if(t==="R"){d=`M0,${L} L0,12 Q0,2 12,2`;head="M12,-3 L21,2 L12,7 Z";}
   else if(t==="L"){d=`M0,${L} L0,12 Q0,2 -12,2`;head="M-12,-3 L-21,2 L-12,7 Z";}
-  else if(t==="U"){d=`M0,${L} L0,10 A5 5 0 0 0 -10,10 L-10,18`;head="M-15,18 L-10,27 L-5,18 Z";}
+  else if(t==="U"){/*?left*/d=`M0,${L} L0,10 A5 5 0 0 1 10,10 L10,18`;head="M15,18 L10,27 L5,18 Z";/*/left*//*!left*/d=`M0,${L} L0,10 A5 5 0 0 0 -10,10 L-10,18`;head="M-15,18 L-10,27 L-5,18 Z";/*/left*/}
   else if(t==="T"){d=`M0,${L} L0,12 M-12,4 Q0,2 0,12 Q0,2 12,4`;head="";} // a turn, side not recorded: a fork
   else if(p.m==="-"){d=`M0,${L} L0,6`;head="M-5,5 L5,5 L5,8 L-5,8 Z";} // movement not stated: no arrowhead, a flat end
   else{d=`M0,${L} L0,8`;head="M-5,9 L0,-1 L5,9 Z";}
