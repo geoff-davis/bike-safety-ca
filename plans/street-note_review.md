@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: complete
-- Next action: none; accepted in round 2
-- Base commit: `79789f5936f9e4ad8fd53550971f44cbae09c27a`; snapshot: `/tmp/bsc-review/street-note-r2/`
+- Next action: none; accepted in round 3
+- Base commit: `79789f5936f9e4ad8fd53550971f44cbae09c27a`; snapshot: `/tmp/bsc-review/street-note-r3/`
 - Open findings: none
 - Decisions needed from the user: merge and publish, both held
 
 ## Loop
 
-- Loop ID and round: `street-note-1`, round 2 of at most 3
+- Loop ID and round: `street-note-1`, round 3 of at most 3
 - Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca-street-note`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -68,4 +68,23 @@
 - Tree: d76fe4f53932665de59ed0f23be8d890c26f3ad6
 - SN-01 verified fixed. The inclusive date filter runs before both the refit and the street counts used for percentiles. No blocking findings remain.
 - The original synthetic case now produces no note. Three in-period crashes including both endpoints produce a count of three. Moving one outside the period correctly suppresses the note. These probes stubbed spatial assignment and model outcome. All 20 focused tests passed and the staged diff passed the reverse application check.
+- Verdict: accepted
+
+## Handoff, round 3
+
+- Tree: `03d21660f6557e1a5394b3056c1dd77f745396c1`
+- Why another round: #519 merged after round 2 and also edits `report/movement_map.html`, so
+  the reviewed file is no longer the one that would merge. The user has said to merge #520.
+- What changed since round 2: only GitHub's clean merge of main (`bbdc79f`, #518 and #519)
+  into the branch, commit `54d3ac9`. No line was edited by hand.
+- Please check: the two changes to `movement_map.html` work together, in `unPop` and nearby.
+- Verification by the implementer: `make check` on the merged tree, 2,623 passed.
+- `staged.diff` is this tree against main; `merge.diff` is this tree against round 2's commit.
+
+## Verdict, street-note-1, round 3
+
+- Tree: 03d21660f6557e1a5394b3056c1dd77f745396c1
+- No blocking findings. The merged `unPop` retains the street note and study link alongside the timeline. Only sourced changes get links, and the timeline mentions public records when any change has a source.
+- All 36 focused tests passed. Six Node checks exercised the merged popup with and without a street note across empty, unsourced and mixed timelines using synthetic inputs and stubbed map dependencies. I did not repeat browser checks.
+- The merge diff passed the reverse application check. The diff against main passed except for the handoff itself. The snapshot holds the round 2 record and the current round 3 handoff matched the diff's file hash before this append.
 - Verdict: accepted
