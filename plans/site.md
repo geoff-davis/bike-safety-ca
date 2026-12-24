@@ -262,6 +262,28 @@ browser at 390 and 1280 px, with no request holding the location; the Share
 button on a phone; `noindex` sent; and three report addresses returning 404.
 `site/published-corners.txt` is unchanged.
 
+Published on 2026-12-24 at about 05:41 UTC, from main `01e88cc`: deployment
+`7eea3001`; the one before it, `9b83329f`, is the rollback. It puts back the
+street-change records that the rebuild of 2026-12-21 lost in five cities, live
+without them since `7c683f71` on 2026-12-22 (PR 510). Stand-outs listed: San
+Francisco 263 to 247, Oakland 59 to 53, Berkeley 44 to 39, Palo Alto 22 to 20,
+Cupertino 12 as before. Of the 29 that left the lists, 9 are now under "Changed,
+still watching" (Oakland 4, Berkeley 3, Palo Alto 2). The dated notes are back,
+and the site build now stops on a folder made without its city's lists. It also
+carries the front page's "Request a city" line (PR 508). The route maps are still
+those of the earlier studies. 327 pages, 253 of them corner pages, none added or
+removed. The site was built before the merge from a commit with the same content
+as `01e88cc` (compared by git tree) and uploaded with the `wrangler` command of
+`make publish`. Checked before the upload: no report, briefing or findings files;
+`noindex` in `_headers`; every published corner address present; the text of all
+313 folder pages against the live site, with only the changes above; and none of
+the 29 places in any of the 23 decks. Checked live: those pages, the five cities'
+crash maps, `style.css`, `search.json` and the scripts the same as the build apart
+from Cloudflare's email hiding and analytics; the PDFs of the five cities and Los
+Altos the same byte for byte; the San Francisco and Berkeley maps and the front
+page in a browser; `noindex` sent; and three report addresses returning 404.
+`site/published-corners.txt` is unchanged.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
