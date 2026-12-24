@@ -352,6 +352,29 @@ def test_the_page_reads_street_lines_back_as_python_does() -> None:
     assert [[tuple(p) for p in line] for line in json.loads(shown.stdout)] == _decode(encoded)
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the page's code")
+def test_a_corner_s_changes_say_where_they_are_known_from() -> None:
+    """The list under a timeline names public records where a change has a linked source, as
+    the corner's page does (``site.corner_history``); a change with none has no link."""
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    start = re.search(r"function timeline\(.*?if\(!T\)[^\n]*\n", template, re.S)
+    assert start is not None
+    sourced = [37.0, -122.0, "2021-05", None, "Bike lane", "https://example.org/n"]
+    unsourced = [*sourced[:5], ""]
+
+    def said(events: list[list[object]]) -> str:
+        call = f"console.log(timeline([],null,null,null,{json.dumps(events)}))"
+        script = f"const esc=s=>s;{start.group(0)}}}{call}"
+        return subprocess.run(
+            ["node", "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+
+    both, none = said([sourced, unsourced]), said([unsourced])
+    assert "Changes here, from public records and local knowledge (the map" in both
+    assert both.count(">source</a>)") == 1
+    assert "Changes here, from local knowledge (the map" in none and "source</a>" not in none
+
+
 def test_streets_meeting_end_to_end_are_drawn_as_one_line() -> None:
     ways = gpd.GeoDataFrame(
         {"highway": ["residential"] * 3, "name": ["Elm Street"] * 3},

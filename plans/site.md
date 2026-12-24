@@ -284,6 +284,24 @@ Altos the same byte for byte; the San Francisco and Berkeley maps and the front
 page in a browser; `noindex` sent; and three report addresses returning 404.
 `site/published-corners.txt` is unchanged.
 
+Published on 2026-12-24 at about 14:04 UTC, from main `2317885`: deployment
+`69c7d9ed`; the one before it, `7eea3001`, is the rollback. Cloudflare labels it
+`51ee226`, the commit the main checkout was on; the content is `2317885`. It
+carries the 14 new route studies and 11 cities' redrawn crash maps (PR 515) with
+the street change records of PR 507: San Francisco lists 234 stand-outs instead
+of 247 (13 now under "Changed, still watching") and Palo Alto 19 instead of 20.
+No ranking table changed. 328 pages: one added, the intersection page of Fell
+Street at Masonic Avenue, now in `site/published-corners.txt`. The build was made
+before the merge from the same content (compared by git tree) and uploaded with
+the `wrangler` command of `make publish`. Checked before the upload: no report,
+briefing or findings files; `noindex` in `_headers`; every published corner
+address present; and every page's text against the live site. Checked live: the
+text of all 314 folder pages the same as the build apart from Cloudflare's email
+hiding; `style.css`, `search.json` and five cities' PDFs the same byte for byte;
+city, crash map and route pages in a browser at phone and desktop widths;
+`noindex` sent; and five report addresses returning 404. For about a minute after
+the upload the new page returned 404 and a few PDFs were the old ones.
+
 Published on 2026-12-24 at 15:56 UTC, from main `79789f5`: deployment
 `ef2f6dbf`; the one before it, `69c7d9ed`, is the rollback. City pages and the
 crash maps' pop-ups now say how many students use each route priority ("Up to

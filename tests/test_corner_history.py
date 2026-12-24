@@ -88,6 +88,20 @@ def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
     assert 'href="../../crash-map.html?view=risk&amp;corner=1"' in html
 
 
+def test_the_changes_say_where_they_are_known_from() -> None:
+    """A change with a linked source is from public records too; one with none gets no link."""
+    rows = [_row("Jun 2016")]
+    unsourced = [*CHANGE_TOO[:5], "", *CHANGE_TOO[6:]]
+    both, none = (
+        ch.section(_held(rows, events), CORNER, "m.html")
+        for events in ([CHANGE_TOO, unsourced], [unsourced])
+    )
+    assert "We know of these changes from public records and local knowledge. A few" in both
+    assert both.count(">source</a>)") == 1
+    assert "We know of these changes from local knowledge. A few" in none
+    assert ">source</a>" not in none and 'href=""' not in none
+
+
 def test_one_crash_shares_nothing_and_a_corner_with_none_gets_no_section() -> None:
     rows = [_row("Jun 2016")]
     html = ch.section(_held(rows), CORNER, "m.html")

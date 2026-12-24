@@ -1116,6 +1116,7 @@ def states(city: City) -> corner_states.States | None:
         _stamp(path),
         _stamp(found(city, "crash-map.html")),
         _stamp(changes),
+        _stamp(corner_states.notes_path(path)),
         _route_inputs(route_studies(city)) if routes else (),
     )
     if key not in _STATES:
@@ -1492,6 +1493,28 @@ def shows_unusual(city: City) -> bool:
     return page is not None and MAP_UNUSUAL.search(page.read_text()) is not None
 
 
+def study_street(city: City, name: str) -> str | None:
+    """The street ``name`` as the crash map's streets to study name it, where that view has
+    it (a corner's name can say which end: "West Homestead Road"), else ``None``."""
+
+    def plain(street: object) -> str:
+        return re.sub(movement.COMPASS_PREFIX, "", str(street)).casefold()
+
+    for s in _map_list(city, MAP_STUDY):
+        if plain(s.get("name")) == plain(name):
+            return str(s["name"])
+    return None
+
+
+def street_line(row: Any) -> str:
+    """The line under a corner's name saying that crashes are high along its street too
+    (``corner_states.street_line``); nothing for a corner without that note."""
+    note = row.get("street")
+    if not isinstance(note, dict):
+        return ""
+    return f'<span class="sub street-line">{e(corner_states.street_line(note))}</span>'
+
+
 def school_line(row: Any) -> str:
     """The second line of a corner resting on too few crashes kept on a page for its use
     on routes to school (``school_kept``); nothing for any other corner."""
@@ -1566,7 +1589,7 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
         )
         return (
             f'<tr><td class="n">{number}</td>'
-            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
+            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}{street_line(row)}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
             f'<td class="n">{e(ranking.typical(row)).replace(" ", "&nbsp;")}</td><td>{ranking.chance(row)}{school_line(row)}</td>'
             + (pattern(key) if common else "")

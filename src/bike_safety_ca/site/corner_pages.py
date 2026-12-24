@@ -16,6 +16,7 @@ import math
 from collections import Counter
 from html import escape as e
 from typing import Any
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -238,6 +239,27 @@ def link_at(pages: Pages, name: str, lat: Any, lon: Any) -> str:
     return f' <a class="sub corner-page" href="{to}">Page for this intersection</a>' if to else ""
 
 
+def _street_note(city: build.City, corner: dict[str, Any]) -> str:
+    """The note on a street with many bike crashes between intersections near the corner,
+    where the city's corner states give it one; it links to the street in the crash map's
+    streets to study where that view has it."""
+    held = build.states(city)
+    near = build.SAME_CORNER
+    for c in held.standouts() if held is not None else ():
+        note = c.get("street")
+        if note and abs(c["lat"] - corner["lat"]) <= near and abs(c["lon"] - corner["lon"]) <= near:
+            first, second = corner_states.street_words(note)
+            study = build.study_street(city, note["name"])
+            see = (
+                f' <a href="../../crash-map.html?view=streets&amp;find={quote(study)}">See'
+                f" {e(note['name'])} in Streets to study</a>"
+                if study
+                else ""
+            )
+            return f'<div class="street-note"><p>{e(first)}</p><p>{e(second)}{see}</p></div>'
+    return ""
+
+
 def _said(corner: dict[str, Any]) -> list[str]:
     """What the lists say about the corner, in plain words: the stand-out comparison
     first, where the corner has one, since it reads without the model; the first is
@@ -317,6 +339,7 @@ def page(
         + (f'<p class="change-note">{e(change)}</p>' if change else "")
         + build.caution_block(city)
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
+        + _street_note(city, corner)
         + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
@@ -533,6 +556,7 @@ def kept_page(
         " stays here because its address may have been shared.</p>"
         + (f'<p class="change-note">{e(change)}</p>' if change else "")
         + build.caution_block(city)
+        + _street_note(city, corner)
         + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
         + story
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
