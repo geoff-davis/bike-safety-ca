@@ -4,8 +4,8 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point, box
 
-from bike_safety_ca import ADULT, CAR, CHILD, UNKNOWN_AGE
 from bike_safety_ca.crashes.groups import OTHER, group_crashes
+from crash_corners import ADULT, CAR, CHILD, UNKNOWN_AGE
 
 
 def _crashes() -> gpd.GeoDataFrame:

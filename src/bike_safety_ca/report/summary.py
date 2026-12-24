@@ -7,9 +7,9 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.crashes.groups import MAX_AGE, OTHER, riders
 from bike_safety_ca.report.crashes import cyclists
+from crash_corners import CAR, CYCLISTS
 
 GROUPS = [*CYCLISTS, CAR, OTHER]
 HOURS = {"12-6 am": (0, 5), "6-9 am": (6, 8), "9 am-2 pm": (9, 13), "2-5 pm": (14, 16),

@@ -21,8 +21,8 @@ import pyarrow.parquet as pq  # type: ignore[import-untyped]
 import shapely
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca import ADULT, CAR, CHILD, UNKNOWN_AGE
-from bike_safety_ca.io import crs_tag
+from crash_corners import ADULT, CAR, CHILD, UNKNOWN_AGE
+from crash_corners.io import crs_tag
 
 OTHER = "Other"
 BICYCLE = "4"  # PARTY_TYPE code

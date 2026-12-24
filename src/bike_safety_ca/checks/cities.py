@@ -32,14 +32,15 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from bike_safety_ca.checks import reporting
-from bike_safety_ca.checks.holdout import ALL_CYCLISTS, MODEL, OUTCOMES, holdout, placed
+from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.checks.sensitivity import EVERY, VISIBLE, severity_windows
 from bike_safety_ca.config import Config
 from bike_safety_ca.config import load as load_config
-from bike_safety_ca.io import crs_tag, read_shapes
-from bike_safety_ca.model.crash_history import MIN_CRASHES
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network.streets import path as street_path
+from crash_corners.crash_history import MIN_CRASHES
+from crash_corners.holdout import ALL_CYCLISTS, MODEL, OUTCOMES, holdout
+from crash_corners.io import crs_tag, read_shapes
 
 if TYPE_CHECKING:
     import geopandas as gpd

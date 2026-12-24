@@ -5,15 +5,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from bike_safety_ca import ADULT, CAR, CHILD, CYCLISTS, config
-from bike_safety_ca.checks.holdout import holdout, notes, report
-from bike_safety_ca.model.crash_history import (
-    fit_street_model,
-    rank_intersections,
-    rank_score,
-    top_share,
-)
+from bike_safety_ca import config
 from bike_safety_ca.synthetic import City, make_city
+from crash_corners import ADULT, CAR, CHILD, CYCLISTS
+from crash_corners.crash_history import fit_street_model, rank_intersections, rank_score, top_share
+from crash_corners.holdout import holdout, notes, report
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -266,7 +262,7 @@ def test_ranking_falls_back_to_the_blend_when_crashes_are_few() -> None:
 
 
 def test_ranking_falls_back_when_the_fit_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bike_safety_ca.model import crash_history
+    from crash_corners import crash_history
 
     def fail(*args: object, **kwargs: object) -> None:
         raise RuntimeError("street crash model did not converge")
@@ -330,7 +326,7 @@ def test_config_rejects_feet_degrees_and_a_source_that_is_not_built(tmp_path: Pa
 def test_the_earlier_model_failing_leaves_out_its_row_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from bike_safety_ca.checks import holdout as module
+    from crash_corners import holdout as module
 
     def fail(*args: object, **kwargs: object) -> None:
         raise RuntimeError("did not converge")
@@ -343,7 +339,7 @@ def test_the_earlier_model_failing_leaves_out_its_row_only(
 
 
 def test_age_label_puts_the_child_age_in_a_name() -> None:
-    from bike_safety_ca import age_label
+    from crash_corners import age_label
 
     assert age_label(CHILD, 15) == "Cyclist 15 or under"
     assert age_label("Cyclists 18 or under", 18) == "Cyclists 18 or under"
@@ -353,7 +349,7 @@ def test_scoring_each_city_on_its_own_makes_no_comparison_across_cities() -> Non
     import pandas as pd
 
     from bike_safety_ca.checks.sensitivity import within_cities
-    from bike_safety_ca.model.crash_history import rank_score
+    from crash_corners.crash_history import rank_score
 
     score = pd.Series([2.0, 1.0, 9.0, 8.0])
     later = pd.Series([1, 0, 0, 0])

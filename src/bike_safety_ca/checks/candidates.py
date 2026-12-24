@@ -34,19 +34,20 @@ import numpy as np
 import pandas as pd
 
 from bike_safety_ca.checks import cities as cross
-from bike_safety_ca.checks.holdout import CAR, CHILD, CYCLISTS, MIN_LATER, Window
 from bike_safety_ca.config import load as load_config
-from bike_safety_ca.io import crs_tag
 from bike_safety_ca.model import standard_eb, street_effects
-from bike_safety_ca.model.crash_history import (
+from bike_safety_ca.model.standard_eb import rank_standard
+from bike_safety_ca.model.street_effects import rank_street_effects
+from crash_corners import CAR, CHILD, CYCLISTS
+from crash_corners.crash_history import (
     rank_intersections,
     rank_score,
     street_blend_score,
     top_capture,
     top_share,
 )
-from bike_safety_ca.model.standard_eb import rank_standard
-from bike_safety_ca.model.street_effects import rank_street_effects
+from crash_corners.holdout import MIN_LATER, Window
+from crash_corners.io import crs_tag
 
 log = logging.getLogger(__name__)
 

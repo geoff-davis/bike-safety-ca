@@ -10,7 +10,7 @@ import pytest
 from shapely.geometry import Point
 
 from bike_safety_ca.crashes import combine
-from bike_safety_ca.io import write_dual
+from crash_corners.io import write_dual
 
 
 def _county(folder: Path, ids: list[int], crs: str = "EPSG:26910", extra: bool = False) -> Path:

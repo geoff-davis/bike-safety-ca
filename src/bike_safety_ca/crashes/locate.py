@@ -17,55 +17,12 @@ import pandas as pd
 from shapely.geometry import Point
 from shapely.ops import nearest_points, unary_union
 
+from bike_safety_ca.network.names import CALIFORNIA
+
 MAX_INTERSECTION_CENTERLINE_GAP_M = 15.0
 
 
 NO_DIRECTION_STATUS = "recovered_at_intersection_offset_direction_missing"
-
-
-_COMPASS = r"NORTH|SOUTH|EAST|WEST|N|S|E|W"
-_ROAD_TYPE = (
-    r"AVENUE|AVE|AV|ROAD|RD|STREET|ST|DRIVE|DR|COURT|CT|WAY|WY|"
-    r"LANE|LN|BOULEVARD|BLVD|TERRACE|TER|PLACE|PL|CIRCLE|CIR|"
-    r"PARKWAY|PKWY|EXPRESSWAY|EXPWY|EXPY"
-)
-# A leading ST before a name is Saint ("ST FRANCIS DR"), not Street; before a
-# street type, a direction or a route it is not ("ST RT 9", "N ST W").
-_SAINT = re.compile(
-    rf"^\s*((?:{_COMPASS})\.?\s+)?ST\.?\s+"
-    rf"(?!(?:{_ROAD_TYPE}|{_COMPASS}|RT|RTE|ROUTE|HWY|HIGHWAY)\b)(?=[A-Z])"
-)
-
-
-def _normalized_road_name(value: Any) -> str:
-    """Road name for matching: upper case, without directions or street types.
-
-    A name made only of direction and type words before its type ("South
-    Street", "N St", "West Lane", "Court Street") keeps the word that is its
-    name ("SOUTH", "N", "WEST", "COURT"), so that such a street still has one.
-    """
-    text = str(value or "").upper().replace("&", " AND ")
-    text = re.sub(r"\([^)]*\)", " ", text)
-    text = _SAINT.sub(r"\1SAINT ", text)
-    plain = re.sub(rf"\b({_COMPASS})[ /-]*B(?:OUND)?\b", " ", text)
-    plain = re.sub(rf"\b({_COMPASS})\b", " ", plain)
-    plain = re.sub(rf"\b({_ROAD_TYPE})\b", " ", plain)
-    name = " ".join(re.sub(r"[^A-Z0-9]+", " ", plain).split())
-    if name:
-        return name
-    # "S/B", "southbound" and a closing "S B" are directions of travel; the B
-    # of "West B Street" is the street.
-    text = re.sub(rf"\b({_COMPASS})(/B|[ /-]*BOUND|[ -]*B\s*$)\b", " ", text)
-    words = re.sub(r"[^A-Z0-9]+", " ", text).split()
-    if len(words) < 2 or not re.fullmatch(_ROAD_TYPE, words[-1]):
-        return ""
-    words.pop()
-    while len(words) > 1 and re.fullmatch(_COMPASS, words[0]):  # "N Court St" is Court Street
-        words.pop(0)
-    return " ".join(words)
-
-
-normalized_road_name = _normalized_road_name
 
 
 def _point_parts(geometry: Any) -> list[Point]:
@@ -124,7 +81,7 @@ def prepare_centerlines(centerlines: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """
     centerlines = centerlines.copy()
     centerlines["normalized_road_name"] = centerlines.STNAME.fillna(centerlines.FULLNAME).map(
-        _normalized_road_name
+        CALIFORNIA.normalized
     )
     centerlines["normalized_municipality"] = (
         centerlines.MUNICIPALI.fillna("").astype(str).str.upper().str.strip()
@@ -223,7 +180,7 @@ def _report_road_name(value: Any) -> str:
     # Abbreviations the shared normalizer does not strip (FOOTHILL EXPR, EL MONTE BL).
     text = re.sub(r"\b(?:EXPR|EXP|EX)\b\.?", " EXPRESSWAY ", text)
     text = re.sub(r"\bBL\b\.?", " BOULEVARD ", text)
-    return _normalized_road_name(text)
+    return CALIFORNIA.normalized(text)
 
 
 def _offset_location(

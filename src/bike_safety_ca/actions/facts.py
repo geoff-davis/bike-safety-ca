@@ -26,7 +26,7 @@ site's order (``corner_states.listing_key``), so a report numbers its places as 
 site's list does, a group of corners on one street taking its best corner's place: the
 stronger ones first, by the model's extra crashes (a serious or fatal crash is said at
 its corner but does not move it up, Geoff, 2026-12-19), then those whose standing rests
-on ``FEW`` crashes or fewer (``crash_history.weak``), each said to be too few to be
+on ``FEW`` crashes or fewer (``few_crashes.weak``), each said to be too few to be
 sure: first those on routes to school heavily used by children, then the others; within
 each, any with a serious or fatal crash first, then the most students on modeled school
 routes, then the most extra crashes (Geoff, 2026-12-20: "match the site's order"; the
@@ -58,19 +58,20 @@ import yaml
 from shapely.geometry import Point
 
 from bike_safety_ca.actions import facilities
-from bike_safety_ca.model import crash_history
+from bike_safety_ca.model import few_crashes
 from bike_safety_ca.network.junctions import street_key
 from bike_safety_ca.report import codes, corner_states, kinds, movement, ranking, study_streets
 from bike_safety_ca.report.kinds import metres
 from bike_safety_ca.site import build
+from crash_corners import crash_history
 
 FORMAT = 1  # raised when a change would break a reader of facts.json
 
-SEVERE = crash_history.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
+SEVERE = few_crashes.SEVERE  # fatal, serious injury (``codes.SEVERITY``)
 # A corner with this many bike crashes or fewer rests on too few crashes to be sure,
-# however serious: the rule is ``crash_history.weak``, which the site and the crash map
+# however serious: the rule is ``few_crashes.weak``, which the site and the crash map
 # use too. A report lists it after the stronger corners, as the site does, and says so.
-FEW = crash_history.FEW
+FEW = few_crashes.FEW
 MOST = 25  # the most places a full report lists; the briefing lists its first ten
 RISK_TOP = 5  # the model's riskiest intersections a report names, beside its stand-out corners
 # One kind of crash standing out at a corner (Highway Safety Manual's "excess proportion"
@@ -623,9 +624,9 @@ class Corner:
 
     @property
     def weak(self) -> bool:
-        """Whether it rests on too few crashes to be sure (``crash_history.weak``), as the
+        """Whether it rests on too few crashes to be sure (``few_crashes.weak``), as the
         city's corner states say."""
-        return self.few if self.few is not None else crash_history.weak(self.bike, self.severe)
+        return self.few if self.few is not None else few_crashes.weak(self.bike, self.severe)
 
     @property
     def fatal(self) -> int:
@@ -2113,7 +2114,7 @@ def facts(
             "intersection": int(c.row.intersection),
             **_change_line(stood[id(c)] or {}),
             "few": f"Only {count(c.bike, 'crash', 'crashes')}: too few to be sure.",
-            "severe_said": crash_history.severe_words(c.severe, c.fatal, c.bike),
+            "severe_said": few_crashes.severe_words(c.severe, c.fatal, c.bike),
         }
         for c in found
         if c.weak and id(c) in watched
@@ -2198,7 +2199,7 @@ def facts(
                     **(
                         {
                             "few": f"Only {count(m.bike, 'crash', 'crashes')}: too few to be sure.",
-                            "severe_said": crash_history.severe_words(m.severe, m.fatal, m.bike),
+                            "severe_said": few_crashes.severe_words(m.severe, m.fatal, m.bike),
                         }
                         if m.weak
                         else {}

@@ -902,7 +902,7 @@ For those who want to run the checks or read the code.
   docstring gives the full rule for a flag.
 - `city_drops`: the lasting falls in a department's reports that city pages warn of.
 - `complete_through`: the last month counted under the late-filing rule.
-- `holdout.placed` and `network/junctions.py`: the rules that place a crash at an
+- `holdout.placed` and `crash_corners/junctions.py`: the rules that place a crash at an
   intersection.
 - `config/streets/changes.yaml`: the confirmed changes.
   `config/streets/sf_quick_builds.yaml`: the San Francisco quick-build list, in the same

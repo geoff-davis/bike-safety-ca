@@ -13,10 +13,10 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, Polygon, box
 
-from bike_safety_ca import CAR, CHILD
 from bike_safety_ca.checks import corridors as check
 from bike_safety_ca.model import corridors as model
-from bike_safety_ca.model.crash_history import MIN_CRASHES
+from crash_corners import CAR, CHILD
+from crash_corners.crash_history import MIN_CRASHES
 
 ADULT_GROUP = next(g for g in check.OUTCOMES["All cyclists"] if g != CHILD)
 
@@ -513,7 +513,7 @@ def test_loading_a_real_area_splits_at_the_limit_and_counts_what_has_no_street(
     monkeypatch.setattr(junctions, "build_junctions", lambda *args, **kwargs: (sites, streets))
     monkeypatch.setattr(groups, "load", lambda *args, **kwargs: crashes)
     monkeypatch.setattr(
-        junctions, "assign_crashes", lambda *args, **kwargs: pd.DataFrame({"site": {"a": 1}})
+        junctions, "assign_in_area", lambda *args, **kwargs: pd.DataFrame({"site": {"a": 1}})
     )
     config = SimpleNamespace(crs=crs, child_max_age=18, first_year=2014, city="Town")
     data = check.load(

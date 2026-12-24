@@ -30,23 +30,16 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca import CAR, CYCLISTS, age_label
-from bike_safety_ca.checks.holdout import (
-    MIN_LATER,
-    MODEL,
-    OUTCOMES,
-    Window,
-    holdout,
-    placed,
-    rankings,
-)
+from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import Config
 from bike_safety_ca.config import load as load_config
 from bike_safety_ca.download import census
-from bike_safety_ca.io import read_shapes
-from bike_safety_ca.model.crash_history import rank_score
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network.streets import path as street_path
+from crash_corners import CAR, CYCLISTS, age_label
+from crash_corners.crash_history import rank_score
+from crash_corners.holdout import MIN_LATER, MODEL, OUTCOMES, Window, holdout, rankings
+from crash_corners.io import read_shapes
 
 WIDE_SPAN_M = 40.0
 CHAIN_LIMIT_M = 25.0

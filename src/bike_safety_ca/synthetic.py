@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from bike_safety_ca import ADULT, CAR, CHILD
+from crash_corners import ADULT, CAR, CHILD
 
 
 @dataclass(frozen=True)

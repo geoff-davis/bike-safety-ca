@@ -21,16 +21,16 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca import age_label
 from bike_safety_ca import config as settings
 from bike_safety_ca.checks import reporting
 from bike_safety_ca.cli import chosen_steps
-from bike_safety_ca.io import crs_tag, read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import changed, corner_states, movement, ranking, study_streets, summary
 from bike_safety_ca.report import crashes as crash_table
+from crash_corners import age_label
+from crash_corners.io import crs_tag, read_shapes
 
 STEPS = ["summary", "map"]
 

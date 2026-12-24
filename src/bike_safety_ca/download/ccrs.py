@@ -35,7 +35,7 @@ import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from bike_safety_ca.config import Config
-from bike_safety_ca.io import atomic_write_json, atomic_write_text
+from crash_corners.io import atomic_write_json, atomic_write_text
 
 API = "https://data.ca.gov/api/3/action"
 DATASET = "ccrs"

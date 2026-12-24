@@ -19,7 +19,7 @@ import pandas as pd
 from bike_safety_ca.config import Config
 from bike_safety_ca.download import schools
 from bike_safety_ca.download.census import CALIFORNIA
-from bike_safety_ca.io import CRS_WGS84, crs_tag, read_shapes
+from crash_corners.io import CRS_WGS84, crs_tag, read_shapes
 
 UNINCORPORATED = "UNINCORPORATED"
 CDP = "57"  # LSAD code of a census-designated place, which is not incorporated

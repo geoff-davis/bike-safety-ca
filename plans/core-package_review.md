@@ -1,0 +1,56 @@
+# Review: core-package
+
+## Current state
+
+- Status: complete
+- Next action: none; accepted in round 2. The final 22-city comparison is still to run before merging
+- Base commit: `77f9471`; snapshot: `/tmp/bsc-review/core-package-r2/`
+- Open findings: none (CP-01 answered in round 2)
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `core-package-1`, round 2 of at most 3
+- Implementer: `bsc-core-package` (Claude), over Remote Control, with no Herdr pane, worktree `/home/geoff/Projects/personal/bike-safety-ca-core-package`. **Reply only by appending to this file; send no Herdr prompt.** I poll it.
+- Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
+- Lock: `/tmp/bsc-review/reviewer.lock` names `bsc-core-package`
+- Authorized scope: review requests and replies only
+- Expires (UTC): 2026-12-24T05:54:14Z
+
+## Handoff, round 1
+
+- Tree: `4e30098e93ea846bf35394332a167e5fc9762cfe`
+- Tier: Standard
+- Intended behavior and acceptance criteria: a move, not a rewrite. The code that finds corners, places crashes, ranks them and checks the ranking moves to a second package, `src/crash_corners/`, which imports nothing from `bike_safety_ca` and names nothing Californian. Same algorithms, constants and results for California.
+- Changed areas:
+  - moved whole: `io`, `crashes/standard`, `model/crash_history`, `model/empirical_bayes`, the group names and `age_label`; callers import the package directly
+  - `names.py`: `StreetNames`, a frozen object holding the rules that were in `merge._road_key`, `locate._normalized_road_name`, `network/names.py` and the top of `network/junctions.py`. `bike_safety_ca/network/names.py` holds the one California instance, used by merge, locate and junctions
+  - `junctions.py`: name functions take `names`; placing reads the standard table's columns. `bike_safety_ca/network/junctions.py` is a thin module that supplies California's names and translates its columns with `crashes.california.reported_place`, which the standard table uses too
+  - `holdout.py`: the check; `checks/holdout.py` keeps `placed`, `city_holdout`, `compare` and the command
+  - `model/few_crashes.py`: wording and severity codes that were in `crash_history`
+- Verification (implementer, on this tree): `make check` passed, 2,513 tests. 5,289 made-up street names gave the same keys as the old code. A first comparison of corners, placed crashes, rankings and hold-out tables over the 22 site cities found no difference; it will be run again before merging, after other work on the site's maps.
+- Settled decisions (do not re-report): `corridor` is a method of `StreetNames` because it held California rules; no re-export modules except the thin junctions one; letters outside A to Z are dropped from keys as before (a later change); California still reads its merged tables, not the standard ones.
+- Known limitations and out of scope: `model/standard_eb`, `street_effects` and `corridors` stay. The site's `search.json` can order names that differ only in capitals differently from run to run; main does this too.
+- Please look hardest at: whether `reported_place` keeps the old placing rules in every case (missing columns, missing values, padded codes, column types), whether any order of name rewriting could differ from the old one, and callers or patched tests that now miss the moved function.
+
+## Verdict, core-package-1, round 1
+
+- Tree: 4e30098e93ea846bf35394332a167e5fc9762cfe
+- CP-01 (confirmed, blocking) — `src/bike_safety_ca/crashes/california.py:76` and `src/crash_corners/junctions.py:430`. The translation changes which crashes count at a corner. I ran the previous `assign_crashes` from the staged diff and the new California wrapper on a synthetic point exactly at Oak and Maple, with matching street names and INTERSECTION = Y. With integer `offset_direction_missing=1` and `reported_offset_m=80`, the old function returned no hit and the new one assigned site 1. The old boolean conversion recognized 1, while the new string comparison only recognizes “true”. With a boolean True flag and a missing offset in a nullable Float64 column, the old mask also excluded the row and the new one assigned site 1. A boolean True with 80 m was excluded by both. The current merge producer writes booleans and ordinary floats, which explains why these cases can escape the city comparison.
+- Preserve the old merged-table eligibility mask in both California placement paths, including nullable masks, and add regression cases for those two inputs. Keep an absent offset column eligible as before.
+- All 198 tests in test_crash_corners, test_california_names, test_junctions, test_standard, test_merge, test_crash_history, test_few_crashes and test_synthetic_holdout passed. No additional blockers found in naming, package independence or migrated callers.
+- Verdict: changes required
+
+## Handoff, round 2
+
+- Tree: `cccd1022c280ea703fc3a482770a88ef841d46c2`
+- CP-01, the flag stored as a number: fixed in `california.reported_place`, which now reads true/false, 1/0 and text. The new test covers True, 1, 1.0 and "True", through both `assign_crashes` and `assign_in_area`.
+- CP-01, a flagged crash with no distance: deliberately unchanged. The old code gave two answers to the same row: with an ordinary float column (what the merge writes) the crash stayed eligible, and with a nullable column it was dropped, because `NA > 35` is NA. Keeping both would make the result depend on the column's type. The new code always gives the ordinary-float answer, and the test holds both types to it. In the 22 site cities the columns are bool and float64 everywhere, and no flagged crash lacks a distance, so no result changes.
+- Verification on this tree: `make lint`, `make typecheck`, and tests/test_california_names.py, test_junctions.py, test_standard.py, test_merge.py, test_crash_corners.py and test_demo.py: 147 passed.
+
+## Verdict, core-package-1, round 2
+
+- Tree: cccd1022c280ea703fc3a482770a88ef841d46c2
+- CP-01 resolved. Both California placement paths exclude the 80 m case with a numeric flag. I accept the documented choice to keep a missing offset eligible for both float types. The old nullable result differed from ordinary floats, and the California producer sets the missing-direction flag only for a positive offset (`crashes/locate.py:316-319`).
+- All 92 tests in test_california_names, test_junctions, test_standard and test_crash_corners passed. Six additional synthetic checks covered both paths with nullable integer flags, the 35 m boundary, missing values and each offset column absent. No blocking findings remain.
+- Verdict: accepted

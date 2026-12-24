@@ -15,7 +15,8 @@ from pathlib import Path
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.download import census
-from bike_safety_ca.model import crash_history, ranking
+from bike_safety_ca.model import ranking
+from crash_corners import crash_history
 
 
 def main() -> None:

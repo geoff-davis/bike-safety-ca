@@ -24,14 +24,14 @@ from typing import Any
 
 import pandas as pd
 
-from bike_safety_ca import CAR, CYCLISTS
-from bike_safety_ca.checks.holdout import WINDOWS, Window, placed
+from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import Config
 from bike_safety_ca.config import load as load_config
-from bike_safety_ca.io import read_shapes
-from bike_safety_ca.model import crash_history
 from bike_safety_ca.network.area import chosen as chosen_outlines
 from bike_safety_ca.network.streets import path as street_path
+from crash_corners import CAR, CYCLISTS, crash_history
+from crash_corners.holdout import WINDOWS, Window
+from crash_corners.io import read_shapes
 
 UNUSUAL = "unusually many"
 ONE = "one on record, likely above"

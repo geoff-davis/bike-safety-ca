@@ -50,7 +50,7 @@ import pandas as pd
 
 from bike_safety_ca.config import Reassignment
 from bike_safety_ca.crashes import ebike
-from bike_safety_ca.io import CRS_WGS84, write_dual, write_table
+from crash_corners.io import CRS_WGS84, write_dual, write_table
 
 REQUIRED_CRASH_COLS = [
     "CASE_ID",

@@ -2,7 +2,7 @@
 crashes, however serious (Geoff, 2026-12-19), is weak evidence; a serious or fatal one
 among them is said as a fact of its own. The city page, the crash map, the corner pages
 and the printed reports list it after the others and say "Only 2 crashes: too few to be
-sure" (the reports since Geoff, 2026-12-20: "match the site's order"). One rule, ``crash_history.weak``,
+sure" (the reports since Geoff, 2026-12-20: "match the site's order"). One rule, ``few_crashes.weak``,
 for all of them. Every corner and crash here is made up."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from test_movement_page import AWAY, _node, _page_script
 from test_site import _outputs
 
 from bike_safety_ca.actions import facts
-from bike_safety_ca.model import crash_history
+from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.site import build as site
 
@@ -26,21 +26,21 @@ FEW_SAID = "Only 2 crashes: too few to be sure"
 
 
 def test_the_one_rule_for_too_few_crashes() -> None:
-    assert crash_history.FEW == facts.FEW == 2
-    assert crash_history.SEVERE == facts.SEVERE == ("1", "2")
-    assert crash_history.weak(2, 0) and crash_history.weak(1, 0)
+    assert few_crashes.FEW == facts.FEW == 2
+    assert few_crashes.SEVERE == facts.SEVERE == ("1", "2")
+    assert few_crashes.weak(2, 0) and few_crashes.weak(1, 0)
     # A serious or fatal crash among them does not make so few stronger (Geoff,
     # 2026-12-19: in a split-half check such corners came in under the others).
-    assert crash_history.weak(2, 1) and crash_history.weak(2, 2)
-    assert not crash_history.weak(3, 0) and not crash_history.weak(3, 1)
+    assert few_crashes.weak(2, 1) and few_crashes.weak(2, 2)
+    assert not few_crashes.weak(3, 0) and not few_crashes.weak(3, 1)
     # It is said on its own, after "too few to be sure".
-    assert crash_history.severe_words(0, 0, 2) == ""
-    assert crash_history.severe_words(1, 0, 2) == "One was serious."
-    assert crash_history.severe_words(2, 0, 2) == "Both were serious."
-    assert crash_history.severe_words(1, 1, 2) == "One was fatal."
-    assert crash_history.severe_words(2, 1, 2) == "One was fatal and one serious."
-    assert crash_history.severe_phrase(0, 0, 2) == "none serious or fatal"
-    assert crash_history.severe_phrase(1, 0, 2) == "one serious"
+    assert few_crashes.severe_words(0, 0, 2) == ""
+    assert few_crashes.severe_words(1, 0, 2) == "One was serious."
+    assert few_crashes.severe_words(2, 0, 2) == "Both were serious."
+    assert few_crashes.severe_words(1, 1, 2) == "One was fatal."
+    assert few_crashes.severe_words(2, 1, 2) == "One was fatal and one serious."
+    assert few_crashes.severe_phrase(0, 0, 2) == "none serious or fatal"
+    assert few_crashes.severe_phrase(1, 0, 2) == "one serious"
 
 
 def _corner(bike: int, crashes: list[dict[str, Any]]) -> facts.Corner:

@@ -109,7 +109,7 @@ def records_through(crash_folder: Path, crs: str) -> int:
     """The last month to count in a crash table: all but the latest month, and the months
     before it that are still filling in (``complete_through``), judged from every injury
     crash in the table, duplicates out."""
-    from bike_safety_ca.io import crs_tag
+    from crash_corners.io import crs_tag
 
     table = pd.read_parquet(
         crash_folder / f"crashes_merged_{crs_tag(crs)}.parquet",
@@ -336,10 +336,10 @@ def load(config: Any, processed: Path, crash_folder: Path) -> pd.DataFrame:
     """The city's bike injury crashes: month, agency, projected x/y, road keys."""
     import geopandas as gpd
 
-    from bike_safety_ca import CYCLISTS
     from bike_safety_ca.crashes import groups
-    from bike_safety_ca.io import crs_tag, read_shapes
     from bike_safety_ca.network.area import chosen
+    from crash_corners import CYCLISTS
+    from crash_corners.io import crs_tag, read_shapes
 
     limit_path = chosen(config, processed / "boundaries")["city_limit"]
     if limit_path is None:

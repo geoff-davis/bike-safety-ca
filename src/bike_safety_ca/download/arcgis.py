@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_exponential
 
-from bike_safety_ca.io import atomic_write_text
+from crash_corners.io import atomic_write_text
 
 log = logging.getLogger(__name__)
 

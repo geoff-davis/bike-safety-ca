@@ -15,7 +15,7 @@ import httpx
 import pandas as pd
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from bike_safety_ca.io import atomic_write_text
+from crash_corners.io import atomic_write_text
 
 log = logging.getLogger(__name__)
 

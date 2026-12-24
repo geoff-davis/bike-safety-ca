@@ -15,11 +15,11 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.config import Config
-from bike_safety_ca.crashes import groups, standard
-from bike_safety_ca.io import crs_tag
+from bike_safety_ca.crashes import groups
 from bike_safety_ca.report import codes
+from crash_corners import CAR, CYCLISTS, standard
+from crash_corners.io import crs_tag
 
 # COLLISION_SEVERITY.
 SEVERITY = {
@@ -35,7 +35,7 @@ MOVEMENT = dict(zip("ABCDEFGHIJKLMNOPQR", standard.MOVEMENTS, strict=True))
 # PARTY_TYPE; the vehicle type (STWD_VEHICLE_TYPE) settles the rest.
 DRIVER, PEDESTRIAN, PARKED = "1", "2", "3"
 # A report within this many feet of the cross street is at the intersection
-# (``network.junctions.assign_crashes``).
+# (``reported_place``).
 AT_CORNER_FT = 50
 
 
@@ -67,6 +67,28 @@ def _kinds(parties: pd.DataFrame) -> pd.Series:
     return kind.mask(walking, standard.PEDESTRIAN).mask(groups.riders(parties), standard.BICYCLE)
 
 
+def reported_place(crashes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The standard table's columns that say where a crash was, with its points.
+
+    Placing crashes at intersections (``network.junctions``) needs these alone.
+    """
+    feet = _numbers(crashes, "DISTANCE")
+    # A flag, stored as true/false, as 1/0 or as text.
+    flag = _code(crashes, "offset_direction_missing").str.lower()
+    unplaced = flag.isin(["true", "1", "1.0"])
+    return gpd.GeoDataFrame(
+        {
+            "crash_id": crashes.merged_id,
+            "at_intersection": _code(crashes, "INTERSECTION").eq("Y").fillna(False)
+            | feet.between(0, AT_CORNER_FT).fillna(False),
+            "street": _words(crashes, "PRIMARY_RD"),
+            "cross_street": _words(crashes, "SECONDARY_RD"),
+            "off_point_m": _numbers(crashes, "reported_offset_m").where(unplaced),
+        },
+        geometry=crashes.geometry,
+    )
+
+
 def standard_tables(
     crashes: gpd.GeoDataFrame, parties: pd.DataFrame
 ) -> tuple[gpd.GeoDataFrame, pd.DataFrame]:
@@ -74,8 +96,7 @@ def standard_tables(
     date = pd.to_datetime(crashes.collision_date)
     hurt = crashes.injury_crash.astype(bool)
     severity = _code(crashes, "COLLISION_SEVERITY").map(SEVERITY).astype("string")
-    feet = _numbers(crashes, "DISTANCE")
-    unplaced = _code(crashes, "offset_direction_missing").str.lower().eq("true").fillna(False)
+    place = reported_place(crashes)
     table = pd.DataFrame(
         {
             "crash_id": crashes.merged_id,
@@ -88,11 +109,7 @@ def standard_tables(
             "bicycle": groups.with_bicycle(crashes, parties),
             "pedestrian": crashes.ped_involved,
             "duplicate_of": crashes.possible_duplicate_of,
-            "at_intersection": _code(crashes, "INTERSECTION").eq("Y").fillna(False)
-            | feet.between(0, AT_CORNER_FT).fillna(False),
-            "street": _words(crashes, "PRIMARY_RD"),
-            "cross_street": _words(crashes, "SECONDARY_RD"),
-            "off_point_m": _numbers(crashes, "reported_offset_m").where(unplaced),
+            **{c: place[c] for c in ("at_intersection", "street", "cross_street", "off_point_m")},
             "crash_type": _code(crashes, "TYPE_OF_COLLISION").map(CRASH_TYPE),
             "light": _code(crashes, "LIGHTING").map(LIGHT),
             "cause": _code(crashes, "PCF_VIOL_CATEGORY").map(codes.CAUSES),

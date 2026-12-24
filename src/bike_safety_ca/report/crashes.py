@@ -9,11 +9,11 @@ import pandas as pd
 import pyarrow.parquet as pq  # type: ignore[import-untyped]
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca import CYCLISTS
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes import groups
-from bike_safety_ca.io import crs_tag
 from bike_safety_ca.report.codes import CAUSES, OTHER_CAUSE
+from crash_corners import CYCLISTS
+from crash_corners.io import crs_tag
 
 DETAIL = [
     "merged_id",

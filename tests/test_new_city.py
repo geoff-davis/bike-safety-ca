@@ -11,9 +11,9 @@ import pytest
 from shapely.geometry import Point
 
 from bike_safety_ca import config, demo
-from bike_safety_ca.io import read_shapes
 from bike_safety_ca.report import crashes as crash_table
 from bike_safety_ca.site import new_city
+from crash_corners.io import read_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "config" / "demo_claremont.yaml"

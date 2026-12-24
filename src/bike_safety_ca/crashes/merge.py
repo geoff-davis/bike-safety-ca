@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -79,14 +78,14 @@ from bike_safety_ca.crashes.locate import (
     NO_DIRECTION_STATUS,
     distance_to_named_roads,
     locate_reported_intersections,
-    normalized_road_name,
 )
 from bike_safety_ca.crashes.tims import (
     agency_reporting_gaps,
     parse_collision_time,
     reporting_agency,
 )
-from bike_safety_ca.io import CRS_WGS84, write_dual, write_table
+from bike_safety_ca.network.names import CALIFORNIA
+from crash_corners.io import CRS_WGS84, write_dual, write_table
 
 RESUBMISSION_MAX_DAYS = 60
 ATTRIBUTE_MAX_MINUTES = 20
@@ -343,30 +342,9 @@ def clean_crashes(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[s
     return crashes, audit, stats
 
 
-def _road_key(value: Any) -> str:
-    """Road name for matching: overlay normalization plus one spelling per state route."""
-    if value is None or (not isinstance(value, str) and pd.isna(value)):
-        return ""
-    text = str(value).upper()
-    # El Camino Real is State Route 82 where this was written.  Elsewhere the
-    # two names simply become one label on both sides of every comparison.
-    text = re.sub(r"\bEL CAMINO( REAL)?\b", "RT 82", text)
-    # Police abbreviations the shared normalizer does not know (DE ANZA BL,
-    # FOOTHILL EXPR): without this they never match the street's mapped name.
-    # They are written out, not dropped, so that "SOUTH BL" keeps a name.
-    text = re.sub(r"\b(?:EXPR|EXP|EX)\b\.?", " EXPRESSWAY ", text)
-    text = re.sub(r"\bBL\b\.?", " BOULEVARD ", text)
-    text = re.sub(
-        r"\b(?:SR|RT|RTE|US|I|HWY|HIGHWAY|ROUTE|STATE ROUTE|INTERSTATE)[ -]*(\d{1,3})\b",
-        r"RT \1",
-        text,
-    )
-    return normalized_road_name(text)
-
-
 def _roads(primary: pd.Series, secondary: pd.Series) -> list[frozenset[str]]:
     return [
-        frozenset(key for key in (_road_key(a), _road_key(b)) if key)
+        frozenset(key for key in (CALIFORNIA.road_key(a), CALIFORNIA.road_key(b)) if key)
         for a, b in zip(primary, secondary)
     ]
 

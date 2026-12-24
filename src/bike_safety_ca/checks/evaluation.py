@@ -37,17 +37,17 @@ import pandas as pd
 from bike_safety_ca.checks import assignment, reporting
 from bike_safety_ca.checks import cities as cross
 from bike_safety_ca.checks.candidates import _hash, _revision, top_places
-from bike_safety_ca.checks.holdout import CAR, CYCLISTS
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes.tims import FALL, RISE
-from bike_safety_ca.io import crs_tag
-from bike_safety_ca.model.crash_history import (
+from bike_safety_ca.model.standard_eb import rank_standard
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import (
     MIN_CRASHES,
     rank_intersections,
     street_blend_score,
     top_capture,
 )
-from bike_safety_ca.model.standard_eb import rank_standard
+from crash_corners.io import crs_tag
 
 log = logging.getLogger(__name__)
 

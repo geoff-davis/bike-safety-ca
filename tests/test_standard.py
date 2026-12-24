@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 
 import geopandas as gpd
@@ -10,9 +9,10 @@ import pandas as pd
 import pytest
 from shapely.geometry import Point
 
-from bike_safety_ca import CAR, config, demo
-from bike_safety_ca.crashes import california, groups, standard
+from bike_safety_ca import config, demo
+from bike_safety_ca.crashes import california, groups
 from bike_safety_ca.report import codes, movement
+from crash_corners import CAR, standard
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = config.load(ROOT / "config" / "demo_claremont.yaml")
@@ -186,11 +186,3 @@ def test_a_missing_column_or_a_wrong_heading_is_refused() -> None:
         standard.check(crashes.drop(columns="light"), parties)
     with pytest.raises(ValueError, match="parties: heading is outside"):
         standard.check(crashes, parties.assign(heading=parties.heading.fillna(360)))
-
-
-def test_the_standard_table_knows_no_one_place() -> None:
-    """The layout is to be shared by other places: it may use only what is general."""
-    tree = ast.parse(Path(standard.__file__).read_text())
-    used = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    ours = {m for m in used if m and m.startswith("bike_safety_ca")}
-    assert ours == {"bike_safety_ca", "bike_safety_ca.io"}

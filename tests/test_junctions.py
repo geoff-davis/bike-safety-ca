@@ -8,7 +8,8 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point, box
 
-from bike_safety_ca.network import junctions as jn
+from crash_corners import junctions as jn
+from crash_corners.names import ENGLISH
 
 CRS = 26910
 AREA = box(-1000, -1000, 1000, 1000)
@@ -154,11 +155,12 @@ def test_school_distance_bands() -> None:
 def _crashes(rows: list[tuple[str, tuple[float, float], object, object, str, object]]):
     return gpd.GeoDataFrame(
         {
-            "merged_id": [r[0] for r in rows],
-            "PRIMARY_RD": [r[2] for r in rows],
-            "SECONDARY_RD": [r[3] for r in rows],
-            "INTERSECTION": [r[4] for r in rows],
-            "DISTANCE": [r[5] for r in rows],
+            "crash_id": [r[0] for r in rows],
+            "street": [r[2] for r in rows],
+            "cross_street": [r[3] for r in rows],
+            # Coded at the corner, or within 50 feet of it.
+            "at_intersection": [r[4] == "Y" or 0 <= float(r[5]) <= 50 for r in rows],  # type: ignore[arg-type]
+            "off_point_m": pd.array([pd.NA] * len(rows), dtype="Float64"),
         },
         geometry=[Point(r[1]) for r in rows],
         crs=CRS,
@@ -206,12 +208,13 @@ def test_a_crash_put_at_a_corner_for_want_of_a_direction_counts_only_if_it_was_c
             ("flagged", (0, 0), "MAIN ST", "OAK AVE", "Y", 400),  # far, though marked "at"
         ]
     ).assign(
-        offset_direction_missing=[True, True, False, True],
-        reported_offset_m=[121.9, 18.3, float("nan"), 121.9],
+        off_point_m=pd.array([121.9, 18.3, None, 121.9], dtype="Float64"),
     )
     hits = jn.assign_crashes(crashes, points, streets)
     assert sorted(hits.index) == ["close", "known"]
-    plain = jn.assign_crashes(crashes.drop(columns="offset_direction_missing"), points, streets)
+    plain = jn.assign_crashes(
+        crashes.assign(off_point_m=pd.array([pd.NA] * 4, dtype="Float64")), points, streets
+    )
     assert len(plain) == 4  # tables without the marker behave as before
 
 
@@ -361,22 +364,24 @@ def test_a_crash_goes_to_the_nearest_intersection_it_could_describe() -> None:
 
 
 def test_a_street_named_by_a_direction_or_a_type_word_keeps_its_name() -> None:
-    keys = {n: jn.road_key(n) for n in ("South Street", "N Street", "North Avenue", "West Lane")}
+    keys = {
+        n: ENGLISH.road_key(n) for n in ("South Street", "N Street", "North Avenue", "West Lane")
+    }
     assert keys == {
         "South Street": "SOUTH",
         "N Street": "N",
         "North Avenue": "NORTH",
         "West Lane": "WEST",
     }
-    assert jn.road_key("SOUTH ST") == "SOUTH" and jn.road_key("Court Street") == "COURT"
-    assert jn.road_key("N Court St") == "COURT"
+    assert ENGLISH.road_key("SOUTH ST") == "SOUTH" and ENGLISH.road_key("Court Street") == "COURT"
+    assert ENGLISH.road_key("N Court St") == "COURT"
     # A direction or type beside a real name is still dropped.
-    assert jn.road_key("N Main St") == jn.road_key("Main Street") == "MAIN"
-    assert jn.road_key("N/B") == jn.road_key("") == jn.road_key(None) == ""
+    assert ENGLISH.road_key("N Main St") == ENGLISH.road_key("Main Street") == "MAIN"
+    assert ENGLISH.road_key("N/B") == ENGLISH.road_key("") == ENGLISH.road_key(None) == ""
     # A leading ST before a name is Saint: not Francis Drive.
-    assert jn.street_key("St Francis Drive") == jn.street_key("SAINT FRANCIS DR")
-    assert jn.street_key("St Francis Drive") != jn.street_key("Francis Drive")
-    assert jn.street_key("St Francis") == "SAINT FRANCIS"
+    assert ENGLISH.street_key("St Francis Drive") == ENGLISH.street_key("SAINT FRANCIS DR")
+    assert ENGLISH.street_key("St Francis Drive") != ENGLISH.street_key("Francis Drive")
+    assert ENGLISH.street_key("St Francis") == "SAINT FRANCIS"
     ways = _ways(
         [
             ("secondary", "South Street", None, [(-200, 0), (0, 0), (200, 0)]),
@@ -397,16 +402,15 @@ def test_a_street_named_by_a_direction_or_a_type_word_keeps_its_name() -> None:
 
 
 def test_streets_that_share_a_name_are_apart_and_reports_match_them_by_name() -> None:
-    assert jn.street_key("Park Avenue") == jn.street_key("N PARK AV") == "PARK AVENUE"
+    assert ENGLISH.street_key("Park Avenue") == ENGLISH.street_key("N PARK AV") == "PARK AVENUE"
     kinds = ("Park Avenue", "Park Place", "Park Way", "Park")
-    assert len({jn.street_key(n) for n in kinds}) == 4
-    assert jn.street_key("1st Street") != jn.street_key("1st Avenue")
-    assert jn.street_key("Avenue 12") != jn.street_key("Road 12")
-    assert jn.street_key("Foothill Expy") == jn.street_key("FOOTHILL EXPRESSWAY")
-    assert jn.street_key("El Camino Real") == jn.street_key("RT 82")
+    assert len({ENGLISH.street_key(n) for n in kinds}) == 4
+    assert ENGLISH.street_key("1st Street") != ENGLISH.street_key("1st Avenue")
+    assert ENGLISH.street_key("Avenue 12") != ENGLISH.street_key("Road 12")
+    assert ENGLISH.street_key("Maple Expy") == ENGLISH.street_key("MAPLE EXPRESSWAY")
     # Reports are matched by the name inside the key.
     for name in (*kinds, "South Street", "Court Street", "El Camino Real", "Avenue 12"):
-        assert jn.road_key(jn.street_key(name)) == jn.road_key(name) != ""
+        assert ENGLISH.road_key(ENGLISH.street_key(name)) == ENGLISH.road_key(name) != ""
     ways = _ways(
         [
             ("residential", "Oak Avenue", None, [(-300, 0), (-80, 0), (80, 0), (300, 0)]),
@@ -476,7 +480,7 @@ def test_a_way_mapped_without_its_type_is_the_one_typed_street_of_that_name() ->
 
 def test_an_untyped_name_with_two_typed_streets_stays_on_its_own() -> None:
     keys = {"PARK AVENUE", "PARK PLACE", "PARK", "OAK", "OAK LANE"}
-    assert jn._joined(keys) == {
+    assert ENGLISH.joined(keys) == {
         "PARK AVENUE": "PARK AVENUE",
         "PARK PLACE": "PARK PLACE",
         "PARK": "PARK",
@@ -616,7 +620,7 @@ def test_a_separate_corner_beyond_the_edge_with_the_same_streets_keeps_its_crash
 
 def test_a_corner_names_each_street_once():
     # One street under two names keeps one: its own type first, then the fewest words.
-    one = jn.one_name_each
+    one = ENGLISH.one_name_each
     assert one("East Elm Road / Elm Road / Pine Expressway") == "Elm Road / Pine Expressway"
     assert one("North Oak Road / Oak Road / West Main Street") == "Oak Road / West Main Street"
     assert one("Main / Main Street / Park Avenue") == "Main Street / Park Avenue"

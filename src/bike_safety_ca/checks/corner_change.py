@@ -79,7 +79,7 @@ from bike_safety_ca.checks.before_after import (
     pooled,
     reporting_assessed,
 )
-from bike_safety_ca.model.crash_history import fit_street_model
+from crash_corners.crash_history import fit_street_model
 
 TOO_SOON = 36  # months of records after a change before a corner gets a verdict
 MIN_TREND = 20  # bike crashes elsewhere in each period, to carry the trend
@@ -387,12 +387,12 @@ def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
     """A city's intersections, their street names, and its placed injury crashes with
     ``site``, ``month``, ``agency``, ``bike`` and ``serious`` (fatal or severe injury,
     ``evaluation.WORST_CODES``) (``holdout.placed``)."""
-    from bike_safety_ca import CYCLISTS
     from bike_safety_ca.checks.evaluation import WORST_CODES
-    from bike_safety_ca.checks.holdout import CAR, placed
-    from bike_safety_ca.io import crs_tag, read_shapes
+    from bike_safety_ca.checks.holdout import placed
     from bike_safety_ca.network import area as outlines
     from bike_safety_ca.network.streets import path as street_path
+    from crash_corners import CAR, CYCLISTS
+    from crash_corners.io import crs_tag, read_shapes
 
     area = outlines.chosen(config, folder / "boundaries")["area"]
     if area is None:

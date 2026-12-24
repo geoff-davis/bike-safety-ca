@@ -33,13 +33,8 @@ import numpy as np
 import pandas as pd
 from shapely.geometry.base import BaseGeometry
 
-from bike_safety_ca.model.crash_history import (
-    MIN_CRASHES,
-    _fit_spread,
-    gamma_blend,
-    rank_intersections,
-)
 from bike_safety_ca.network.names import corridor
+from crash_corners.crash_history import MIN_CRASHES, _fit_spread, gamma_blend, rank_intersections
 
 MODEL = "street-length model"
 BETWEEN_MODEL = "length and car crash model"

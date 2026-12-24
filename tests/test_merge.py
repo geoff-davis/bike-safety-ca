@@ -9,6 +9,7 @@ from bike_safety_ca.config import Reassignment
 from bike_safety_ca.crashes import merge as ccrs
 from bike_safety_ca.crashes.locate import locate_reported_intersections
 from bike_safety_ca.crashes.tims import reporting_agency
+from bike_safety_ca.network.names import CALIFORNIA
 
 CRS = "EPSG:26910"
 RULES = (Reassignment(filed_as="4312", agency="4305", beat_prefix="LA", city="Los Altos"),)
@@ -62,10 +63,10 @@ def test_ccrs_id_is_embedded_in_ccrs_era_tims_case_ids():
 
 
 def test_road_key_unifies_state_route_spellings():
-    assert ccrs._road_key("SR -82 (El Camino Real)") == ccrs._road_key("RT 82")
-    assert ccrs._road_key("EL CAMINO REAL") == "RT 82"
-    assert ccrs._road_key("US-101 S/B") == ccrs._road_key("RT 101")
-    assert ccrs._road_key("WOLFE RD") == "WOLFE"
+    assert CALIFORNIA.road_key("SR -82 (El Camino Real)") == CALIFORNIA.road_key("RT 82")
+    assert CALIFORNIA.road_key("EL CAMINO REAL") == "RT 82"
+    assert CALIFORNIA.road_key("US-101 S/B") == CALIFORNIA.road_key("RT 101")
+    assert CALIFORNIA.road_key("WOLFE RD") == "WOLFE"
 
 
 def _tims(rows):
@@ -466,8 +467,8 @@ def test_a_reused_report_number_is_resolved_within_each_run_of_dates():
 
 
 def test_police_street_abbreviations_match_the_mapped_name():
-    assert ccrs._road_key("DE ANZA BL") == ccrs._road_key("De Anza Boulevard")
-    assert ccrs._road_key("FOOTHILL EXPR") == ccrs._road_key("Foothill Expressway")
+    assert CALIFORNIA.road_key("DE ANZA BL") == CALIFORNIA.road_key("De Anza Boulevard")
+    assert CALIFORNIA.road_key("FOOTHILL EXPR") == CALIFORNIA.road_key("Foothill Expressway")
 
 
 def test_of_two_equal_candidates_the_nearer_report_is_linked():
@@ -539,7 +540,12 @@ NO_SUPERSEDED = pd.DataFrame(columns=["ccrs_collision_id", "superseded_by"])
 
 
 def test_a_missing_street_name_is_not_a_name_two_reports_share():
-    assert ccrs._road_key(float("nan")) == ccrs._road_key(pd.NA) == ccrs._road_key(None) == ""
+    assert (
+        CALIFORNIA.road_key(float("nan"))
+        == CALIFORNIA.road_key(pd.NA)
+        == CALIFORNIA.road_key(None)
+        == ""
+    )
     tims = _tims([("8100062", "4316", "2019-06-03", "09:00", float("nan"), None)])
     rows = _ccrs([(3000081, "4316", "2019-06-03", "09:00", float("nan"), pd.NA)])
     links = ccrs.link_tims(tims, rows, NO_SUPERSEDED, CRS)
@@ -931,11 +937,11 @@ def test_a_street_named_by_a_direction_or_a_type_word_has_one_key_everywhere():
     from bike_safety_ca.network import junctions
 
     for text, key in COMPASS_AND_TYPE_NAMES.items():
-        assert ccrs._road_key(text) == key, text
+        assert CALIFORNIA.road_key(text) == key, text
         assert locate._report_road_name(text) == key, text
         assert junctions.road_key(text) == key, text
     assert locate._report_road_name("ST RT 82") == locate._report_road_name("RT 82")
-    assert ccrs._road_key("ST RT 82") == ccrs._road_key("RT 82")
+    assert CALIFORNIA.road_key("ST RT 82") == CALIFORNIA.road_key("RT 82")
 
 
 def test_reports_on_a_street_named_by_a_direction_are_linked_and_placed_by_its_name():

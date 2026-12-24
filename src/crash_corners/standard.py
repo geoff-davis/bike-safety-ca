@@ -2,7 +2,7 @@
 
 Each place's importer translates its own codes to these two tables, so that code
 reading them need not know which state or country the records are from.  This module
-knows nothing of any one place: ``california`` is California's importer.
+knows nothing of any one place.
 
 ``crashes_standard`` has one row per crash report, with a point (empty when the report
 could not be placed) and the columns of ``CRASH_COLUMNS``.  ``parties_standard`` has one
@@ -23,8 +23,8 @@ import geopandas as gpd
 import pandas as pd
 import shapely
 
-from bike_safety_ca import ADULT, CAR, CHILD, UNKNOWN_AGE
-from bike_safety_ca.io import crs_tag, write_dual, write_table
+from crash_corners import ADULT, CAR, CHILD, UNKNOWN_AGE
+from crash_corners.io import crs_tag, write_dual, write_table
 
 CRASHES, PARTIES = "crashes_standard", "parties_standard"
 
@@ -191,7 +191,7 @@ def read(folder: Path, crs: str) -> tuple[gpd.GeoDataFrame, pd.DataFrame]:
 def groups(crashes: gpd.GeoDataFrame, parties: pd.DataFrame, child_max_age: int = 18) -> pd.Series:
     """The ranking's group for each crash it counts, by ``crash_id``.
 
-    The rules of ``crashes.groups``: second reports, crashes without injury and crashes
+    Second reports, crashes without injury and crashes
     without a point are left out; a bike crash is a child's when any cyclist is known to
     be ``child_max_age`` or under, an adult's when one is known to be older; and a crash
     with neither a cyclist nor a pedestrian is motor vehicles only.  Pedestrian crashes

@@ -7,8 +7,7 @@ the other intersections on the same named streets have had.
 
 ``rank_intersections`` is the entry point: it uses ``fit_street_model`` and
 falls back to ``street_blend_score`` when there are too few crashes to fit.
-``fit_street_model`` is the main method; ``docs/forecasting_model.md`` gives
-the argument for its form.  ``street_blend_score`` is a score that needs no
+``fit_street_model`` is the main method.  ``street_blend_score`` is a score that needs no
 fitting, and ``fit_history_model`` an earlier fitted formula kept for
 comparison.
 """
@@ -26,7 +25,7 @@ from scipy.optimize import minimize, minimize_scalar
 from scipy.special import gammaln
 from scipy.stats import gamma, nbinom, rankdata
 
-from bike_safety_ca.model.empirical_bayes import empirical_bayes
+from crash_corners.empirical_bayes import empirical_bayes
 
 FORMULA = "bike ~ log_car + log_street_bike + log_street_car"
 # The range searched when the spread power is fitted with no bounds given.
@@ -109,7 +108,7 @@ def chance_above(sites: pd.DataFrame) -> pd.Series:
 # its background, and at least this many bike crashes on record.  With one crash on
 # record the chance is often high at a quiet corner, but such corners went on to have
 # about a third of the crashes the model expected of them; with two or more they went
-# on to have about 2.8 times their background (``checks.unusual``, 23 cities).
+# on to have about 2.8 times their background.
 UNUSUAL_CHANCE = 0.90
 UNUSUAL_CRASHES = 2
 # A listed corner with at least this chance is "very likely" above its background.
@@ -119,66 +118,6 @@ VERY_LIKELY = 0.95
 def unusual(observed: pd.Series, chance: pd.Series) -> pd.Series:
     """Whether each corner has unusually many crashes: the rule above."""
     return chance.ge(UNUSUAL_CHANCE) & observed.ge(UNUSUAL_CRASHES)
-
-
-# A stand-out corner whose standing rests on this many bike crashes or fewer is weak
-# evidence: so few crashes can happen by chance. The city page, the crash map and the
-# corner pages put it after the others and say it has too few crashes to be sure, and
-# the city reports list it after the others too (Geoff, 2026-12-18 and 2026-12-20). A serious or
-# fatal crash among them does not make it stronger: in a split-half check, listed
-# corners on 2 crashes with one recorded 0.78 of their forecast later, those without
-# 0.93 (Geoff, 2026-12-19; docs/calibration_check.md). It is said as its own fact
-# (``severe_words``).
-FEW = 2
-SEVERE = ("1", "2")  # fatal, serious injury (``report.codes.SEVERITY``)
-
-
-def weak(bike: int, severe: int | None) -> bool:
-    """Whether a corner with ``bike`` bike crashes on record, ``severe`` of them serious
-    or fatal (``None``: not known), rests on too few crashes to be sure of: ``FEW`` or
-    fewer, however serious. ``severe`` is not used by the rule now; it is passed so the
-    rule can change here alone."""
-    del severe
-    return bike <= FEW
-
-
-def _severe_parts(severe: int, fatal: int, bike: int) -> list[tuple[str, str]]:
-    """Each kind of severe crash at a corner and how many of its ``bike`` it was."""
-    parts = []
-    for n, word in ((fatal, "fatal"), (severe - fatal, "serious")):
-        if n > 0:
-            if n == bike:
-                many = "both" if n == 2 else "it" if n == 1 else "all"
-            else:
-                many = _NUMBER.get(n, str(n))
-            parts.append((many, word))
-    return parts
-
-
-def severe_phrase(severe: int, fatal: int, bike: int) -> str:
-    """How many of a corner's ``bike`` crashes were serious or fatal (``severe``, of
-    which ``fatal`` fatal), briefly: "none serious or fatal", "one serious", "both
-    serious", "one fatal", "one fatal and one serious"."""
-    parts = _severe_parts(severe, fatal, bike)
-    if not parts:
-        return "none serious or fatal"
-    return " and ".join(word if many == "it" else f"{many} {word}" for many, word in parts)
-
-
-def severe_words(severe: int, fatal: int, bike: int) -> str:
-    """How many were serious or fatal, as a sentence said after a weak corner's "too few
-    to be sure": "One was serious.", "Both were serious.", "One was fatal.", "One was
-    fatal and one serious."; nothing when none was."""
-    parts = _severe_parts(severe, fatal, bike)
-    if not parts:
-        return ""
-    (many, word), *rest = parts
-    verb = "was" if many in ("one", "it") else "were"
-    more = "".join(f" and {m} {w}" for m, w in rest)
-    return f"{many.capitalize()} {verb} {word}{more}."
-
-
-_NUMBER = {1: "one", 2: "two", 3: "three", 4: "four"}
 
 
 def fit_shape(count: pd.Series, mean: pd.Series) -> float:
@@ -438,20 +377,14 @@ MIN_CRASHES = 100
 
 # The power the rankings fit their expectation (the background) with.  At 1 the fit gives
 # every corner's count the same weight; fitting the power instead changed the hold-out
-# results by far less than the margins set beforehand
-# (``python -m bike_safety_ca.checks.candidates``), so the backgrounds stay as they were.
+# results by far less than the margins set beforehand.
 MEAN_POWER = 1.0
 
 # The spread power of the rates around that background, the same for every city: the
 # prior shape at a corner is ``background ** (2 - SPREAD_POWER) / alpha``, with only
 # ``alpha`` fitted per city (``respread``).  At 1 the prior was too wide at quiet
-# corners: over the record it expected about 390 corners with a background under 0.25
-# to reach two bike crashes where 288 did, and corners listed on two crashes in one half
-# of the record went on to about 0.75 of their forecast in the other.  1.4 is the power
-# that fits best pooled over the 22 site cities (95% range 1.35 to 1.45; 1.4 and 1.45 on
-# each half alone).  Each city's own best power ran from 0.8 to 1.85, but the small
-# cities' ranges spanned most of 0.8 to 2, and a power fitted per city forecast the other
-# half of the record worse than the pooled one did (December 2026).
+# corners, which then went on to fewer crashes than forecast.  1.4 fitted best pooled
+# over the cities it was tested on; powers fitted per city forecast worse.
 SPREAD_POWER = 1.4
 ROAD_CRASHES = 5  # bike crashes needed on each side of a road-size column to fit it
 
@@ -533,7 +466,7 @@ def rank_intersections(
 
     ``roads`` (``major`` and ``minor`` road class per intersection) adds the road-size
     columns of ``road_terms`` to the expectation, as the rankings do; without it the
-    model knows nothing of road size, as before December 2026.
+    model knows nothing of road size.
 
     By default the expectation is fitted at ``mean_power`` and the spread then at
     ``spread_power`` (``respread``), as the rankings are.  With ``mean_power``

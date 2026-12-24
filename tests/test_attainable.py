@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bike_safety_ca import CAR, CYCLISTS
 from bike_safety_ca.checks.attainable import attainable, main, rank_scores, share_below, simulate
-from bike_safety_ca.model.crash_history import rank_score
 from bike_safety_ca.synthetic import make_city
+from crash_corners import CAR, CYCLISTS
+from crash_corners.crash_history import rank_score
 
 
 def _sites(n: int = 3000, seed: int = 1) -> pd.DataFrame:

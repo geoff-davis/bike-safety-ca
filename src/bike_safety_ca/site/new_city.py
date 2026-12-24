@@ -35,9 +35,9 @@ import pandas as pd
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.config import Config
-from bike_safety_ca.io import read_shapes
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.report import crashes as crash_table
+from crash_corners.io import read_shapes
 
 RANKING = Path("ranking") / "intersection_ranking.csv"
 # The credit walkbike-routes gives the crash layers it takes from this project.

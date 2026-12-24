@@ -15,10 +15,11 @@ from pyproj import Transformer
 from shapely.geometry import LineString, Point, box
 
 from bike_safety_ca import config, demo
-from bike_safety_ca.io import read_shapes
 from bike_safety_ca.model import __main__ as command
-from bike_safety_ca.model import crash_history, ranking
+from bike_safety_ca.model import ranking
 from bike_safety_ca.report import ranking as report_ranking
+from crash_corners import crash_history
+from crash_corners.io import read_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config" / "demo_claremont.yaml"
