@@ -29,7 +29,8 @@ fatal or severe-injury bike crashes in the ranking's years) and ``fatal`` (the f
 ones among them), which a page says after a weak corner's "too few to be sure", and
 ``weak`` (``few_crashes.weak``), all three when the crashes were known; and
 ``school`` (students a school day on its modeled routes, for a weak corner heavily used
-by children). A corner within ``changed.NEAR_M`` of a listed
+by children); and ``street``, the note on a street with many bike crashes between
+intersections near it (``street_notes``). A corner within ``changed.NEAR_M`` of a listed
 change has the change's row as ``rough_change.json`` holds it (``change``), wherever
 the corner is in the ranking, as a page kept for a corner off the lists says it too.
 
@@ -57,6 +58,7 @@ from bike_safety_ca.report import changed, ranking
 
 FILE = "corner_states.json"
 FORMAT = 1
+NOTES = "street_notes.json"
 
 # A weak corner's students a school day on modeled routes, by its intersection, from its
 # intersection and place: (si, lat, lon) in, those heavily used by children out.
@@ -70,6 +72,54 @@ class StaleStates(ValueError):
 def path_for(ranking_path: Path) -> Path:
     """Where a ranking's corner states are: beside it."""
     return ranking_path.parent / FILE
+
+
+def notes_path(ranking_path: Path) -> Path:
+    """Where a ranking's street notes are (``model.street_note``): beside it."""
+    return ranking_path.parent / NOTES
+
+
+def street_notes(ranking_path: Path) -> dict[int, dict[str, Any]]:
+    """By intersection, what the note on its street says (``model.street_note``):
+    ``name``, ``n`` bike crashes between intersections within half a mile, and ``most``,
+    what nine in ten of the ``city``'s have at most, in ``years``. None without the file; one
+    decided from another ranking stops."""
+    path = notes_path(ranking_path)
+    if not path.exists():
+        return {}
+    held = json.loads(path.read_text())
+    if held["ranking"]["sha256"] != digest(ranking_path):
+        raise StaleStates(f"{path} was made from another ranking: run model.street_note again")
+    return {
+        int(c["si"]): {
+            "name": c["street"],
+            "n": int(c["half"]),
+            "most": int(held["nine_in_ten"]["half"]),
+            "years": held["years"],
+            "city": held["city"],
+        }
+        for c in held["corners"]
+    }
+
+
+def street_words(note: Mapping[str, Any]) -> tuple[str, str]:
+    """The street note as a corner's page and the crash map's pop-up say it."""
+    first, last = note["years"]
+    return (
+        f"Crashes are high along this part of {note['name']}, not only at this intersection."
+        f" Police recorded {note['n']} bike crashes between intersections within half a mile"
+        f" of here in {first}\N{EN DASH}{last}. Nine in ten {note['city']} intersections have"
+        f" {note['most']} or fewer.",
+        "A city fixing this intersection may want to look at the street as a whole.",
+    )
+
+
+def street_line(note: Mapping[str, Any]) -> str:
+    """The street note in one line, for a list."""
+    return (
+        f"Crashes are also high along this part of {note['name']}: {note['n']} between"
+        " intersections within half a mile"
+    )
 
 
 def digest(path: Path) -> str | None:
@@ -148,6 +198,7 @@ def decide(
     known = held_crashes is not None
     severe = ranking.severe_at(held_crashes, years) if held_crashes is not None else {}
     fatal = ranking.severe_at(held_crashes, years, ("1",)) if held_crashes is not None else {}
+    streets = street_notes(path)
     stand: list[dict[str, Any]] = []
     for place, (_, row) in enumerate([] if odd is None else odd.iterrows(), start=1):
         entry = entries[int(row["rank"])]
@@ -165,6 +216,8 @@ def decide(
             entry["severe"] = int(severe.get(number, 0)) if number is not None else 0
             entry["fatal"] = int(fatal.get(number, 0)) if number is not None else 0
         entry["weak"] = few_crashes.weak(int(row.observed_bike_crashes), entry.get("severe"))
+        if number is not None and number in streets:
+            entry["street"] = streets[number]  # a note only: no place or word follows from it
         stand.append(entry)
     if school is not None:
         weak = [
@@ -196,6 +249,7 @@ def decide(
     for c in sorted(stand, key=_listing):
         if (c.get("change") or {}).get("state") in changed.UNLISTED:
             c["listed"] = None
+            c.pop("street", None)  # off the list, so nothing to add a note to
         else:
             number += 1
             c["listed"] = number
@@ -206,6 +260,7 @@ def decide(
         "ranking": {"sha256": digest(path)},
         "changes": {"sha256": changes_digest},
         "routes": list(routes),
+        "street_notes": {"sha256": digest(notes_path(path))},
         "years": list(years) if years else None,
         "risky_top": risky_top,
         "standouts": odd is not None,
@@ -482,6 +537,7 @@ def listing_rows(table: pd.DataFrame, states: States, watched: bool = False) -> 
     rows["listed"] = pd.array([c.get("listed") for c in held], dtype="Int64")
     rows["change_state"] = [(c.get("change") or {}).get("state") for c in held]
     rows["change"] = [c.get("change") for c in held]
+    rows["street"] = [c.get("street") for c in held]
     return rows
 
 
@@ -542,7 +598,7 @@ def map_lists(
             )
         if state.get("listed") is None:
             continue
-        entry = {k: v for k, v in corner.items() if k not in ("f", "sd", "sx")}
+        entry = {k: v for k, v in corner.items() if k not in ("f", "sd", "sx", "sn")}
         if state.get("weak"):
             said = few_crashes.severe_words(
                 int(state.get("severe", 0)), int(state.get("fatal", 0)), int(corner["o"])
@@ -554,6 +610,8 @@ def map_lists(
             if state.get("school"):
                 entry["w"] += f" {ranking.school_words(state['school'])}."
                 entry["sd"] = int(state["school"])
+        if state.get("street"):
+            entry["sn"] = [state["street"]["name"], *street_words(state["street"])]
         kept.append((_listing(state, states.order), entry))
     known_first = sorted(
         ((order, entry) for order, entry in kept if order is not None), key=lambda k: k[0]
@@ -596,6 +654,9 @@ def check_inputs(
 ) -> None:
     """Stop when the change file (``changes``) or the route studies (``routes``, when
     given) are not those the states at ``file`` were decided from."""
+    notes = (states.data.get("street_notes") or {}).get("sha256")
+    if notes != digest(file.parent / NOTES):
+        raise StaleStates(f"{file} was decided from other street notes: run the report step again")
     held = (states.data.get("changes") or {}).get("sha256")
     if held != digest(changes):
         raise StaleStates(

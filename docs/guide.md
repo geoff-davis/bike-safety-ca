@@ -530,6 +530,21 @@ so. The neighbour's own ranking has the corner only if its area reaches across
 the line. The files give crash counts for single corners. Read
 "Crash records" below before passing them on.
 
+### The street note
+
+```bash
+uv run python -m bike_safety_ca.model.street_note --config config/los_altos.yaml \
+    --ranking output/ranking/intersection_ranking.csv
+```
+
+writes `street_notes.json` beside the ranking: the stand-out intersections where
+bike crashes are high along one of the streets too, with the street and the counts
+(no records). Run it after the ranking and before the report step, with the same
+`--crashes`, `--processed` and `--area`; the report step reads it into
+`corner_states.json`, which every page reads. Without the file no intersection
+has the note. A file made from another ranking stops the report step. The rule is
+in `src/bike_safety_ca/model/street_note.py`; it changes no rank, list or order.
+
 ## Corridors
 
 ```bash
