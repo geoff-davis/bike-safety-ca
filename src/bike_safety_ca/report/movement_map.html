@@ -206,7 +206,8 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 @media print{.markk input{display:none}.markk label[data-on="0"]{display:none}}
 .cl-name{display:inline-block;width:max-content;font:700 20px/1.1 system-ui,sans-serif;color:#2b3138;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .stn span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#b3541e;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff}
-/*?langs*/#langs{flex:none;margin-left:auto}#langs button{min-height:36px;padding:0 10px}
+/*?calm*/.few{position:absolute;left:50vw;top:0;transform:translateX(-50%);white-space:nowrap;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}.few[hidden]{display:none}.few button{min-height:40px;padding:0 12px;font-size:14px}@media print{.few{display:none}}
+/*/calm*//*?langs*/#langs{flex:none;margin-left:auto}#langs button{min-height:36px;padding:0 10px}
 @media screen and (max-width:640px){header #title{flex:1 1 calc(100% - 165px);min-width:0}#langs button{padding:0 8px;font-size:14px}}@media print{#langs{display:none}}body.printing #langs{display:none}
 /*/langs*/</style></head><body>
 /*WARN*/
@@ -567,7 +568,21 @@ let inViewN=[0,0];/*?calm*/
 // marks. Once so it stays so at that zoom until well under that, so panning does not switch it back and forth. The lists and counts are of every crash all the same.
 const CALMN=2,SPARSE=150,small=()=>map.getSize().x<500;let calmed=false,calmZoom=null;
 const crowded=(rs,n=SPARSE)=>new Set(rs.map(r=>r.si===null?r:r.si)).size>n;
-const calmNote=()=>`Only intersections with ${CALMN} or more crashes${DATA.some(r=>r.sv==="1")?", and crashes where someone died,":""} are drawn here. Zoom in to see every crash.`;/*/calm*/
+const calmNote=()=>`Only intersections with ${CALMN} or more crashes${DATA.some(r=>r.sv==="1")?", and crashes where someone died,":""} are drawn here. Zoom in to see every crash.`;
+// Likewise in the views of the model's corners: zoomed out on a phone, only the first FEWN of the list are drawn, with their numbers,
+// until the reader asks for all (the Top and All buttons over the map; all=1 in the address). From the neighborhood view in there is
+// room for every one, so a corner gone to from the list, the search or an address is always there. On paper all are drawn.
+const FEWN=10;let everyOne=false,framed=null;
+const fewOf=()=>small()&&!inPrint&&(risk()?RANKED.length:odd()?UNUSUAL.c.length:0)>FEWN,fewer=()=>fewOf()&&!everyOne,few=()=>fewer()&&level()===0,
+  leading=ks=>fewer()?ks.slice(0,FEWN):ks;
+// Lays the shown view's circles again when that choice changes, in their first order: biggest first. One whose pop-up is open (sel) stays until it closes.
+let trimmed="";
+const trim=()=>{const f=few(),box=fewBar.getContainer();box.hidden=!fewOf()||level()>0;
+  for(const b of box.querySelectorAll("button"))b.setAttribute("aria-pressed",String((b.dataset.few==="1")===!everyOne));
+  if(!risk()&&!odd())return;const key=shown()+(f?sel||"few":"");if(key===trimmed)return;trimmed=key;
+  const g=risk()?rkLayer:unLayer,top=new Set((risk()?RANKED:UNUSUAL.c).slice(0,FEWN).map(k=>at(k.lat,k.lon)));
+  for(const c of (risk()?rkAt:unAt).values()){const open=c.corner===sel;if(open&&g.getLayers().includes(c))continue;g.removeLayer(c);if(!f||open||top.has(c.corner))c.addTo(g);}};
+const drawnOf=(g,m)=>new Map([...m].filter(([,c])=>g.getLayers().includes(c))),reach=c=>{const g=risk()?rkLayer:unLayer;if(!g.getLayers().includes(c)){c.addTo(g);trimmed="";}};/*/calm*/
 // The corner whose pop-up is open (sel), as the address names it: its latitude and longitude to 5 decimals (see at). Or, among the
 // recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
 // The page has one such corner at most, as its address has: a corner's pop-up opening puts the corner come to out of mind, and the header's
@@ -575,7 +590,7 @@ const calmNote=()=>`Only intersections with ${CALMN} or more crashes${DATA.some(
 let sel="",spot="",pick=""; // pick: the key (k) of the crash whose pop-up is open
 const inWin=k=>map.getBounds().contains(k.split(",").map(Number));
 map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&o&&SITE[o.i]!==o&&o.k||"";if(sel&&spot){spot="";draw();}address();});
-map.on("popupclose",()=>{sel="";pick="";address();});
+map.on("popupclose",()=>{sel="";pick="";address();/*?calm*/setTimeout(trim);/*/calm*/});/*?calm*/ // its circle goes too, if not one of the first, once the pop-up is off the map/*/calm*/
 // The map put exactly where it is told. Left to itself Leaflet rounds the zoom to a whole step (a framing's quarter step is lost) and may stop a pixel short of the centre.
 const place=(c,z)=>{const snap=map.options.zoomSnap;map.options.zoomSnap=0;map.setView(c,z,{reset:true});map.options.zoomSnap=snap;};
 // Every pop-up, however it is bound or opened, is laid out no wider or taller than fits inside the map as it then is: a narrow
@@ -963,7 +978,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
   if(crash&&lv<2){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
   ovDiagrams(crash&&lv===2);
   if(v!=="streets"&&marked.has("streets"))stMark.addTo(map);else stMark.remove();
-  if(v==="unusual"){if(crash)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
+  if(v==="unusual"){if(crash/*?calm*/||few()/*/calm*/)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
   // The marks change only with the view, the zoom and the choice: a move alone (a pop-up's own pan into view, say) keeps them,
   // and with them a mark's open pop-up (CLV-01).
   const sig=[v,map.getZoom(),map.getSize().x<500,[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
@@ -1102,8 +1117,8 @@ byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.cl
 // A row of "Crashes in view" opens its crash's pop-up where the crash is drawn, as a row of the list of intersections does: the map stays where it is.
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("[data-cr]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
   const r=DATA[+tr.dataset.cr];if(!r)return;toMap();read(e,listPopup(drawnAt(r),popup(r),undefined,r),"cr:"+tr.dataset.cr);});
-byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
-byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;toMap();map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
+byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
+byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
 // A view chosen with "Show" is framed as its address opens it, so that what its list names is on the map: a view of the model's
 // corners on its listed corners, each time it is chosen; the recorded crashes where they were last left, or on the city's crashes
 // if they have not been shown yet. A place given in the address (#lat,lon,zoom) is for the view the page opens on, as it opens:
@@ -1151,8 +1166,8 @@ const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
 const REPORTED=Array.isArray(window.REPORT_MARKS)?UNUSUAL.c.flatMap(k=>{const m=window.REPORT_MARKS.find(([la,lo])=>Math.abs(la-k.lat)<1e-5&&Math.abs(lo-k.lon)<1e-5);return m?[{...k,c:String(m[2])}]:[];}):null;
 // The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones, see unusualTable; in a report's picture its own places, see REPORTED).
 // A report's picture places them again once its rings are on (see numbers): the map can be drawn before the address's marks are read.
-const renumber=()=>{const at=shown()+map.getZoom()+(REPORTED&&marked.has("changed")?"+rings":"");if(at===numbersAt)return;numbersAt=at;
-  if(risk())numbers(rkNums,RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,rkAt,true);if(odd())numbers(unNums,REPORTED||UNUSUAL.c.slice(0,UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,unAt,false);};
+const renumber=()=>{const at=shown()+map.getZoom()/*?calm*/+few()/*/calm*/+(REPORTED&&marked.has("changed")?"+rings":"");if(at===numbersAt)return;numbersAt=at;
+  if(risk())numbers(rkNums,/*?calm*/few()?RANKED.slice(0,FEWN):/*/calm*/RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,/*?calm*/few()?drawnOf(rkLayer,rkAt):/*/calm*/rkAt,true);if(odd())numbers(unNums,REPORTED||UNUSUAL.c.slice(0,/*?calm*/few()?FEWN:/*/calm*/UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,/*?calm*/few()?drawnOf(unLayer,unAt):/*/calm*/unAt,false);};
 // In the key at half the map's size, which keeps the key small and the two sizes in proportion.
 const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};
 // The corner tables show their first TOP rows, and a button for the rest (on paper, all of them); opened, the focus goes to
@@ -1338,7 +1353,7 @@ const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.pu
   for(const [i,was] of START){const now=asIs(i);if(now===was)continue;if(BOXES.includes(i))out.push([i,"1"]);else if(i[0]!=="y"||wholeYear(now))out.push([i,now]);}
   if(hi)out.push(["pattern",/*?langs*/KINDKEYS[KINDWORDS.indexOf(hi)]||/*/langs*/hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}
   if(pick&&v==="crashes")out.push(["crash",pick]);if(map.hasLayer(osm))out.push(["bg","osm"]);
-  const mk=[...marked].sort().join(",");if(mk!==MARKS0().sort().join(","))out.push(["marks",mk||"none"]);return out;};
+  const mk=[...marked].sort().join(",");if(mk!==MARKS0().sort().join(","))out.push(["marks",mk||"none"]);/*?calm*/if(everyOne)out.push(["all","1"]);/*/calm*/return out;};
 /*?langs*/for(const b of document.querySelectorAll("#langs button"))b.addEventListener("click",()=>{if(!window.MAPLANG||b.lang===MAPLANG.code)return;
   const c=map.getCenter(),q=new URLSearchParams(state());MAPLANG.go(b.lang,{search:"?"+q,hash:"#"+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()]});});
 /*/langs*/const address=()=>{if(saved)return;const c=map.getCenter(),s=state().map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%2C/g,",")).join("&");
@@ -1351,7 +1366,8 @@ function draw(){
   if(sizing)return; // the map, told its size by a drawing in hand: that drawing goes on, with the new size. Or the map being framed: it is drawn once the framing is done (see fitTo)
   unspot();
   const lv=level(),all=DATA.filter(keep);head(all.length,lv); // first: what is in view depends on the map's size
-  renumber();
+/*?calm*/  trim();
+/*/calm*/  renumber();
   // A drawing replaces every mark, and a mark that goes closes its pop-up: so a pop-up that the map had moved to fit in
   // closed as the move ended. The open pop-up is let go by its old mark here, and given to the new one below.
   const old=layer.getLayers().find(m=>m.of&&m.isPopupOpen()),pop=old&&old.getPopup();if(pop)old.unbindPopup();
@@ -1688,16 +1704,26 @@ const keyRoom=()=>{lg.getContainer().querySelector(".kb").style.maxHeight=Math.m
 // side each is on and from its bottom to clear it and 16 pixels more, the largest circle's radius. Each is cleared on the side that
 // costs less of the map: the open key, narrow and tall, from its side; the credits, a strip along the bottom, from below.
 // tl and br are Leaflet's paddingTopLeft and paddingBottomRight. On paper neither is on the map.
-const clear=()=>{const tl=[24,24],br=[24,24],m=byId("map").getBoundingClientRect();if(inPrint||!m.width||!m.height)return {tl,br};
+const clear=()=>{const tl=[24,24],br=[24,24],m=byId("map").getBoundingClientRect();if(inPrint||!m.width||!m.height)return {tl,br};/*?calm*/if(fewOf())tl[1]=72;/*/calm*/
   for(const el of [lg.getContainer(),map.attributionControl.getContainer()]){const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;
     const left=r.left+r.width/2<m.left+m.width/2,w=(left?r.right-m.left:m.right-r.left)+16,h=m.bottom-r.top+16;
     if(w/m.width<h/m.height){const s=left?tl:br;s[0]=Math.max(s[0],w);}else br[1]=Math.max(br[1],h);}
   return {tl,br};};
 // A framing does not draw, though the map says it has zoomed and moved: whoever frames the map draws it after, once.
 const fitTo=(pts,o)=>{const snap=map.options.zoomSnap,was=sizing;map.options.zoomSnap=.25;sizing=true; // quarter steps: whole ones leave the corners crowded
-  const c=clear();map.fitBounds(pts,{paddingTopLeft:c.tl,paddingBottomRight:c.br,animate:false,...o});map.options.zoomSnap=snap;sizing=was;};
-// ?view=risk opens the page on risky intersections, as for printing that view.
-const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(RANKED)),fitOdd=()=>fitTo(spots(UNUSUAL.c),{maxZoom:16}), // a city may have one such corner: no closer than the neighborhood
+  const c=clear();map.fitBounds(pts,{paddingTopLeft:c.tl,paddingBottomRight:c.br,animate:false,...o});map.options.zoomSnap=snap;sizing=was;/*?calm*/framed=[map.getCenter(),map.getZoom()];/*/calm*/};
+/*?calm*/// The buttons, over the map's top edge between its corner controls, put away like them under a pop-up (see uncover). The choice moves
+// the map only where the framing left it: a reader looking at a part of the city stays there.
+everyOne=ASK.get("all")==="1";
+const fewBar=L_.control({position:"topleft"});
+fewBar.onAdd=()=>{const d=L_.DomUtil.create("div","seg few");d.hidden=true;d.setAttribute("role","group");d.setAttribute("aria-label","How many intersections to show");
+  d.innerHTML=`<button type="button" data-few="1">Top ${FEWN}</button><button type="button" data-few="0">All</button>`;L_.DomEvent.disableClickPropagation(d);return d;};
+fewBar.addTo(map);
+fewBar.getContainer().addEventListener("click",e=>{const b=e.target.closest("button");if(!b||(b.dataset.few==="0")===everyOne)return;
+  const p=framed&&map.latLngToContainerPoint(framed[0]),q=map.getSize().divideBy(2),stood=p&&framed[1]===map.getZoom()&&p.distanceTo(q)<12;
+  everyOne=!everyOne;map.closePopup();if(stood)frameView(shown());draw();});
+/*/calm*/// ?view=risk opens the page on risky intersections, as for printing that view.
+const spots=ks=>ks.map(k=>[k.lat,k.lon]),fitRanked=()=>fitTo(spots(/*?calm*/leading(/*/calm*/RANKED/*?calm*/)/*/calm*/)/*?calm*/,fewer()?{maxZoom:14}:{}/*/calm*/),fitOdd=()=>fitTo(spots(/*?calm*/leading(/*/calm*/UNUSUAL.c/*?calm*/)/*/calm*/),{maxZoom:/*?calm*/fewer()?14:/*/calm*/16}), // a city may have one such corner: no closer than the neighborhood
 ASKED=ASK.get("view");
 // The recorded crashes open framed on the city's own crashes (those the Area filter starts with), each where the city view draws it,
 // and no closer than the city view. Before, the map opened at one zoom about the city's middle, and a larger city's crashes were mostly out of view.
@@ -1848,7 +1874,7 @@ const goCorner=(x,keys)=>{const v=shown(),ll=[x.la,x.lo];let p;
   if(v==="crashes"){const s=(x.si===undefined?null:SITE[x.si])||{lat:x.la,lon:x.lo},k=at(s.lat,s.lon);spot="";putAt([ll,16]);draw();
     const says=cornerSays(k);if(says)p=listPopup(s,says,k);}
   else{const c=(v==="risk"?rkAt:unAt).get(x[v]);putAt([c?c.getLatLng():ll,Math.max(16,map.getZoom())]);draw();
-    if(c){c.openPopup();p=c.getPopup();}else p=listPopup({lat:x.la,lon:x.lo},`<b>${esc(x.n)}</b><br>${v==="risk"?"The model shows no circle at this intersection.":"Not among the intersections with more crashes than similar ones."}`);}
+    if(c){/*?calm*/reach(c);/*/calm*/c.openPopup();p=c.getPopup();}else p=listPopup({lat:x.la,lon:x.lo},`<b>${esc(x.n)}</b><br>${v==="risk"?"The model shows no circle at this intersection.":"Not among the intersections with more crashes than similar ones."}`);}
   if(keys)hold(p,"find",true);};
 // The field is a combo box: typing lists the matches under it; the arrow keys go through them and Enter takes the one marked, or
 // the first; a click or a tap takes one. Escape puts the list away, and then empties the field. The list goes when the focus leaves.
@@ -1876,7 +1902,7 @@ $("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contai
 // place, the pop-up is put where it fits (see listPopup), not the map moved to fit it: the page stays at its address.
 if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"",f=c&&HASHED?c.getPopup().getContent():"";
   if(!c){if(says)listPopup(siteAt(CK)||{lat:CLL[0],lon:CLL[1]},says,CK);}
-  else if(HASHED)listPopup({lat:CLL[0],lon:CLL[1]},typeof f==="function"?f(c):f,CK);else c.openPopup();}
+  else if(HASHED)listPopup({lat:CLL[0],lon:CLL[1]},typeof f==="function"?f(c):f,CK)/*?calm*/,reach(c)/*/calm*/;else /*?calm*/reach(c),/*/calm*/c.openPopup();}
 
 // An address from the home page's search names a street (?find=), by its name as the map writes it. The name is looked up whole among
 // all the streets first, before the field's own reading of "and", "&" or "/" and its limit on the list: one street of the name is gone
