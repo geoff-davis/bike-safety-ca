@@ -25,10 +25,10 @@ or project files, has its own terms: read them first.
 | --- | --- | --- | --- |
 | Statistics Finland, crash points | [CC BY 4.0](https://stat.fi/org/lainsaadanto/copyright_en.html) for its open data; the map service itself states no licence | Name Statistics Finland as the source, link the licence, and say the data was changed | December 2026 |
 | City of Helsinki, crash register | [CC BY 4.0](https://www.avoindata.fi/data/en/dataset/liikenneonnettomuudet-helsingissa) | The same, naming the City of Helsinki | December 2026 |
-| Finnish Transport Infrastructure Agency (Väylä), crash and party tables | [CC BY 4.0 on the open data portal](https://www.avoindata.fi/data/en/dataset/tieliikenneonnettomuudet). **Not confirmed** on the agency's own download site, where the files are now | Confirm the licence there before publishing anything made from them | December 2026 |
+| Finnish Transport Infrastructure Agency (Väylä), crash and party tables | [CC BY 4.0 on the open data portal](https://www.avoindata.fi/data/en/dataset/tieliikenneonnettomuudet). On the agency's own download site, each yearly file for 2014 to 2021 states CC BY 4.0 inside it (`datapackage.json`). **Not confirmed for 2022 to 2024**: those files carry no licence note | The same, naming the agency. Confirm the licence of the 2022 to 2024 files before publishing anything made from them | December 2026 |
 
-**Still open before a Finnish map is published:** that licence, and privacy. An open
-licence does not settle data protection law, which we have not checked. The records
+**Still open before a Finnish map is published:** the licence of the agency's
+2022 to 2024 files, and privacy. An open licence does not settle data protection law, which we have not checked. The records
 carry no names, but a place, month, hour and severity can point to a known person.
 Someone who knows Finnish data protection rules should look first. Showing the year
 without the hour, and corner totals in place of single crashes, would be a cautious
