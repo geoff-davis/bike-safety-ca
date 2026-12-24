@@ -46,6 +46,7 @@ from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import Config
 from bike_safety_ca.report import codes, diagram, keys
 from bike_safety_ca.report import events as local
+from bike_safety_ca.report import words as wording
 from bike_safety_ca.report.crashes import cyclists
 from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
 from crash_corners import ADULT, CHILD, junctions, standard
@@ -996,9 +997,11 @@ def rings(outline: BaseGeometry | None, crs: Any) -> list[list[float]]:
 
 
 FATAL = keys.SEVERITY[standard.FATAL]
+# The kinds of party the page has a color for, as it writes them.
+ROAD_USERS = ("bicycle", "car or truck", "motorcycle", "pedestrian", "bus or other")
 
 
-def for_place(template: str, location: Place) -> str:
+def for_place(template: str, location: Place, own: bool = False) -> str:
     """The page's template with only the parts for what ``location`` records.
 
     ``/*?fault*/ ... /*/fault*/`` is kept for a place that records fault, and
@@ -1006,11 +1009,14 @@ def for_place(template: str, location: Place) -> str:
     inside another of a different name is read in its turn.  ``feet``,
     ``injured`` (a severity for a degree not known), ``worst`` (how badly people were hurt),
     ``deaths`` (that someone died, and nothing of other injuries) and ``cited`` (a cause
-    against a party at fault) are marked the same way, as is ``calm``, fewer marks on a phone.
+    against a party at fault) are marked the same way, as is ``calm``, fewer marks on a phone,
+    ``own``, a page in a language other than English, and ``langs``, one of several.
     """
     has = {name: name in location.records for name in RECORDS} | {
         "feet": location.feet,
         "calm": location.calm,
+        "own": own,
+        "langs": len(location.languages) > 1,
         "injured": keys.INJURED in location.severity,
         "worst": bool(set(location.severity) - {FATAL}),
         "deaths": set(location.severity) == {FATAL},
@@ -1085,7 +1091,6 @@ def page(
         return text
 
     template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
-    template = for_place(template, location)
     directed = "directions" in location.records
     warn, credit = SYNTHETIC_NOTICE if config.synthetic else ("", location.credit)
     fills = {
@@ -1139,9 +1144,47 @@ def page(
         "/*MARGIN*/": json.dumps(margin_m),
         "/*CHILD*/": html.escape(f"{config.child_max_age} or under"),
     }
-    # One pass, so a mark inside a street name or record is not filled in turn.
-    filled = re.sub("|".join(map(re.escape, fills)), lambda m: fills[m.group(0)], template)
-    return inline_leaflet(filled) if offline else filled
+
+    def filled(code: str) -> str:
+        language = None if code == wording.ENGLISH else wording.load(code)
+        text, mine = for_place(template, location, own=language is not None), dict(fills)
+        if language is not None:
+            text = wording.translated(text, language)
+        if len(location.languages) > 1:
+            say = wording.Data(location.words.get(code, {}), language)
+            kinds_said = sorted({str(row["pk"]) for row in rows if row.get("pk")})
+            mine |= {
+                "/*KINDWORDS*/": compact([say(kind) for kind in kinds_said]),
+                "/*LANGS*/": wording.buttons(location.languages, code),
+            }
+            if language is not None:
+                mine |= {
+                    "/*DATA*/": compact([say.row(row) for row in rows]),
+                    "/*UNUSUAL*/": compact(say.kinds(json.loads(fills["/*UNUSUAL*/"]))),
+                    "/*SEVERITY*/": compact({k: say(v) for k, v in location.severity.items()}),
+                    "/*SEVTIPS*/": compact({k: say(v) for k, v in location.severity_tips.items()}),
+                    "/*LIGHT*/": compact({k: say(v) for k, v in codes.LIGHTING.items()}),
+                    "/*MONTHS*/": compact(language.months),
+                    "/*ROADUSERS*/": compact({k: say(k) for k in ROAD_USERS}),
+                    "/*HOUR*/": compact(language.hour),
+                    "/*CREDIT*/": html.escape(say(credit)),
+                    "/*SHORT*/": html.escape(say(html.unescape(fills["/*SHORT*/"]))),
+                    "/*WARN*/": f'<div class="warn">{html.escape(say(warn))}</div>' if warn else "",
+                    "/*TO*/": html.escape(language.records_to(records_to))
+                    if fills["/*TO*/"]
+                    else "",
+                    "/*CITY*/": html.escape(say(config.city)),
+                    "/*AREA*/": html.escape(say(view_label)),
+                    "/*CHILD*/": html.escape(language.child.format(age=config.child_max_age)),
+                }
+                say.done()
+        # One pass, so a mark inside a street name or record is not filled in turn.
+        text = re.sub("|".join(map(re.escape, mine)), lambda m: mine[m.group(0)], text)
+        return inline_leaflet(text) if offline else text
+
+    if len(location.languages) == 1:
+        return filled(location.languages[0])
+    return wording.together({code: filled(code) for code in location.languages}, config.city)
 
 
 LEAFLET_CSS = '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">'
