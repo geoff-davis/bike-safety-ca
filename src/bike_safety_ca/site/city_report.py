@@ -739,7 +739,7 @@ def _brief_facts(facts: Facts, entry: Mapping[str, Any]) -> str:
         out.append(
             (
                 "School routes",
-                f"At least {facts.text(routes[key])} students a day on estimated {word}"
+                f"Up to about {facts.text(routes[key])} students a school day on estimated {word}"
                 " routes to school (modeled).",
             )
         )
@@ -935,7 +935,7 @@ def _routes(facts: Facts, entry: Mapping[str, Any]) -> tuple[str, str]:
                 e(routes["school_corner"]) if routes.get("school_corner") else "this intersection"
             )
             line += (
-                f" At least {facts.text(routes[key])} students' {word} routes to school pass"
+                f" Up to about {facts.text(routes[key])} students' {word} routes to school pass"
                 f" through {where} each school day."
             )
         school_lines.append(line)
