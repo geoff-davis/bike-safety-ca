@@ -1,0 +1,23 @@
+# Menlo Park street projects, mapped to intersections. Gathered December 2026.
+# One corner so far: Caltrans's El Camino Real project (State Route 82) ends at Sand
+# Hill Road, so it is note_only: ends_here, a dated note that never takes the corner
+# off the ranked list.
+# Kept apart from changes.yaml, which the city reports read; the format is the same.
+- city: menlo-park
+  streets:
+  - El Camino Real
+  - Palo Alto Avenue
+  - Sand Hill Road
+  at:
+  - 37.44641
+  - -122.17107
+  changes:
+  - month: 2025-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features

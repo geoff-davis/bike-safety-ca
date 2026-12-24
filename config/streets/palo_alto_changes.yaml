@@ -1,4 +1,4 @@
-# Palo Alto bikeway projects completed 2015-2024, mapped to intersections, from
+# Palo Alto bikeway projects completed 2015-2025, mapped to intersections, from
 # palo_alto_projects.yaml, where each date carries its source and quote. The
 # November 2020 stop-control changes are mapped to the four intersections they
 # name (Ross Road at Meadow Drive; Louis Road at Moreno Avenue, Fielding Drive and
@@ -11,6 +11,9 @@
 # so no line is drawn for it. The
 # Moreno Avenue bike boulevard's ends (Ross Road to Louis Road) are assumed; the
 # source gives none.
+# Caltrans's El Camino Real project (finished by October 2025) is mapped to every
+# intersection on El Camino Real that the crash map shows, up to Sand Hill Road, where
+# it ends.
 # Crash reporting by Palo Alto police has run far below its earlier level since
 # 2023, so counts there from 2023 on are uncertain.
 # Projects left out as unsure, with the reason: palo_alto_unsure.yaml.
@@ -400,3 +403,349 @@
     label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor
       rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
     source: https://www.paloalto.gov/City-Hall/Hot-Topics/Charleston-Arastradero-Corridor-Project
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Palo Alto Avenue
+  - Sand Hill Road
+  at:
+  - 37.44641
+  - -122.17107
+  changes:
+  - month: 2025-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Palo Alto Avenue
+  at:
+  - 37.44671
+  - -122.1715
+  changes:
+  - month: 2025-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Embarcadero Road
+  - Galvez Street
+  at:
+  - 37.43732
+  - -122.1601
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Wells Avenue
+  at:
+  - 37.44022
+  - -122.16329
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Churchill Avenue
+  - El Camino Real
+  at:
+  - 37.43264
+  - -122.15467
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Stanford Avenue
+  - West El Camino Real
+  at:
+  - 37.42778
+  - -122.14922
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Park Boulevard
+  - Serra Street
+  at:
+  - 37.43
+  - -122.15177
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Sherman Avenue
+  at:
+  - 37.42461
+  - -122.14482
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - South California Avenue
+  at:
+  - 37.42509
+  - -122.14585
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Cambridge Avenue
+  - West El Camino Real
+  at:
+  - 37.4256
+  - -122.14679
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - College Avenue
+  - West El Camino Real
+  at:
+  - 37.42625
+  - -122.14753
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Olive Avenue
+  at:
+  - 37.42207
+  - -122.14016
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Oregon Expressway
+  - Page Mill Road
+  at:
+  - 37.42306
+  - -122.14202
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Barron Avenue
+  - West El Camino Real
+  - Wilton Avenue
+  at:
+  - 37.41817
+  - -122.13265
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - El Camino Real
+  - Margarita Avenue
+  - Matadero Avenue
+  at:
+  - 37.41916
+  - -122.13455
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Deodar Street
+  - West El Camino Real
+  at:
+  - 37.4086
+  - -122.12187
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Arastradero Road
+  - West Charleston Road
+  - West El Camino Real
+  at:
+  - 37.41044
+  - -122.12332
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Del Medio Avenue
+  - West El Camino Real
+  at:
+  - 37.40359
+  - -122.11697
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Cesano Court
+  - Los Altos Avenue
+  - West El Camino Real
+  at:
+  - 37.40465
+  - -122.11821
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Monroe Drive
+  - West El Camino Real
+  at:
+  - 37.40581
+  - -122.11954
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features
+- city: palo-alto
+  streets:
+  - Dinah's Court
+  - West El Camino Real
+  at:
+  - 37.40671
+  - -122.12035
+  changes:
+  - month: 2025-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: El Camino Real rebuilt with bike lanes, some protected, and new crosswalks
+    label: Caltrans repaved El Camino Real (State Route 82) from south of State Route 237
+      to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility
+      crosswalks and accessible signals; finished by October 6, 2025.
+    source: https://dot.ca.gov/caltrans-near-me/district-4/d4-news/2025-10-06-sr82-safety-features

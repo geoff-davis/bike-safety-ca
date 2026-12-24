@@ -329,3 +329,59 @@ def test_the_sf_quick_build_list_is_confirmed_and_sourced() -> None:
         (month_number("2019-02"), month_number("2023-08")),
         (month_number("2023-08"), None),
     ]
+
+
+def test_the_lists_with_el_camino_real_and_later_sf_projects_load() -> None:
+    """Each list loads under its city's name, San Francisco's second list starts where
+    the quick-build list stops, and El Camino Real has one date in all four cities."""
+    import yaml
+
+    from bike_safety_ca.report import events
+
+    folder = Path("config/streets")
+    lists = {
+        "San Francisco": "san_francisco_changes.yaml",
+        "Mountain View": "mountain_view_changes.yaml",
+        "Menlo Park": "menlo_park_changes.yaml",
+        "Palo Alto": "palo_alto_changes.yaml",
+        "Los Altos": "changes.yaml",
+    }
+    for city_name, name in lists.items():
+        items = yaml.safe_load((folder / name).read_text())
+        slug = events.city_id(city_name)
+        changes = [c for item in items if item["city"] == slug for c in item.get("changes", [])]
+        assert changes and len(events.load(folder / name, city=city_name)) == len(changes)
+        if city_name == "San Francisco":
+            assert min(str(c["month"]) for c in changes) >= "2022-07"
+            continue
+        rebuilt = [c for c in changes if c["map_label"].startswith("El Camino Real rebuilt")]
+        assert rebuilt and {str(c["month"]) for c in rebuilt} == {"2025-10"}
+
+
+def test_a_change_in_both_sf_lists_is_told_once() -> None:
+    """Valencia at 15th: the August 2023 rebuild is in both San Francisco lists, so that
+    each reader has it, and the corner's note gives it once."""
+    import yaml
+
+    from bike_safety_ca.checks import past_changes
+    from bike_safety_ca.report import changed, events
+
+    folder = Path("config/streets")
+    here = (37.76655, -122.42207)
+    items = [
+        item
+        for name in ("sf_quick_builds.yaml", "san_francisco_changes.yaml")
+        for item in yaml.safe_load((folder / name).read_text())
+        if tuple(item["at"]) == here
+    ]
+    assert len(items) == 2
+    found, missed = past_changes.corners(items, "san-francisco", lambda lat, lon: 1)
+    assert missed == 0 and len(found) == 1
+    assert [(c["month"], c.get("note_only")) for c in found[0]["changes"]] == [
+        ("2019-02", None),
+        ("2023-08", None),
+        ("2025-05", "ends_here"),
+    ]
+    assert changed.note({"state": "watching", **found[0]}).count("August 2023") == 1
+    listed = events.load(folder / "san_francisco_changes.yaml", city="San Francisco")
+    assert [e.start[:7] for e in listed if (e.lat, e.lon) == here] == ["2023-08", "2025-05"]

@@ -59,15 +59,6 @@
     - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Downtown-Mobility-and-Safety-Improvements-Project
       quote: "This project was completed in 2019."
 - city: Palo Alto
-  street: El Camino Real (Caltrans SR 82)
-  date: "fall 2025"
-  kind: protected_bike_lane
-  change: parking replaced by Class II buffered / Class IV bike lanes with repaving
-  reason: completed after the 2015-2024 window
-  sources:
-    - url: https://www.paloalto.gov/Departments/Transportation/Transportation-Projects/Caltrans-El-Camino-Real-Pavement-Improvements-Project
-      quote: "End Construction: Fall 2025 (Actual)"
-- city: Palo Alto
   street: Churchill Avenue Enhanced Bikeway
   date: "summer 2026 planned, paused"
   kind: bike_lane

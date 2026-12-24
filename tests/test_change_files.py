@@ -41,8 +41,22 @@ def _made(path: Path, files: list[Path], city: str, corners: int = 1) -> Path:
 
 def test_the_repositorys_lists_are_all_named() -> None:
     lists = cf.load(REPO / cf.STREETS)
-    for city in ("los-altos", "berkeley", "cupertino", "oakland", "palo-alto", "san-francisco"):
+    for city in (
+        "los-altos",
+        "berkeley",
+        "cupertino",
+        "oakland",
+        "palo-alto",
+        "mountain-view",
+        "menlo-park",
+        "san-francisco",
+    ):
         assert any(item["city"] == city for item in cf.items(lists[city])), city
+    # San Francisco's changes are in two files; the check needs both.
+    assert [path.name for path in lists["san-francisco"]] == [
+        "sf_quick_builds.yaml",
+        "san_francisco_changes.yaml",
+    ]
     # The site looks a city's lists up by its id, ``rough_change`` by its config's name.
     raw = yaml.safe_load((REPO / "site/cities.yaml").read_text())["cities"]
     names = {

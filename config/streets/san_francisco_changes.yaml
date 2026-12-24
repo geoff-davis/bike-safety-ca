@@ -1,0 +1,2196 @@
+# San Francisco street projects finished since July 2022, mapped to intersections.
+# Earlier projects, and Valencia Street at 15th Street (August 2023), are in
+# sf_quick_builds.yaml. That file stays as it is because the study in
+# docs/change_evaluation_method.md counts it. The list check reads both files,
+# which change_files.yaml names for San Francisco.
+# Gathered December 2026. Each month is the "Completed M/YYYY" month in SFMTA's
+# November 2026 quick-build update, unless `source` names another page.
+# Corners: where SFMTA's bike network data (https://data.sf.gov/d/ygmz-vaxd) draws
+# the separated lanes, every intersection within 20 m of them; otherwise every
+# intersection between the project's ends, from those on the city's crash map.
+# note_only: ends_here where the project only ends at the intersection. paint_only for
+# crosswalks, daylighting, painted safety zones and signal timing alone: Guerrero,
+# Larkin and Franklin Streets, Lincoln Way, and Beach Street outside its bikeway. Such
+# a change gives the corner a dated note and never takes it off the ranked list.
+# The bike network data can run past the ends the update names, so the end is taken
+# where the lanes built then stop: Battery Street's (January 2023) reach Vallejo Street,
+# Bayshore Boulevard's (September 2023) Helena Street, and Sloat Boulevard's (December
+# 2025) 39th Avenue. Two gaps in the data are not ends: the Beach Street project runs
+# through Larkin Street, where the line has a short break, and the 17th Street project
+# goes on from Mississippi Street, where the line stops, to Pennsylvania Avenue.
+# Valencia Street at 15th Street: the August 2023 change, which rebuilt the corner (new
+# bike signals), is copied word for word from sf_quick_builds.yaml, because the corner
+# pages read this list and not that one. Read together, the two copies count once.
+# Not here:
+# - Lincoln and Sloat Quick-Build Connections: no limits found;
+# - Winston Drive: its only corner is its end;
+# - 20th Avenue Neighborway away from Lincoln Way: no month found;
+# - short upgrades found only in the bike network data.
+- city: san-francisco
+  streets:
+  - 16th Street
+  - Valencia Street
+  at:
+  - 37.76492
+  - -122.42191
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - Sparrow Street
+  - Valencia Street
+  at:
+  - 37.76572
+  - -122.42199
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 15th Street
+  - Valencia Street
+  at:
+  - 37.76655
+  - -122.42207
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running pilot, with new bike signals
+      here
+    label: Valencia Street (15th to 23rd) pilot; it ends the 2019 pilot's period here.
+    source: https://www.sfmta.com/media/39451/download
+  - month: 2025-05
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 23rd Street
+  - Valencia Street
+  at:
+  - 37.7537
+  - -122.42082
+  changes:
+  - month: 2023-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 22nd Street
+  - Valencia Street
+  at:
+  - 37.7553
+  - -122.42097
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - Hill Street
+  - Valencia Street
+  at:
+  - 37.7561
+  - -122.42105
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 21st Street
+  - Valencia Street
+  at:
+  - 37.75691
+  - -122.42113
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - Liberty Street
+  - Valencia Street
+  at:
+  - 37.7577
+  - -122.42121
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 20th Street
+  - Valencia Street
+  at:
+  - 37.7585
+  - -122.42128
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 19th Street
+  - Valencia Street
+  at:
+  - 37.7601
+  - -122.42144
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 18th Street
+  - Valencia Street
+  at:
+  - 37.7617
+  - -122.42159
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - Sycamore Street
+  - Valencia Street
+  at:
+  - 37.76257
+  - -122.42168
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Valencia Street
+  at:
+  - 37.7633
+  - -122.42175
+  changes:
+  - month: 2023-08
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) center-running bikeway pilot
+    label: Valencia Street (15th to 23rd) center-running bikeway pilot.
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2025-05
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Valencia Street (15th to 23rd) curbside protected bike lanes
+    label: Valencia Street (15th to 23rd) curbside protected bike lanes.
+    source: https://www.axios.com/local/san-francisco/2025/05/09/valencia-street-new-curbside-bike-lane-unveiled
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Berry Street
+  at:
+  - 37.77754
+  - -122.39113
+  changes:
+  - month: 2024-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Bay Trail to Townsend) protected bikeway
+    label: 3rd Street (Bay Trail to Townsend) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - King Street
+  at:
+  - 37.77808
+  - -122.39182
+  changes:
+  - month: 2024-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Bay Trail to Townsend) protected bikeway
+    label: 3rd Street (Bay Trail to Townsend) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Townsend Street
+  at:
+  - 37.77887
+  - -122.39278
+  changes:
+  - month: 2024-03
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Bay Trail to Townsend) protected bikeway
+    label: 3rd Street (Bay Trail to Townsend) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Toni Stone Crossing
+  at:
+  - 37.77537
+  - -122.38995
+  changes:
+  - month: 2024-03
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Bay Trail to Townsend) protected bikeway
+    label: 3rd Street (Bay Trail to Townsend) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Toni Stone Crossing
+  at:
+  - 37.77638
+  - -122.39006
+  changes:
+  - month: 2024-03
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 3rd Street (Bay Trail to Townsend) protected bikeway
+    label: 3rd Street (Bay Trail to Townsend) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Potrero Avenue
+  at:
+  - 37.76449
+  - -122.40744
+  changes:
+  - month: 2024-06
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Utah Street
+  at:
+  - 37.76455
+  - -122.40644
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Vermont Street
+  at:
+  - 37.76467
+  - -122.40451
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Kansas Street
+  at:
+  - 37.76472
+  - -122.40353
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Rhode Island Street
+  at:
+  - 37.76479
+  - -122.40258
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - De Haro Street
+  at:
+  - 37.76485
+  - -122.40163
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Wisconsin Street
+  at:
+  - 37.76497
+  - -122.39966
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Arkansas Street
+  at:
+  - 37.76503
+  - -122.39872
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Connecticut Street
+  at:
+  - 37.76508
+  - -122.39774
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Mississippi Street
+  at:
+  - 37.76525
+  - -122.39486
+  changes:
+  - month: 2024-06
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: 17th Street (Potrero to Pennsylvania) protected bikeway
+    label: 17th Street (Potrero to Pennsylvania) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Bush Street
+  at:
+  - 37.79133
+  - -122.39961
+  changes:
+  - month: 2023-01
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - California Street
+  at:
+  - 37.79322
+  - -122.39998
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Sacramento Street
+  at:
+  - 37.79414
+  - -122.40016
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Washington Street
+  at:
+  - 37.79587
+  - -122.40051
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Jackson Street
+  at:
+  - 37.79678
+  - -122.4007
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Pacific Avenue
+  at:
+  - 37.79766
+  - -122.40088
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Broadway
+  at:
+  - 37.79859
+  - -122.40107
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Battery Street
+  - Vallejo Street
+  at:
+  - 37.79953
+  - -122.40126
+  changes:
+  - month: 2023-01
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Battery Street (Market to Broadway) protected bikeway
+    label: Battery Street (Market to Broadway) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Market Street
+  - Sansome Street
+  - Sutter Street
+  at:
+  - 37.79021
+  - -122.40045
+  changes:
+  - month: 2023-01
+    note_only: ends_here
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bush Street
+  - Sansome Street
+  at:
+  - 37.79118
+  - -122.40077
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - California Street
+  - Sansome Street
+  at:
+  - 37.79307
+  - -122.40115
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Commercial Street
+  - Sansome Street
+  at:
+  - 37.79443
+  - -122.40143
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Clay Street
+  - Sansome Street
+  at:
+  - 37.79486
+  - -122.40152
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Jackson Street
+  - Sansome Street
+  at:
+  - 37.79663
+  - -122.40188
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Pacific Avenue
+  - Sansome Street
+  at:
+  - 37.79751
+  - -122.40205
+  changes:
+  - month: 2023-01
+    cutoff: confirmed
+    kind: other
+    map_label: Sansome Street (Market to Broadway) quick-build with posts
+    label: Sansome Street (Market to Broadway) quick-build with posts.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Helena Street
+  at:
+  - 37.73632
+  - -122.40673
+  changes:
+  - month: 2023-09
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Industrial Street
+  at:
+  - 37.73797
+  - -122.40694
+  changes:
+  - month: 2023-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Waterloo Street
+  at:
+  - 37.7392
+  - -122.40702
+  changes:
+  - month: 2023-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Cortland Avenue
+  at:
+  - 37.73958
+  - -122.40698
+  changes:
+  - month: 2023-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Flower Street
+  at:
+  - 37.7425
+  - -122.40567
+  changes:
+  - month: 2023-09
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Bayshore Boulevard
+  - Oakdale Avenue
+  at:
+  - 37.74307
+  - -122.40527
+  changes:
+  - month: 2023-09
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway
+    label: Bayshore Boulevard (Oakdale to Industrial) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Polk Street
+  at:
+  - 37.80623
+  - -122.42386
+  changes:
+  - month: 2026-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beach Street (Van Ness to Columbus) two-way separated bikeway
+    label: Beach Street (Van Ness to Columbus) two-way separated bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Larkin Street
+  at:
+  - 37.80645
+  - -122.42222
+  changes:
+  - month: 2026-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beach Street (Van Ness to Columbus) two-way separated bikeway
+    label: Beach Street (Van Ness to Columbus) two-way separated bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Hyde Street
+  at:
+  - 37.80667
+  - -122.42056
+  changes:
+  - month: 2026-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beach Street (Van Ness to Columbus) two-way separated bikeway
+    label: Beach Street (Van Ness to Columbus) two-way separated bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Columbus Avenue
+  at:
+  - 37.8068
+  - -122.4195
+  changes:
+  - month: 2026-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Beach Street (Van Ness to Columbus) two-way separated bikeway
+    label: Beach Street (Van Ness to Columbus) two-way separated bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Jones Street
+  at:
+  - 37.80708
+  - -122.41728
+  changes:
+  - month: 2026-10
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting'
+    label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Taylor Street
+  at:
+  - 37.80728
+  - -122.41563
+  changes:
+  - month: 2026-10
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting'
+    label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Mason Street
+  at:
+  - 37.80749
+  - -122.41399
+  changes:
+  - month: 2026-10
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting'
+    label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Powell Street
+  at:
+  - 37.8077
+  - -122.41235
+  changes:
+  - month: 2026-10
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting'
+    label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Beach Street
+  - Grant Avenue
+  - The Embarcadero
+  at:
+  - 37.80814
+  - -122.40925
+  changes:
+  - month: 2026-10
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting'
+    label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Dr. Carlton B. Goodlett Place
+  - Grove Street
+  - Polk Street
+  at:
+  - 37.77849
+  - -122.41825
+  changes:
+  - month: 2024-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Dr. Carlton B. Goodlett Place (Grove to McAllister) protected bikeway
+    label: Dr. Carlton B. Goodlett Place (Grove to McAllister) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Dr. Carlton B. Goodlett Place
+  - McAllister Street
+  - Polk Street
+  at:
+  - 37.78028
+  - -122.41862
+  changes:
+  - month: 2024-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Dr. Carlton B. Goodlett Place (Grove to McAllister) protected bikeway
+    label: Dr. Carlton B. Goodlett Place (Grove to McAllister) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Evans Avenue
+  - Napoleon Street
+  - Toland Street
+  at:
+  - 37.74721
+  - -122.39596
+  changes:
+  - month: 2022-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway
+    label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Cesar Chavez Street
+  - Evans Avenue
+  at:
+  - 37.74969
+  - -122.39728
+  changes:
+  - month: 2022-10
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway
+    label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Evans Avenue
+  - Rankin Street
+  at:
+  - 37.74511
+  - -122.39219
+  changes:
+  - month: 2022-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway
+    label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Evans Avenue
+  - Selby Street
+  at:
+  - 37.74617
+  - -122.39407
+  changes:
+  - month: 2022-10
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway
+    label: Evans Avenue (Cesar Chavez to 3rd) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Frida Kahlo Way
+  - Geneva Avenue
+  - Ocean Avenue
+  at:
+  - 37.72301
+  - -122.45234
+  changes:
+  - month: 2024-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Frida Kahlo Way (Judson to Ocean/Geneva) protected bikeway
+    label: Frida Kahlo Way (Judson to Ocean/Geneva) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Broadway
+  - Franklin Street
+  at:
+  - 37.79554
+  - -122.42508
+  changes:
+  - month: 2022-12
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones'
+    label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Franklin Street
+  - Green Street
+  at:
+  - 37.79742
+  - -122.42546
+  changes:
+  - month: 2022-12
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones'
+    label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Franklin Street
+  - Union Street
+  at:
+  - 37.79835
+  - -122.42564
+  changes:
+  - month: 2022-12
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones'
+    label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 14th Street
+  - Guerrero Street
+  at:
+  - 37.76801
+  - -122.42441
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Duboce Avenue
+  - Guerrero Street
+  at:
+  - 37.76974
+  - -122.42459
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 19th Street
+  - Guerrero Street
+  at:
+  - 37.75997
+  - -122.42364
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 18th Street
+  - Guerrero Street
+  at:
+  - 37.76157
+  - -122.42379
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Street
+  - Guerrero Street
+  at:
+  - 37.76317
+  - -122.42396
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Camp Street
+  - Guerrero Street
+  at:
+  - 37.76397
+  - -122.42398
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 16th Street
+  - Guerrero Street
+  at:
+  - 37.76479
+  - -122.4241
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 15th Street
+  - Guerrero Street
+  at:
+  - 37.7664
+  - -122.42426
+  changes:
+  - month: 2024-08
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones'
+    label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Hyde Street
+  at:
+  - 37.78166
+  - -122.41553
+  changes:
+  - month: 2023-12
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Hyde Street
+  - Turk Street
+  at:
+  - 37.78259
+  - -122.41572
+  changes:
+  - month: 2023-12
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Eddy Street
+  - Hyde Street
+  at:
+  - 37.78352
+  - -122.4159
+  changes:
+  - month: 2023-12
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Ellis Street
+  - Hyde Street
+  at:
+  - 37.78446
+  - -122.41609
+  changes:
+  - month: 2023-12
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Hyde Street
+  - O'Farrell Street
+  at:
+  - 37.78539
+  - -122.41628
+  changes:
+  - month: 2023-12
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Geary Street
+  - Hyde Street
+  at:
+  - 37.78632
+  - -122.41647
+  changes:
+  - month: 2023-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Hyde Street
+  - McAllister Street
+  at:
+  - 37.78073
+  - -122.41534
+  changes:
+  - month: 2023-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: road_diet
+    map_label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane'
+    label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Skyline Boulevard
+  - Zoo Road
+  at:
+  - 37.73155
+  - -122.49899
+  changes:
+  - month: 2024-03
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Lake Merced Boulevard (Skyline to Higuera) protected bikeway
+    label: Lake Merced Boulevard (Skyline to Higuera) protected bikeway.
+    source: https://data.sf.gov/d/ygmz-vaxd
+- city: san-francisco
+  streets:
+  - Lake Merced Boulevard
+  - Winston Drive
+  at:
+  - 37.72702
+  - -122.48395
+  changes:
+  - month: 2024-03
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Lake Merced Boulevard (Skyline to Higuera) protected bikeway
+    label: Lake Merced Boulevard (Skyline to Higuera) protected bikeway.
+    source: https://data.sf.gov/d/ygmz-vaxd
+- city: san-francisco
+  streets:
+  - John Muir Drive
+  - Lake Merced Boulevard
+  at:
+  - 37.7081
+  - -122.48575
+  changes:
+  - month: 2025-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Lake Merced Boulevard (Brotherhood to John Muir) protected bikeway
+    label: Lake Merced Boulevard (Brotherhood to John Muir) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Lake Merced Boulevard
+  - Lake Merced Hill Street
+  at:
+  - 37.71133
+  - -122.48541
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Lake Merced Boulevard (Brotherhood to John Muir) protected bikeway
+    label: Lake Merced Boulevard (Brotherhood to John Muir) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 9th Street
+  - Larkin Street
+  - Market Street
+  at:
+  - 37.7776
+  - -122.41636
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Grove Street
+  - Larkin Street
+  at:
+  - 37.77869
+  - -122.41662
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - McAllister Street
+  at:
+  - 37.7805
+  - -122.41699
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Golden Gate Avenue
+  - Larkin Street
+  at:
+  - 37.78145
+  - -122.41717
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Eddy Street
+  - Larkin Street
+  at:
+  - 37.78332
+  - -122.41755
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - Willow Street
+  at:
+  - 37.78378
+  - -122.41764
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Ellis Street
+  - Larkin Street
+  at:
+  - 37.78425
+  - -122.41774
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - O'Farrell Street
+  at:
+  - 37.78518
+  - -122.41792
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - Myrtle Street
+  at:
+  - 37.78565
+  - -122.41802
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Geary Street
+  - Larkin Street
+  at:
+  - 37.78611
+  - -122.41811
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - Post Street
+  at:
+  - 37.78704
+  - -122.41829
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Larkin Street
+  - Sutter Street
+  at:
+  - 37.78798
+  - -122.41848
+  changes:
+  - month: 2026-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing'
+    label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - La Playa Street
+  - Lincoln Way
+  - Martin Luther King Junior Drive
+  at:
+  - 37.76405
+  - -122.50943
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 41st Avenue
+  - Chain of Lakes Drive East
+  - Lincoln Way
+  at:
+  - 37.76441
+  - -122.50085
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 31st Avenue
+  - Lincoln Way
+  at:
+  - 37.76488
+  - -122.49014
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 30th Avenue
+  - Lincoln Way
+  at:
+  - 37.76493
+  - -122.48906
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 25th Avenue
+  - Lincoln Way
+  at:
+  - 37.76517
+  - -122.48371
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 23rd Avenue
+  - Lincoln Way
+  at:
+  - 37.76526
+  - -122.48156
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 20th Avenue
+  - Lincoln Way
+  at:
+  - 37.76541
+  - -122.47832
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+  - month: 2026-05
+    cutoff: confirmed
+    kind: signal
+    map_label: New bike signal at Lincoln Way and 20th Avenue
+    label: New bike signal at Lincoln Way and 20th Avenue.
+    source: https://www.sfcta.org/blogs/two-safety-projects-complete-larkin-street-and-20th-avenue
+- city: san-francisco
+  streets:
+  - 18th Avenue
+  - Lincoln Way
+  at:
+  - 37.7655
+  - -122.47621
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 17th Avenue
+  - Lincoln Way
+  at:
+  - 37.76555
+  - -122.47513
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 15th Avenue
+  - Lincoln Way
+  at:
+  - 37.76564
+  - -122.47294
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Funston Avenue
+  - Lincoln Way
+  at:
+  - 37.76574
+  - -122.47075
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 9th Avenue
+  - Lincoln Way
+  at:
+  - 37.76593
+  - -122.46646
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 7th Avenue
+  - Lincoln Way
+  at:
+  - 37.76602
+  - -122.46433
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 6th Avenue
+  - Lincoln Way
+  at:
+  - 37.76607
+  - -122.46325
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 5th Avenue
+  - Lincoln Way
+  at:
+  - 37.76612
+  - -122.46218
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Kezar Drive
+  - Lincoln Way
+  at:
+  - 37.76626
+  - -122.46018
+  changes:
+  - month: 2024-05
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing'
+    label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 4th Street
+  - Mission Bay Boulevard South
+  at:
+  - 37.77058
+  - -122.39119
+  changes:
+  - month: 2026-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: traffic_calming
+    map_label: Mission Bay Boulevard (4th to 6th) speed tables
+    label: Mission Bay Boulevard (4th to 6th) speed tables.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Merrimac Street
+  - Mission Bay Boulevard North
+  at:
+  - 37.7709
+  - -122.39289
+  changes:
+  - month: 2026-08
+    cutoff: confirmed
+    kind: traffic_calming
+    map_label: Mission Bay Boulevard (4th to 6th) speed tables
+    label: Mission Bay Boulevard (4th to 6th) speed tables.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 43rd Avenue
+  - Sloat Boulevard
+  at:
+  - 37.73522
+  - -122.5011
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Great Highway
+  - Great Highway Extension
+  - Sloat Boulevard
+  at:
+  - 37.73538
+  - -122.5067
+  changes:
+  - month: 2025-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 45th Avenue
+  - Sloat Boulevard
+  at:
+  - 37.73548
+  - -122.50313
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - Skyline Boulevard
+  - Sloat Boulevard
+  at:
+  - 37.73378
+  - -122.49712
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 39th Avenue
+  - Sloat Boulevard
+  at:
+  - 37.73388
+  - -122.49657
+  changes:
+  - month: 2025-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 41st Avenue
+  - Sloat Boulevard
+  at:
+  - 37.73435
+  - -122.49921
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 42nd Avenue
+  - Sloat Boulevard
+  at:
+  - 37.73491
+  - -122.5001
+  changes:
+  - month: 2025-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Sloat Boulevard (Great Highway to Skyline) protected bikeway
+    label: Sloat Boulevard (Great Highway to Skyline) protected bikeway.
+    source: https://www.sfmta.com/media/45538/download
+- city: san-francisco
+  streets:
+  - 11th Street
+  - Folsom Street
+  at:
+  - 37.77184
+  - -122.41401
+  changes:
+  - month: 2026-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 10th Street
+  - Folsom Street
+  at:
+  - 37.7728
+  - -122.41281
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 9th Street
+  - Folsom Street
+  at:
+  - 37.77377
+  - -122.41163
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 8th Street
+  - Folsom Street
+  at:
+  - 37.77499
+  - -122.41008
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Hallam Street
+  - Rausch Street
+  at:
+  - 37.77592
+  - -122.40891
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Langton Street
+  at:
+  - 37.77632
+  - -122.4084
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 7th Street
+  - Folsom Street
+  at:
+  - 37.77678
+  - -122.40783
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Moss Street
+  at:
+  - 37.77718
+  - -122.40731
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Sherman Street
+  at:
+  - 37.7774
+  - -122.40703
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Columbia Square Street
+  - Folsom Street
+  at:
+  - 37.77786
+  - -122.40645
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Harriet Street
+  at:
+  - 37.77813
+  - -122.40611
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Folsom Street
+  at:
+  - 37.77851
+  - -122.40563
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Falmouth Street
+  - Folsom Street
+  at:
+  - 37.77947
+  - -122.40447
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 5th Street
+  - Folsom Street
+  at:
+  - 37.78026
+  - -122.40339
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 4th Street
+  - Folsom Street
+  at:
+  - 37.78205
+  - -122.4012
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Mabini Street
+  at:
+  - 37.78268
+  - -122.40041
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 3rd Street
+  - Folsom Street
+  at:
+  - 37.78378
+  - -122.39902
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - Folsom Street
+  - Hawthorne Street
+  at:
+  - 37.78468
+  - -122.39787
+  changes:
+  - month: 2026-12
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Folsom Street
+  at:
+  - 37.78555
+  - -122.39677
+  changes:
+  - month: 2026-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: protected_bike_lane
+    map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
+    label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
+    source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
