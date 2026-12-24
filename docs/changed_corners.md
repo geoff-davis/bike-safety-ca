@@ -77,6 +77,7 @@ Palo Alto and Los Altos.
 ### What counts as a change
 
 The changes come from lists in `config/streets/`, one per city or source.
+`change_files.yaml` there says which lists each city uses.
 
 - **San Francisco.** SFMTA's quick-build updates and project pages. Each change is dated
   to the month a source gives for the end of the work. Three projects are marked paint
@@ -321,7 +322,9 @@ Francisco drop" on the [method page](change_evaluation_method.md).
 - `python -m bike_safety_ca.checks.rough_change` decides each corner's state
   (`watching`, `noted` or `cleared`) and writes `rough_change.json` in the city's output
   folder. `--watch-years` (default 4) sets the watch, and `--keep-flagged` keeps the
-  short years (Los Altos). It needs the city's ranking
+  short years (Los Altos). It reads the city's lists from
+  `config/streets/change_files.yaml` and records them in `rough_change.json`; the site
+  build stops when a city's folder was made from other lists. It needs the city's ranking
   (`ranking/intersection_ranking.csv` in the same folder) and stops with an error
   without it.
 - `report/changed.py` turns that file into the map's marks and notes.

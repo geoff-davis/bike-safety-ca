@@ -47,7 +47,7 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca import links
-from bike_safety_ca.checks import reporting
+from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import crash_history
@@ -5900,10 +5900,34 @@ def _same_pdf(root: Path, pdf: object, saved: dict[str, Any]) -> bool:
     return path.is_file() and plan_items.sha256(path) == saved["pdf_sha256"]
 
 
+def check_change_lists(site: Site) -> None:
+    """Stop when a city's folder was not made from its street-change lists as they
+    are now (``checks.change_files``), naming every such city: its changed corners would be
+    ranked as if nothing had been done there."""
+    folder = site.repo / change_files.STREETS if site.repo is not None else None
+    # A config outside the repository has no lists (the repository's own file is tested for).
+    if folder is None or not (folder / change_files.MAPPING).is_file():
+        return
+    lists = change_files.load(folder)
+    wrong = [
+        f"{city.name}: {city.folder / changed.FILE} {why}"
+        for city in site.cities
+        if (
+            why := change_files.problem(city.folder / changed.FILE, city.id, lists.get(city.id, []))
+        )
+    ]
+    if wrong:
+        raise ValueError(
+            "street changes: run checks.rough_change, then the report step, again for\n  "
+            + "\n  ".join(wrong)
+        )
+
+
 def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False) -> list[Path]:
     """Write the site to ``out`` and check it; returns the pages written. With
     ``reports``, also each city's printable report where cities.yaml switches it on."""
     _STATES.clear()  # one build's: the next reads the route studies again (SK-03)
+    check_change_lists(site)
     _fresh(out)
     written: list[Path] = []
 
