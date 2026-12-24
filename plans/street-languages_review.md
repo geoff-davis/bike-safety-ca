@@ -3,7 +3,7 @@
 ## Current state
 
 - Status: complete
-- Next action: none; accepted in round 2. Merges after #512
+- Next action: none; accepted, merging
 - Base commit: `144fe2c` (the head of `core-package`, #512, accepted in its own loops); snapshot: `/tmp/bsc-review/street-languages-r2/`
 - Open findings: none
 - Decisions needed from the user: none
@@ -51,4 +51,20 @@
 - Tree: a888788325edf86144cf84597c2c20f9b0299ec1
 - SL-01 and SL-02 resolved. On the synthetic grid, both attached and separate Dutch PLN and the German abbreviation containing a soft hyphen placed the crash at the same corner as the corresponding full spelling.
 - All 128 focused tests passed. I also checked 165 variants with a soft hyphen, zero-width joiner or zero-width space inserted at each position in the configured endings. Each matched its expanded spelling and satisfied both key identities. No remaining blocking findings.
+- Verdict: accepted
+
+## Handoff, street-languages-2, round 1
+
+- Loop `street-languages-2`, round 1 of at most 3; reviewer `bsc-reviewer`, lock `/tmp/bsc-review/reviewer.lock` names `bsc-core-package`; reply only by appending here; expires (UTC) 2026-12-24T15:22:53Z
+- Tree: `c9a3ce42c85137a171c06d1702efc9b4cbcb81ec`; snapshot `/tmp/bsc-review/street-languages-m1/`; `staged.diff` is against #512's final commit 799d541, which holds the latest main (5cf2e41)
+- Tier: Small
+- Intended behavior: the change accepted in the last loop (tree a888788), with #512's final commit merged in. No conflicts, nothing edited by hand.
+- Verification: `make check` passed on this tree (2,610 tests).
+- Please look at: whether anything #515 added needs the new required `names` argument, or relies on the old name rules.
+
+## Verdict, street-languages-2, round 1
+
+- Tree: c9a3ce42c85137a171c06d1702efc9b4cbcb81ec
+- No blocking findings. The grouped route labels from #515 use `facts.street_name` and require no junction argument. I confirmed that “Peña Road” keeps its spelling in the display label and still has the California key `PE A ROAD`. The California junction wrappers supply `names=CALIFORNIA` to the shared functions.
+- The staged diff passed the reverse application check. All 130 focused tests passed, including both grouped-stretch regressions and the language, California naming, junction and standalone package suites. I checked the merged snapshot against the supplied PR diff. No separate merge diff was supplied.
 - Verdict: accepted

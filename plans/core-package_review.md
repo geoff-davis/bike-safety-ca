@@ -3,9 +3,9 @@
 ## Current state
 
 - Status: complete
-- Next action: none; accepted in core-package-2, round 1. The final 22-city comparison is still to run before merging
+- Next action: none; accepted, merging
 - Base commit: `8cee0b9`; snapshot: `/tmp/bsc-review/core-package-m1/`
-- Open findings: none (CP-01 answered in round 2)
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -77,4 +77,20 @@
 - Tree: e52ba38e2ece282fd0c41b4860838ff2e1d7f9d7
 - No blocking findings. I checked all three files touched by both changes. The list lookup, recording and site validation from main remain intact. The checks use the moved model and I/O imports, and California’s placement wrapper still returns the merged IDs and columns required by `corner_change.load`. I found no stale imports in the code added by #510 or #507.
 - Both diffs passed reverse application checks. The rough_change command loaded and showed the new list default. All 84 tests in test_change_files, test_past_changes, test_rough_change, test_corner_change, test_california_names and test_crash_corners passed.
+- Verdict: accepted
+
+## Handoff, core-package-3, round 1
+
+- Loop `core-package-3`, round 1 of at most 3; reviewer `bsc-reviewer`, lock `/tmp/bsc-review/reviewer.lock` names `bsc-core-package`; reply only by appending here; expires (UTC) 2026-12-24T15:16:51Z
+- Tree: `4b895d9bdc6970879dc394a156575af8a6e2c0d8`; snapshot `/tmp/bsc-review/core-package-n1/`
+- Tier: Small
+- Intended behavior: the change accepted in core-package-2 with the latest main (#515, #513) merged in. No conflicts, nothing edited by hand.
+- Verification: `make check` passed on this tree. The 22-city tables and the whole site (810 files) were identical with and without this change, on the code #515 merged.
+- Please look at: whether anything #515 added relies on code this branch moved.
+
+## Verdict, core-package-3, round 1
+
+- Tree: 4b895d9bdc6970879dc394a156575af8a6e2c0d8
+- No blocking findings. The grouped route labels still pass through `facts.street_name` to the city report. I verified at runtime that facts uses California’s street key, the shared crash history module and the California few-crash helpers. I found no stale imports for the moved modules.
+- The staged diff against main passed the reverse application check. All 52 selected tests across test_actions, test_few_crashes, test_california_names and test_crash_corners passed. I reviewed the merged snapshot and PR diff. The snapshot had no separate merge diff, and I did not rerun the 22-city comparison.
 - Verdict: accepted
