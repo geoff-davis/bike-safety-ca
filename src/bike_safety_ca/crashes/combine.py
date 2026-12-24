@@ -35,7 +35,15 @@ import pandas as pd
 log = logging.getLogger(__name__)
 
 # The columns that name one crash in a crash table, in the order looked for.
-CRASH_IDS = ("merged_id", "ccrs_collision_id", "CASE_ID", "case_id", "COLLISION_ID", "collision_id")
+CRASH_IDS = (
+    "crash_id",
+    "merged_id",
+    "ccrs_collision_id",
+    "CASE_ID",
+    "case_id",
+    "COLLISION_ID",
+    "collision_id",
+)
 
 # A table written in several coordinate systems ends in the system's number
 # (``crashes_merged_26910.parquet``); one table, whichever folder holds which.

@@ -441,7 +441,9 @@ In the code:
   ("motor-vehicle-only"). Crashes with no injury are not used, because TIMS
   holds injury crashes only.
 - A **child crash** is a bike crash in which any cyclist's recorded age is at
-  or under `child_max_age` (18 in every config here). A crash with no
+  or under `child_max_age` (18 in every config here). A cyclist is anyone
+  coded as one, or coded otherwise with a bicycle as the vehicle: the rule the
+  crash map draws by. A crash with no
   cyclist's age recorded counts toward all cyclists but not toward children.
 - A crash **at an intersection** is one placed there by the rules in
   section 7.5. Crashes between intersections are not used by this model;

@@ -40,8 +40,7 @@ from shapely.strtree import STRtree
 from bike_safety_ca import ADULT, CHILD, links
 from bike_safety_ca.checks import reporting
 from bike_safety_ca.config import Config
-from bike_safety_ca.crashes.groups import BICYCLE as BICYCLE_PARTY
-from bike_safety_ca.crashes.groups import MAX_AGE
+from bike_safety_ca.crashes.groups import MAX_AGE, rides
 from bike_safety_ca.io import CRS_WGS84
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.names import corridor
@@ -235,7 +234,8 @@ def snap(nominal: float, candidates: list[float]) -> tuple[float, bool]:
 
 
 def party_kind(party_type: str, vehicle: str) -> str:
-    if party_type == BICYCLE_PARTY or vehicle == "L":
+    party_type, vehicle = party_type.strip(), vehicle.strip()
+    if rides(party_type, vehicle):
         return codes.BICYCLE
     if party_type == PEDESTRIAN_PARTY or vehicle == "N":
         return codes.PEDESTRIAN

@@ -3,9 +3,11 @@
 A crash is a child bike crash if any cyclist in it is at or under the
 child age, an adult bike crash if a cyclist is older than that, and a
 bike crash of unrecorded age if it involved a bicycle but no cyclist's age
-is known.  All three count toward "all cyclists"; only the first counts as a
-child crash, so child figures cover known ages only.  A crash with no cyclist
-or pedestrian is motor-vehicle-only.  Everything else (pedestrian crashes) is
+is known.  A cyclist is anyone on a bicycle (``rides``), and a crash involved a
+bicycle if the report says so or lists a party coded as a cyclist.  All three
+count toward "all cyclists"; only the first counts as a child crash, so child
+figures cover known ages only.  A crash with no cyclist or pedestrian is
+motor-vehicle-only.  Everything else (pedestrian crashes) is
 "Other" and is not used.
 """
 
@@ -24,6 +26,7 @@ from bike_safety_ca.io import crs_tag
 
 OTHER = "Other"
 BICYCLE = "4"  # PARTY_TYPE code
+BICYCLE_VEHICLE = "L"  # STWD_VEHICLE_TYPE code
 # How sure the location is, and the injury severity (for ``checks.sensitivity.by_severity``).
 OPTIONAL = ["offset_direction_missing", "reported_offset_m", "COLLISION_SEVERITY"]
 MAX_AGE = 100  # larger values are placeholders for an unknown age
@@ -40,6 +43,33 @@ COLUMNS = [
     "SECONDARY_RD",
     "geometry",
 ]
+
+
+def rides(party_type: str, vehicle: str) -> bool:
+    """Whether a party was on a bicycle: coded as a cyclist, or coded as something else
+    (a driver, say) with a bicycle as the vehicle.  The one rule for the groups, the
+    summaries, the map and the standard table."""
+    return party_type.strip() == BICYCLE or vehicle.strip() == BICYCLE_VEHICLE
+
+
+def riders(parties: pd.DataFrame) -> pd.Series:
+    """``rides`` for each row of a party table; by party type alone where the table has
+    no vehicle types."""
+    types = parties.PARTY_TYPE.astype("string").fillna("")
+    vehicles = pd.Series("", index=parties.index, dtype="string")
+    if "STWD_VEHICLE_TYPE" in parties:
+        vehicles = parties.STWD_VEHICLE_TYPE.astype("string").fillna("")
+    found = [rides(t, v) for t, v in zip(types, vehicles, strict=True)]
+    return pd.Series(found, index=parties.index, dtype=bool)
+
+
+def with_bicycle(crashes: pd.DataFrame, parties: pd.DataFrame) -> pd.Series:
+    """Whether each crash involved a bicycle: its report says so, or lists a coded cyclist.
+    A bicycle as some other party's vehicle is not enough: in a crash reported as having
+    none, that is more often a parked bicycle or a slip."""
+    coded = parties.PARTY_TYPE.astype("string").str.strip().eq(BICYCLE).fillna(False)
+    listed = crashes.merged_id.isin(parties.CASE_ID[coded])
+    return crashes.bike_involved.astype(bool) | listed
 
 
 def group_crashes(
@@ -63,16 +93,16 @@ def group_crashes(
 
     age = pd.to_numeric(parties.PARTY_AGE, errors="coerce")
     age = age.where(age.between(0, MAX_AGE))
-    cyclist = parties.PARTY_TYPE.astype("string").str.strip().eq(BICYCLE)
+    cyclist = riders(parties)
     child = set(parties.CASE_ID[cyclist & age.le(child_max_age)])
     adult = set(parties.CASE_ID[cyclist & age.gt(child_max_age)])
 
-    motor_only = ~kept.bike_involved.astype(bool) & ~kept.ped_involved.astype(bool)
+    bicycle = with_bicycle(kept, parties)
     kept["group"] = OTHER
-    kept.loc[motor_only, "group"] = CAR
-    kept.loc[kept.bike_involved.astype(bool), "group"] = UNKNOWN_AGE
-    kept.loc[kept.merged_id.isin(adult), "group"] = ADULT
-    kept.loc[kept.merged_id.isin(child), "group"] = CHILD
+    kept.loc[~bicycle & ~kept.ped_involved.astype(bool), "group"] = CAR
+    kept.loc[bicycle, "group"] = UNKNOWN_AGE
+    kept.loc[bicycle & kept.merged_id.isin(adult), "group"] = ADULT
+    kept.loc[bicycle & kept.merged_id.isin(child), "group"] = CHILD
     return kept
 
 
@@ -84,7 +114,9 @@ def load(
     # Tables built before these columns existed, or without centerlines, lack them.
     extra = [name for name in OPTIONAL if name in pq.read_schema(path).names]
     crashes = gpd.read_parquet(path, columns=[*COLUMNS, *extra])
+    people = folder / "parties_merged.parquet"
+    named = ["CASE_ID", "PARTY_TYPE", "PARTY_AGE", "STWD_VEHICLE_TYPE"]
     parties = pd.read_parquet(
-        folder / "parties_merged.parquet", columns=["CASE_ID", "PARTY_TYPE", "PARTY_AGE"]
+        people, columns=[name for name in named if name in pq.read_schema(people).names]
     )
     return group_crashes(crashes, parties, child_max_age, area)
