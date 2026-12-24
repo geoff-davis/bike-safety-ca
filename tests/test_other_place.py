@@ -192,7 +192,9 @@ def test_a_place_may_record_deaths_alone_or_no_severity(tmp_path: Path, deaths: 
     said = json.dumps(found, ensure_ascii=False).lower()
     for word in ("injur", "serious", "worst", "severity", "not recorded", "undefined"):
         assert word not in said, word
-    assert ("someone died" in found["18"]) == ("someone died" in found["14"]) == deaths
+    assert (
+        ("black dot: someone died here" in found["18"]) == ("someone died" in found["14"]) == deaths
+    )
     assert [("Someone died" in pop) for pop in found["pop"]] == [False, False, deaths, False]
     assert ("Someone died in 1 of them" in found["site"]) == deaths
     assert ("Someone died" in found["one"]) == ("Black: someone died" in found["time"]) == deaths
@@ -233,9 +235,12 @@ def test_the_page_runs_with_any_one_thing_not_recorded(missing: str) -> None:
 @pytest.mark.parametrize("calm", [True, False])
 def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
     # 100 intersections with one crash and one with two; 100 crashes mid-block, one a death.
-    sites = [{"i": i, "lat": 34.05, "lon": -118.05, "n": f"Corner {i}"} for i in range(101)]
-    rows = [_crash(si=i, sv="", k=f"a{i}") for i in [*range(101), 100]]
-    rows += [_crash(si=None, sv="1" if i == 0 else "", k=f"b{i}") for i in range(100)]
+    # They are spread over the window, so that a closer look holds fewer of them.
+    spread = [{"lat": 34.05, "lon": -118.09 + 0.0008 * i} for i in range(101)]
+    sites = [{"i": i, "n": f"Corner {i}", **spread[i]} for i in range(101)]
+    rows = [_crash(si=i, sv="", k=f"a{i}", **spread[i]) for i in [*range(101), 100]]
+    rows += [_crash(si=None, sv="1" if i == 0 else "", k=f"b{i}", **spread[i]) for i in range(100)]
+    rows[-101]["sv"] = "1"  # one of the two at the last corner
     place = replace(PLACE, severity={"1": "fatal"}, calm=calm)
     page = movement.page(
         rows, {k: [] for k in "MTLSP"}, [], CONFIG, (34.05, -118.05), sites, location=place
@@ -246,8 +251,16 @@ def test_a_phone_draws_fewer_marks_zoomed_out(calm: bool) -> None:
         "const out=[],sz=T_.map.getSize();for(const [x,z] of [[390,14],[1200,14],[390,15]]){"
         "T_.map._size={...sz,x};T_.view(z);"
         "out.push([layer.getLayers().filter(m=>m.of).length,T_.text(byId('panel').innerHTML)]);}"
+        "T_.map._size={...sz,x:390};const upTo=e=>{T_.map._b={...T_.map._b,e};draw();out.push([typeof calmed!=='undefined'&&calmed]);};"
+        "T_.view(14);const w=T_.map._b.w;for(const n of [101,70,50,70,101])upTo(w+.01+.0008*n);"
+        "const big=layer.getLayers().filter(m=>m.of&&m.of.i===100)[0];"
+        "out.push([big.o.fillColor===sevc(''),layer.getLayers().some(m=>m.o.radius===3&&m.o.fillColor===sevc('1'))]);"
         "console.log(JSON.stringify(out));",
     )
+    assert found.pop() == [True, True]  # its circle keeps its color, with a black dot in it
+    # Judged by the marks in the window, with some room before it switches back.
+    assert [c for (c,) in found[3:]] == ([True, True, False, False, True] if calm else [False] * 5)
+    found = found[:3]
     drawn = [n for n, _ in found]
     assert drawn[1] == 201 and drawn[2] >= 201  # wide, and closer in: all of them
     assert drawn[0] == (2 if calm else 201)

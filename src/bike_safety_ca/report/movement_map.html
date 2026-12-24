@@ -489,7 +489,7 @@ const TIPS={
  diagram:"A sketch of each crash at the intersection, drawn from each party's reported direction and movement. It is not a reconstruction of the crash.",
  light:/*?worst*/"The worst injury in the crash, then the lighting the officer recorded."/*/worst*//*!worst*/"The lighting the officer recorded."/*/worst*/,
 };
-const SEVTIP=/*SEVTIPS*/;/*?deaths*/const DIED=`<div class="row"><span><span class="sevdot" style="background:${sevc("1")}"></span>someone died</span></div>`;/*/deaths*/
+const SEVTIP=/*SEVTIPS*/;/*?deaths*/const DIED=`<div class="row"><span><span class="sevdot" style="background:${sevc("1")}"></span>black dot: someone died here</span></div>`;/*/deaths*/
 const COLLTIP={"broadside":"The front of one party hit the side of the other (a T-bone).","sideswipe":"The parties' sides touched as they passed.","rear end":"One party hit the back of the other.","head-on":"The parties' fronts met.","hit object":"A party hit a fixed object, not another road user."};
 const tip=(html,def)=>def?`<span tabindex="0" data-tip="${esc(def)}">${html}</span>`:html;
 const DIRN={N:"northbound",S:"southbound",E:"eastbound",W:"westbound"};
@@ -557,9 +557,10 @@ let cityAt=null;
 // The crashes in view and those the filters keep, as the last drawing counted them: a print that leaves some out says so.
 let inViewN=[0,0];/*?calm*/
 // On a phone a whole city's circles and dots run into each other (Place.calm): zoomed out, only the intersections with
-// CALMN crashes or more, and any death, are drawn, unless there are few marks. The lists and counts are of every crash all the same.
-const CALMN=2,SPARSE=150,small=()=>map.getSize().x<500;let calmed=false;
-const crowded=rs=>new Set(rs.map(r=>r.si===null?r:r.si)).size>SPARSE;
+// CALMN crashes or more, and any death, are drawn, while the window would hold more than SPARSE
+// marks. Once so it stays so at that zoom until well under that, so panning does not switch it back and forth. The lists and counts are of every crash all the same.
+const CALMN=2,SPARSE=150,small=()=>map.getSize().x<500;let calmed=false,calmZoom=null;
+const crowded=(rs,n=SPARSE)=>new Set(rs.map(r=>r.si===null?r:r.si)).size>n;
 const calmNote=()=>`Only intersections with ${CALMN} or more crashes${DATA.some(r=>r.sv==="1")?", and crashes where someone died,":""} are drawn here. Zoom in to see every crash.`;/*/calm*/
 // The corner whose pop-up is open (sel), as the address names it: its latitude and longitude to 5 decimals (see at). Or, among the
 // recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
@@ -926,7 +927,7 @@ const ovPop=(la,lo,n,sv,name)=>`<b>${esc(name||"Recorded bike crashes")}</b><br>
 const makeOv=()=>{if(ovMade)return;ovMade=true;const by=new Map();
   for(const r of DATA){const w=where(r),k=at(w[0],w[1]),s=String(r.sv in WORST?r.sv:"0"),o=by.get(k);
     if(!o)by.set(k,{w,n:1,sv:s,name:r.si!==null&&SITE[r.si]?SITE[r.si].n:""});else{o.n++;if(WORST[s]<WORST[o.sv])o.sv=s;}}
-  for(const o of [...by.values()].sort((a,b)=>b.n-a.n))L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(o.sv),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);};
+  for(const o of [...by.values()].sort((a,b)=>b.n-a.n))L_.circleMarker(o.w,{renderer:ovLines,radius:Math.min(radius(o.n),12)*.7,color:"#fff",weight:.8,fillColor:sevc(/*?worst*/o.sv/*/worst*//*!worst*/o.n>1?"":o.sv/*/worst*/),fillOpacity:.9}).bindPopup(()=>ovPop(o.w[0],o.w[1],o.n,o.sv,o.name)).addTo(ovCrash);};
 // A mark is sized by what it surrounds: the circle of every crash on the map at its corner (not those the filters keep, so the
 // filters never change a mark: CMM-01), the model's circle in its own view, or a small default.
 // The crashes panel stays about the crashes; one line says how many ringed corners are in view and where their list is.
@@ -1363,13 +1364,16 @@ function draw(){
     if(wide.length){if(lv===2)layout(wider);more=wide.filter(r=>within(r,0,0)).length;if(lv===2)layout(all);}}
   const seen=all.filter(r=>within(r,0,0));inViewN=[seen.length,all.length];const rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
-/*?calm*/    calmed=lv===0&&!inPrint&&small()&&crowded(all);
+/*?calm*/    const z=map.getZoom();calmed=lv===0&&!inPrint&&small()&&crowded(seen,calmed&&calmZoom===z?SPARSE*.7:SPARSE);calmZoom=z;
     const left=(o,rs)=>calmed&&(o===null||rs.length<CALMN)&&!(rs.some(r=>r.sv==="1")||old&&(old.of===o||old.of===rs[0])||hi&&rs.some(r=>r.pk===hi)||hk&&rs.some(r=>hk.has(r)));
-/*/calm*/    const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
+/*/calm*/    /*?deaths*/const died=[]; // over every circle, so that none hides one
+    /*/deaths*/const sites=bySite(all),near=new Set(rows.map(r=>r.si));if(stay&&SITE[stay.i]===stay)near.add(stay.i); // a circle carries every crash at its intersection, in view or not
     for(const [i,rs] of Object.entries(sites)){const s=SITE[i],dim=(hi&&!rs.some(r=>r.pk===hi))||(hk&&!rs.some(r=>hk.has(r)));if(!near.has(rs[0].si)/*?calm*/||left(s,rs)/*/calm*/)continue;
       mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length),color:lv===0?(inPrint?"#111":edge(worst(rs))):"#555",weight:lv===0?1.2:1.4,
-        fillColor:sevc(worst(rs)),fillOpacity:lv===0?(dim?.2:beyond([s.lat,s.lon])?.45:.85):0,opacity:dim?.3:1,dashArray:lv===0&&beyond([s.lat,s.lon])?"3 2":null}),s,()=>sitePopup(s,rs));
-      // Zoomed out, an intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
+        fillColor:sevc(/*?worst*/worst(rs)/*/worst*//*!worst*/rs.length>1?"":worst(rs)/*/worst*/),fillOpacity:lv===0?(dim?.2:beyond([s.lat,s.lon])?.45:.85):0,opacity:dim?.3:1,dashArray:lv===0&&beyond([s.lat,s.lon])?"3 2":null}),s,()=>sitePopup(s,rs));
+/*?deaths*/      // One death does not blacken a corner of many crashes: a black dot in its middle says that someone died there.
+      if(lv===0&&rs.length>1&&worst(rs)==="1")died.push(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:3,stroke:false,fillColor:sevc("1"),fillOpacity:dim?.3:1,interactive:false}));
+/*/deaths*/      // Zoomed out, an intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
       // /*CHILD*/ was in one of them, as a child's own dot is outlined. Closer in, each crash has its dot again.
       if(lv===0&&rs.some(r=>r.child))L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:radius(rs.length)+2.5,color:css("--child"),weight:2,fill:false,opacity:dim?.3:1,interactive:false}).addTo(layer);
       if(lv===1&&rs.length>1)L_.marker([s.lat,s.lon],{interactive:false,keyboard:false,icon:L_.divIcon({className:"ct",iconSize:[24,12],iconAnchor:[12,radius(rs.length)+13],html:String(rs.length)})}).addTo(layer);}
@@ -1377,7 +1381,8 @@ function draw(){
       // A child's dot is a little larger with an outline in its own colour, so the injury colour still shows inside.
       mark(L_.circleMarker([r.lat,r.lon],{renderer:dots,radius:4.5+(r.child?1:0),color:r.child?css("--child"):inPrint?"#111":edge(r.sv),weight:r.child?2:1,
         fillColor:sevc(r.sv),fillOpacity:faded(r)?.15:outside(r)?.5:.95,opacity:faded(r)?.2:outside(r)?.7:1,dashArray:outside(r)?"3 2":null}),r,()=>popup(r));}
-  }else{/*?calm*/calmed=false;/*/calm*/
+/*?deaths*/    died.forEach(m=>m.addTo(layer));
+/*/deaths*/  }else{/*?calm*/calmed=false;/*/calm*/
     for(const s of Object.values(bySite(rows)).map(rs=>SITE[rs[0].si]))
       L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:5,color:"#555",weight:1,fillColor:"#fff",fillOpacity:.9,interactive:false}).addTo(layer);
     // A diagram is reached by Tab and opened by Enter, named by its street and date. (Leaflet gives circles and dots no such way: the lists are theirs.)
