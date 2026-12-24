@@ -36,6 +36,9 @@ below (counts, the framing, the weight) may.
 - **California only.** The crash tables are built from TIMS and CCRS, which
   cover no other state. A city in a county the site does not have yet also
   needs that county added (step 4).
+- **Data rights.** Another California city needs no new check of its crash
+  records. A place anywhere else does, before its records are downloaded: see
+  [Data usage rights](data_rights.md).
 
 ## 1. The city's tables
 
