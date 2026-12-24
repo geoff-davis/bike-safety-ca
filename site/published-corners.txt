@@ -258,3 +258,5 @@ oakland/corner/grand-avenue-harrison-street
 palo-alto/corner/alma-street-east-charleston-road
 redwood-city/corner/bridge-parkway-redwood-shores-parkway
 santa-rosa/corner/avalon-avenue-sebastopol-road
+# Added from the build published 2026-12-24 (2317885).
+san-francisco/corner/fell-street-masonic-avenue
