@@ -7,8 +7,8 @@
 # only what the sources say. A planned change may add likely_done_by (YYYY-MM):
 # the month by which its sources suggest it was done, though none confirms it.
 #
-# The crash map draws the same changes on the corner's timeline when the city's
-# config names this file (timeline_events: streets/changes.yaml) and the item
+# The crash map draws the same changes on the corner's timeline (change_files.yaml
+# says which lists each city's map and intersection pages take) when the item
 # gives `at`, the corner's [latitude, longitude]. Each change then needs a
 # `kind` (the list in "Changes at a corner", docs/guide.md) and a `map_label`
 # of at most 80 characters; `from` (YYYY-MM) is when the work began, if before

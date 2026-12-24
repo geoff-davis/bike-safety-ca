@@ -25,6 +25,7 @@ import dataclasses
 import functools
 import html
 import json
+import logging
 import math
 import posixpath
 import re
@@ -5962,7 +5963,9 @@ def _same_pdf(root: Path, pdf: object, saved: dict[str, Any]) -> bool:
 def check_change_lists(site: Site) -> None:
     """Stop when a city's folder was not made from its street-change lists as they
     are now (``checks.change_files``), naming every such city: its changed corners would be
-    ranked as if nothing had been done there."""
+    ranked as if nothing had been done there. So does a crash map whose timelines were
+    made from other lists. A map drawn before timelines were made from the lists only gets
+    a warning: it says too little, nothing wrong, until it is next drawn."""
     folder = site.repo / change_files.STREETS if site.repo is not None else None
     # A config outside the repository has no lists (the repository's own file is tested for).
     if folder is None or not (folder / change_files.MAPPING).is_file():
@@ -5975,6 +5978,15 @@ def check_change_lists(site: Site) -> None:
             why := change_files.problem(city.folder / changed.FILE, city.id, lists.get(city.id, []))
         )
     ]
+    for city in site.cities:
+        drawn = found(city, "crash-map.html")
+        if drawn is None:
+            continue
+        why = change_files.map_problem(drawn.read_text(), city.id, lists.get(city.id, []))
+        if why and why.startswith(change_files.UNMARKED):
+            logging.warning("%s: %s %s", city.name, drawn, why)
+        elif why:
+            wrong.append(f"{city.name}: {drawn} {why}")
     if wrong:
         raise ValueError(
             "street changes: run checks.rough_change, then the report step, again for\n  "

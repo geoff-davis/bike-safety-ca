@@ -12,6 +12,10 @@ retimed, a crossing rebuilt, construction.
   its path is relative to the config. Events are added and changed through
   pull requests, so each one is reviewed and has a history. A file that is not
   named in a config is not read.
+  (Since 2026-12-24 a city's street change lists, named in
+  `config/streets/change_files.yaml`, are read as well, with no setting in its
+  config. Only Los Altos's config had named one, so the maps of the cities whose
+  lists came later marked no change on any timeline.)
 - **One event:**
 
   ```yaml

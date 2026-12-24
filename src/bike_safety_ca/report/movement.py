@@ -22,7 +22,7 @@ import html
 import json
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any, cast
@@ -38,7 +38,7 @@ from shapely.ops import linemerge
 from shapely.strtree import STRtree
 
 from bike_safety_ca import links
-from bike_safety_ca.checks import reporting
+from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes.groups import MAX_AGE, rides
 from bike_safety_ca.network import junctions
@@ -966,6 +966,7 @@ def page(
     line_is_city: bool = True,
     marks: dict[str, Any] | None = None,
     events: list[list[Any]] | None = None,
+    events_from: dict[str, Any] | None = None,
     study: list[dict[str, Any]] | None = None,
     study_how: dict[str, bool] | None = None,
     kinds: list[dict[str, Any]] | None = None,
@@ -985,7 +986,9 @@ def page(
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
-    ``events`` the changes at listed corners drawn on it (``events.attach``).
+    ``events`` the changes at listed corners drawn on it (``events.attach``);
+    ``events_from`` says which street change lists they were read from
+    (``change_files.record``), for the site build's check.
     ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
     ``study_how`` says which of their figures are the model's (``study_streets.method``);
     ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
@@ -1008,6 +1011,7 @@ def page(
         "/*REPORTING*/": compact(warnings or []),
         "/*TIMELINE*/": compact(marks),
         "/*EVENTS*/": compact(events or []),
+        "/*EVENTS_FROM*/": compact(events_from),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
@@ -1110,6 +1114,7 @@ def build(
     line: BaseGeometry | None = None,
     line_is_city: bool = True,
     drops: pd.DataFrame | None = None,
+    change_lists: Sequence[Path] = (),
     decide: Callable[[list[dict[str, Any]]], tuple[dict[str, Any] | None, list[dict[str, Any]]]]
     | None = None,
 ) -> Path:
@@ -1137,7 +1142,9 @@ def build(
     (``report.corner_states``, which the report step writes from the same crashes).
 
     ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
-    and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
+    and the dated changes in ``change_lists`` (the city's street change lists,
+    ``checks.change_files``) and in the config's ``timeline_events`` drawn on the timeline
+    of the corner each is at.
     """
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
@@ -1150,14 +1157,23 @@ def build(
     if "in_city" in town:
         town = town[town.in_city.fillna(False).astype(bool)]
     marks = timeline(town, drops, config.first_year)
-    # Changes at corners from local knowledge (#252), each at the listed corner it is at.
-    events: list[list[Any]] = []
-    if config.timeline_events is not None:
-        listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
-        events = local.attach(
-            local.load(config.timeline_events, config.latitude, config.longitude, config.city),
-            [(k["lat"], k["lon"]) for k in listed],
-        )
+    # The changes at corners (#252), each at the listed corner it is at: the city's street
+    # change lists, read once so that the record is of what is drawn, and any file of its own.
+    listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
+    corners = [(k["lat"], k["lon"]) for k in listed]
+    box = (config.latitude, config.longitude)
+    entries = change_files.items(change_lists)
+    events = local.attach(
+        local.on_lists(entries, change_lists, config.city, *box),
+        corners,
+        within=local.LIST_M,
+        tell=False,
+    )
+    own = config.timeline_events
+    if own is not None and own not in [path.resolve() for path in change_lists]:
+        events += local.attach(local.load(own, *box, config.city), corners)
+        events.sort(key=lambda e: (e[2], e[3] or ""))
+    events_from = change_files.record(change_lists, entries, local.city_id(config.city))
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
@@ -1198,6 +1214,7 @@ def build(
         line_is_city=line_is_city,
         marks=marks,
         events=events,
+        events_from=events_from,
         study=study,
         study_how=study_how,
         kinds=_kinds(rows, sites, kind_corners, kind_years),

@@ -1370,7 +1370,20 @@ def test_the_report_command_prints_the_risk_view_and_the_corners(
     ]
     framed = _settings(tmp_path / "framed", prints=framings)
     again = ["--config", framed, *arguments[2:], "--ranking", ranked, "--pdf", "--out", out]
+    # The city's street change lists are looked up by its name, for the timelines.
+    street_changes = tmp_path / "street_changes.yaml"
+    street_changes.write_text("[]\n")
+    asked: list[str] = []
+
+    def lists_of(city: str) -> list[Path]:
+        asked.append(city)
+        return [street_changes]
+
+    monkeypatch.setattr(report_command.change_files, "of", lists_of)
     _run(monkeypatch, report_command.main, "map", *again)
+    assert asked == [report_command.settings.load(framed).city]
+    drawn = (out / "crash_movement_map.html").read_text()
+    assert 'const EVENTS_FROM={"files":["street_changes.yaml"]' in drawn
     maps = [c[-1] for c in printed if "crash_movement_map.html" in c[-1]]
     urls = {u.split("crash_movement_map.html")[1] for u in maps}
     assert "" in urls and "?view=risk#34.05000,-118.05000,15" in urls

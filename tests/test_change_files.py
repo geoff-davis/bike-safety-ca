@@ -151,3 +151,53 @@ def test_the_site_build_stops_on_a_folder_made_without_its_lists(tmp_path: Path)
         site.check_change_lists(ours)
     _made(city.folder / changed.FILE, [folder / "town_changes.yaml"], city.id)
     site.check_change_lists(ours)
+
+
+def test_a_map_s_timelines_are_checked_against_the_lists(tmp_path: Path) -> None:
+    folder = _lists(tmp_path, {"town": ["town_changes.yaml"]}, town_changes=[_item("town")])
+    files = cf.of("Town", folder)
+    assert files == [folder / "town_changes.yaml"]
+    assert cf.of("Port", folder) == [] and cf.of("Town", tmp_path / "none") == []
+
+    def page(files: list[Path]) -> str:
+        return f"const EVENTS_FROM={json.dumps(cf.record(files, cf.items(files), 'town'))};"
+
+    assert cf.map_problem(page(files), "town", files) is None
+    assert cf.map_problem(page([]), "town", []) is None
+    assert "made from no list, not from town_changes" in (
+        cf.map_problem(page([]), "town", files) or ""
+    )
+    assert "not from no list" in (cf.map_problem(page(files), "town", []) or "")
+    old = cf.map_problem("const EVENTS=[];", "town", files) or ""
+    assert old.startswith(cf.UNMARKED) and "town_changes.yaml" in old
+    assert cf.map_problem("const EVENTS=[];", "town", []) is None
+    drawn = page(files)
+    _lists(tmp_path, {"town": ["town_changes.yaml"]}, town_changes=[_item("town", "2024-01")])
+    assert "as it is now" in (cf.map_problem(drawn, "town", files) or "")
+
+
+def test_the_site_build_stops_on_timelines_made_without_the_lists(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    loaded = site.load(_outputs(tmp_path), tmp_path)
+    city = loaded.cities[0]
+    repo = tmp_path / "repo"
+    folder = _lists(
+        repo / cf.STREETS, {city.id: ["town_changes.yaml"]}, town_changes=[_item(city.id)]
+    )
+    lists = [folder / "town_changes.yaml"]
+    ours = dataclasses.replace(loaded, repo=repo)
+    _made(city.folder / changed.FILE, lists, city.id)
+    drawn = site.found(city, "crash-map.html")
+    assert drawn is not None
+    before = drawn.read_text()
+    site.check_change_lists(ours)  # an old map: said, not stopped
+    assert cf.UNMARKED in caplog.text
+    drawn.write_text(before + f"const EVENTS_FROM={json.dumps(cf.record([], [], city.id))};")
+    with pytest.raises(ValueError, match=f"{city.name}: .* has timelines made from no list"):
+        site.check_change_lists(ours)
+    caplog.clear()
+    right = json.dumps(cf.record(lists, cf.items(lists), city.id))
+    drawn.write_text(before + f"const EVENTS_FROM={right};")
+    site.check_change_lists(ours)
+    assert cf.UNMARKED not in caplog.text

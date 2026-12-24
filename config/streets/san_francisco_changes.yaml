@@ -19,8 +19,8 @@
 # through Larkin Street, where the line has a short break, and the 17th Street project
 # goes on from Mississippi Street, where the line stops, to Pennsylvania Avenue.
 # Valencia Street at 15th Street: the August 2023 change, which rebuilt the corner (new
-# bike signals), is copied word for word from sf_quick_builds.yaml, because the corner
-# pages read this list and not that one. Read together, the two copies count once.
+# bike signals), is copied word for word from sf_quick_builds.yaml. Read together,
+# the two copies count once.
 # Not here:
 # - Lincoln and Sloat Quick-Build Connections: no limits found;
 # - Winston Drive: its only corner is its end;
