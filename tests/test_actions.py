@@ -1492,7 +1492,7 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
     }
     page = city_report.body(held, "December 2026")
     assert (
-        "On estimated routes to Elm Elementary. At least 162 students' cycling routes to school"
+        "On estimated routes to Elm Elementary. Up to about 162 students' cycling routes to school"
         " pass through this intersection each school day."
     ) in page
     # TO-01: a corridor whose trips and school count are from different corners keeps
@@ -1517,11 +1517,11 @@ def test_a_places_trips_and_school_trips_never_add_modes(tmp_path: Path) -> None
         "At least 64 people's estimated cycling routes to Elm Elementary School pass through"
         " A St / B St each day"
     ) in page
-    assert "62 students' walking routes to school pass through C St / D St" in page
+    assert "Up to about 62 students' walking routes to school pass through C St / D St" in page
     # At one corner, where only schools were studied, the school count alone.
     corridor["routes"]["school_corner"] = "A St / B St"
     page = city_report.body(held, "December 2026")
-    assert "62 students' walking routes to school pass through A St / B St" in page
+    assert "Up to about 62 students' walking routes to school pass through A St / B St" in page
     assert "At least 64 people's" not in page
     # A group of stations each home goes to the nearest of is counted, where many.
     corridor |= {"trips_to": ["A", "B", "C", "D"], "destination_kinds": ["station"]}
@@ -3767,6 +3767,21 @@ def test_a_slide_says_what_the_plan_says_of_its_place() -> None:
     assert "<b>City plan:</b> Named in the Made-up Plan." in said[1]
     assert "The Made-up Plan names this street but does not say where along it." in said[2]
     assert "<b>City plan:</b> Not named in the Made-up Plan." in said[3]
+
+
+def test_a_slide_says_the_students_as_the_site_does() -> None:
+    """The mode with more, as potential students a school day."""
+    from bike_safety_ca.site import city_report as cr
+
+    numbers = {"w": {"text": "40", "value": 40}, "b": {"text": "162", "value": 162}}
+    routes = {"school_walk_trips": "w", "school_bike_trips": "b"}
+    said = cr._brief_facts(
+        cr.Facts({"entries": [], "numbers": numbers}), {"id": "corner.1", "routes": routes}
+    )
+    assert (
+        "Up to about 162 students a school day on estimated cycling routes to school (modeled)."
+        in said
+    )
 
 
 def test_a_plan_table_row_is_cited_by_its_row_not_a_page(tmp_path: Path) -> None:

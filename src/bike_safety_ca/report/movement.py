@@ -12,7 +12,11 @@ the crashes in view, their repeated patterns and the streets they are on, and "P
 prints the map at its current zoom with those tables.
 
 It shows individual police records (month, hour, streets, movements, fault and
-the cyclist's age band) and carries the TIMS and CCRS credits.
+the cyclist's age band) and carries the records' credits.
+
+The crashes and parties are in the standard layout (``crash_corners.standard``), which each
+place's importer makes; nothing here reads a place's own codes.  ``places.Place`` holds what
+the page says of the records, and ``keys`` the page's short keys for the standard words.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ import html
 import json
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any, cast
@@ -38,29 +42,19 @@ from shapely.ops import linemerge
 from shapely.strtree import STRtree
 
 from bike_safety_ca import links
-from bike_safety_ca.checks import reporting
+from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import Config
-from bike_safety_ca.crashes.groups import MAX_AGE, rides
 from bike_safety_ca.network import junctions
+from bike_safety_ca.network.names import CALIFORNIA as CALIFORNIA_NAMES
 from bike_safety_ca.network.names import corridor
-from bike_safety_ca.report import codes, diagram
+from bike_safety_ca.report import codes, diagram, keys
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
+from bike_safety_ca.report.places import CALIFORNIA, Place
 from crash_corners import ADULT, CHILD
 from crash_corners.io import CRS_WGS84
+from crash_corners.junctions import assign_crashes
 
-PARTY_COLUMNS = [
-    "CASE_ID",
-    "ccrs_collision_id",
-    "PARTY_NUMBER",
-    "PARTY_TYPE",
-    "AT_FAULT",
-    "PARTY_AGE",
-    "DIR_OF_TRAVEL",
-    "MOVE_PRE_ACC",
-    "STWD_VEHICLE_TYPE",
-    "source",
-]
 # Characters that could end a <script> block or open an HTML comment inside one,
 # and the two line separators JavaScript treats as line ends, as JSON escapes.
 SCRIPT_SAFE = {
@@ -70,16 +64,7 @@ SCRIPT_SAFE = {
     "\u2028": "\\u2028",
     "\u2029": "\\u2029",
 }
-PEDESTRIAN_PARTY, DRIVER_PARTY, PARKED_PARTY = "2", "1", "3"
 SNAP_WITHIN_DEG = 50.0
-# The map credit for real records; they carry no banner.
-REAL_CREDIT = (
-    "crash records: Transportation Injury Mapping System (TIMS), Safe Transportation Research"
-    " and Education Center, University of California, Berkeley; and California Crash"
-    " Reporting System (CCRS), California Highway Patrol, via data.ca.gov"
-)
-# The printed sheet's short credit; the full credit starts the printout's page 2.
-REAL_SHORT = "Crash records: TIMS and CCRS."
 # (banner, map credit) for the made-up demo city.
 SYNTHETIC_NOTICE = (
     "Synthetic data. Every crash here is made up and placed on real streets; none is a real crash.",
@@ -234,54 +219,45 @@ def snap(nominal: float, candidates: list[float]) -> tuple[float, bool]:
     return (candidates[k], True) if off[k] <= SNAP_WITHIN_DEG else (nominal, False)
 
 
-def party_kind(party_type: str, vehicle: str) -> str:
-    party_type, vehicle = party_type.strip(), vehicle.strip()
-    if rides(party_type, vehicle):
-        return codes.BICYCLE
-    if party_type == PEDESTRIAN_PARTY or vehicle == "N":
-        return codes.PEDESTRIAN
-    return codes.VEHICLES.get(vehicle, codes.CAR if party_type == DRIVER_PARTY else codes.OTHER)
-
-
 def party_entry(party: Any, street_bearings: list[float], child_max_age: int) -> dict[str, Any]:
-    kind = party_kind(str(party.PARTY_TYPE), str(party.STWD_VEHICLE_TYPE))
-    direction = str(party.DIR_OF_TRAVEL)
-    bearing, along_street = None, False
-    if direction in codes.BEARINGS:
-        turned, along_street = snap(codes.BEARINGS[direction], street_bearings)
+    """One row of the standard party table as the page holds it."""
+    direction, bearing, along_street = "", None, False
+    if pd.notna(party.heading):
+        heading = float(party.heading)
+        direction = keys.compass(heading)
+        turned, along_street = snap(heading, street_bearings)
         bearing = round(turned, 1)
-    move = str(party.MOVE_PRE_ACC)
-    move = "O" if str(party.PARTY_TYPE) == PARKED_PARTY else move if move in codes.MOVES else "-"
-    age = pd.to_numeric(party.PARTY_AGE, errors="coerce")
     band = ""
-    # The same ages as the crash's group (crashes.groups.load), so the pop-up and the filter agree.
-    if kind == codes.BICYCLE and pd.notna(age) and 0 <= age <= MAX_AGE:
-        band = f"{child_max_age} or under" if age <= child_max_age else "adult"
+    # The same ages as the crash's group, so the pop-up and the filter agree.
+    if party.kind == codes.BICYCLE and pd.notna(party.age_max):
+        if party.age_max <= child_max_age:
+            band = f"{child_max_age} or under"
+        elif party.age_min > child_max_age:
+            band = "adult"
     return {
-        "k": kind,
+        "k": party.kind,
         "b": bearing,
-        "d": direction if direction in codes.BEARINGS else "",
-        "m": move,
-        "f": str(party.AT_FAULT) == "Y",
+        "d": direction,
+        "m": keys.NOT_STATED if pd.isna(party.movement) else keys.MOVEMENT[party.movement],
+        "f": bool(pd.notna(party.at_fault) and party.at_fault),
         "a": band,
         # False: no mapped street runs that way, so the arrow is the bare compass direction.
         "s": bool(along_street),
     }
 
 
-def wrong_side_coded(cause: str, parties: list[dict[str, Any]]) -> tuple[bool, bool]:
+def wrong_side_coded(cited: bool, parties: list[dict[str, Any]]) -> tuple[bool, bool]:
     """Whether the record codes a cyclist as riding on the wrong side, and whether it
     cites the wrong side with the party unclear.  Marks each such cyclist (``wr``).
+    ``cited``: the recorded cause is wrong-side riding or driving.
 
     The cause "Wrong side of road" belongs to the party at fault, so it counts
-    against a cyclist only when that cyclist is at fault (``AT_FAULT`` is
-    exactly "Y"); another cyclist in the crash is not marked.  A cyclist's own
+    against a cyclist only when that cyclist is recorded at fault; another cyclist in the crash is not marked.  A cyclist's own
     movement "travelling wrong way" always counts.  A wrong-side cause with no
     such cyclist, because another party is at fault or because no party is
     marked, is the second value: wrong side cited, party unclear.  The
     movement "crossed into opposing lane" is neither.
     """
-    cited = "wrong side" in cause.lower()
     coded = False
     for p in parties:
         if p["k"] != codes.BICYCLE:
@@ -403,8 +379,14 @@ def approach(parties: list[dict[str, Any]]) -> str:
     return codes.TRAVEL[bikes[0]["d"]] if len(bikes) == 1 and bikes[0]["d"] else ""
 
 
-def _code(value: Any) -> str:
-    return "" if value is None or value is pd.NA or value != value else str(value).strip()  # noqa: PLR0124
+def _text(value: Any) -> str:
+    return "" if pd.isna(value) else str(value)
+
+
+def in_order(parties: pd.DataFrame) -> pd.DataFrame:
+    """A crash's parties by number.  The numbers are text, so 10 comes before 2: it matters
+    only to a crash with ten parties or more (one in the site's cities)."""
+    return parties.sort_values("party")
 
 
 def crash_rows(
@@ -414,11 +396,14 @@ def crash_rows(
     child_max_age: int,
     sites: pd.Series | None = None,
     site_legs: dict[int, list[list[float]]] | None = None,
+    location: Place = CALIFORNIA,
 ) -> list[dict[str, Any]]:
     """One entry per bike crash, with its parties, for the page.
 
+    ``crashes`` has the standard crash table's columns and the map's own
+    (``report.crashes.MAP_COLUMNS``), ``parties`` the standard party table's.
     ``sites`` gives the intersection each crash was placed at, by
-    ``merged_id`` (see ``place``); crashes not in it are mid-block.
+    ``crash_id`` (see ``place``); crashes not in it are mid-block.
     ``site_legs`` gives the streets at each intersection (``place``'s ``w``);
     without it a crash placed at one has no stored ``fit`` (see ``diagram``);
     a crash placed there has its parties turned to those streets, as its
@@ -426,39 +411,25 @@ def crash_rows(
     reported point.
     """
     crashes = cyclists(crashes)
-    tims = parties[parties.source.eq("tims")]
-    ccrs = parties[parties.source.eq("ccrs")].dropna(subset="ccrs_collision_id")
-    by_case = dict(iter(tims.groupby(tims.CASE_ID.astype("string"))))
-    by_ccrs = dict(iter(ccrs.groupby(ccrs.ccrs_collision_id.astype("string"))))
+    by_crash = dict(iter(parties.groupby("crash_id")))
     bearings = Bearings(streets)
     mapped = street_names(streets)
     where = crashes.geometry.to_crs(CRS_WGS84)
     rows = []
     records: list[Any] = list(crashes.itertuples())
     for i, crash in enumerate(records):
-        found = by_case.get(str(crash.CASE_ID)) if pd.notna(crash.CASE_ID) else None
-        if found is None and pd.notna(crash.ccrs_collision_id):
-            found = by_ccrs.get(str(crash.ccrs_collision_id))
-        if found is None:
-            found = by_case.get(str(crash.merged_id))
+        found = by_crash.get(crash.crash_id)
         entries = []
-        site = sites.get(crash.merged_id) if sites is not None else None
+        site = sites.get(crash.crash_id) if sites is not None else None
         legs = (site_legs or {}).get(int(site)) if site is not None and pd.notna(site) else None
         if found is not None:
             # A party travelling one way comes from the leg the other way.
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
-            entries = [
-                party_entry(p, near, child_max_age)
-                for p in found.sort_values("PARTY_NUMBER").itertuples()
-            ]
-        coded, unclear = wrong_side_coded(crash.cause, entries)
-        roads = [
-            "" if s in ("None", "nan", "<NA>") else s
-            for s in (str(crash.PRIMARY_RD), str(crash.SECONDARY_RD))
-        ]
+            entries = [party_entry(p, near, child_max_age) for p in in_order(found).itertuples()]
+        cause = _text(crash.cause)
+        coded, unclear = wrong_side_coded(cause in location.wrong_side_causes, entries)
+        roads = [_text(crash.street), _text(crash.cross_street)]
         placed = site is not None and pd.notna(site)
-        severity = _code(getattr(crash, "COLLISION_SEVERITY", None))
-        light = _code(getattr(crash, "LIGHTING", None))
         row = {
             # Not for a crash that cites the wrong side with the party unclear: nothing then
             # puts the cyclist against traffic, and the crash is not counted as suggested too.
@@ -472,20 +443,20 @@ def crash_rows(
             "h": None if pd.isna(crash.hour) else int(crash.hour),
             # As the map names the street where it has one name for it, else as reported.
             "st": " / ".join(mapped.get(corridor(s), s.title()) for s in roads if s),
-            "cause": crash.cause,
-            "coll": codes.COLLISIONS.get(str(crash.TYPE_OF_COLLISION), "not stated"),
+            "cause": cause or codes.OTHER_CAUSE,
+            "coll": _text(crash.crash_type) or "not stated",
             "child": crash.group == CHILD,
             "adult": crash.group == ADULT,
             "com": bool(crash.commute),
             "la": bool(crash.in_city),
             # Outside the city's outline, shown because its intersection is inside
             # (``report map`` marks these); the city's summary leaves it out.
-            "eg": bool(getattr(crash, "at_edge", False)),
+            "eg": bool(crash.at_edge),
             # Placed at the corner because the report gave a distance and no direction.
-            "ap": getattr(crash, "offset_direction_missing", False) is True,
+            "ap": bool(pd.notna(crash.off_point_m)),
             "p": entries,
-            "sv": severity if severity in codes.SEVERITY else "",
-            "lt": light if light in codes.LIGHTING else "",
+            "sv": keys.SEVERITY.get(crash.severity, ""),
+            "lt": keys.LIGHT.get(_text(crash.light), ""),
             "pk": pattern(entries),
             "pd": approach(entries),
             # The streets the crash counts for: both at an intersection, else the one it was on
@@ -503,21 +474,21 @@ def crash_rows(
             row["fit"] = diagram.fit(
                 entries, legs or row.get("w") or [], bool(row["ws"]), not (coded or unclear)
             )
-        row["k"] = crash_key(crash.merged_id)
+        row["k"] = crash_key(crash.crash_id)
         rows.append(row)
     return _unique_keys(rows)
 
 
-def crash_key(merged_id: Any) -> str:
+def crash_key(crash_id: Any) -> str:
     """A short key for one crash, for the page's address (``crash=``).
 
-    Made from the crash's merged id, so the same crash keeps its key when the
+    Made from the crash's id in the standard table, so the same crash keeps its key when the
     page is built again from newer records; a hash, so the address carries no
     report number.  Twelve hex digits (48 bits): a key from one build is then
     as good as never another crash's in a later one, which a check on one page
     alone (``_unique_keys``) could not promise.
     """
-    return hashlib.sha1(str(merged_id).encode()).hexdigest()[:KEY_LENGTH]
+    return hashlib.sha1(str(crash_id).encode()).hexdigest()[:KEY_LENGTH]
 
 
 KEY_LENGTH = 12
@@ -540,14 +511,14 @@ def place(
 
     Uses the same intersections and rules as the hold-out check
     (``junctions.build_junctions`` and ``junctions.assign_crashes``).  Returns
-    the intersection id by ``merged_id`` (mid-block crashes are left out), and
+    the intersection id by ``crash_id`` (mid-block crashes are left out), and
     an entry for each intersection with a crash: id, position, street names and
     the streets meeting there (``Bearings.legs``).
     """
     sites, names = junctions.build_junctions(streets, area)
     if sites.empty:
         return pd.Series(dtype="int64"), []
-    hits = junctions.assign_crashes(cyclists(crashes), sites.geometry, names)
+    hits = assign_crashes(cyclists(crashes), sites.geometry, names, names=CALIFORNIA_NAMES)
     used = sites.loc[sorted(set(hits.site))]
     where = used.geometry.to_crs(CRS_WGS84)
     bearings = Bearings(streets)
@@ -832,16 +803,12 @@ def records_to(crashes: pd.DataFrame) -> str:
     return "" if pd.isna(last) else f"{last:%B %Y}"
 
 
-# The months COVID-19 cut travel in California, shaded on every corner's timeline: from the
-# state's stay-at-home order (19 March 2020) to the end of 2021, when bike crashes in every
-# site city were still about a third below 2019's (plans/crash-timeline-242.md, Findings).
-COVID = ("2020-03", "2021-12")
 # A full year whose injury crashes in the city (of every kind) are under this share of the
 # city's usual year is marked as reading low.  Falls that big are far beyond chance at a
 # city's count of crashes, and ``checks.reporting.city_drops`` misses one that recovers
 # (Los Altos 2023-24, Santa Clara 2021, Santa Rosa 2021).
 LOW_SHARE = 0.6
-# The usual year is the median of at least this many full years outside the COVID months.
+# The usual year is the median of at least this many full years outside the place's low months.
 LOW_YEARS = 3
 
 
@@ -850,7 +817,10 @@ def _month(when: pd.Timestamp) -> str:
 
 
 def timeline(
-    crashes: pd.DataFrame, drops: pd.DataFrame | None, first_year: int
+    crashes: pd.DataFrame,
+    drops: pd.DataFrame | None,
+    first_year: int,
+    location: Place = CALIFORNIA,
 ) -> dict[str, Any] | None:
     """What every corner's timeline of bike crashes is drawn against (#242).
 
@@ -860,14 +830,14 @@ def timeline(
     as YYYY-MM), and the city-wide spans in which counts read low for reasons that are not
     the corner's (``s``: [from, to, kind] with months as YYYY-MM):
 
-    - ``covid``: ``COVID``.
+    - ``covid``: the place's ``low_months``.
     - ``drop`` or ``stop``: a department's lasting fall in reports, or its stop, from when
       ``city_drops`` places it to the end of the records, or to the end of a gap's last
       year (``until_year``); none that starts after them.
     - ``low``: full years under ``LOW_SHARE`` of the usual year, joined when consecutive,
-      outside the COVID months and any drop or stop.
-    - ``ccrs``: the latest months, recorded only in CCRS: TIMS has not caught up with them,
-      and reports are still coming in.
+      outside those months and any drop or stop.
+    - ``ccrs``: the latest months, which the place's ``slower_source`` has not caught up with:
+      reports are still coming in.
 
     None with no crash to date.  The page draws these and claims nothing about a trend.
     """
@@ -877,8 +847,9 @@ def timeline(
     start, end = pd.Timestamp(f"{first_year}-01-01"), dates.max()
     a, b = _month(start), _month(end)
     spans: list[list[str]] = []
-    if COVID[0] <= b and COVID[1] >= a:
-        spans.append([max(COVID[0], a), min(COVID[1], b), "covid"])
+    low_from, low_to, why = location.low_months or ("", "", "")
+    if why and low_from <= b and low_to >= a:
+        spans.append([max(low_from, a), min(low_to, b), why])
     for row in (drops if drops is not None else pd.DataFrame()).to_dict("records"):
         to = str(row.get("to_month") or "")
         if re.fullmatch(r"\d{4}-\d{2}", to):
@@ -897,11 +868,11 @@ def timeline(
     # A year is full when it ends before the records do, or the records reach December.
     full = list(range(first_year, end.year + (end.month == 12)))
     counts = year.value_counts().reindex(full, fill_value=0)
-    covid = range(int(COVID[0][:4]), int(COVID[1][:4]) + 1)
+    set_aside = range(int(low_from[:4]), int(low_to[:4]) + 1) if why else range(0)
     usual_years = [
         y
         for y in full
-        if y not in covid and not any(f"{y}-12" >= f and f"{y}-01" <= t for f, t in fell)
+        if y not in set_aside and not any(f"{y}-12" >= f and f"{y}-01" <= t for f, t in fell)
     ]
     low: list[int] = []
     if len(usual_years) >= LOW_YEARS:
@@ -912,12 +883,13 @@ def timeline(
             spans[-1][1] = f"{y}-12"
         else:
             spans.append([f"{y}-01", f"{y}-12", "low"])
-    if "source" in crashes:
-        tims = dates[crashes["source"].astype("string").eq("tims").fillna(False).to_numpy()]
-        tims = tims.dropna()  # an undated TIMS row says nothing of when TIMS ends (CT-05)
-        if len(tims) and _month(tims.max()) < b:
-            after = _month(tims.max() + pd.offsets.MonthBegin(1))
-            spans.append([after, b, "ccrs"])
+    if "source" in crashes and location.slower_source is not None:
+        slower, only_other = location.slower_source
+        early = dates[crashes["source"].astype("string").eq(slower).fillna(False).to_numpy()]
+        early = early.dropna()  # an undated row says nothing of when its source ends (CT-05)
+        if len(early) and _month(early.max()) < b:
+            after = _month(early.max() + pd.offsets.MonthBegin(1))
+            spans.append([after, b, only_other])
     # A department's fall is placed from the wider reporting table, which can run past the
     # city's own records: a span that starts after them is not on this axis (CT-03).
     return {"a": a, "b": b, "s": [s for s in spans if s[0] <= s[1]]}
@@ -966,9 +938,11 @@ def page(
     line_is_city: bool = True,
     marks: dict[str, Any] | None = None,
     events: list[list[Any]] | None = None,
+    events_from: dict[str, Any] | None = None,
     study: list[dict[str, Any]] | None = None,
     study_how: dict[str, bool] | None = None,
     kinds: list[dict[str, Any]] | None = None,
+    location: Place = CALIFORNIA,
 ) -> str:
     """Fill the page template.
 
@@ -985,10 +959,13 @@ def page(
     ``city_line`` is the outline's rings (see ``rings``), drawn as the city line, or as
     the edge of the area the map covers where ``line_is_city`` is false.
     ``marks`` is what each listed corner's timeline is drawn against (``timeline``), and
-    ``events`` the changes at listed corners drawn on it (``events.attach``).
+    ``events`` the changes at listed corners drawn on it (``events.attach``);
+    ``events_from`` says which street change lists they were read from
+    (``change_files.record``), for the site build's check.
     ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
     ``study_how`` says which of their figures are the model's (``study_streets.method``);
     ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
+    ``location`` says whose records these are.
     """
 
     def compact(value: Any) -> str:
@@ -1000,14 +977,15 @@ def page(
         return text
 
     template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
-    warn, credit = SYNTHETIC_NOTICE if config.synthetic else ("", REAL_CREDIT)
+    warn, credit = SYNTHETIC_NOTICE if config.synthetic else ("", location.credit)
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
-        "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else REAL_SHORT),
+        "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else location.short_credit),
         "/*REPORTING*/": compact(warnings or []),
         "/*TIMELINE*/": compact(marks),
         "/*EVENTS*/": compact(events or []),
+        "/*EVENTS_FROM*/": compact(events_from),
         "/*TO*/": html.escape(f", records to {records_to}") if records_to and not warn else "",
         "/*REPO*/": links.REPO,
         "/*MODEL_DOC*/": links.MODEL_DOC,
@@ -1110,10 +1088,16 @@ def build(
     line: BaseGeometry | None = None,
     line_is_city: bool = True,
     drops: pd.DataFrame | None = None,
+    change_lists: Sequence[Path] = (),
     decide: Callable[[list[dict[str, Any]]], tuple[dict[str, Any] | None, list[dict[str, Any]]]]
     | None = None,
+    location: Place = CALIFORNIA,
 ) -> Path:
-    """Write the map of ``crashes`` (as loaded by ``report.crashes.load``) to ``out``.
+    """Write the map of ``crashes`` to ``out``.
+
+    ``crashes`` and ``parties`` are the standard tables, the crashes with the map's own
+    columns too (``report.crashes.MAP_COLUMNS``; ``crashes.california.map_tables`` makes both
+    for California), and ``location`` says whose records they are.
 
     With ``area``, crashes are placed at the intersections in it and drawn as
     collision diagrams when zoomed in; ``streets`` then needs the columns
@@ -1137,27 +1121,36 @@ def build(
     (``report.corner_states``, which the report step writes from the same crashes).
 
     ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
-    and the config's ``timeline_events`` drawn on the timeline of the corner each is at.
+    and the dated changes in ``change_lists`` (the city's street change lists,
+    ``checks.change_files``) and in the config's ``timeline_events`` drawn on the timeline
+    of the corner each is at.
     """
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
     # city's last crash, which can be months before the records end, and not one outside
     # the area kept only for its corner inside (``at_edge``), which no summary counts.
-    edge = crashes["at_edge"].fillna(False).astype(bool) if "at_edge" in crashes else None
-    ends = records_to(crashes if edge is None else crashes[~edge])
+    town = crashes[~crashes.at_edge]
+    ends = records_to(town)
     # The timelines' city-wide marks are the city's alone, as its reporting warnings are.
-    town = crashes if edge is None else crashes[~edge]
-    if "in_city" in town:
-        town = town[town.in_city.fillna(False).astype(bool)]
-    marks = timeline(town, drops, config.first_year)
-    # Changes at corners from local knowledge (#252), each at the listed corner it is at.
-    events: list[list[Any]] = []
-    if config.timeline_events is not None:
-        listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
-        events = local.attach(
-            local.load(config.timeline_events, config.latitude, config.longitude, config.city),
-            [(k["lat"], k["lon"]) for k in listed],
-        )
+    town = town[town.in_city]
+    marks = timeline(town, drops, config.first_year, location)
+    # The changes at corners (#252), each at the listed corner it is at: the city's street
+    # change lists, read once so that the record is of what is drawn, and any file of its own.
+    listed = [*(ranked or []), *((unusual or {}).get("c") or [])]
+    corners = [(k["lat"], k["lon"]) for k in listed]
+    box = (config.latitude, config.longitude)
+    entries = change_files.items(change_lists)
+    events = local.attach(
+        local.on_lists(entries, change_lists, config.city, *box),
+        corners,
+        within=local.LIST_M,
+        tell=False,
+    )
+    own = config.timeline_events
+    if own is not None and own not in [path.resolve() for path in change_lists]:
+        events += local.attach(local.load(own, *box, config.city), corners)
+        events.sort(key=lambda e: (e[2], e[3] or ""))
+    events_from = change_files.record(change_lists, entries, local.city_id(config.city))
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)
@@ -1166,7 +1159,11 @@ def build(
     if area is not None and len(bike):
         at, sites = place(bike, streets, area)
     legs = {s["i"]: s["w"] for s in sites}
-    rows = crash_rows(bike, parties, streets, config.child_max_age, at, legs) if len(bike) else []
+    rows = (
+        crash_rows(bike, parties, streets, config.child_max_age, at, legs, location)
+        if len(bike)
+        else []
+    )
     # The corners' standing (``report.corner_states``) is decided from these crashes, as
     # the map holds them: which stand-out corners rest on too few crashes, and so where
     # each is on the list, and the changed corners' marks.
@@ -1198,9 +1195,11 @@ def build(
         line_is_city=line_is_city,
         marks=marks,
         events=events,
+        events_from=events_from,
         study=study,
         study_how=study_how,
         kinds=_kinds(rows, sites, kind_corners, kind_years),
+        location=location,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

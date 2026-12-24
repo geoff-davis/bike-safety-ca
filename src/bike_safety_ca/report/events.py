@@ -12,6 +12,7 @@ import ipaddress
 import logging
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -41,6 +42,9 @@ MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")  # a month as YYYY-MM
 # How far an event's point may be from the corner it is drawn at: within an intersection's
 # own width, so an event is not drawn at the next corner along.
 MATCH_M = 40.0
+# The same for a change on a city's street change lists, as its intersection's page has it
+# (``site.corner_history``, issue 414).
+LIST_M = 30.0
 
 
 class _Loader(yaml.SafeLoader):
@@ -166,6 +170,24 @@ def load(
             raise ValueError(f"{path}: a street changes file is read for a named city")
         raw = from_changes(raw, path, city)
     return load_entries(raw, path, latitude, longitude)
+
+
+def on_lists(
+    raw: list[Any],
+    files: Sequence[Path],
+    city: str,
+    latitude: tuple[float, float] = (-90.0, 90.0),
+    longitude: tuple[float, float] = (-180.0, 180.0),
+) -> tuple[Event, ...]:
+    """The dated changes of ``city`` in the entries of its street change lists, as read from
+    ``files`` (``change_files.items``), each once: a change two lists both give (the same
+    place, months and label) is one change."""
+    named = ", ".join(path.name for path in files)
+    once: dict[tuple[Any, ...], Event] = {}
+    for event in load_entries(from_changes(raw, named, city), named, latitude, longitude):
+        place = (f"{event.lat:.4f}", f"{event.lon:.4f}")
+        once.setdefault((*place, event.start, event.until, event.label), event)
+    return tuple(once.values())
 
 
 def shared_items(raw: object) -> list[Any]:
@@ -345,28 +367,41 @@ def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(north, east)
 
 
-def attach(events: tuple[Event, ...], corners: list[tuple[float, float]]) -> list[list[Any]]:
-    """Each event at the nearest of ``corners`` (lat, lon) within ``MATCH_M``, in date order.
+def attach(
+    events: tuple[Event, ...],
+    corners: list[tuple[float, float]],
+    *,
+    within: float = MATCH_M,
+    tell: bool = True,
+) -> list[list[Any]]:
+    """Each event at the nearest of ``corners`` (lat, lon) ``within`` metres, in date order.
 
     Each is ``[corner lat, corner lon, start month, end month or null, label, source]``,
     months as YYYY-MM, with the corner's own coordinates as the page has them, so the page
     finds its corner by the key it makes from them.  An event with no corner that near is
-    logged and left out: its corner may not be listed by this ranking.
+    logged and left out: its corner may not be listed by this ranking. With ``tell`` false
+    they are only counted, for a city's whole change list, where most are at such corners.
     """
     placed: list[list[Any]] = []
+    left = 0
     for event in sorted(events, key=lambda e: (e.start, e.until or "")):
         here = (event.lat, event.lon)
         near = min(corners, key=lambda c: _metres(c, here), default=None)
-        if near is None or _metres(near, here) > MATCH_M:
+        if near is None or _metres(near, here) > within:
+            left += 1
+            if not tell:
+                continue
             logging.warning(
                 "timeline event %r at %s is not within %g m of a listed corner: not drawn",
                 event.label,
                 event.corner,
-                MATCH_M,
+                within,
             )
             continue
         # A range stays a range even within one month (TE-04); only no ``until``, or one the
         # same as ``date``, is a single day or month.
         until = event.until[:7] if event.until and event.until != event.start else None
         placed.append([near[0], near[1], event.start[:7], until, event.label, event.source])
+    if left and not tell:
+        logging.info("%d of %d listed changes are at no listed corner", left, len(events))
     return placed

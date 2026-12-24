@@ -20,7 +20,7 @@ import shapely
 from scipy.spatial.distance import pdist
 from shapely.geometry.base import BaseGeometry
 
-from crash_corners.names import ENGLISH, StreetNames
+from crash_corners.names import StreetKeys
 
 HIGHWAY_RANK = {
     "trunk": 5,
@@ -53,7 +53,7 @@ WIDE = "4+"
 NOT_WIDE = "≤3 or untagged"
 
 
-def partners(ways: gpd.GeoDataFrame, names: StreetNames = ENGLISH) -> pd.Series:
+def partners(ways: gpd.GeoDataFrame, *, names: StreetKeys) -> pd.Series:
     """The other half of each divided road's way, by index, or missing.
 
     OSM maps a road with a median as two one-way ways.  A named one-way way
@@ -101,7 +101,7 @@ def partners(ways: gpd.GeoDataFrame, names: StreetNames = ENGLISH) -> pd.Series:
     return found
 
 
-def road_lanes(ways: gpd.GeoDataFrame, names: StreetNames = ENGLISH) -> pd.Series:
+def road_lanes(ways: gpd.GeoDataFrame, *, names: StreetKeys) -> pd.Series:
     """Lanes of the whole road each way belongs to, both directions together.
 
     OSM maps a road with a median as two one-way ways, each tagged with its own
@@ -113,7 +113,7 @@ def road_lanes(ways: gpd.GeoDataFrame, names: StreetNames = ENGLISH) -> pd.Serie
     lanes = pd.to_numeric(ways.lanes.astype("string").str.extract(r"(\d+)")[0], errors="coerce")
     lanes = lanes.astype(float)
     total = lanes.copy()
-    paired = partners(ways, names).dropna()
+    paired = partners(ways, names=names).dropna()
     for i, j in zip(paired.index, paired, strict=True):
         own, partner = float(lanes.loc[i]), float(lanes.loc[j])
         total.loc[i] = own + (own if np.isnan(partner) else partner)
@@ -125,7 +125,8 @@ def lanes_near(
     lanes: pd.Series,
     centres: gpd.GeoSeries,
     roads: pd.Series,
-    names: StreetNames = ENGLISH,
+    *,
+    names: StreetKeys,
 ) -> pd.Series:
     """Typical lane count of the widest named road at each intersection.
 
@@ -193,10 +194,11 @@ def build_junctions(
     ways: gpd.GeoDataFrame,
     area: BaseGeometry,
     max_cluster_m: float | None = None,
-    names: StreetNames = ENGLISH,
+    *,
+    names: StreetKeys,
 ) -> tuple[gpd.GeoDataFrame, pd.Series]:
     """Find intersections on ``ways`` inside ``area``: see ``_build_junctions``."""
-    junctions, streets, _ = _build_junctions(ways, area, max_cluster_m, names)
+    junctions, streets, _ = _build_junctions(ways, area, max_cluster_m, names=names)
     return junctions, streets
 
 
@@ -204,7 +206,8 @@ def _build_junctions(
     ways: gpd.GeoDataFrame,
     area: BaseGeometry,
     max_cluster_m: float | None = None,
-    names: StreetNames = ENGLISH,
+    *,
+    names: StreetKeys,
 ) -> tuple[gpd.GeoDataFrame, pd.Series, pd.DataFrame]:
     """Find intersections on ``ways`` inside ``area`` and describe their roads.
 
@@ -238,7 +241,7 @@ def _build_junctions(
     """
     crs = ways.crs
     ways = ways[ways.highway.isin(HIGHWAY_RANK) & ways.intersects(area)]
-    lanes = road_lanes(ways, names)
+    lanes = road_lanes(ways, names=names)
     rows = []
     for way, rank, n_lanes, name, ids, geom, link in zip(
         ways.osm_id,
@@ -330,7 +333,7 @@ def _build_junctions(
         i: {names.street_key(n) for n in s.dropna()} for i, s in nodes.groupby("iid").name
     }
     streets = pd.Series({i: by_junction.get(i, set()) for i in junctions.index}, dtype=object)
-    typical = lanes_near(ways, lanes, junctions.geometry, streets, names)
+    typical = lanes_near(ways, lanes, junctions.geometry, streets, names=names)
     widest = pd.concat([junctions.lanes.astype(float), typical], axis=1).max(axis=1)
     junctions["lanes"] = np.where(widest.ge(4), WIDE, NOT_WIDE)
     made_of = joined.loc[joined.iid.isin(junctions.index), ["node", "iid", "x", "y"]]
@@ -395,7 +398,8 @@ def assign_crashes(
     points: gpd.GeoSeries,
     streets: pd.Series,
     check_names: bool = True,
-    names: StreetNames = ENGLISH,
+    *,
+    names: StreetKeys,
 ) -> pd.DataFrame:
     """Give each crash the intersection it happened at, in a ``site`` column.
 
@@ -479,7 +483,8 @@ def assign_in_area(
     area: BaseGeometry,
     check_names: bool = True,
     max_cluster_m: float | None = None,
-    names: StreetNames = ENGLISH,
+    *,
+    names: StreetKeys,
 ) -> pd.DataFrame:
     """``assign_crashes`` for an area's intersections, crashes just beyond its edge included.
 
@@ -502,12 +507,12 @@ def assign_in_area(
     so the area's own stands.
     """
     inside = crashes.geometry.within(area)
-    hits = assign_crashes(crashes[inside], points, streets, check_names, names)
+    hits = assign_crashes(crashes[inside], points, streets, check_names, names=names)
     beyond = crashes[~inside & crashes.geometry.within(area.buffer(EDGE_REACH_M))]
     if beyond.empty or points.empty:
         return hits
     wider, wider_streets, members = _build_junctions(
-        ways, area.buffer(2 * EDGE_REACH_M), max_cluster_m, names
+        ways, area.buffer(2 * EDGE_REACH_M), max_cluster_m, names=names
     )
     # The area's intersections are made of the nodes inside it (``pts.within``
     # in ``_build_junctions``), so these are the wider ones that share a node.
@@ -521,7 +526,7 @@ def assign_in_area(
     every_point = pd.concat([points, outer.geometry.rename(index=renumber)])
     every_street = pd.concat([streets, wider_streets.reindex(outer.index).rename(index=renumber)])
     extra = assign_crashes(
-        beyond, gpd.GeoSeries(every_point, crs=points.crs), every_street, check_names, names
+        beyond, gpd.GeoSeries(every_point, crs=points.crs), every_street, check_names, names=names
     )
     extra = extra[extra.site.isin(points.index)]
     return pd.concat([hits, extra])

@@ -277,6 +277,7 @@ section.study div.top > a.map img { border: 0; border-radius: 0; }
 section.study div.about { flex: 1 1 20rem; padding: 1.25rem 1.5rem; }
 section.study h3 { margin-top: 0; }
 section.study ul.places { columns: 2 12rem; padding-left: 1.2rem; }
+section.study p.counts { margin: 0; padding: .25rem 1.5rem 1rem; }
 section.study div.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: 0 2rem; padding: .5rem 1.5rem 1rem; border-top: 1px solid var(--line); }
 section.study div.lists ol { padding-left: 1.4rem; }
@@ -954,3 +955,8 @@ div.pick :focus-visible { outline: 3px solid #a85400; outline-offset: 2px; }
 @media print { form.pick, div.pick, p.located { display: none; } }
 p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; max-width: none; }
 @media print { p.example + p.also { display: none; } }
+/* The note on a corner's page that crashes are high along its street too. */
+.street-note { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 16px 0; }
+.street-note p { margin: 0; }
+.street-note p + p { margin-top: 6px; }
+.street-line { display: block; }

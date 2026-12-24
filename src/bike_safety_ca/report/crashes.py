@@ -30,6 +30,11 @@ DETAIL = [
 OPTIONAL_DETAIL = ["LIGHTING", "source"]
 
 
+# What the map needs of a crash beyond the standard table's columns: the ranking's group, and
+# whether it was in school-commute hours, is in the city, or lies outside the area shown and
+# is there for its intersection's sake.
+MAP_COLUMNS = ["group", "commute", "in_city", "at_edge"]
+
 Day = tuple[int, int]
 
 

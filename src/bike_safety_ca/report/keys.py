@@ -1,0 +1,28 @@
+"""The crash map page's short keys for the standard crash table's words.
+
+The page holds thousands of crashes, so it carries a letter for each movement, light and
+direction and a digit for each severity, and looks the wording up in ``codes``.  The keys
+are the ones California's records use, but they are the page's own: they are made from the
+standard table's words, whatever codes a place's records had.
+"""
+
+from __future__ import annotations
+
+from crash_corners import standard
+
+MOVEMENT = dict(zip(standard.MOVEMENTS, "ABCDEFGHIJKLMNOPQR", strict=True))
+NOT_STATED = "-"  # a movement the record does not give
+LIGHT = dict(zip(standard.LIGHT, "ABCDE", strict=True))
+# A crash with someone hurt and the degree not known (``injury``) has no key.
+SEVERITY = {
+    standard.FATAL: "1",
+    standard.SERIOUS: "2",
+    standard.MINOR: "3",
+    standard.POSSIBLE: "4",
+    standard.NONE: "0",
+}
+
+
+def compass(heading: float) -> str:
+    """The compass letter nearest a heading in degrees clockwise from north."""
+    return "NESW"[int((heading % 360 + 45) // 90) % 4]

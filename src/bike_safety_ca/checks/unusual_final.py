@@ -24,10 +24,11 @@ import pandas as pd
 from bike_safety_ca.checks import cities as cross
 from bike_safety_ca.checks.candidates import _hash, _revision
 from bike_safety_ca.checks.evaluation import SEED, TEST_FROM, TEST_TO, TRAIN_TO, WORST_CODES
+from bike_safety_ca.crashes.california import party_table
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network.streets import path as street_path
 from bike_safety_ca.report import codes
-from bike_safety_ca.report.movement import party_entry, pattern
+from bike_safety_ca.report.movement import in_order, party_entry, pattern
 from crash_corners import CAR, CYCLISTS, crash_history
 from crash_corners.io import crs_tag
 
@@ -75,7 +76,7 @@ def usable_pattern(parties: pd.DataFrame) -> str:
         and parties.MOVE_PRE_ACC.astype(str).isin(list(USABLE_MOVES)).all()
     ):
         return ""
-    entries = [party_entry(p, [], 18) for p in parties.sort_values("PARTY_NUMBER").itertuples()]
+    entries = [party_entry(p, [], 18) for p in in_order(party_table(parties)).itertuples()]
     if sum(e["k"] == codes.BICYCLE for e in entries) != 1:
         return ""
     if not all(e["d"] and e["m"] in USABLE_MOVES for e in entries):

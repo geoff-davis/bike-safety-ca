@@ -11,7 +11,7 @@ from shapely.geometry import Point
 
 from bike_safety_ca import config, demo
 from bike_safety_ca.crashes import california, groups
-from bike_safety_ca.report import codes, movement
+from bike_safety_ca.report import codes, keys
 from crash_corners import CAR, standard
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,11 +105,38 @@ def test_every_stated_code_has_its_own_word() -> None:
     assert california.CRASH_TYPE["G"] == codes.COLLISIONS["G"]
 
 
-def test_a_party_s_kind_is_the_one_the_map_draws() -> None:
+def test_a_party_s_kind_follows_its_type_and_vehicle() -> None:
+    def kind(party: str, vehicle: str) -> str:
+        if party == "4" or vehicle == "L":
+            return standard.BICYCLE
+        if party == "2" or vehicle == "N":
+            return standard.PEDESTRIAN
+        other = standard.CAR_OR_TRUCK if party == "1" else standard.OTHER_KIND
+        return codes.VEHICLES.get(vehicle, other)
+
     pairs = [(p, v) for p in "12345-" for v in [*codes.VEHICLES, "-"]]
-    pairs += [(f" {p} ", f" {v} ") for p, v in pairs]  # codes padded with blanks
-    parties = pd.DataFrame(pairs, columns=["PARTY_TYPE", "STWD_VEHICLE_TYPE"])
-    assert california._kinds(parties).tolist() == [movement.party_kind(*p) for p in pairs]
+    padded = [(f" {p} ", f" {v} ") for p, v in pairs]  # codes padded with blanks
+    parties = pd.DataFrame(pairs + padded, columns=["PARTY_TYPE", "STWD_VEHICLE_TYPE"])
+    assert california._kinds(parties).tolist() == [kind(*p) for p in pairs] * 2
+
+
+def test_a_padded_code_is_the_same_code() -> None:
+    codes_ = ["PARTY_TYPE", "AT_FAULT", "MOVE_PRE_ACC", "DIR_OF_TRAVEL", "STWD_VEHICLE_TYPE"]
+    rows = [("1", "Y", "B", "N", "A"), ("4", "N", "Q", "W", "L"), ("3", "N", "O", "E", "A")]
+    plain = pd.DataFrame(rows, columns=codes_).assign(CASE_ID="a", PARTY_NUMBER=["1", "2", "3"])
+    padded = plain.assign(**{c: " " + plain[c] + " " for c in codes_})
+    pd.testing.assert_frame_equal(california.party_table(padded), california.party_table(plain))
+
+
+def test_the_page_s_keys_are_california_s_codes() -> None:
+    """So the page reads the same whichever way its letters are come by."""
+    assert keys.MOVEMENT == {word: code for code, word in california.MOVEMENT.items()}
+    assert keys.LIGHT == {word: code for code, word in california.LIGHT.items()}
+    stated = california.SEVERITY | {"0": standard.NONE}
+    assert keys.SEVERITY == {word: code for code, word in stated.items()}
+    assert set(codes.COLLISIONS.values()) == {*standard.CRASH_TYPES, "not stated"}
+    assert {keys.compass(b): b for b in (0.0, 90.0, 180.0, 270.0)} == codes.BEARINGS
+    assert [keys.compass(b) for b in (44, 45, 315, 359.9)] == ["N", "E", "N", "N"]
 
 
 def test_the_demo_city_s_groups_are_the_same_from_either_table(tmp_path: Path) -> None:

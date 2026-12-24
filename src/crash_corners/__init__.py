@@ -1,7 +1,7 @@
 """Rank street corners for crash risk from a standard crash table, for any place.
 
 - ``standard``: the crash table every place's records are translated to;
-- ``names``: how a place writes its street names;
+- ``names``: how a place writes its street names, and ``languages`` for other than English;
 - ``junctions``: street corners from OpenStreetMap streets, and the crashes at each;
 - ``crash_history``: the model that ranks them;
 - ``holdout``: how well a ranking made from early crashes finds later ones.

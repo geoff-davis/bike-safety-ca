@@ -25,6 +25,7 @@ import dataclasses
 import functools
 import html
 import json
+import logging
 import math
 import posixpath
 import re
@@ -52,7 +53,8 @@ from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, movement, ranking
-from bike_safety_ca.report.movement import REAL_CREDIT, SCRIPT_SAFE
+from bike_safety_ca.report.movement import SCRIPT_SAFE
+from bike_safety_ca.report.places import CALIFORNIA as RECORDS
 from bike_safety_ca.site import route_links, route_popups, share, top_maps
 from crash_corners import crash_history
 
@@ -151,7 +153,7 @@ MAP_ALONE = (
 )
 HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
-CRASH_CREDIT = REAL_CREDIT[0].upper() + REAL_CREDIT[1:] + "."
+CRASH_CREDIT = RECORDS.credit[0].upper() + RECORDS.credit[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"
@@ -562,7 +564,8 @@ def _priorities(
 
     The export orders one list by mode, worst first within each.  Walking and
     cycling are scored on different factors, so each mode is listed apart and
-    never ranked against the other.
+    never ranked against the other.  A school study's place says how many students the
+    model sends through it (``_students``), under its reason or the reason they all share.
     """
     modes = sorted(
         {str(p.get("mode", "")) for p in entries},
@@ -573,6 +576,7 @@ def _priorities(
         chosen = [p for p in entries if str(p.get("mode", "")) == mode][:TOP]
         reasons = [_route_words(str(p.get("why", "")), study or {}) for p in chosen]
         shared = reasons[0] if len(chosen) > 1 and len(set(reasons)) == 1 else ""
+        counts = [_students(p, study or {}) for p in chosen]
         items = "".join(
             f"<li><b>{e(str(p.get('where', '')))}</b>"
             + (
@@ -580,14 +584,33 @@ def _priorities(
                 if shared or not why
                 else f'<span class="sub">{e(why[:1].upper() + why[1:])}</span>'
             )
+            + (f'<span class="sub people">{e(n[:1].upper() + n[1:])}</span>' if n else "")
             + "</li>"
-            for p, why in zip(chosen, reasons, strict=True)
+            for p, why, n in zip(chosen, reasons, counts, strict=True)
         )
         said = f'<p class="sub">Each for the same reason: {e(shared)}</p>' if shared else ""
         found.append(
             (MODES.get(mode, mode.capitalize() or "Other"), f"{said}<ol>{items}</ol>", len(chosen))
         )
     return found
+
+
+def _students(place: dict[str, Any], study: dict[str, Any]) -> str:
+    """How many students a school study's model sends through a priority place, in the
+    place's mode, as the crash map's pop-ups say it (``route_links.count``), or "". Schools
+    add up, since each has its own students. Another kind of study gives no figure: its
+    model has everyone near a station or a downtown go there, so its figures read as far
+    more people than do."""
+    if _noun(study) != "schools":
+        return ""
+    return route_links.count(float(place.get("people") or 0))
+
+
+# What the figures beside a school study's priorities are, said once for the study.
+STUDENTS_NOTE = (
+    '<p class="sub counts">Student numbers are potential trips from the route model, not counts'
+    " of real people or forecasts.</p>"
+)
 
 
 def glance(city: City) -> Glance:
@@ -1094,6 +1117,7 @@ def states(city: City) -> corner_states.States | None:
         _stamp(path),
         _stamp(found(city, "crash-map.html")),
         _stamp(changes),
+        _stamp(corner_states.notes_path(path)),
         _route_inputs(route_studies(city)) if routes else (),
     )
     if key not in _STATES:
@@ -1470,6 +1494,28 @@ def shows_unusual(city: City) -> bool:
     return page is not None and MAP_UNUSUAL.search(page.read_text()) is not None
 
 
+def study_street(city: City, name: str) -> str | None:
+    """The street ``name`` as the crash map's streets to study name it, where that view has
+    it (a corner's name can say which end: "West Homestead Road"), else ``None``."""
+
+    def plain(street: object) -> str:
+        return re.sub(movement.COMPASS_PREFIX, "", str(street)).casefold()
+
+    for s in _map_list(city, MAP_STUDY):
+        if plain(s.get("name")) == plain(name):
+            return str(s["name"])
+    return None
+
+
+def street_line(row: Any) -> str:
+    """The line under a corner's name saying that crashes are high along its street too
+    (``corner_states.street_line``); nothing for a corner without that note."""
+    note = row.get("street")
+    if not isinstance(note, dict):
+        return ""
+    return f'<span class="sub street-line">{e(corner_states.street_line(note))}</span>'
+
+
 def school_line(row: Any) -> str:
     """The second line of a corner resting on too few crashes kept on a page for its use
     on routes to school (``school_kept``); nothing for any other corner."""
@@ -1544,7 +1590,7 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
         )
         return (
             f'<tr><td class="n">{number}</td>'
-            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}</td>"
+            f"<td>{_on_the_map(streets, 'unusual', places.get(key))}{also}{street_line(row)}</td>"
             f'<td class="n">{int(row.observed_bike_crashes)}</td>'
             f'<td class="n">{e(ranking.typical(row)).replace(" ", "&nbsp;")}</td><td>{ranking.chance(row)}{school_line(row)}</td>'
             + (pattern(key) if common else "")
@@ -2428,6 +2474,7 @@ def _study(study: dict[str, Any], thumbs: Collection[str]) -> str:
         " crossings to look at first.</p>"
         + _route_links(study, slug)
         + "</div></div>"
+        + (STUDENTS_NOTE if 'class="sub people"' in lists else "")
         + (f'<div class="lists">{lists}</div>' if lists else "")
         + (
             f'<details class="sources"><summary>Sources for this study ({len(credits)})'
@@ -5940,7 +5987,9 @@ def _same_pdf(root: Path, pdf: object, saved: dict[str, Any]) -> bool:
 def check_change_lists(site: Site) -> None:
     """Stop when a city's folder was not made from its street-change lists as they
     are now (``checks.change_files``), naming every such city: its changed corners would be
-    ranked as if nothing had been done there."""
+    ranked as if nothing had been done there. So does a crash map whose timelines were
+    made from other lists. A map drawn before timelines were made from the lists only gets
+    a warning: it says too little, nothing wrong, until it is next drawn."""
     folder = site.repo / change_files.STREETS if site.repo is not None else None
     # A config outside the repository has no lists (the repository's own file is tested for).
     if folder is None or not (folder / change_files.MAPPING).is_file():
@@ -5953,6 +6002,15 @@ def check_change_lists(site: Site) -> None:
             why := change_files.problem(city.folder / changed.FILE, city.id, lists.get(city.id, []))
         )
     ]
+    for city in site.cities:
+        drawn = found(city, "crash-map.html")
+        if drawn is None:
+            continue
+        why = change_files.map_problem(drawn.read_text(), city.id, lists.get(city.id, []))
+        if why and why.startswith(change_files.UNMARKED):
+            logging.warning("%s: %s %s", city.name, drawn, why)
+        elif why:
+            wrong.append(f"{city.name}: {drawn} {why}")
     if wrong:
         raise ValueError(
             "street changes: run checks.rough_change, then the report step, again for\n  "

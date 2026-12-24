@@ -284,6 +284,64 @@ Altos the same byte for byte; the San Francisco and Berkeley maps and the front
 page in a browser; `noindex` sent; and three report addresses returning 404.
 `site/published-corners.txt` is unchanged.
 
+Published on 2026-12-24 at about 14:04 UTC, from main `2317885`: deployment
+`69c7d9ed`; the one before it, `7eea3001`, is the rollback. Cloudflare labels it
+`51ee226`, the commit the main checkout was on; the content is `2317885`. It
+carries the 14 new route studies and 11 cities' redrawn crash maps (PR 515) with
+the street change records of PR 507: San Francisco lists 234 stand-outs instead
+of 247 (13 now under "Changed, still watching") and Palo Alto 19 instead of 20.
+No ranking table changed. 328 pages: one added, the intersection page of Fell
+Street at Masonic Avenue, now in `site/published-corners.txt`. The build was made
+before the merge from the same content (compared by git tree) and uploaded with
+the `wrangler` command of `make publish`. Checked before the upload: no report,
+briefing or findings files; `noindex` in `_headers`; every published corner
+address present; and every page's text against the live site. Checked live: the
+text of all 314 folder pages the same as the build apart from Cloudflare's email
+hiding; `style.css`, `search.json` and five cities' PDFs the same byte for byte;
+city, crash map and route pages in a browser at phone and desktop widths;
+`noindex` sent; and five report addresses returning 404. For about a minute after
+the upload the new page returned 404 and a few PDFs were the old ones.
+
+Published on 2026-12-24 at 15:56 UTC, from main `79789f5`: deployment
+`ef2f6dbf`; the one before it, `69c7d9ed`, is the rollback. City pages and the
+crash maps' pop-ups now say how many students use each route priority ("Up to
+about N students a school day"), for school studies only, with a note on what the
+number is (PR 516). Also in this main: the same wording in the private reports,
+which are not on the site (PR 517), and two changes that alter no page (PRs 512
+and 514). No ranking and no listed intersection changed. 328 pages, none added or
+removed; 30 files differ from the build before: 10 city pages, 11 crash maps,
+`style.css`, `search.json` (only the order of street names in four cities) and 7
+map pictures (faint drawing noise). Uploaded with the `wrangler` command of `make
+publish` from the build already checked. Checked before the upload: no report,
+briefing or findings files; `noindex` in `_headers`; and every published corner
+address present. Checked live: 344 pages load and send `noindex`; 332 of them
+match the build and 12 differ only where Cloudflare hides email addresses (3 of
+the 12 were read, and the route map pages were not compared); `style.css`,
+`search.json` and `city.js` the same byte for byte; Mountain View, San Francisco
+and Los Altos in a browser at phone width; and three report addresses returning
+404. `site/published-corners.txt` is unchanged by this publish.
+
+Published on 2026-12-24 at 19:16 UTC, from main `4825735`: deployment
+`f2329cdc`; the one before it, `ef2f6dbf`, is the rollback. All 22 cities' maps
+were redrawn (PR 522). 53 of the 509 stand-out intersections, in 14 cities, now
+say that crashes are high along the whole street (PR 520). The crash maps'
+timelines mark 108 listed street changes in 8 cities, where only Los Altos's 8
+were marked before (PR 521), and seven San Francisco intersection pages gained a
+list of changes. The lists say the changes are known "from public records and
+local knowledge" (PR 519). Rankings, listed intersections and their order are as
+before. One figure moved, from the correction to riders' ages in PR 511: Santa
+Clara counts 89 crashes involving a cyclist 18 or under, was 88. 328 pages, none
+added or removed. Uploaded with the `wrangler` command of `make publish` from the
+build checked for PR 522; a second build, from the merged main and without map
+pictures, had the same text outside the pictures and the deck slides that show
+them. Checked before the upload: no report, briefing or findings files; `noindex`
+in `_headers`; and all 253 published corner addresses present. Checked live: all
+919 files load, send `noindex` and match the build, apart from Cloudflare's email
+hiding and analytics; the street notes on two Fremont pages; the San Francisco
+and Oakland maps in a browser at 390 and 1200 px, with 32 and 31 changes on their
+timelines; and six report addresses returning 404. `site/published-corners.txt`
+is unchanged by this publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates

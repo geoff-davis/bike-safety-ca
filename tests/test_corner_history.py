@@ -88,6 +88,20 @@ def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
     assert 'href="../../crash-map.html?view=risk&amp;corner=1"' in html
 
 
+def test_the_changes_say_where_they_are_known_from() -> None:
+    """A change with a linked source is from public records too; one with none gets no link."""
+    rows = [_row("Jun 2016")]
+    unsourced = [*CHANGE_TOO[:5], "", *CHANGE_TOO[6:]]
+    both, none = (
+        ch.section(_held(rows, events), CORNER, "m.html")
+        for events in ([CHANGE_TOO, unsourced], [unsourced])
+    )
+    assert "We know of these changes from public records and local knowledge. A few" in both
+    assert both.count(">source</a>)") == 1
+    assert "We know of these changes from local knowledge. A few" in none
+    assert ">source</a>" not in none and 'href=""' not in none
+
+
 def test_one_crash_shares_nothing_and_a_corner_with_none_gets_no_section() -> None:
     rows = [_row("Jun 2016")]
     html = ch.section(_held(rows), CORNER, "m.html")
@@ -129,6 +143,7 @@ def test_a_change_within_30_m_is_the_corner_s_and_one_further_is_not() -> None:
 
 
 def test_listed_changes_join_the_map_s_once(tmp_path) -> None:
+    (tmp_path / "change_files.yaml").write_text("testville: [testville_changes.yaml]\n")
     (tmp_path / "testville_changes.yaml").write_text(
         "- city: testville\n"
         "  streets: [A St, B St]\n"
@@ -148,7 +163,6 @@ def test_listed_changes_join_the_map_s_once(tmp_path) -> None:
     (tmp_path / "testville_changes.yaml").write_text(
         "- city: testville\n  streets: [A, B]\n  at: [37.5, -122.1]\n  changes: 3\n"
     )
-    (tmp_path / "changes.yaml").mkdir()  # a list that cannot be read at all
     assert ch.listed_changes(tmp_path, "Testville") == []  # logged, not raised (CC-02)
 
 
@@ -182,7 +196,8 @@ def test_a_change_on_both_lists_shows_once_and_map_changes_keep_their_corners(tm
         "      label: New signal\n      map_label: New signal\n"
         "      source: https://example.org/s\n"
     )
-    (tmp_path / "changes.yaml").write_text(entry)
+    (tmp_path / "change_files.yaml").write_text("testville: [first.yaml, testville_changes.yaml]\n")
+    (tmp_path / "first.yaml").write_text(entry)  # any name the mapping gives it
     (tmp_path / "testville_changes.yaml").write_text(entry)
     listed = ch.listed_changes(tmp_path, "Testville")
     assert len(listed) == 2 and len(ch.merged([], listed)) == 1  # CC-04

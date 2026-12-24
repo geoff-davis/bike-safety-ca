@@ -24,6 +24,7 @@ from html import escape as e
 from pathlib import Path
 from typing import Any
 
+from bike_safety_ca.checks import change_files
 from bike_safety_ca.report import codes, events, movement
 
 NAMES = ("DATA", "TIMELINE", "EVENTS", "SITES")
@@ -68,17 +69,12 @@ def map_data(text: str) -> dict[str, Any]:
 
 
 def listed_changes(folder: Path, city: str) -> list[list[Any]]:
-    """The city's dated changes on the street change lists in ``folder`` (``changes.yaml``
-    and ``<city>_changes.yaml``), shaped as the map's ``EVENTS``: [lat, lon, start month,
+    """The city's dated changes on its street change lists in ``folder`` (the ones
+    ``change_files.yaml`` there names for it, as the map's timelines use), shaped as the map's ``EVENTS``: [lat, lon, start month,
     end month or None, label, source]. A list that does not read is logged and skipped,
     so one bad entry does not take every corner page's history with it."""
     found: list[list[Any]] = []
-    for path in (
-        folder / "changes.yaml",
-        folder / f"{city.lower().replace(' ', '_')}_changes.yaml",
-    ):
-        if not path.exists():
-            continue
+    for path in change_files.of(city, folder):
         try:
             listed = events.load(path, city=city)
         except Exception as error:  # noqa: BLE001 - one bad list must not stop the build (CC-02)
@@ -190,7 +186,7 @@ def _here(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
         return False
 
 
-CHANGE_M = 30.0  # metres: a change this near a corner applies to it (issue 414)
+CHANGE_M = events.LIST_M  # metres: a change this near a corner applies to it (issue 414)
 
 
 def _near(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
@@ -235,7 +231,7 @@ def changes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]
                 "start": start,
                 "end": start if end is None else max(start, end),
                 "label": str(event[4]),
-                "source": str(event[5]),
+                "source": str(event[5] or ""),
                 "range": end is not None,
             }
         )
@@ -466,12 +462,11 @@ def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str
             when = _said_month(c["start"])
             if c["range"] and c["end"] != c["start"]:
                 when += f"–{_said_month(c['end'])}"
-            html.append(
-                f"<li><strong>{e(when)}:</strong> {e(c['label'])} "
-                f'(<a href="{e(c["source"])}" rel="noopener">source</a>)</li>'
-            )
+            link = f' (<a href="{e(c["source"])}" rel="noopener">source</a>)' if c["source"] else ""
+            html.append(f"<li><strong>{e(when)}:</strong> {e(c['label'])}{link}</li>")
+        known = "public records and " if any(c["source"] for c in events) else ""
         html.append(
-            '</ol><p class="sub">We know of these changes from local knowledge. A few'
+            f'</ol><p class="sub">We know of these changes from {known}local knowledge. A few'
             " crashes more or fewer can't show whether a change worked, so we don't give"
             " before-and-after counts.</p>"
         )

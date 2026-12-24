@@ -7,16 +7,22 @@ import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
+import merged_records
 import pandas as pd
 import pytest
+import yaml
 from shapely.geometry import LineString, Point, box
 
 from bike_safety_ca import config as settings
+from bike_safety_ca.checks import change_files
+from bike_safety_ca.crashes import california
 from bike_safety_ca.network import names
 from bike_safety_ca.report import codes, diagram, movement, summary
 from bike_safety_ca.report.crashes import describe
+from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT, CAR, CHILD
 
 CONFIG = settings.load(Path("config/los_altos.yaml"))
@@ -206,20 +212,24 @@ def test_unnamed_ways_and_closed_streets_have_their_legs() -> None:
 
 
 def test_party_kinds() -> None:
-    assert movement.party_kind("4", "-") == codes.BICYCLE
-    assert movement.party_kind("1", "C") == codes.MOTORCYCLE
-    assert movement.party_kind("1", "-") == codes.CAR
-    assert movement.party_kind("2", "-") == codes.PEDESTRIAN
+    pairs = [("4", "-"), ("1", "C"), ("1", "-"), ("2", "-")]
+    parties = pd.DataFrame(pairs, columns=["PARTY_TYPE", "STWD_VEHICLE_TYPE"])
+    assert california._kinds(parties).tolist() == [
+        codes.BICYCLE,
+        codes.MOTORCYCLE,
+        codes.CAR,
+        codes.PEDESTRIAN,
+    ]
 
 
 def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
-    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    rows = merged_records.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
     assert len(rows) == 2  # the motor-vehicle-only crash is not on the map
     first, second = rows
     assert first["child"] and first["la"] and first["com"] and first["wc"]
     # A crash outside the outline is marked only when ``report map`` says so.
     assert not any(row["eg"] for row in rows)
-    marked = movement.crash_rows(
+    marked = merged_records.crash_rows(
         crashes.assign(at_edge=True), PARTIES, STREETS, CONFIG.child_max_age
     )
     assert len(marked) == 2 and all(row["eg"] is True for row in marked)
@@ -237,19 +247,60 @@ def test_crash_rows_and_wrong_side_pattern(crashes: gpd.GeoDataFrame) -> None:
     assert first["fit"] == diagram.fit(first["p"], first.get("w") or [], True, False)
 
 
+def test_the_timelines_take_the_city_s_change_lists(
+    crashes: gpd.GeoDataFrame, tmp_path: Path
+) -> None:
+    """A city's street change lists reach its map with no setting in its config, each change
+    once, and the page keeps the record the site's build checks them by."""
+
+    def item(at: list[float], month: str, label: str, city: str = "los-altos") -> dict[str, Any]:
+        change = {"month": month, "cutoff": "confirmed", "kind": "signal", "map_label": label}
+        change |= {"label": f"{label}.", "source": "https://example.org/n"}
+        return {"city": city, "streets": ["A", "B"], "at": at, "changes": [change]}
+
+    here, there = [37.38, -122.11], [37.39, -122.12]  # there: a corner no list names
+    lists = [tmp_path / "one.yaml", tmp_path / "two.yaml"]
+    twice = item(here, "2021-05", "New signal")
+    near = item([37.38032, -122.11], "2022-01", "Down the road")  # about 36 m away
+    other = item(here, "2020-01", "Elsewhere", "port")
+    lists[0].write_text(yaml.safe_dump([twice, near, other]))
+    lists[1].write_text(
+        yaml.safe_dump([twice, item(here, "2019-03", "Bike lane"), item(there, "2020-02", "Far")])
+    )
+    ranked = [{"lat": here[0], "lon": here[1], "n": "A / B", "c": 1}]
+    for config in (CONFIG, replace(CONFIG, timeline_events=lists[1])):
+        out = merged_records.build(
+            crashes,
+            PARTIES,
+            STREETS,
+            config,
+            tmp_path / "map.html",
+            ranked=ranked,
+            change_lists=lists,
+        )
+        text = out.read_text()
+        events = json.JSONDecoder().raw_decode(text, text.index("const EVENTS=") + 13)[0]
+        assert [(e[:2], e[2], e[4]) for e in events] == [
+            (here, "2019-03", "Bike lane"),
+            (here, "2021-05", "New signal"),
+        ]
+        assert change_files.map_problem(text, "los-altos", lists) is None
+        assert change_files.map_problem(text, "los-altos", lists[:1]) is not None
+
+
 def test_page_is_filled_and_carries_the_credits(crashes: gpd.GeoDataFrame, tmp_path: Path) -> None:
-    out = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html")
+    out = merged_records.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html")
     html = out.read_text()
     # The site's build reads the page's count of the city's bike crashes, to compare
     # it with the city's summary; this keeps that reading in step with the page.
     from bike_safety_ca.site import build as site
 
-    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    rows = merged_records.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
     inside = sum(1 for row in rows if row["la"])
     assert 0 < inside < len(rows) and site.map_count(html) == inside
     assert "/*" not in html.replace("/*!", "")
     assert '<div class="warn">' not in html  # real records get no banner
-    assert movement.REAL_CREDIT in html
+    assert CALIFORNIA.credit in html
     assert '<option value="la">Los Altos</option>' in html and "Main Street" in html
 
 
@@ -308,6 +359,29 @@ def test_the_page_reads_street_lines_back_as_python_does() -> None:
     assert [[tuple(p) for p in line] for line in json.loads(shown.stdout)] == _decode(encoded)
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the page's code")
+def test_a_corner_s_changes_say_where_they_are_known_from() -> None:
+    """The list under a timeline names public records where a change has a linked source, as
+    the corner's page does (``site.corner_history``); a change with none has no link."""
+    template = (Path(movement.__file__).parent / "movement_map.html").read_text()
+    start = re.search(r"function timeline\(.*?if\(!T\)[^\n]*\n", template, re.S)
+    assert start is not None
+    sourced = [37.0, -122.0, "2021-05", None, "Bike lane", "https://example.org/n"]
+    unsourced = [*sourced[:5], ""]
+
+    def said(events: list[list[object]]) -> str:
+        call = f"console.log(timeline([],null,null,null,{json.dumps(events)}))"
+        script = f"const esc=s=>s;{start.group(0)}}}{call}"
+        return subprocess.run(
+            ["node", "-e", script], capture_output=True, text=True, check=True
+        ).stdout
+
+    both, none = said([sourced, unsourced]), said([unsourced])
+    assert "Changes here, from public records and local knowledge (the map" in both
+    assert both.count(">source</a>)") == 1
+    assert "Changes here, from local knowledge (the map" in none and "source</a>" not in none
+
+
 def test_streets_meeting_end_to_end_are_drawn_as_one_line() -> None:
     ways = gpd.GeoDataFrame(
         {"highway": ["residential"] * 3, "name": ["Elm Street"] * 3},
@@ -330,17 +404,17 @@ def test_the_records_last_month_counts_the_crashes_beyond_the_view(
     view = box(*_at(-200, -60), *_at(200, 60))  # holds crash a, not crash b at (0, 150)
     inside = crashes.geometry.within(view)
     dated = crashes.assign(
-        date=pd.to_datetime(
+        collision_date=pd.to_datetime(
             pd.Series("2026-10-04", index=crashes.index).where(inside, "2026-11-20")
         )
     )
-    kept = movement.build(dated, PARTIES, STREETS, CONFIG, tmp_path / "b.html", view=view)
+    kept = merged_records.build(dated, PARTIES, STREETS, CONFIG, tmp_path / "b.html", view=view)
     assert "records to November 2026" in kept.read_text()
     assert "records to October 2026" not in kept.read_text()
     # MR-01: a crash outside the area, kept only for its corner inside (at_edge), is not
     # in the area's summary, so its later month is not the records' end either.
     edged = dated.assign(at_edge=~inside)
-    page = movement.build(edged, PARTIES, STREETS, CONFIG, tmp_path / "c.html", view=view)
+    page = merged_records.build(edged, PARTIES, STREETS, CONFIG, tmp_path / "c.html", view=view)
     assert "records to October 2026" in page.read_text()
 
 
@@ -348,8 +422,8 @@ def test_a_view_keeps_the_map_to_the_streets_and_crashes_inside_it(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
     view = box(*_at(-200, -60), *_at(200, 60))  # holds crash a, not crash b at (0, 150)
-    whole = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "a.html").read_text()
-    kept = movement.build(
+    whole = merged_records.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "a.html").read_text()
+    kept = merged_records.build(
         crashes, PARTIES, STREETS, CONFIG, tmp_path / "b.html", view=view, view_label="near town"
     ).read_text()
     assert len(_inline(whole, "DATA")) == 2 and len(_inline(kept, "DATA")) == 1  # type: ignore[arg-type]
@@ -397,8 +471,8 @@ def test_an_arrow_with_no_street_that_way_is_marked() -> None:
             "AT_FAULT": "N",
         }
     )
-    assert movement.party_entry(party, [2.0, 182.0], 18)["s"] is True
-    assert movement.party_entry(party, [90.0, 270.0], 18)["s"] is False
+    assert merged_records.party_entry(party, [2.0, 182.0], 18)["s"] is True
+    assert merged_records.party_entry(party, [90.0, 270.0], 18)["s"] is False
 
 
 def test_text_from_a_record_cannot_close_the_maps_script_block(
@@ -407,7 +481,9 @@ def test_text_from_a_record_cannot_close_the_maps_script_block(
     nasty = "</script><script>example()</script><!--"
     streets = STREETS.assign(name=[nasty] * len(STREETS))
     crashes = crashes.assign(PRIMARY_RD=nasty)
-    html = movement.build(crashes, PARTIES, streets, CONFIG, tmp_path / "map.html").read_text()
+    html = merged_records.build(
+        crashes, PARTIES, streets, CONFIG, tmp_path / "map.html"
+    ).read_text()
     assert (
         "example()" in html
         and "<script>example()" not in html
@@ -420,14 +496,18 @@ def test_a_template_mark_in_a_record_is_left_as_text(
 ) -> None:
     mark = "Elm /*DARK*/ /*CITY*/ Street"
     streets = STREETS.assign(name=[mark] * len(STREETS))
-    html = movement.build(crashes, PARTIES, streets, CONFIG, tmp_path / "map.html").read_text()
+    html = merged_records.build(
+        crashes, PARTIES, streets, CONFIG, tmp_path / "map.html"
+    ).read_text()
     assert mark in html and 'const DARK=["C","D","E"];' in html
 
 
 def test_the_page_knows_which_patterns_have_no_other_party(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
-    html = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html").read_text()
+    html = merged_records.build(
+        crashes, PARTIES, STREETS, CONFIG, tmp_path / "map.html"
+    ).read_text()
     assert f'const SOLO="{movement.NO_OTHER}";' in html
     assert movement.pattern([_entry(codes.BICYCLE, "N", "B")]).endswith(movement.NO_OTHER)
 
@@ -435,8 +515,10 @@ def test_the_page_knows_which_patterns_have_no_other_party(
 def test_an_offline_map_carries_its_own_map_library(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
-    online = movement.build(crashes, PARTIES, STREETS, CONFIG, tmp_path / "a.html").read_text()
-    offline = movement.build(
+    online = merged_records.build(
+        crashes, PARTIES, STREETS, CONFIG, tmp_path / "a.html"
+    ).read_text()
+    offline = merged_records.build(
         crashes, PARTIES, STREETS, CONFIG, tmp_path / "b.html", offline=True
     ).read_text()
     assert movement.LEAFLET_JS in online and movement.LEAFLET_CSS in online
@@ -450,7 +532,7 @@ def test_a_city_with_no_cyclist_crashes_still_gets_a_map(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
     cars = crashes[crashes.group.eq(CAR)]
-    html = movement.build(cars, PARTIES, STREETS, CONFIG, tmp_path / "map.html").read_text()
+    html = merged_records.build(cars, PARTIES, STREETS, CONFIG, tmp_path / "map.html").read_text()
     assert "const DATA=[];" in html and "Main Street" in html
 
 
@@ -531,10 +613,10 @@ def test_crashes_are_placed_at_their_intersection_and_mid_block_ones_are_not(
 ) -> None:
     ways, crashes = _network(), _placed_crashes()
     area = box(*_at(-1000, -1000), *_at(1000, 1000))
-    at, sites = movement.place(crashes, ways, area)
+    at, sites = merged_records.place(crashes, ways, area)
     assert list(at.index) == ["a"] and len(sites) == 1
     assert sites[0]["n"] == "Main Street / Oak Avenue" and sites[0]["i"] == at["a"]
-    rows = movement.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at)
+    rows = merged_records.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at)
     corner, mid = rows
     assert corner["si"] == at["a"] and mid["si"] is None
     assert (corner["sv"], corner["lt"], mid["sv"], mid["lt"]) == ("2", "C", "4", "A")
@@ -546,19 +628,19 @@ def test_crashes_are_placed_at_their_intersection_and_mid_block_ones_are_not(
     assert "w" not in corner and mid["w"]  # a corner's streets are on its site entry
     # Parties at a corner turn to the corner's streets, not to those near the reported point.
     skewed = {at["a"]: [[10.0, 5.8], [100.0, 8.6], [190.0, 5.8], [280.0, 8.6]]}
-    turned = movement.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at, skewed)
+    turned = merged_records.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at, skewed)
     assert {p["b"] for p in turned[0]["p"] if p["b"] is not None} <= {10.0, 100.0, 190.0, 280.0}
     assert [p["b"] for p in turned[1]["p"]] == [p["b"] for p in mid["p"]]
     # A fit is stored only where the diagram's streets are known: not for a corner given without them.
     assert "fit" not in corner and "fit" in mid and "fit" in turned[0]
-    html = movement.build(crashes, PARTIES, ways, CONFIG, tmp_path / "map.html", area=area)
+    html = merged_records.build(crashes, PARTIES, ways, CONFIG, tmp_path / "map.html", area=area)
     page = html.read_text()
     assert '"n":"Main Street / Oak Avenue"' in page.split("const SITES=")[1].split(";")[0]
     assert 'id="print"' in page and "Transportation Injury Mapping System (TIMS)" in page
 
 
 def test_rows_without_severity_or_light_leave_them_blank(crashes: gpd.GeoDataFrame) -> None:
-    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    rows = merged_records.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
     assert all(r["sv"] == "" and r["lt"] == "" and r["si"] is None for r in rows)
 
 
@@ -640,7 +722,7 @@ def test_a_wrong_side_cause_counts_against_the_cyclist_only_when_at_fault(
     crashes: gpd.GeoDataFrame, cyclist: str, driver: str, move: str, riding: bool, unclear: bool
 ) -> None:
     parties = _fault(cyclist, driver, move)
-    first = movement.crash_rows(crashes, parties, STREETS, CONFIG.child_max_age)[0]
+    first = merged_records.crash_rows(crashes, parties, STREETS, CONFIG.child_max_age)[0]
     assert first["cause"] == "Wrong side of road"
     assert (first["wc"], first["wu"]) == (riding, unclear)
     # The code puts a cyclist against traffic only when it is that cyclist's; cited with the
@@ -655,16 +737,16 @@ def test_a_wrong_side_cause_counts_against_the_cyclist_only_when_at_fault(
 def test_wrong_side_needs_the_cause_or_the_cyclists_own_movement() -> None:
     bike = {"k": codes.BICYCLE, "m": "B", "f": True}
     car = {"k": codes.CAR, "m": "Q", "f": True}
-    assert movement.wrong_side_coded("Unsafe speed", [bike, car]) == (False, False)
-    assert movement.wrong_side_coded("Wrong side of road", []) == (False, True)
+    assert movement.wrong_side_coded(False, [bike, car]) == (False, False)
+    assert movement.wrong_side_coded(True, []) == (False, True)
 
 
 def test_a_mid_block_crash_counts_for_its_own_street_only() -> None:
     ways = _network()
     crashes = _placed_crashes().assign(SECONDARY_RD="OAK AV")  # the nearest cross street
     area = box(*_at(-1000, -1000), *_at(1000, 1000))
-    at, _ = movement.place(crashes, ways, area)
-    corner, mid = movement.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at)
+    at, _ = merged_records.place(crashes, ways, area)
+    corner, mid = merged_records.crash_rows(crashes, PARTIES, ways, CONFIG.child_max_age, at)
     assert corner["si"] is not None and corner["cs"] == ["Main Street", "Oak Avenue"]
     assert mid["si"] is None and mid["cs"] == ["Main Street"]
     assert mid["st"] == "Main Street / Oak Avenue"  # the pop-up still names the cross street
@@ -705,7 +787,7 @@ def test_the_pop_ups_age_band_uses_the_ages_the_crash_group_does(age: int, band:
             "AT_FAULT": "N",
         }
     )
-    assert movement.party_entry(party, [], 18)["a"] == band
+    assert merged_records.party_entry(party, [], 18)["a"] == band
     # The crash group (and so the age filter) draws the line at the same ages.
     from bike_safety_ca.crashes.groups import MAX_AGE
 
@@ -738,10 +820,10 @@ def test_a_pattern_sorts_the_same_from_every_compass_direction() -> None:
 def test_each_crash_has_a_short_key_that_holds_across_builds(crashes: gpd.GeoDataFrame) -> None:
     # The address names an open crash by this key (crash=): made from the crash's merged
     # id, so a link still opens the same crash when the page is built from newer records.
-    rows = movement.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
+    rows = merged_records.crash_rows(crashes, PARTIES, STREETS, CONFIG.child_max_age)
     keys = [r["k"] for r in rows]
     assert all(re.fullmatch(r"[0-9a-f]{12}", k) for k in keys) and len(set(keys)) == len(keys)
-    again = movement.crash_rows(crashes.iloc[::-1], PARTIES, STREETS, CONFIG.child_max_age)
+    again = merged_records.crash_rows(crashes.iloc[::-1], PARTIES, STREETS, CONFIG.child_max_age)
     assert {r["k"] for r in again} == set(keys)
     assert movement.crash_key("made-up-1") == movement.crash_key("made-up-1")
     # Two crashes with one key: neither keeps it, so no address opens the wrong one.

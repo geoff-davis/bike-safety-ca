@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 from bike_safety_ca import config as settings
+from bike_safety_ca.checks import change_files
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report import movement
 
@@ -460,6 +461,19 @@ def test_a_street_change_with_no_point_is_logged_not_drawn(
     with caplog.at_level(logging.WARNING):
         assert local.load(path, city="Example Town") == ()
     assert "has no `at`" in caplog.text
+
+
+def test_every_city_s_change_lists_can_be_drawn() -> None:
+    """Each list ``change_files.yaml`` names reads as timeline events inside its city's
+    config box: any mistake would stop that city's next map."""
+    config = Path(__file__).parents[1] / "config"
+    for city, files in change_files.load(config / "streets").items():
+        its = settings.load(config / f"{city.replace('-', '_')}.yaml")
+        assert change_files.of(its.city, config / "streets") == files
+        found = local.on_lists(
+            change_files.items(files), files, its.city, its.latitude, its.longitude
+        )
+        assert found, city
 
 
 def test_the_repository_changes_file_reads_as_events() -> None:
