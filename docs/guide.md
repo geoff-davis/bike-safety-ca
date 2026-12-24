@@ -124,6 +124,14 @@ uv run python -m bike_safety_ca.crashes --config config/los_altos.yaml \
   duplicate reports and reporting gaps, and writes tables to
   `data/processed/crashes/`. With a road-centerline layer it also places
   crashes that have no coordinates from the cross streets the report names.
+- Last, it writes the merged crashes again as `crashes_standard_4326.parquet`,
+  `crashes_standard_<epsg>.parquet` and `parties_standard.parquet`: plain words
+  ("serious", "left turn") in place of California's codes, in a layout that
+  crash records from other places can share
+  (`src/bike_safety_ca/crashes/standard.py`). The site's pages still read the
+  merged tables. To add these to tables built earlier, run the command with the
+  step `standard`. It reports how many crashes would fall in a different group
+  for the ranking; that should be 0.
 - Each download records the request it was fetched for, and is reused only
   for that request. If the config's cities, area or map date change, the
   command stops and asks for another folder or `--overwrite`. A file saved
