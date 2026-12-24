@@ -78,19 +78,13 @@ def _use(**people: dict[str, float]) -> facts.RouteUse:
     return use
 
 
-def test_trips_follow_the_reports_rules() -> None:
-    # Schools add up, modes do not: the mode with more.
-    use = _use(s1={"walk": 30, "bike": 8}, s2={"walk": 25, "bike": 40}, d1={"walk": 500})
-    school = rl.study_use(use, "A")
-    assert rl.trips(school, schools=True) == "55 students a school day"
-    other = rl.study_use(use, "B")
-    assert rl.trips(other, schools=False) == "at least 500 people a day"
-    # Under SHOWN_TRIPS: no count.
-    assert rl.trips(rl.study_use(_use(s1={"walk": 9.4}), "A"), schools=True) == ""
-    assert rl.trips(rl.study_use(_use(d1={"bike": 9}), "B"), schools=False) == ""
-    assert (
-        rl.trips(rl.study_use(_use(d1={"bike": 1234}), "B"), False) == "at least 1,234 people a day"
-    )
+def test_counts_are_rounded_no_finer_than_the_model() -> None:
+    said = {n: rl.count(n) for n in (9.4, 9.6, 84, 99.6, 124, 996, 39682)}
+    assert said[9.4] == ""  # under SHOWN_TRIPS before rounding
+    assert said[9.6] == "up to about 10 students a school day"
+    assert [said[n].split()[3] for n in (84, 99.6, 124, 996, 39682)] == [
+        "84", "100", "120", "1,000", "39,700",
+    ]  # fmt: skip
 
 
 STUDIES = [
@@ -104,7 +98,8 @@ STUDIES = [
 def test_a_corner_links_only_the_studies_with_a_route_through_it() -> None:
     corners = rl.marks(POPUPS)
     uses = [
-        _use(s1={"walk": 60}, d1={"walk": 3}),  # both; downtown's count too small
+        # Both. Schools add up, modes do not: the mode with more. Downtown has no figure.
+        _use(s1={"walk": 30, "bike": 8}, s2={"walk": 30, "bike": 40}, d1={"walk": 500}),
         _use(d1={"bike": 20}),  # downtown only
         facts.RouteUse(),  # none
         _use(s1={"walk": 2}),  # a school route, too few to count or call a school's
@@ -114,12 +109,12 @@ def test_a_corner_links_only_the_studies_with_a_route_through_it() -> None:
     first = lines["37.10000,-122.20000"]
     assert first == (
         f'<div class="pl rl">{rl.LEAD} <a href="routes-s/map.html#37.1,-122.2,17,,'
-        'S:37.1:-122.2:0,trips-unusual">Schools &amp; more</a> (60 students a school day) · '
+        'S:37.1:-122.2:0,trips-unusual">Schools &amp; more</a> (up to about 60 students a school day) · '
         '<a href="routes-d/map.html#37.1,-122.2,17,,S:37.1:-122.2:0,trips-unusual">'
         "Downtown</a></div>"
     )
     assert "Schools" not in lines["37.00000,-122.12346"]
-    assert "(at least 20 people a day)" in lines["37.00000,-122.12346"]
+    assert lines["37.00000,-122.12346"].endswith(">Downtown</a></div>")
     assert lines["37.30000,-122.40000"].endswith(">Schools &amp; more</a></div>")
 
 
@@ -155,7 +150,7 @@ def test_the_build_adds_the_links_before_the_body_ends(tmp_path: Path) -> None:
     text = page.read_text()
     assert text.index('id="route-links"') > text.index("const map=1")
     assert text.endswith("</script></body></html>")
-    assert "(12 students a school day)" in text
+    assert "(up to about 12 students a school day)" in text
     # The marks drawn over a corner carry its key.
     assert all(text.count(tagged) == 1 for _, tagged in rl.TAGS)
     assert ".rk=at(u.lat,u.lon);" in text and text.count(".rk=at(k.lat,k.lon);") == 2
