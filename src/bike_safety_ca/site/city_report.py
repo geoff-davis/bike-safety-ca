@@ -1210,7 +1210,9 @@ def _hard_street(facts: Facts, place: Mapping[str, Any], words: str, why: str) -
             text = f"map {i}" if alike else span
             link = routes_link(facts, s, str(s["tag"])) if s.get("tag") else None
             parts.append(_linked(link, e(text)) if link else e(text))
-        line += f" ({facts.text(place['stretch_count'])} stretches: {', '.join(parts)})"
+        # "A to B, and 2 more stretches nearby" has a comma of its own.
+        between = "; " if not alike and any(", " in s for s in spans) else ", "
+        line += f" ({facts.text(place['stretch_count'])} stretches: {between.join(parts)})"
     if reasons:
         # The study's own words for why, which are not sentences: given as its reasons.
         line += f". The study's reasons: {e(_and(reasons))}"

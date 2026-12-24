@@ -2372,6 +2372,35 @@ def test_alike_stretches_of_one_street_are_one_item() -> None:
     )
 
 
+def test_a_grouped_street_has_no_brackets_inside_brackets() -> None:
+    """A study's "(and 4 more stretches nearby)" joins the span the report puts in
+    brackets, alone and in a list of stretches; one with no span keeps its own."""
+    from bike_safety_ca.site import city_report
+
+    more = "(and 4 more stretches nearby)"
+    assert F.street_name(f"Main Street: A to B {more}") == (
+        "Main Street",
+        "A to B, and 4 more stretches nearby",
+    )
+    page = city_report.Facts({"city": {"id": "town"}, "numbers": {"n": {"text": "2"}}})
+    place = {"study": "s", "mode": "bike"}
+
+    def said(where: str, **also: Any) -> str:
+        return city_report._hard_street(page, {**place, **also}, where, "")
+
+    assert "on Main Street (A to B, and 4 more stretches nearby)." in said(
+        f"Main Street: A to B {more}"
+    )
+    assert f"on Main Street near A {more}." in said(f"Main Street near A {more}")
+    assert "the street between A and B, and 4 more stretches nearby." in said(
+        f"unnamed secondary link: A to B {more}"
+    )
+    two = [{"where": f"Main Street: A to B {more}"}, {"where": "Main Street: C to D"}]
+    assert "(2 stretches: A to B, and 4 more stretches nearby; C to D)." in said(
+        two[0]["where"], stretches=two, stretch_count="n"
+    )
+
+
 def test_a_change_the_map_already_shows_is_left_out() -> None:
     """A marked crosswalk the study suggests where OpenStreetMap maps one is not listed."""
     node = {
