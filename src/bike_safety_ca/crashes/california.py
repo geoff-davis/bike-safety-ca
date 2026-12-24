@@ -58,7 +58,8 @@ def _numbers(table: pd.DataFrame, column: str) -> pd.Series:
 
 
 def _kinds(parties: pd.DataFrame) -> pd.Series:
-    """Each party's kind, as ``report.movement.party_kind`` has it."""
+    """Each party's kind: its vehicle's, a driver with none stated in a car, and a cyclist
+    or pedestrian whatever the vehicle says."""
     party, vehicle = _code(parties, "PARTY_TYPE"), _code(parties, "STWD_VEHICLE_TYPE")
     kind = vehicle.map(codes.VEHICLES).astype("string")
     kind = kind.mask(kind.isna() & party.eq(DRIVER).fillna(False), standard.CAR_OR_TRUCK)
@@ -87,6 +88,31 @@ def reported_place(crashes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         },
         geometry=crashes.geometry,
     )
+
+
+def party_table(parties: pd.DataFrame) -> pd.DataFrame:
+    """The merged party table in the standard layout, row for row."""
+    age = _numbers(parties, "PARTY_AGE")
+    # Ages are whole years.  Were one not, it is rounded up: 18.4 is over 18 to the ranking.
+    age = np.ceil(age.where(age.between(0, groups.MAX_AGE).fillna(False)))
+    fault = _code(parties, "AT_FAULT").map({"Y": True, "N": False})
+    parked = _code(parties, "PARTY_TYPE").eq(PARKED).fillna(False)
+    return pd.DataFrame(
+        {
+            "crash_id": parties.CASE_ID,
+            "party": _words(parties, "PARTY_NUMBER"),
+            "kind": _kinds(parties),
+            "age_min": age,
+            "age_max": age,
+            "movement": _code(parties, "MOVE_PRE_ACC")
+            .map(MOVEMENT)
+            .astype("string")
+            .mask(parked, "parked"),
+            "heading": _code(parties, "DIR_OF_TRAVEL").map(codes.BEARINGS),
+            "at_fault": fault,
+        },
+        index=parties.index,
+    ).astype(standard.PARTY_COLUMNS)
 
 
 def standard_tables(
@@ -118,29 +144,34 @@ def standard_tables(
         },
         index=crashes.index,
     ).astype(standard.CRASH_COLUMNS)
-    age = _numbers(parties, "PARTY_AGE")
-    # Ages are whole years.  Were one not, it is rounded up: 18.4 is over 18 to the ranking.
-    age = np.ceil(age.where(age.between(0, groups.MAX_AGE).fillna(False)))
-    fault = _code(parties, "AT_FAULT").map({"Y": True, "N": False})
-    parked = _code(parties, "PARTY_TYPE").eq(PARKED).fillna(False)
-    people = pd.DataFrame(
-        {
-            "crash_id": parties.CASE_ID,
-            "party": _words(parties, "PARTY_NUMBER"),
-            "kind": _kinds(parties),
-            "age_min": age,
-            "age_max": age,
-            "movement": _code(parties, "MOVE_PRE_ACC")
-            .map(MOVEMENT)
-            .astype("string")
-            .mask(parked, "parked"),
-            "heading": _code(parties, "DIR_OF_TRAVEL").map(codes.BEARINGS),
-            "at_fault": fault,
-        },
-        index=parties.index,
-    ).astype(standard.PARTY_COLUMNS)
+    people = party_table(parties)
     points = gpd.GeoDataFrame(table, geometry=crashes.geometry, crs=crashes.crs)
     return points.reset_index(drop=True), people.reset_index(drop=True)
+
+
+def map_tables(
+    crashes: gpd.GeoDataFrame, parties: pd.DataFrame
+) -> tuple[gpd.GeoDataFrame, pd.DataFrame]:
+    """The standard tables the crash map is drawn from, for crashes ``report.crashes.load`` read.
+
+    The crashes keep that table's rows and order, and gain the map's own columns
+    (``report.crashes.MAP_COLUMNS``) from it.
+    """
+    points, people = standard_tables(crashes, parties)
+    edge = crashes["at_edge"] if "at_edge" in crashes else pd.Series(False, index=crashes.index)
+    own = {
+        "group": crashes.group,
+        "commute": crashes.commute,
+        "in_city": crashes.in_city,
+        "at_edge": edge,
+    }
+    points = points.assign(
+        **{
+            name: value.to_numpy() if name == "group" else value.fillna(False).to_numpy(bool)
+            for name, value in own.items()
+        }
+    )
+    return points, people
 
 
 def build(folder: Path, config: Config) -> dict[str, int]:

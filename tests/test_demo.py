@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import geopandas as gpd
+import merged_records
 import pandas as pd
 import pytest
 
@@ -16,6 +17,7 @@ from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
 from bike_safety_ca.report import crashes as crash_table
 from bike_safety_ca.report import movement
+from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import holdout as scoring
 from crash_corners.io import read_shapes
 
@@ -93,10 +95,10 @@ def test_the_holdout_and_the_map_run_on_the_demo(built: dict[str, Path], tmp_pat
     outline = read_shapes(SETTINGS.area_file).to_crs(SETTINGS.crs).union_all()
     crashes = crash_table.load(folder, SETTINGS, outline)
     parties = pd.read_parquet(built["parties"])
-    page = movement.build(
+    page = merged_records.build(
         crashes, parties, gpd.read_parquet(built["streets"]), SETTINGS, tmp_path / "map.html"
     ).read_text()
-    assert movement.SYNTHETIC_NOTICE[0] in page and movement.REAL_CREDIT not in page
+    assert movement.SYNTHETIC_NOTICE[0] in page and CALIFORNIA.credit not in page
 
 
 def test_the_truth_lines_up_with_the_intersections(built: dict[str, Path]) -> None:
@@ -175,9 +177,11 @@ def test_the_map_finds_the_patterns_planted_at_three_corners(built: dict[str, Pa
     crashes = crash_table.load(built["crashes"].parent, SETTINGS, outline)
     parties = pd.read_parquet(built["parties"])
     ways = gpd.read_parquet(built["streets"])
-    at, sites = movement.place(crashes, ways, outline)
+    at, sites = merged_records.place(crashes, ways, outline)
     rows = pd.DataFrame(
-        movement.crash_rows(movement.cyclists(crashes), parties, ways, SETTINGS.child_max_age, at)
+        merged_records.crash_rows(
+            movement.cyclists(crashes), parties, ways, SETTINGS.child_max_age, at
+        )
     )
     planted = pd.read_parquet(built["truth"]).planted.dropna()
     assert sorted(planted) == sorted(demo.PLANTED)
@@ -201,9 +205,9 @@ def test_every_demo_crash_is_in_one_wrong_side_category_at_most(built: dict[str,
     crashes = crash_table.load(built["crashes"].parent, SETTINGS, outline)
     parties = pd.read_parquet(built["parties"])
     ways = gpd.read_parquet(built["streets"])
-    at, sites = movement.place(crashes, ways, outline)
+    at, sites = merged_records.place(crashes, ways, outline)
     legs = {s["i"]: s["w"] for s in sites}
-    rows = movement.crash_rows(
+    rows = merged_records.crash_rows(
         movement.cyclists(crashes), parties, ways, SETTINGS.child_max_age, at, legs
     )
     counts = {"coded": 0, "unclear": 0, "suggested": 0, "": 0}
