@@ -17,9 +17,13 @@ import pytest
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.report import movement
+from bike_safety_ca.report.places import CALIFORNIA
 
 NODE = shutil.which("node")
-TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
+# The page as California has it: the template also marks what other places leave out.
+TEMPLATE = movement.for_place(
+    (Path(movement.__file__).parent / "movement_map.html").read_text(), CALIFORNIA
+)
 
 
 def _crashes(per_year: dict[int, int], last: str | None = None) -> pd.DataFrame:

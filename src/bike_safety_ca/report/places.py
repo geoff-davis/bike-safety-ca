@@ -1,13 +1,31 @@
 """What the crash map says about a place that its crash tables do not.
 
 The map is drawn from the standard crash table (``crash_corners.standard``), which has the
-same words for every place.  A ``Place`` holds the rest: whose records they are, which
-recorded cause means riding on the wrong side, and the months its counts read low.
+same words for every place.  A ``Place`` holds the rest: whose records they are, what they
+record at all, the severities' wording, which recorded cause means riding on the wrong side,
+how its streets are named, and the months its counts read low.
+
+What a place does not record is left out of its page, not shown as missing on every crash:
+the page's template marks the parts each of ``RECORDS`` needs (``movement.for_place``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from bike_safety_ca.network.names import CALIFORNIA as CALIFORNIA_NAMES
+from bike_safety_ca.report import codes, keys
+from crash_corners.names import StreetKeys
+
+# What a place's records may say of a crash, beyond when, where, how bad and who was in it:
+# - ``directions``: which way each party was going and what it was doing.  The arrows, the
+#   patterns, the other-party filter and everything on wrong-side riding rest on them; without
+#   them a crash is a dot, and a corner's crashes are grouped by the kind of crash.
+# - ``fault``: the party judged at fault.   - ``ages``: the cyclist's age.
+# - ``cause``: the recorded cause.          - ``commute``: the map's school-commute flag.
+# - ``spot`` and ``control``: the standard table's optional columns of those names.
+RECORDS = frozenset({"directions", "fault", "ages", "cause", "commute", "spot", "control"})
 
 
 @dataclass(frozen=True)
@@ -18,6 +36,19 @@ class Place:
     credit: str
     # The printed sheet's short credit; the full credit starts the printout's page 2.
     short_credit: str
+    # Which of ``RECORDS`` this place's records have.
+    records: frozenset[str]
+    # The words for each severity key (``keys.SEVERITY``, ``keys.INJURED``) and what each means,
+    # in the order the map's key lists them; a severity left out reads "not stated".
+    severity: Mapping[str, str] = field(default_factory=lambda: dict(codes.SEVERITY))
+    severity_tips: Mapping[str, str] = field(default_factory=dict)
+    # How the place names its streets.
+    names: StreetKeys = CALIFORNIA_NAMES
+    # Distances in feet with metres beside, or in metres alone.
+    feet: bool = True
+    drives_on_left: bool = False
+    # Name a crash with no street recorded by the corner it was placed at.
+    named_by_corner: bool = False
     # Causes (the standard table's ``cause``) that say someone was on the wrong side.
     wrong_side_causes: frozenset[str] = frozenset()
     # Months shaded on every corner's timeline: the first, the last, and the page's name
@@ -27,6 +58,16 @@ class Place:
     # ``source`` names it, and the page's name for the months only the other has.
     slower_source: tuple[str, str] | None = None
 
+    def __post_init__(self) -> None:
+        unknown = self.records - RECORDS
+        if unknown:
+            raise ValueError(f"not something a crash record says: {', '.join(sorted(unknown))}")
+        if self.drives_on_left and "directions" in self.records:
+            raise ValueError("the collision diagrams are drawn for driving on the right")
+        strange = set(self.severity) - {*keys.SEVERITY.values(), keys.INJURED}
+        if strange:
+            raise ValueError(f"not a severity key: {', '.join(sorted(strange))}")
+
 
 CALIFORNIA = Place(
     credit=(
@@ -35,10 +76,18 @@ CALIFORNIA = Place(
         " Reporting System (CCRS), California Highway Patrol, via data.ca.gov"
     ),
     short_credit="Crash records: TIMS and CCRS.",
+    records=RECORDS - {"spot", "control"},
     wrong_side_causes=frozenset({"Wrong side of road"}),
     # The months COVID-19 cut travel in California: from the state's stay-at-home order
     # (19 March 2020) to the end of 2021, when bike crashes in every site city were still
     # about a third below 2019's (plans/crash-timeline-242.md, Findings).
     low_months=("2020-03", "2021-12", "covid"),
     slower_source=("tims", "ccrs"),
+    severity_tips={
+        "1": "Someone in the crash died of their injuries within 30 days.",
+        "2": "A suspected serious injury, such as broken bones, severe cuts or burns, or loss of consciousness.",
+        "3": "A visible injury that is not serious, such as bruises or minor cuts.",
+        "4": "No visible injury, but someone reported pain.",
+        "0": "The report records no injury.",
+    },
 )

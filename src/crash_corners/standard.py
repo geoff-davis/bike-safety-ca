@@ -9,7 +9,8 @@ could not be placed) and the columns of ``CRASH_COLUMNS``.  ``parties_standard``
 row per person or vehicle in a crash, with the columns of ``PARTY_COLUMNS``; a place that
 records only one code for the whole crash has no parties and writes the table empty.
 
-A table always has every column.  Those in ``CRASH_NEEDED`` and ``PARTY_NEEDED`` are filled
+A table always has every column of these; ``CRASH_OPTIONAL`` lists the few a place may add.
+Those in ``CRASH_NEEDED`` and ``PARTY_NEEDED`` are filled
 in every row; the rest are missing where the record does not say, never guessed.  Columns
 with a fixed set of values (``CRASH_VALUES``, ``PARTY_VALUES``) hold those words alone.
 ``check`` holds a pair of tables to this.
@@ -100,6 +101,12 @@ CRASH_COLUMNS = {
     "municipality": "string",
     "source": "string",
 }
+# Columns a place's table may add, all text in the place's own words; most tables lack them.
+CRASH_OPTIONAL = {
+    "type_label": "string",  # the kind of crash, where the place has its own list of kinds
+    "spot": "string",  # the part of the road, such as a crossing or a cycle path
+    "control": "string",  # what controlled the traffic there
+}
 PARTY_COLUMNS = {
     "crash_id": "string",
     "party": "string",  # the party's number in its crash
@@ -147,7 +154,8 @@ def _problems(
 
 def check(crashes: gpd.GeoDataFrame, parties: pd.DataFrame) -> None:
     """Raise ``ValueError``, naming every problem, unless the tables are as described."""
-    found = _problems(crashes, CRASH_COLUMNS, CRASH_NEEDED, CRASH_VALUES)
+    added = {name: kind for name, kind in CRASH_OPTIONAL.items() if name in crashes}
+    found = _problems(crashes, CRASH_COLUMNS | added, CRASH_NEEDED, CRASH_VALUES)
     if not found:
         for column, (low, high) in RANGES.items():
             wrong = ~crashes[column].dropna().between(low, high)

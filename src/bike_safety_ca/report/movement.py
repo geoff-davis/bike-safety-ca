@@ -44,16 +44,14 @@ from shapely.strtree import STRtree
 from bike_safety_ca import links
 from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import Config
-from bike_safety_ca.network import junctions
-from bike_safety_ca.network.names import CALIFORNIA as CALIFORNIA_NAMES
-from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import codes, diagram, keys
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report.crashes import cyclists
-from bike_safety_ca.report.places import CALIFORNIA, Place
-from crash_corners import ADULT, CHILD
+from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
+from crash_corners import ADULT, CHILD, junctions, standard
 from crash_corners.io import CRS_WGS84
 from crash_corners.junctions import assign_crashes
+from crash_corners.names import StreetKeys, StreetNames
 
 # Characters that could end a <script> block or open an HTML comment inside one,
 # and the two line separators JavaScript treats as line ends, as JSON escapes.
@@ -92,7 +90,7 @@ COMPASS_PREFIX = r"^(North|South|East|West|N|S|E|W)\.? (?=\S)"
 NAME_SHARE = 0.9
 
 
-def half_widths(roads: gpd.GeoDataFrame) -> pd.Series:
+def half_widths(roads: gpd.GeoDataFrame, names: StreetKeys = CALIFORNIA.names) -> pd.Series:
     """Half the width of each road in metres, kerb to centre line, from its lanes and class.
 
     A road mapped as two one-way ways counts the lanes of both
@@ -102,7 +100,11 @@ def half_widths(roads: gpd.GeoDataFrame) -> pd.Series:
     kind = pd.Series("S", index=roads.index)
     for key in reversed(list(STREET_CLASSES)):  # the first class that matches wins
         kind[highway.str.contains(STREET_CLASSES[key])] = key
-    tagged = junctions.road_lanes(roads) if "lanes" in roads else pd.Series(np.nan, roads.index)
+    tagged = (
+        junctions.road_lanes(roads, names=names)
+        if "lanes" in roads
+        else pd.Series(np.nan, roads.index)
+    )
     lanes = tagged.fillna(kind.map(TYPICAL_LANES)).clip(lower=1)
     return lanes * LANE_M / 2 + kind.map(EDGE_M)
 
@@ -114,10 +116,10 @@ class Bearings:
     not turned to the bearing of a path beside the road.
     """
 
-    def __init__(self, streets: gpd.GeoDataFrame) -> None:
+    def __init__(self, streets: gpd.GeoDataFrame, rules: StreetKeys = CALIFORNIA.names) -> None:
         roads = streets[streets.highway.astype(str).str.contains("|".join(STREET_CLASSES.values()))]
         self.geoms = roads.geometry.to_numpy()
-        self.half = half_widths(roads).to_numpy(dtype=float) if len(roads) else np.array([])
+        self.half = half_widths(roads, rules).to_numpy(dtype=float) if len(roads) else np.array([])
         self.tree = STRtree(self.geoms)
         # Each named street joined into whole lines, so a street mapped as several short ways
         # still leaves a corner; unnamed ways stand alone.
@@ -283,29 +285,42 @@ def wrong_side(row: dict[str, Any]) -> str:
     return "suggested" if row["ws"] or row.get("fit") == "against" else ""
 
 
-def street_names(streets: gpd.GeoDataFrame) -> dict[str, str]:
+def street_of(raw: str, names: StreetKeys) -> str:
+    """The key of the street a name belongs to: its corridor where the naming rules have
+    corridors (``StreetNames``), else its street key."""
+    return names.corridor(raw) if isinstance(names, StreetNames) else names.street_key(raw)
+
+
+def as_written(name: str, names: StreetKeys) -> str:
+    """A reported street name for display: a police report's capitals are put in title case."""
+    return name.title() if isinstance(names, StreetNames) or name.isupper() else name
+
+
+def street_names(streets: gpd.GeoDataFrame, names: StreetKeys = CALIFORNIA.names) -> dict[str, str]:
     """The map's name for each corridor, such as "Foothill" to "Foothill Boulevard".
 
-    A leading compass word aside.  Where the mapped streets give a corridor two
+    A leading compass word aside, where the rules drop one (``StreetNames``).  Where the mapped streets give a corridor two
     names (an avenue and a drive of one name), it takes the one with nearly
     all the mapped length (``NAME_SHARE``), and otherwise keeps its short name.
     """
     if "name" not in streets:
         return {}
     named = streets[streets["name"].notna()]
-    full = named["name"].astype(str).str.strip().str.replace(COMPASS_PREFIX, "", regex=True)
+    full = named["name"].astype(str).str.strip()
+    if isinstance(names, StreetNames):
+        full = full.str.replace(COMPASS_PREFIX, "", regex=True)
     length = named.geometry.length.groupby(full.to_numpy()).sum()
     found: dict[str, dict[str, float]] = {}
     for name, metres in length.items():
-        key = corridor(str(name))
+        key = street_of(str(name), names)
         if key:
             found.setdefault(key, {})[str(name)] = float(metres)
-    names = {}
+    kept = {}
     for key, lengths in found.items():
         most = max(sorted(lengths), key=lambda name: lengths[name])
         if len(lengths) == 1 or lengths[most] >= NAME_SHARE * sum(lengths.values()):
-            names[key] = most
-    return names
+            kept[key] = most
+    return kept
 
 
 def wrong_side_pattern(parties: list[dict[str, Any]]) -> str:
@@ -383,10 +398,32 @@ def _text(value: Any) -> str:
     return "" if pd.isna(value) else str(value)
 
 
+def _dates(crashes: pd.DataFrame) -> pd.Series:
+    """Each crash's date; the first of its month where the record gives no day."""
+    dates = pd.to_datetime(crashes["date"])
+    if "month" not in crashes or "year" not in crashes:
+        return dates
+    parts = pd.DataFrame({"year": crashes["year"], "month": crashes["month"], "day": 1})
+    whole = parts.dropna().astype("int64")
+    first = pd.to_datetime(whole, errors="coerce").reindex(crashes.index)
+    return dates.fillna(first)
+
+
 def in_order(parties: pd.DataFrame) -> pd.DataFrame:
     """A crash's parties by number.  The numbers are text, so 10 comes before 2: it matters
     only to a crash with ten parties or more (one in the site's cities)."""
     return parties.sort_values("party")
+
+
+def _recorded(entry: dict[str, Any], location: Place) -> dict[str, Any]:
+    """A party's entry without what the place is said not to record, though its table has it."""
+    if "directions" not in location.records:
+        entry |= {"b": None, "d": "", "m": keys.NOT_STATED, "s": False}
+    if "fault" not in location.records:
+        entry["f"] = False
+    if "ages" not in location.records:
+        entry["a"] = ""
+    return entry
 
 
 def crash_rows(
@@ -409,11 +446,22 @@ def crash_rows(
     a crash placed there has its parties turned to those streets, as its
     collision diagram is drawn on them, rather than to streets near the
     reported point.
+
+    For a place without directions (``Place.records``), ``pk``, the pattern crashes are
+    grouped by, is the kind of crash, and no arrow or wrong-side reading is worked out.
     """
     crashes = cyclists(crashes)
+    directed, aged = "directions" in location.records, "ages" in location.records
+    names = location.names
+    when = _dates(crashes)
+    if crashes.year.isna().any():
+        raise ValueError(
+            f"{int(crashes.year.isna().sum())} crashes have no year, which the map's filter needs:"
+            " leave them out first, as report.crashes.from_standard does"
+        )
     by_crash = dict(iter(parties.groupby("crash_id")))
-    bearings = Bearings(streets)
-    mapped = street_names(streets)
+    bearings = Bearings(streets, names)
+    mapped = street_names(streets, names)
     where = crashes.geometry.to_crs(CRS_WGS84)
     rows = []
     records: list[Any] = list(crashes.itertuples())
@@ -426,11 +474,19 @@ def crash_rows(
             # A party travelling one way comes from the leg the other way.
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
             entries = [party_entry(p, near, child_max_age) for p in in_order(found).itertuples()]
-        cause = _text(crash.cause)
-        coded, unclear = wrong_side_coded(cause in location.wrong_side_causes, entries)
+            entries = [_recorded(entry, location) for entry in entries]
+        cause = _text(crash.cause) if "cause" in location.records else ""
+        # A cause is laid to the party at fault, so it says nothing where fault is not recorded.
+        cited = "fault" in location.records and cause in location.wrong_side_causes
+        coded, unclear = wrong_side_coded(cited, entries) if directed else (False, False)
         roads = [_text(crash.street), _text(crash.cross_street)]
         placed = site is not None and pd.notna(site)
-        row = {
+        kind = _text(getattr(crash, "type_label", None)) or _text(crash.crash_type)
+        severity = keys.SEVERITY.get(
+            crash.severity, keys.INJURED if crash.severity == standard.INJURY else ""
+        )
+        day = when.iloc[i]
+        row: dict[str, Any] = {
             # Not for a crash that cites the wrong side with the party unclear: nothing then
             # puts the cyclist against traffic, and the crash is not counted as suggested too.
             "ws": "" if unclear else wrong_side_pattern(entries),
@@ -439,15 +495,17 @@ def crash_rows(
             "lat": round(float(where.y.iloc[i]), 6),
             "lon": round(float(where.x.iloc[i]), 6),
             "y": int(crash.year),
-            "ym": crash.date.strftime("%b %Y"),
+            "ym": str(int(crash.year)) if pd.isna(day) else day.strftime("%b %Y"),
             "h": None if pd.isna(crash.hour) else int(crash.hour),
             # As the map names the street where it has one name for it, else as reported.
-            "st": " / ".join(mapped.get(corridor(s), s.title()) for s in roads if s),
+            "st": " / ".join(
+                mapped.get(street_of(s, names), as_written(s, names)) for s in roads if s
+            ),
             "cause": cause or codes.OTHER_CAUSE,
-            "coll": _text(crash.crash_type) or "not stated",
-            "child": crash.group == CHILD,
-            "adult": crash.group == ADULT,
-            "com": bool(crash.commute),
+            "coll": kind or "not stated",
+            "child": aged and crash.group == CHILD,
+            "adult": aged and crash.group == ADULT,
+            "com": "commute" in location.records and bool(crash.commute),
             "la": bool(crash.in_city),
             # Outside the city's outline, shown because its intersection is inside
             # (``report map`` marks these); the city's summary leaves it out.
@@ -455,22 +513,34 @@ def crash_rows(
             # Placed at the corner because the report gave a distance and no direction.
             "ap": bool(pd.notna(crash.off_point_m)),
             "p": entries,
-            "sv": keys.SEVERITY.get(crash.severity, ""),
+            "sv": severity if severity in location.severity else "",
             "lt": keys.LIGHT.get(_text(crash.light), ""),
-            "pk": pattern(entries),
-            "pd": approach(entries),
+            "pk": pattern(entries) if directed else kind,
+            "pd": approach(entries) if directed else "",
             # The streets the crash counts for: both at an intersection, else the one it was on
             # (a report names the nearest cross street for a mid-block crash too).
             "cs": sorted(
-                {mapped.get(c, c) for c in map(corridor, roads if placed else roads[:1]) if c}
+                {
+                    mapped.get(c, c if isinstance(names, StreetNames) else as_written(s, names))
+                    for s in (roads if placed else roads[:1])
+                    if (c := street_of(s, names))
+                }
             ),
             "si": None if site is None or pd.isna(site) else int(site),
         }
-        if row["si"] is None and entries:  # a corner's streets are on its site entry (place)
+        for key, column in (("sp", "spot"), ("ct", "control")):
+            said = _text(getattr(crash, column, None))
+            if said and column in location.records:
+                row[key] = said
+        if (
+            row["si"] is None and entries and directed
+        ):  # a corner's streets are on its site entry (place)
             row["w"] = bearings.legs(crash.geometry)
         # How the movements fit the diagram's streets; the page reads it rather than working it out.
         # Left out for a corner whose streets were not given, so nothing is stored on the wrong widths.
-        if row["si"] is None or legs is not None:
+        if not directed:
+            row["fit"] = None
+        elif row["si"] is None or legs is not None:
             row["fit"] = diagram.fit(
                 entries, legs or row.get("w") or [], bool(row["ws"]), not (coded or unclear)
             )
@@ -505,7 +575,10 @@ def _unique_keys(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def place(
-    crashes: gpd.GeoDataFrame, streets: gpd.GeoDataFrame, area: BaseGeometry
+    crashes: gpd.GeoDataFrame,
+    streets: gpd.GeoDataFrame,
+    area: BaseGeometry,
+    names: StreetKeys = CALIFORNIA.names,
 ) -> tuple[pd.Series, list[dict[str, Any]]]:
     """The intersection each bike crash happened at, and those intersections.
 
@@ -515,13 +588,13 @@ def place(
     an entry for each intersection with a crash: id, position, street names and
     the streets meeting there (``Bearings.legs``).
     """
-    sites, names = junctions.build_junctions(streets, area)
+    sites, at_site = junctions.build_junctions(streets, area, names=names)
     if sites.empty:
         return pd.Series(dtype="int64"), []
-    hits = assign_crashes(cyclists(crashes), sites.geometry, names, names=CALIFORNIA_NAMES)
+    hits = assign_crashes(cyclists(crashes), sites.geometry, at_site, names=names)
     used = sites.loc[sorted(set(hits.site))]
     where = used.geometry.to_crs(CRS_WGS84)
-    bearings = Bearings(streets)
+    bearings = Bearings(streets, names)
     entries = [
         {
             "i": int(i),
@@ -611,11 +684,13 @@ def clipped(streets: gpd.GeoDataFrame, view: BaseGeometry) -> gpd.GeoDataFrame:
     return inside[inside.geom_type == "LineString"]
 
 
-def _with_shared(unusual: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _with_shared(
+    unusual: dict[str, Any], rows: list[dict[str, Any]], directed: bool = True
+) -> dict[str, Any]:
     """The corners with unusually many crashes, each with what its crashes share, if anything."""
     corners = []
     for corner in unusual.get("c", []):
-        common = shared(rows, corner.get("si"))
+        common = shared(rows, corner.get("si"), directed)
         corners.append(corner if common is None else corner | {"p": common})
     return unusual | {"c": corners}
 
@@ -771,7 +846,7 @@ def plain(kind: str) -> str:
     return f"{joined} ({'; '.join(notes)})" if notes else joined
 
 
-def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
+def shared(rows: list[dict[str, Any]], site: int | None, directed: bool = True) -> list[Any] | None:
     """What the bike crashes at one intersection on the map have most in common.
 
     ``[how many share it, the corner's crashes on the map, the conflict]`` for the
@@ -779,12 +854,14 @@ def shared(rows: list[dict[str, Any]], site: int | None) -> list[Any] | None:
     the conflict first by name, so the answer does not depend on the order of the
     records. Crashes with no other party share that, and are counted like any
     conflict. ``None`` if no two share one, or the corner's intersection is not known
-    (``site`` is ``None``).
+    (``site`` is ``None``).  With no directions recorded (``directed`` false) it is the kind
+    of crash that is shared, which is then the row's pattern as it stands.
     """
     if site is None:
         return None
     here = [row for row in rows if row.get("si") == site]
-    found = Counter(c for row in here if (c := conflict(row.get("pk") or "")))
+    kinds = [row.get("pk") or "" for row in here]
+    found = Counter(c for pk in kinds if (c := conflict(pk) if directed else pk))
     if not found:
         return None
     common, count = min(found.items(), key=lambda item: (-item[1], item[0]))
@@ -799,7 +876,7 @@ def records_to(crashes: pd.DataFrame) -> str:
     """
     if not len(crashes) or "date" not in crashes:
         return ""
-    last = pd.to_datetime(crashes.date).max()
+    last = _dates(crashes).max()
     return "" if pd.isna(last) else f"{last:%B %Y}"
 
 
@@ -841,7 +918,7 @@ def timeline(
 
     None with no crash to date.  The page draws these and claims nothing about a trend.
     """
-    dates = pd.to_datetime(crashes["date"]) if len(crashes) else pd.Series(dtype="datetime64[ns]")
+    dates = _dates(crashes) if len(crashes) else pd.Series(dtype="datetime64[ns]")
     if dates.isna().all():
         return None
     start, end = pd.Timestamp(f"{first_year}-01-01"), dates.max()
@@ -918,6 +995,30 @@ def rings(outline: BaseGeometry | None, crs: Any) -> list[list[float]]:
     return found
 
 
+def for_place(template: str, location: Place) -> str:
+    """The page's template with only the parts for what ``location`` records.
+
+    ``/*?fault*/ ... /*/fault*/`` is kept for a place that records fault, and
+    ``/*!fault*/ ... /*/fault*/`` for one that does not; the marks themselves go.  A mark
+    inside another of a different name is read in its turn.  ``feet``,
+    ``injured`` (a severity for a degree not known) and ``cited`` (a cause against a party
+    at fault) are marked the same way.
+    """
+    has = {name: name in location.records for name in RECORDS} | {
+        "feet": location.feet,
+        "injured": keys.INJURED in location.severity,
+        "cited": {"fault", "cause"} <= location.records,
+    }
+    for name, there in has.items():
+        for sign, kept in (("?", there), ("!", not there)):
+            part = re.compile(rf"/\*{re.escape(sign)}{name}\*/(.*?)/\*/{name}\*/", re.DOTALL)
+            template = part.sub(r"\1" if kept else "", template)
+    left = re.search(r"/\*[?!/][a-z]+\*/", template)
+    if left:
+        raise ValueError(f"the map template has a mark with no pair: {left[0]}")
+    return template
+
+
 def page(
     rows: list[dict[str, Any]],
     lines: dict[str, list[Any]],
@@ -977,6 +1078,8 @@ def page(
         return text
 
     template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+    template = for_place(template, location)
+    directed = "directions" in location.records
     warn, credit = SYNTHETIC_NOTICE if config.synthetic else ("", location.credit)
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
@@ -997,8 +1100,11 @@ def page(
         "/*KINDS*/": compact(kinds or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
         "/*CHANGED*/": compact(changed or []),
-        "/*UNUSUAL*/": compact(_with_shared(unusual, rows) if unusual else {"y": "", "c": []}),
-        "/*SEVERITY*/": compact(codes.SEVERITY),
+        "/*UNUSUAL*/": compact(
+            _with_shared(unusual, rows, directed) if unusual else {"y": "", "c": []}
+        ),
+        "/*SEVERITY*/": compact(location.severity),
+        "/*SEVTIPS*/": compact(location.severity_tips),
         "/*LIGHT*/": compact(codes.LIGHTING),
         "/*DARK*/": compact(list(codes.DARK)),
         "/*STREETS*/": compact(lines),
@@ -1016,6 +1122,8 @@ def page(
                 )
                 if plain(key) != key
             }
+            if directed
+            else {}
         ),
         "/*MOVE*/": compact(codes.MOVES),
         "/*CENTRE*/": compact([round(centre[0], 4), round(centre[1], 4)]),
@@ -1157,13 +1265,17 @@ def build(
     at: pd.Series | None = None
     sites: list[dict[str, Any]] = []
     if area is not None and len(bike):
-        at, sites = place(bike, streets, area)
+        at, sites = place(bike, streets, area, location.names)
     legs = {s["i"]: s["w"] for s in sites}
     rows = (
         crash_rows(bike, parties, streets, config.child_max_age, at, legs, location)
         if len(bike)
         else []
     )
+    if location.named_by_corner:
+        corner = {s["i"]: s["n"] for s in sites}
+        for row in rows:
+            row["st"] = row["st"] or corner.get(row["si"], "")
     # The corners' standing (``report.corner_states``) is decided from these crashes, as
     # the map holds them: which stand-out corners rest on too few crashes, and so where
     # each is on the list, and the changed corners' marks.
@@ -1198,7 +1310,10 @@ def build(
         events_from=events_from,
         study=study,
         study_how=study_how,
-        kinds=_kinds(rows, sites, kind_corners, kind_years),
+        # A kind that stands out is a conflict, read from the directions.
+        kinds=_kinds(rows, sites, kind_corners, kind_years)
+        if "directions" in location.records
+        else None,
         location=location,
     )
     out.parent.mkdir(parents=True, exist_ok=True)

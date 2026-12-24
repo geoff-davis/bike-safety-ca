@@ -13,7 +13,6 @@ from crash_corners import standard
 MOVEMENT = dict(zip(standard.MOVEMENTS, "ABCDEFGHIJKLMNOPQR", strict=True))
 NOT_STATED = "-"  # a movement the record does not give
 LIGHT = dict(zip(standard.LIGHT, "ABCDE", strict=True))
-# A crash with someone hurt and the degree not known (``injury``) has no key.
 SEVERITY = {
     standard.FATAL: "1",
     standard.SERIOUS: "2",
@@ -21,6 +20,9 @@ SEVERITY = {
     standard.POSSIBLE: "4",
     standard.NONE: "0",
 }
+# Someone hurt and the degree not known (``standard.INJURY``): only for a place whose records
+# have that as a severity of their own (``Place.severity``); elsewhere the page says not stated.
+INJURED = "5"
 
 
 def compass(heading: float) -> str:

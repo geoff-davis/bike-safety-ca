@@ -12,7 +12,7 @@ from shapely.geometry.base import BaseGeometry
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes import groups
 from bike_safety_ca.report.codes import CAUSES, OTHER_CAUSE
-from crash_corners import CYCLISTS
+from crash_corners import CYCLISTS, standard
 from crash_corners.io import crs_tag
 
 DETAIL = [
@@ -77,3 +77,27 @@ def load(folder: Path, config: Config, area: BaseGeometry | None) -> gpd.GeoData
 
 def cyclists(crashes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return crashes[crashes.group.isin(CYCLISTS)]
+
+
+def from_standard(
+    crashes: gpd.GeoDataFrame,
+    parties: pd.DataFrame,
+    child_max_age: int,
+    city: BaseGeometry | None = None,
+) -> gpd.GeoDataFrame:
+    """A place's standard crash table with the map's own columns (``MAP_COLUMNS``).
+
+    For a place whose importer writes the standard tables and nothing else.  Kept are the
+    crashes the ranking counts (``standard.groups``): someone hurt, with a point, no second
+    report.  A crash with no year is left out too, since the map shows crashes by year; compare
+    the lengths to say how many.  ``city``, in the crashes' coordinates, marks those in it (all, if not given);
+    no crash is marked as in school-commute hours, which such a table does not say.
+    """
+    group = standard.groups(crashes, parties, child_max_age)
+    kept = crashes[crashes.crash_id.isin(group.index) & crashes.year.notna()]
+    return kept.assign(
+        group=kept.crash_id.map(group),
+        commute=False,
+        in_city=True if city is None else kept.geometry.intersects(city),
+        at_edge=False,
+    ).reset_index(drop=True)

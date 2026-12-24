@@ -18,9 +18,13 @@ from bike_safety_ca import config as settings
 from bike_safety_ca.checks import change_files
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report import movement
+from bike_safety_ca.report.places import CALIFORNIA
 
 NODE = shutil.which("node")
-TEMPLATE = (Path(movement.__file__).parent / "movement_map.html").read_text()
+# The page as California has it: the template also marks what other places leave out.
+TEMPLATE = movement.for_place(
+    (Path(movement.__file__).parent / "movement_map.html").read_text(), CALIFORNIA
+)
 MARKS = {
     "a": "2015-01",
     "b": "2026-09",

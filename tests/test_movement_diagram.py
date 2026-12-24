@@ -14,7 +14,8 @@ from importlib.resources import files
 
 import pytest
 
-from bike_safety_ca.report import diagram
+from bike_safety_ca.report import diagram, movement
+from bike_safety_ca.report.places import CALIFORNIA
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -40,7 +41,9 @@ FUNCTIONS = (
 
 
 def _script() -> str:
-    page = (files("bike_safety_ca.report") / "movement_map.html").read_text()
+    page = movement.for_place(
+        (files("bike_safety_ca.report") / "movement_map.html").read_text(), CALIFORNIA
+    )
     parts = [re.search(r"^const TURN=.*$", page, re.M).group(0)]  # type: ignore[union-attr]
     parts.append(re.search(r"^const KERB=.*$", page, re.M).group(0))  # type: ignore[union-attr]
     parts.append(re.search(r"^const SOLO=.*$", page, re.M).group(0))  # type: ignore[union-attr]
