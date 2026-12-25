@@ -572,7 +572,11 @@ def test_the_key_lists_only_what_is_drawn_at_each_zoom() -> None:
         assert level["line"] == ""
         # A child's outline has its own colour: not the bicycle red, which reads as a serious injury.
         assert level["ring"] == ["--child"]
-    assert "1 and 10 crashes" in city["key"] and "1 and 10 crashes" not in near["key"]
+    assert "1 and 10 crashes" in city["key"] and "1 and 10 crashes" in near["key"]
+    assert "Circles are intersections" in city["key"] and "with the count on it" not in city["key"]
+    said = "Dots are intersections, sized by their crashes, with the count on each."
+    single = "Dots with no number are single crashes; the smallest are away from an intersection."
+    assert f"{said} {single}" in near["key"]
     assert "ring: after dark" in corner["key"] and "18 or under" not in corner["key"]
     # With the key closed, one line still says what the arrow colours are.
     assert corner["line"] == "Arrows: bicycle car or truck motorcycle pedestrian bus or other"
@@ -1017,12 +1021,11 @@ def test_a_pop_up_stays_open_when_the_map_moves_to_fit_it(zoom: int) -> None:
 
 
 def test_an_open_pop_up_follows_its_crash_to_the_collision_diagram() -> None:
-    # Zoomed in, a crash at a corner is drawn as a diagram at the corner, not as a dot
-    # where it was recorded: the pop-up moves there with it.  A corner's own pop-up
-    # closes, since a corner has no mark among the diagrams.
+    # Zoomed in, a mid-block crash's dot becomes its diagram, and its pop-up goes with it.
+    # A corner's own pop-up closes, since a corner has no mark among the diagrams.
     found = _node(
         _page_script([_crash(34.0504, -118.0503, si=7), AWAY], sites=[CORNER]),
-        "T_.view(15);const one=layer.getLayers().find(m=>m.of===DATA[0]);one.openPopup();"
+        "T_.view(15);const one=layer.getLayers().find(m=>m.of===DATA[1]);one.openPopup();"
         "const p=one.getPopup(),from=p.at.slice();T_.view(18);"
         "const out={open:p.open,from,to:p.at,kind:[one.kind,p.source.kind],"
         "said:T_.text(p.said)};"
@@ -1031,7 +1034,7 @@ def test_an_open_pop_up_follows_its_crash_to_the_collision_diagram() -> None:
         "console.log(JSON.stringify(out));",
     )
     assert found["open"] and found["kind"] == ["circle", "marker"]
-    assert found["from"] == [34.0504, -118.0503] and found["to"] == [34.05, -118.05]
+    assert found["from"] == found["to"] == [34.03, -118.07]
     assert found["said"].startswith("Main Street Mar 2022, 8 am")
     assert found["corner"].startswith("A / B 1 bike crash, 2022") and found["gone"]
 
@@ -1617,8 +1620,8 @@ def test_a_row_of_crashes_in_view_opens_its_crash_without_moving_the_map(zoom: i
     )
     assert found["open"] and found["said"].startswith("Main Street Mar 2022, 8 am")
     assert found["moved"] == 0 and found["pans"] == 0
-    if zoom == 15:  # its own dot, where it was recorded
-        assert found["at"] == [34.0504, -118.0503]
+    if zoom == 15:  # its corner's dot
+        assert found["at"] == [34.05, -118.05]
     else:  # the crash point of its diagram at the corner
         assert found["at"] == pytest.approx([found["drawn"]["lat"], found["drawn"]["lng"]])
 
@@ -3991,7 +3994,7 @@ def test_the_two_years_wrap_as_one() -> None:
 def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crashes() -> None:
     # Redesign 8.2: zoomed out, an intersection's crashes are one circle, and the outline
     # that marks a cyclist 18 or under on a dot was lost. A ring in the child colour just
-    # outside the circle says so; one zoom in, each crash has its own outlined dot again.
+    # outside the circle says so, and in the neighborhood view, whose dots are intersections too.
     rows = [_crash(si=7, child=True, adult=False), _crash(si=7), _crash(34.03, -118.07, si=None)]
     found = _node(
         _page_script(rows, sites=[CORNER]),
@@ -4003,7 +4006,8 @@ def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crash
     assert len(found["city"]) == 1
     ring = found["city"][0]
     assert ring["at"] == [34.05, -118.05] and ring["click"] is False
-    assert found["near"] == []
+    (near,) = found["near"]
+    assert near["at"] == ring["at"] and near["r"] > ring["r"] and near["click"] is False
     # #311: the ring means at least one qualifying crash, said so.
     assert "ring: at least one of its crashes involved a cyclist 18 or under" in found["key"]
     assert "outlined dot: cyclist 18 or under (a crash away from an intersection)" in found["key"]
@@ -4016,6 +4020,168 @@ def test_an_intersection_with_no_young_cyclist_has_no_ring() -> None:
         ".filter(x=>x.o.color==='--child').length));",
     )
     assert found == 0
+
+
+SIZED = [
+    *[_crash(34.0504, -118.0503, si=7, sv=sv) for sv in ("4", "2", "3")],
+    _crash(34.0602, -118.0601, si=8, sv="4"),
+    _crash(34.0702, -118.0701, si=9, sv="4"),
+    _crash(34.0702, -118.0701, si=9, sv="0"),
+    AWAY,
+]
+SIZED_SITES = [
+    CORNER,
+    {"i": 8, "lat": 34.06, "lon": -118.06, "n": "C / D", "w": []},
+    {"i": 9, "lat": 34.07, "lon": -118.07, "n": "E / F", "w": []},
+]
+
+
+def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> None:
+    # A corner's crashes are one dot at the corner, filled with the worst injury's colour as
+    # zoomed out, a little larger and with the count on it. A mid-block crash keeps its dot.
+    found = _node(
+        _page_script(SIZED, sites=SIZED_SITES),
+        "const out={};for(const z of [14,15,16,17]){T_.view(z);const all=layer.getLayers();out[z]={"
+        "dots:all.filter(m=>m.of&&m.kind==='circle').map(m=>[m.at,m.o.radius,m.o.fillColor,m.o.fillOpacity]),"
+        "counts:all.filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct'))"
+        ".map(m=>[m.at,m.o.icon.html,m.o.icon.className]),"
+        "diagrams:all.filter(m=>m.of&&m.kind==='marker').length};}"
+        "out.radius=[1,2,3].map(radius);console.log(JSON.stringify(out));",
+    )
+    one, two, three = (1.2 * r for r in found["radius"])
+    for zoom in ("15", "16"):
+        near = found[zoom]
+        assert near["dots"] == [  # the biggest first, the mid-block crash last
+            [[34.05, -118.05], pytest.approx(three), "--sev2", 0.85],
+            [[34.07, -118.07], pytest.approx(two), "--sev4", 0.85],
+            [[34.06, -118.06], pytest.approx(one), "--sev4", 0.85],
+            [[34.03, -118.07], 4.5, "--sev4", 0.95],
+        ]
+        # White on a dark colour, dark on a light one; no number on a single crash.
+        assert near["counts"] == [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
+        assert near["diagrams"] == 0
+    # The city view keeps its circles, without counts; closer in there are only diagrams.
+    assert sorted(d[1] for d in found["14"]["dots"]) == [
+        4.5,
+        *(pytest.approx(r) for r in found["radius"]),
+    ]
+    assert found["14"]["counts"] == found["17"]["counts"] == found["17"]["dots"] == []
+    assert found["17"]["diagrams"] == len(SIZED)
+
+
+def test_a_dimmed_dot_s_count_is_dark() -> None:
+    # White on a faint fill cannot be read.
+    found = _node(
+        _page_script([*SIZED[:3], {**AWAY, "pk": "other"}], sites=SIZED_SITES),
+        "T_.view(15);hi='other';draw();const all=layer.getLayers();"
+        "console.log(JSON.stringify([all.find(m=>m.of===SITE[7]).o.fillOpacity,"
+        "all.find(m=>m.o.icon).o.icon.className]));",
+    )
+    assert found == [0.2, "ct"]
+
+
+def test_the_model_views_recorded_crashes_keep_their_size_whatever_the_zoom() -> None:
+    # They are made once, at the zoom at which they are first shown.
+    def dots(zoom: int) -> Any:
+        return _node(
+            _page_script(SIZED, sites=SIZED_SITES),
+            f"T_.view({zoom});makeOv();console.log(JSON.stringify(ovCrash.getLayers().map(m=>m.o.radius)));",
+        )
+
+    assert dots(14) == dots(15) and dots(14)
+
+
+def test_a_shared_crash_at_a_corner_opens_in_the_neighborhood_view() -> None:
+    # The crash is in its corner's dot, with no mark of its own: its pop-up opens at the
+    # corner, at the zoom of the address, which goes on naming it. Closer in, it moves to
+    # the crash's diagram, and back at the neighborhood view it is at the corner again.
+    rows = [_crash(34.0504, -118.0503, si=7, k="one"), _crash(si=7, k="two"), AWAY]
+    found = _node(
+        "location.search='?crash=one';location.hash='#34.05,-118.05,15';",
+        _page_script(rows, sites=[CORNER]),
+        "const is=()=>{const p=T_.map._popup;return {zoom:T_.map.getZoom(),open:!!p&&p.open,at:p.at,"
+        "said:T_.text(String(p.said)),named:(T_.url||'').includes('crash=one')};},out=[is()];"
+        "T_.view(18);const q=drawnAt(DATA[0]);out.push(is());T_.view(15);out.push(is());"
+        "console.log(JSON.stringify({out,q:[q.lat,q.lng===undefined?q.lon:q.lng]}));",
+    )
+    first, near, back = found["out"]
+    for state in (first, near, back):
+        assert state["open"] and state["named"] and state["said"].startswith("Main Street Mar 2022")
+    assert [s["zoom"] for s in found["out"]] == [15, 18, 15]
+    assert first["at"] == back["at"] == [34.05, -118.05]
+    assert near["at"] == pytest.approx(found["q"])
+
+
+def test_a_crash_s_pop_up_reaches_its_diagram_when_the_map_changes_size_too() -> None:
+    # On a phone the header grows or shrinks with the zoom, and the map with it: a pop-up
+    # laid out again for the new size was left at the corner instead of the diagram.
+    found = _node(
+        "location.search='?crash=one';location.hash='#34.05,-118.05,15';",
+        _page_script([_crash(34.0504, -118.0503, si=7, k="one"), AWAY], sites=[CORNER]),
+        "let told=0;T_.map.invalidateSize=function(){if(!told++)this.fire('resize');};"
+        "T_.view(18);const p=T_.map._popup,q=drawnAt(DATA[0]);"
+        "console.log(JSON.stringify([told>0,p.open,p.at,[q.lat,q.lon]]));",
+    )
+    assert found[0] and found[1]
+    assert found[2] == pytest.approx(found[3]) and found[2] != [34.05, -118.05]
+
+
+def test_a_shared_crash_s_pop_up_follows_its_diagram_when_a_filter_moves_it() -> None:
+    # Without the crash before it at the same point, a diagram is drawn nearer its corner.
+    rows = [_crash(si=7, k="one", y=2021), _crash(si=7, k="two")]
+    found = _node(
+        "location.search='?crash=two';location.hash='#34.05,-118.05,15';",
+        _page_script(rows, sites=[CORNER]),
+        "const at2=()=>{const q=drawnAt(DATA[1]);return [q.lat,q.lon];};T_.view(18);"
+        "const was=at2(),p=T_.map._popup;T_.set('y0','2022');"
+        "console.log(JSON.stringify({was,now:at2(),open:p.open,at:p.at}));",
+    )
+    assert found["open"] and found["now"] != pytest.approx(found["was"], abs=1e-6)
+    assert found["at"] == pytest.approx(found["now"])
+
+
+def test_a_diagram_s_pop_up_stays_open_at_its_corner_s_dot() -> None:
+    found = _node(
+        _page_script([_crash(34.0504, -118.0503, si=7), AWAY], sites=[CORNER]),
+        "T_.view(18);layer.getLayers().find(m=>m.of===DATA[0]).openPopup();T_.view(15);"
+        "const p=T_.map._popup;console.log(JSON.stringify([p.open,p.at,T_.text(p.said)]));",
+    )
+    assert found[0] and found[1] == [34.05, -118.05] and found[2].startswith("Main Street")
+
+
+def test_marks_go_round_a_corner_s_sized_dot() -> None:
+    # A stand-out corner's rings and a still-watched corner's ring clear the dot of a corner
+    # of many crashes in the neighborhood view, and sit close round a small one.
+    many = [_crash(si=7) for _ in range(40)]
+    changed = [
+        {
+            "lat": s["lat"],
+            "lon": s["lon"],
+            "n": s["n"],
+            "s": "watching",
+            "m": "2025-08",
+            "t": "New.",
+        }
+        for s in SIZED_SITES[:2]
+    ]
+    stands = {"c": 1, "n": "E / F", "lat": 34.07, "lon": -118.07, "w": "why", "x": 1.2, "v": True}
+    found = _node(
+        _page_script(
+            [*many, *SIZED[3:]],
+            sites=SIZED_SITES,
+            unusual={"y": "2019–2024", "c": [stands]},
+            changed=changed,
+        ),
+        "T_.view(15);const drawn=layer.getLayers().filter(m=>m.of&&SITE[m.of.i]===m.of),out={};"
+        "for(const m of mkLayer.getLayers().filter(m=>m.kind==='circle'&&m.o.interactive===false)){"
+        "const d=drawn.find(d=>at(...d.at)===at(...m.at));(out[SITE[d.of.i].n]=out[SITE[d.of.i].n]||[]).push(m.o.radius-d.o.radius);}"
+        "const inModel=(byId('view').value='unusual',chRingR(1,false,CHW[0]));"
+        "console.log(JSON.stringify({out,inModel}));",
+    )
+    for gaps in found["out"].values():
+        assert min(gaps) == pytest.approx(5)
+    assert set(found["out"]) == {"A / B", "C / D", "E / F"}
+    assert found["inModel"] == 13  # small dots under a model's circles, as before
 
 
 def _diagram_panel(rows: list[dict[str, Any]], then: str = "") -> dict[str, Any]:
@@ -4496,7 +4662,7 @@ def test_printed_the_first_page_is_one_sheet_as_in_the_redesign() -> None:
     # The caveat leaves the key's copy for the foot.
     assert '.replace(/<div[^>]*>Police reports miss[^<]*<\\/div>/,"");' in TEMPLATE
     # Greyscale: on paper every severity dot has a dark outline.
-    assert 'color:lv===0?(inPrint?"#111":edge(worst(rs))):"#555"' in TEMPLATE
+    assert 'radius:R,color:inPrint?"#111":edge(worst(rs))' in TEMPLATE
     assert 'color:r.child?css("--child"):inPrint?"#111":edge(r.sv)' in TEMPLATE
     # The screen's view fits on the smaller paper map: the same centre, zoomed out.
     assert "Math.min(0,Math.log2(Math.min(now.width/was.width,now.height/was.height)))" in (

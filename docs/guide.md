@@ -727,7 +727,8 @@ table built from the crash rows agree. The page loads its map library from the i
 
 The map changes with zoom. Zoomed out, each intersection with bike crashes
 is a circle sized by its count and coloured by its worst injury. In the
-middle range each crash is a dot. Zoomed in to a corner, the crashes there
+middle range the circles are a little larger and carry the count; one with no
+number is a single crash. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.
