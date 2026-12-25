@@ -1317,6 +1317,36 @@ phone Share opens the phone's own share sheet instead of the menu. A corner's
 own page has no such message: one about a single corner can read as a
 complaint.
 
+### Redrawing every city
+
+After a change to how the maps or the reports look, `make redraw` makes everything
+again and shows what changed. It fits no ranking: each city's folder in
+`site/cities.yaml` is copied to one of a new date, and its maps and PDFs are drawn
+there from the same ranking, crash tables and routes. Run it in the main checkout, or
+in a worktree with `ROOT=<the main checkout>`:
+
+```bash
+make redraw                                      # today's date, every city
+make redraw DATE=2027-01-05b CITIES="oakland"    # a second one that day, one city
+make redraw DATE=2027-01-05b STEPS="page"        # one step of it again
+```
+
+| Step | What it does |
+| --- | --- |
+| `maps` | The new folders, several cities at a time. It never writes over a folder it did not begin. Run again after a failure, it skips the cities already finished |
+| `compare` | Stops, naming each city, if the crashes, rankings, lists or data files differ from the old folder's. The PDFs are not compared |
+| `config` | Puts the new folders in `site/cities.yaml` |
+| `pictures` | Retakes the pictures of the how-to guide, apart from the two of route maps |
+| `site` | Builds the public site, with the build's own checks, into `output/redraw_<date>/site` |
+| `reports` | Builds the city reports and decks into `output/redraw_<date>/reports_private` |
+| `page` | Writes `output/redraw_<date>/before-and-after.html`: up to four cities, each view, three zooms, on a phone and a desktop, and one report's map |
+
+If a difference is meant, name it as `compare` printed it, for a city or for all:
+`ALLOW="all:STUDY oakland:changes.csv(new-only)"`. The new `cities.yaml` and pictures
+are left in the working tree to review and commit. The command commits, uploads and
+publishes nothing. `make preview` and `make publish` refuse to upload a build with
+report files in it.
+
 ### Uploading it to Cloudflare Pages
 
 The site is built and uploaded from a laptop, never in CI, because the crash

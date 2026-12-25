@@ -1,4 +1,4 @@
-.PHONY: help format format-all lint typecheck test test-all check hooks demo walkthrough city city-check narrative site preview publish
+.PHONY: help format format-all lint typecheck test test-all check hooks demo walkthrough city city-check narrative site redraw preview publish
 .DEFAULT_GOAL := help
 help: ## list these targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "make %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -66,11 +66,19 @@ narrative: ## draft a city report's written passages with Claude: make narrative
 
 site: ## build the public site into output/site and check it (needs the real outputs)
 	uv run --locked python -m bike_safety_ca.site --config site/cities.yaml --out $(SITE)
+# Every city's maps, the site and the reports again, with the code as it is now
+# (docs/guide.md, "Redrawing every city"). ROOT is the main checkout, where data/ and
+# output/ are. It commits and uploads nothing.
+ROOT ?= .
+redraw: ## redraw every city and compare: make redraw [DATE=2027-01-05b] [CITIES="oakland"] [STEPS="maps compare"] [ALLOW="oakland:STUDY"]
+	uv run --locked python -m bike_safety_ca.site.redraw $(STEPS) --root $(ROOT) $(if $(DATE),--date $(DATE)) $(if $(CITIES),--cities $(CITIES)) $(if $(ALLOW),--allow $(foreach a,$(ALLOW),'$(a)'))
 preview: ## build the site and upload it to a preview address: make preview PROJECT=name
 	@test -n "$(PROJECT)" || { echo 'usage: make preview PROJECT=<Cloudflare Pages project>'; exit 2; }
 	$(MAKE) site
+	uv run --locked python -m bike_safety_ca.site.publishable $(SITE)
 	$(WRANGLER) pages deploy $(SITE) --project-name $(PROJECT) --branch preview --commit-dirty=true
 publish: ## build the site and put it at the project's main address: make publish PROJECT=name
 	@test -n "$(PROJECT)" || { echo 'usage: make publish PROJECT=<Cloudflare Pages project>'; exit 2; }
 	$(MAKE) site
+	uv run --locked python -m bike_safety_ca.site.publishable $(SITE)
 	$(WRANGLER) pages deploy $(SITE) --project-name $(PROJECT) --branch main --commit-dirty=true

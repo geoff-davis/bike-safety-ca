@@ -5155,6 +5155,22 @@ def report_marks(held: Mapping[str, Any]) -> str:
     return f"<script>window.REPORT_MARKS={json.dumps(marks)};</script>"
 
 
+def report_picture(page: Path, target: Path, held: Mapping[str, Any]) -> bool:
+    """The picture at the top of a report (``small_map``), from the city's crash map."""
+    from bike_safety_ca.site import city_report
+
+    return small_map(
+        page,
+        target,
+        # The stand-out corners and the changed ones still watched, without the other
+        # marks the view opens with, so the caption can say what each mark is.
+        view="?view=unusual&marks=changed",
+        window=",".join(map(str, city_report.BAND_SIZE)),
+        size=city_report.BAND_SIZE,
+        extra=report_marks(held),
+    )
+
+
 # The site's bar on a map page it copies, kept off printouts. The map pages are a
 # column layout whose map fills what is left, so a bar at the top takes its own height.
 BAR_STYLE = (
@@ -5759,15 +5775,10 @@ def city_report_page(
     if (
         pictures
         and banded
-        and small_map(
+        and report_picture(
             out / city.id / "crash-map.html",
             out / city.id / "report" / "stand-out-map.webp",
-            # The stand-out corners and the changed ones still watched, without the other
-            # marks the view opens with, so the caption can say what each mark is.
-            view="?view=unusual&marks=changed",
-            window=",".join(map(str, city_report.BAND_SIZE)),
-            size=city_report.BAND_SIZE,
-            extra=report_marks(held),
+            held,
         )
     ):
         pictures[city_report.BAND_MAP] = "stand-out-map.webp"
