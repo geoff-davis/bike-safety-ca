@@ -563,10 +563,10 @@ def test_the_key_lists_only_what_is_drawn_at_each_zoom() -> None:
     rows = [_crash(child=True, adult=False)]
     found = _run(
         rows,
-        "const out={};for(const z of [14,15,18]){T_.view(z);out[z]={key:T_.key(),line:T_.line(),"
+        "const out={};for(const z of [14,16,18]){T_.view(z);out[z]={key:T_.key(),line:T_.line(),"
         "ring:T_.crashes().map(x=>x.o.color)};}console.log(JSON.stringify(out));",
     )
-    city, near, corner = found["14"], found["15"], found["18"]
+    city, near, corner = found["14"], found["16"], found["18"]
     for level in (city, near):
         assert "cyclist 18 or under" in level["key"] and "ring: after dark" not in level["key"]
         assert level["line"] == ""
@@ -4000,7 +4000,7 @@ def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crash
         _page_script(rows, sites=[CORNER]),
         "const rings=()=>T_.groups.flatMap(g=>g._items).filter(x=>x.kind==='circle'&&x.o.color==='--child'&&x.o.fill===false)"
         ".map(x=>({at:x.at,r:x.o.radius,click:x.o.interactive}));const out={};"
-        "T_.view(14);out.city=rings();out.key=T_.key();T_.view(15);out.near=rings();"
+        "T_.view(14);out.city=rings();out.key=T_.key();T_.view(16);out.near=rings();"
         "console.log(JSON.stringify(out));",
     )
     assert len(found["city"]) == 1
@@ -4038,7 +4038,7 @@ SIZED_SITES = [
 
 def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> None:
     # A corner's crashes are one dot at the corner, filled with the worst injury's colour as
-    # zoomed out, a little larger and with the count on it. A mid-block crash keeps its dot.
+    # zoomed out, with the count on it. A mid-block crash keeps its dot.
     found = _node(
         _page_script(SIZED, sites=SIZED_SITES),
         "const out={};for(const z of [14,15,16,17]){T_.view(z);const all=layer.getLayers();out[z]={"
@@ -4048,8 +4048,12 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         "diagrams:all.filter(m=>m.of&&m.kind==='marker').length};}"
         "out.radius=[1,2,3].map(radius);console.log(JSON.stringify(out));",
     )
-    one, two, three = (1.2 * r for r in found["radius"])
-    for zoom in ("15", "16"):
+    # Small at zoom 15, where a dense downtown has no room for more; larger at 16.
+    for zoom, sizes in (
+        ("15", [3 + 2 * n**0.5 for n in (1, 2, 3)]),
+        ("16", [1.2 * r for r in found["radius"]]),
+    ):
+        one, two, three = sizes
         near = found[zoom]
         assert near["dots"] == [  # the biggest first, the mid-block crash last
             [[34.05, -118.05], pytest.approx(three), "--sev2", 0.85],
@@ -4058,7 +4062,9 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
             [[34.03, -118.07], 4.5, "--sev4", 0.95],
         ]
         # White on a dark colour, dark on a light one; no number on a single crash.
-        assert near["counts"] == [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
+        # At 15 a count is only on a dot it fits in: see the next test.
+        counts = [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
+        assert near["counts"] == (counts if zoom == "16" else [])
         assert near["diagrams"] == 0
     # The city view keeps its circles, without counts; closer in there are only diagrams.
     assert sorted(d[1] for d in found["14"]["dots"]) == [
@@ -4069,11 +4075,42 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
     assert found["17"]["diagrams"] == len(SIZED)
 
 
+def test_the_farther_neighborhood_zoom_counts_only_dots_of_seven_or_more() -> None:
+    # 14.25 and 15.25 are zooms a print framing can use.
+    found = _node(
+        _page_script(
+            [_crash(si=7) for _ in range(6)] + [_crash(si=8) for _ in range(7)], sites=SIZED_SITES
+        ),
+        "const out=[];for(const z of [14,14.25,15,15.25,16]){T_.view(z);out.push(layer.getLayers()"
+        ".filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct')).map(m=>m.o.icon.html));}"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found == [[], ["7"], ["7"], ["7", "6"], ["7", "6"]]
+
+
+def test_the_key_says_what_the_dots_are_at_each_neighborhood_zoom() -> None:
+    # The level is the same at both zooms, so the key is drawn again on the zoom.
+    found = _run(
+        [_crash()],
+        "const out=[];for(const z of [15,16,15]){T_.view(z);const h=lg.getContainer().querySelector('.kb').innerHTML;"
+        "out.push([h.includes('r=\"'+dotR(1,1).toFixed(1)+'\"')&&h.includes('r=\"'+dotR(1,10).toFixed(1)+'\"'),"
+        "dotR(1,1),T_.key()]);}console.log(JSON.stringify(out));",
+    )
+    assert [f[:2] for f in found] == [[True, 5], [True, pytest.approx(8.4)], [True, 5]]
+    farther, closer, again = (re.sub(r" ([;.])", r"\1", f[2]) for f in found)
+    said = (
+        "Dots are crashes, sized by how many were at the intersection. "
+        "Those with 7 or more show the count; click a dot for the others."
+    )
+    assert said in farther and said not in closer and farther == again
+    assert "with the count on each" in closer and "with the count on each" not in farther
+
+
 def test_a_dimmed_dot_s_count_is_dark() -> None:
     # White on a faint fill cannot be read.
     found = _node(
         _page_script([*SIZED[:3], {**AWAY, "pk": "other"}], sites=SIZED_SITES),
-        "T_.view(15);hi='other';draw();const all=layer.getLayers();"
+        "T_.view(16);hi='other';draw();const all=layer.getLayers();"
         "console.log(JSON.stringify([all.find(m=>m.of===SITE[7]).o.fillOpacity,"
         "all.find(m=>m.o.icon).o.icon.className]));",
     )
@@ -4151,7 +4188,8 @@ def test_a_diagram_s_pop_up_stays_open_at_its_corner_s_dot() -> None:
 
 def test_marks_go_round_a_corner_s_sized_dot() -> None:
     # A stand-out corner's rings and a still-watched corner's ring clear the dot of a corner
-    # of many crashes in the neighborhood view, and sit close round a small one.
+    # of many crashes at both neighborhood zooms (the level is the same, the dots are not), and sit close
+    # round a small one.
     many = [_crash(si=7) for _ in range(40)]
     changed = [
         {
@@ -4172,14 +4210,15 @@ def test_marks_go_round_a_corner_s_sized_dot() -> None:
             unusual={"y": "2019–2024", "c": [stands]},
             changed=changed,
         ),
-        "T_.view(15);const drawn=layer.getLayers().filter(m=>m.of&&SITE[m.of.i]===m.of),out={};"
+        "const out={};for(const z of [15,16]){T_.view(z);const drawn=layer.getLayers().filter(m=>m.of&&SITE[m.of.i]===m.of);"
         "for(const m of mkLayer.getLayers().filter(m=>m.kind==='circle'&&m.o.interactive===false)){"
-        "const d=drawn.find(d=>at(...d.at)===at(...m.at));(out[SITE[d.of.i].n]=out[SITE[d.of.i].n]||[]).push(m.o.radius-d.o.radius);}"
+        "const d=drawn.find(d=>at(...d.at)===at(...m.at));(out[SITE[d.of.i].n]=out[SITE[d.of.i].n]||[]).push(m.o.radius-d.o.radius);}}"
         "const inModel=(byId('view').value='unusual',chRingR(1,false,CHW[0]));"
         "console.log(JSON.stringify({out,inModel}));",
     )
     for gaps in found["out"].values():
         assert min(gaps) == pytest.approx(5)
+        assert gaps[: len(gaps) // 2] == pytest.approx(gaps[len(gaps) // 2 :])
     assert set(found["out"]) == {"A / B", "C / D", "E / F"}
     assert found["inModel"] == 13  # small dots under a model's circles, as before
 
@@ -5019,7 +5058,9 @@ def test_counts_carry_thousands_separators_as_the_city_pages_do() -> None:
 def test_screen_only_instructions_stay_off_paper() -> None:
     # #228: a print-out kept "Click a circle ..." and "Zoom in for ..." from the screen.
     assert '<div class="note screen">Click a pattern to pick out its crashes.</div>' in TEMPLATE
-    assert TEMPLATE.count('<span class="screen">Zoom in for ${tip("collision diagrams"') == 2
+    assert (
+        TEMPLATE.count('<span class="screen">Zoom in for ${tip("collision diagrams"') == 3
+    )  # the city key, and the neighborhood key's two wordings
     assert (
         '<span class="screen">Click a circle for the intersection\'s streets and its estimate.'
         in TEMPLATE

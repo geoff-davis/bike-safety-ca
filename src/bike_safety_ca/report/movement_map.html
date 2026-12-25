@@ -252,7 +252,7 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 /*?worst*/const sevc=v=>css("--sev"+(SEV[v]?v:"0")),edge=v=>{const k=SEV[v]?String(v):"0";return k==="4"||k==="0"?css("--sev"+k+"-edge"):"#fff";},/*/worst*//*!worst*/const sevc=v=>css(SEV[v]&&v==="1"?"--sev1":"--sev3"),edge=()=>"#fff",/*/worst*/dark=r=>DARK.includes(r.lt);
 const TURN={D:"R",E:"L",M:"T",F:"U"},STILL={A:1,O:1},L=34;
 const KERB={L:"out",K:"in"},DRIFT={J:1,P:1},LEAD={A:1,H:1}; // KERB: entering traffic or parking, from or to the kerb; DRIFT: changing lanes or merging; LEAD: stopped or slowing, so ahead in a rear end
-// Zoom levels: 0 intersections sized by their crashes, 1 the same, a little larger and with the count on each, 2 collision diagrams.
+// Zoom levels: 0 intersections sized by their crashes, 1 the same with counts, 2 collision diagrams.
 const level=()=>{const z=map.getZoom();return z<=14?0:z<=16?1:2;},LEVEL=["city","neighborhood","intersection"];
 function glyph(p,i,n){ // a party drawn from its direction alone: the same widths and casing as arrow()
   const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?4.5:3.9;
@@ -1314,8 +1314,9 @@ const SOLO="; no other party"; // the end of a pattern with only the cyclist (mo
 const where=r=>r.si!==null&&SITE[r.si]?[SITE[r.si].lat,SITE[r.si].lon]:[r.lat,r.lon];
 function bySite(rows){const g={};for(const r of rows)if(r.si!==null&&SITE[r.si])(g[r.si]=g[r.si]||[]).push(r);return g;}
 const radius=n=>4+3*Math.sqrt(n);
-// A corner's dot at a level: a little larger in the neighborhood view, for the count on it. (The dots under a model's circles keep to radius: see makeOv.)
-const dotR=(lv,n)=>(lv===1?1.2:1)*radius(n);
+// A corner's dot at a level. The neighborhood view's farther zoom (to 15) has small dots, as a dense downtown has no room for more, with the
+// count only on those it fits in (withCount: 8 px, 7 crashes); its closer zoom has larger ones, with the count on each of 2 or more. (The dots under a model's circles keep to radius: see makeOv.)
+const farther=()=>map.getZoom()<=15,dotR=(lv,n)=>lv!==1?radius(n):farther()?3+2*Math.sqrt(n):1.2*radius(n),withCount=(lv,n)=>lv===1&&n>1&&dotR(lv,n)>=8;
 function layout(rows){ // collision diagrams: each crash at its crash point (see plan)
   const seen={},queue={},arms={};
   for(const r of rows){r.plan=null;r.nomeet=false;
@@ -1428,13 +1429,13 @@ function draw(){
       mark(L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:R,color:inPrint?"#111":edge(worst(rs)),weight:1.2,
         fillColor:sevc(/*?worst*/worst(rs)/*/worst*//*!worst*/rs.length>1?"":worst(rs)/*/worst*/),fillOpacity:dim?.2:far?.45:.85,opacity:dim?.3:1,dashArray:far?"3 2":null}),s,()=>sitePopup(s,rs));
 /*?deaths*/      // One death does not blacken a corner of many crashes: a black dot in its middle says that someone died there, or on its edge where the count is in the middle.
-      if(rs.length>1&&worst(rs)==="1"){const p=lv===1&&map.latLngToContainerPoint([s.lat,s.lon]);
+      if(rs.length>1&&worst(rs)==="1"){const p=withCount(lv,rs.length)&&map.latLngToContainerPoint([s.lat,s.lon]);
         died.push(L_.circleMarker(p?map.containerPointToLatLng({x:p.x-R*.71,y:p.y-R*.71}):[s.lat,s.lon],{renderer:dots,radius:3,stroke:false,fillColor:sevc("1"),fillOpacity:dim?.3:1,interactive:false}));}
 /*/deaths*/      // An intersection's crashes are one circle: a ring in the child colour just outside it says a cyclist
       // /*CHILD*/ was in one of them, as a child's own dot is outlined. At diagram zoom each crash is drawn by itself.
       if(rs.some(r=>r.child))L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:R+2.5,color:css("--child"),weight:2,fill:false,opacity:dim?.3:1,interactive:false}).addTo(layer);
-      // The count on the dot, white on the two dark colours at full strength; a dot with no number is one crash.
-      if(lv===1&&rs.length>1)L_.marker([s.lat,s.lon],{interactive:false,keyboard:false,opacity:dim?.45:1,icon:L_.divIcon({className:"ct"/*?worst*/+(!dim&&!far&&"12".includes(worst(rs)||"-")?" w":"")/*/worst*/,iconSize:[24,12],iconAnchor:[12,6],html:String(rs.length)})}).addTo(layer);}
+      // The count on the dot, white on the two dark colours at full strength.
+      if(withCount(lv,rs.length))L_.marker([s.lat,s.lon],{interactive:false,keyboard:false,opacity:dim?.45:1,icon:L_.divIcon({className:"ct"/*?worst*/+(!dim&&!far&&"12".includes(worst(rs)||"-")?" w":"")/*/worst*/,iconSize:[24,12],iconAnchor:[12,6],html:String(rs.length)})}).addTo(layer);}
     for(const r of rows){if(r.si!==null&&SITE[r.si]/*?calm*/||left(null,[r])/*/calm*/)continue;
       // A child's dot is a little larger with an outline in its own colour, so the injury colour still shows inside.
       mark(L_.circleMarker([r.lat,r.lon],{renderer:dots,radius:4.5+(r.child?1:0),color:r.child?css("--child"):inPrint?"#111":edge(r.sv),weight:r.child?2:1,
@@ -1652,7 +1653,7 @@ const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os
       (v!=="crashes"&&marked.has("crashes")&&level()===2?`<div class="mut">Zoomed in this close, each recorded crash is a /*?directions*/${tip("collision diagram",TIPS.diagram)}/*/directions*//*!directions*/dot/*/directions*/, as in the recorded crashes view<span class="screen">: click one for its record</span>.</div>`:""));};
 // On paper a model view's key names the other layers shown with it (the checkboxes are not printed).
 const mkAlso=()=>marked.size?`<div class="markk">${markKey()}</div>`:"";
-function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legendLevel)return;legendLevel=lv;const box=lg.getContainer(),d=box.querySelector(".kb");
+function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=lv===1?"zoom "+map.getZoom():lv;if(drawn===legendLevel)return;legendLevel=drawn;const box=lg.getContainer(),d=box.querySelector(".kb");
   box.classList.toggle("near",lv===2); // the compact, wider key is the diagrams' only: a model key keeps its own width
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
   if(lv==="unusual"){box.querySelector(".k1").innerHTML="";d.innerHTML=unusualLegend();return;}
@@ -1691,7 +1692,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${radius(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${radius(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
     `<div style='color:#5d646c'>Circles are intersections, sized by their crashes. /*?calm*/${calmed?calmNote():"Small dots are crashes away from an intersection."}/*/calm*//*!calm*/Small dots are crashes away from an intersection./*/calm*/</div>`+/*?ages*/childKey()+/*/ages*/
     `<div style='color:#5d646c'><span class="screen">/*?directions*/Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark./*/directions*//*!directions*/Zoom in to see each crash and which were after dark./*/directions*/</span></div>`:
-  lv===1?`<div><svg width="54" height="36" viewBox="-10 -18 54 36"><circle r="${dotR(1,1).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${dotR(1,10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><text x="26" y="4" text-anchor="middle" font-size="12" font-weight="700" fill="#1a1a1a">10</text></svg>1 and 10 crashes</div>`+/*?ages*/childKey()+/*/ages*/`<div style='color:#5d646c'>Dots are intersections, sized by their crashes, with the count on each. Dots with no number are single crashes; the smallest are away from an intersection. <span class="screen">/*?directions*/Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark./*/directions*//*!directions*/Zoom in to see each crash and which were after dark./*/directions*/</span></div>`:"");}
+  lv===1?`<div><svg width="54" height="36" viewBox="-10 -18 54 36"><circle r="${dotR(1,1).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${dotR(1,10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><text x="26" y="4" text-anchor="middle" font-size="12" font-weight="700" fill="#1a1a1a">10</text></svg>1 and 10 crashes</div>`+/*?ages*/childKey()+/*/ages*/(farther()?`<div style='color:#5d646c'>Dots are crashes, sized by how many were at the intersection. Those with 7 or more show the count<span class="screen">; click a dot for the others</span>. <span class="screen">/*?directions*/Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark./*/directions*//*!directions*/Zoom in to see each crash and which were after dark./*/directions*/</span></div>`:`<div style='color:#5d646c'>Dots are intersections, sized by their crashes, with the count on each. Dots with no number are single crashes; the smallest are away from an intersection. <span class="screen">/*?directions*/Zoom in for ${tip("collision diagrams",TIPS.diagram)}. They also mark crashes after dark./*/directions*//*!directions*/Zoom in to see each crash and which were after dark./*/directions*/</span></div>`):"");}
 // A label of several numbers (#311): corners in the list too close together to label apart at this zoom. The key says so
 // (a title on the label would never show: the labels let the pointer through to the map, and a phone has no hover).
 const GROUPKEY="<div class='grp' style='color:#5d646c'>Several numbers on one label, such as 4, 9: intersections too close to label apart at this zoom. <span class=\"screen\">Zoom in to see each, or pick it in the list.</span></div>";

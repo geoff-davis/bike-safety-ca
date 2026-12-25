@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted in round 2
+- Status: accepted (loop 2, round 1)
 - Next action: merge waits for the user
-- Base commit: `e3e6ece` (main); snapshot: `/tmp/bsc-review/map-sized-dots-r2/`
+- Base commit: `e3e6ece` (main); snapshots deleted
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-sized-dots-1`, round 2 of at most 3
+- Loop ID and round: `map-sized-dots-2`, round 1 of at most 3 (`map-sized-dots-1` was accepted in round 2)
 - Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p9`, worktree `/home/geoff/Projects/personal/bike-safety-ca/.claude/worktrees/bridge-cse_01DV634F9rVwmTfQAvkQg28K`
 - Reviewer (every round of the loop goes to it): `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
@@ -85,4 +85,31 @@
 - MSD-02 verified fixed. The rendered English and Finnish neighborhood keys both explain that the smallest dots represent crashes away from intersections.
 - All 390 selected tests in test_movement_page, test_map_languages, test_other_place and test_map_terms passed. The staged diff passed the reverse application check. I used synthetic Node probes and did not repeat browser, print or city build checks.
 - No open findings.
+- Verdict: accepted
+
+## Handoff, loop map-sized-dots-2, round 1
+
+- Tree: `33f1cc6116ac862bc0321ee6190a2b90245696b0`
+- Expires (UTC): `2026-12-25T19:50:24Z`; round 1 of at most 3; same implementer and reviewer.
+- The user asked for the smallest dots shown to them in a comparison. In the neighborhood view at
+  zoom 15 or less a dot's radius is `3+2*sqrt(n)`, with the count only where that is 8 px or more
+  (7 crashes); above 15 it is unchanged: `1.2*(4+3*sqrt(n))`, a count on 2 or more. The city view and
+  the collision diagrams are unchanged.
+- Rings, squares, diamonds and still-watching rings take the dot's radius (`dotR`) at each zoom.
+- The key at zoom 15 has its own words (a one-crash corner is now 5 px and a mid-block dot 4.5, so
+  size cannot tell them apart), and is redrawn between 15 and 16. "Click a dot" is not printed.
+- Settled: where one death is marked by a black dot (pages that colour by deaths only), it is in the
+  middle of a dot with no count and on the edge of one with a count, as its comment says.
+- Base commit: `32ba6e9`, so `staged.diff` is just this change.
+- Verification: `make check` passed on these files. Seen in a browser, on three cities' maps at
+  390 and 1200 px with rings, squares and diamonds on: zooms 14, 16, 17 and 18 draw exactly what the
+  pull request drew before, only 15 differs; 15.25 and 15.5 draw as 16, 14.25 as 15; a printout at
+  zoom 15 has the smaller dots and a key with no "click"; a shared crash link at phone width keeps
+  its pop-up through zooms 15, 17, 15, 16, 15.
+
+## Verdict, map-sized-dots-2, round 1
+
+- Tree: 33f1cc6116ac862bc0321ee6190a2b90245696b0
+- No blocking findings. In a synthetic seven-crash corner, filtering out one crash hid the count at zoom 15. Zooming to 15.25 showed six, and returning to 15 and clearing the filter restored seven. The English and Finnish keys switched correctly in both directions. The print styles hide the click instruction.
+- All 392 selected tests in test_movement_page, test_map_languages, test_other_place and test_map_terms passed. The staged diff passed the reverse application check. I used the Node harness and did not repeat browser, print or city build checks.
 - Verdict: accepted
