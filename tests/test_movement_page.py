@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -4000,14 +4001,16 @@ def test_an_intersection_circle_has_a_ring_when_a_young_cyclist_was_in_its_crash
         _page_script(rows, sites=[CORNER]),
         "const rings=()=>T_.groups.flatMap(g=>g._items).filter(x=>x.kind==='circle'&&x.o.color==='--child'&&x.o.fill===false)"
         ".map(x=>({at:x.at,r:x.o.radius,click:x.o.interactive}));const out={};"
-        "T_.view(14);out.city=rings();out.key=T_.key();T_.view(16);out.near=rings();"
+        "T_.view(14);out.city=rings();out.key=T_.key();T_.view(16);out.near=rings();T_.view(13);out.far=rings();"
         "console.log(JSON.stringify(out));",
     )
     assert len(found["city"]) == 1
     ring = found["city"][0]
     assert ring["at"] == [34.05, -118.05] and ring["click"] is False
     (near,) = found["near"]
-    assert near["at"] == ring["at"] and near["r"] > ring["r"] and near["click"] is False
+    assert near["at"] == ring["at"] and near["r"] == ring["r"] and near["click"] is False
+    # Below zoom 14 it is thinner, so closer to the dot.
+    assert ring["r"] - found["far"][0]["r"] == pytest.approx(1)
     # #311: the ring means at least one qualifying crash, said so.
     assert "ring: at least one of its crashes involved a cyclist 18 or under" in found["key"]
     assert "outlined dot: cyclist 18 or under (a crash away from an intersection)" in found["key"]
@@ -4048,12 +4051,9 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         "diagrams:all.filter(m=>m.of&&m.kind==='marker').length};}"
         "out.radius=[1,2,3].map(radius);console.log(JSON.stringify(out));",
     )
-    # Small at zoom 15, where a dense downtown has no room for more; larger at 16.
-    for zoom, sizes in (
-        ("15", [3 + 2 * n**0.5 for n in (1, 2, 3)]),
-        ("16", [1.2 * r for r in found["radius"]]),
-    ):
-        one, two, three = sizes
+    # A few crashes: the dots are full size at both zooms (see the tests of a crowded map).
+    one, two, three = found["radius"]
+    for zoom in ("15", "16"):
         near = found[zoom]
         assert near["dots"] == [  # the biggest first, the mid-block crash last
             [[34.05, -118.05], pytest.approx(three), "--sev2", 0.85],
@@ -4062,9 +4062,7 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
             [[34.03, -118.07], 4.5, "--sev4", 0.95],
         ]
         # White on a dark colour, dark on a light one; no number on a single crash.
-        # At 15 a count is only on a dot it fits in: see the next test.
-        counts = [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
-        assert near["counts"] == (counts if zoom == "16" else [])
+        assert near["counts"] == [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
         assert near["diagrams"] == 0
     # The city view keeps its circles, without counts; closer in there are only diagrams.
     assert sorted(d[1] for d in found["14"]["dots"]) == [
@@ -4075,35 +4073,142 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
     assert found["17"]["diagrams"] == len(SIZED)
 
 
-def test_the_farther_neighborhood_zoom_counts_only_dots_of_seven_or_more() -> None:
-    # 14.25 and 15.25 are zooms a print framing can use.
+def _grid(
+    side: int, each: int, gap: float = 0.001
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A square of ``side`` by ``side`` corners, ``gap`` degrees apart, with ``each`` crashes at one."""
+    sites = [
+        {
+            "i": i,
+            "lat": 34.05 + gap * (i // side),
+            "lon": -118.05 + gap * (i % side),
+            "n": f"C{i}",
+            "w": [],
+        }
+        for i in range(side * side)
+    ]
+    return [_crash(si=s["i"]) for s in sites for _ in range(each)], sites
+
+
+def _shares(rows: list[dict[str, Any]], sites: list[dict[str, Any]], then: str = "") -> list[float]:
+    return _node(
+        _page_script(rows, sites=sites),
+        "const out=()=>[12,13,14,15,16].map(z=>dotK(z));"
+        + then
+        + "console.log(JSON.stringify(out()));",
+    )
+
+
+def test_dots_are_smaller_where_a_city_s_crashes_are_crowded() -> None:
+    # The denser the map, the smaller its dots, down to a least size at each zoom; a map with
+    # few crashes has them full size.
+    least = [0.3, 0.39, 0.53, 0.71, 0.97]
+    dense, middling, sparse = (
+        _shares(*_grid(20, 9, 0.0005)),
+        _shares(*_grid(9, 2, 0.002)),
+        _shares(*_grid(3, 1, 0.02)),
+    )
+    assert dense == least
+    assert all(d <= m <= s for d, m, s in zip(dense, middling, sparse, strict=True))
+    assert dense[1] < middling[1] < sparse[1] and sparse[2:] == [1, 1, 1]
+
+
+def test_the_dots_share_is_the_crowding_rule() -> None:
+    # One 1 km square with four corners of 100 crashes (34 px at full size): their dots' area is
+    # held to 0.35 of the square up to zoom 14.5 and to 0.17 above.
+    rows, sites = _grid(2, 100, 0.0001)
+    area = 4 * math.pi * 34**2
+    pixels = 256 * 2**12 / (360 * 111.32 * math.cos(math.radians(34.05)))
     found = _node(
-        _page_script(
-            [_crash(si=7) for _ in range(6)] + [_crash(si=8) for _ in range(7)], sites=SIZED_SITES
-        ),
-        "const out=[];for(const z of [14,14.25,15,15.25,16]){T_.view(z);out.push(layer.getLayers()"
-        ".filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct')).map(m=>m.o.icon.html));}"
+        _page_script(rows, sites=sites),
+        "console.log(JSON.stringify([CROWD,...[14,14.5,14.75].map(z=>dotK(z))]));",
+    )
+    assert found[0] == pytest.approx(area)
+    for zoom, k in zip((14, 14.5, 14.75), found[1:], strict=True):
+        share = 0.35 if zoom <= 14.5 else 0.17
+        assert k == pytest.approx(
+            min(1, math.sqrt(share / area) * pixels * 2 ** (zoom - 12)), rel=1e-3
+        )
+    assert max(found[1:]) < 1  # neither limit holds here
+
+
+def test_the_dots_size_keeps_through_filters_and_moves() -> None:
+    rows, sites = _grid(9, 3)
+    rows += [_crash(si=0, y=2016)]
+    still = _shares(rows, sites)
+    moved = _shares(
+        rows,
+        sites,
+        "T_.ids.y0.value='2019';draw();T_.map.setView([34.2,-118.3],14);T_.map.getSize=()=>({x:390,y:700});draw();",
+    )
+    assert moved == still
+
+
+def test_a_crowded_map_counts_only_the_dots_its_numbers_fit_in() -> None:
+    # A dot has its count where it is 8 px or more; the key says from how many crashes that is.
+    rows, sites = _grid(20, 9, 0.0005)
+    rows = (
+        [r for r in rows if r["si"] > 1]
+        + [_crash(si=0) for _ in range(5)]
+        + [_crash(si=1) for _ in range(6)]
+    )
+    found = _node(
+        _page_script(rows, sites=sites),
+        "const out=[];for(const z of [14,14.25,15,16]){T_.view(z);const got=layer.getLayers()"
+        ".filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct')).map(m=>+m.o.icon.html);"
+        "out.push([[...new Set(got)].sort(),z>14?COUNTS():0,T_.key()]);}console.log(JSON.stringify(out));",
+    )
+    city, far, near, close = found
+    assert (
+        city[0] == [] and "A small dot may also be one crash away from an intersection." in city[2]
+    )
+    assert [far[0], far[1]] == [[], 14]  # 0.53 of full size
+    assert [near[0], near[1]] == [[6, 9], 6]  # 0.71
+    assert [close[0], close[1]] == [[5, 6, 9], 3]  # 0.97
+    said = re.sub(r" ([;.])", r"\1", near[2])
+    assert "Dots are intersections, sized by their crashes; the smallest are crashes away" in said
+    assert "Those with 6 or more crashes show the count; click a dot for the others." in said
+    assert "Those with 3 or more crashes" in close[2]
+
+
+def test_the_key_s_sample_dots_are_the_size_drawn_at_each_zoom() -> None:
+    # The level is the same at 12 and 14, and at 15 and 16, so the key is drawn again on the zoom.
+    rows, sites = _grid(20, 9, 0.0005)
+    found = _node(
+        _page_script(rows, sites=sites),
+        "const out=[];for(const z of [12,14,14.5,15,16,15,12]){T_.view(z);const h=lg.getContainer().querySelector('.kb').innerHTML;"
+        "out.push([[1,10].every(n=>h.includes('r=\"'+dotR(n).toFixed(1)+'\"')),dotR(1)/7,h.includes('>10</text>')]);}"
         "console.log(JSON.stringify(out));",
     )
-    assert found == [[], ["7"], ["7"], ["7", "6"], ["7", "6"]]
+    assert all(f[0] for f in found)
+    assert [f[1] for f in found] == pytest.approx([0.3, 0.53, 0.53, 0.71, 0.97, 0.71, 0.3])
+    assert [f[2] for f in found] == [False, False, False, True, True, True, False]
 
 
-def test_the_key_says_what_the_dots_are_at_each_neighborhood_zoom() -> None:
-    # The level is the same at both zooms, so the key is drawn again on the zoom.
-    found = _run(
-        [_crash()],
-        "const out=[];for(const z of [15,16,15]){T_.view(z);const h=lg.getContainer().querySelector('.kb').innerHTML;"
-        "out.push([h.includes('r=\"'+dotR(1,1).toFixed(1)+'\"')&&h.includes('r=\"'+dotR(1,10).toFixed(1)+'\"'),"
-        "dotR(1,1),T_.key()]);}console.log(JSON.stringify(out));",
+def test_the_city_key_does_not_tell_small_dots_apart() -> None:
+    # DBC-01: at the least size a corner of one crash and a crash away from one round to the same
+    # 2 px, so the key may not say that the smallest dots are the second kind.
+    rows, sites = _grid(20, 9, 0.0005)
+    rows = [r for r in rows if r["si"]] + [_crash(si=0), AWAY]
+    found = _node(
+        _page_script(rows, sites=sites),
+        "T_.view(12);console.log(JSON.stringify([Math.round(dotR(1)),Math.round(midR({})),T_.key()]));",
     )
-    assert [f[:2] for f in found] == [[True, 5], [True, pytest.approx(8.4)], [True, 5]]
-    farther, closer, again = (re.sub(r" ([;.])", r"\1", f[2]) for f in found)
-    said = (
-        "Dots are crashes, sized by how many were at the intersection. "
-        "Those with 7 or more show the count; click a dot for the others."
+    assert found[:2] == [2, 2]
+    assert "A small dot may also be one crash away from an intersection." in found[2]
+    assert "mallest" not in found[2]
+
+
+def test_a_touch_beside_a_small_dot_opens_the_nearest() -> None:
+    # Within 8 px of its middle, by touch only, and never in the diagrams, which are large.
+    found = _node(
+        _page_script(SIZED, sites=SIZED_SITES),
+        "const out=[],tap=(dx,type)=>{T_.map._popup=null;let got=null;for(const m of layer.getLayers())if(m.of)m.openPopup=()=>{got=m.of.n;};"
+        "const p=T_.map.latLngToContainerPoint([34.07,-118.07]);"
+        "T_.map._on.click.forEach(f=>f({containerPoint:{x:p.x+dx,y:p.y},originalEvent:{pointerType:type}}));out.push(got);};"
+        "T_.view(13);tap(7,'touch');tap(9,'touch');tap(7,'mouse');T_.view(18);tap(0,'touch');console.log(JSON.stringify(out));",
     )
-    assert said in farther and said not in closer and farther == again
-    assert "with the count on each" in closer and "with the count on each" not in farther
+    assert found == ["E / F", None, None, None]
 
 
 def test_a_dimmed_dot_s_count_is_dark() -> None:
