@@ -73,12 +73,14 @@ const note=document.createElement("p");note.textContent=%(words)s;
 note.style.cssText="background:#fdf0c4;padding:.4rem .8rem;font-weight:700;font-size:.9rem";
 main.prepend(note);
 """
-# The crash map: open the pop-up of the corner (an outlined circle) nearest a place.
+# The crash map: open the pop-up of the intersection's circle nearest a place (``of`` is
+# what a mark on the map stands for). With no such circle the picture is of these words and
+# no map, so that a pop-up lost to a change in the map is not missed.
 POPUP = """
 let best=null,far=1e9;
-map.eachLayer(l=>{if(l.getLatLng&&l.getPopup&&l.getPopup()&&l.options.fillOpacity===0){
+map.eachLayer(l=>{if(l.of&&l.getLatLng&&l.getPopup&&l.getPopup()){
 const d=map.distance(l.getLatLng(),[%(lat)s,%(lon)s]);if(d<far){far=d;best=l;}}});
-if(best)best.openPopup();
+if(best)best.openPopup();else document.body.textContent="No circle with a pop-up here.";
 """
 # The crash map with only the map under its bars, for a close look at one corner.
 # A window this narrow gets the page's narrow layout, where the map is part of a screen
