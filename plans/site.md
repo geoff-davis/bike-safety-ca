@@ -363,6 +363,27 @@ Francisco, Berkeley and Los Altos maps in a browser at 390 and 1200 px, at six z
 and six report and briefing addresses returning 404. `site/published-corners.txt` is
 unchanged by this publish.
 
+Published on 2026-12-25 at 20:57 UTC, from main `1510586`: deployment
+`1a8b3c5e`; the one before it, `abb3b18c`, is the rollback. All 22 cities' maps
+were redrawn again (PR 537). The Risky and Stand-out views now size their circles by
+how crowded they are and by the zoom, and number fewer of them while they are small:
+the first 10, then 20, then all in the list (PR 536). A city with 20 or fewer
+stand-out corners keeps those at full size. The Crashes view, the 16,618 crashes, the
+rankings, the lists and their order are as before. 328 pages, none added or removed,
+no page address changed. Against the build before, the 22 crash maps, 40 small pictures
+taken from them and the PDFs differ; the text of the Napa and
+San Rafael pages differs only in the PDF sizes they state, and `search.json` only in
+its order. The PDFs' text differs only in the map's numbers and labels. Uploaded with
+the `wrangler` command of `make publish` from the build already checked, whose content
+is the merged main's (compared by git tree). Checked before the upload: no report,
+briefing or findings files; `noindex` in `_headers`; and all 254 published corner
+addresses present. Checked live: 918 files load, send `noindex` and match the build,
+apart from Cloudflare's email hiding, its analytics and white space; the San Francisco,
+Berkeley, Los Altos and Oakland maps in a browser at 390 and 1200 px, in both views at
+five zooms, with the sizes, the numbers and the key as meant; and six report and
+briefing addresses returning 404. `site/published-corners.txt` is unchanged by this
+publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
