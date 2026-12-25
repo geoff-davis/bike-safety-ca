@@ -6328,6 +6328,26 @@ def test_a_listed_corner_is_drawn_over_the_others_and_the_first_on_top() -> None
     assert odd == list(range(30, 0, -1))
 
 
+def test_a_report_s_picture_sizes_its_circles_as_the_map_does() -> None:
+    # The picture at the top of a report: the map's own sizes and rule (a short list at
+    # full size), but every one of the report's places numbered, however small the circles.
+    ask = (
+        "T_.set('view','unusual');console.log(JSON.stringify([12,14,18].map(z=>{T_.view(z);"
+        "return [modelK(),unOf.get(1).getRadius(),unNums._items.map(m=>m.o.icon.html.replace(/<[^>]+>/g,'')).sort()];})));"
+    )
+    for corners, small in ((30, True), (20, False)):
+        page = _model(unusual=corners)
+        # Places 1 to 14 of the report, which are not the first of the site's list.
+        names = {i: f"P{i}" for i in range(5, 19)}
+        marks = [[34.05, -118.05 + 0.0005 * i, name] for i, name in names.items()]
+        report = f"window.REPORT_MARKS={json.dumps(marks)};\n"
+        site, picture = _node(page, ask), _node(report, page, ask)
+        assert [x[:2] for x in picture] == [x[:2] for x in site], corners
+        assert (picture[0][0] < 0.5) is small
+        for _, _, numbers in picture:
+            assert numbers == sorted(names.values())
+
+
 def test_a_listed_corner_with_no_estimate_keeps_its_place_in_the_order() -> None:
     circles = {"y": "", "u": "per 10 years", "c": [[34.06, -118.04, 4.0, "C / D"]]}
     ranked = [
