@@ -38,7 +38,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
 ![The crash map of the demo city, with a circle at each intersection that has crashes and a purple ring round the ones on the stand-out list](../images/how-to/crash-map.png)
 
-1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark to see how many crashes were recorded there, in which years, how badly people were hurt and the most common kinds of collision. Zoom in further for a diagram of each collision.
+1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark to see how many crashes were recorded there, in which years, how badly people were hurt and the most common kinds of collision. A bigger circle has more crashes, and as you zoom in the circles grow and show their counts. Zoom in further for a diagram of each collision.
 
     ![The crash map zoomed to a neighborhood, with one intersection's pop-up open](../images/how-to/corner.png)
 
@@ -55,7 +55,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     ![The crash map showing risky intersections, with the model's top intersections listed](../images/how-to/risk.png)
 
-    In the picture, a bigger and darker blue circle is an intersection where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. The panel lists the top 5 with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. Click a circle for what the model saw there.
+    In the picture, a bigger and darker blue circle is an intersection where the model expects more bike crashes. The city's top 20 have a dark outline and their rank. In a city with many intersections close together, only the first 10 or 20 show their numbers while you are zoomed out. Zoom in to see the rest. The panel lists the top 5 with the bike crashes recorded and expected at each, and **Show all 20** lists the rest. Click a circle for what the model saw there.
 
     The third button is **Stand-out**, our short name for **More crashes than similar intersections**. Busy intersections lead the risky intersections. This view shows the intersections with more crashes than a similar intersection would usually have, busy or not.
 
