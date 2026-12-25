@@ -42,6 +42,26 @@ FIT_LABELS = {
 }
 
 
+OTHER_SIDE = {"D": "E", "E": "D"}
+
+
+def mirrored(parties: list[Party], legs: Legs) -> tuple[list[Party], list[list[float]]]:
+    """A crash seen in a mirror, east for west.
+
+    Where traffic keeps left, the mirrored crash is one of traffic keeping right: headings
+    and streets are reflected, and a left turn is a right one.  The page's ``plan`` does the same.
+    """
+    turned = [
+        p
+        | {
+            "b": None if p["b"] is None else -p["b"] % 360,
+            "m": OTHER_SIDE.get(p["m"], p["m"]),
+        }
+        for p in parties
+    ]
+    return turned, [[-b % 360, h] for b, h in legs]
+
+
 def _sign(x: float) -> float:
     return (x > 0) - (x < 0)
 
@@ -214,14 +234,22 @@ def meet(
     return best
 
 
-def fit(parties: list[Party], legs: Legs, wrong_suggested: bool, infer: bool = True) -> str | None:
+def fit(
+    parties: list[Party],
+    legs: Legs,
+    wrong_suggested: bool,
+    infer: bool = True,
+    on_left: bool = False,
+) -> str | None:
     """How the crash's reported movements fit (see the module docstring).
 
     ``infer`` is false for a crash whose record already says who was on the
     wrong side, or cites the wrong side with the party unclear: no cyclist is
     then put against traffic to make the movements meet, so the answer is
-    never ``"against"``.
+    never ``"against"``.  ``on_left``: traffic keeps left there.
     """
+    if on_left:
+        parties, legs = mirrored(parties, legs)
     bike = next((p for p in parties if p["k"] == "bicycle" and p["b"] is not None), None)
     if bike is None:
         return None

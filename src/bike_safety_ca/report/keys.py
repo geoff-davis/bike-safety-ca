@@ -25,6 +25,8 @@ SEVERITY = {
 INJURED = "5"
 
 
-def compass(heading: float) -> str:
-    """The compass letter nearest a heading in degrees clockwise from north."""
+def compass(heading: float, points: int = 4) -> str:
+    """The compass point nearest a heading in degrees clockwise from north, of 4 or 8."""
+    if points == 8:
+        return ("N", "NE", "E", "SE", "S", "SW", "W", "NW")[int((heading % 360 + 22.5) // 45) % 8]
     return "NESW"[int((heading % 360 + 45) // 90) % 4]
