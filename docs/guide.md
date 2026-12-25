@@ -736,7 +736,9 @@ the model's corners below are sized in the same way, with the corners in the lis
 on top of the others and number 1 on top of all. Zoomed out in a crowded city only
 the first 10 or 20 of the list have their numbers on the map; the key says so, and
 a corner picked from the list has its own. A city with 20 or fewer corners with
-unusually many crashes shows them at full size at every zoom, and so does paper. Zoomed in to a corner, the crashes there
+unusually many crashes shows them at full size at every zoom, and so does paper. The
+picture at the top of a city's report is sized in the same way, but every place it
+numbers keeps its number. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.

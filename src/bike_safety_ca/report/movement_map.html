@@ -926,10 +926,10 @@ const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set
 // The first in the list on top. The pop-up is made when it opens.
 for(const k of [...UNUSUAL.c].sort((a,b)=>b.c-a.c)){const c=cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt,unAll);c.rank=k.c;unOf.set(k.c,c);}
 // The model views' circles too are drawn at one share (modelK) of full size, for the map and the zoom, so that a dense city's do not cover one
-// another: small zoomed out, full size zoomed in. A city with a short list of stand-out corners has room for them at every zoom. Paper
-// and a report's pictures keep full size, as their numbers are read off the page and nobody can zoom in.
+// another: small zoomed out, full size zoomed in. A city with a short list of stand-out corners has room for them at every zoom, and so
+// has a report's picture of one. A report's picture numbers its own places whatever the size (REPORTED). Paper keeps full size.
 const RKC=crowding(CIRCLES.c.map(([la,lo,e])=>[la,lo,rr(e),1])),UNC=crowding(UNUSUAL.c.map(k=>[k.lat,k.lon,ur(k.x),1]));
-const modelK=(v=shown(),z=map.getZoom())=>inPrint||Array.isArray(window.REPORT_MARKS)?1:v==="risk"?Math.max(.35,fitted(RKC,.25,z)):v==="unusual"&&UNUSUAL.c.length>20?Math.max(.4,fitted(UNC,.14,z)):1;
+const modelK=(v=shown(),z=map.getZoom())=>inPrint?1:v==="risk"?Math.max(.35,fitted(RKC,.25,z)):v==="unusual"&&UNUSUAL.c.length>20?Math.max(.4,fitted(UNC,.14,z)):1;
 // A circle's radius as drawn: a listed risky corner's never under 5 px, any other's never under 1.1.
 const riskR=(e,listed)=>Math.max(listed?5:1.1,modelK("risk")*rr(e)),oddR=x=>modelK("unusual")*ur(x);
 let modelSized="";
