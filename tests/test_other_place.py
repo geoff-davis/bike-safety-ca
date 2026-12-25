@@ -396,8 +396,8 @@ def test_the_key_the_print_line_and_the_search_follow_the_records() -> None:
 
 
 def test_a_place_cannot_be_drawn_wrongly() -> None:
-    with pytest.raises(ValueError, match="driving on the right"):
-        replace(CALIFORNIA, drives_on_left=True)
+    with pytest.raises(ValueError, match="4 or 8 compass points"):
+        replace(CALIFORNIA, compass_points=16)
     with pytest.raises(ValueError, match="weather"):
         replace(CALIFORNIA, records=RECORDS | {"weather"})
     with pytest.raises(ValueError, match="severity key"):

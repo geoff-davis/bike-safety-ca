@@ -261,14 +261,14 @@ function glyph(p,i,n){ // a party drawn from its direction alone: the same width
     return `<circle cx="${x}" cy="${y}" r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`;}
   const dash=p.m==="G"?' stroke-dasharray="4 3"':"",t=TURN[p.m];let d,head;
   if(STILL[p.m]){ // stopped or parked: short stub ending in a bar
-    return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="M0,${L-8} L0,14" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="M0,${L-8} L0,14" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/><rect x="-6" y="8" width="12" height="5" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2"/>${p.f?`<circle cx="0" cy="${L-8}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;}
+    return `<g transform="rotate(${p.b}) translate(${/*?left*/-(/*/left*/p.o||4/*?left*/)/*/left*/},0)"><path d="M0,${L-8} L0,14" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="M0,${L-8} L0,14" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/><rect x="-6" y="8" width="12" height="5" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2"/>${p.f?`<circle cx="0" cy="${L-8}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;}
   if(t==="R"){d=`M0,${L} L0,12 Q0,2 12,2`;head="M12,-3 L21,2 L12,7 Z";}
   else if(t==="L"){d=`M0,${L} L0,12 Q0,2 -12,2`;head="M-12,-3 L-21,2 L-12,7 Z";}
-  else if(t==="U"){d=`M0,${L} L0,10 A5 5 0 0 0 -10,10 L-10,18`;head="M-15,18 L-10,27 L-5,18 Z";}
+  else if(t==="U"){/*?left*/d=`M0,${L} L0,10 A5 5 0 0 1 10,10 L10,18`;head="M15,18 L10,27 L5,18 Z";/*/left*//*!left*/d=`M0,${L} L0,10 A5 5 0 0 0 -10,10 L-10,18`;head="M-15,18 L-10,27 L-5,18 Z";/*/left*/}
   else if(t==="T"){d=`M0,${L} L0,12 M-12,4 Q0,2 0,12 Q0,2 12,4`;head="";} // a turn, side not recorded: a fork
   else if(p.m==="-"){d=`M0,${L} L0,6`;head="M-5,5 L5,5 L5,8 L-5,8 Z";} // movement not stated: no arrowhead, a flat end
   else{d=`M0,${L} L0,8`;head="M-5,9 L0,-1 L5,9 Z";}
-  return `<g transform="rotate(${p.b}) translate(${p.o||4},0)"><path d="${d}" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="${head}" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"${dash}/><path d="${head}" fill="${c}"/>${p.f?`<circle cx="0" cy="${L}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;
+  return `<g transform="rotate(${p.b}) translate(${/*?left*/-(/*/left*/p.o||4/*?left*/)/*/left*/},0)"><path d="${d}" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" fill="none"/><path d="${head}" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"${dash}/><path d="${head}" fill="${c}"/>${p.f?`<circle cx="0" cy="${L}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:""}</g>`;
 }
 // Collision diagrams. Each road user follows a path in its own right-hand lane through a
 // schematic intersection turned to the real streets and sized to them: each street is as
@@ -377,7 +377,15 @@ function trail(A,keep){ // the last `keep` pixels of a path
     if(d>=left){const u=left/d;out.unshift([A[i][0]+u*(A[i-1][0]-A[i][0]),A[i][1]+u*(A[i-1][1]-A[i][1])]);left=0;}else{out.unshift(A[i-1]);left-=d;}}
   return out;
 }
-function plan(r,k=scale(),side){ // the crash point, from the intersection centre, and each party's path up to it
+/*?left*/// Traffic keeps left here. A crash seen in a mirror, east for west, is one of traffic keeping right, a left turn a right one: so the
+// paths are worked out on the mirrored crash (planRight, as everywhere) and mirrored back. diagram.mirrored does the same for fit.
+const OTHERSIDE={D:"E",E:"D"},flipped=b=>b===null?null:(360-b)%360;
+function plan(r,k=scale(),side){
+  const own=new Map(),q={...r,si:null,w:legs(r).map(([b,h])=>[flipped(b),h]),p:r.p.map(p=>{const m={...p,b:flipped(p.b),m:OTHERSIDE[p.m]||p.m};own.set(m,p);return m;})};
+  const a=planRight(q,k,side);if(!a||a.nomeet)return a;
+  return {...a,x:-a.x,paths:new Map([...a.paths].map(([p,pts])=>[own.get(p),pts.map(([x,y])=>[-x,y])]))};
+}
+/*/left*/function /*?left*/planRight/*/left*//*!left*/plan/*/left*/(r,k=scale(),side){ // the crash point, from the intersection centre, and each party's path up to it
   // Without `side`, plan sorts how the movements fit (see below), in metres.  With it (from fit: true for the
   // cyclist on the other side), plan draws: the cyclist keeps GAP pixels further from the other road users,
   // so arrows running side by side do not overlap at any zoom, and the sorting is not redone.
@@ -479,7 +487,7 @@ const TIPS={
  years:"The latest year is partial: it may not be over, and reports keep arriving for months after a crash, so its counts will grow.",
  commute:"Weekdays outside the summer break, with the crash in the hours starting 7 or 8 am or 2, 3 or 4 pm (7:00 to 8:59 am, 2:00 to 4:59 pm). A rough flag: other school holidays are not known.",
  other:"The other vehicle or person on the crash report, and what it was doing just before the crash.",
- wrong:"Wrong-side riding is riding against the flow of traffic. The report says the cyclist: the report has the cyclist traveling the wrong way/*?cited*/, or at fault with the cause wrong side of road/*/cited*/. The directions suggest the cyclist: the report does not say so, but the movements point to it, either a turn between a cyclist and a car (a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right, or an oncoming one; a car turning left meeting a cyclist going the same way), or paths that meet only if the cyclist was on the wrong side. An inference that could be wrong./*?cited*/ Cited, but not against the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault./*/cited*/",
+ wrong:"Wrong-side riding is riding against the flow of traffic. The report says the cyclist: the report has the cyclist traveling the wrong way/*?cited*/, or at fault with the cause wrong side of road/*/cited*/. The directions suggest the cyclist: the report does not say so, but the movements point to it, either a turn between a cyclist and a car /*?left*/(a cyclist turning left across a car going the same way; a car turning left meeting a cyclist from its left, or an oncoming one; a car turning right meeting a cyclist going the same way)/*/left*//*!left*/(a cyclist turning right across a car going the same way; a car turning right meeting a cyclist from its right, or an oncoming one; a car turning left meeting a cyclist going the same way)/*/left*/, or paths that meet only if the cyclist was on the wrong side. An inference that could be wrong./*?cited*/ Cited, but not against the cyclist: the cause is wrong side of road, but the cyclist is not the party recorded at fault./*/cited*/",
  dark:"Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn are not counted.",
  fault:"The party the reporting officer judged most at fault: the officer's view at the scene, not a court finding.",
  cause:"The primary collision factor: the officer's judgment of the main cause, as a category of California Vehicle Code violation.",
@@ -496,7 +504,7 @@ const TIPS={
 const SEVTIP=/*SEVTIPS*/;/*?deaths*/const DIED=`<div class="row"><span><span class="sevdot" style="background:${sevc("1")}"></span>black dot: someone died here</span></div>`;/*/deaths*/
 const COLLTIP={"broadside":"The front of one party hit the side of the other (a T-bone).","sideswipe":"The parties' sides touched as they passed.","rear end":"One party hit the back of the other.","head-on":"The parties' fronts met.","hit object":"A party hit a fixed object, not another road user."};
 const tip=(html,def)=>def?`<span tabindex="0" data-tip="${esc(def)}">${html}</span>`:html;
-const DIRN={N:"northbound",S:"southbound",E:"eastbound",W:"westbound"};
+const DIRN={N:"northbound",S:"southbound",E:"eastbound",W:"westbound"/*?eight*/,NE:"northeast-bound",SE:"southeast-bound",SW:"southwest-bound",NW:"northwest-bound"/*/eight*/};
 /*?own*/const MONTHS=/*MONTHS*/,ROADUSERS=/*ROADUSERS*/,ym=t=>{const [m,y]=String(t).split(" "),i=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(m);return i<0?t:MONTHS[i]+" "+y;},
 hour=r=>r.h===null?"hour not stated":/*HOUR*/.replace("{h}",r.h);/*/own*//*!own*/const hour=r=>r.h===null?"hour not stated":(r.h%12||12)+(r.h<12?" am":" pm");/*/own*/
 // The three wrong-side categories (see side) in the words of the Wrong side filter, which the street table and methods share.
@@ -1641,7 +1649,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();if(lv===legen
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
 /*?fault*/  `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
 /*/fault*/  `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
-  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping right, a cyclist near the curb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says traveling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's N/S/E/W, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
+  "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping /*?left*/left/*/left*//*!left*/right/*/left*/, a cyclist near the curb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says traveling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's /*?eight*/eight compass points/*/eight*//*!eight*/N/S/E/W/*/eight*/, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
   `<div><a href="/*CRASH_DOC*/#a-worked-example" target="_blank" rel="noopener">A worked example: one crash, from its report to its diagram</a></div>`+"</div>";
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};/*/directions*//*!directions*/    box.querySelector(".k1").innerHTML="";

@@ -17,13 +17,16 @@ from typing import Any
 import pandas as pd
 import pytest
 from test_movement_page import NODE, _crash, _node
-from test_other_place import CONFIG, PLACE, WANTED, _built
+from test_other_place import CONFIG, WANTED, _built
+from test_other_place import PLACE as ELSEWHERE
 
 from bike_safety_ca.report import movement, ranking, words
 from bike_safety_ca.report.places import CALIFORNIA, Place
 
 KEEP = re.compile(r"(<[^>]*>|/\*[A-Z_]+\*/|&\w+;|\{\d+\})")
 TEMPLATE = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
+# The translated table is Finnish, so for driving on the right.
+PLACE = replace(ELSEWHERE, drives_on_left=False)
 DATA_WORDS = [
     *("bicycle", "car or truck", "motorcycle", "pedestrian", "bus or other", "fatal"),
     *("daylight", "dusk or dawn", "dark, street lights", "dark, no street lights"),
