@@ -384,6 +384,26 @@ five zooms, with the sizes, the numbers and the key as meant; and six report and
 briefing addresses returning 404. `site/published-corners.txt` is unchanged by this
 publish.
 
+Published on 2026-12-25 at 22:21 UTC, from main `e171031`: deployment `9ef2f9c7`;
+the one before it, `1a8b3c5e`, is the rollback. The guide's crash map pictures were
+taken again, with the pop-up back in the picture of one corner, and its text now
+says how the circles grow and when numbers show (PR 540). Also in this main, with no
+change to the public pages: the reports' stand-out map sized like the site's (PR
+539) and `make redraw` (PR 541). No map was redrawn: the 22 crash maps and their
+PDFs are the same files as before. 328 pages, none added or removed. Against the
+build before, 18 files differ: the guide page and six of its pictures; ten small map
+pictures, by under 0.1% of their dots; and `search.json`, only in the order of four
+pairs of street names. Uploaded with the `wrangler` command of `make publish` from
+the build already checked, whose content is the merged main's (compared by git
+tree). Checked before the upload: no report, briefing or findings files, with the
+new `site/publishable.py` check passing; `noindex` in `_headers`; and all 254
+published corner addresses present. Checked live: 918 files load, send `noindex` and
+match the build, apart from Cloudflare's email hiding, its analytics and white
+space; the guide with all its pictures at 390 and 1200 px; the San Francisco,
+Berkeley, Los Altos and Oakland maps at both widths; and nine report, briefing and
+slides addresses returning 404. `site/published-corners.txt` is unchanged by this
+publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
