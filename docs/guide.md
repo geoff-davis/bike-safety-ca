@@ -731,7 +731,12 @@ middle range each circle with room for it carries its count (a click gives the
 others). The circles' size goes by how crowded the city's crashes are, and by the
 zoom: small in San Francisco, so that its downtown stays readable, and full size
 in a city with few crashes. So one size can mean different counts in two cities,
-and the key shows the sizes for the map it is on. Zoomed in to a corner, the crashes there
+and the key shows the sizes for the map it is on. The circles of the two views of
+the model's corners below are sized in the same way, with the corners in the list
+on top of the others and number 1 on top of all. Zoomed out in a crowded city only
+the first 10 or 20 of the list have their numbers on the map; the key says so, and
+a corner picked from the list has its own. A city with 20 or fewer corners with
+unusually many crashes shows them at full size at every zoom, and so does paper. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.

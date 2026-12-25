@@ -414,3 +414,98 @@ def test_an_optional_column_must_be_text() -> None:
     crashes, parties = _tables()
     with pytest.raises(ValueError, match="spot"):
         standard.check(crashes.assign(spot=1), parties)
+
+
+def test_circles_laid_again_under_an_open_pop_up_keep_their_order() -> None:
+    # On a phone, All chosen with the fifth's pop-up open: its circle stays, so those drawn
+    # under it go to the back, the lowest last.
+    spread = [{"lat": 34.05, "lon": -118.09 + 0.002 * i} for i in range(12)]
+    ranked = [{"r": i + 1, "c": i + 1, "n": f"C{i}", "w": "why", **spread[i]} for i in range(12)]
+    page = movement.page(
+        [_crash(k="a", **spread[0])],
+        {k: [] for k in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        ranked=ranked,
+        location=replace(PLACE, calm=True),
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        script,
+        "T_.map._size={x:390,y:600};T_.set('view','risk');T_.view(12);circleOf.get(5).openPopup();draw();"
+        "T_.backs=0;for(const c of rkAt.values())c.back=0;everyOne=true;draw();"
+        "console.log(JSON.stringify([...rkAt.values()].map(c=>[rankAt.get(c.corner).c,c.back])));",
+    )
+    assert found == [[n, max(0, n - 5)] for n in range(12, 0, -1)]
+
+
+@pytest.mark.parametrize("view", ["risk", "unusual"])
+def test_a_link_to_a_corner_past_the_first_ten_shows_it_in_its_place(view: str) -> None:
+    # On a phone that draws the first ten: the corner named is under them, with its number,
+    # from the start; closed, it goes.
+    spread = [{"lat": 34.05, "lon": -118.05 + 0.0001 * i, "n": f"C{i}"} for i in range(30)]
+    odd = {"b": 3, "e": 0.8, "v": True, "w": "."}
+    page = movement.page(
+        [_crash(k="a", lat=34.05, lon=-118.05)],
+        {k: [] for k in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        ranked=[{"r": i + 1, "c": i + 1, "w": "why", **k} for i, k in enumerate(spread)],
+        unusual={
+            "y": "",
+            "c": [{**odd, "c": i + 1, "x": 30 - i, **k} for i, k in enumerate(spread)],
+        },
+        location=replace(PLACE, calm=True),
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        "T_.map._size={x:390,y:600};",
+        f'location.search="?view={view}&corner=34.05000,-118.04890";'
+        'location.hash="#34.05,-118.05,12";',
+        script,
+        "const g=risk()?rkLayer:unLayer,ns=risk()?rankAt:unBy,order=()=>g._items.filter(c=>c.corner).map(c=>ns.get(c.corner).c),"
+        "nums=()=>(risk()?rkNums:unNums)._items.flatMap(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(',').map(Number)).sort((a,b)=>a-b);"
+        "const out=[few(),order(),nums()];T_.map.closePopup();"
+        "setTimeout(()=>{out.push(order(),nums());console.log(JSON.stringify(out));},5);",
+    )
+    first = list(range(1, 11))
+    assert found == [True, [12, *first[::-1]], [*first, 12], first[::-1], first]
+
+
+@pytest.mark.parametrize("view", ["risk", "unusual"])
+def test_of_two_corners_at_one_place_only_the_one_opened_is_added_to_the_first_ten(
+    view: str,
+) -> None:
+    # Number 25 is at number 1's place to five decimals. The first ten leave it out until its own
+    # pop-up is opened, and 1's pop-up does not bring it.
+    spread = [{"lat": 34.05 + 0.0003 * i, "lon": -118.05, "n": f"C{i}"} for i in range(1, 31)]
+    spread[24]["lat"] = 34.050301
+    odd = {"b": 3, "e": 0.8, "v": True, "w": "."}
+    page = movement.page(
+        [_crash(k="a", lat=34.05, lon=-118.05)],
+        {k: [] for k in "MTLSP"},
+        [],
+        CONFIG,
+        (34.05, -118.05),
+        ranked=[{"r": i, "c": i, "w": "why", **k} for i, k in enumerate(spread, 1)],
+        unusual={
+            "y": "",
+            "c": [{**odd, "c": i, "x": 31 - i, **k} for i, k in enumerate(spread, 1)],
+        },
+        location=replace(PLACE, calm=True),
+    )
+    script = page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")]
+    found = _node(
+        script,
+        f"T_.map._size={{x:390,y:600}};T_.set('view','{view}');T_.view(12);"
+        "const g=risk()?rkLayer:unLayer,of=risk()?circleOf:unOf,later=f=>new Promise(r=>setTimeout(()=>{f();r();},5)),out=[],"
+        "say=()=>out.push([g._items.filter(c=>c.corner).map(c=>c.rank),"
+        "(risk()?rkNums:unNums)._items.flatMap(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(',').map(Number)).sort((a,b)=>a-b)]);"
+        "(async()=>{say();for(const n of [1,25]){reach(of.get(n));of.get(n).openPopup();say();draw();say();T_.map.closePopup();await later(say);}"
+        "console.log(JSON.stringify(out));})();",
+    )
+    first = [list(range(10, 0, -1)), list(range(1, 11))]
+    added = [[25, *first[0]], [*first[1], 25]]
+    assert found == [first, first, first, first, added, added, first]

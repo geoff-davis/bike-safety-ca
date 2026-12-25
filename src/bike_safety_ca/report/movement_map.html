@@ -591,22 +591,30 @@ const calmNote=()=>`Only intersections with ${CALMN} or more crashes${DATA.some(
 const FEWN=10;let everyOne=false,framed=null;
 const fewOf=()=>small()&&!inPrint&&(risk()?RANKED.length:odd()?UNUSUAL.c.length:0)>FEWN,fewer=()=>fewOf()&&!everyOne,few=()=>fewer()&&level()===0,
   leading=ks=>fewer()?ks.slice(0,FEWN):ks;
-// Lays the shown view's circles again when that choice changes, in their first order: biggest first. One whose pop-up is open (sel) stays until it closes.
+// Lays the shown view's circles again when that choice changes, in their first order (the page's: the first in the list on top). One whose pop-up is open (sel) stays until it closes,
+// and those before it in that order go back under it.
 let trimmed="";
 const trim=()=>{const f=few(),box=fewBar.getContainer();box.hidden=!fewOf()||level()>0;
   for(const b of box.querySelectorAll("button"))b.setAttribute("aria-pressed",String((b.dataset.few==="1")===!everyOne));
-  if(!risk()&&!odd())return;const key=shown()+(f?sel||"few":"");if(key===trimmed)return;trimmed=key;
-  const g=risk()?rkLayer:unLayer,top=new Set((risk()?RANKED:UNUSUAL.c).slice(0,FEWN).map(k=>at(k.lat,k.lon)));
-  for(const c of (risk()?rkAt:unAt).values()){const open=c.corner===sel;if(open&&g.getLayers().includes(c))continue;g.removeLayer(c);if(!f||open||top.has(c.corner))c.addTo(g);}};
-const drawnOf=(g,m)=>new Map([...m].filter(([,c])=>g.getLayers().includes(c))),reach=c=>{const g=risk()?rkLayer:unLayer;if(!g.getLayers().includes(c)){c.addTo(g);trimmed="";}};/*/calm*/
+  if(!risk()&&!odd())return;const mine=openCircle(),key=shown()+(f?`few${sel}#${openRank()}`:"");if(key===trimmed)return;trimmed=key;
+  const g=risk()?rkLayer:unLayer,top=new Set((risk()?RANKED:UNUSUAL.c).slice(0,FEWN).map(k=>k.c));
+  const under=[];let kept=null;
+  for(const c of risk()?rkAll:unAll){const open=c===mine;if(open&&g.getLayers().includes(c)){kept=c;continue;}g.removeLayer(c);if(!f||open||top.has(c.rank)){c.addTo(g);if(!kept)under.unshift(c);}}
+  if(kept)for(const c of under)c.bringToBack();};
+const drawnOf=(g,m)=>new Map([...m].filter(([,c])=>g.getLayers().includes(c))),// A circle about to be opened is put on the map if it is not there, in its place in the order: under those listed before it.
+  reach=c=>{const g=risk()?rkLayer:unLayer,on=g.getLayers();if(on.includes(c))return;const all=risk()?rkAll:unAll;
+    c.addTo(g);for(const d of all.slice(0,all.indexOf(c)+1).reverse())if(d===c||on.includes(d))d.bringToBack();trimmed="";numbersAt="";if(c===openCircle())renumber();};/*/calm*/
 // The corner whose pop-up is open (sel), as the address names it: its latitude and longitude to 5 decimals (see at). Or, among the
 // recorded crashes, the corner the reader came to see (spot: see seeAt). A pop-up says whose it is by the mark it is bound to, or by its own option.
 // The page has one such corner at most, as its address has: a corner's pop-up opening puts the corner come to out of mind, and the header's
 // words about it go (see head); so does that corner leaving the window (see draw). inWin: the corner is in the window.
-let sel="",spot="",pick=""; // pick: the key (k) of the crash whose pop-up is open
+let sel="",selMark=null,spot="",pick=""; // pick: the key (k) of the crash whose pop-up is open; selMark: the mark the pop-up is bound to, if it is one
 const inWin=k=>map.getBounds().contains(k.split(",").map(Number));
-map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&(p.options.of||o&&SITE[o.i]!==o&&o||{}).k||"";if(sel&&spot){spot="";draw();}address();});
-map.on("popupclose",()=>{sel="";pick="";address();/*?calm*/setTimeout(trim);/*/calm*/});/*?calm*/ // its circle goes too, if not one of the first, once the pop-up is off the map/*/calm*/
+map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;selMark=s&&s.corner?s:null;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&(p.options.of||o&&SITE[o.i]!==o&&o||{}).k||"";if(sel&&spot){spot="";draw();}else if(sel)renumber();address();});
+map.on("popupclose",()=>{sel="";selMark=null;pick="";address();setTimeout(()=>{/*?calm*/trim();/*/calm*/renumber();});});/*?calm*/ // its circle goes too, if not one of the first, once the pop-up is off the map (and its number: see named)/*/calm*/
+// The circle of a model view whose pop-up is open: the mark itself, as two can share a place at 5 decimals. Of a pop-up opened from an
+// address alone, the first listed there. openRank: its number in the view's list, if it has one.
+const openCircle=()=>selMark||sel&&(risk()?rkAt:odd()?unAt:new Map()).get(sel)||null,openRank=()=>(openCircle()||{}).rank||0;
 // The map put exactly where it is told. Left to itself Leaflet rounds the zoom to a whole step (a framing's quarter step is lost) and may stop a pixel short of the centre.
 const place=(c,z)=>{const snap=map.options.zoomSnap;map.options.zoomSnap=0;map.setView(c,z,{reset:true});map.options.zoomSnap=snap;};
 // Every pop-up, however it is bound or opened, is laid out no wider or taller than fits inside the map as it then is: a narrow
@@ -745,12 +753,20 @@ const GAPS=RANKED.some((k,i)=>k.r!==i+1);
 // Risk circles: area follows the bike crashes the model expects at the corner per 10 years (CIRCLES.u), from the years of the ranking.
 // Scaled to the city's highest estimate, so a small city's top corners show as clearly.
 const rr=e=>Math.max(2,16*Math.sqrt(e/(CMAX||1))),CMAX=CIRCLES.c.reduce((m,c)=>Math.max(m,c[2]),0);
+// How crowded a map's circles are: its places ([latitude, longitude, full-size radius, weight]) go into 1 km squares by the area of their
+// circles; a is the area in the square, in order of area, that holds the place at the 75th percentile by weight. At one latitude (km: the
+// kilometres in a degree of longitude there), and from every place on the map, so that no filter, move or window changes it.
+function crowding(ps){const all=ps.reduce((s,p)=>s+p[3],0),km=111.32*Math.cos((all?ps.reduce((s,p)=>s+p[0]*p[3],0)/all:0)*Math.PI/180),sq=new Map();
+  for(const [la,lo,r,n] of ps){const k=Math.floor(la*111.32)+","+Math.floor(lo*km),s=sq.get(k)||sq.set(k,{a:0,n:0}).get(k);s.a+=Math.PI*r*r;s.n+=n;}
+  let left=.75*all;for(const s of [...sq.values()].sort((a,b)=>a.a-b.a)){left-=s.n;if(left<=0)return {a:s.a,km};}return {a:0,km};}
+// The share of full size at which that square's circles cover the share cover of it, at zoom z: 1 at most.
+const fitted=(c,cover,z)=>c.a?Math.min(1,Math.sqrt(cover/c.a)*256*2**z/(360*c.km)):1;
 // Colour follows the same scale as size, one blue from pale (a low estimate) to dark (the city's most): red and orange are
 // the injury colours of the recorded crashes, so they are not used for the model.
 const RAMP=[[195,214,238],[22,62,122]];
 const riskT=e=>CMAX>.5?Math.min(1,Math.max(0,(Math.sqrt(e)-Math.sqrt(.5))/(Math.sqrt(CMAX)-Math.sqrt(.5)))):1; // 0 at half a crash, 1 at the most
 const riskCol=e=>{const t=riskT(e)*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(t)),f=t-i;return "rgb("+RAMP[i].map((v,j)=>Math.round(v+(RAMP[i+1][j]-v)*f)).join(",")+")";};
-const dot=v=>`<svg width="${2*rr(v)+3}" height="${2*rr(v)+3}" style="vertical-align:middle"><circle cx="${rr(v)+1.5}" cy="${rr(v)+1.5}" r="${rr(v)}" fill="${riskCol(v)}" stroke="#9aa3aa" stroke-width="1"/></svg>`;
+const dot=(v,r=rr(v))=>`<svg width="${2*r+3}" height="${2*r+3}" style="vertical-align:middle"><circle cx="${r+1.5}" cy="${r+1.5}" r="${r}" fill="${riskCol(v)}" stroke="#9aa3aa" stroke-width="1"/></svg>`;
 // Text on a fill: white on a dark one, ink on a light one (by the fill's luminance).
 const onFill=c=>{const m=/^#[0-9a-f]{6}$/i.test(c)?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):(c.match(/\d+/g)||[0,0,0]),[r,g,b]=m.map(Number);return .2126*r+.7152*g+.0722*b<140?"#fff":"var(--ink)";};
 // Reference sizes for the keys: half a crash (the palest), then two within the city's range.
@@ -763,7 +779,7 @@ const BASES=()=>YRS&&YRS!==10&&PER==="per 10 years"?`Don't compare a recorded co
 // What each ranking answers, in one line each, the same words in the lists, the keys and the view buttons' definitions (#308).
 const RISKDEF="Risky intersections: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast.";
 const STANDDEF="More crashes than similar intersections (“Stand-out” for short): more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list.";
-const circleKey=()=>CIRCLES.c.length?`<div class="note">Each circle shows our estimate for that intersection, in bike crashes ${esc(PER)}. Bigger and darker means more. Estimates under 0.5 are not drawn. A rate for comparing intersections, not a forecast. ${riskSizes().map(v=>`${dot(v)} ${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}`).join(" &nbsp;")}</div>`:"";
+const circleKey=(size=rr)=>CIRCLES.c.length?`<div class="note">Each circle shows our estimate for that intersection, in bike crashes ${esc(PER)}. Bigger and darker means more. Estimates under 0.5 are not drawn. A rate for comparing intersections, not a forecast. ${riskSizes().map(v=>`${dot(v,size(v))} ${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}`).join(" &nbsp;")}</div>`:"";
 const RISKKEY=`<div>${RISKDEF}</div><div>The table lists the city's intersections the crash model ranks highest, from crashes recorded in ${esc(CIRCLES.y)}; 1 is highest.${GAPS?" It also gives each intersection's rank in the wider area the model was fitted on.":""} Ranked intersections have a dark outline. How the model works: github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md</div>`+(BASES()?`<div>${BASES()}</div>`:"")+circleKey();
 // A listed corner's circle carries its number, as its row of the list does. On a circle of minIn px or more the number is inside,
 // white on a dark fill and ink on a light one. Beside a smaller circle it is in an ink pill joined to the circle by a thin leader,
@@ -816,9 +832,10 @@ const numbers=(g,ks,rad,fill,minIn,circles,share)=>{g.clearLayers();const seen=[
     boxes.push(at.b);const e=at.d; // to the pill's centre: the pill, drawn over it, hides the rest
     label(s.k,`<svg class="lead" width="1" height="1"><line x1="${(at.ux*s.r).toFixed(1)}" y1="${(at.uy*s.r).toFixed(1)}" x2="${(at.ux*e).toFixed(1)}" y2="${(at.uy*e).toFixed(1)}"/></svg>`+
       `<span class="pill" style="left:${(at.b.l-s.p.x).toFixed(1)}px;top:${(at.b.t-s.p.y).toFixed(1)}px;width:${w}px">${txt}</span>`);}};
-const rkNums=L_.layerGroup().addTo(rkLayer),numR=new Map(),numC=new Map(); // numR, numC: the radius and fill of each listed corner's circle
+const rkNums=L_.layerGroup().addTo(rkLayer),numC=new Map(); // numC: the fill of each listed corner's circle
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
-const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map(RANKED.map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
+const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map([...RANKED].reverse().map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
+// (Two listed corners can share a place at 5 decimals: the place then stands for the first in the list, and circleOf has both.)
 // The bike crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
 // Changes at a corner from local knowledge (#252), by the corner they are at, in date order.
 const EV=new Map();for(const e of EVENTS){const k=at(e[0],e[1]);if(!EV.has(k))EV.set(k,[]);EV.get(k).push(e);}
@@ -872,11 +889,20 @@ const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));
 // its roads, its crashes recorded, the estimate (also over the count's years) and why the estimate tops the count (#308).
 const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Our estimate for this intersection: about ${/*?own*/one(e)/*/own*//*!own*/e.toFixed(1)/*/own*/} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
-const rkAt=new Map(),unAt=new Map(),cornered=(c,la,lo,m)=>{c.corner=at(la,lo);m.set(c.corner,c);return c;};
+// rkAll and unAll have every circle, the lowest first, two at one place included.
+const rkAt=new Map(),unAt=new Map(),rkAll=[],unAll=[],cornered=(c,la,lo,m,all)=>{c.corner=at(la,lo);m.set(c.corner,c);all.push(c);return c;};
 // Biggest first, so a small circle is never hidden under a larger neighbour.
-for(const [la,lo,e,n] of [...CIRCLES.c].sort((a,b)=>b[2]-a[2])){const k=rankAt.get(at(la,lo)),c=cornered(L_.circleMarker([la,lo],{renderer:corners,radius:rr(e),color:k?css("--ink"):"#fff",weight:k?1.8:1.2,fillColor:riskCol(e),fillOpacity:k?.95:.85}).bindPopup(()=>riskPop(n,e,k,la,lo)).addTo(rkLayer),la,lo,rkAt);if(k){circleOf.set(k.c,c);numR.set(k.c,rr(e));numC.set(k.c,riskCol(e));}}
-// A ranked corner with no circle (the blend gives no estimate) still gets an outline.
-for(const k of RANKED)if(!circleOf.has(k.c)){circleOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:6,color:css("--ink"),weight:1.8,fill:false}).bindPopup(()=>riskPop(k.n,0,k,k.lat,k.lon)).addTo(rkLayer),k.lat,k.lon,rkAt));numR.set(k.c,6);}
+// The listed ones over all the others, the first in the list on top; the others biggest first. (numbers reads this order: see insideSpot.)
+// A listed corner with no estimate drawn is an outline alone.
+// Each listed corner has the estimate at its very point or, failing that, one left over at its place.
+const ranks=new Map(),estAt=new Map();for(const c of CIRCLES.c){const key=at(c[0],c[1]);estAt.set(key,[...(estAt.get(key)||[]),c]);}
+{const rest=[],take=(k,fits)=>{const c=(estAt.get(at(k.lat,k.lon))||[]).find(c=>!ranks.has(c)&&fits(c));if(c)ranks.set(c,k);return !!c;};
+  for(const k of RANKED)if(!take(k,c=>c[0]===k.lat&&c[1]===k.lon))rest.push(k);
+  for(const k of rest)if(!take(k,()=>true))ranks.set([k.lat,k.lon,0,k.n],k);}
+const rankOver=c=>ranks.has(c)?1/ranks.get(c).c:0;
+for(const est of [...new Set([...CIRCLES.c,...ranks.keys()])].sort((a,b)=>rankOver(a)-rankOver(b)||b[2]-a[2])){const [la,lo,e,n]=est,k=ranks.get(est),
+  c=cornered(L_.circleMarker([la,lo],{renderer:corners,radius:e?rr(e):6,color:k?css("--ink"):"#fff",weight:k?1.8:1.2,...(e?{fillColor:riskCol(e),fillOpacity:k?.95:.85}:{fill:false})}).bindPopup(()=>riskPop(n,e,k,la,lo)).addTo(rkLayer),la,lo,rkAt,rkAll);
+  c.est=e;c.rank=k?k.c:0;if(k){circleOf.set(k.c,c);if(e)numC.set(k.c,riskCol(e));}}
 const byId=id=>document.getElementById(id); // $ is defined further down
 // Corners with unusually many bike crashes (UNUSUAL.c, the most extra crashes first, those with too few crashes after the others): a third thing to show.
 // A circle's area follows the extra crashes the list is ordered by; its colour says how sure the excess is.
@@ -897,8 +923,21 @@ const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon)),kd=kindBy.get(
 // Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
 const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
-// Biggest first, so a small circle is never hidden under a larger neighbour. The pop-up is made when it opens.
-for(const k of [...UNUSUAL.c].sort((a,b)=>b.x-a.x))unOf.set(k.c,cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt));
+// The first in the list on top. The pop-up is made when it opens.
+for(const k of [...UNUSUAL.c].sort((a,b)=>b.c-a.c)){const c=cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt,unAll);c.rank=k.c;unOf.set(k.c,c);}
+// The model views' circles too are drawn at one share (modelK) of full size, for the map and the zoom, so that a dense city's do not cover one
+// another: small zoomed out, full size zoomed in. A city with a short list of stand-out corners has room for them at every zoom. Paper
+// and a report's pictures keep full size, as their numbers are read off the page and nobody can zoom in.
+const RKC=crowding(CIRCLES.c.map(([la,lo,e])=>[la,lo,rr(e),1])),UNC=crowding(UNUSUAL.c.map(k=>[k.lat,k.lon,ur(k.x),1]));
+const modelK=(v=shown(),z=map.getZoom())=>inPrint||Array.isArray(window.REPORT_MARKS)?1:v==="risk"?Math.max(.35,fitted(RKC,.25,z)):v==="unusual"&&UNUSUAL.c.length>20?Math.max(.4,fitted(UNC,.14,z)):1;
+// A circle's radius as drawn: a listed risky corner's never under 5 px, any other's never under 1.1.
+const riskR=(e,listed)=>Math.max(listed?5:1.1,modelK("risk")*rr(e)),oddR=x=>modelK("unusual")*ur(x);
+let modelSized="";
+function sizeModel(){const v=shown();if(v!=="risk"&&v!=="unusual")return;const k=modelK(v),key=v+k;if(key===modelSized)return;modelSized=key;const dense=k<.8;
+  if(v==="risk"){for(const c of rkAll){if(!c.est)continue;c.setRadius(riskR(c.est,!!c.rank));if(!c.rank)c.setStyle({weight:dense?.4:1.2,fillOpacity:dense?.7:.85});}}
+  else{for(const u of UNUSUAL.c){const c=unOf.get(u.c);c.setRadius(oddR(u.x));c.setStyle({weight:dense?1:1.8});}for(const c of unContext.getLayers())c.setRadius(Math.max(1,3*k));}}
+// How many of a list's corners have their numbers on the map at this zoom: fewer where the circles are small. A corner whose pop-up is open keeps its own.
+const numbered=n=>{const k=modelK();return Math.min(n,k<.5?10:k<.85?20:n);},named=(ks,most=ks.length)=>{const n=numbered(Math.min(most,ks.length));return ks.filter((k,i)=>i<n||k.c===openRank());};
 if(UNUSUAL.c.length){byId("view").insertAdjacentHTML("beforeend",'<option value="unusual">more crashes than similar intersections</option>');
   byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-unusual" data-v="unusual" aria-pressed="false">Stand-out</button>');}
 // Streets to study: the streets the corridor model expects the most bike crashes on, at corners and between them, as the
@@ -978,7 +1017,7 @@ const abt=x=>{const f=figure(x);return /^[0-9]/.test(f)?"about "+f:f;}; // "abou
 let allAt=null,mkDrawn="",mkSmall=null;
 // How many crashes the map holds at a corner, whatever the filters.
 const crashesOn=key=>{if(!allAt){allAt=new Map();for(const r of DATA){const w=where(r),k=at(w[0],w[1]);allAt.set(k,(allAt.get(k)||0)+1);}}return allAt.get(key)||0;};
-const rkR=new Map(CIRCLES.c.map(([la,lo,e])=>[at(la,lo),rr(e)]));
+const drawnR=(m,key)=>m.has(key)?m.get(key).getRadius():6;
 // At collision-diagram zoom the recorded crashes in a model's view are their collision diagrams, so that a corner's crashes read
 // one by one inside its ring or square rather than as dots on top of each other. They are laid out as on the crashes view, from
 // every crash on this map (no filter, as the dots), above the model's circles and below the marks' lines, and the view's own
@@ -996,14 +1035,14 @@ function ovDiagrams(on){
   for(const r of DATA)if(!ovOf.has(r)&&(r===popR||near(r)))
     ovOf.set(r,L_.marker(where(r),{pane:"ovd",icon:diagram(r),title:`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`}).bindPopup(()=>popup(r)).addTo(ovDia));
   if(pop){const m=ovOf.get(popR);pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(popup(popR));pop.options.autoPan=true;}}
-function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has("crashes");
+function drawMarks(){sizeModel();const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has("crashes");
   if(crash&&lv<2){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
   ovDiagrams(crash&&lv===2);
   if(v!=="streets"&&marked.has("streets"))stMark.addTo(map);else stMark.remove();
   if(v==="unusual"){if(crash/*?calm*/||few()/*/calm*/)unContext.remove();else unContext.addTo(unLayer);} // the faint grey dots, when the crashes are not drawn themselves
   // The marks change only with the view, the zoom and the choice: a move alone (a pop-up's own pan into view, say) keeps them,
   // and with them a mark's open pop-up (CLV-01).
-  const sig=[v,map.getZoom(),map.getSize().x<500,[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
+  const sig=[v,map.getZoom(),modelK(v),map.getSize().x<500,[...marked].sort()].join("|");if(sig===mkDrawn)return;mkDrawn=sig;
   mkLayer.clearLayers();
   const small=map.getSize().x<500,rg=ringed(),cs=markedCorners();
   // Crossing the phone width changes the cap: the key and the Layers menu say the new one (CLM-01).
@@ -1013,7 +1052,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
   const dia=crash&&lv===2,ownKeys=new Set();
   if(dia)for(const k of v==="unusual"?UNUSUAL.c:v==="risk"?RANKED:[]){const key=at(k.lat,k.lon);ownKeys.add(key);if(v==="unusual")rg.add(key);
     if(!cs.some(o=>o.key===key))cs.push({key,lat:k.lat,lon:k.lon,n:k.n});}
-  const seat=(key,m)=>!dia&&v==="risk"?rkR.get(key)||6:!dia&&v==="unusual"?(unBy.has(key)?ur(unBy.get(key).x):6):lv===0?(m?(sized(lv)?dotR(m):radius(m)):4):lv===1?(sized(lv)&&m?dotR(m):10):30,
+  const seat=(key,m)=>!dia&&v==="risk"?drawnR(rkAt,key):!dia&&v==="unusual"?drawnR(unAt,key):lv===0?(m?(sized(lv)?dotR(m):radius(m)):4):lv===1?(sized(lv)&&m?dotR(m):10):30,
     // A corner still watched has its dashed ring round its sized dot: a square or a diamond there goes outside it.
     watched=new Set(lv===1&&sized(lv)&&marked.has("changed")?CHW.map(k=>at(k.lat,k.lon)):[]);
   for(const c of cs){const u=(v!=="unusual"||dia)&&rg.has(c.key)&&unBy.get(c.key),k=(v!=="risk"&&marked.has("risk")||dia&&v==="risk"&&ownKeys.has(c.key))&&rankAt.get(c.key);if(!u&&!k)continue;
@@ -1028,7 +1067,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
       L_.polygon(q,{renderer:mkLines,fill:false,color:MKBLUE,weight:3,interactive:false}).addTo(mkLayer);}}
   // A green diamond round a corner where one kind of crash stands out, outside any ring or square there.
   if(marked.has("kinds"))for(const kd of KINDS){const key=at(kd.lat,kd.lon),m=crashesOn(key),
-      base=dia?30:v==="unusual"&&unBy.has(key)?ur(unBy.get(key).x):v==="risk"?rkR.get(key)||6:lv===0?(m?(sized(lv)?dotR(m):radius(m)):4):lv===1?(sized(lv)&&m?dotR(m):10):30,
+      base=dia?30:v==="unusual"&&unBy.has(key)?drawnR(unAt,key):v==="risk"?drawnR(rkAt,key):lv===0?(m?(sized(lv)?dotR(m):radius(m)):4):lv===1?(sized(lv)&&m?dotR(m):10):30,
       s=Math.round((base+(rg.has(key)||rankAt.has(key)||watched.has(key)?11:4))*1.42),p=map.latLngToContainerPoint([kd.lat,kd.lon]),
       q=[[0,-s],[s,0],[0,s],[-s,0]].map(([dx,dy])=>map.containerPointToLatLng({x:p.x+dx,y:p.y+dy}));
     L_.polygon(q,{renderer:mkLines,fill:false,color:"#fff",weight:8}).bindPopup(()=>kindPop(kd)).addTo(mkLayer); // the casing takes the click
@@ -1040,7 +1079,7 @@ function drawMarks(){const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has(
   // A changed corner that keeps its place: a green tick at the top right of its ring or circle. None in a report's picture, whose
   // caption names its marks (see REPORTED): the report says what was changed at each of its places.
   for(const k of Array.isArray(window.REPORT_MARKS)?[]:CHANGED){const key=at(k.lat,k.lon);if(k.s!=="noted"||!unBy.has(key)||!(v==="unusual"||rg.has(key)))continue;
-    const r=v==="unusual"&&!dia?ur(unBy.get(key).x):seat(key,crashesOn(key))+9,p=map.latLngToContainerPoint([k.lat,k.lon]),
+    const r=v==="unusual"&&!dia?drawnR(unAt,key):seat(key,crashesOn(key))+9,p=map.latLngToContainerPoint([k.lat,k.lon]),
       ll=map.containerPointToLatLng({x:p.x+r*.72,y:p.y-r*.72});
     L_.marker(ll,{pane:"marks",interactive:false,keyboard:false,icon:L_.divIcon({className:"chtick",html:"✓",iconSize:[14,14]})}).addTo(mkLayer);}}
 // Recorded crashes, risky intersections or stand-out corners (more crashes than similar corners): one layer on the map at a time.
@@ -1191,10 +1230,10 @@ const unNums=L_.layerGroup().addTo(unLayer);let numbersAt="";
 const REPORTED=Array.isArray(window.REPORT_MARKS)?UNUSUAL.c.flatMap(k=>{const m=window.REPORT_MARKS.find(([la,lo])=>Math.abs(la-k.lat)<1e-5&&Math.abs(lo-k.lon)<1e-5);return m?[{...k,c:String(m[2])}]:[];}):null;
 // The numbers of the view shown, for the zoom the map is at: of the corners in its list (the first UCAP of the unusual ones, see unusualTable; in a report's picture its own places, see REPORTED).
 // A report's picture places them again once its rings are on (see numbers): the map can be drawn before the address's marks are read.
-const renumber=()=>{const at=shown()+map.getZoom()/*?calm*/+few()/*/calm*/+(REPORTED&&marked.has("changed")?"+rings":"");if(at===numbersAt)return;numbersAt=at;
-  if(risk())numbers(rkNums,/*?calm*/few()?RANKED.slice(0,FEWN):/*/calm*/RANKED,k=>numR.get(k.c),k=>numC.get(k.c)||"#fff",15,/*?calm*/few()?drawnOf(rkLayer,rkAt):/*/calm*/rkAt,true);if(odd())numbers(unNums,REPORTED||UNUSUAL.c.slice(0,/*?calm*/few()?FEWN:/*/calm*/UCAP),k=>ur(k.x),k=>UCOL[UTIER(k)],13.5,/*?calm*/few()?drawnOf(unLayer,unAt):/*/calm*/unAt,false);};
+const renumber=()=>{sizeModel();const at=shown()+map.getZoom()+modelK()+(modelK()<.85||odd()&&UNUSUAL.c.length>UCAP?"#"+openRank():"")/*?calm*/+few()+(few()?"#"+openRank():"")/*/calm*/+(REPORTED&&marked.has("changed")?"+rings":"");if(at===numbersAt)return;numbersAt=at;
+  if(risk())numbers(rkNums,named(RANKED/*?calm*/,few()?FEWN:undefined/*/calm*/),k=>circleOf.get(k.c).getRadius(),k=>numC.get(k.c)||"#fff",15,/*?calm*/few()?drawnOf(rkLayer,rkAt):/*/calm*/rkAt,true);if(odd())numbers(unNums,REPORTED||named(UNUSUAL.c,/*?calm*/few()?FEWN:/*/calm*/UCAP),k=>oddR(k.x),k=>UCOL[UTIER(k)],13.5,/*?calm*/few()?drawnOf(unLayer,unAt):/*/calm*/unAt,false);};
 // In the key at half the map's size, which keeps the key small and the two sizes in proportion.
-const udot=(x,v)=>{const r=ur(x)/2;return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};
+const udot=(v,r=6.75)=>{return `<svg width="${2*r+2}" height="${2*r+2}" style="vertical-align:middle"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="${UCOL[+v]}"/></svg>`;};
 // The corner tables show their first TOP rows, and a button for the rest (on paper, all of them); opened, the focus goes to
 // the first new row (see panel). A figure: one decimal place, "under 0.1" below 0.05, a dash where there is none.
 // On paper each list gives its first PRINTN rows and says how many more the map has: in a big city a full list runs to pages.
@@ -1207,7 +1246,7 @@ const unusualTable=()=>`<h2>${tip(`More crashes than similar intersections: ${UN
 const kindsTable=()=>KINDS.length?`<h2>One kind of crash is unusually common: ${KINDS.length}</h2><div class="note">${KINDDEF}</div><table class="tbl"><thead><tr><th scope="col">#</th><th scope="col">Intersection</th><th scope="col">Kind</th><th scope="col">Here</th><th scope="col">Other intersections</th></tr></thead><tbody>${KINDS.map(k=>`<tr><td>${k.c}</td><th scope="row">${esc(k.n)}</th><td>${esc(inWords(k.k))} <span class="screen">${kindSee(k)}</span></td><td>${k.x} of ${k.of}</td><td>${k.pc}%</td></tr>`).join("")}</tbody></table>`:"";
 const KINDDEF="At these intersections, one kind of crash makes up a much bigger share than at the city's other intersections. We expect no more than about 1 in 10 of these findings to be chance. The kind points to a fix. Here and Other intersections count the bike crashes whose movements are recorded"+(KINDS.length&&KINDS[0].y?`, in ${KINDS[0].y}`:"")+". A green diamond marks each on the map.";
 const studyTable=()=>`<h2>Streets to study: ${STUDY.length}</h2><div class="note">${STUDYDEF} ${STUDYHOWTEXT}</div><table class="tbl"><thead><tr><th scope="col">#</th><th scope="col">Street</th><th scope="col">Miles (km)</th><th scope="col">On record</th><th scope="col">${STEXP}</th><th scope="col">Between intersections</th></tr></thead><tbody>${STUDY.map(s=>`<tr><td>${s.n}</td><th scope="row">${esc(s.name)}</th><td>${STMI(s)} (${STKM(s)})</td><td>${s.past}</td><td>${s.exp}</td><td>${s.btw}</td></tr>`).join("")}</tbody></table>`;
-const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">${RISKDEF} Click a row to find the intersection on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the intersections that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey()}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Intersection</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip(`Expected ${PER}`,TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button>${lineTag(k)}${rkLine(at(k.lat,k.lon),"sub chnote")}</td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Recorded: ${esc(CIRCLES.y||"the years used")}. Expected: ${esc(PER)}, as in the circles and the pop-ups.${BASES()?" "+BASES():""}<span class="screen"> Click an intersection for what the model saw there.</span></div>`;
+const rankTable=()=>`<h2>${tip(`Risky intersections: the model's top ${RANKED.length}`,TIPS.ranked)}</h2><div class="note screen">${RISKDEF} Click a row to find the intersection on the map. Switch back to recorded crashes to see the crashes themselves. Tested on later years, the model's order picked out the intersections that went on to have crashes better than past crash counts alone. <a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a>.</div>${circleKey(riskR)}<div class="tw"><table><tr><th class="n">${GAPS?tip("Rank",TIPS.inArea):"Rank"}</th><th>Intersection</th><th class="n">${tip("Recorded",TIPS.recorded)}</th><th class="n">${tip(`Expected ${PER}`,TIPS.expected)}</th></tr>${shortList(RANKED,"allrk").map(k=>`<tr data-rk="${k.c}" style="cursor:pointer"><td class="n">${k.c}${GAPS?`<span class="sub">${k.r} in area</span>`:""}</td><td><button type="button" class="rb go" data-f="rk:${k.c}">${esc(k.n)}</button>${lineTag(k)}${rkLine(at(k.lat,k.lon),"sub chnote")}</td><td class="n">${k.o}</td><td class="n">${figure(k.e)}</td></tr>`).join("")}</table></div>${showAll("allrk",RANKED.length)}<div class="note">Recorded: ${esc(CIRCLES.y||"the years used")}. Expected: ${esc(PER)}, as in the circles and the pop-ups.${BASES()?" "+BASES():""}<span class="screen"> Click an intersection for what the model saw there.</span></div>`;
 // Counts are written with thousands separators, as the city pages write them (#229).
 const num=n=>Number(n).toLocaleString("en-US");
 const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.getElementById(id);
@@ -1315,18 +1354,12 @@ const where=r=>r.si!==null&&SITE[r.si]?[SITE[r.si].lat,SITE[r.si].lon]:[r.lat,r.
 function bySite(rows){const g={};for(const r of rows)if(r.si!==null&&SITE[r.si])(g[r.si]=g[r.si]||[]).push(r);return g;}
 const radius=n=>4+3*Math.sqrt(n);
 // The dots are drawn at one share (dotK) of their full size, for the map and the zoom: small where the city's crashes are crowded, full where
-// they are not, so that a dense downtown stays readable and a small city's dots are easy to see. How crowded the map is (CROWD): its places
-// (each intersection with all its crashes, each crash away from one) go into 1 km squares, by the area of their full-size dots; the squares in
-// order of that area, it is the area in the one that the crash at the 75th percentile is in. From every crash on the map, at one latitude, so
-// that no filter, move or window changes it. (The dots under a model's circles keep to radius: see makeOv.)
-const MIDR=r=>4.5+(r.child?1:0),MIDLAT=DATA.length?DATA.reduce((s,r)=>s+where(r)[0],0)/DATA.length:0,KM=111.32*Math.cos(MIDLAT*Math.PI/180);
-const CROWD=(()=>{const sq=new Map(),add=(w,r,n)=>{const k=Math.floor(w[0]*111.32)+","+Math.floor(w[1]*KM),s=sq.get(k)||sq.set(k,{a:0,n:0}).get(k);s.a+=Math.PI*r*r;s.n+=n;};
-  for(const rs of Object.values(bySite(DATA)))add(where(rs[0]),radius(rs.length),rs.length);
-  for(const r of DATA)if(r.si===null||!SITE[r.si])add([r.lat,r.lon],MIDR(r),1);
-  let left=.75*DATA.length;for(const s of [...sq.values()].sort((a,b)=>a.a-b.a)){left-=s.n;if(left<=0)return s.a;}return 0;})();
+// they are not, so that a dense downtown stays readable and a small city's dots are easy to see. How crowded the map is
+// (CROWD) is from every crash on it: each intersection with all its crashes, and each crash away from one (see crowding). (The dots under a model's circles keep to radius: see makeOv.)
+const MIDR=r=>4.5+(r.child?1:0),DOTS=crowding([...Object.values(bySite(DATA)).map(rs=>[...where(rs[0]),radius(rs.length),rs.length]),
+  ...DATA.filter(r=>r.si===null||!SITE[r.si]).map(r=>[r.lat,r.lon,MIDR(r),1])]),CROWD=DOTS.a;
 // Never under a least share at each zoom. The dots may cover more of the city view, which is for the pattern, than of the neighborhood view.
-const dotK=(z=map.getZoom())=>{const km=256*2**z/(360*KM),k=CROWD?Math.sqrt((z<=14.5?.35:.17)*km*km/CROWD):1;
-  return Math.min(1,Math.max(k,z<=12.5?.3:z<=13.5?.39:z<=14.5?.53:z<=15.5?.71:.97));};
+const dotK=(z=map.getZoom())=>Math.max(fitted(DOTS,z<=14.5?.35:.17,z),z<=12.5?.3:z<=13.5?.39:z<=14.5?.53:z<=15.5?.71:.97);
 const dotR=n=>dotK()*radius(n),midR=r=>Math.max(1.5,dotK()*MIDR(r));
 // The count is on a dot of the neighborhood view that it fits in; COUNTS: the fewest crashes that have it at this zoom.
 const withCount=(lv,n)=>lv===1&&n>1&&dotR(n)>=8,COUNTS=()=>{let n=2;while(!withCount(1,n))n++;return n;};
@@ -1670,7 +1703,7 @@ const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os
       (v!=="crashes"&&marked.has("crashes")&&level()===2?`<div class="mut">Zoomed in this close, each recorded crash is a /*?directions*/${tip("collision diagram",TIPS.diagram)}/*/directions*//*!directions*/dot/*/directions*/, as in the recorded crashes view<span class="screen">: click one for its record</span>.</div>`:""));};
 // On paper a model view's key names the other layers shown with it (the checkboxes are not printed).
 const mkAlso=()=>marked.size?`<div class="markk">${markKey()}</div>`:"";
-function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=lv<2?"zoom "+map.getZoom():lv; // the sample dots are the size drawn at this zoom
+function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=lv===2?lv:lv+" "+map.getZoom()+inPrint; // the sample dots are the size drawn at this zoom
   if(drawn===legendLevel)return;legendLevel=drawn;const box=lg.getContainer(),d=box.querySelector(".kb");
   box.classList.toggle("near",lv===2); // the compact, wider key is the diagrams' only: a model key keeps its own width
   if(lv==="risk"){box.querySelector(".k1").innerHTML="";d.innerHTML=riskLegend();return;}
@@ -1718,8 +1751,8 @@ const GROUPKEY="<div class='grp' style='color:#5d646c'>Several numbers on one la
 function riskLegend(){
   const ring=`<svg width="26" height="22" viewBox="-13 -11 26 22"><circle r="7" fill="${riskCol(CMAX/2)}" stroke="${css("--ink")}" stroke-width="1.8"/></svg>`;
   // What the circles stand for is said once, at the head of the list (circleKey): the key gives their sizes.
-  return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v)}${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}</div>`).join(""):"")+
-    (RANKED.length?`<div>${ring}Outlined and numbered: the top ${RANKED.length}, as in the list</div>`:"")+(RANKED.length>1?GROUPKEY:"")+
+  return `<b>Expected bike crashes ${esc(PER)}</b>`+(CIRCLES.c.length?riskSizes().map(v=>`<div>${dot(v,riskR(v))}${/*?own*/v.toLocaleString("en-US")/*/own*//*!own*/v/*/own*/}</div>`).join(""):"")+
+    (RANKED.length?`<div>${ring}${numbered(RANKED.length)<RANKED.length?`Outlined: the top ${RANKED.length} in the list. The first ${numbered(RANKED.length)} are numbered; zoom in for more numbers.`:`Outlined and numbered: the top ${RANKED.length}, as in the list`}</div>`:"")+(RANKED.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the intersection's streets and its estimate. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/" target="_blank" rel="noopener">How the model works</a></div>`;}
 // The key of the corners with unusually many crashes: what the circles' size and colour mean.
@@ -1731,10 +1764,10 @@ function streetsLegend(){
 function unusualLegend(){
   const xs=UNUSUAL.c.map(k=>k.x),lo=Math.min(...xs),hi=Math.max(...xs);
   return `<b>More crashes than similar intersections</b>`+
-    (hi>lo?`<div>${udot(lo,true)} ${udot(hi,true)} bigger: more extra bike crashes</div>`:"")+
-    `<div>${udot(lo,true)} hard to explain by chance</div><div>${udot(lo,false)} could still be chance</div>`+(FEWO?`<div>${udot(lo,false)} only ${FEWO} crashes: too few to be sure</div>`:"")+ // what a circle is: said once, at the head of the list (UNNOTE)
+    (hi>lo?`<div>${udot(true,oddR(lo))} ${udot(true,oddR(hi))} bigger: more extra bike crashes</div>`:"")+
+    `<div>${udot(true)} hard to explain by chance</div><div>${udot(false)} could still be chance</div>`+(FEWO?`<div>${udot(false)} only ${FEWO} crashes: too few to be sure</div>`:"")+ // what a circle is: said once, at the head of the list (UNNOTE)
     (marked.has("crashes")?"":`<div><svg width="14" height="14" style="vertical-align:middle"><circle cx="7" cy="7" r="3" fill="${CONTEXT}" fill-opacity=".38"/></svg> recorded bike crashes, for context</div>`)+ // gone with the crashes themselves drawn (CLV-03)
-    `<div style='color:#5d646c'>The number on a circle is the intersection's number in the list.</div>`+(UNUSUAL.c.length>1?GROUPKEY:"")+
+    `<div style='color:#5d646c'>The number on a circle is the intersection's number in the list.${numbered(Math.min(UNUSUAL.c.length,UCAP))<Math.min(UNUSUAL.c.length,UCAP)?` The first ${numbered(UNUSUAL.c.length)} are numbered; zoom in for more numbers.`:""}</div>`+(UNUSUAL.c.length>1?GROUPKEY:"")+
     `<div style='color:#5d646c'><span class="screen">Click a circle for the intersection's record. Switch back to Recorded crashes for the crash key.</span></div>`+
     `<div><a href="/*MODEL_DOC*/#56-more-crashes-than-similar-intersections" target="_blank" rel="noopener">How these intersections are found</a></div>`;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");

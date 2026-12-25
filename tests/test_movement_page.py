@@ -109,7 +109,8 @@ T_.mark=(kind,at,o)=>({kind,at,o:o||{},
   unbindPopup(){this._pop=null;return this;},getPopup(){return this._pop;},isPopupOpen(){return !!this._pop&&this._pop.open;},
   openPopup(){const p=this._pop;p.source=this;p.at=this.at;p.openOn(T_.map);return this;},getLatLng(){return this.at;},getRadius(){return this.o.radius;},on(){return this;},
   getElement(){return this._e=this._e||T_.el(kind);}, // what Tab reaches, for a mark that takes the focus
-  addTo(g){if(g&&g._items)g._items.push(this);return this;},setStyle(){}});
+  addTo(g){if(g&&g._items){g._items.push(this);this._g=g;}return this;},setStyle(s){Object.assign(this.o,s);return this;},setRadius(r){this.o.radius=r;return this;},
+  bringToBack(){this.back=(T_.backs=(T_.backs||0)+1);const i=this._g?this._g._items:[],n=i.indexOf(this);if(n>=0)i.unshift(...i.splice(n,1));return this;}}); // the last put to the back is the lowest
 T_.credits=T_.el("credits");
 T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_popup:null,options:{zoomSnap:1},
   fitBounds(){return this;}, // a framing leaves the stand-in's window where it is, unless a test says otherwise
@@ -761,7 +762,8 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # Chosen, it is the one layer on the map, with a circle for each corner: the bigger
     # for the more extra crashes, the darker for the surer.
     assert seen["layers"] == [0, 0, 1]
-    (first, big, dark, popup), (second, small, light, other) = seen["circles"]
+    # The first in the list is drawn last, on top.
+    (second, small, light, other), (first, big, dark, popup) = seen["circles"]
     assert (first, second) == ([34.05, -118.05], [34.06, -118.04])
     # Redesign: never under 13.5px so two digits fit inside, up to 24px; the second, a
     # quarter of the first's extra crashes, is at the floor (it was 8 of 16 before).
@@ -1902,9 +1904,10 @@ def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
         ["marker", [34.07, -118.03], "2", False, "pill"],
         ["marker", [34.0605, -118.0403], "3", False, "pill"],
     ]
-    # All of the first 50 are numbered.  They are 11px apart, closer than a number is tall,
+    # At this zoom the circles are too small for all of the first 50 to be numbered: 20
+    # are.  They are 11px apart, closer than a number is tall,
     # so alternate ones go in pills (MP-004) and are placed after those inside.
-    assert sorted(int(n[2]) for n in found["odd"]) == list(range(1, 51))
+    assert sorted(int(n[2]) for n in found["odd"]) == list(range(1, 21))
     assert found["circles"] == [3, 52]  # the circles themselves, as before
     # The numbers are within each view's own layer, so they come and go with it.
     assert "rkNums=L_.layerGroup().addTo(rkLayer)" in TEMPLATE
@@ -3569,11 +3572,12 @@ def test_the_model_s_colours_follow_the_redesign() -> None:
         "const ctx=unContext._items.map(c=>[c.o.fillOpacity,c.o.interactive,c.o.stroke]);"
         "console.log(JSON.stringify({rk,inside,un,ctx}));",
     )
-    (top_fill, top_edge, top_w), (low_fill, low_edge, low_w) = found["rk"]
+    # The listed corner is drawn over the others, so last.
+    (low_fill, low_edge, low_w), (top_fill, top_edge, top_w) = found["rk"]
     assert top_fill == "rgb(22,62,122)" and (top_edge, top_w) == ("--ink", 1.8)
     assert low_fill == "rgb(195,214,238)" and (low_edge, low_w) == ("#fff", 1.2)
     assert "color:#fff" in found["inside"]
-    assert found["un"] == [["#54278f", "#fff", 1.8], ["#bcb4dd", "#fff", 1.8]]
+    assert found["un"] == [["#bcb4dd", "#fff", 1.8], ["#54278f", "#fff", 1.8]]
     assert (
         found["ctx"] == [[0.38, False, False]] * 2
     )  # two places: AWAY and the second crash share one
@@ -3612,22 +3616,22 @@ def test_pale_injury_dots_have_a_darker_edge_and_every_crash_dot_is_big_enough()
 )
 def test_unusual_corners_numbers_are_readable_when_corners_are_close(lon: float, two: str) -> None:
     # MP-001: white on the dark purple, ink on the light one.  MP-002 and MP-004: a number
-    # sits inside its own circle where that circle shows.  The pale 3, drawn last as the
-    # smaller, covers the centre of the dark 2.  (0.1 degree is 1000 by 600 pixels.)
+    # sits inside its own circle where that circle shows.  The pale 2, drawn over the
+    # one below it in the list, covers the centre of the dark 3.  (0.1 degree is 1000 by 600 pixels.)
     unusual = {
         "y": "2019–2024",
         "c": [
             ODD | {"lat": 34.08, "lon": -118.02, "x": 2.0, "w": "."},
             ODD
             | {
-                "c": 2,
+                "c": 3,
                 "lat": 34.05,
                 "lon": -118.06,
                 "x": 2.0 if two == "in-far" else 1.2,
                 "v": True,
                 "w": ".",
             },
-            ODD | {"c": 3, "lat": 34.05007, "lon": lon, "x": 0.3, "v": False, "w": "."},
+            ODD | {"c": 2, "lat": 34.05007, "lon": lon, "x": 0.3, "v": False, "w": "."},
         ],
     }
     found = _node(
@@ -3639,26 +3643,26 @@ def test_unusual_corners_numbers_are_readable_when_corners_are_close(lon: float,
         "g=k=>+h.match(new RegExp(k+':(-?[0-9.]+)px'))[1],n=+h.replace(/<[^>]+>/g,''),inside=h.includes('class=\"nin\"'),"
         "l=p.x+g('left'),t=p.y+g('top'),b={l,t,r:l+g('width'),b:t+16},"
         "hit=d=>{const x=Math.max(b.l,Math.min(d.p.x,b.r)),y=Math.max(b.t,Math.min(d.p.y,b.b));return (x-d.p.x)**2+(y-d.p.y)**2<d.r*d.r;};"
-        "return [n,inside?'in':'pill',inside?h.match(/color:([^;\"]+)/)[1]:null,n===2&&inside?!hit(disc(3)):true];})));",
+        "return [n,inside?'in':'pill',inside?h.match(/color:([^;\"]+)/)[1]:null,n===3&&inside?!hit(disc(2)):true];})));",
     )
     found = sorted(found)
     assert found[0] == [1, "in", "#fff", True]
-    assert found[2] == [3, "in", "var(--ink)", True]
-    assert found[1] == ([2, "pill", None, True] if two == "pill" else [2, "in", "#fff", True])
+    assert found[1] == [2, "in", "var(--ink)", True]
+    assert found[2] == ([3, "pill", None, True] if two == "pill" else [3, "in", "#fff", True])
 
 
 def test_a_number_finds_the_clear_patch_between_two_circles_drawn_over_its_own() -> None:
-    # Loop 2's MP-002, round 2: two pale circles drawn over the dark 1 leave a patch of it
-    # clear below and to the left, between any fixed directions; the 1 is found a place
+    # Loop 2's MP-002, round 2: two pale circles drawn over the dark 3 leave a patch of it
+    # clear below and to the left, between any fixed directions; the 3 is found a place
     # there, inside, in white, touching neither.  (0.1 degree is 1000 by 600 pixels.)
     unusual = {
         "y": "2019–2024",
         "c": [
-            ODD | {"lat": 34.05, "lon": -118.06, "x": 2.0, "w": "."},
+            ODD | {"c": 3, "lat": 34.05, "lon": -118.06, "x": 2.0, "w": "."},
             # The reviewer's corners, at the pixel offsets real zoom 14 gives them (18px left and
             # 17 up; 18 right and 15.5 down), in the stand-in's degrees.
-            ODD | {"c": 2, "lat": 34.0528333, "lon": -118.0618, "x": 1.13, "v": False, "w": "."},
-            ODD | {"c": 3, "lat": 34.0474167, "lon": -118.0582, "x": 1.0, "v": False, "w": "."},
+            ODD | {"c": 1, "lat": 34.0528333, "lon": -118.0618, "x": 1.13, "v": False, "w": "."},
+            ODD | {"c": 2, "lat": 34.0474167, "lon": -118.0582, "x": 1.0, "v": False, "w": "."},
         ],
     }
     found = _node(
@@ -3666,10 +3670,10 @@ def test_a_number_finds_the_clear_patch_between_two_circles_drawn_over_its_own()
         _page_script([AWAY], unusual=unusual),
         "T_.set('view','unusual');T_.view(14,{s:34.0,w:-118.1,n:34.1,e:-118.0});"
         "const disc=n=>{const c=unOf.get(n);return {p:T_.map.latLngToContainerPoint(c.at),r:c.o.radius+0.9};};"
-        "const m=unNums._items.find(m=>m.o.icon.html.replace(/<[^>]+>/g,'')==='1'),h=m.o.icon.html,p=T_.map.latLngToContainerPoint(m.at),"
+        "const m=unNums._items.find(m=>m.o.icon.html.replace(/<[^>]+>/g,'')==='3'),h=m.o.icon.html,p=T_.map.latLngToContainerPoint(m.at),"
         "g=k=>+h.match(new RegExp(k+':(-?[0-9.]+)px'))[1],l=p.x+g('left'),t=p.y+g('top'),b={l,t,r:l+g('width'),b:t+16},"
         "hit=d=>{const x=Math.max(b.l,Math.min(d.p.x,b.r)),y=Math.max(b.t,Math.min(d.p.y,b.b));return (x-d.p.x)**2+(y-d.p.y)**2<d.r*d.r;};"
-        'console.log(JSON.stringify([h.includes(\'class="nin"\'),(h.match(/color:([^;"]+)/)||[])[1],!hit(disc(2))&&!hit(disc(3))]));',
+        'console.log(JSON.stringify([h.includes(\'class="nin"\'),(h.match(/color:([^;"]+)/)||[])[1],!hit(disc(1))&&!hit(disc(2))]));',
     )
     assert found == [True, "#fff", True]
 
@@ -6200,3 +6204,204 @@ def test_a_changed_corner_on_the_risky_list_says_what_was_changed() -> None:
     assert "Changed: Signal upgrade, March 2021." in found["says"]
     assert "Changed:" not in found["other"]
     assert found["watch"] == 0 and found["ok"] is False
+
+
+def _model(side: int = 20, listed: int = 30, unusual: int = 30, gap: float = 0.0005) -> str:
+    """A page of modelled corners, a square of ``side`` each way: the first of them listed."""
+    at = [
+        {"lat": 34.05 + gap * (i // side), "lon": -118.05 + gap * (i % side), "n": f"C{i}"}
+        for i in range(side * side)
+    ]
+    return _page_script(
+        [AWAY],
+        ranked=[{"r": i + 1, "c": i + 1, "w": "why", **at[i]} for i in range(listed)],
+        # The listed ones have the higher estimates; the last few have hardly any.
+        circles={
+            "y": "2019–2023",
+            "u": "per 10 years",
+            "c": [
+                [
+                    c["lat"],
+                    c["lon"],
+                    8.0 if i < listed else 0.02 if i > side * side - 5 else 2.0,
+                    c["n"],
+                ]
+                for i, c in enumerate(at)
+            ],
+        },
+        unusual={
+            "y": "",
+            "c": [ODD | {"c": i + 1, "x": 60 - i, "w": ".", **at[i]} for i in range(unusual)],
+        },
+    )
+
+
+def _model_share(places: list[tuple[float, float, float]], cover: float, zoom: float) -> float:
+    """The rule in full: ``cover`` of the 1 km square of the circle at the 75th percentile."""
+    lat = sum(p[0] for p in places) / len(places)
+    km = 111.32 * math.cos(math.radians(lat))
+    squares: dict[tuple[int, int], list[float]] = {}
+    for la, lo, r in places:
+        squares.setdefault((math.floor(la * 111.32), math.floor(lo * km)), []).append(
+            math.pi * r * r
+        )
+    left = 0.75 * len(places)
+    for square in sorted(squares.values(), key=sum):
+        left -= len(square)
+        if left <= 0:
+            return min(1, math.sqrt(cover / sum(square)) * 256 * 2**zoom / (360 * km))
+    raise AssertionError
+
+
+def test_the_model_s_circles_are_sized_by_how_crowded_they_are() -> None:
+    # Risky covers a quarter of its crowded square, Stand-out 0.14, down to a least share of
+    # 0.35 and 0.40 of full size.
+    found = _node(
+        _model(side=9, listed=20, unusual=21, gap=0.003),
+        "const full={risk:CIRCLES.c.map(c=>[c[0],c[1],rr(c[2])]),unusual:UNUSUAL.c.map(k=>[k.lat,k.lon,ur(k.x)])},out={full,k:{}};"
+        "for(const v of ['risk','unusual']){T_.set('view',v);out.k[v]=[12,13,14,15,16].map(z=>{T_.view(z);return modelK();});}"
+        "console.log(JSON.stringify(out));",
+    )
+    for view, cover, least in (("risk", 0.25, 0.35), ("unusual", 0.14, 0.4)):
+        want = [max(least, _model_share(found["full"][view], cover, z)) for z in range(12, 17)]
+        assert found["k"][view] == pytest.approx(want)
+        assert want[0] < want[-1] == 1  # the case says something
+    # A list of 20 or fewer has room at full size at every zoom; with 21 it does not.
+    for n, first in ((20, 1), (21, 0.4)):
+        assert _node(
+            _model(unusual=n),
+            "T_.set('view','unusual');T_.view(12);console.log(JSON.stringify([modelK()]));",
+        ) == [first]
+
+
+def test_the_model_s_circles_as_drawn_at_each_zoom() -> None:
+    script = _model()
+    found = _node(
+        script,
+        "const at0=(m,i)=>[...m.values()].find(c=>c.corner===at(34.05,-118.05+.0005*i)),"
+        "o=c=>[c.o.radius,c.o.weight,c.o.fillOpacity],out={};"
+        "const say=()=>({k:modelK(),listed:o(rkAt.get(at(34.05,-118.05))),pale:o(rkAt.get(at(CIRCLES.c[40][0],CIRCLES.c[40][1]))),"
+        "least:o(rkAt.get(at(CIRCLES.c[399][0],CIRCLES.c[399][1]))),"
+        "odd:o(unOf.get(1)),grey:unContext.getLayers()[0].o.radius,rr:[rr(8),rr(2),rr(.02),ur(60)],"
+        "key:lg.getContainer().querySelector('.kb').innerHTML});"
+        "for(const v of ['risk','unusual']){T_.set('view',v);T_.view(12);out[v+12]=say();T_.view(18);out[v+18]=say();"
+        "T_.view(12);toPrint();out[v+'paper']=say();fromPrint();out[v+'back']=say();}"
+        "console.log(JSON.stringify(out));",
+    )
+    big, pale, least, odd = found["risk12"]["rr"]
+    far = found["risk12"]
+    assert far["k"] == 0.35
+    # Never under 5 px for a listed corner or 1.1 for another; the pale ones lightly edged.
+    assert far["listed"] == [pytest.approx(max(5, 0.35 * big)), 1.8, 0.95]
+    assert far["pale"] == [pytest.approx(0.35 * pale), 0.4, 0.7]
+    assert far["least"] == [1.1, 0.4, 0.7] and 0.35 * least < 1.1
+    near = found["risk18"]
+    assert [near["k"], near["listed"], near["pale"]] == [1, [big, 1.8, 0.95], [pale, 1.2, 0.85]]
+    far, near = found["unusual12"], found["unusual18"]
+    assert [far["k"], far["odd"], far["grey"]] == [
+        0.4,
+        [pytest.approx(0.4 * odd), 1, 0.95],
+        pytest.approx(1.2),
+    ]
+    assert [near["k"], near["odd"], near["grey"]] == [1, [odd, 1.8, 0.95], 3]
+    # Paper has them all at full size, and the screen gets its own size back after it.
+    for view in ("risk", "unusual"):
+        for what in ("k", "listed", "pale", "least", "odd", "grey"):
+            if what in {"risk": ("odd", "grey"), "unusual": ("listed", "pale", "least")}[view]:
+                continue
+            assert found[view + "paper"][what] == found[view + "18"][what], (view, what)
+            assert found[view + "back"][what] == found[view + "12"][what], (view, what)
+    # The key's samples are the size drawn: 8 a listed or a pale corner's, 60 the top excess.
+    assert f'r="{odd * 0.4:.4f}'[:-1] in found["unusual12"]["key"]
+    assert f'r="{odd:g}"' in found["unusual18"]["key"]
+
+
+def test_a_listed_corner_is_drawn_over_the_others_and_the_first_on_top() -> None:
+    found = _node(
+        _model(),
+        "const n=g=>g._items.filter(c=>c.corner).map(c=>(rankAt.get(c.corner)||{c:0}).c);"
+        "console.log(JSON.stringify([n(rkLayer),n(unLayer),[...rkAt.keys()].length]));",
+    )
+    risky, odd, circles = found
+    assert circles == 400
+    assert risky == [0] * 370 + list(range(30, 0, -1))
+    assert odd == list(range(30, 0, -1))
+
+
+def test_a_listed_corner_with_no_estimate_keeps_its_place_in_the_order() -> None:
+    circles = {"y": "", "u": "per 10 years", "c": [[34.06, -118.04, 4.0, "C / D"]]}
+    ranked = [
+        {"r": 1, "c": 1, "n": "A / B", "lat": 34.0601, "lon": -118.04, "w": "why"},
+        {"r": 2, "c": 2, "n": "C / D", "lat": 34.06, "lon": -118.04, "w": "why"},
+    ]
+    found = _node(
+        _page_script([AWAY], ranked=ranked, circles=circles),
+        "console.log(JSON.stringify(rkLayer._items.filter(c=>c.corner).map(c=>[rankAt.get(c.corner).c,c.o.fill])));",
+    )
+    assert found == [[2, None], [1, False]]  # the first, an outline, on top
+
+
+def test_fewer_numbers_are_on_the_map_where_the_circles_are_small() -> None:
+    # The first 10 while the circles are under half size, the first 20 while under 0.85.
+    found = _node(
+        _model(side=30, listed=60, unusual=60),
+        "const nums=g=>g._items.flatMap(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(',').map(Number)).sort((a,b)=>a-b),out={};"
+        "for(const v of ['risk','unusual']){T_.set('view',v);out[v]=[];for(let z=12;z<=18;z+=.25){T_.view(z);"
+        "out[v].push([modelK(),nums(v==='risk'?rkNums:unNums),T_.key()]);}}console.log(JSON.stringify(out));",
+    )
+    for view, most in (("risk", 60), ("unusual", 50)):  # Stand-out never numbers over 50
+        seen = set()
+        for k, numbers, key in found[view]:
+            first = 10 if k < 0.5 else 20 if k < 0.85 else most
+            assert numbers == list(range(1, first + 1)), (view, k)
+            assert (f"The first {first} are numbered; zoom in for more numbers." in key) == (
+                first < most
+            )
+            if view == "risk":
+                assert ("Outlined and numbered: the top 60, as in the list" in key) == (
+                    first == most
+                )
+            seen.add(first)
+        assert seen == {10, 20, most}
+
+
+def test_a_corner_picked_from_the_list_has_its_number_while_its_pop_up_is_open() -> None:
+    found = _node(
+        _model(),
+        "const has=(g,n)=>g._items.some(m=>m.o.icon.html.replace(/<[^>]+>/g,'').split(', ').includes(String(n))),out=[];"
+        "T_.set('view','risk');T_.view(12);out.push(has(rkNums,25));circleOf.get(25).openPopup();out.push(has(rkNums,25));"
+        "T_.map.closePopup();setTimeout(()=>{out.push(has(rkNums,25));T_.set('view','unusual');T_.view(12);"
+        "out.push(has(unNums,28));unOf.get(28).openPopup();out.push(has(unNums,28));console.log(JSON.stringify(out));},5);",
+    )
+    assert found == [False, True, False, False, True]
+
+
+def test_two_listed_corners_at_one_place_each_have_a_circle() -> None:
+    # Their points differ in the sixth decimal, and a place is known by five.
+    at = [(34.050001, -118.05), (34.050002, -118.05)]
+    listed = [{"n": f"C{i}", "lat": la, "lon": lo, "w": "why"} for i, (la, lo) in enumerate(at, 1)]
+    found = _node(
+        _page_script(
+            [AWAY],
+            ranked=[{"r": i, "c": i, **k} for i, k in enumerate(listed, 1)],
+            circles={"y": "", "u": "per 10 years", "c": [[*p, 8.0, "C"] for p in at]},
+            unusual={"y": "", "c": [ODD | {"c": i, **k} for i, k in enumerate(listed, 1)]},
+        ),
+        "T_.set('view','risk');T_.view(12);const o=[1,2].map(n=>[circleOf.get(n).at,circleOf.get(n).o.radius===riskR(8,true),T_.text(circleOf.get(n).popup())]);"
+        "T_.set('view','unusual');T_.view(12);"
+        "console.log(JSON.stringify([o,rkLayer._items.filter(c=>c.corner).length,unLayer._items.filter(c=>c.corner).length,rkAt.get(at(34.05,-118.05))===circleOf.get(1)]));",
+    )
+    circles, risky, odd, first = found
+    assert [c[:2] for c in circles] == [[list(p), True] for p in at]
+    assert ["Rank 1 " in circles[0][2], "Rank 2 " in circles[1][2]] == [True, True]
+    assert (risky, odd, first) == (2, 2, True)
+
+
+def test_the_open_corner_past_the_fiftieth_has_its_number_too() -> None:
+    found = _node(
+        _model(unusual=60),
+        "const has=n=>unNums._items.some(m=>m.o.icon.html.replace(/<[^>]+>/g,'')===String(n)),out=[];"
+        "T_.set('view','unusual');T_.view(18);out.push(modelK(),has(50),has(55));unOf.get(55).openPopup();out.push(has(55));"
+        "T_.map.closePopup();setTimeout(()=>{out.push(has(50),has(55));console.log(JSON.stringify(out));},5);",
+    )
+    assert found == [1, True, False, True, True, False]
