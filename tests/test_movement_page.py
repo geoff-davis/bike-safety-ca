@@ -125,7 +125,7 @@ T_.map={_z:14,_b:{s:34.0,w:-118.1,n:34.1,e:-118.0},_size:{x:1000,y:600},_on:{},_
     const pt=(x,y)=>({x,y,add:([dx,dy])=>pt(x+(dx||0),y+(dy||0))});
     return pt((lo-b.w)/(b.e-b.w)*z.x,(b.n-la)/(b.n-b.s)*z.y);},
   containerPointToLatLng(p){const b=this._b,z=this._size;return {lat:b.n-p.y/z.y*(b.n-b.s),lng:b.w+p.x/z.x*(b.e-b.w)};},
-  attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
+  attributionControl:{addAttribution(){},getContainer(){return T_.credits;}},createPane(){return {style:{}};},getPane(){return null;},hasLayer(l){return l&&l===T_.osm?l.on:true;},invalidateSize(){}}; // of the layers, only the OpenStreetMap background (T_.osm) is ever off
 T_.control=()=>({_c:T_.el("control"),addTo(m){if(this.onAdd)this._c=this.onAdd(m);return this;},getContainer(){return this._c;}});
 globalThis.window={print(){},L:{map:(id,o)=>{T_.map.options={zoomSnap:1,...o};return T_.map;},svg:()=>({}),polyline:(ll,o)=>T_.mark("line",ll,o),polygon:(ll,o)=>T_.mark("line",ll,o),tileLayer:()=>(T_.osm={on:false,addTo(){this.on=true;return this;},remove(){this.on=false;return this;}}),divIcon:o=>o,
   layerGroup(){const g={_items:[],addTo(){this.on=true;return this;},remove(){this.on=false;return this;},getLayers(){return this._items;},
@@ -5952,13 +5952,14 @@ def _streets_page(
         "const opened={view:shown(),fits:T_.map.fits.slice(),menu:T_.ids.view.innerHTML,"
         "layers:[layer.on,rkLayer.on,unLayer.on,stLayer.on,stMark.on],panel:T_.panel(),"
         "key:T_.key(),title:document.title,ok:MKOK('streets'),"
-        "tip:stLayer._items.length?T_.text(stLayer._items[0].popup):''};"
+        "tip:stHit.length?T_.text(stHit[0].popup):''};"
         "T_.set('view','risk');marked.add('streets');drawMarks();const over=stMark.on;"
         "const menu=markKey(true),also=alsoShown();marked.delete('streets');drawMarks();"
         # Chosen again from another view, the streets are framed, not the city's crashes.
         "T_.map.fits=[];T_.set('view','streets');const back=T_.map.fits.slice();"
         "console.log(JSON.stringify({opened,over,off:stMark.on,menu,also,back,"
-        "lines:stLayer._items.length,marks:stMark._items.length}))",
+        "lines:stLayer._items.length,names:stNames._items.map(m=>m.o.icon.html),"
+        "marks:stMark._items.length}))",
     )
 
 
@@ -5971,9 +5972,11 @@ def test_the_streets_to_study_have_a_view_of_their_own() -> None:
     assert opened["layers"] == [0, 0, 0, 1, 0] and opened["fits"] == [[4, 15]]
     assert "Streets to study: 1" in opened["panel"] and "Main Street" in opened["panel"]
     assert opened["title"].startswith("Streets to study, ")
-    # Each part is a line, and the street has one number; drawn over another view they
-    # are lines alone, and the Layers menu offers them.
+    # The street is a white edge, its color and the line that takes the click, with one number
+    # and name; drawn over another view it is lines alone, and the Layers menu offers them.
     assert seen["lines"] == 3 and seen["marks"] == 2
+    [name] = seen["names"]
+    assert "<span>1</span>" in name and "Main St<" in name
     assert seen["over"] == 1 and seen["off"] == 0
     assert (
         'data-mk="streets"' in seen["menu"]
@@ -5985,6 +5988,111 @@ def test_the_streets_to_study_have_a_view_of_their_own() -> None:
     assert seen["back"] == [[4, 15]]
     # The view's key is the lines' own, not the crash key (SM-02).
     assert "Streets to study" in opened["key"] and "Worst injury" not in opened["key"]
+
+
+def _shaded(asked: str = "?view=streets", more: str = "null", **street: Any) -> Any:
+    """Main Street with two crashes at its west end and one at its east, and one crash on no
+    listed street, in the streets' own view; read at zooms 14, 14.5 and 17."""
+    west, east, off = (34.05, -118.0599), (34.05, -118.0301), (34.07, -118.05)
+    rows = [_crash(*west), _crash(*off, sv="1"), _crash(*west, sv="2"), _crash(*east)]
+    return _node(
+        f'location.search="{asked}";T_.map.options.zoomSnap=0;',
+        _page_script(rows, study=[STREET | {"past": 3} | street], study_how=None),
+        "const look=z=>{T_.view(z);drawMarks();legendLevel=-1;legend();return {"
+        "dots:stDotsOf&&stDots.on!==0&&stSee()&&level()<2?"
+        "stDotsOf.map(([m,o,on])=>[on,o.n,o.sv,m.o.radius,m.o.fillColor]):[],"
+        "diagrams:ovOf.size,key:T_.key(),layers:T_.text(markKey(true)),paper:T_.text(mkAlso()),also:alsoShown()};};"
+        "const zs={};for(const z of [14,14.5,17])zs[z]=look(z);"
+        "console.log(JSON.stringify({at:zs,max:STMAX,pieces:stPieces.map(s=>s.map(p=>[p.c,p.l])),"
+        f"ends:[stShade(0),stShade(STMAX)],wide:[11,12,13.5,16,18].map(stWide),more:{more}}}))",
+    )
+
+
+def test_each_street_is_shaded_by_its_own_crashes_nearby() -> None:
+    seen = _shaded(c=[0, 2, 3])
+    [pieces] = seen["pieces"]
+    # Two crashes at the west end, one at the east, none between; the crash on no listed
+    # street is in no figure.
+    assert seen["max"] == 2 and [c for c, _ in pieces] == [2, 0, 0, 1]
+    assert pieces[0][1][0] == [34.05, -118.06] and pieces[-1][1][-1] == [34.05, -118.03]
+    # Each run of one figure ends where the next begins (2 m into it, so no white shows).
+    for (_, a), (_, b) in zip(pieces, pieces[1:], strict=False):
+        assert 0 <= (a[-1][1] - b[0][1]) * 92_000 < 2.5
+    assert seen["ends"] == ["rgb(169,208,221)", "rgb(8,56,76)"]
+    assert seen["wide"] == [3.2, 3.2, 4.75, 11, 14]
+    assert (
+        "Darker: more bike crashes on the street within about 660 feet (200 m)"
+        in (seen["at"]["14"]["key"])
+    )
+
+
+def test_the_streets_view_draws_the_crashes_once_close_enough() -> None:
+    at = _shaded(c=[0, 2, 3])["at"]
+    # Zoomed out: none, and the key, the box and a print's words all say so.
+    assert at["14"]["dots"] == [] and at["14"]["diagrams"] == 0
+    assert "Zoom in to see each crash on these streets" in at["14"]["key"]
+    assert "drawn once you zoom in" in at["14"]["layers"]
+    assert "recorded crashes" not in at["14"]["also"] and at["14"]["paper"] == ""
+    # From 14.5, those on the street in colour (3 in all, its count on record), the rest gray.
+    dots = at["14.5"]["dots"]
+    assert sum(n for on, n, *_ in dots if on) == 3
+    [(_, n, _, small, gray)] = [d for d in dots if not d[0]]
+    assert n == 1 and gray == "#7d868d" and small < min(d[3] for d in dots if d[0])
+    assert "crashes away from these streets" in at["14.5"]["key"]
+    assert "gray away from these streets" in at["14.5"]["layers"]
+    assert "recorded crashes" in at["14.5"]["also"] and at["14.5"]["paper"]
+    # At the diagrams' zoom every crash is its diagram, as before.
+    assert at["17"]["dots"] == [] and "every one on this map" in at["17"]["layers"]
+
+
+def test_a_street_with_no_match_is_drawn_plain_and_the_key_says_so() -> None:
+    seen = _shaded()
+    assert seen["max"] == 0 and seen["pieces"] == []
+    assert "Not shaded" in seen["at"]["14"]["key"] and "Darker" not in seen["at"]["14"]["key"]
+    # No crash is gray: none is known to be off the street.
+    assert all(on for on, *_ in seen["at"]["14.5"]["dots"])
+    assert "gray" not in seen["at"]["14.5"]["key"] + seen["at"]["14.5"]["layers"]
+
+
+def test_every_crash_is_drawn_in_the_streets_view_on_a_crowded_map() -> None:
+    # SS-01: 1,400 crashes close together give small dots, and none is left out where
+    # the box says every one is drawn: a gray dot is never under 1.35 px.
+    rows = [_crash(34.0 + i // 28 * 2e-4, -118.05 + i % 28 * 2e-4) for i in range(1400)]
+    small, drawn = _node(
+        'location.search="?view=streets";T_.map.options.zoomSnap=0;',
+        _page_script(rows, study=[STREET | {"past": 0, "c": []}]),
+        "T_.view(14.5);drawMarks();const on=stDots._items.filter(m=>stDotsOf.some(x=>x[0]===m));"
+        "console.log(JSON.stringify([Math.min(...on.map(m=>m.o.radius)),new Set(on).size]))",
+    )
+    assert small == 1.35 and drawn == 1400
+
+
+def test_the_map_s_own_label_of_a_listed_street_stays_away_when_the_background_changes() -> None:
+    # SS-02: the labels are written again, so the listed streets' are hidden again; in another
+    # view they are shown.
+    seen = _node(
+        'location.search="?view=streets";',
+        _page_script([AWAY], study=[STREET]),
+        "const e={style:{},textContent:'West Main St'},f={style:{},textContent:'Main Rd'};"
+        "T_.map.getPane=n=>n==='labels'?{querySelectorAll:q=>q==='.sl'?[e,f]:[]}:null;"
+        "T_.map.fire('baselayerchange');const a=[e.style.display,f.style.display];"
+        "T_.set('view','crashes');T_.map.fire('baselayerchange');"
+        "console.log(JSON.stringify([a,e.style.display]))",
+    )
+    assert seen == [["none", ""], ""]
+
+
+def test_a_street_s_name_is_shortened_as_on_a_street_sign() -> None:
+    said = _shaded(
+        c=[0, 2, 3],
+        more="['Martin Luther King Junior Way','Market Street','Bayshore Boulevard',"
+        "'Central Expressway','El Camino Real','Fremont Avenue','Page Mill Road'].map(stShort)",
+    )["more"]
+    assert said == ["M L King Jr Way", "Market St", "Bayshore Blvd", "Central Expwy"] + [
+        "El Camino Real",
+        "Fremont Ave",
+        "Page Mill Rd",
+    ]
 
 
 def test_a_street_s_miles_are_the_report_s_not_worked_from_the_rounded_km() -> None:

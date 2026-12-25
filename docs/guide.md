@@ -807,9 +807,24 @@ a corner is matched by its number in the list and its streets.
 When the city's output folder (the one above `ranking/`) has the street model's table
 (`corridors/corridor_forecast_cyclists_city.csv`, from `checks.corridors`),
 the menu has a fourth choice, streets to study: the city's top five streets
-from that table, drawn as numbered lines inside the city, with a table of
-each street's length, crashes on record, the crashes the model expects and
-those between corners. They are the report's "Streets to study", read the same
+from that table, drawn as lines inside the city with each street's number and
+name, and a table of each street's length, crashes on record, the crashes the
+model expects and those between corners. Each street is shaded along its length:
+it is cut into pieces of about 60 m, and a piece is darker the more of the
+street's bike crashes are within 200 m of its middle. The recorded crashes are
+not drawn on the whole city. From zoom 14.5 those on the five streets are, in
+the colors of the crashes view, with the rest small and gray, and at the closest
+zooms every crash is its collision diagram.
+
+Which crashes are a street's is the street model's own match
+(`study_streets.matched`), so they add up to the list's "on record"; a crash at
+a corner of two of the streets counts on both. The report step works it out
+again from the crash table, as the city's folder keeps only the totals. Where a
+street's crashes do not add up to its total (a crash table rebuilt since the
+corridor table was made, say), the step logs a warning naming the street, and
+the city's streets are drawn plain with a line in the key that says so.
+
+The streets are the report's "Streets to study", read the same
 way and in the same order (`report.study_streets`), so the map and the report
 agree. The Layers menu can draw the same lines, without numbers, over any other
 view. `?view=streets` starts the map on them.

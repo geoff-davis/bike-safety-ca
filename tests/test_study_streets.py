@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
 import pandas as pd
+import pytest
 from shapely.geometry import LineString, box
 
 from bike_safety_ca.report import study_streets
@@ -90,3 +92,45 @@ def test_the_method_says_which_figures_the_model_fitted(tmp_path: Path) -> None:
     ).to_csv(tmp_path / "corridors" / "corridor_forecast_methods.csv", index=False)
     # The children's row is passed over; all cyclists' corners fell back on the record.
     assert study_streets.method(tmp_path) == {"corners": False, "between": True}
+
+
+def test_a_street_s_crashes_are_those_the_street_model_counts_on_it() -> None:
+    crashes = pd.DataFrame(
+        {
+            "merged_id": ["a", "b", "c", "d", "e"],
+            "group": ["adult", "child", "adult", "adult", "car"],
+            "corridor": ["Oak (Town)", "Main (Town)", "Main (Town)", "", "Main (Town)"],
+        }
+    )
+    from bike_safety_ca.checks.corridors import CYCLISTS
+
+    names = dict(zip(["adult", "child"], CYCLISTS, strict=False))
+    crashes["group"] = crashes.group.replace(names)
+    crashes.index = pd.Index(crashes.merged_id, name=None)
+    # a is at the corner of Main and Oak, c at a corner of neither though its report names
+    # Main, b between corners on Main, d on no street known, e a car crash.
+    data: dict[str, Any] = {
+        "crashes": crashes,
+        "at": pd.Series({"a": 1, "c": 9}),
+        "corners": {"Main (Town)": [1, 2], "Oak (Town)": [1]},
+    }
+    assert study_streets.matched(data, ["Main (Town)", "Oak (Town)", "Elm (Town)"]) == {
+        "Main (Town)": ["a", "b"],
+        "Oak (Town)": ["a"],
+        "Elm (Town)": [],
+    }
+
+
+def test_the_map_has_the_crashes_only_when_they_add_up(caplog: pytest.LogCaptureFixture) -> None:
+    main = {"name": "Main", "past": 2, "ids": ["b", "a"]}
+    oak = {"name": "Oak", "past": 1, "ids": ["a"]}
+    assert study_streets.on_map([main, oak], ["x", "a", "b"]) == [
+        {"name": "Main", "past": 2, "c": [1, 2]},
+        {"name": "Oak", "past": 1, "c": [1]},
+    ]
+    assert not caplog.records
+    # One of Main's is not on the map: no street is shaded, and the log says which failed.
+    plain = [{"name": "Main", "past": 2}, {"name": "Oak", "past": 1}]
+    assert study_streets.on_map([main, oak], ["a"]) == plain
+    assert "Main (1 of 2)" in caplog.text and "Oak" not in caplog.text
+    assert study_streets.on_map(plain, ["a", "b"]) == plain  # no match was given
