@@ -7,6 +7,7 @@ functions out of it and run them with node.  They skip where node is missing.
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -184,6 +185,54 @@ def test_same_way_traffic_is_drawn_just_beside_the_cyclist(move):
         [NODE or "node", "-e", _script() + "\n" + probe], capture_output=True, text=True, check=True
     )
     assert json.loads(out.stdout) == pytest.approx(9)  # BESIDE + GAP pixels, not lanes apart
+
+
+@pytest.mark.parametrize("zoom", [1, 2, 4, 8])
+@pytest.mark.parametrize("half", [5.8, 10, 14])
+def test_a_parked_car_is_drawn_between_the_cyclist_and_the_kerb(zoom, half):
+    crash = {"p": [bike("B", 0), car("O", 0)], "wc": False, "ws": "", "w": [[0, half], [180, half]]}
+    probe = (
+        f"const r={json.dumps(crash)},q=plan(r,{zoom},false);"
+        "console.log(JSON.stringify(r.p.map(p=>q.paths.get(p)[0][0])));"
+    )
+    out = subprocess.run(
+        [NODE or "node", "-e", _script() + "\n" + probe], capture_output=True, text=True, check=True
+    )
+    cyclist, door = json.loads(out.stdout)
+    assert door - cyclist >= 9 - 1e-6  # BESIDE + GAP pixels, as between any two going the same way
+
+
+@pytest.mark.parametrize("street", [0, 15, 90, 217, 285])
+@pytest.mark.parametrize("skew", [0, 10, -10, 20, 30, -30, 150, 170, 180, 190, 205, 210])
+def test_a_parked_car_clears_the_cyclist_where_the_street_bends(street, skew):
+    # PAC-01: the street bends, so the two headings are not along one line.  Whichever side
+    # the cyclist is drawn on, a car parked on it ends beyond them, seen from their heading.
+    # PAC-02: up to and with 30 degrees, on every bearing.
+    parked = car("O", (street + skew) % 360)
+    legs = [[(street + 180) % 360, 10], [(street + skew + 180) % 360, 10]]
+    crash = {"p": [bike("B", street), parked], "wc": False, "ws": "", "w": legs}
+    against = 90 < skew < 270
+    probe = (
+        f"const r={json.dumps(crash)},was=plan(r),out=[was.nomeet?null:was.inferred];"
+        f"for(const k of [1,4.2,8]){{const q=plan(r,k,{json.dumps(against)}),[b,c]=r.p.map(p=>q.paths.get(p)),"
+        "e=b[b.length-1],a=c[c.length-1];out.push([a[0]-e[0],a[1]-e[1]]);}"
+        "console.log(JSON.stringify(out));"
+    )
+    out = subprocess.run(
+        [NODE or "node", "-e", _script() + "\n" + probe], capture_output=True, text=True, check=True
+    )
+    inferred, *gaps = json.loads(out.stdout)
+    if skew not in (
+        30,
+        -30,
+        150,
+        210,
+    ):  # there the sorting, which the drawing leaves alone, may go either way
+        assert inferred is against
+    across = math.radians(street)
+    for x, y in gaps:
+        beyond = (x * math.cos(across) + y * math.sin(across)) * (-1 if against else 1)
+        assert beyond >= 9 - 1e-6
 
 
 def test_drawn_spacing_is_kept_through_a_turn():
