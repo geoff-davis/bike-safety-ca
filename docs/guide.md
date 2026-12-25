@@ -727,10 +727,11 @@ table built from the crash rows agree. The page loads its map library from the i
 
 The map changes with zoom. Zoomed out, each intersection with bike crashes
 is a circle sized by its count and coloured by its worst injury. In the
-middle range the circles carry counts: at its farther zoom they are smaller, and
-only those of 7 or more crashes have room for the number (a click gives the
-others); at its closer zoom they are larger, and one with no number is a single
-crash. Zoomed in to a corner, the crashes there
+middle range each circle with room for it carries its count (a click gives the
+others). The circles' size goes by how crowded the city's crashes are, and by the
+zoom: small in San Francisco, so that its downtown stays readable, and full size
+in a city with few crashes. So one size can mean different counts in two cities,
+and the key shows the sizes for the map it is on. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
 dark; crashes at about the same point fan out around it.
