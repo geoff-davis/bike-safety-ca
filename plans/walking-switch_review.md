@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: complete, accepted in round 3
-- Next action: none (open the pull request; the user decides on merging)
+- Status: second loop, round 1: changes required (first loop accepted in round 3)
+- Next action: the implementer fixes WS-07 to WS-10, then `bsc-reviewer-2` reviews round 2
 - Base commit: `2661beedaab6112b7f18dfff1dc1b4671e187605` (the `walking-map` branch, pull request 546, reviewed as `walking-model`); snapshot: `/tmp/bsc-review/walking-switch-r3/`
-- Open findings: none
+- Open findings: WS-07, WS-08, WS-09 (blocking), WS-10
 - Decisions needed from the user: none
 
 ## Loop
@@ -125,3 +125,37 @@
 - WS-03 verified fixed. The report now validates the primary ranking even when neither walking option is present. Seven synthetic checks covered rejection of pedestrian rankings on the plain map and summary, rejection of a bike ranking in walking mode, both valid pairings, and ordinary bike maps with and without a ranking. I also checked that model.street_note rejects a walking ranking before computing or writing notes.
 - WS-01 through WS-06 are resolved. The staged diff passed the reverse application check. I used isolated validation code with simulated CSV headers and inspected the CLI regression tests. I did not access real records or rerun the browser checks or full suite. The implementer's make check must pass before commit.
 - Verdict: accepted
+
+## Second loop
+
+- Loop ID and round: `walking-switch-2`, round 1 of at most 3; a fresh reading by a second reviewer
+  of the accepted commit, since the change is large
+- Implementer (the reviewer replies to this name): `bsc-implementer` (Claude), pane `wF:p9`
+- Reviewer (every round of the loop goes to it): `bsc-reviewer-2` (Codex), pane `wF:p6`
+- Expires (UTC): `2026-12-26T17:55:03Z`
+
+## Handoff, loop 2, round 1
+
+- Tree: `de93b9704a1ff0c20e3335f3e3f2fe89ad33b107` (without this section); snapshot: `/tmp/bsc-review/walking-switch-2-r1/` (`staged.diff` is against pull request 546)
+- Please spend the time on four risks, and report only what is wrong in them:
+  1. A city without a walking ranking: its crash map, lists and site pages must be what they were,
+     but for reading a position after `#biking` or `#walking`.
+  2. Saved addresses: every older form (`?view=`, `?crash=`, a corner, `#lat,lng,zoom`) opens the
+     same biking view, and the switch and the head script never loop, lose the view or position, or
+     carry over a filter that means something else on the other map.
+  3. The walking map's filters and counts: groups by the pedestrian's age, filter labels, the counts
+     on screen, the pop-ups and the "Both" number all of the same crashes and corners.
+  4. Phones and keyboard: the switch, the chip and the key's checkbox reachable, named, and with
+     their state said; focus not lost; nothing that depends on color alone.
+- Settled decisions: as in round 1 of the first loop.
+
+## Verdict, walking-switch-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: de93b9704a1ff0c20e3335f3e3f2fe89ad33b107
+- WS-07 (confirmed, blocking, risk 3) — report/movement.py:238,523 and report/movement_map.html:546. For a 12-year-old pedestrian and a 41-year-old bicyclist, the walking child filter includes the crash but its pop-up says “1. pedestrian 2. bicycle (adult)”. The only age shown belongs to the other party. Pass the mode’s party kind into party_entry so the band identifies the pedestrian on walking maps and stays on the cyclist on biking maps.
+- WS-08 (confirmed, blocking, risk 3) — report/walking.py:113 and report/movement_map.html:859,2128–2130. Two walking corners at (34.050000, -118.050000) and (34.050000, -118.049999), with only the first on the biking list, produced “Both: 2” in Chrome. Five-decimal membership gives the second corner a false ring. Match on a shared corner ID or retain the ranking markers’ six decimals in a separate comparison key on both sides.
+- WS-09 (confirmed, blocking, risk 4) — report/movement_map.html:2138–2141. Turn the key’s checkbox off, pan, focus it again and turn it on. The ring returns, then focus leaves the checkbox. The scheduled layer update replaces the input via innerHTML when the checked attribute changes. Keep the existing input and update its checked property in place.
+- WS-10 (confirmed, risk 2, nonblocking) — report/movement_map.html:2122. On the walking map with ?view=risk&who=child&com=1&dk=1, the Biking link keeps view and who but silently drops school commute hours and after dark. Both controls have the same meaning on both pages. Include com and dk in BWKEEP to preserve those selections.
+- Verification: 585 tests passed across test_walking_map.py, test_movement_page.py, test_redraw.py and test_site.py. I used synthetic party entries and offline Chrome maps for the reproductions.
+- Verdict: changes required
