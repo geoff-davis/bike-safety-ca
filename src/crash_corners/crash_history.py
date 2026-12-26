@@ -461,12 +461,14 @@ def rank_intersections(
     spread_power: float | tuple[float, float] | None = SPREAD_POWER,
     mean_power: float | None = MEAN_POWER,
     roads: pd.DataFrame | None = None,
+    more: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Score every intersection, by the fitted model where there is enough to fit it.
 
     ``roads`` (``major`` and ``minor`` road class per intersection) adds the road-size
     columns of ``road_terms`` to the expectation, as the rankings do; without it the
-    model knows nothing of road size.
+    model knows nothing of road size.  ``more`` adds further columns, one row per
+    intersection.
 
     By default the expectation is fitted at ``mean_power`` and the spread then at
     ``spread_power`` (``respread``), as the rankings are.  With ``mean_power``
@@ -493,6 +495,9 @@ def rank_intersections(
     else:
         try:
             extra = None if roads is None else road_terms(bike, streets, roads)
+            if more is not None:
+                more = more.reindex(bike.index)
+                extra = more if extra is None else pd.concat([extra, more], axis=1)
             if extra is not None and extra.empty:
                 extra = None
             if mean_power is None:

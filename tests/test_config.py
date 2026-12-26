@@ -114,6 +114,7 @@ def test_the_made_up_config_loads(tmp_path: Path) -> None:
         ("ccrs_county_code", 190, "whole number from 1 to 99"),
         ("synthetic", "false", "true or false, without quotes"),
         ("synthetic", 1, "true or false, without quotes"),
+        ("walking", 1, "true or false, without quotes"),
         ("summer_break", ["13-45", "14-99"], "first day then last"),
         ("summer_break", ["02-30", "08-14"], "first day then last"),
         ("summer_break", ["08-14", "06-08"], "first day then last"),

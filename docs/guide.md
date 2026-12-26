@@ -45,6 +45,8 @@ ranked["method"]  # "street-length model" or "hand-built blend"
 `streets` maps each intersection to the names of the streets that meet there.
 For a city whose tables you have built, `python -m bike_safety_ca.model`
 makes these inputs and writes the ranking (see "The intersection ranking").
+Oakland can be ranked by its pedestrian crashes too: see
+[the walking model](walking_model.md).
 
 With fewer than 100 bike crashes in all there is too little to fit the model, so
 the ranking falls back to a hand-built blend of the same inputs that needs no

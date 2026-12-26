@@ -15,7 +15,7 @@ from pathlib import Path
 
 from bike_safety_ca import config as settings
 from bike_safety_ca.download import census
-from bike_safety_ca.model import ranking
+from bike_safety_ca.model import nearby, ranking
 from crash_corners import crash_history
 
 
@@ -38,12 +38,27 @@ def main() -> None:
         help=f"rank from child bike crashes only; refused under {crash_history.MIN_CRASHES} of them",
     )
     parser.add_argument(
-        "--force", action="store_true", help="with --children: rank even with too few crashes"
+        "--force",
+        action="store_true",
+        help="with --children or --walking: rank even with too few crashes",
+    )
+    parser.add_argument(
+        "--walking",
+        action="store_true",
+        help="rank by pedestrian crashes, in a city whose settings have walking: true",
+    )
+    parser.add_argument(
+        "--nearby",
+        type=Path,
+        help=f"with --walking: the table python -m bike_safety_ca.model.nearby made "
+        f"(default: {nearby.FILE} in the --processed folder)",
     )
     parser.add_argument("--top", type=int, metavar="N", help="write only the N highest-ranked")
     args = parser.parse_args()
     if args.top is not None and args.top < 1:
         parser.error("--top must be 1 or more")
+    if args.nearby and not args.walking:
+        parser.error("--nearby goes with --walking")
     config = settings.load(args.config)
     places = args.boundaries / f"{census.names()['places']}.zip"
     if not places.exists():
@@ -60,12 +75,14 @@ def main() -> None:
             args.children,
             args.force,
             places if places.exists() else None,
+            args.walking,
+            (args.nearby or args.processed / nearby.FILE) if args.walking else None,
         )
     except ranking.RankingError as error:
         raise SystemExit(f"error: {error}") from None
     print(f"Intersection ranking ({config.city}, {summary['outcome']})")
     print(ranking.describe(summary))
-    for path in ranking.write(table, args.out, args.children, args.top).values():
+    for path in ranking.write(table, args.out, args.children, args.top, args.walking).values():
         print(f"wrote {path}")
     print("These files give crash counts for single corners: read them before passing them on.")
 
