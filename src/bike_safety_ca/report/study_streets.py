@@ -24,6 +24,7 @@ from bike_safety_ca.network.names import corridor
 from bike_safety_ca.report import movement, ranking
 
 TOP = 5  # the streets a report lists and its map draws
+TOP_RECORDED = 10  # the streets the walking map draws, by crashes on record alone
 TABLE = Path("corridors") / "corridor_forecast_cyclists_city.csv"
 SIMPLIFY_M = 5.0  # drawn lines are simplified to within this of the street
 KM_PER_MILE = 1.609344
@@ -98,6 +99,27 @@ def matched(data: Mapping[str, Any], names: Sequence[str]) -> dict[str, list[Any
     return out
 
 
+def recorded(
+    data: Mapping[str, Any], city: str | None, n: int = TOP_RECORDED
+) -> tuple[pd.DataFrame, dict[str, list[Any]]]:
+    """The ``n`` streets with the most crashes on record, most first, and each one's crashes
+    (``matched``): counts alone, with no estimate, as for the walking map. ``data`` is from
+    ``checks.corridors.load``; with ``city`` a street is its piece in the city. A street with
+    no crash is left out; of two with as many, the shorter comes first."""
+    streets = data["areas"].get(city, data["km"].index)
+    crashes = matched(data, [str(name) for name in streets])
+    rows = pd.DataFrame(
+        {
+            "km": data["km"].reindex(streets),
+            "past crashes": [len(crashes[str(name)]) for name in streets],
+        },
+        index=streets,
+    )
+    rows = rows[rows["past crashes"] > 0].assign(name=lambda t: t.index.astype(str))
+    rows = rows.sort_values(["past crashes", "km", "name"], ascending=[False, True, True]).head(n)
+    return rows[["km", "past crashes"]], {str(name): crashes[str(name)] for name in rows.index}
+
+
 def on_map(study: list[dict[str, Any]], ids: Sequence[Any]) -> list[dict[str, Any]]:
     """``study`` (``lines``) for the page: each street's crashes as places in the map's own
     crashes (``c``), whose ids are ``ids``, in place of their ids. The map shades the streets
@@ -167,8 +189,15 @@ def lines(
                 # the rounded km: 1.36 km is 0.8 miles, and the 1.4 km shown would be 0.9.
                 "mi": round(float(row["km"]) / KM_PER_MILE, 1),
                 "past": int(row["past crashes"]),
-                "exp": round(float(row["expected"]), 1),
-                "btw": round(float(row["between corners"]), 1),
+                # The model's figures, where the table has them (``recorded`` has none).
+                **(
+                    {
+                        "exp": round(float(row["expected"]), 1),
+                        "btw": round(float(row["between corners"]), 1),
+                    }
+                    if "expected" in row
+                    else {"pm": round(row["past crashes"] / (float(row["km"]) / KM_PER_MILE))}
+                ),
                 "l": drawn,
                 **({"ids": crashes[str(name)]} if crashes is not None else {}),
             }

@@ -205,8 +205,22 @@ publishes both or neither. An address may start with the word: `#walking` or
 without it opens the crash map as before.
 
 The walking map has no collision diagrams, since reports do not say which leg of
-the intersection a pedestrian was crossing. It also has no streets to study or
-bike projects: those are worked out from, and for, bike crashes.
+the intersection a pedestrian was crossing. It also has no bike projects.
+
+Its Streets view (`?view=streets`) shows the 10 streets with the most recorded
+pedestrian crashes in the city. It is not the crash map's "Streets to study",
+which ranks streets by an estimate made from bike crashes: nobody has made or
+tested one for walking. So long, busy streets tend to come first. Its rules are:
+
+- A crash at an intersection counts for each street that meets there, as on the
+  crash map, so the streets' counts add up to more than the city's.
+- A crash between intersections counts for the street its report names first.
+- Streets of one name are one street, a leading compass word aside: Oakland's
+  12th Street and East 12th Street are counted and drawn together.
+- The list, the shading and the pop-ups use the same crashes. "Streets in view",
+  beside the recorded crashes, goes by the street names in the reports and the
+  crashes inside the city line, so it can differ by a few. International Boulevard
+  has 449 in this view and 443 there: some reports misspell it or call it Route 185.
 
 The test's own scripts are not in the repository, so the figures above cannot be
 rerun from it. A test (`tests/test_walking_model.py`) checks that Oakland's

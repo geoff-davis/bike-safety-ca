@@ -518,25 +518,33 @@ def main() -> None:
         # The streets to study, from the city's corridor table beside its ranking folder,
         # drawn inside the city (the piece the table counts) as the report lists them.
         study, study_how = None, None
-        # Its table is of bike crashes, so the walking map has no streets to study.
-        if args.ranking is not None and not args.walking:
+        # That table is of bike crashes: the walking map's streets are the ones with the most
+        # pedestrian crashes on record, with no estimate.
+        if args.ranking is not None:
             folder = args.ranking.parent.parent
             area = city.intersection(outline) if city is not None else outline
-            table_rows = study_streets.table(folder)
+            table_rows = pd.DataFrame() if args.walking else study_streets.table(folder)
             # Which crashes are each street's, by the street model's own match: the corridor
             # tables keep only their number.
             of_street = None
-            if len(table_rows):
+            if len(table_rows) or args.walking:
                 network = street_table.path(args.processed / "network", config.crs)
                 inside_city = (
                     read_shapes(limit).to_crs(config.crs).union_all() if limit is not None else None
                 )
-                data = corridors.load(config, args.crashes, network, outline, inside_city)
-                of_street = study_streets.matched(data, [str(n) for n in table_rows.index])
+                data = corridors.load(
+                    config, args.crashes, network, outline, inside_city, args.walking
+                )
+                if args.walking:
+                    table_rows, of_street = study_streets.recorded(
+                        data, config.city if limit is not None else None
+                    )
+                else:
+                    of_street = study_streets.matched(data, [str(n) for n in table_rows.index])
             study = study_streets.lines(
                 table_rows, ways, area, study_streets.full_names(args.ranking), of_street
             )
-            study_how = study_streets.method(folder)
+            study_how = None if args.walking else study_streets.method(folder)
         points, people = california.map_tables(shown, parties)
         if args.walking:
             points["type_label"] = walking.label(points, shown, people)

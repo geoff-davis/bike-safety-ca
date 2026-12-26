@@ -490,9 +490,15 @@ def forecast_table(result: dict[str, Any], index: pd.Index, min_km: float = MIN_
 
 
 def load(
-    config: Any, crash_folder: Path, ways: Path, outline: BaseGeometry, limit: BaseGeometry | None
+    config: Any,
+    crash_folder: Path,
+    ways: Path,
+    outline: BaseGeometry,
+    limit: BaseGeometry | None,
+    walking: bool = False,
 ) -> dict[str, Any]:
-    """Crashes, intersections and corridor pieces for a real area."""
+    """Crashes, intersections and corridor pieces for a real area; with ``walking`` the
+    crashes are those that hurt someone on foot (``crashes.groups``), not bike crashes."""
     from bike_safety_ca.crashes import groups
     from bike_safety_ca.network import junctions
     from bike_safety_ca.network import streets as street_table
@@ -502,7 +508,7 @@ def load(
     # Crashes just outside the outline are read too: those at an intersection
     # inside it count there (``assign_in_area``); the rest are dropped below.
     reach = outline.buffer(junctions.EDGE_REACH_M)
-    crashes = groups.load(crash_folder, config.crs, config.child_max_age, reach)
+    crashes = groups.load(crash_folder, config.crs, config.child_max_age, reach, walking)
     crashes = crashes[crashes.group.isin([*CYCLISTS, CAR]) & crashes.year.ge(config.first_year)]
     if not crashes.merged_id.is_unique:
         raise ValueError("crash table has repeated merged_id values")
