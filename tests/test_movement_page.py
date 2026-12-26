@@ -5963,6 +5963,46 @@ def _streets_page(
     )
 
 
+def test_a_streets_name_and_the_maps_own_labels_never_share_a_place() -> None:
+    # The map's own labels stand all over the view, level and turned: those a listed street's
+    # name covers are taken off and the rest stay; they come back when the name has gone. A
+    # street that was searched for keeps its name: the listed street's goes elsewhere.
+    seen = _node(
+        'location.search="?view=streets";',
+        _page_script([AWAY], study=[STREET]),
+        # A label: its middle, its size as written and its turn; its rect is the box around it.
+        "{const lab=(x,y,w,h,a)=>{const r=a*Math.PI/180,c=Math.abs(Math.cos(r)),s=Math.abs(Math.sin(r)),"
+        "W=w*c+h*s,H=w*s+h*c;return {x,y,offsetWidth:w,offsetHeight:h,"
+        "style:{display:'',transform:a?`translate(-50%,-50%) rotate(${a}deg)`:''},"
+        "getBoundingClientRect:()=>({left:x-W/2,right:x+W/2,top:y-H/2,bottom:y+H/2,width:W,height:H})};};"
+        "const M=T_.ids.map,z=T_.map.getSize();M.getBoundingClientRect=()=>({left:0,top:0});"
+        "let labs=[],found=[];T_.map.getPane=n=>n==='labels'?{querySelectorAll:q=>q==='span'?labs:[]}:null;"
+        "M.querySelectorAll=q=>q==='.sl.hl>span'?found:[];"
+        "const box=()=>{const m=stNames._items[0],p=T_.map.latLngToContainerPoint(m.at),[w,h]=m.o.icon.iconSize;"
+        "return [p.x-w/2,p.y-h/2,p.x+w/2,p.y+h/2];};"
+        # Whether a label's text meets the box, by points 1 px apart along the text.
+        "const meets=(b,l)=>{const r=+((/rotate\\((.*)deg/.exec(l.style.transform)||[0,0])[1])*Math.PI/180;"
+        "for(let i=-l.offsetWidth/2;i<=l.offsetWidth/2;i++)for(let j=-l.offsetHeight/2;j<=l.offsetHeight/2;j++){"
+        "const x=l.x+i*Math.cos(r)-j*Math.sin(r),y=l.y+i*Math.sin(r)+j*Math.cos(r);"
+        "if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3])return true;}return false;};"
+        "for(let x=20,n=0;x<z.x;x+=45)for(let y=10;y<z.y;y+=30)labs.push(lab(x,y,40,14,[0,45,-60,90][n++%4]));"
+        "stName();const b=box(),off=labs.filter(l=>l.style.display==='none');"
+        "const kept=labs.filter(l=>l.style.display!=='none'&&meets(b,l)).length,far=off.filter(l=>"
+        "!meets([b[0]-3,b[1]-3,b[2]+3,b[3]+3],l)).length;"
+        "const all=labs;labs=[];stName();const back=all.filter(l=>l.style.display==='none').length;"
+        "const was=box();found=[lab((was[0]+was[2])/2,(was[1]+was[3])/2,60,14,20)];stName();const now=box();"
+        "const seen={all:all.length,off:off.length,kept,far,back,"
+        "clear:!meets(now,found[0]),shown:found[0].style.display==='',names:stNames._items.length};"
+        # After a jump the map moves its own marks last, so the names are placed once more.
+        "labs=all;found=[];T_.map.fire('viewreset');setTimeout(()=>console.log(JSON.stringify("
+        "{...seen,jump:labs.filter(l=>l.style.display==='none').length})),5);}",
+    )
+    assert 0 < seen["off"] < seen["all"] / 2
+    assert seen["kept"] == 0 and seen["far"] == 0 and seen["back"] == 0
+    assert seen["clear"] and seen["shown"] and seen["names"] == 1
+    assert seen["jump"] == seen["off"]
+
+
 def test_the_streets_to_study_have_a_view_of_their_own() -> None:
     # ?view=streets opens on them, framed on every point of their lines, with their table.
     seen = _streets_page("?view=streets", [STREET])
