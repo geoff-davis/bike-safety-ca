@@ -63,6 +63,25 @@ def test_the_walking_page_speaks_of_pedestrians() -> None:
     assert not re.search(r"\b[Bb]ike (crash|injur)|\b[Cc]yclist", prose)
 
 
+def test_the_walking_streets_are_counts_and_never_an_estimate() -> None:
+    street = {"n": 1, "name": "Ash Street", "km": 1.6, "mi": 1.0, "past": 4, "l": [[[34.1, -117.7], [34.11, -117.7]]]}  # fmt: skip
+    both: dict[str, list[str]] = {"risk": [], "unusual": []}
+
+    def drawn(walk: bool, row: dict[str, object]) -> str:
+        location = walking.place(CALIFORNIA) if walk else CALIFORNIA
+        return movement.page(
+            [], {}, [], SETTINGS, (34.1, -117.7), location=location, walking=walk, other=both, study=[row]
+        )  # fmt: skip
+
+    walk, bike = drawn(True, {**street, "pm": 4}), drawn(False, {**street, "exp": 5.0, "btw": 1.0})
+    assert "Long, busy streets tend to come first." in walk and '"pm":4' in walk
+    assert not re.search(r"to study|street model \$|STEXP\}|s\.exp", walk)
+    assert "Streets with the most recorded crashes" in walk
+    assert (
+        "Streets to study" in bike and "most recorded pedestrian" not in bike and "s.pm" not in bike
+    )
+
+
 @pytest.mark.parametrize(
     ("about", "ages"),
     [(codes.PEDESTRIAN, ["18 or under", ""]), (codes.BICYCLE, ["", "adult"])],

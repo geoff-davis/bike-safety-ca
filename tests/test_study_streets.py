@@ -134,3 +134,29 @@ def test_the_map_has_the_crashes_only_when_they_add_up(caplog: pytest.LogCapture
     assert study_streets.on_map([main, oak], ["a"]) == plain
     assert "Main (1 of 2)" in caplog.text and "Oak" not in caplog.text
     assert study_streets.on_map(plain, ["a", "b"]) == plain  # no match was given
+
+
+def test_the_walking_map_s_streets_are_the_ones_with_the_most_crashes_on_record() -> None:
+    from crash_corners import CYCLISTS
+
+    kinds = [CYCLISTS[0]] * 5
+    crashes = pd.DataFrame(
+        {
+            "merged_id": ["a", "b", "c", "d", "e"],
+            "group": kinds,
+            "corridor": ["Oak (Town)", "Oak (Town)", "Main (Town)", "Oak (elsewhere)", ""],
+        }
+    )
+    data = {
+        "crashes": crashes,
+        "at": pd.Series({0: 7}),  # "a", at the corner of Oak and Main
+        "corners": {"Oak (Town)": [7], "Main (Town)": [7]},
+        "km": pd.Series({"Elm (Town)": 9.0, "Main (Town)": 1.0, "Oak (Town)": 3.0, "Oak (elsewhere)": 1.0}),
+        "areas": {"Town": pd.Index(["Elm (Town)", "Main (Town)", "Oak (Town)"])},
+    }  # fmt: skip
+    rows, ids = study_streets.recorded(data, "Town")
+    # As many on both: the shorter first. None on Elm, and the piece outside is not the city's.
+    assert list(rows.index) == ["Main (Town)", "Oak (Town)"]
+    assert ids == {"Main (Town)": ["a", "c"], "Oak (Town)": ["a", "b"]}
+    assert [len(ids[n]) for n in rows.index] == list(rows["past crashes"])
+    assert list(study_streets.recorded(data, "Town", 1)[0].index) == ["Main (Town)"]

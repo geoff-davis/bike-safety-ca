@@ -42,6 +42,12 @@ WORDS = [
         "How the model works for pedestrian crashes, and how well it did in 29 other California "
         "cities:",
     ),
+    # The streets view: counts on record, not the street model's estimate.
+    (r"Streets to study", "Streets with the most recorded crashes"),
+    (
+        r"\bstreets?\b( to study|\$\{STUDY\.length===1\?\"\":\"s\"\} to study)",
+        "streets with the most recorded crashes",
+    ),
     (r"more than one rider", "more than one pedestrian"),
     (r"\bbike and car crash", "pedestrian and car crash"),
     (r"\bbike crash", "pedestrian crash"),
