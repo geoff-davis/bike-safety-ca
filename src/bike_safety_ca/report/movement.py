@@ -46,6 +46,7 @@ from bike_safety_ca.checks import change_files, reporting
 from bike_safety_ca.config import Config
 from bike_safety_ca.report import codes, diagram, keys
 from bike_safety_ca.report import events as local
+from bike_safety_ca.report import walking as foot
 from bike_safety_ca.report import words as wording
 from bike_safety_ca.report.crashes import cyclists
 from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
@@ -1052,7 +1053,13 @@ FATAL = keys.SEVERITY[standard.FATAL]
 ROAD_USERS = ("bicycle", "car or truck", "motorcycle", "pedestrian", "bus or other")
 
 
-def for_place(template: str, location: Place, own: bool = False) -> str:
+def for_place(
+    template: str,
+    location: Place,
+    own: bool = False,
+    switch: bool = False,
+    walking: bool = False,
+) -> str:
     """The page's template with only the parts for what ``location`` records.
 
     ``/*?fault*/ ... /*/fault*/`` is kept for a place that records fault, and
@@ -1063,6 +1070,8 @@ def for_place(template: str, location: Place, own: bool = False) -> str:
     against a party at fault) are marked the same way, as are ``calm``, fewer marks on a phone,
     ``left``, traffic keeping left, ``eight``, directions in eight compass points,
     ``own``, a page in a language other than English, and ``langs``, one of several.
+    ``switch`` is a map with another beside it, for biking or walking, and ``walking`` the
+    one of the two about people on foot (``report.walking``).
     """
     has = {name: name in location.records for name in RECORDS} | {
         "feet": location.feet,
@@ -1071,6 +1080,8 @@ def for_place(template: str, location: Place, own: bool = False) -> str:
         "eight": location.compass_points == 8,
         "own": own,
         "langs": len(location.languages) > 1,
+        "switch": switch,
+        "walking": walking,
         "injured": keys.INJURED in location.severity,
         "worst": bool(set(location.severity) - {FATAL}),
         "deaths": set(location.severity) == {FATAL},
@@ -1111,6 +1122,8 @@ def page(
     study_how: dict[str, bool] | None = None,
     kinds: list[dict[str, Any]] | None = None,
     location: Place = CALIFORNIA,
+    walking: bool = False,
+    other: dict[str, list[str]] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -1133,7 +1146,9 @@ def page(
     ``study`` is the streets to study (``study_streets.lines``), drawn as their own view;
     ``study_how`` says which of their figures are the model's (``study_streets.method``);
     ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
-    ``location`` says whose records these are.
+    ``location`` says whose records these are.  ``walking`` words the page for pedestrian
+    crashes, and ``other``, the corners on the other map's lists (``walking.both``), adds the
+    switch between the two.
     """
 
     def compact(value: Any) -> str:
@@ -1169,6 +1184,7 @@ def page(
         "/*UNUSUAL*/": compact(
             _with_shared(unusual, rows, directed) if unusual else {"y": "", "c": []}
         ),
+        "/*OTHER*/": compact(other or {}),
         "/*SEVERITY*/": compact(location.severity),
         "/*SEVTIPS*/": compact(location.severity_tips),
         "/*LIGHT*/": compact(codes.LIGHTING),
@@ -1201,7 +1217,20 @@ def page(
 
     def filled(code: str) -> str:
         language = None if code == wording.ENGLISH else wording.load(code)
-        text, mine = for_place(template, location, own=language is not None), dict(fills)
+        text = for_place(template, location, language is not None, other is not None, walking)
+        mine = dict(fills)
+        if walking:
+            mine["/*MODEL_DOC*/"] = links.WALKING_DOC
+            text = foot.reword(text)
+            # The model's sentences too; not the records or the city's own words.
+            for mark in (
+                "/*RANKED*/",
+                "/*UNUSUAL*/",
+                "/*CIRCLES*/",
+                "/*CHANGED*/",
+                "/*REPORTING*/",
+            ):
+                mine[mark] = foot.reword(mine[mark])
         if language is not None:
             text = wording.translated(text, language)
         if len(location.languages) > 1:
@@ -1311,6 +1340,8 @@ def build(
     decide: Callable[[list[dict[str, Any]]], tuple[dict[str, Any] | None, list[dict[str, Any]]]]
     | None = None,
     location: Place = CALIFORNIA,
+    walking: bool = False,
+    other: dict[str, list[str]] | None = None,
 ) -> Path:
     """Write the map of ``crashes`` to ``out``.
 
@@ -1342,8 +1373,10 @@ def build(
     ``drops`` (``checks.reporting.city_drops``) are shaded on each listed corner's timeline,
     and the dated changes in ``change_lists`` (the city's street change lists,
     ``checks.change_files``) and in the config's ``timeline_events`` drawn on the timeline
-    of the corner each is at.
+    of the corner each is at.  ``walking`` and ``other`` are ``page``'s.
     """
+    if walking:
+        location = foot.place(location)
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
     # city's last crash, which can be months before the records end, and not one outside
@@ -1360,12 +1393,14 @@ def build(
     box = (config.latitude, config.longitude)
     entries = change_files.items(change_lists)
     events = local.attach(
-        local.on_lists(entries, change_lists, config.city, *box),
+        local.on_lists(
+            foot.changes(entries) if walking else entries, change_lists, config.city, *box
+        ),
         corners,
         within=local.LIST_M,
         tell=False,
     )
-    own = config.timeline_events
+    own = config.walking_events if walking else config.timeline_events
     if own is not None and own not in [path.resolve() for path in change_lists]:
         events += local.attach(local.load(own, *box, config.city), corners)
         events.sort(key=lambda e: (e[2], e[3] or ""))
@@ -1430,6 +1465,8 @@ def build(
         if "directions" in location.records
         else None,
         location=location,
+        walking=walking,
+        other=other,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

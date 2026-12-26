@@ -1,0 +1,386 @@
+# The Tempo bus line on International Boulevard, for the walking map's crash timelines.
+# Each corner the line runs through (AC Transit's own page gives the date).
+- corner: 14th Avenue / International Boulevard
+  at:
+  - 37.789414
+  - -122.246179
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 17th Avenue / International Boulevard
+  at:
+  - 37.787664
+  - -122.243055
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 18th Avenue / International Boulevard
+  at:
+  - 37.78709
+  - -122.242102
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 19th Avenue / International Boulevard
+  at:
+  - 37.786465
+  - -122.241054
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 21st Avenue / International Boulevard
+  at:
+  - 37.785211
+  - -122.238958
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 22nd Avenue / International Boulevard
+  at:
+  - 37.784586
+  - -122.237903
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 23rd Avenue / International Boulevard
+  at:
+  - 37.783416
+  - -122.235956
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: International Boulevard / Miller Avenue
+  at:
+  - 37.782815
+  - -122.23496
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 27th Avenue / International Boulevard
+  at:
+  - 37.780738
+  - -122.231503
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 29th Avenue / International Boulevard
+  at:
+  - 37.779319
+  - -122.229132
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: Fruitvale Avenue / International Boulevard
+  at:
+  - 37.777621
+  - -122.225869
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 33rd Avenue / International Boulevard
+  at:
+  - 37.777017
+  - -122.224668
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 34th Avenue / International Boulevard
+  at:
+  - 37.776659
+  - -122.223869
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 35th Avenue / International Boulevard
+  at:
+  - 37.776165
+  - -122.222798
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 37th Avenue / International Boulevard
+  at:
+  - 37.775231
+  - -122.220879
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 38th Avenue / International Boulevard
+  at:
+  - 37.774797
+  - -122.21996
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 42nd Avenue / International Boulevard
+  at:
+  - 37.772956
+  - -122.216177
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: High Street / International Boulevard
+  at:
+  - 37.772351
+  - -122.214876
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 45th Avenue / International Boulevard
+  at:
+  - 37.771444
+  - -122.212942
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 47th Avenue / International Boulevard
+  at:
+  - 37.770542
+  - -122.211072
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 50th Avenue / International Boulevard
+  at:
+  - 37.76944
+  - -122.208747
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 54th Avenue / International Boulevard
+  at:
+  - 37.767838
+  - -122.205332
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 57th Avenue / International Boulevard
+  at:
+  - 37.766125
+  - -122.201686
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: International Boulevard / Seminary Avenue
+  at:
+  - 37.765121
+  - -122.199543
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 64th Avenue / International Boulevard
+  at:
+  - 37.763269
+  - -122.195654
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: Havenscourt Boulevard / International Boulevard
+  at:
+  - 37.761971
+  - -122.192905
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 70th Avenue / International Boulevard
+  at:
+  - 37.760375
+  - -122.189539
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 71st Avenue / International Boulevard
+  at:
+  - 37.760061
+  - -122.188907
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 72nd Avenue / International Boulevard
+  at:
+  - 37.759648
+  - -122.188
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 73rd Avenue / Hegenberger Road / International Boulevard
+  at:
+  - 37.759173
+  - -122.187023
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 75th Avenue / International Boulevard / Sunshine Court
+  at:
+  - 37.758475
+  - -122.185583
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 76th Avenue / International Boulevard
+  at:
+  - 37.758156
+  - -122.184893
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 78th Avenue / International Boulevard
+  at:
+  - 37.757517
+  - -122.183542
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 79th Avenue / International Boulevard
+  at:
+  - 37.757091
+  - -122.182653
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 80th Avenue / International Boulevard
+  at:
+  - 37.756648
+  - -122.181728
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 81st Avenue / International Boulevard
+  at:
+  - 37.756124
+  - -122.180627
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 82nd Avenue / International Boulevard
+  at:
+  - 37.755518
+  - -122.179405
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 83rd Avenue / International Boulevard
+  at:
+  - 37.754989
+  - -122.178444
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 85th Avenue / International Boulevard
+  at:
+  - 37.753456
+  - -122.177223
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 88th Avenue / International Boulevard
+  at:
+  - 37.751097
+  - -122.175505
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 90th Avenue / International Boulevard
+  at:
+  - 37.749695
+  - -122.174502
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 92nd Avenue / International Boulevard
+  at:
+  - 37.748625
+  - -122.17365
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 94th Avenue / International Boulevard
+  at:
+  - 37.747186
+  - -122.17261
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 95th Avenue / International Boulevard
+  at:
+  - 37.746451
+  - -122.17215
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 98th Avenue / International Boulevard
+  at:
+  - 37.744397
+  - -122.170543
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 102nd Avenue / International Boulevard
+  at:
+  - 37.74138
+  - -122.168307
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 103rd Avenue / 104th Avenue / International Boulevard
+  at:
+  - 37.740376
+  - -122.167556
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688
+- corner: 105th Avenue / International Boulevard
+  at:
+  - 37.739263
+  - -122.166744
+  date: '2020-08-09'
+  kind: other
+  label: Tempo bus line opened; earlier crashes were on the old street layout
+  source: https://www.actransit.org/node/688

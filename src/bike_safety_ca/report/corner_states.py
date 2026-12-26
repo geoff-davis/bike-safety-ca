@@ -85,7 +85,8 @@ def street_notes(ranking_path: Path) -> dict[int, dict[str, Any]]:
     what nine in ten of the ``city``'s have at most, in ``years``. None without the file; one
     decided from another ranking stops."""
     path = notes_path(ranking_path)
-    if not path.exists():
+    # The notes beside a walking ranking are the biking one's, of bike crashes.
+    if not path.exists() or ranking.walks(ranking_path):
         return {}
     held = json.loads(path.read_text())
     if held["ranking"]["sha256"] != digest(ranking_path):
@@ -627,11 +628,14 @@ def map_lists(
 
 def load(path: Path) -> States | None:
     """The corner states written beside the ranking at ``path``; ``None`` when there are
-    none. States decided from another ranking stop with ``StaleStates``."""
+    none, and for a walking ranking, as those beside it are the biking one's. States
+    decided from another ranking stop with ``StaleStates``."""
     file = path_for(path)
     try:
         held, ranked = file.stat(), path.stat()
     except FileNotFoundError:
+        return None
+    if ranking.walks(path):
         return None
     return _load(file, path, held.st_mtime_ns, held.st_size, ranked.st_mtime_ns, ranked.st_size)
 

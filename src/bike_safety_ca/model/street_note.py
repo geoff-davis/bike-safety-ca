@@ -225,11 +225,14 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     from bike_safety_ca.report import corner_states
+    from bike_safety_ca.report import ranking as lists
 
     config = load_config(args.config)
     try:
         files = ranking.inputs(config, args.crashes, args.processed, args.area)
         assert files["ways"] is not None and files["area"] is not None
+        if lists.walks(args.ranking):
+            raise ranking.RankingError(f"{args.ranking} ranks by pedestrian crashes")
         found = notes(config, args.crashes, files["ways"], files["area"], args.ranking)
     except ranking.RankingError as error:
         parser.error(str(error))

@@ -27,7 +27,7 @@ DETAIL = [
 ]
 # Read when present: tables built before they were kept lack them.  ``source`` (tims or
 # ccrs) places the latest months that only CCRS has yet (``movement.timeline``).
-OPTIONAL_DETAIL = ["LIGHTING", "source"]
+OPTIONAL_DETAIL = ["LIGHTING", "source", "PED_ACTION"]
 
 
 # What the map needs of a crash beyond the standard table's columns: the ranking's group, and
@@ -65,9 +65,11 @@ def describe(crashes: gpd.GeoDataFrame, detail: pd.DataFrame, config: Config) ->
     return out
 
 
-def load(folder: Path, config: Config, area: BaseGeometry | None) -> gpd.GeoDataFrame:
+def load(
+    folder: Path, config: Config, area: BaseGeometry | None, walking: bool = False
+) -> gpd.GeoDataFrame:
     """Located injury crashes in ``area`` with their group and the columns above."""
-    crashes = groups.load(folder, config.crs, config.child_max_age, area)
+    crashes = groups.load(folder, config.crs, config.child_max_age, area, walking)
     crashes = crashes[crashes.year.ge(config.first_year)]
     path = folder / f"crashes_merged_{crs_tag(config.crs)}.parquet"
     extra = [name for name in OPTIONAL_DETAIL if name in pq.read_schema(path).names]

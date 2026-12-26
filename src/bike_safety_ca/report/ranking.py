@@ -32,6 +32,7 @@ import pandas as pd
 
 from bike_safety_ca import links
 from bike_safety_ca.model import few_crashes
+from bike_safety_ca.model.ranking import WALKING_COLUMNS
 from bike_safety_ca.report import movement
 from crash_corners import crash_history
 
@@ -140,11 +141,21 @@ def _states(path: Path) -> Any:
     return corner_states.load(path)
 
 
+def walks(path: Path) -> bool:
+    """Whether the ranking at ``path`` is of pedestrian crashes, by its own column names
+    (``read`` gives both kinds the biking one's)."""
+    try:
+        columns = pd.read_csv(path, nrows=0).columns
+    except FileNotFoundError, pd.errors.EmptyDataError:
+        return False
+    return not set(WALKING_COLUMNS.values()).isdisjoint(columns)
+
+
 def read(path: Path) -> pd.DataFrame:
     """The ranking, each corner with the name readers see (``place_name``, see ``namer``),
     named from the whole table, so a corner near the city line takes its cross street
     from the other side too."""
-    table = pd.read_csv(path)
+    table = pd.read_csv(path).rename(columns={new: old for old, new in WALKING_COLUMNS.items()})
     if table.empty or not {"streets", "latitude", "longitude", "intersection"} <= set(table):
         return table
     name = namer(table)

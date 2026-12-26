@@ -11,6 +11,7 @@ def doc(name: str) -> str:
 
 
 MODEL_DOC = doc("forecasting_model.md")
+WALKING_DOC = doc("walking_model.md")
 # The site's plain-language page on the crash map, as its source reads on GitHub.
 CRASH_DOC = f"{REPO}/blob/main/site/methods/crashes.md"
 SHOWN = REPO.removeprefix("https://")  # how the address reads on paper

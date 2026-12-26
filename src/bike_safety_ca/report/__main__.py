@@ -28,7 +28,15 @@ from bike_safety_ca.crashes import california
 from bike_safety_ca.network import area as outlines
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network import streets as street_table
-from bike_safety_ca.report import changed, corner_states, movement, ranking, study_streets, summary
+from bike_safety_ca.report import (
+    changed,
+    corner_states,
+    movement,
+    ranking,
+    study_streets,
+    summary,
+    walking,
+)
 from bike_safety_ca.report import crashes as crash_table
 from crash_corners import age_label
 from crash_corners.io import crs_tag, read_shapes
@@ -294,7 +302,8 @@ def _deciding(args: argparse.Namespace, years: tuple[int, int] | None) -> Any:
     """``corner_states.decide`` for this run's ranking, changes and route studies, given
     the map's bike crashes (``None`` before the map is drawn)."""
     changes_file = args.out / changed.FILE
-    changes = changed.load(changes_file)
+    # The rule for corners changed since the crashes was made, and checked, for bike crashes.
+    changes = [] if args.walking else changed.load(changes_file)
     school = None
     if args.routes:
         from bike_safety_ca.site import build  # it imports the report's modules
@@ -339,6 +348,18 @@ def main() -> None:
         help="the city report's facts.json (python -m bike_safety_ca.actions): the config's"
         " {top: N} prints show its first N places; without it they are left as they are",
     )
+    parser.add_argument(
+        "--walking",
+        action="store_true",
+        help=f"with the map step alone: draw {walking.FILE}, of pedestrian crashes, from the "
+        "ranking `model --walking` wrote, in a city whose settings have walking: true",
+    )
+    parser.add_argument(
+        "--other-ranking",
+        type=Path,
+        help="the ranking the other map is drawn from (the walking one for the crash map, the "
+        "biking one with --walking): adds the switch between the two maps",
+    )
     parser.add_argument("--top", type=int, default=20, help="how many top corners (default 20)")
     parser.add_argument(
         "--routes",
@@ -367,6 +388,15 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     config = settings.load(args.config)
     steps = chosen_steps(parser, args.steps, STEPS)
+    if args.walking:
+        if not config.walking:
+            parser.error(f"--walking: {config.city}'s settings lack walking: true")
+        if list(steps) != ["map"] or args.ranking is None or args.pdf:
+            parser.error("--walking goes with the map step alone, --ranking and no --pdf")
+    # For every run: a walking ranking read as a biking one would also replace its lists.
+    wrong = walking.mixed_up(args.walking, args.ranking, args.other_ranking, config.walking)
+    if wrong:
+        parser.error(wrong)
     # The report's places for the {top: N} prints, read and checked before anything is
     # written, so facts that are not whole stop the run with every output as it was.
     places = (
@@ -379,7 +409,9 @@ def main() -> None:
     outline = read_shapes(chosen["area"]).to_crs(config.crs).union_all()
     # Read out to the edge reach: the map also shows a crash recorded just
     # outside the outline when its intersection is inside (``shown`` below).
-    nearby = crash_table.load(args.crashes, config, outline.buffer(junctions.EDGE_REACH_M))
+    nearby = crash_table.load(
+        args.crashes, config, outline.buffer(junctions.EDGE_REACH_M), args.walking
+    )
     crashes = nearby[nearby.geometry.within(outline)]
     parties = pd.read_parquet(args.crashes / "parties_merged.parquet")
     # Lasting falls in the reports of the departments the city relies on
@@ -486,7 +518,8 @@ def main() -> None:
         # The streets to study, from the city's corridor table beside its ranking folder,
         # drawn inside the city (the piece the table counts) as the report lists them.
         study, study_how = None, None
-        if args.ranking is not None:
+        # Its table is of bike crashes, so the walking map has no streets to study.
+        if args.ranking is not None and not args.walking:
             folder = args.ranking.parent.parent
             area = city.intersection(outline) if city is not None else outline
             table_rows = study_streets.table(folder)
@@ -504,11 +537,15 @@ def main() -> None:
                 table_rows, ways, area, study_streets.full_names(args.ranking), of_street
             )
             study_how = study_streets.method(folder)
+        points, people = california.map_tables(shown, parties)
+        if args.walking:
+            points["type_label"] = walking.label(points, shown, people)
         written = movement.build(
-            *california.map_tables(shown, parties),
+            points,
+            people,
             ways,
             config,
-            args.out / "crash_movement_map.html",
+            args.out / (walking.FILE if args.walking else "crash_movement_map.html"),
             centre,
             area=outline,
             offline=args.offline,
@@ -532,8 +569,12 @@ def main() -> None:
             warnings=[] if drops is None else reporting.notes(drops, short, config.city),
             drops=drops,
             change_lists=change_files.of(config.city),
+            walking=args.walking,
+            other=walking.both(args.other_ranking, args.top) if args.other_ranking else None,
         )
         logging.info("wrote %s", written)
+        if args.walking:  # the lists, prints and corner states are the biking map's
+            return
         if top is not None and args.pdf:
             if top.empty:  # the page has no risk view to print
                 logging.warning("no ranked corner in the city: predicted_risk.pdf not printed")

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from bike_safety_ca.site import build, publishable
-from bike_safety_ca.site.redraw import BEGUN, EMBEDDED, MAP, Redraw, differences, main
+from bike_safety_ca.site.redraw import BEGUN, EMBEDDED, MAP, WALKING_MAP, Redraw, differences, main
 
 NEW = "2027-01-05"
 
@@ -52,7 +52,7 @@ class Fake(Redraw):
             out = Path(said[said.index("--out") + 1])
             if self.fail and out.name.startswith(self.fail):
                 return False
-            (out / MAP).write_text(self.text)
+            (out / (WALKING_MAP if "--walking" in said else MAP)).write_text(self.text)
             (out / "crash_movement_map.pdf").write_text("new")
         if "bike_safety_ca.site" in said:
             out = Path(said[said.index("--out") + 1])
@@ -82,6 +82,27 @@ def test_the_maps_are_drawn_into_new_folders_and_a_finished_city_is_skipped(plac
     assert {p: p.read_bytes() for p in old.rglob("*") if p.is_file()} == before
     # The model is never run: only the street notes and the report.
     assert {r[1] for r in again.ran} == {"bike_safety_ca.model.street_note", "bike_safety_ca.report"}  # fmt: skip
+
+
+def test_a_city_with_a_walking_map_has_both_drawn_each_naming_the_other(place: Path) -> None:
+    old = place / "output" / "beta_r3_watch_2026-12-25c"
+    (old / WALKING_MAP).write_text(_map())
+    (old / "ranking" / "intersection_ranking_walking.csv").write_text("intersection\nA / B\n")
+    redraw = Fake(place, place, NEW)
+    redraw.maps(1)
+    folder = redraw.new("beta") / "ranking"
+    pair = [str(folder / f"intersection_ranking{x}.csv") for x in ("", "_walking")]
+    reports = [r for r in redraw.ran if r[1] == "bike_safety_ca.report" and str(folder.parent) in r]
+    drawn = {
+        "--walking" in r: [r[r.index(o) + 1] for o in ("--ranking", "--other-ranking")]
+        for r in reports
+    }
+    assert drawn == {False: pair, True: pair[::-1]} and len(reports) == 2
+    assert not any("--other-ranking" in r for r in redraw.ran if r not in reports)
+    assert (redraw.new("beta") / WALKING_MAP).read_text().endswith("// new\n")
+    redraw.compare()
+    (redraw.new("beta") / WALKING_MAP).write_text(_map(crashes=4))
+    assert differences(old, redraw.new("beta"))[0] == ["walking DATA"]
 
 
 def test_a_folder_it_did_not_begin_is_never_written_over(place: Path) -> None:

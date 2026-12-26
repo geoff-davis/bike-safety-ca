@@ -1,0 +1,205 @@
+"""The walking map: its words, the switch beside the crash map, and how the site publishes both."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from bike_safety_ca import config
+from bike_safety_ca.model import street_note
+from bike_safety_ca.model.ranking import WALKING_COLUMNS
+from bike_safety_ca.report import __main__ as command
+from bike_safety_ca.report import corner_states, movement, ranking, walking
+from bike_safety_ca.report.places import CALIFORNIA
+from bike_safety_ca.site import build as site
+
+ROOT = Path(__file__).resolve().parents[1]
+SETTINGS = config.load(ROOT / "config" / "demo_claremont.yaml")
+CORNER = {
+    "c": 1, "si": None, "n": "Ash St & 1st Ave", "lat": 34.1, "lon": -117.7, "x": 3.0, "v": True,
+    "o": 4, "t": 1.0,
+    "w": "4 bike crashes recorded in 2015 to 2025, where a similar intersection would usually "
+    "have about 1.0 over those years. Hard to explain by chance.",
+}  # fmt: skip
+
+
+def _page(walk: bool = False, other: dict[str, list[str]] | None = None) -> str:
+    location = walking.place(CALIFORNIA) if walk else CALIFORNIA
+    odd = {"y": "2015 to 2025", "c": [CORNER]}
+    return movement.page(
+        [], {}, [], SETTINGS, (34.1, -117.7), unusual=odd, location=location, walking=walk, other=other
+    )  # fmt: skip
+
+
+def test_a_map_alone_has_no_switch_and_reads_a_place_after_the_word() -> None:
+    page = _page()
+    assert "bwsw" not in page and "BWHERE" not in page and "since ${" not in page
+    # A link made for a map with the switch still opens at its place.
+    assert r'.replace(/^(biking|walking)(,|$)/,"")' in page
+
+
+def test_each_map_marks_itself_and_the_other_ones_corners() -> None:
+    lists = {"risk": [], "unusual": ["34.10000,-117.70000"]}
+    bike, walk = _page(other=lists), _page(True, lists)
+    for page, here, word in ((bike, "biking", "b"), (walk, "walking", "w")):
+        assert f'const BWHERE="{here}"' in page
+        nav = re.search(r'<nav id="bwsw".*?</nav>', page, re.DOTALL)
+        assert nav and re.findall(r"<span>(\w+)</span>", nav[0]) == ["Biking", "Walking"]
+        assert re.findall(r'data-m="(\w)" href="#\w+" aria-current', nav[0]) == [word]
+        assert f"const OTHER={json.dumps(lists, separators=(',', ':'))};" in page
+    assert "shops, services and bus stops nearby" in walk and "shops, services" not in bike
+
+
+def test_the_walking_page_speaks_of_pedestrians() -> None:
+    walk = _page(True, {"risk": [], "unusual": []})
+    assert '<h1 id="title">Pedestrian crashes, ' in walk and "walking_model.md" in walk
+    prose = walk.replace("bike-safety-ca", "").replace("Biking: bike", "")
+    assert not re.search(r"\b[Bb]ike (crash|injur)|\b[Cc]yclist", prose)
+
+
+def test_only_street_changes_for_walking_are_marked() -> None:
+    entries = [
+        {"id": 1, "changes": [{"kind": "bike_lane"}, {"kind": "crossing"}]},
+        {"id": 2, "changes": [{"kind": "bike_lane"}]},
+    ]
+    assert walking.changes(entries) == [{"id": 1, "changes": [{"kind": "crossing"}]}]
+
+
+def test_a_crash_is_described_by_the_driver_and_the_pedestrian() -> None:
+    parties = pd.DataFrame(
+        [("a", "car or truck", "left turn"), ("a", "car or truck", "parked")]
+        + [("b", "car or truck", "parked"), ("c", "car or truck", "straight")] * 1
+        + [("c", "car or truck", "straight")],
+        columns=["crash_id", "kind", "movement"],
+    )
+    still = pd.DataFrame(
+        [("e", "car or truck", "parked"), ("e", "car or truck", "stopped")], columns=parties.columns
+    )
+    parties = pd.concat([parties, still])
+    said = walking.kinds(pd.Series(list("abcde")), pd.Series(["B", None, "D", "E", "F"]), parties)
+    assert said.tolist() == [
+        "driver turning left; pedestrian in a crosswalk at an intersection",
+        "vehicle parked; pedestrian action not stated",
+        "more than one moving vehicle; pedestrian crossing outside a crosswalk",
+        "no motor vehicle recorded; pedestrian in the road or on its shoulder",
+        "more than one parked or stopped vehicle; pedestrian not in the road",
+    ]
+    # A table built before the action was kept has no such column.
+    older = walking.label(pd.DataFrame({"crash_id": ["a"]}), pd.DataFrame({"x": [1]}), parties)  # type: ignore[arg-type]
+    assert older.tolist() == ["driver turning left; pedestrian action not stated"]
+
+
+def _rankings(folder: Path) -> tuple[Path, Path]:
+    """A made-up city's two rankings in one folder, as the docs put them."""
+    held = pd.DataFrame(
+        {
+            "rank": [1, 2], "intersection": [7, 8], "streets": ["Ash St / 1st Ave", "Elm St / 1st Ave"],
+            "latitude": [34.1, 34.2], "longitude": [-117.7, -117.8],
+            "observed_bike_crashes": [9, 1], "expected_bike_crashes": [6.0, 1.0],
+            "background_bike_crashes": [1.0, 1.0], "chance_above_background": [0.99, 0.4],
+            "major": ["Arterial", "Collector"], "minor": ["Local", "Local"], "arms": [4, 4], "in_city": [True, True], "car_crashes": [3, 2], "score": [2.0, 1.0],
+        }
+    )  # fmt: skip
+    bike, walk = folder / "intersection_ranking.csv", folder / "intersection_ranking_walking.csv"
+    held.to_csv(bike, index=False)
+    held.assign(rank=[2, 1]).rename(columns=WALKING_COLUMNS).to_csv(walk, index=False)
+    return bike, walk
+
+
+def test_the_biking_ranking_s_files_are_not_read_for_the_walking_one(tmp_path: Path) -> None:
+    bike, walk = _rankings(tmp_path)
+
+    def decide(path: Path) -> corner_states.States:
+        return corner_states.States(corner_states.decide(path, crashes=[], years=(2015, 2025)))
+
+    notes = {"ranking": {"sha256": corner_states.digest(bike)}, "corners": []}
+    (tmp_path / corner_states.NOTES).write_text(json.dumps(notes))
+    corner_states.write(bike, decide(bike).data)
+    for _ in range(2):  # and again with every file of the first run there
+        assert corner_states.load(bike) is not None and corner_states.load(walk) is None
+        assert walking.both(walk, 1) == {
+            "risk": ["34.20000,-117.80000"], "unusual": ["34.10000,-117.70000"]
+        }  # fmt: skip
+        assert walking.both(bike, 1)["risk"] == ["34.10000,-117.70000"]
+        assert decide(walk).data["corners"]
+        corner_states.write(bike, decide(bike).data)
+    # The biking ranking is still held to its own files.
+    bike.write_text(bike.read_text().replace("6.0", "6.5"))
+    for read in (corner_states.load, corner_states.street_notes):
+        with pytest.raises(corner_states.StaleStates):
+            read(bike)
+
+
+def test_a_map_is_not_drawn_from_the_other_kind_of_ranking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bike, walk = _rankings(tmp_path)
+    assert walking.mixed_up(False, bike, walk, True) is None
+    assert walking.mixed_up(True, walk, bike, True) is None
+    for walks, own, other, allowed, said in (
+        (True, bike, None, True, "ranks by bike"),
+        (True, walk, walk, True, "ranks by pedestrian"),
+        (False, walk, walk, True, "ranks by pedestrian"),
+        (False, bike, bike, True, "ranks by bike"),
+        (False, bike, walk, False, "walking: true"),
+        (False, None, walk, True, "goes with --ranking"),
+        (False, bike, tmp_path / "none.csv", True, "no file"),
+    ):
+        assert said in (walking.mixed_up(walks, own, other, allowed) or "")
+    settings = str(ROOT / "config" / "oakland.yaml")
+    out, before = tmp_path / "out", sorted(tmp_path.iterdir())
+    for step, given, said in (
+        ("map", ["--walking", "--ranking", str(bike)], "ranks by bike"),
+        ("map", ["--ranking", str(walk)], "ranks by pedestrian"),  # neither walking option
+        ("summary", ["--ranking", str(walk)], "ranks by pedestrian"),
+    ):
+        monkeypatch.setattr(
+            "sys.argv", ["report", step, "--config", settings, "--out", str(out), *given]
+        )
+        with pytest.raises(SystemExit):
+            command.main()
+        assert said in capsys.readouterr().err
+    # Nor are the street notes, which are of bike crashes, made from the walking one.
+    files = dict.fromkeys(("ways", "area"), bike)
+    monkeypatch.setattr(street_note.ranking, "inputs", lambda *_: files)
+    monkeypatch.setattr("sys.argv", ["street_note", "--config", settings, "--ranking", str(walk)])
+    with pytest.raises(SystemExit):
+        street_note.main()
+    assert "ranks by pedestrian" in capsys.readouterr().err
+    assert sorted(tmp_path.iterdir()) == before and not ranking.walks(bike)
+
+
+def test_the_two_maps_are_published_together(tmp_path: Path) -> None:
+    source, out = tmp_path / "made", tmp_path / "site"
+    source.mkdir()
+    out.mkdir()
+    city = SimpleNamespace(name="Alder", folder=source, files="alder")
+    (out / "crash-map.html").write_text("<p>no switch</p>")
+    assert not site.walking_map(city, out)  # type: ignore[arg-type]
+    (source / walking.FILE).write_text("walking, with no switch")
+    with pytest.raises(ValueError, match="lacks the switch"):
+        site.walking_map(city, out)  # type: ignore[arg-type]
+    (out / "crash-map.html").write_text('<script>const BWHERE="biking"</script>')
+    with pytest.raises(ValueError, match="lacks the switch back"):
+        site.walking_map(city, out)  # type: ignore[arg-type]
+    assert not (out / site.WALKING_MAP).exists()
+    page = '<script>const BWHERE="walking"</script>'
+    (source / walking.FILE).write_text(page)
+    assert site.walking_map(city, out)  # type: ignore[arg-type]
+    assert (out / site.WALKING_MAP).read_text() == page
+    (source / walking.FILE).unlink()
+    with pytest.raises(ValueError, match="has the switch"):
+        site.walking_map(city, out)  # type: ignore[arg-type]
+
+
+def test_route_maps_are_not_told_the_mode_yet(tmp_path: Path) -> None:
+    page = tmp_path / "crash-map.html"
+    page.write_text("<html></html>")
+    assert not site.ROUTE_MODES and "{mode}" not in site.host_links(page, "../m.html", "Alder")
+    told = site.host_links(page, "../m.html", "Alder", modes=True)
+    assert '"../m.html#{mode}"' in told and '"../m.html#{mode},{lat},{lng},{zoom}"' in told
