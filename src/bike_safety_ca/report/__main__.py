@@ -352,13 +352,21 @@ def main() -> None:
         "--walking",
         action="store_true",
         help=f"with the map step alone: draw {walking.FILE}, of pedestrian crashes, from the "
-        "ranking `model --walking` wrote, in a city whose settings have walking: true",
+        "ranking `model --walking` wrote, in a city whose settings have walking: true. Without "
+        "--ranking, for a city with too few pedestrian crashes to rank, it has the recorded "
+        "crashes and the streets alone",
     )
     parser.add_argument(
         "--other-ranking",
         type=Path,
         help="the ranking the other map is drawn from (the walking one for the crash map, the "
         "biking one with --walking): adds the switch between the two maps",
+    )
+    parser.add_argument(
+        "--other-unranked",
+        action="store_true",
+        help="in place of --other-ranking, for the crash map of a city whose walking map has no "
+        "ranking: adds the switch",
     )
     parser.add_argument("--top", type=int, default=20, help="how many top corners (default 20)")
     parser.add_argument(
@@ -391,8 +399,18 @@ def main() -> None:
     if args.walking:
         if not config.walking:
             parser.error(f"--walking: {config.city}'s settings lack walking: true")
-        if list(steps) != ["map"] or args.ranking is None or args.pdf:
-            parser.error("--walking goes with the map step alone, --ranking and no --pdf")
+        if list(steps) != ["map"] or args.pdf:
+            parser.error("--walking goes with the map step alone and no --pdf")
+        if args.ranking is None and args.other_ranking is None:
+            parser.error("--walking needs --ranking, or the crash map's as --other-ranking")
+    if args.other_unranked:
+        if args.walking or not config.walking or args.other_ranking is not None:
+            parser.error(
+                "--other-unranked is for the crash map of a city whose settings have "
+                "walking: true, in place of --other-ranking"
+            )
+        if "map" not in steps:
+            parser.error("--other-unranked goes with the map step")
     # For every run: a walking ranking read as a biking one would also replace its lists.
     wrong = walking.mixed_up(args.walking, args.ranking, args.other_ranking, config.walking)
     if wrong:
@@ -520,8 +538,9 @@ def main() -> None:
         study, study_how = None, None
         # That table is of bike crashes: the walking map's streets are the ones with the most
         # pedestrian crashes on record, with no estimate.
-        if args.ranking is not None:
-            folder = args.ranking.parent.parent
+        named = args.ranking or (args.other_ranking if args.walking else None)
+        if named is not None:
+            folder = named.parent.parent
             area = city.intersection(outline) if city is not None else outline
             table_rows = pd.DataFrame() if args.walking else study_streets.table(folder)
             # Which crashes are each street's, by the street model's own match: the corridor
@@ -542,7 +561,7 @@ def main() -> None:
                 else:
                     of_street = study_streets.matched(data, [str(n) for n in table_rows.index])
             study = study_streets.lines(
-                table_rows, ways, area, study_streets.full_names(args.ranking), of_street
+                table_rows, ways, area, study_streets.full_names(named), of_street
             )
             study_how = None if args.walking else study_streets.method(folder)
         points, people = california.map_tables(shown, parties)
@@ -578,7 +597,9 @@ def main() -> None:
             drops=drops,
             change_lists=change_files.of(config.city),
             walking=args.walking,
-            other=walking.both(args.other_ranking, args.top) if args.other_ranking else None,
+            other=walking.both(args.other_ranking, args.top)
+            if args.other_ranking
+            else (walking.NONE if args.other_unranked else None),
         )
         logging.info("wrote %s", written)
         if args.walking:  # the lists, prints and corner states are the biking map's

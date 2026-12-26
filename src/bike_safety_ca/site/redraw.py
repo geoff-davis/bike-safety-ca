@@ -177,10 +177,13 @@ class Redraw:
         report = [*given, *crashes, "--out", new, "--pdf", *routes]
         if (old / WALKING_MAP).exists():
             biking, walking = crashes[-1], new / "ranking" / WALKING_RANKING
-            report += ["--other-ranking", walking]
+            # A city with too few pedestrian crashes to rank has a walking map all the same.
+            ranked = walking.is_file()
+            report += ["--other-ranking", walking] if ranked else ["--other-unranked"]
         steps.append(("report", report))
         if (old / WALKING_MAP).exists():
-            steps.append(("report", ["map", "--walking", *given, *crashes[:-1], walking,
+            steps.append(("report", ["map", "--walking", *given, *crashes[:2],
+                                     *(["--ranking", walking] if ranked else []),
                                      "--other-ranking", biking, "--out", new]))  # fmt: skip
         for module, args in steps:
             foot = "-walking" if "--walking" in args else ""

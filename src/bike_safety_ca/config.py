@@ -125,6 +125,9 @@ class Config:
     timeline_events: Path | None = None
     # The same, for the walking map (``walking``).
     walking_events: Path | None = None
+    # What a reader of the walking map should know first, such as years with reports
+    # missing: a list of notes, shown above any the reporting check finds.
+    walking_notes: tuple[str, ...] = ()
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
@@ -411,6 +414,10 @@ def load(path: str | Path) -> Config:
         raise ValueError(
             f"{path}: walking: must be true or false, without quotes, not {raw['walking']!r}"
         )
+    notes = raw.get("walking_notes") or []
+    if not isinstance(notes, list) or not all(isinstance(n, str) and n.strip() for n in notes):
+        raise ValueError(f"{path}: walking_notes: must be a list of sentences, not {notes!r}")
+    raw["walking_notes"] = tuple(notes)
     if raw.get("summer_break") is None:
         raw.pop("summer_break", None)
     config = Config(**raw)

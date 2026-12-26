@@ -43,11 +43,12 @@ WORDS = [
         "cities:",
     ),
     # The streets view: counts on record, not the street model's estimate.
-    (r"Streets to study", "Streets with the most recorded crashes"),
     (
-        r"\bstreets?\b( to study|\$\{STUDY\.length===1\?\"\":\"s\"\} to study)",
-        "streets with the most recorded crashes",
+        r'\bstreet(\$\{STUDY\.length===1\?"":"s"\}) to study',
+        r"street\1 with the most recorded crashes",
     ),
+    (r"Streets to study", "Streets with the most recorded crashes"),
+    (r"\bstreets to study", "streets with the most recorded crashes"),
     (r"more than one rider", "more than one pedestrian"),
     (r"\bbike and car crash", "pedestrian and car crash"),
     (r"\bbike crash", "pedestrian crash"),
@@ -89,7 +90,8 @@ def mixed_up(walks: bool, own: Path | None, other: Path | None, allowed: bool) -
 
     if other is not None and not allowed:
         return "--other-ranking is for a city whose settings have walking: true"
-    if other is not None and own is None:
+    # A walking map can be of a city with too few pedestrian crashes to rank.
+    if other is not None and own is None and not walks:
         return "--other-ranking goes with --ranking"
     for option, path, walked in (("--ranking", own, walks), ("--other-ranking", other, not walks)):
         if path is None:
@@ -100,6 +102,10 @@ def mixed_up(walks: bool, own: Path | None, other: Path | None, allowed: bool) -
             wanted, held = ("pedestrian", "bike") if walked else ("bike", "pedestrian")
             return f"{option}: {path} ranks by {held} crashes, and this map needs {wanted} ones"
     return None
+
+
+# ``both`` where the other map has no ranking.
+NONE: dict[str, list[str]] = {"risk": [], "unusual": []}
 
 
 def both(ranking_file: Path, top: int) -> dict[str, list[str]]:
