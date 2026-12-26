@@ -428,6 +428,21 @@ High, Oakland Technical High, Civic Center BART and downtown Los Altos at both
 widths, with and without traffic danger; and nine report, briefing and slides
 addresses returning 404. `site/published-corners.txt` is unchanged by this publish.
 
+Published on 2026-12-26 at 17:10 UTC, from main `35d72fc`: deployment `15b39c3f`;
+the one before it, `26fc7cb9`, is the rollback. The 14 route map studies are the
+exports of 2026-12-26 (PR 547): a Biking / Walking / Driving switch comes first, the
+title says which is showing, and an address can start with the mode. The guide's text
+and its two route map pictures match. The 11 cities with route maps moved to folders
+of the same date, because each city's corner list names its route study; their crash
+maps are unchanged. The same 921 files as before. Checked before the upload: no
+report, briefing or findings files (`site/publishable.py`) and `noindex` in `_headers`.
+Checked live: 919 files load, send `noindex` and match the build, apart from
+Cloudflare's email hiding, its analytics and white space; all 14 studies at 390 px in
+Biking and in Walking, from the address and with the switch; `#walking` and an older
+link without the word on Oakland's study at 390 and 1200 px; a crash map pop-up's link
+to the route map and the link back; and 154 report, briefing, slides and findings deck
+addresses returning 404. `site/published-corners.txt` is unchanged by this publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
