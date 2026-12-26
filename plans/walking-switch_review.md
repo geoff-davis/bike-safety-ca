@@ -4,7 +4,7 @@
 
 - Status: complete: all three loops accepted
 - Next action: none
-- Base commit: `c492b5996a47ebf6ec8ee5b2c2ebf46890613791` (the `walking-map` branch, pull request 546, with main at 35d72fc); snapshot: `/tmp/bsc-review/walking-switch-3-r2/`
+- Base commit: `c492b5996a47ebf6ec8ee5b2c2ebf46890613791` (the `walking-map` branch, pull request 546, with main at 35d72fc); snapshot: `/tmp/bsc-review/walking-switch-3-r3/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -242,4 +242,30 @@
 - WS-11 verified fixed. I built one synthetic city with both crash maps and two version 1 studies. The older study received the plain area link and #{lat},{lng},{zoom}. The study with the mode replacement received #{mode} and #{mode},{lat},{lng},{zoom}. This check used the current exporter syntax. I did not inspect external exports.
 - WS-12 verified fixed. In Chrome, resizing from 360 to 650 px restored the Leaflet prefix and resizing from 680 to 390 px removed it. OpenStreetMap and Data credits remained visible throughout.
 - The staged diff passed the reverse application check. All 50 selected tests passed. I did not run the full suite. No new blocking findings.
+- Verdict: accepted
+
+## Handoff, loop 3, round 3
+
+- Tree: `c475660bec500d8514a945ccb2a42323edbee739` (without this section); snapshot: `/tmp/bsc-review/walking-switch-3-r3/`
+- Why another round: pull request 546 is being squash-merged, so main cannot be merged into this
+  branch without conflicts in `config/oakland.yaml` and `docs/walking_model.md` (the same lines, as
+  546 left them and as this branch changed them). Pull request 546's final head (8ec0475, which holds
+  main at 8b43ed2) is merged in cleanly instead: only `plans/site.md` changed, a publish log entry.
+  After 546 is on main, main is merged with this branch's own files kept.
+- One code change, the staged diff: `#find{min-width:110px}` in the switch's 480 px rules of
+  `movement_map.html`. The walking map has no Streets button, so Filters moved up beside the views
+  and the search box shrank to 8 to 48 px at every phone width from 360 to 480 (28 px on the biking map at
+  480). Now it wraps to the next row.
+- In Chrome, Oakland as the site dresses it: walking at 360 px, search 186 px wide in the row with
+  Copy link and Layers, and no added row; the biking map at 360, 390 and 430 already gave it 120 to
+  160 px, over the minimum. A city without a switch does not get the rule.
+- Verification: `make lint`, `make typecheck`; `tests/test_walking_map.py`, `test_movement_page.py`,
+  `test_site.py` 577 passed. `make test` runs beside this round.
+
+## Verdict, walking-switch-3, round 3
+
+- Reviewer: bsc-reviewer-2
+- Tree: c475660bec500d8514a945ccb2a42323edbee739
+- No correctness findings in the CSS change. In Chrome, synthetic offline biking and walking maps at 360, 390, 430 and 480 px gave the search input 138–193 px with no horizontal overflow. At 481 px the minimum returned to 0. A generated map without the switch omitted the rule.
+- The staged diff passed the reverse application check. All 15 walking map tests passed. I reviewed the supplied CSS delta only and did not rerun the full suite.
 - Verdict: accepted
