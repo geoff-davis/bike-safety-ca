@@ -105,6 +105,16 @@ def test_a_city_with_a_walking_map_has_both_drawn_each_naming_the_other(place: P
     assert differences(old, redraw.new("beta"))[0] == ["walking DATA"]
 
 
+def test_a_walking_map_without_a_ranking_is_drawn_again_without_one(place: Path) -> None:
+    (place / "output" / "beta_r3_watch_2026-12-25c" / WALKING_MAP).write_text(_map())
+    redraw = Fake(place, place, NEW)
+    redraw.maps(1)
+    folder = str(redraw.new("beta"))
+    first, second = [r for r in redraw.ran if r[1] == "bike_safety_ca.report" and folder in r]
+    assert "--other-unranked" in first and "--other-ranking" not in first
+    assert "--walking" in second and "--ranking" not in second and "--other-ranking" in second
+
+
 def test_a_folder_it_did_not_begin_is_never_written_over(place: Path) -> None:
     there = place / "output" / f"beta_r3_watch_{NEW}"
     there.mkdir()

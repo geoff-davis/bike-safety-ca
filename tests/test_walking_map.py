@@ -285,3 +285,44 @@ def test_route_maps_are_told_the_mode_where_there_are_two_maps(tmp_path: Path) -
     assert "{mode}" not in site.host_links(page, "../m.html", "Alder")
     told = site.host_links(page, "../m.html", "Alder", modes=True)
     assert '"../m.html#{mode}"' in told and '"../m.html#{mode},{lat},{lng},{zoom}"' in told
+
+
+def test_a_walking_map_without_a_ranking_has_no_ranked_views_and_says_why() -> None:
+    why = "Too few crashes to rank them. This map shows recorded crashes and streets."
+    drawn = movement.page([], {}, [], SETTINGS, (34.1, -117.7), walking=True, other=walking.NONE, notes=[why], warnings=["Reports fell. More."])  # fmt: skip
+    assert "const NOTES=1;" in drawn and f'const REPORTING=["{why}","Reports fell. More."]' in drawn
+    assert "const RANKED=[];" in drawn and 'if(!RISKY)byId("v-risk").style' in drawn
+    # A phone shows the first sentence of the city's own note, not the one about reports.
+    assert 'NOTES?`<p class="wshort"><b>⚠ ${esc(parts[0][0])}' in drawn and "NOTES" not in _page()
+
+
+def test_the_citys_own_notes_keep_their_words() -> None:
+    note = "Only bike crashes are ranked here. There are too few pedestrian crashes to rank."
+    drawn = movement.page([], {}, [], SETTINGS, (34.1, -117.7), walking=True, notes=[note], warnings=["Some bike crash reports are missing."])  # fmt: skip
+    assert f'const REPORTING=["{note}","Some pedestrian crash reports are missing."]' in drawn
+
+
+def test_one_street_is_not_called_streets() -> None:
+    drawn = _page(walk=True, other=walking.NONE)
+    assert '} street${STUDY.length===1?"":"s"} with the most recorded crashes' in drawn
+    assert 'STUDY.length===1?"street":STUDY.length+" streets"' in drawn
+    assert "to study" not in drawn.lower()
+
+
+def test_the_options_for_a_city_that_cannot_be_ranked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bike, walk = _rankings(tmp_path)
+    assert walking.mixed_up(True, None, bike, True) is None
+    assert "goes with --ranking" in (walking.mixed_up(False, None, walk, True) or "")
+    on = str(ROOT / "config" / "oakland.yaml")
+    for given, said in (
+        (["map", "--walking"], "needs --ranking"),
+        (["map", "--walking", "--other-unranked", "--other-ranking", str(bike)], "in place of"),
+        (["map", "--other-unranked", "--ranking", str(bike), "--other-ranking", str(walk)], "in place of"),
+        (["summary", "--other-unranked"], "goes with the map step"),
+    ):  # fmt: skip
+        monkeypatch.setattr("sys.argv", ["report", "--config", on, *given])
+        with pytest.raises(SystemExit):
+            command.main()
+        assert said in capsys.readouterr().err

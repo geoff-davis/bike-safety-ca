@@ -1131,6 +1131,7 @@ def page(
     location: Place = CALIFORNIA,
     walking: bool = False,
     other: dict[str, list[str]] | None = None,
+    notes: Sequence[str] = (),
 ) -> str:
     """Fill the page template.
 
@@ -1173,7 +1174,8 @@ def page(
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
         "/*CREDIT*/": html.escape(credit),
         "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else location.short_credit),
-        "/*REPORTING*/": compact(warnings or []),
+        "/*REPORTING*/": compact([*notes, *(warnings or [])]),
+        "/*NOTES*/": str(len(notes)),
         "/*TIMELINE*/": compact(marks),
         "/*EVENTS*/": compact(events or []),
         "/*EVENTS_FROM*/": compact(events_from),
@@ -1235,9 +1237,10 @@ def page(
                 "/*UNUSUAL*/",
                 "/*CIRCLES*/",
                 "/*CHANGED*/",
-                "/*REPORTING*/",
             ):
                 mine[mark] = foot.reword(mine[mark])
+            told = [foot.reword(text) for text in warnings or []]
+            mine["/*REPORTING*/"] = compact([*notes, *told])
         if language is not None:
             text = wording.translated(text, language)
         if len(location.languages) > 1:
@@ -1253,7 +1256,9 @@ def page(
                     "/*DATA*/": compact([say.row(row) for row in rows]),
                     "/*UNUSUAL*/": compact(say.kinds(json.loads(fills["/*UNUSUAL*/"]))),
                     "/*RANKED*/": compact(say.ranked(ranked or [])),
-                    "/*REPORTING*/": compact([say.sentence(text) for text in warnings or []]),
+                    "/*REPORTING*/": compact(
+                        [say.sentence(text) for text in [*notes, *(warnings or [])]]
+                    ),
                     "/*EVENTS*/": compact([say.event(event) for event in events or []]),
                     "/*CHANGED*/": compact([say.changed(corner) for corner in changed or []]),
                     "/*KINDS*/": compact([{**k, "k": say(str(k["k"]))} for k in kinds or []]),
@@ -1475,6 +1480,7 @@ def build(
         location=location,
         walking=walking,
         other=other,
+        notes=config.walking_notes if walking else (),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)
