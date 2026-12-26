@@ -270,7 +270,8 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
 const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
-/*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
+/*?walking*/const NOTES=/*NOTES*/; // the first of REPORTING, which are the city's own
+/*/walking*//*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
 // "18 bike crashes since 2015. Similar corners average about 10.", then what the list adds.
 for(const k of UNUSUAL.c)k.w=`${k.o.toLocaleString("en-US")} bike crash${k.o===1?"":"es"} since ${UNUSUAL.y.slice(0,4)}. Similar corners average ${k.t<.05?"under 0.1":"about "+(k.t<9.95?k.t.toFixed(1):Math.round(k.t))}.`+k.w.replace(/^.*? would usually have (under|about) [\d.]+( over those years)?\./,"");
 const SIMILAR=`<details class="sim"><summary>What’s similar?</summary>/*?walking*/Similar in its car crashes, the size of its roads, the pedestrian crashes along its streets, and the shops, services and bus stops nearby, which partly stand in for how many people walk there. It is not a measure of risk per person./*/walking*//*!walking*/Similar in its car crashes, the size of its roads and the bike crashes along its streets. It is not a measure of risk per person./*/walking*/</details>`;
@@ -1083,6 +1084,7 @@ if(STUDY.length)map.on("viewreset",()=>setTimeout(()=>{if(stv())stName();}));
 if(STUDY.length){byId("view").insertAdjacentHTML("beforeend",'<option value="streets">streets to study</option>');
   byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-streets" data-v="streets" aria-pressed="false">/*?walking*/<span class="lg">Streets</span>/*/walking*//*!walking*/<span class="lg">Streets to study</span>/*/walking*/<span class="sh">Streets</span></button>');}
 if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;
+const RISKY=RANKED.length>0||CIRCLES.c.length>0||UNUSUAL.c.length>0;if(!RISKY)byId("v-risk").style.display="none"; // a map made with no ranking
 // Each view leads with one layer: only its marks carry numbers, and the panel is about it. The other two can be shown with it,
 // plainly, with no numbers, chosen in the key: a click on one says what it is. Over the recorded crashes the stand-out corners
 // are purple rings (on as the page opens) and the risky intersections blue square frames (off); in the risky and stand-out
@@ -1381,9 +1383,9 @@ const ys=DATA.map(r=>r.y),Y0=Math.min(...ys),Y1=Math.max(...ys),$=id=>document.g
  if(last)TIPS.years=`The crashes on record run to ${/*?own*/ym(last.ym)/*/own*//*!own*/last.ym/*/own*/}. ${TIPS.years}`;
  if(DATA.length)TIPS.age+=` ${num(none)} of the ${num(DATA.length)} crashes on this map have no age recorded.`;}
 // What each of the views offered beside the view buttons shows, and that the filters are for recorded crashes alone. The
-// Risky button is in the switch whenever the switch is shown, even with no top list (--top 0), so it is always described.
+// Risky button is in the switch even with no top list (--top 0), so it is described unless there is no ranking.
 TIPS.views=[TIPS.views,
-  RISKDEF,
+  RISKY?RISKDEF:"",
   UNUSUAL.c.length?STANDDEF:"",
   STUDY.length?STUDYDEF:"",
   "The filters apply to recorded crashes only."].filter(Boolean).join(" ");
@@ -1660,7 +1662,7 @@ const sec=(id,title,x)=>{if(!x)return "";const m=x.match(/^<h2>(?:<span tabindex
 const warnBox=()=>{if(!REPORTING.length)return "";const all=inPrint||open.has("warnmore");
   const parts=REPORTING.map(w=>{const s=w.indexOf(". ")+1||w.length;return [w.slice(0,s),w.slice(s).trim()];}),more=parts.some(([,r])=>r);
   // On a phone with the sheet lowered only this line shows (#305): the first sentence, cut to the width, hid what it meant.
-  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":'<p class="wshort"><b>⚠ Some police reports appear to be missing, so real numbers are probably higher.</b></p>'}`+
+  return `<div class="callout" role="note">${parts.map(([a,r])=>`<p><b>⚠ ${esc(a)}</b>${all&&r?" "+esc(r):""}</p>`).join("")}${all?"":/*?walking*/NOTES?`<p class="wshort"><b>⚠ ${esc(parts[0][0])}</b></p>`:/*/walking*/'<p class="wshort"><b>⚠ Some police reports appear to be missing, so real numbers are probably higher.</b></p>'}`+
     (more&&!inPrint?`<button type="button" class="lk" id="warnmore" data-f="warnmore" aria-expanded="${all}">${all?"Show less":"Read more"}</button>`:"")+"</div>";};
 function panel(lv,rows,all=rows,more=0){
   const solo=r=>r.pk.endsWith(SOLO),sites=bySite(rows),ns=Object.keys(sites).length,mid=rows.filter(r=>r.si===null||!SITE[r.si]).length;
@@ -1826,7 +1828,7 @@ const markKey=(menu)=>{const v=shown(),os=MKALL.filter(o=>o!==v&&MKOK(o));if(!os
     row("risk",sw(`<rect x="-8" y="-8" width="16" height="16" rx="2" fill="none" stroke="${MKBLUE}" stroke-width="3"/>`),`Risky intersections: the model's top ${RANKED.length}`)+
     row("kinds",sw(`<path d="M0 -9L9 0L0 9L-9 0Z" fill="none" stroke="${KCOL}" stroke-width="2.5"/>`),`One kind of crash unusually common (${KINDS.length})`)+
     row("changed",sw(`<circle r="7" fill="none" stroke="${CHGREY}" stroke-width="2" stroke-dasharray="4 3"/>`),`Changed corners, still watching (${CHW.length})`)+
-    row("streets",sw(`<path d="M-11 6L11 -6" stroke="${STCOL}" stroke-width="4" opacity=".7"/>`),/*?walking*/`The ${STUDY.length} streets with the most recorded crashes`/*/walking*//*!walking*/`Streets to study: the model's top ${STUDY.length}`/*/walking*/)+
+    row("streets",sw(`<path d="M-11 6L11 -6" stroke="${STCOL}" stroke-width="4" opacity=".7"/>`),/*?walking*/`The ${STUDY.length===1?"street":STUDY.length+" streets"} with the most recorded crashes`/*/walking*//*!walking*/`Streets to study: the model's top ${STUDY.length}`/*/walking*/)+
     (menu?"":(CHANGED.some(k=>k.s==="noted")&&(v==="unusual"||marked.has("unusual"))?`<div class="mut"><span class="chtick" style="display:inline-block;width:14px;height:14px">✓</span> by a stand-out corner: the city changed it, and it keeps its place<span class="screen">; its pop-up says when</span>.</div>`:"")+`<div class="mut">Drawn without numbers<span class="screen">: click one to see what it is</span>.${v==="crashes"?" The filters change the crashes, not the marks.":""} No mark does not mean an intersection is safe.</div>`+
       (v!=="crashes"&&marked.has("crashes")&&level()===2?`<div class="mut">Zoomed in this close, each recorded crash is a /*?directions*/${tip("collision diagram",TIPS.diagram)}/*/directions*//*!directions*/dot/*/directions*/, as in the recorded crashes view<span class="screen">: click one for its record</span>.</div>`:""));};
 // On paper a model view's key names the other layers shown with it (the checkboxes are not printed).

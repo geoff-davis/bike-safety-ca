@@ -133,7 +133,8 @@ looked at.
 - **Street changes are not in the model.** A corner rebuilt since 2015 is ranked
   on its whole record.
 - **Small cities.** With fewer than 100 pedestrian crashes at corners there is no
-  walking ranking.
+  walking ranking. Such a city can still have a walking map, of the recorded crashes
+  and the streets alone.
 
 ## The details
 
@@ -198,7 +199,15 @@ uv run python -m bike_safety_ca.report map --walking --config config/oakland.yam
   --other-ranking output/ranking/intersection_ranking.csv
 ```
 
-with `--processed`, `--crashes` and `--out` as for the crash map. The second writes
+For a city with too few pedestrian crashes to rank, give the first `--other-unranked`
+in place of `--other-ranking`, and leave `--ranking` out of the second. Its walking map
+then has the recorded crashes and Streets, and no Risky or Stand-out view.
+
+`walking_notes`, a list in the city's settings, holds what a reader of the walking map
+should know first, such as years with reports missing. The notes come before the ones
+the reporting check writes, and a phone shows the first note's first sentence.
+
+Both commands take `--processed`, `--crashes` and `--out` as for the crash map. The second writes
 `walking_map.html` beside the first's `crash_movement_map.html`, and the site
 publishes both or neither. An address may start with the word: `#walking` or
 `#walking,37.80,-122.26,15` opens the walking map from either file, and an address
