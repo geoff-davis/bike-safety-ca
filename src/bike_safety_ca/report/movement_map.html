@@ -1014,12 +1014,18 @@ const stLines=L_.svg({pane:"stline",padding:.3}),stSized=[],stHit=[];
 // Each street's number and name, by the street where they cover no other name, no listed street if that can be, and no control;
 // found again whenever the map has moved. A street with no room for its name has its number alone, on its line.
 const stNames=L_.layerGroup().addTo(stLayer),stShort=n=>shortName(n.replace(/^(M)artin (L)uther (King),? (J)(?:unio)?r\b\.?/,"$1 $2 $3 $4r"));
-// The map's own label on a listed street gives way to that name (base writes the labels again at each move).
-const stOwn=new Set(STUDY.map(s=>plainSt(stShort(s.name))));
-function stName(){stNames.clearLayers();const lp=map.getPane("labels");for(const e of lp?lp.querySelectorAll(".sl"):[])e.style.display=stv()&&stOwn.has(plainSt(stShort(e.textContent)))?"none":"";
+// The map's own label on a listed street gives way to that name (base writes the labels again at each move), and so does any other
+// street's label, or crash count, that a listed street's name or number would cover: two texts in one place read as neither.
+const stOwn=new Set(STUDY.map(s=>plainSt(stShort(s.name))));let stHid=[];
+// A text's place on the screen: its middle, half its width and height as written, and its turn. Whether one covers an upright box.
+const stText=(e,x0,y0)=>{const c=e.getBoundingClientRect(),m=/rotate\((-?[\d.]+)deg/.exec(e.style?.transform||"");return {e,x:(c.left+c.right)/2-x0,y:(c.top+c.bottom)/2-y0,w:(m?e.offsetWidth:c.width)/2,h:(m?e.offsetHeight:c.height)/2,a:m?m[1]*Math.PI/180:0};},
+  stCovers=(b,t,m=0)=>{const c=Math.cos(t.a),s=Math.sin(t.a),w=(b[2]-b[0])/2+m,h=(b[3]-b[1])/2+m,x=t.x-(b[0]+b[2])/2,y=t.y-(b[1]+b[3])/2,C=Math.abs(c),S=Math.abs(s);
+    return Math.abs(x)<w+t.w*C+t.h*S&&Math.abs(y)<h+t.w*S+t.h*C&&Math.abs(x*c+y*s)<t.w+w*C+h*S&&Math.abs(y*c-x*s)<t.h+w*S+h*C;};
+function stName(){stNames.clearLayers();for(const e of stHid)e.style.display="";stHid=[];const lp=map.getPane("labels");for(const e of lp?lp.querySelectorAll(".sl"):[])e.style.display=stv()&&stOwn.has(plainSt(stShort(e.textContent)))?"none":"";
   if(!stv())return;const sz=map.getSize(),mr=byId("map").getBoundingClientRect(),used=[],H=22,
     boxes=(el,q)=>[...(el?el.querySelectorAll(q):[])].map(e=>e.getBoundingClientRect()).filter(c=>c.width&&c.height).map(c=>[c.left-mr.left,c.top-mr.top,c.right-mr.left,c.bottom-mr.top]),
-    ctl=[...boxes(byId("map"),".leaflet-control"),...boxes(map.getPane("cityNames"),"span"),...(phone()&&!inPrint?boxes(document,"#panel"):[])],said=boxes(lp,"span"),
+    ctl=[...boxes(byId("map"),".leaflet-control"),...boxes(map.getPane("cityNames"),"span"),...(phone()&&!inPrint?boxes(document,"#panel"):[])],
+    texts=(el,q)=>[...(el?el.querySelectorAll(q):[])].map(e=>stText(e,mr.left,mr.top)).filter(o=>o.w&&o.h),said=[...texts(lp,"span"),...texts(byId("map"),".ct")],found=texts(byId("map"),".sl.hl>span"),
     hits=(a,b,m=0)=>a[0]<b[2]+m&&a[2]>b[0]-m&&a[1]<b[3]+m&&a[3]>b[1]-m;
   const P=STUDY.map(s=>s.l.flatMap(l=>{const o=[],q=l.map(x=>map.latLngToContainerPoint(x));for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],k=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8));
     if(Math.max(a.x,b.x)<0||Math.max(a.y,b.y)<0||Math.min(a.x,b.x)>sz.x||Math.min(a.y,b.y)>sz.y)continue;for(let j=0;j<=k;j++)o.push([a.x+(b.x-a.x)*j/k,a.y+(b.y-a.y)*j/k]);}return o;}).filter(p=>p[0]>0&&p[1]>0&&p[0]<sz.x&&p[1]<sz.y));
@@ -1028,14 +1034,15 @@ function stName(){stNames.clearLayers();const lp=map.getPane("labels");for(const
     for(let j=0;j<P[i].length;j+=step){const [x,y]=P[i][j];
       for(const [dx,dy] of [[w/2+off,0],[-w/2-off,0],[0,-H/2-off],[0,H/2+off],[w/2+4,-H/2],[-w/2-4,-H/2],[w/2+4,H/2],[-w/2-4,H/2]]){
         const X=x+dx,Y=y+dy,bx=[X-w/2,Y-H/2,X+w/2,Y+H/2];
-        if(bx[0]<4||bx[1]<4||bx[2]>sz.x-4||bx[3]>sz.y-4||used.some(u=>hits(bx,u,4))||ctl.some(c=>hits(bx,c,2)))continue;
-        let c=Math.hypot(x-cx,y-cy)/60+said.filter(u=>hits(bx,u)).length*4;if(best&&c>=best[0])continue;
+        if(bx[0]<4||bx[1]<4||bx[2]>sz.x-4||bx[3]>sz.y-4||used.some(u=>hits(bx,u,4))||ctl.some(c=>hits(bx,c,2))||found.some(o=>stCovers(bx,o,2)))continue;
+        let c=Math.hypot(x-cx,y-cy)/60+said.filter(o=>stCovers(bx,o,1)).length*4;if(best&&c>=best[0])continue;
         P.forEach((q,k)=>{for(const p of q)if(p[0]>bx[0]-3&&p[0]<bx[2]+3&&p[1]>bx[1]-2&&p[1]<bx[3]+2)c+=k===i?1.5:3;});
         if(!best||c<best[0])best=[c,X,Y,bx,dx<0];}}
     if(!best){bare.push(i);return;}
     used.push(best[3]);mark(i,best[1],best[2],w,`<div class="stname${best[4]?" rev":""}"><span>${s.n}</span>${esc(name)}</div>`);});
-  for(const i of bare){const free=P[i].filter(p=>![...used,...ctl].some(u=>hits([p[0]-11,p[1]-11,p[0]+11,p[1]+11],u)));if(!free.length)continue;const p=free[Math.floor(free.length/2)];
-    used.push([p[0]-11,p[1]-11,p[0]+11,p[1]+11]);mark(i,p[0],p[1],H,`<span>${STUDY[i].n}</span>`);}}
+  for(const i of bare){const at=p=>[p[0]-11,p[1]-11,p[0]+11,p[1]+11],free=P[i].filter(p=>![...used,...ctl].some(u=>hits(at(p),u))&&!found.some(o=>stCovers(at(p),o)));if(!free.length)continue;const p=free[Math.floor(free.length/2)];
+    used.push([p[0]-11,p[1]-11,p[0]+11,p[1]+11]);mark(i,p[0],p[1],H,`<span>${STUDY[i].n}</span>`);}
+  for(const o of said)if(used.some(b=>stCovers(b,o,1))){o.e.style.display="none";stHid.push(o.e);}}
 // The recorded crashes in the streets' own view: none until the map is close enough to tell them apart (STZOOM), then those on
 // the listed streets as on the crashes view and the rest small and gray under the streets; closer still, all as their diagrams.
 const stSee=(z=map.getZoom())=>z>=STZOOM,stDots=L_.layerGroup(),stCounts=L_.layerGroup().addTo(stDots),stGray=L_.svg({pane:"stgray",padding:.3}),stOver=L_.svg({pane:"stdots",padding:.3});let stDotsOf=null,stDotsAt="";
@@ -1049,6 +1056,8 @@ function stCrashes(){if(!(stv()&&marked.has("crashes")&&stSee()&&level()<2)){stD
     if(n)L_.marker(o.w,{interactive:false,keyboard:false,icon:L_.divIcon({className:"ct"/*?worst*/+("12".includes(o.sv)?" w":"")/*/worst*/,iconSize:[24,12],iconAnchor:[12,6],html:String(o.n)})}).addTo(stCounts);/*?deaths*/
     if(o.n>1&&o.sv==="1"){const p=n&&map.latLngToContainerPoint(o.w);L_.circleMarker(p?map.containerPointToLatLng({x:p.x-R*.71,y:p.y-R*.71}):o.w,{renderer:stOver,radius:Math.min(3,R*.6),stroke:false,fillColor:sevc("1"),fillOpacity:1,interactive:false}).addTo(stCounts);}/*/deaths*/}}
 let stWideAt=0;const stDraw=()=>{if(!STUDY.length)return;const w=stWide();if(w!==stWideAt){stWideAt=w;for(const [m,more] of stSized)m.setStyle({weight:w+more});}stCrashes();stName();};
+// After a jump the map moves its counts and city names only once the move is over: the names are placed again by where they are now.
+if(STUDY.length)map.on("viewreset",()=>setTimeout(()=>{if(stv())stName();}));
 if(STUDY.length){byId("view").insertAdjacentHTML("beforeend",'<option value="streets">streets to study</option>');
   byId("seg").insertAdjacentHTML("beforeend",'<button type="button" id="v-streets" data-v="streets" aria-pressed="false">/*?walking*/<span class="lg">Streets</span>/*/walking*//*!walking*/<span class="lg">Streets to study</span>/*/walking*/<span class="sh">Streets</span></button>');}
 if(RANKED.length||UNUSUAL.c.length||STUDY.length)byId("rkw").hidden=false;

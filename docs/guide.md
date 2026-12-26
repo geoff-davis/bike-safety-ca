@@ -816,7 +816,9 @@ it is cut into pieces of about 60 m, and a piece is darker the more of the
 street's bike crashes are within 200 m of its middle. The recorded crashes are
 not drawn on the whole city. From zoom 14.5 those on the five streets are, in
 the colors of the crashes view, with the rest small and gray, and at the closest
-zooms every crash is its collision diagram.
+zooms every crash is its collision diagram. A listed street's name covers no other
+listed name and no street found by the search; another street's label, or a crash
+count, that it would cover is left off until the map moves.
 
 Which crashes are a street's is the street model's own match
 (`study_streets.matched`), so they add up to the list's "on record"; a crash at
