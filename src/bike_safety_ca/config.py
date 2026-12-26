@@ -123,6 +123,8 @@ class Config:
     # Optional: a YAML list of dated changes at corners, from local knowledge, drawn on
     # the crash timeline of the corner each is at (``report.events``).
     timeline_events: Path | None = None
+    # The same, for the walking map (``walking``).
+    walking_events: Path | None = None
 
 
 # PDFs ``report map --pdf`` writes itself, which a framing must not overwrite.
@@ -394,6 +396,7 @@ def load(path: str | Path) -> Config:
         "area_points_file",
         "streets_file",
         "timeline_events",
+        "walking_events",
     ):
         if raw.get(key) is not None:
             raw[key] = (Path(path).parent / raw[key]).resolve()

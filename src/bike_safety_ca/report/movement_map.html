@@ -210,12 +210,36 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 /*?calm*/.few{position:absolute;left:50vw;top:0;transform:translateX(-50%);white-space:nowrap;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}.few[hidden]{display:none}.few button{min-height:40px;padding:0 12px;font-size:14px}@media print{.few{display:none}}
 /*/calm*//*?langs*/#langs{flex:none;margin-left:auto}#langs button{min-height:36px;padding:0 10px}
 @media screen and (max-width:640px){header #title{flex:1 1 calc(100% - 165px);min-width:0}#langs button{padding:0 8px;font-size:14px}}@media print{#langs{display:none}}body.printing #langs{display:none}
-/*/langs*/</style></head><body>
+/*/langs*//*?switch*/:root{--bwc:/*?walking*/#7d4304/*/walking*//*!walking*/#0b6560/*/walking*/}
+#bwsw{display:inline-flex;border:2px solid var(--bwc);border-radius:9px;overflow:hidden;background:#fff}
+#bwsw a{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:104px;min-height:40px;padding:0 12px;color:#1d2126;font-weight:600;text-decoration:none}
+#bwsw a+a{border-left:2px solid var(--bwc)}#bwsw a[aria-current]{background:var(--bwc);color:#fff}#bwsw a[aria-current] span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#bwsw a:focus-visible{outline:3px solid #ffb000;outline-offset:-4px}#bwsw svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#bwsw svg .s{fill:currentColor;stroke:none}
+.bwmode{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bwmode>b{background:var(--bwc);color:#fff;border-radius:6px;padding:4px 9px;font-size:13px}
+.bwmode button{min-height:30px;border:3px double #1d2126;border-radius:8px;background:#fff;color:#1d2126;font:600 13px inherit;padding:0 8px;cursor:pointer}.bwmode button[aria-pressed=true]{background:#1d2126;color:#fff}
+.leaflet-top.leaflet-left .bwmode{position:absolute;left:48px;top:0;width:max-content;max-width:calc(100vw - 130px)}@media(max-width:500px){.bwmode>b span{display:none}}@media print{.bwmode>b span{display:inline}}
+.bwp{display:none}@media print{.bwp{display:inline;background:#fff;font-size:12px;padding:2px 5px}.bwp[hidden]{display:none}}
+.sim summary{cursor:pointer;text-decoration:underline;color:#0b57a4}
+@media(max-width:760px){#bwsw{display:flex;width:100%}#bwsw a{min-width:0;min-height:40px}}@media print{#bwsw,.bwmode button{display:none!important}}
+.bwk1{display:none}
+/* On a phone the switch above names the mode, "Both" waits in the key and is on the map only while it is on (a tap turns it
+   off), and the header gives its rows to the map: the controls stay near 15% of it at 360 px. */
+@media screen and (max-width:480px){body:not(.printing) .bwmode>b,body:not(.printing) #bwboth[aria-pressed=false],body:not(.printing) #nofilt{display:none}
+  .bwmode button{min-height:36px}.bwk1{display:block;min-height:40px;margin-top:4px;padding:0 10px;border:3px double #1d2126;border-radius:8px;background:#fff;color:#1d2126;font:600 13px inherit}
+  .bwk1[aria-pressed=true]{background:#1d2126;color:#fff}.bwk1[hidden]{display:none}body:not(.printing) #rkw:not([hidden]){display:contents}header{position:relative}#lyr{order:1;position:static}#lyrbox{left:8px;top:100%}#find{min-width:110px}
+  body:not(.printing) .leaflet-control-scale-line:not(:last-child){display:none}body:not(.printing) .leaflet-control-scale-line:last-child{border-top:0;margin:0}}
+/*/switch*/</style>/*?switch*/<script>const BWHERE="/*?walking*/walking/*/walking*//*!walking*/biking/*/walking*/",
+// The other map's file, beside this one: as the report names the two, or as the site does.
+BWFILE=/crash_movement_map|walking_map/.test(location.pathname)?"/*?walking*/crash_movement_map.html/*/walking*//*!walking*/walking_map.html/*/walking*/":"/*?walking*/crash-map.html/*/walking*//*!walking*/crash-map-walking.html/*/walking*/",
+bwGo=()=>{const w=(/^#(biking|walking)(?=,|$)/.exec(location.hash)||[])[1];if(w&&w!==BWHERE)location.replace(BWFILE+location.search+location.hash);};
+bwGo();addEventListener("hashchange",bwGo);</script>
+/*/switch*/</head><body>
 /*WARN*/
 <div id="ptitle"><div class="ph"><h1 id="ptitleh">Bike crashes, /*CITY*/</h1><span id="psite" hidden>bikesafetyca.org</span></div><div id="pfilters"></div></div>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
-/*?langs*/<span id="langs" class="seg" role="group">/*LANGS*/</span>
+/*?switch*//*?walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*//*!walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*/
+/*/switch*//*?langs*/<span id="langs" class="seg" role="group">/*LANGS*/</span>
 /*/langs*/<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><details id="lyr" class="lyr"><summary>Layers</summary><div id="lyrbox"></div></details><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
@@ -246,7 +270,11 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
 const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k;const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
-const SITE={};for(const s of SITES)SITE[s.i]=s;
+/*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
+// "18 bike crashes since 2015. Similar corners average about 10.", then what the list adds.
+for(const k of UNUSUAL.c)k.w=`${k.o.toLocaleString("en-US")} bike crash${k.o===1?"":"es"} since ${UNUSUAL.y.slice(0,4)}. Similar corners average ${k.t<.05?"under 0.1":"about "+(k.t<9.95?k.t.toFixed(1):Math.round(k.t))}.`+k.w.replace(/^.*? would usually have (under|about) [\d.]+( over those years)?\./,"");
+const SIMILAR=`<details class="sim"><summary>What’s similar?</summary>/*?walking*/Similar in its car crashes, the size of its roads, the pedestrian crashes along its streets, and the shops, services and bus stops nearby, which partly stand in for how many people walk there. It is not a measure of risk per person./*/walking*//*!walking*/Similar in its car crashes, the size of its roads and the bike crashes along its streets. It is not a measure of risk per person./*/walking*/</details>`;
+/*/switch*/const SITE={};for(const s of SITES)SITE[s.i]=s;
 const COL={"bicycle":"--bicycle","car or truck":"--car","motorcycle":"--moto","pedestrian":"--ped","bus or other":"--other"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // A pale injury colour (complaint of pain, no injury) has a darker edge of its own colour to stand on the white streets; the rest a white one.
@@ -562,7 +590,7 @@ function sitePopup(s,rs){
 const L_=window.L;
 /*?langs*/// Where the page stood in the other language, when the toggle brought us here; else the address says.
 const AT=window.MAPLANG&&MAPLANG.at||location,KINDWORDS=/*KINDWORDS*/,KINDKEYS=/*KINDKEYS*/; // an address names a kind by its English word (KINDKEYS), so that it opens in any language
-/*/langs*/const hv=/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.hash.slice(1).split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
+/*/langs*/const hv=/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.hash.slice(1).replace(/^(biking|walking)(,|$)/,"").split(",").map(Number),HASHED=hv.length===3&&hv.every(isFinite); // the address gave a framing: keep it
 const ASK=new URLSearchParams(/*?langs*/AT/*/langs*//*!langs*/location/*/langs*/.search);/*?langs*/{const i=KINDKEYS.indexOf(ASK.get("pattern"));if(i>=0)ASK.set("pattern",KINDWORDS[i]);}/*/langs*/ // what the address says is shown: the view, the filters, a pattern, a corner (see address)
 // A printed framing's own name for the place it shows ("#3 · Elm Street / Oak Avenue"): its
 // paper title says which corner it is, since the street names on the map may be cut off.
@@ -920,7 +948,7 @@ const kindSee=k=>`<a href="#" data-kind="${k.c}">See these ${k.x} crashes</a>`;
 const kindPop=k=>`<div class="pm">One kind of crash unusually common, ${k.c} of ${KINDS.length}</div><b>${esc(k.n)}</b><div class="pl">${kindLine(k)}</div>${kindSee(k)}`;
 const plainSt=n=>n.replace(/^(North|South|East|West|N|S|E|W)\.? (?=\S)/,"").toLowerCase(),streetNote=k=>{if(!k.sn)return"";const s=STUDY.find(x=>plainSt(x.name)===plainSt(k.sn[0]));
   return `<div class="pl sn">${esc(k.sn[1])} ${esc(k.sn[2])}${s?` <a href="?view=streets&amp;find=${encodeURIComponent(s.name)}">See ${esc(k.sn[0])} in Streets to study</a>`:""}</div>`;};
-const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon)),kd=kindBy.get(at(k.lat,k.lon));return `<div class="pm">More crashes than similar intersections, ${k.c} of ${UNUSUAL.c.length}</div><b>${esc(k.n)}</b>${lineTag(k)}<div class="pl">${esc(k.w)}</div>${streetNote(k)}${chLine(k.lat,k.lon)}${s?`<div class="pl">${esc(s)}</div>`:""}${top?`<div class="pl">Also rank ${top.c} among the risky intersections.</div>`:""}${kd?`<div class="pl">${kindLine(kd)} ${kindSee(kd)}</div>`:""}${timeline(crashesAt(at(k.lat,k.lon)),TIMELINE,sevc,edge,EV.get(at(k.lat,k.lon)))}${see(k.lat,k.lon)}`;};
+const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon)),kd=kindBy.get(at(k.lat,k.lon));return `<div class="pm">More crashes than similar intersections, ${k.c} of ${UNUSUAL.c.length}</div><b>${esc(k.n)}</b>${lineTag(k)}<div class="pl">${esc(k.w)}</div>/*?switch*/${SIMILAR}/*/switch*/${streetNote(k)}${chLine(k.lat,k.lon)}${s?`<div class="pl">${esc(s)}</div>`:""}${top?`<div class="pl">Also rank ${top.c} among the risky intersections.</div>`:""}${kd?`<div class="pl">${kindLine(kd)} ${kindSee(kd)}</div>`:""}${timeline(crashesAt(at(k.lat,k.lon)),TIMELINE,sevc,edge,EV.get(at(k.lat,k.lon)))}${see(k.lat,k.lon)}`;};
 // Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
 const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
@@ -1496,7 +1524,7 @@ const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.pu
 /*?langs*/for(const b of document.querySelectorAll("#langs button"))b.addEventListener("click",()=>{if(!window.MAPLANG||b.lang===MAPLANG.code)return;
   const c=map.getCenter(),q=new URLSearchParams(state());MAPLANG.go(b.lang,{search:"?"+q,hash:"#"+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()]});});
 /*/langs*/const address=()=>{if(saved)return;const c=map.getCenter(),s=state().map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%2C/g,",")).join("&");
-  try{history.replaceState(null,"",location.pathname+(s?"?"+s:"")+"#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());}catch(e){}}; // a browser that will not (some, for a page on disk) leaves the address as it was
+  try{history.replaceState(null,"",location.pathname+(s?"?"+s:"")+"#"+/*?switch*/BWHERE+","+/*/switch*/c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom());}catch(e){}}; // a browser that will not (some, for a page on disk) leaves the address as it was
 // A mark with a pop-up. `of` is the crash or the corner it stands for: by it an open pop-up finds its mark again after a drawing (see draw).
 const mark=(m,of,html)=>{m.of=of;m.html=html;return m.bindPopup(html).addTo(layer);};
 // drawnAt in pixels from the window's corner, as the in-view count reads it (see draw): the address's crash uses it too.
@@ -2094,5 +2122,34 @@ function hide(){t.hidden=true;held=null;}
 document.addEventListener("click",function(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(el&&held!==el){show(e);held=el;}else hide();});
 ["mouseover","focusin"].forEach(function(n){document.addEventListener(n,show);});
 ["mouseout","focusout"].forEach(function(n){document.addEventListener(n,hide);});
-document.addEventListener("scroll",hide,true);})();
-</script></body></html>
+document.addEventListener("scroll",hide,true);})();/*?switch*/
+
+// Biking and walking: each has its own map, and this is the way between the two (docs/walking_model.md).
+// What the other map can use goes along: the view, the filters both have, and the place on the map.
+const BWKEEP=new Set(["view","who","y0","y1","area","from","to","sev","com","dk","bg"]);
+for(const a of document.querySelectorAll("#bwsw a:not([aria-current])")){const to=()=>{const c=map.getCenter(),q=new URLSearchParams(state().filter(([k])=>BWKEEP.has(k)));
+  a.href=BWFILE+(String(q)?"?"+q:"")+"#"+a.dataset.m.replace("b","biking").replace("w","walking")+","+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()];};
+  for(const e of ["pointerenter","pointerdown","focus","click"])a.addEventListener(e,to);}
+document.querySelector("#bwsw a[aria-current]").addEventListener("click",e=>e.preventDefault());
+// A corner on the same list of the other map has a second border. The key and the chip can turn it off or show those corners alone.
+const BWBOTH={risk:[],unusual:[]};let bwRings=true,bwOnly=false;
+{const on=k=>new Set(OTHER[k]);for(const [v,list,own,layer] of [["risk",RANKED,k=>circleOf.get(k.c),rkLayer],["unusual",UNUSUAL.c,k=>unOf.get(k.c),unLayer]]){const there=on(v);
+  for(const k of list){const c=there.has(k.lat.toFixed(6)+","+k.lon.toFixed(6))&&own(k);if(!c)continue;const ring=L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:c.getRadius()+4,fill:false,color:"#1d2126",weight:2,interactive:false}).addTo(layer),set=c.setRadius.bind(c);
+    c.setRadius=r=>{ring.setRadius(r+4);return set(r);};BWBOTH[v].push({c,ring,layer});}}}
+const bwBox=L_.control({position:"topleft"});bwBox.onAdd=()=>{const d=L_.DomUtil.create("div","bwmode");L_.DomEvent.disableClickPropagation(d);d.innerHTML=`<b>/*?walking*/Walking<span>: pedestrian crashes</span>/*/walking*//*!walking*/Biking<span>: bike crashes</span>/*/walking*/</b><i class="bwp">Second ring: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</i><button type="button" id="bwboth" hidden></button>`;return d;};bwBox.addTo(map);
+const bwDraw=()=>{const v=shown(),both=BWBOTH[v]||[],b=$("bwboth"),all=v==="risk"?rkAll:v==="unusual"?unAll:[],in_=new Set(both.map(x=>x.c));if(!both.length||!bwRings)bwOnly=false;
+  b.hidden=!both.length||!bwRings;document.querySelector(".bwp").hidden=b.hidden;b.innerHTML=`Both: ${both.length}${bwOnly?' <span aria-hidden="true">×</span>':""}`;b.setAttribute("aria-pressed",bwOnly);b.setAttribute("aria-label",`Show only the ${both.length} intersections on this list for both biking and walking`);
+  for(const x of both)bwRings?x.ring.addTo(x.layer):x.ring.remove();for(const c of all){const el=c.getElement&&c.getElement(),dim=bwOnly&&!in_.has(c);if(el)el.style.opacity=dim?".12":"";}};
+const bwFlip=()=>{bwOnly=!bwOnly;bwDraw();bwSync();};
+$("bwboth").addEventListener("click",()=>{bwFlip();if(!$("bwboth").offsetParent)lg.getContainer().querySelector("summary")?.focus();}); // gone from a phone's map: the key has it
+// A phone's credit line leaves out the map library's name; the credits themselves stay.
+if(window.matchMedia){const mq=matchMedia("(max-width:480px)"),own=map.attributionControl.options.prefix,to=()=>map.attributionControl.setPrefix(mq.matches?false:own);to();
+  if(mq.addEventListener)mq.addEventListener("change",to);else if(mq.addListener)mq.addListener(to);}
+const bwKey=()=>{const v=shown();if(!(BWBOTH[v]||[]).length||inPrint&&!bwRings)return "";return `<label class="bwk"><input type="checkbox" id="bwrings"> Double border: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</label><button type="button" class="bwk1">Show only these ${BWBOTH[v].length}</button>`;};
+lg.getContainer().addEventListener("change",e=>{if(e.target.id==="bwrings"){bwRings=e.target.checked;bwDraw();bwSync();}});
+lg.getContainer().addEventListener("click",e=>{if(e.target.className==="bwk1")bwFlip();});
+const bwSync=()=>{const d=lg.getContainer().querySelector(".kb")||lg.getContainer();let k=d.querySelector(".bwkey");const h=bwKey();if(!h){if(k)k.remove();return;}if(!k){k=document.createElement("div");k.className="bwkey";d.append(k);}if(k.dataset.h!==h){k.dataset.h=h;k.innerHTML=h;}
+  k.querySelector("input").checked=bwRings;const o=k.querySelector("button");o.hidden=!bwRings;o.setAttribute("aria-pressed",bwOnly);}; // in place: a new box would lose the keyboard's focus
+let bwWas="";const bwTick=()=>{const v=shown()+map.getZoom();if(v!==bwWas){bwWas=v;bwDraw();}bwSync();};
+map.on("zoomend moveend layeradd",()=>setTimeout(bwTick));byId("view").addEventListener("change",()=>setTimeout(bwTick));for(const b of document.querySelectorAll("#seg button"))b.addEventListener("click",()=>setTimeout(bwTick));bwTick();
+/*/switch*/</script></body></html>

@@ -2916,6 +2916,7 @@ def _slug(text: str) -> str:
 # ``los-altos-crash-map.html``; either is found.
 NATIVE = {
     "crash-map.html": "crash_movement_map.html",
+    "crash-map-walking.html": "walking_map.html",
     "city.pdf": "city.pdf",
     "risky-intersections.pdf": "predicted_risk.pdf",
     "top-corners.pdf": "top_corners.pdf",
@@ -5242,17 +5243,20 @@ def _coordinate(value: Any) -> TypeGuard[float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-def host_links(crash_map: Path, address: str, city: str) -> str:
+def host_links(crash_map: Path, address: str, city: str, modes: bool = False) -> str:
     """The block of links a walkbike-routes map reads from the site's bar to link its
     places to the city's crash map (walkbike-routes docs/site-export.md, "Links to a
     crash map"): ``address`` is the crash map's address from the route map, and
     ``covers`` the corners of the crashes the map holds, left out when its table of
     crashes cannot be read. The crash map opens on a ``#lat,lng,zoom`` view, which the
     route map fills in for each place. ``popups`` is the address of the crash map's
-    pop-ups for the route map's crash layers (``route_popups``), when there are some."""
+    pop-ups for the route map's crash layers (``route_popups``), when there are some.
+    With ``modes``, for a city with a walking map, the addresses hold ``{mode}``, which a
+    route map fills in with "biking" or "walking", if it can (``fills_mode``)."""
+    at = "#{mode}" if modes else ""
     entry: dict[str, Any] = {
-        "area": address,
-        "place": address + "#{lat},{lng},{zoom}",
+        "area": address + at,
+        "place": address + (at + "," if modes else "#") + "{lat},{lng},{zoom}",
         "label": f"{city} crash map",
     }
     rows = [
@@ -5503,7 +5507,7 @@ CRASH_MAP_SITE = "crash-map-site"
 CRASH_MAP_DRESS = f"<style>:root{{--link:{ACCENT}}}</style>"
 
 
-def dress_crash_map(page: Path, site: Site, city: str) -> None:
+def dress_crash_map(page: Path, site: Site, city: str, crashes: str = "bike") -> None:
     """Make a published crash map of ``city`` a page of the site: the site's name after
     its title, a description and share tags (``share_tags``), the site's icons and the
     site's link colour (``CRASH_MAP_DRESS``), at the end of its head after its own
@@ -5513,7 +5517,7 @@ def dress_crash_map(page: Path, site: Site, city: str) -> None:
     if head.end is None:
         return
     described = (
-        f"A map of the bike crashes police recorded in {city}, from the TIMS and CCRS"
+        f"A map of the {crashes} crashes police recorded in {city}, from the TIMS and CCRS"
         " crash records."
     )
     # The map names the site after its own title in the browser's tab, as it redraws.
@@ -5626,6 +5630,37 @@ def _route_links(study: dict[str, Any], slug: str) -> str:
         button + f"<details><summary>Routes to each of the {noun} ({len(maps)})</summary>"
         f'<ul class="places">{items}</ul></details>'
     )
+
+
+# The walking map, beside the crash map it is switched to and from (``report.walking``).
+WALKING_MAP = "crash-map-walking.html"
+
+
+def fills_mode(page: Path) -> bool:
+    """Whether a route map fills ``{mode}`` in: exports before the Biking and Walking switch
+    leave it in the address, and the crash map then opens away from the place asked for."""
+    return page.is_file() and r"\{mode\}" in page.read_text()
+
+
+def walking_map(city: City, folder: Path) -> bool:
+    """Copy the city's walking map, if it has one, beside its published crash map.  The two
+    are published together: one with a switch to a page that is not there is refused."""
+    source = found(city, WALKING_MAP)
+    switched = 'const BWHERE="biking"' in (folder / "crash-map.html").read_text()
+    if switched != (source is not None):
+        raise ValueError(
+            f"{city.name}: the crash map {'has' if switched else 'lacks'} the switch to a walking"
+            f" map, and the walking map is {'there' if source else 'missing'}: draw both again"
+            " (report map with --other-ranking, and with --walking)"
+        )
+    if source is not None:
+        if 'const BWHERE="walking"' not in source.read_text():
+            raise ValueError(
+                f"{city.name}: the walking map lacks the switch back to the crash map: draw it"
+                " again (report map --walking, with --other-ranking)"
+            )
+        _copy(source, folder / WALKING_MAP)
+    return switched
 
 
 def _copy(source: Path, target: Path) -> None:
@@ -6150,6 +6185,18 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             local_crash_links(out / city.id / "crash-map.html", "../", methods(site)[CRASH_PAGE][1])
         # The crash map's pop-ups link to the route studies with routes through the corner.
         route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
+        if walking_map(city, out / city.id):
+            add_bar(
+                out / city.id / WALKING_MAP,
+                "../",
+                [(city.name, "index.html"), ("Crash map", None)],
+                insert=True,
+                guide=bool(site.guide),
+                # The guide's walkthrough of the crash map, when it has one.
+                section=CRASH_GUIDE if _in_guide(site, CRASH_GUIDE) else "",
+            )
+            dress_crash_map(out / city.id / WALKING_MAP, site, city.name, "pedestrian")
+            route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
@@ -6161,7 +6208,12 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 or (f"Routes to all {_noun(study)}" if maps else study["study"])
             )
             # Every city has a crash map (checked above), so its route maps link to it.
-            crashes = host_links(out / city.id / "crash-map.html", "../crash-map.html", city.name)
+            crashes = host_links(
+                out / city.id / "crash-map.html",
+                "../crash-map.html",
+                city.name,
+                modes=(out / city.id / WALKING_MAP).is_file() and fills_mode(folder / "map.html"),
+            )
             # The same crash map, a link of its own in the bar of every map of the study.
             to_crashes = crash_links("../crash-map.html", city.name)
             add_bar(

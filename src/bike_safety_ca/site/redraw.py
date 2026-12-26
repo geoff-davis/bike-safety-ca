@@ -47,13 +47,16 @@ from bike_safety_ca.site import build
 from bike_safety_ca.site.publishable import private_files
 
 MAP = "crash_movement_map.html"
+# A city with a walking map has both, each drawn from its own ranking and naming the other's.
+WALKING_MAP = "walking_map.html"
+WALKING_RANKING = "intersection_ranking_walking.csv"
 # In a new folder until it is finished: only a folder with it, naming that folder, is this
 # command's to clear away and begin again.
 BEGUN = ".redraw-begun"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}[a-z]?$")
 # Made again in the new folder, so not copied from the old one.
 REMADE = ("*.log", "unusual_list*", "top_corners*", "*.pdf", "rough_change.json",
-          "corner_states.json", "street_notes.json", BEGUN, MAP)  # fmt: skip
+          "corner_states.json", "street_notes.json", BEGUN, MAP, WALKING_MAP)  # fmt: skip
 # The crash map's own data, by the names its script gives them.
 EMBEDDED = ("DATA", "SITES", "RANKED", "UNUSUAL", "CHANGED", "KINDS", "STUDY", "CIRCLES")
 # The cities pictured: the largest, a dense one, a small one and a spread-out one.
@@ -171,9 +174,17 @@ class Redraw:
         if (old / "rough_change.json").exists():
             steps.append(("checks.rough_change", [*given, "--out", new]))
         steps.append(("model.street_note", [*given, *crashes]))
-        steps.append(("report", [*given, *crashes, "--out", new, "--pdf", *routes]))
+        report = [*given, *crashes, "--out", new, "--pdf", *routes]
+        if (old / WALKING_MAP).exists():
+            biking, walking = crashes[-1], new / "ranking" / WALKING_RANKING
+            report += ["--other-ranking", walking]
+        steps.append(("report", report))
+        if (old / WALKING_MAP).exists():
+            steps.append(("report", ["map", "--walking", *given, *crashes[:-1], walking,
+                                     "--other-ranking", biking, "--out", new]))  # fmt: skip
         for module, args in steps:
-            log = self.out / "logs" / f"{city}-{module}.log"
+            foot = "-walking" if "--walking" in args else ""
+            log = self.out / "logs" / f"{city}-{module}{foot}.log"
             if not self.run(["-m", f"bike_safety_ca.{module}", *args], log):
                 return f"{city}: {module} failed, see {log}"
         self._done(city).parent.mkdir(parents=True, exist_ok=True)
@@ -356,7 +367,11 @@ def differences(old: Path, new: Path) -> tuple[list[str], int]:
     if MAP in a ^ b or MAP not in a:
         return found, 0
     was, now = embedded(old / MAP), embedded(new / MAP)
-    return found + [name for name in EMBEDDED if was[name] != now[name]], len(was["DATA"])
+    found += [name for name in EMBEDDED if was[name] != now[name]]
+    if (old / WALKING_MAP).exists() and (new / WALKING_MAP).exists():
+        on_foot = embedded(old / WALKING_MAP), embedded(new / WALKING_MAP)
+        found += [f"walking {name}" for name in EMBEDDED if on_foot[0][name] != on_foot[1][name]]
+    return found, len(was["DATA"])
 
 
 def before_and_after(date: str, rows: Sequence[tuple[str, str]]) -> str:

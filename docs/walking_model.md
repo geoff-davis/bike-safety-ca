@@ -184,6 +184,30 @@ single corners and go to `output/`, as the bike ranking's files do. Run the
 first again after rebuilding the streets: a table made for other corners is
 refused.
 
+### The map
+
+The walking map is the crash map drawn again for pedestrian crashes, and the two
+are switched between with Biking and Walking. Each is given the other's ranking:
+
+```bash
+uv run python -m bike_safety_ca.report map --config config/oakland.yaml \
+  --ranking output/ranking/intersection_ranking.csv \
+  --other-ranking output/ranking/intersection_ranking_walking.csv
+uv run python -m bike_safety_ca.report map --walking --config config/oakland.yaml \
+  --ranking output/ranking/intersection_ranking_walking.csv \
+  --other-ranking output/ranking/intersection_ranking.csv
+```
+
+with `--processed`, `--crashes` and `--out` as for the crash map. The second writes
+`walking_map.html` beside the first's `crash_movement_map.html`, and the site
+publishes both or neither. An address may start with the word: `#walking` or
+`#walking,37.80,-122.26,15` opens the walking map from either file, and an address
+without it opens the crash map as before.
+
+The walking map has no collision diagrams, since reports do not say which leg of
+the intersection a pedestrian was crossing. It also has no streets to study or
+bike projects: those are worked out from, and for, bike crashes.
+
 The test's own scripts are not in the repository, so the figures above cannot be
 rerun from it. A test (`tests/test_walking_model.py`) checks that Oakland's
 lists are the validated ones, on a machine that has the crash tables.
