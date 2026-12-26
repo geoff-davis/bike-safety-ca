@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: complete: accepted by both reviewers (first loop in round 3, second loop in round 2)
+- Status: complete: all three loops accepted
 - Next action: none
-- Base commit: `c492b5996a47ebf6ec8ee5b2c2ebf46890613791` (the `walking-map` branch, pull request 546, with main at 35d72fc); snapshot: `/tmp/bsc-review/walking-switch-2-r2/`
+- Base commit: `c492b5996a47ebf6ec8ee5b2c2ebf46890613791` (the `walking-map` branch, pull request 546, with main at 35d72fc); snapshot: `/tmp/bsc-review/walking-switch-3-r2/`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -187,4 +187,59 @@
 - Tree: fc9dd7523e721eba44cfd342bf3a441ea3f84329
 - WS-07 through WS-10 verified fixed. Synthetic Chrome checks on the walking map at 800 px and the biking map at 390 px showed the age band only for the intended party and “Both: 1” for two nearby corners with one shared match. The original checkbox retained focus through off, pan, on and pan. The switch links preserved both commute and darkness filters in both directions.
 - I found no regression in the fixes. The staged diff passed the reverse application check. All 438 tests in test_walking_map.py, test_movement_page.py and test_report.py passed. I did not run the full suite.
+- Verdict: accepted
+
+## Third loop
+
+- Loop ID and round: `walking-switch-3`, round 1 of at most 3: two additions after pull request 548 opened
+- Implementer: `bsc-implementer` (Claude), pane `wF:p9`; reviewer: `bsc-reviewer-2` (Codex), pane `wF:p6`
+- Expires (UTC): `2026-12-26T18:34:53Z`
+
+## Handoff, loop 3, round 1
+
+- Tree: `8f3dcdcd63661ddc8a557326e1862e065a8532a6` (without this section); snapshot: `/tmp/bsc-review/walking-switch-3-r2/`
+- Phone controls (`movement_map.html`, all inside `/*?switch*/`, screen up to 480 px): the aim is
+  controls over at most about 15% of the map at 360 and 390 px, and no less room than a map
+  without the switch. The mode badge is off the map, as the switch above says it; "Both" is a button
+  in the key, and its chip is on the map only while it is on; "The crash filters do not apply" is
+  hidden; Layers sits beside Copy link and its menu hangs from the header; the scale is one line
+  and the credit drops the "Leaflet" prefix. Wide screens and print are to stay as they were.
+- Mode links (`site/build.py`): the `ROUTE_MODES` hold is gone, so a city with a walking map tells
+  its route maps `{mode}`; route studies exported since 2026-12-26 fill it in. Other cities' links
+  are as before.
+- Measured in Chrome (key closed, Oakland as the site dresses it): 11.8 to 14.5% at 360 px and 8.1 to
+  9.4% at 390, every view, both maps; it was up to 28.4% before. The live map without a switch
+  is 14.7 to 19.8% and 10.0 to 10.8%. By phone: the key's button on, chip, off, rings off, Layers
+  menu on screen, focus to "Key" when the chip goes. Route map links opened each map in its mode.
+- Verification: `make lint`, `make typecheck`, `make test` (2,901 passed, 1 skipped) on this tree.
+- Settled decisions: as in round 1 of the first loop. On a phone Layers is drawn after the search box
+  though it comes before it in the page, as Print already is.
+
+## Verdict, walking-switch-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: 8f3dcdcd63661ddc8a557326e1862e065a8532a6
+- WS-11 (confirmed, blocking) — site/build.py:2022–2036,6204–6225 and report/movement_map.html:593. A city with a walking map and a pre-switch version 1 route export still passes route_studies_in. The build now sends every study the new place template. A map that fills only lat, lng and zoom leaves ../crash-map.html#{mode},34.06,-118.04,16. Chrome opened the synthetic map with HASHED false at zoom 14 near 34.05,-118.05, losing the requested place. Keep the old template for exports without mode support, or handle an unfilled mode token (literal and URL-encoded) as biking before parsing the position. Test an older and a mode-aware study in the same city.
+- WS-12 (confirmed, nonblocking) — report/movement_map.html:2145. The Leaflet prefix follows the initial width only. In Chrome, loading at 360 px then resizing to 650 px left the prefix off. Starting wide and narrowing leaves it on. Use the existing 480 px media query change pattern and restore the original prefix on wide screens.
+- Verification: 576 tests passed in test_walking_map.py, test_movement_page.py and test_site.py. The staged diff passed the reverse application check. At 360 px in Chrome the key button activated the chip, and dismissing the chip returned focus to Key. I simulated the older export’s substitution with synthetic offline pages. I did not inspect external route exports or run the full suite.
+- Verdict: changes required
+
+## Handoff, loop 3, round 2
+
+- Tree: `25942675fd7edf1bfbfe897e65a3c33a0a9c3705` (without this section); snapshot: `/tmp/bsc-review/walking-switch-3-r2/`
+- WS-11 fixed: `site.fills_mode` reads each study's own map page; only one whose code replaces
+  `{mode}` is given it, so an older study in the same city keeps the plain address. All 14 studies
+  now on the site have it. Tested with an older and a newer page.
+- WS-12 fixed: the credit's prefix follows the 480 px query both ways and comes back as it was. In
+  Chrome: 360 to 650 px brings it back, 1200 to 390 px takes it away.
+- Verification: `make lint`, `make typecheck`; `tests/test_walking_map.py`, `test_movement_page.py`,
+  `test_site.py` 577 passed. Coverage at 360 px is unchanged. `make test` runs beside this round.
+
+## Verdict, walking-switch-3, round 2
+
+- Reviewer: bsc-reviewer-2
+- Tree: 25942675fd7edf1bfbfe897e65a3c33a0a9c3705
+- WS-11 verified fixed. I built one synthetic city with both crash maps and two version 1 studies. The older study received the plain area link and #{lat},{lng},{zoom}. The study with the mode replacement received #{mode} and #{mode},{lat},{lng},{zoom}. This check used the current exporter syntax. I did not inspect external exports.
+- WS-12 verified fixed. In Chrome, resizing from 360 to 650 px restored the Leaflet prefix and resizing from 680 to 390 px removed it. OpenStreetMap and Data credits remained visible throughout.
+- The staged diff passed the reverse application check. All 50 selected tests passed. I did not run the full suite. No new blocking findings.
 - Verdict: accepted

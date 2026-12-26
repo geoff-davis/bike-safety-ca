@@ -221,6 +221,13 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 .bwp{display:none}@media print{.bwp{display:inline;background:#fff;font-size:12px;padding:2px 5px}.bwp[hidden]{display:none}}
 .sim summary{cursor:pointer;text-decoration:underline;color:#0b57a4}
 @media(max-width:760px){#bwsw{display:flex;width:100%}#bwsw a{min-width:0;min-height:40px}}@media print{#bwsw,.bwmode button{display:none!important}}
+.bwk1{display:none}
+/* On a phone the switch above names the mode, "Both" waits in the key and is on the map only while it is on (a tap turns it
+   off), and the header gives its rows to the map: the controls stay near 15% of it at 360 px. */
+@media screen and (max-width:480px){body:not(.printing) .bwmode>b,body:not(.printing) #bwboth[aria-pressed=false],body:not(.printing) #nofilt{display:none}
+  .bwmode button{min-height:36px}.bwk1{display:block;min-height:40px;margin-top:4px;padding:0 10px;border:3px double #1d2126;border-radius:8px;background:#fff;color:#1d2126;font:600 13px inherit}
+  .bwk1[aria-pressed=true]{background:#1d2126;color:#fff}.bwk1[hidden]{display:none}body:not(.printing) #rkw:not([hidden]){display:contents}header{position:relative}#lyr{order:1;position:static}#lyrbox{left:8px;top:100%}
+  body:not(.printing) .leaflet-control-scale-line:not(:last-child){display:none}body:not(.printing) .leaflet-control-scale-line:last-child{border-top:0;margin:0}}
 /*/switch*/</style>/*?switch*/<script>const BWHERE="/*?walking*/walking/*/walking*//*!walking*/biking/*/walking*/",
 // The other map's file, beside this one: as the report names the two, or as the site does.
 BWFILE=/crash_movement_map|walking_map/.test(location.pathname)?"/*?walking*/crash_movement_map.html/*/walking*//*!walking*/walking_map.html/*/walking*/":"/*?walking*/crash-map.html/*/walking*//*!walking*/crash-map-walking.html/*/walking*/",
@@ -2133,11 +2140,16 @@ const bwBox=L_.control({position:"topleft"});bwBox.onAdd=()=>{const d=L_.DomUtil
 const bwDraw=()=>{const v=shown(),both=BWBOTH[v]||[],b=$("bwboth"),all=v==="risk"?rkAll:v==="unusual"?unAll:[],in_=new Set(both.map(x=>x.c));if(!both.length||!bwRings)bwOnly=false;
   b.hidden=!both.length||!bwRings;document.querySelector(".bwp").hidden=b.hidden;b.innerHTML=`Both: ${both.length}${bwOnly?' <span aria-hidden="true">×</span>':""}`;b.setAttribute("aria-pressed",bwOnly);b.setAttribute("aria-label",`Show only the ${both.length} intersections on this list for both biking and walking`);
   for(const x of both)bwRings?x.ring.addTo(x.layer):x.ring.remove();for(const c of all){const el=c.getElement&&c.getElement(),dim=bwOnly&&!in_.has(c);if(el)el.style.opacity=dim?".12":"";}};
-$("bwboth").addEventListener("click",()=>{bwOnly=!bwOnly;bwDraw();});
-const bwKey=()=>{const v=shown();if(!(BWBOTH[v]||[]).length||inPrint&&!bwRings)return "";return `<label class="bwk"><input type="checkbox" id="bwrings"> Double border: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</label>`;};
-lg.getContainer().addEventListener("change",e=>{if(e.target.id==="bwrings"){bwRings=e.target.checked;bwDraw();}});
+const bwFlip=()=>{bwOnly=!bwOnly;bwDraw();bwSync();};
+$("bwboth").addEventListener("click",()=>{bwFlip();if(!$("bwboth").offsetParent)lg.getContainer().querySelector("summary")?.focus();}); // gone from a phone's map: the key has it
+// A phone's credit line leaves out the map library's name; the credits themselves stay.
+if(window.matchMedia){const mq=matchMedia("(max-width:480px)"),own=map.attributionControl.options.prefix,to=()=>map.attributionControl.setPrefix(mq.matches?false:own);to();
+  if(mq.addEventListener)mq.addEventListener("change",to);else if(mq.addListener)mq.addListener(to);}
+const bwKey=()=>{const v=shown();if(!(BWBOTH[v]||[]).length||inPrint&&!bwRings)return "";return `<label class="bwk"><input type="checkbox" id="bwrings"> Double border: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</label><button type="button" class="bwk1">Show only these ${BWBOTH[v].length}</button>`;};
+lg.getContainer().addEventListener("change",e=>{if(e.target.id==="bwrings"){bwRings=e.target.checked;bwDraw();bwSync();}});
+lg.getContainer().addEventListener("click",e=>{if(e.target.className==="bwk1")bwFlip();});
 const bwSync=()=>{const d=lg.getContainer().querySelector(".kb")||lg.getContainer();let k=d.querySelector(".bwkey");const h=bwKey();if(!h){if(k)k.remove();return;}if(!k){k=document.createElement("div");k.className="bwkey";d.append(k);}if(k.dataset.h!==h){k.dataset.h=h;k.innerHTML=h;}
-  k.querySelector("input").checked=bwRings;}; // in place: a new box would lose the keyboard's focus
+  k.querySelector("input").checked=bwRings;const o=k.querySelector("button");o.hidden=!bwRings;o.setAttribute("aria-pressed",bwOnly);}; // in place: a new box would lose the keyboard's focus
 let bwWas="";const bwTick=()=>{const v=shown()+map.getZoom();if(v!==bwWas){bwWas=v;bwDraw();}bwSync();};
 map.on("zoomend moveend layeradd",()=>setTimeout(bwTick));byId("view").addEventListener("change",()=>setTimeout(bwTick));for(const b of document.querySelectorAll("#seg button"))b.addEventListener("click",()=>setTimeout(bwTick));bwTick();
 /*/switch*/</script></body></html>

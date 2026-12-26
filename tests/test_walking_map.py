@@ -102,6 +102,21 @@ def test_the_switch_and_the_key_keep_what_the_reader_set() -> None:
     assert 'id="bwrings">' in page and 'k.querySelector("input").checked=bwRings' in page
 
 
+def test_on_a_phone_both_waits_in_the_key() -> None:
+    script = _page_script(
+        [], unusual={"y": "2015 to 2025", "c": [CORNER]}, other={"risk": [], "unusual": ["34.100000,-117.700000"]}
+    )  # fmt: skip
+    page = "T_.meta={'#bwsw a[aria-current]':T_.el('a'),'.bwp':T_.el('i')};T_.ids.bwboth=T_.el('b');Object.getPrototypeOf(T_.el('i')).remove=()=>{};"
+    said = _node(page, script, "bwFlip();const on=bwOnly;bwFlip();console.log(JSON.stringify([on,bwOnly]));")  # fmt: skip
+    assert said == [False, False]  # no list is showing: there is nothing to pick out
+    drawn = _page(other={"risk": [], "unusual": []})
+    # The chip is off a phone's map until it is on, and the key's button turns it on.
+    assert "body:not(.printing) #bwboth[aria-pressed=false]" in drawn
+    assert 'class="bwk1">Show only these ${BWBOTH[v].length}</button>' in drawn
+    # None of it reaches a map without the switch.
+    assert "bwk1" not in _page() and "setPrefix" not in _page()
+
+
 def test_only_street_changes_for_walking_are_marked() -> None:
     entries = [
         {"id": 1, "changes": [{"kind": "bike_lane"}, {"kind": "crossing"}]},
@@ -237,9 +252,17 @@ def test_the_two_maps_are_published_together(tmp_path: Path) -> None:
         site.walking_map(city, out)  # type: ignore[arg-type]
 
 
-def test_route_maps_are_not_told_the_mode_yet(tmp_path: Path) -> None:
+def test_only_a_route_map_that_fills_the_mode_in_is_told_it(tmp_path: Path) -> None:
+    older, newer = tmp_path / "older.html", tmp_path / "newer.html"
+    older.write_text(r"const fill=u=>u.replace(/\{lat\}/g,lat);")
+    newer.write_text(r"const word=u=>u.replace(/\{mode\}/g,w);")
+    assert site.fills_mode(newer) and not site.fills_mode(older)
+    assert not site.fills_mode(tmp_path / "none.html")
+
+
+def test_route_maps_are_told_the_mode_where_there_are_two_maps(tmp_path: Path) -> None:
     page = tmp_path / "crash-map.html"
     page.write_text("<html></html>")
-    assert not site.ROUTE_MODES and "{mode}" not in site.host_links(page, "../m.html", "Alder")
+    assert "{mode}" not in site.host_links(page, "../m.html", "Alder")
     told = site.host_links(page, "../m.html", "Alder", modes=True)
     assert '"../m.html#{mode}"' in told and '"../m.html#{mode},{lat},{lng},{zoom}"' in told

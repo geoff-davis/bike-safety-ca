@@ -5251,8 +5251,8 @@ def host_links(crash_map: Path, address: str, city: str, modes: bool = False) ->
     crashes cannot be read. The crash map opens on a ``#lat,lng,zoom`` view, which the
     route map fills in for each place. ``popups`` is the address of the crash map's
     pop-ups for the route map's crash layers (``route_popups``), when there are some.
-    With ``modes`` the addresses hold ``{mode}``, which a route map with the Biking and
-    Walking switch fills in with "biking" or "walking" (see ``ROUTE_MODES``)."""
+    With ``modes``, for a city with a walking map, the addresses hold ``{mode}``, which a
+    route map fills in with "biking" or "walking", if it can (``fills_mode``)."""
     at = "#{mode}" if modes else ""
     entry: dict[str, Any] = {
         "area": address + at,
@@ -5634,9 +5634,12 @@ def _route_links(study: dict[str, Any], slug: str) -> str:
 
 # The walking map, beside the crash map it is switched to and from (``report.walking``).
 WALKING_MAP = "crash-map-walking.html"
-# Whether route maps are told which of the two to open.  Off until a route study is exported
-# with the Biking and Walking switch: an older route map would show ``{mode}`` as it stands.
-ROUTE_MODES = False
+
+
+def fills_mode(page: Path) -> bool:
+    """Whether a route map fills ``{mode}`` in: exports before the Biking and Walking switch
+    leave it in the address, and the crash map then opens away from the place asked for."""
+    return page.is_file() and r"\{mode\}" in page.read_text()
 
 
 def walking_map(city: City, folder: Path) -> bool:
@@ -6209,7 +6212,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
                 out / city.id / "crash-map.html",
                 "../crash-map.html",
                 city.name,
-                modes=ROUTE_MODES and (out / city.id / WALKING_MAP).is_file(),
+                modes=(out / city.id / WALKING_MAP).is_file() and fills_mode(folder / "map.html"),
             )
             # The same crash map, a link of its own in the bar of every map of the study.
             to_crashes = crash_links("../crash-map.html", city.name)
