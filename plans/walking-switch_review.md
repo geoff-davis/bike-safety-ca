@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: second loop, round 1: changes required (first loop accepted in round 3)
-- Next action: the implementer fixes WS-07 to WS-10, then `bsc-reviewer-2` reviews round 2
-- Base commit: `2661beedaab6112b7f18dfff1dc1b4671e187605` (the `walking-map` branch, pull request 546, reviewed as `walking-model`); snapshot: `/tmp/bsc-review/walking-switch-r3/`
-- Open findings: WS-07, WS-08, WS-09 (blocking), WS-10
+- Status: complete: accepted by both reviewers (first loop in round 3, second loop in round 2)
+- Next action: none
+- Base commit: `c492b5996a47ebf6ec8ee5b2c2ebf46890613791` (the `walking-map` branch, pull request 546, with main at 35d72fc); snapshot: `/tmp/bsc-review/walking-switch-2-r2/`
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -159,3 +159,32 @@
 - WS-10 (confirmed, risk 2, nonblocking) — report/movement_map.html:2122. On the walking map with ?view=risk&who=child&com=1&dk=1, the Biking link keeps view and who but silently drops school commute hours and after dark. Both controls have the same meaning on both pages. Include com and dk in BWKEEP to preserve those selections.
 - Verification: 585 tests passed across test_walking_map.py, test_movement_page.py, test_redraw.py and test_site.py. I used synthetic party entries and offline Chrome maps for the reproductions.
 - Verdict: changes required
+
+## Handoff, loop 2, round 2
+
+- Tree: `fc9dd7523e721eba44cfd342bf3a441ea3f84329` (without this section); snapshot: `/tmp/bsc-review/walking-switch-2-r2/`
+  (`staged.diff` is the fixes alone; `whole.diff` is the whole change against pull request 546)
+- The user extended this loop on 2026-12-26 ("if we need more reviews, we can extend the review
+  loop"); it now expires at 2026-12-26T18:13:23Z. The branch now holds main at 35d72fc (pull request 547, no code).
+- WS-07 fixed: `party_entry` and `crash_rows` take `about`, the kind of party the map is about;
+  `build` passes the pedestrian for the walking map. On Oakland's, every crash the child filter
+  keeps has a child pedestrian in its pop-up (386 of 386), and no cyclist's age is shown.
+- WS-08 fixed: `walking.both` writes six decimals and the template matches on six. Oakland's
+  "Both" stays 9 on each stand-out map.
+- WS-09 fixed: the key's label no longer holds the state; `bwSync` sets `checked` on the box that
+  is there. By keyboard in Chrome on both maps: off, pan, on, pan; focus stays on the box.
+- WS-10 fixed: `com` and `dk` are in `BWKEEP`; both boxes arrive checked, each way.
+- New tests for each in `tests/test_walking_map.py`; they fail on the code before the fixes.
+- Verification: `make lint`, `make typecheck` pass; `tests/test_walking_map.py` 13 passed. All 22
+  cities' biking maps drawn without the switch from this code differ from main's only in the line
+  that reads the address and one line break. `make check` runs beside this round and must pass
+  before the commit.
+- Settled decisions: as in round 1 of the first loop.
+
+## Verdict, walking-switch-2, round 2
+
+- Reviewer: bsc-reviewer-2
+- Tree: fc9dd7523e721eba44cfd342bf3a441ea3f84329
+- WS-07 through WS-10 verified fixed. Synthetic Chrome checks on the walking map at 800 px and the biking map at 390 px showed the age band only for the intended party and “Both: 1” for two nearby corners with one shared match. The original checkbox retained focus through off, pan, on and pan. The switch links preserved both commute and darkness filters in both directions.
+- I found no regression in the fixes. The staged diff passed the reverse application check. All 438 tests in test_walking_map.py, test_movement_page.py and test_report.py passed. I did not run the full suite.
+- Verdict: accepted

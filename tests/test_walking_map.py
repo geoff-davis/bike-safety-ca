@@ -9,12 +9,13 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from test_movement_page import _node, _page_script
 
 from bike_safety_ca import config
 from bike_safety_ca.model import street_note
 from bike_safety_ca.model.ranking import WALKING_COLUMNS
 from bike_safety_ca.report import __main__ as command
-from bike_safety_ca.report import corner_states, movement, ranking, walking
+from bike_safety_ca.report import codes, corner_states, movement, ranking, walking
 from bike_safety_ca.report.places import CALIFORNIA
 from bike_safety_ca.site import build as site
 
@@ -44,7 +45,7 @@ def test_a_map_alone_has_no_switch_and_reads_a_place_after_the_word() -> None:
 
 
 def test_each_map_marks_itself_and_the_other_ones_corners() -> None:
-    lists = {"risk": [], "unusual": ["34.10000,-117.70000"]}
+    lists = {"risk": [], "unusual": ["34.100000,-117.700000"]}
     bike, walk = _page(other=lists), _page(True, lists)
     for page, here, word in ((bike, "biking", "b"), (walk, "walking", "w")):
         assert f'const BWHERE="{here}"' in page
@@ -60,6 +61,45 @@ def test_the_walking_page_speaks_of_pedestrians() -> None:
     assert '<h1 id="title">Pedestrian crashes, ' in walk and "walking_model.md" in walk
     prose = walk.replace("bike-safety-ca", "").replace("Biking: bike", "")
     assert not re.search(r"\b[Bb]ike (crash|injur)|\b[Cc]yclist", prose)
+
+
+@pytest.mark.parametrize(
+    ("about", "ages"),
+    [(codes.PEDESTRIAN, ["18 or under", ""]), (codes.BICYCLE, ["", "adult"])],
+)
+def test_a_pop_up_gives_the_age_of_the_kind_of_person_the_map_is_about(
+    about: str, ages: list[str]
+) -> None:
+    child = {"kind": codes.PEDESTRIAN, "age_min": 12, "age_max": 12}
+    rider = {"kind": codes.BICYCLE, "age_min": 41, "age_max": 41}
+    rest = {"heading": None, "movement": None, "at_fault": None}
+    said = [
+        movement.party_entry(SimpleNamespace(**who, **rest), [], 18, about=about)["a"]
+        for who in (child, rider)
+    ]
+    assert said == ages
+
+
+def test_two_corners_very_close_together_are_not_taken_for_one(tmp_path: Path) -> None:
+    _, walk = _rankings(tmp_path)
+    table = pd.read_csv(walk).assign(latitude=34.05, longitude=[-118.05, -118.049999])
+    table.to_csv(walk, index=False)
+    assert walking.both(walk, 10)["risk"] == ["34.050000,-118.049999", "34.050000,-118.050000"]
+    near = [{**CORNER, "c": n, "lat": 34.05, "lon": lon} for n, lon in ((1, -118.05), (2, -118.049999))]  # fmt: skip
+    script = _page_script(
+        [], unusual={"y": "2015 to 2025", "c": near}, other={"risk": [], "unusual": ["34.050000,-118.050000"]}
+    )  # fmt: skip
+    # The stand-in browser has no switch or mode note of its own to find.
+    page = "T_.meta={'#bwsw a[aria-current]':T_.el('a'),'.bwp':T_.el('i')};T_.ids.bwboth=T_.el('b');Object.getPrototypeOf(T_.el('i')).remove=()=>{};"
+    assert _node(page, script, "console.log(JSON.stringify(BWBOTH.unusual.length));") == 1
+
+
+def test_the_switch_and_the_key_keep_what_the_reader_set() -> None:
+    page = _page(other={"risk": [], "unusual": []})
+    # Filters that mean the same on both maps go along; the box is set, never drawn again.
+    kept = re.search(r"BWKEEP=new Set\((\[.*?\])\)", page)
+    assert kept and {"who", "sev", "com", "dk"} <= set(json.loads(kept[1]))
+    assert 'id="bwrings">' in page and 'k.querySelector("input").checked=bwRings' in page
 
 
 def test_only_street_changes_for_walking_are_marked() -> None:
@@ -123,9 +163,9 @@ def test_the_biking_ranking_s_files_are_not_read_for_the_walking_one(tmp_path: P
     for _ in range(2):  # and again with every file of the first run there
         assert corner_states.load(bike) is not None and corner_states.load(walk) is None
         assert walking.both(walk, 1) == {
-            "risk": ["34.20000,-117.80000"], "unusual": ["34.10000,-117.70000"]
+            "risk": ["34.200000,-117.800000"], "unusual": ["34.100000,-117.700000"]
         }  # fmt: skip
-        assert walking.both(bike, 1)["risk"] == ["34.10000,-117.70000"]
+        assert walking.both(bike, 1)["risk"] == ["34.100000,-117.700000"]
         assert decide(walk).data["corners"]
         corner_states.write(bike, decide(bike).data)
     # The biking ranking is still held to its own files.

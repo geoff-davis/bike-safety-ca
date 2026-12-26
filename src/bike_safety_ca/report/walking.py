@@ -97,7 +97,8 @@ def mixed_up(walks: bool, own: Path | None, other: Path | None, allowed: bool) -
 
 
 def both(ranking_file: Path, top: int) -> dict[str, list[str]]:
-    """The corners on each list of the other map, by the place its page knows them by."""
+    """The corners on each list of the other map, by their place to six decimals: two corners
+    can be the same to five."""
     # They read the map's module, which reads this one.
     from bike_safety_ca.report import corner_states, ranking
 
@@ -110,7 +111,7 @@ def both(ranking_file: Path, top: int) -> dict[str, list[str]]:
         "risk": ranking.markers(ranking.top(ranking_file, top, states), None),
         "unusual": odd["c"],
     }
-    return {name: [f"{k['lat']:.5f},{k['lon']:.5f}" for k in rows] for name, rows in lists.items()}
+    return {name: [f"{k['lat']:.6f},{k['lon']:.6f}" for k in rows] for name, rows in lists.items()}
 
 
 # The kinds of street change that alter a street for people walking, whatever they were for.

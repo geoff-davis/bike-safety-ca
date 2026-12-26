@@ -2119,7 +2119,7 @@ document.addEventListener("scroll",hide,true);})();/*?switch*/
 
 // Biking and walking: each has its own map, and this is the way between the two (docs/walking_model.md).
 // What the other map can use goes along: the view, the filters both have, and the place on the map.
-const BWKEEP=new Set(["view","who","y0","y1","area","from","to","sev","bg"]);
+const BWKEEP=new Set(["view","who","y0","y1","area","from","to","sev","com","dk","bg"]);
 for(const a of document.querySelectorAll("#bwsw a:not([aria-current])")){const to=()=>{const c=map.getCenter(),q=new URLSearchParams(state().filter(([k])=>BWKEEP.has(k)));
   a.href=BWFILE+(String(q)?"?"+q:"")+"#"+a.dataset.m.replace("b","biking").replace("w","walking")+","+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()];};
   for(const e of ["pointerenter","pointerdown","focus","click"])a.addEventListener(e,to);}
@@ -2127,16 +2127,17 @@ document.querySelector("#bwsw a[aria-current]").addEventListener("click",e=>e.pr
 // A corner on the same list of the other map has a second border. The key and the chip can turn it off or show those corners alone.
 const BWBOTH={risk:[],unusual:[]};let bwRings=true,bwOnly=false;
 {const on=k=>new Set(OTHER[k]);for(const [v,list,own,layer] of [["risk",RANKED,k=>circleOf.get(k.c),rkLayer],["unusual",UNUSUAL.c,k=>unOf.get(k.c),unLayer]]){const there=on(v);
-  for(const k of list){const c=there.has(at(k.lat,k.lon))&&own(k);if(!c)continue;const ring=L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:c.getRadius()+4,fill:false,color:"#1d2126",weight:2,interactive:false}).addTo(layer),set=c.setRadius.bind(c);
+  for(const k of list){const c=there.has(k.lat.toFixed(6)+","+k.lon.toFixed(6))&&own(k);if(!c)continue;const ring=L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:c.getRadius()+4,fill:false,color:"#1d2126",weight:2,interactive:false}).addTo(layer),set=c.setRadius.bind(c);
     c.setRadius=r=>{ring.setRadius(r+4);return set(r);};BWBOTH[v].push({c,ring,layer});}}}
 const bwBox=L_.control({position:"topleft"});bwBox.onAdd=()=>{const d=L_.DomUtil.create("div","bwmode");L_.DomEvent.disableClickPropagation(d);d.innerHTML=`<b>/*?walking*/Walking<span>: pedestrian crashes</span>/*/walking*//*!walking*/Biking<span>: bike crashes</span>/*/walking*/</b><i class="bwp">Second ring: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</i><button type="button" id="bwboth" hidden></button>`;return d;};bwBox.addTo(map);
 const bwDraw=()=>{const v=shown(),both=BWBOTH[v]||[],b=$("bwboth"),all=v==="risk"?rkAll:v==="unusual"?unAll:[],in_=new Set(both.map(x=>x.c));if(!both.length||!bwRings)bwOnly=false;
   b.hidden=!both.length||!bwRings;document.querySelector(".bwp").hidden=b.hidden;b.innerHTML=`Both: ${both.length}${bwOnly?' <span aria-hidden="true">×</span>':""}`;b.setAttribute("aria-pressed",bwOnly);b.setAttribute("aria-label",`Show only the ${both.length} intersections on this list for both biking and walking`);
   for(const x of both)bwRings?x.ring.addTo(x.layer):x.ring.remove();for(const c of all){const el=c.getElement&&c.getElement(),dim=bwOnly&&!in_.has(c);if(el)el.style.opacity=dim?".12":"";}};
 $("bwboth").addEventListener("click",()=>{bwOnly=!bwOnly;bwDraw();});
-const bwKey=()=>{const v=shown();if(!(BWBOTH[v]||[]).length||inPrint&&!bwRings)return "";return `<label class="bwk"><input type="checkbox" id="bwrings"${bwRings?" checked":""}> Double border: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</label>`;};
+const bwKey=()=>{const v=shown();if(!(BWBOTH[v]||[]).length||inPrint&&!bwRings)return "";return `<label class="bwk"><input type="checkbox" id="bwrings"> Double border: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</label>`;};
 lg.getContainer().addEventListener("change",e=>{if(e.target.id==="bwrings"){bwRings=e.target.checked;bwDraw();}});
-const bwSync=()=>{const d=lg.getContainer().querySelector(".kb")||lg.getContainer();let k=d.querySelector(".bwkey");const h=bwKey();if(!h){if(k)k.remove();return;}if(!k){k=document.createElement("div");k.className="bwkey";d.append(k);}if(k.dataset.h!==h){k.dataset.h=h;k.innerHTML=h;}};
+const bwSync=()=>{const d=lg.getContainer().querySelector(".kb")||lg.getContainer();let k=d.querySelector(".bwkey");const h=bwKey();if(!h){if(k)k.remove();return;}if(!k){k=document.createElement("div");k.className="bwkey";d.append(k);}if(k.dataset.h!==h){k.dataset.h=h;k.innerHTML=h;}
+  k.querySelector("input").checked=bwRings;}; // in place: a new box would lose the keyboard's focus
 let bwWas="";const bwTick=()=>{const v=shown()+map.getZoom();if(v!==bwWas){bwWas=v;bwDraw();}bwSync();};
 map.on("zoomend moveend layeradd",()=>setTimeout(bwTick));byId("view").addEventListener("change",()=>setTimeout(bwTick));for(const b of document.querySelectorAll("#seg button"))b.addEventListener("click",()=>setTimeout(bwTick));bwTick();
 /*/switch*/</script></body></html>

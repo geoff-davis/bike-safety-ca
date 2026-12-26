@@ -224,9 +224,14 @@ def snap(nominal: float, candidates: list[float]) -> tuple[float, bool]:
 
 
 def party_entry(
-    party: Any, street_bearings: list[float], child_max_age: int, compass_points: int = 4
+    party: Any,
+    street_bearings: list[float],
+    child_max_age: int,
+    compass_points: int = 4,
+    about: str = codes.BICYCLE,
 ) -> dict[str, Any]:
-    """One row of the standard party table as the page holds it."""
+    """One row of the standard party table as the page holds it.  ``about`` is the kind of
+    party the map's crashes are grouped by, the only kind whose age is given."""
     direction, bearing, along_street = "", None, False
     if pd.notna(party.heading):
         heading = float(party.heading)
@@ -235,7 +240,7 @@ def party_entry(
         bearing = round(turned, 1)
     band = ""
     # The same ages as the crash's group, so the pop-up and the filter agree.
-    if party.kind == codes.BICYCLE and pd.notna(party.age_max):
+    if party.kind == about and pd.notna(party.age_max):
         if party.age_max <= child_max_age:
             band = f"{child_max_age} or under"
         elif party.age_min > child_max_age:
@@ -480,8 +485,10 @@ def crash_rows(
     sites: pd.Series | None = None,
     site_legs: dict[int, list[list[float]]] | None = None,
     location: Place = CALIFORNIA,
+    about: str = codes.BICYCLE,
 ) -> list[dict[str, Any]]:
-    """One entry per bike crash, with its parties, for the page.
+    """One entry per bike crash, with its parties, for the page.  On the walking map the
+    crashes are pedestrian ones and ``about`` is the pedestrian (``party_entry``).
 
     ``crashes`` has the standard crash table's columns and the map's own
     (``report.crashes.MAP_COLUMNS``), ``parties`` the standard party table's.
@@ -520,7 +527,7 @@ def crash_rows(
             # A party travelling one way comes from the leg the other way.
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
             entries = [
-                party_entry(p, near, child_max_age, location.compass_points)
+                party_entry(p, near, child_max_age, location.compass_points, about)
                 for p in in_order(found).itertuples()
             ]
             entries = [_recorded(entry, location) for entry in entries]
@@ -1401,6 +1408,7 @@ def build(
         tell=False,
     )
     own = config.walking_events if walking else config.timeline_events
+    about = codes.PEDESTRIAN if walking else codes.BICYCLE
     if own is not None and own not in [path.resolve() for path in change_lists]:
         events += local.attach(local.load(own, *box, config.city), corners)
         events.sort(key=lambda e: (e[2], e[3] or ""))
@@ -1414,7 +1422,7 @@ def build(
         at, sites = place(bike, streets, area, location.names)
     legs = {s["i"]: s["w"] for s in sites}
     rows = (
-        crash_rows(bike, parties, streets, config.child_max_age, at, legs, location)
+        crash_rows(bike, parties, streets, config.child_max_age, at, legs, location, about)
         if len(bike)
         else []
     )
