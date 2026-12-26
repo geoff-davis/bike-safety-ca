@@ -107,6 +107,9 @@ class Config:
     # True when the crash tables are made up (see ``bike_safety_ca.demo``):
     # every chart and map is then labelled as synthetic.
     synthetic: bool = False
+    # True when the city also has a ranking and a map of pedestrian crashes
+    # (docs/walking_model.md).  Every bike output is the same either way.
+    walking: bool = False
     # What the before/after tools do with the years a department's reports ran short
     # (``before_after.flagged_years``): leave them out (``leave_out``), or keep them, the
     # counts then a floor (``keep``).
@@ -401,6 +404,10 @@ def load(path: str | Path) -> Config:
     )
     raw["area_points"] = tuple((float(lon), float(lat)) for lon, lat in raw.get("area_points", ()))
     raw["synthetic"] = raw.get("synthetic", False)
+    if not isinstance(raw.get("walking", False), bool):
+        raise ValueError(
+            f"{path}: walking: must be true or false, without quotes, not {raw['walking']!r}"
+        )
     if raw.get("summer_break") is None:
         raw.pop("summer_break", None)
     config = Config(**raw)

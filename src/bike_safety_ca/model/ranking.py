@@ -17,6 +17,7 @@ import pandas as pd
 
 from bike_safety_ca.checks.holdout import placed
 from bike_safety_ca.config import Config
+from bike_safety_ca.model import nearby as nearby_table
 from bike_safety_ca.network import junctions
 from bike_safety_ca.network.area import chosen as chosen_outlines
 from bike_safety_ca.network.area import incorporated
@@ -57,6 +58,9 @@ COLUMNS = [
     "longitude",
     "latitude",
 ]
+
+# What a walking ranking's file calls the columns counted in pedestrian crashes.
+WALKING_COLUMNS = {name: name.replace("bike", "pedestrian") for name in COLUMNS if "bike" in name}
 
 
 class RankingError(ValueError):
@@ -119,6 +123,8 @@ def rank(
     children: bool = False,
     force: bool = False,
     places: Path | None = None,
+    walking: bool = False,
+    nearby: Path | None = None,
 ) -> tuple[gpd.GeoDataFrame, dict[str, Any]]:
     """Every intersection in ``area``, best rank first, and how the ranking was made.
 
@@ -144,15 +150,28 @@ def rank(
     ``rank_intersections`` does not fit the model) that is refused, since the all-cyclist
     ranking finds later child crashes better there; ``force`` builds it anyway.
 
+    With ``walking`` it is built from pedestrian crashes, and ``nearby``, the table of
+    shops and bus stops ``model.nearby`` makes, is part of the model (docs/walking_model.md).
+    The columns keep their names here, "bike" standing for the crashes ranked; ``write``
+    names them for pedestrians.  Under the same floor it is refused, as for children.
+
     The second value holds ``method``, ``reason`` (why the blend was used, else
     ``None``), ``outcome`` and the ``bike_crashes`` and ``car_crashes`` counted
     at the ``intersections``.
     """
+    if walking and not config.walking:
+        raise RankingError(f"{config.city} has no walking ranking: its settings lack walking: true")
+    if walking and children:
+        raise RankingError("a walking ranking of children alone has not been tested")
+    if walking != (nearby is not None):
+        raise RankingError("a walking ranking needs the table of what is nearby, and only it does")
     outline = read_shapes(area).to_crs(config.crs).union_all()
-    sites, streets, hits = placed(config, crash_folder, ways, outline)
+    sites, streets, hits = placed(config, crash_folder, ways, outline, walking=walking)
     groups = [CHILD] if children else CYCLISTS
-    outcome = age_label(
-        "cyclists 18 or under" if children else "all cyclists", config.child_max_age
+    outcome = (
+        "pedestrians of any age"
+        if walking
+        else age_label("cyclists 18 or under" if children else "all cyclists", config.child_max_age)
     )
     bike = junctions.count_at(hits[hits.group.isin(groups)], sites.index)
     car = junctions.count_at(hits[hits.group.eq(CAR)], sites.index)
@@ -164,9 +183,27 @@ def rank(
             "for a ranking of their own. Use the all-cyclist ranking (leave out --children), "
             "fit on a wider area, or pass --force to build it anyway."
         )
+    if walking and total < floor and not force:
+        raise RankingError(
+            f"{total} pedestrian crashes at intersections, fewer than {floor}: too few for a "
+            "walking ranking. Pass --force to build it anyway."
+        )
+    more = None
+    if nearby is not None:
+        try:
+            more = nearby_table.read(nearby, sites.geometry)
+        except nearby_table.NearbyError as error:
+            raise RankingError(str(error)) from None
     ranked = crash_history.rank_intersections(
-        bike, car, streets.to_dict(), roads=sites[["major", "minor"]]
+        bike,
+        car,
+        streets.to_dict(),
+        roads=sites[["major", "minor"]],
+        more=more,
     )
+    reason = ranked["reason"]
+    if walking and reason:  # the model says "bike crashes" of whatever it was given
+        reason = reason.replace("bike crash", "pedestrian crash")
     # Every placed crash dates the period, so a child ranking has the same years as the other.
     used = hits.year
     fit = ranked["fit"]
@@ -204,7 +241,7 @@ def rank(
             "car_crashes": car,
             "method": ranked["method"],
             "spread_power": fit["spread_power"] if fit is not None else float("nan"),
-            "fallback_reason": ranked["reason"] or "",
+            "fallback_reason": reason or "",
             "first_year": int(used.min()) if len(used) else pd.NA,
             "last_year": int(used.max()) if len(used) else pd.NA,
             "longitude": points.x.round(6),
@@ -226,8 +263,9 @@ def rank(
     table["unusual"], table["unusual_very_likely"] = flags(table)
     summary = {
         "method": ranked["method"],
-        "reason": ranked["reason"],
+        "reason": reason,
         "outcome": outcome,
+        "crashes": "pedestrian" if walking else "bike",
         "bike_crashes": total,
         "car_crashes": int(car.sum()),
         "intersections": len(table),
@@ -267,7 +305,7 @@ def flags(table: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
 def describe(summary: dict[str, Any]) -> str:
     """One line for the terminal: the method used and the crashes it was built from."""
     built_from = (
-        f"{summary['bike_crashes']:,} bike crashes ({summary['outcome']}) and "
+        f"{summary['bike_crashes']:,} {summary['crashes']} crashes ({summary['outcome']}) and "
         f"{summary['car_crashes']:,} motor-vehicle-only crashes at "
         f"{summary['intersections']:,} intersections"
     )
@@ -280,13 +318,23 @@ def describe(summary: dict[str, Any]) -> str:
 
 
 def write(
-    ranking: gpd.GeoDataFrame, out: Path, children: bool = False, top: int | None = None
+    ranking: gpd.GeoDataFrame,
+    out: Path,
+    children: bool = False,
+    top: int | None = None,
+    walking: bool = False,
 ) -> dict[str, Path]:
-    """Write the ranking, or its ``top`` highest-ranked rows, as a CSV and a GeoJSON file."""
+    """Write the ranking, or its ``top`` highest-ranked rows, as a CSV and a GeoJSON file.
+
+    A walking ranking has files of its own, whose columns say "pedestrian" for "bike".
+    """
     if top is not None:
         ranking = ranking.head(top)
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{STEM}_children" if children else STEM
+    if walking:
+        stem = f"{STEM}_walking"
+        ranking = ranking.rename(columns=WALKING_COLUMNS)
     written = {"csv": out / f"{stem}.csv", "geojson": out / f"{stem}.geojson"}
     pd.DataFrame(ranking.drop(columns="geometry")).to_csv(written["csv"], index=False)
     ranking.to_file(written["geojson"], driver="GeoJSON")

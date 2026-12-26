@@ -12,7 +12,8 @@ Every figure is a total over many intersections, or a score; no individual
 crash is described. Figures built from crash records carry the credits at
 the end. [Where the ranking helps most and least](where_the_ranking_helps.md)
 is the detailed companion for the city-by-city results on the development
-cities, and the [guide](guide.md) says how to run each command.
+cities, and the [guide](guide.md) says how to run each command. The same model
+on pedestrian crashes, for one city so far, is [the walking model](walking_model.md).
 
 **What a reader can rerun.** The crash records are not in this repository
 (see "Crash records" in the guide), so no table here can be rerun from it

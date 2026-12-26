@@ -63,6 +63,26 @@ def test_groups_follow_the_youngest_cyclist() -> None:
     }
 
 
+def test_walking_groups_follow_the_youngest_pedestrian() -> None:
+    crashes = _crashes()
+    # A bicycle hit someone on foot: a pedestrian crash too, grouped by the pedestrian.
+    crashes.loc[crashes.merged_id.eq("adult"), "ped_involved"] = True
+    parties = pd.concat([PARTIES, pd.DataFrame([("adult", " 2 ", "70")], columns=PARTIES.columns)])
+    out = group_crashes(crashes, parties, area=box(-10, -10, 10, 10), walking=True)
+    assert out.set_index("merged_id").group.to_dict() == {
+        "child": OTHER,
+        "adult": ADULT,
+        "both": OTHER,
+        "unknown-age": OTHER,
+        "cars": CAR,
+        "walker": CHILD,
+    }
+    # A pedestrian crash whose pedestrian has no usable age is still one.
+    nobody = parties[~parties.PARTY_TYPE.str.strip().eq("2")]
+    found = group_crashes(crashes, nobody, walking=True).set_index("merged_id").group
+    assert found["walker"] == found["adult"] == UNKNOWN_AGE
+
+
 def _grouped(party_type: str, vehicle: str, age: str, flag: bool) -> str:
     """The group of one crash with this party, its report saying a bicycle was in it or not."""
     crashes = _crashes()

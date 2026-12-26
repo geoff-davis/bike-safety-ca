@@ -26,6 +26,7 @@ from crash_corners.io import crs_tag
 
 OTHER = "Other"
 BICYCLE = "4"  # PARTY_TYPE code
+PEDESTRIAN = "2"  # PARTY_TYPE code
 BICYCLE_VEHICLE = "L"  # STWD_VEHICLE_TYPE code
 # How sure the location is, and the injury severity (for ``checks.sensitivity.by_severity``).
 OPTIONAL = ["offset_direction_missing", "reported_offset_m", "COLLISION_SEVERITY"]
@@ -63,6 +64,11 @@ def riders(parties: pd.DataFrame) -> pd.Series:
     return pd.Series(found, index=parties.index, dtype=bool)
 
 
+def walkers(parties: pd.DataFrame) -> pd.Series:
+    """Whether each party is a pedestrian."""
+    return parties.PARTY_TYPE.astype("string").str.strip().eq(PEDESTRIAN).fillna(False).astype(bool)
+
+
 def with_bicycle(crashes: pd.DataFrame, parties: pd.DataFrame) -> pd.Series:
     """Whether each crash involved a bicycle: its report says so, or lists a coded cyclist.
     A bicycle as some other party's vehicle is not enough: in a crash reported as having
@@ -77,13 +83,16 @@ def group_crashes(
     parties: pd.DataFrame,
     child_max_age: int = 18,
     area: BaseGeometry | None = None,
+    walking: bool = False,
 ) -> gpd.GeoDataFrame:
     """Located injury crashes, one row each, with a ``group`` column.
 
     ``crashes`` is the merged crash table and ``parties`` the merged party
     table (``CASE_ID`` holding the crash's ``merged_id``).  Possible duplicate
     reports, crashes without injury and crashes without a location are dropped,
-    as are crashes outside ``area`` when one is given.
+    as are crashes outside ``area`` when one is given.  With ``walking`` the
+    child, adult and unknown-age groups are pedestrian crashes, by the pedestrian's age;
+    a bicycle crash with no pedestrian is then "Other".
     """
     kept = crashes[crashes.possible_duplicate_of.isna() & crashes.injury_crash.astype(bool)]
     shapes = kept.geometry.to_numpy()
@@ -93,21 +102,26 @@ def group_crashes(
 
     age = pd.to_numeric(parties.PARTY_AGE, errors="coerce")
     age = age.where(age.between(0, MAX_AGE))
-    cyclist = riders(parties)
-    child = set(parties.CASE_ID[cyclist & age.le(child_max_age)])
-    adult = set(parties.CASE_ID[cyclist & age.gt(child_max_age)])
+    person = walkers(parties) if walking else riders(parties)
+    child = set(parties.CASE_ID[person & age.le(child_max_age)])
+    adult = set(parties.CASE_ID[person & age.gt(child_max_age)])
 
     bicycle = with_bicycle(kept, parties)
     kept["group"] = OTHER
     kept.loc[~bicycle & ~kept.ped_involved.astype(bool), "group"] = CAR
-    kept.loc[bicycle, "group"] = UNKNOWN_AGE
-    kept.loc[bicycle & kept.merged_id.isin(adult), "group"] = ADULT
-    kept.loc[bicycle & kept.merged_id.isin(child), "group"] = CHILD
+    about = kept.ped_involved.astype(bool) if walking else bicycle
+    kept.loc[about, "group"] = UNKNOWN_AGE
+    kept.loc[about & kept.merged_id.isin(adult), "group"] = ADULT
+    kept.loc[about & kept.merged_id.isin(child), "group"] = CHILD
     return kept
 
 
 def load(
-    folder: Path, crs: str, child_max_age: int = 18, area: BaseGeometry | None = None
+    folder: Path,
+    crs: str,
+    child_max_age: int = 18,
+    area: BaseGeometry | None = None,
+    walking: bool = False,
 ) -> gpd.GeoDataFrame:
     """Read the crash tables written by ``python -m bike_safety_ca.crashes`` and group them."""
     path = folder / f"crashes_merged_{crs_tag(crs)}.parquet"
@@ -119,4 +133,4 @@ def load(
     parties = pd.read_parquet(
         people, columns=[name for name in named if name in pq.read_schema(people).names]
     )
-    return group_crashes(crashes, parties, child_max_age, area)
+    return group_crashes(crashes, parties, child_max_age, area, walking)

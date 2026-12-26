@@ -33,12 +33,14 @@ def placed(
     outline: BaseGeometry,
     check_names: bool = True,
     max_cluster_m: float | None = None,
+    walking: bool = False,
 ) -> tuple[gpd.GeoDataFrame, pd.Series, pd.DataFrame]:
     """Intersections inside ``outline``, their street names, and the crashes placed at them.
 
     The two options are passed to ``assign_in_area`` and ``build_junctions``.
     A crash recorded just outside the outline counts at an intersection
-    inside it.
+    inside it.  With ``walking`` the child, adult and unknown-age groups are pedestrian
+    crashes (``groups.group_crashes``).
     """
     from bike_safety_ca.crashes import groups
     from bike_safety_ca.network import junctions
@@ -49,7 +51,7 @@ def placed(
     # Out to the edge reach: a crash at a corner on the outline can be
     # recorded a few metres outside it (see ``assign_in_area``).
     reach = outline.buffer(junctions.EDGE_REACH_M)
-    crashes = groups.load(crash_folder, config.crs, config.child_max_age, reach)
+    crashes = groups.load(crash_folder, config.crs, config.child_max_age, reach, walking)
     crashes = crashes[crashes.group.isin([*CYCLISTS, CAR]) & crashes.year.ge(config.first_year)]
     hits = junctions.assign_in_area(
         crashes, sites.geometry, streets, lines, outline, check_names, max_cluster_m
