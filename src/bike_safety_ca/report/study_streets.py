@@ -8,13 +8,16 @@ names, so the map and the report agree.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
 import pandas as pd
+from shapely import line_merge
 from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca.network.names import corridor
@@ -77,17 +80,60 @@ def full_name(name: str, full: Counter[tuple[str, str]]) -> str:
     return max(found)[1] if found else name
 
 
+def matched(data: Mapping[str, Any], names: Sequence[str]) -> dict[str, list[Any]]:
+    """The bike crashes (their ids) the street model counts on each of ``names``, by the
+    model's own match (``data``, from ``checks.corridors.load``): those at the street's
+    corners, and those at no corner whose report names the street. A crash at a corner of
+    two of the streets is on both, as in the table's counts."""
+    from bike_safety_ca.checks.corridors import CYCLISTS
+
+    crashes, at = data["crashes"], data["at"]
+    crashes = crashes[crashes.group.isin(CYCLISTS)]
+    cornered = crashes.index.isin(at.index)
+    out = {}
+    for name in names:
+        here = at.index[at.isin(set(data["corners"].get(name, ())))]
+        on = crashes.index.isin(here) | (~cornered & crashes.corridor.eq(name))
+        out[name] = crashes.merged_id[on].tolist()
+    return out
+
+
+def on_map(study: list[dict[str, Any]], ids: Sequence[Any]) -> list[dict[str, Any]]:
+    """``study`` (``lines``) for the page: each street's crashes as places in the map's own
+    crashes (``c``), whose ids are ``ids``, in place of their ids. The map shades the streets
+    by them, so they are given only where every street's are all on the map and as many as
+    the table's count; otherwise no street has them, and the map draws the streets plain."""
+    place = {crash: i for i, crash in enumerate(ids)}
+    found = [[place[k] for k in s.get("ids") or () if k in place] for s in study]
+    out = [{k: v for k, v in s.items() if k != "ids"} for s in study]
+    off = [
+        f"{s['name']} ({len(c)} of {s['past']})"
+        for s, c in zip(study, found, strict=True)
+        if "ids" not in s or len(c) != s["past"]
+    ]
+    if off:
+        logging.warning(
+            "streets to study drawn without shading: the crashes matched to a street are"
+            " not its count on record: %s",
+            ", ".join(off),
+        )
+        return out
+    return [{**s, "c": sorted(c)} for s, c in zip(out, found, strict=True)]
+
+
 def lines(
     rows: pd.DataFrame,
     ways: gpd.GeoDataFrame,
     area: BaseGeometry,
     full: Counter[tuple[str, str]],
+    crashes: Mapping[str, list[Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Each street of ``rows`` (``table``) for the crash map: its number, full name, km,
     crashes on record, the crashes the model gives it and those between corners, and
     its lines inside ``area`` (the city: its piece the table counts) as (lat, lon)
     points. ``ways`` are the street lines the model read, in a metric system; a street
-    none of them carries inside ``area`` is left out."""
+    none of them carries inside ``area`` is left out. ``crashes`` (``matched``) are the ids
+    of each street's crashes, kept as ``ids`` for ``on_map``."""
     from bike_safety_ca.checks.corridors import street_labels
     from bike_safety_ca.network.junctions import street_key
 
@@ -100,6 +146,9 @@ def lines(
         shape = named[keys == short].geometry.intersection(area).union_all()
         if shape.is_empty:
             continue
+        # Joined where one way ends and the next begins, so a wide line has no gap at the join.
+        if shape.geom_type == "MultiLineString":
+            shape = line_merge(shape)
         shape = gpd.GeoSeries([shape.simplify(SIMPLIFY_M)], crs=ways.crs).to_crs(4326).iloc[0]
         parts = getattr(shape, "geoms", [shape])
         drawn = [
@@ -121,6 +170,7 @@ def lines(
                 "exp": round(float(row["expected"]), 1),
                 "btw": round(float(row["between corners"]), 1),
                 "l": drawn,
+                **({"ids": crashes[str(name)]} if crashes is not None else {}),
             }
         )
     return out

@@ -1392,6 +1392,10 @@ def build(
     # each is on the list, and the changed corners' marks.
     if decide is not None:
         unusual, changed = decide(rows)
+    if study is not None:
+        from bike_safety_ca.report import study_streets  # it reads this module
+
+        study = study_streets.on_map(study, bike.crash_id.tolist())
     # With no bike crash to show, the map is the streets alone.
     extent = bike if len(bike) else streets
     west, south, east, north = (float(v) for v in extent.total_bounds)

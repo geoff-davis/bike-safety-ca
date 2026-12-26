@@ -22,7 +22,7 @@ import pandas as pd
 from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca import config as settings
-from bike_safety_ca.checks import change_files, reporting
+from bike_safety_ca.checks import change_files, corridors, reporting
 from bike_safety_ca.cli import chosen_steps
 from bike_safety_ca.crashes import california
 from bike_safety_ca.network import area as outlines
@@ -489,8 +489,19 @@ def main() -> None:
         if args.ranking is not None:
             folder = args.ranking.parent.parent
             area = city.intersection(outline) if city is not None else outline
+            table_rows = study_streets.table(folder)
+            # Which crashes are each street's, by the street model's own match: the corridor
+            # tables keep only their number.
+            of_street = None
+            if len(table_rows):
+                network = street_table.path(args.processed / "network", config.crs)
+                inside_city = (
+                    read_shapes(limit).to_crs(config.crs).union_all() if limit is not None else None
+                )
+                data = corridors.load(config, args.crashes, network, outline, inside_city)
+                of_street = study_streets.matched(data, [str(n) for n in table_rows.index])
             study = study_streets.lines(
-                study_streets.table(folder), ways, area, study_streets.full_names(args.ranking)
+                table_rows, ways, area, study_streets.full_names(args.ranking), of_street
             )
             study_how = study_streets.method(folder)
         written = movement.build(
