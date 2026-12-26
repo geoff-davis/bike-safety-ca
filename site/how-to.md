@@ -78,7 +78,7 @@ The route maps show which streets the trips to a school would share, and where t
 The route maps have their own guide, with a picture of each layer: [How to use the route maps](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md).
 
 1. On the city's page, go to **Walking and cycling routes** and pick the school under "Routes to each of the schools". If the study has no such list, choose **Open the route map** on its page instead.
-2. Across the top, choose **Walking**, **Cycling** or **Driving**, and with **Longest trip** how long a trip may take. The map opens with **Trips** ticked under **Layers**, where a thicker line is a street that more routes share. The layers a map offers depend on how people get there.
+2. Across the top, choose **Biking**, **Walking** or **Driving**, and with **Longest trip** how long a trip may take. The map opens with **Trips** ticked under **Layers**, where a thicker line is a street that more routes share. The layers a map offers depend on how people get there.
 3. Tick **Where routes meet traffic danger**.
 
     ![A school's route map with the Layers box open and Where routes meet traffic danger boxed](../images/how-to/route-layers.png)
