@@ -863,12 +863,34 @@ const numbers=(g,ks,rad,fill,minIn,circles,share)=>{g.clearLayers();const seen=[
       `<span class="pill" style="left:${(at.b.l-s.p.x).toFixed(1)}px;top:${(at.b.t-s.p.y).toFixed(1)}px;width:${w}px">${txt}</span>`);}};
 const rkNums=L_.layerGroup().addTo(rkLayer),numC=new Map(); // numC: the fill of each listed corner's circle
 // One circle per corner; a ranked corner's popup gives its rank and what the model saw.
-const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5),rankAt=new Map([...RANKED].reverse().map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
+const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
+// A corner's crashes are those of its intersection, by its number: another crash can lie at the same rounded place. So each
+// listed corner is given a place of its own, before anything is looked up by place: one that rounds to a listed corner's before
+// it moves about a metre, to a place nothing else has (MOVED: its key, and the one it had), and its intersection, which can round otherwise in the last decimal, moves with it. A listed corner
+// with no crash has no intersection in SITES, and still has its number. A link written with the key an intersection had
+// (WASAT) still opens it.
+const siteBy=new Map(),WASAT=new Map(),MOVED=[];
+{const near=(s,la,lo)=>Math.abs(s.lat-la)<2e-6&&Math.abs(s.lon-lo)<2e-6,was=new Map(),own=new Map(),
+   listed=[...RANKED,...UNUSUAL.c],used=new Set([...SITES,...listed,...CHANGED,...DATA].map(k=>at(k.lat,k.lon)).concat([...CIRCLES.c,...EVENTS].map(c=>at(c[0],c[1])))),
+   take=(s,la,lo)=>{was.set(s,at(s.lat,s.lon));s.lat=la;s.lon=lo;siteBy.set(at(la,lo),s);};
+ for(const k of listed){if(k.si===null||k.si===undefined)continue;
+   const held=own.get(k.si);if(held&&!near(k,held[0],held[2]))continue; // one number at two places: this one stays where it is
+   if(!held){const la=k.lat;let lo=k.lon;if(siteBy.has(at(la,lo))){while(siteBy.has(at(la,lo))||used.has(at(la,lo)))lo+=1e-5;MOVED.push([at(la,lo),at(la,k.lon)]);}own.set(k.si,[la,lo,k.lon]);
+     const c=lo!==k.lon&&CIRCLES.c.find(c=>c[0]===la&&c[1]===k.lon&&c[3]===k.n);if(c)c[1]=lo; // its own estimate's circle, if one is drawn
+     const s=SITE[k.si];if(s&&near(s,la,k.lon))take(s,la,lo);else siteBy.set(at(la,lo),{i:k.si,n:k.n,lat:la,lon:lo});}
+   [k.lat,k.lon]=own.get(k.si);}
+ for(const k of KINDS)if(own.has(k.si))[k.lat,k.lon]=own.get(k.si);
+ const keys=new Set(SITES.map(s=>at(s.lat,s.lon)));
+ for(const [la,lo] of CIRCLES.c){const k=at(la,lo),s=keys.has(k)||siteBy.has(k)?null:SITES.find(s=>!own.has(s.i)&&near(s,la,lo));if(s)take(s,la,lo);}
+ for(const s of SITES)if(!own.has(s.i)&&!siteBy.has(at(s.lat,s.lon)))siteBy.set(at(s.lat,s.lon),s);
+ for(const [s,k] of was)if(!siteBy.has(k)&&!WASAT.has(k))WASAT.set(k,at(s.lat,s.lon));}
+const crashesAt=key=>{const s=siteBy.get(key);return DATA.filter(s?r=>r.si===s.i:r=>{const w=where(r);return at(w[0],w[1])===key;});};
+const rankAt=new Map([...RANKED].reverse().map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
 // (Two listed corners can share a place at 5 decimals: the place then stands for the first in the list, and circleOf has both.)
 // The bike crashes on this map at a corner: those drawn at its very place (a crash at an intersection is drawn at the intersection: see where).
 // Changes at a corner from local knowledge (#252), by the corner they are at, in date order.
 const EV=new Map();for(const e of EVENTS){const k=at(e[0],e[1]);if(!EV.has(k))EV.set(k,[]);EV.get(k).push(e);}
-const crashesAt=key=>DATA.filter(r=>{const w=where(r);return at(w[0],w[1])===key;});
+for(const [k,had] of MOVED)if(EV.has(had))EV.set(k,EV.get(had));
 // A model corner's pop-up leads to its recorded crashes. A corner with none on this map says so, and offers no way to an empty map.
 const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},${lo}">See this intersection's crashes</a>`:`<br><span style="color:#5d646c">No bike crash at this intersection is on this map.</span>`;
 // A listed corner's bike crashes in time (#242): a dot per crash at its month, coloured by its worst injury, over the city's whole
@@ -913,7 +935,7 @@ function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr
   return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month/*?worst*/, colored by its worst injury/*/worst*/./*?deaths*/${ds.some(d=>d.r.sv==="1")?" Black: someone died.":""}/*/deaths*/${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
 // A corner on the city line, tagged as the city pages tag it: "City line · Mountain View".
 const lineTag=k=>k.l?`<span class="tag line">${esc(k.l.length?"On the boundary with "+k.l.join(" and "):"On the city boundary")}</span>`:"";
-const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));
+const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));for(const [k,had] of MOVED)if(lineAt.has(had))lineAt.set(k,lineAt.get(had));
 // A ranked corner's pop-up gives its rank (and its rank in the wider area), its name and city line, then a line each for
 // its roads, its crashes recorded, the estimate (also over the count's years) and why the estimate tops the count (#308).
 const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Our estimate for this intersection: about ${/*?own*/one(e)/*/own*//*!own*/e.toFixed(1)/*/own*/} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
@@ -1119,7 +1141,7 @@ const mkNote=()=>{if(inPrint||!marked.has("unusual"))return "";const b=map.getBo
 const abt=x=>{const f=figure(x);return /^[0-9]/.test(f)?"about "+f:f;}; // "about 0.5", but "under 0.1" as it is
 let allAt=null,mkDrawn="",mkSmall=null;
 // How many crashes the map holds at a corner, whatever the filters.
-const crashesOn=key=>{if(!allAt){allAt=new Map();for(const r of DATA){const w=where(r),k=at(w[0],w[1]);allAt.set(k,(allAt.get(k)||0)+1);}}return allAt.get(key)||0;};
+const crashesOn=key=>{if(!allAt)allAt=new Map();if(!allAt.has(key))allAt.set(key,crashesAt(key).length);return allAt.get(key);};
 const drawnR=(m,key)=>m.has(key)?m.get(key).getRadius():6;
 // At collision-diagram zoom the recorded crashes in a model's view are their collision diagrams, so that a corner's crashes read
 // one by one inside its ring or square rather than as dots on top of each other. They are laid out as on the crashes view, from
@@ -1254,7 +1276,7 @@ function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of})
 // a year is at fault, when the header gives the reason that no crash is shown. A pop-up opens with these words, however it is opened,
 // keeps to them at each drawing and closes when there are none (see draw): so a page opened at its address says the same.
 const noneHere=n=>`<b>${esc(n)}</b><br>No bike crash here matches the filters.`;
-const siteAt=k=>SITES.find(s=>at(s.lat,s.lon)===k);
+const siteAt=k=>siteBy.get(k);
 const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
   const s=siteAt(k),rs=s?DATA.filter(keep).filter(r=>r.si===s.i):[];if(rs.length)return sitePopup(s,rs);
   const x=s||sIndex().corners.find(e=>at(e.la,e.lo)===k);return x?noneHere(x.n||"Intersection")+(MARGIN&&$("area").value==="la"&&(rs=>rs.length>0&&rs.every(r=>!r.la))(crashesAt(k))?"<br>Its crashes are beyond the city boundary. Choose the wider Area to see them.":"")+modelSays(k):"";};
@@ -1958,8 +1980,8 @@ if(DATA.some(r=>r.pk&&r.pk===ASK.get("pattern")))hi=ASK.get("pattern");
 // is open (open=1); without it the corner is the place the reader came to see, as "See this corner's crashes" leaves it (see seeAt).
 // With no place of its own in the address (#lat,lon,zoom), the map opens on the corner: with its surroundings where its pop-up is
 // to open, and otherwise close enough for the collision diagrams. A corner come to that the address's place leaves out of the window is let go (see unspot).
-const CK=(v=>v.length===2&&v.every(isFinite)?at(v[0],v[1]):"")((ASK.get("corner")||"").split(",").map(Number)),CLL=CK.split(",").map(Number),
-  CAME=!!CK&&(risk()?rkAt.has(CK):odd()?unAt.has(CK):rkAt.has(CK)||unAt.has(CK)||SITES.some(s=>at(s.lat,s.lon)===CK)),OPEN=CAME&&shown()==="crashes"&&ASK.get("open")==="1";
+const CK=(v=>{const k=v.length===2&&v.every(isFinite)?at(v[0],v[1]):"";return WASAT.get(k)||k;})((ASK.get("corner")||"").split(",").map(Number)),CLL=CK.split(",").map(Number),
+  CAME=!!CK&&(risk()?rkAt.has(CK):odd()?unAt.has(CK):rkAt.has(CK)||unAt.has(CK)||siteBy.has(CK)),OPEN=CAME&&shown()==="crashes"&&ASK.get("open")==="1";
 // A link to a crash copied when a map with a margin opened on the whole area writes no area (CLN-03): a crash it names beyond the
 // city line, still in the margin, is shown with the margin's crashes rather than hidden by the city's.
 // Set here, before the key and the header are drawn, so they describe the margin (CLN-03).

@@ -802,6 +802,7 @@ def markers(table: pd.DataFrame, years: tuple[int, int] | None = None) -> list[d
         {
             "r": int(row["rank"]),
             "c": place + 1,
+            "si": int(row.intersection) if pd.notna(row.get("intersection")) else None,
             "n": label(row),
             **_streets_if_renamed(row),
             "lat": round(float(row.latitude), 6),
