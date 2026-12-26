@@ -404,6 +404,30 @@ Berkeley, Los Altos and Oakland maps at both widths; and nine report, briefing a
 slides addresses returning 404. `site/published-corners.txt` is unchanged by this
 publish.
 
+Published on 2026-12-26 at 00:40 UTC, from main `e468d6b`: deployment `26fc7cb9`;
+the one before it, `9ef2f9c7`, is the rollback. Two changes together. The crash
+maps' Streets view is drawn in teal, darker where more of a street's bike crashes
+are (PR 543), and all 22 maps and their PDFs were redrawn for it. The 14 route map
+studies are the exports of 2026-12-25 (PR 544), which draw traffic danger in
+crimson for priority and pink for watch, and the guide's two route map pictures were
+retaken. The 22 maps' 16,618 crashes, rankings and lists are unchanged. The street
+tables of Fremont, Richmond and Santa Clara were refreshed first, in new folders:
+one street in each has one recorded crash fewer, since marked a duplicate (Paseo
+Padre Parkway 63, Macdonald Avenue 21, Monroe Street 39), and some expected figures
+move slightly, with the same five streets in the same order. The private reports of
+these three cities still have the figures from before. In the route exports the
+trips, lists and page names are identical; the one new figure in their data is a
+`count` on each traffic danger place. 328 pages, none added or removed. Checked
+before the upload: no report, briefing or findings files (`site/publishable.py`),
+`noindex` in `_headers`, and all 254 published corner addresses present. Checked
+live: 918 files load, send `noindex` and match the build, apart from Cloudflare's
+email hiding, its analytics and white space; the Streets view in San Francisco,
+Oakland, Berkeley, Los Altos, Fremont, Richmond and Santa Clara at 390 and 1200 px
+and seven zooms, with no name over another or a control; the route maps of Berkeley
+High, Oakland Technical High, Civic Center BART and downtown Los Altos at both
+widths, with and without traffic danger; and nine report, briefing and slides
+addresses returning 404. `site/published-corners.txt` is unchanged by this publish.
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
