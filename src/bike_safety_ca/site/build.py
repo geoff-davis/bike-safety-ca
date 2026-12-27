@@ -2955,16 +2955,16 @@ def city_page(
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
     # The page's first words are its bike crashes: one with a walking map too says both in
     # its title and description.
-    walking = found(city, WALKING_MAP) is not None
+    both = found(city, WALKING_MAP) is not None
     return shell(
         site,
-        f"{city.name}: biking and walking crashes" if walking else city.name,
+        f"{city.name}: biking and walking crashes" if both else city.name,
         _labelled("".join(parts)),
         depth=1,
         trail=[(city.name, None)],
         described=f"Where people biking and walking are hurt in {city.name}, from police"
         " records: crash maps, and the intersections to look at first."
-        if walking
+        if both
         else "",
     )
 
