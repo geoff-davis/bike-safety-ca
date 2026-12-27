@@ -83,6 +83,7 @@ DEFAULT_SCATTER = 0.0075  # rho pooled over six Bay Area cities, December 2026
 MAX_SCATTER = 0.5  # an estimate above this is taken as a failed estimate
 Z90 = 1.645
 FILE = "rough_change.json"
+WALKING_FILE = "rough_change_walking.json"  # of pedestrian crashes, for the walking map
 
 FEWER, MORE, UNCLEAR, SOON, NONE = "fewer", "more", "no clear change", "too soon", "nothing to test"
 
@@ -240,6 +241,7 @@ def listed_since(observed: int, background: float, shape: float) -> bool:
 
 
 RANKING = Path("ranking") / "intersection_ranking.csv"
+WALKING_RANKING = Path("ranking") / "intersection_ranking_walking.csv"
 NEAR_M = 30.0  # a ranked intersection this near a changed site is that site (as report.changed)  # in the city's output folder
 
 
@@ -256,6 +258,8 @@ def ranking_fit(path: Path) -> dict[tuple[float, float], tuple[float, float, flo
     if not path.exists():
         return {}
     rk = pd.read_csv(path)
+    # A walking ranking names its counts for pedestrian crashes: the same columns.
+    rk = rk.rename(columns=lambda c: c.replace("pedestrian_crashes", "bike_crashes"))
     bg = rk.background_bike_crashes.astype(float)
     eb = rk.expected_bike_crashes.astype(float)
     ob = rk.observed_bike_crashes.astype(float)
@@ -484,7 +488,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     from bike_safety_ca.checks import change_files
     from bike_safety_ca.checks.corner_change import load, nearest_site
-    from bike_safety_ca.checks.past_changes import corners, start_month
+    from bike_safety_ca.checks.past_changes import add_events, corners, start_month
     from bike_safety_ca.config import load as load_config
     from crash_corners.io import crs_tag
 
@@ -499,6 +503,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         f" {change_files.STREETS / change_files.MAPPING}; the site takes no others)",
     )
     parser.add_argument("--out", type=Path, required=True, help="the city's output folder")
+    parser.add_argument(
+        "--walking",
+        action="store_true",
+        help=f"for the walking map: pedestrian crashes, the walking ranking, and only the"
+        f" changes {change_files.STREETS / change_files.WALKING} counts for people walking;"
+        f" writes {WALKING_FILE}",
+    )
     parser.add_argument("--drop", type=int, default=DROP, help="months before the change left out")
     parser.add_argument(
         "--watch-years",
@@ -529,7 +540,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.scatter is not None and not (math.isfinite(args.scatter) and 0 <= args.scatter < 1):
         parser.error("--scatter must be at least 0 and below 1")
     # The watching rule tests each changed corner's record since on the ranking's fit.
-    ranked = args.out / RANKING
+    ranked = args.out / (WALKING_RANKING if args.walking else RANKING)
     if not ranked.exists():
         parser.error(
             f"no ranking at {ranked}: run the ranking for this city first; the watching rule"
@@ -544,7 +555,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = load_config(args.config)
     slug = change_files.slug(config.city)
     lists = change_files.chosen(args.changes, slug)
-    sites, _, events = load(config, args.processed)
+    sites, _, events = load(config, args.processed, args.walking)
     marked = flagged_years(
         args.area_crashes or args.processed / "crashes", config, keep=args.keep_flagged
     )
@@ -554,7 +565,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         return nearest_site(sites.geometry, *to_xy.transform(lon, lat))
 
     items = change_files.items(lists)
-    changed, missed = corners(items, slug, site_at)
+    answers = change_files.walking_answers(slug) if args.walking else None
+    changed, missed = corners(
+        items, slug, site_at, None if answers is None else change_files.counted(answers)
+    )
+    if args.walking and config.walking_events is not None:
+        missed += add_events(changed, change_files.items([config.walking_events]), site_at)
     near_any = {
         site_at(*(float(x) for x in item["at"]))
         for item in items
@@ -594,14 +610,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         point = sites.geometry[row.pop("site")]
         lon, lat = to_ll.transform(point.x, point.y)
         row["at"] = [round(float(lat), 6), round(float(lon), 6)]
-    found[change_files.RECORD] = change_files.record(lists, items, slug)
+    found[change_files.RECORD] = change_files.record(lists, items, slug, answers)
     found["changes_not_placed"] = missed
     found["records_through"] = month_text(last)
     found["months_still_filling"] = latest - last
     found["radius_m"] = RADIUS_M
     found["reporting"] = reporting_assessed(config, keep=args.keep_flagged)
     args.out.mkdir(parents=True, exist_ok=True)
-    target = args.out / FILE
+    target = args.out / (WALKING_FILE if args.walking else FILE)
     target.write_text(json.dumps(found, indent=1, ensure_ascii=False, allow_nan=False) + "\n")
     line = found["city"]
     print(

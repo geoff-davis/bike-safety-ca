@@ -26,8 +26,14 @@ from typing import Any
 
 FILE = "rough_change.json"  # checks.rough_change.FILE, in the city's output folder
 NEAR_M = 30.0  # a changed intersection within this of a stand-out corner is that corner
+WALKING_FILE = "rough_change_walking.json"  # the walking map's
 UNLISTED = ("watching", "cleared")  # states that take a corner off the numbered list
-NOTE_ONLY = {"paint_only": "paint only", "ends_here": "the project ends here"}
+NOTE_ONLY = {
+    "paint_only": "paint only",
+    "ends_here": "the project ends here",
+    # On the walking map alone (``past_changes.NOT_WALKING``).
+    "not_walking": "no change confirmed for people walking",
+}
 
 
 def load(path: Path) -> list[dict[str, Any]]:

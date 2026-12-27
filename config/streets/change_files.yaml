@@ -3,7 +3,8 @@
 # ``--changes``, the crash map's timelines and the intersection pages take their dated
 # changes from them, and the site build stops when a city's map folder was made from other
 # lists than these (or from none). Every ``*changes.yaml`` file here must be named, under
-# each city it has entries for.
+# each city it has entries for. Every confirmed change also needs an answer in
+# walking_answers.yaml: whether it counts for people walking, and why.
 los-altos: [changes.yaml]
 berkeley: [berkeley_changes.yaml]
 cupertino: [cupertino_changes.yaml]

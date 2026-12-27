@@ -383,10 +383,13 @@ def nearest_site(points: Any, x: float, y: float, radius: float = RADIUS_M) -> A
     return points.index[int(np.argmin(gap))]
 
 
-def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
+def load(
+    config: Any, folder: Path, walking: bool = False
+) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
     """A city's intersections, their street names, and its placed injury crashes with
     ``site``, ``month``, ``agency``, ``bike`` and ``serious`` (fatal or severe injury,
-    ``evaluation.WORST_CODES``) (``holdout.placed``)."""
+    ``evaluation.WORST_CODES``) (``holdout.placed``). With ``walking``, ``bike`` marks the
+    pedestrian crashes instead."""
     from bike_safety_ca.checks.evaluation import WORST_CODES
     from bike_safety_ca.checks.holdout import placed
     from bike_safety_ca.network import area as outlines
@@ -400,7 +403,11 @@ def load(config: Any, folder: Path) -> tuple[Any, dict[Any, Any], pd.DataFrame]:
     outline = read_shapes(area).to_crs(config.crs).union_all()
     crash_folder = folder / "crashes"
     sites, streets, hits = placed(
-        config, crash_folder, street_path(folder / "network", config.crs), outline
+        config,
+        crash_folder,
+        street_path(folder / "network", config.crs),
+        outline,
+        walking=walking,
     )
     table = pd.read_parquet(
         crash_folder / f"crashes_merged_{crs_tag(config.crs)}.parquet",

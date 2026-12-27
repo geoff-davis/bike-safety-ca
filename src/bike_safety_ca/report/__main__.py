@@ -301,9 +301,8 @@ def _same_shape(a: BaseGeometry, b: BaseGeometry) -> bool:
 def _deciding(args: argparse.Namespace, years: tuple[int, int] | None) -> Any:
     """``corner_states.decide`` for this run's ranking, changes and route studies, given
     the map's bike crashes (``None`` before the map is drawn)."""
-    changes_file = args.out / changed.FILE
-    # The rule for corners changed since the crashes was made, and checked, for bike crashes.
-    changes = [] if args.walking else changed.load(changes_file)
+    changes_file = args.out / (changed.WALKING_FILE if args.walking else changed.FILE)
+    changes = changed.load(changes_file)
     school = None
     if args.routes:
         from bike_safety_ca.site import build  # it imports the report's modules
@@ -596,8 +595,15 @@ def main() -> None:
             warnings=[] if drops is None else reporting.notes(drops, short, config.city),
             drops=drops,
             change_lists=change_files.of(config.city),
+            decided=[args.out / name for name in (changed.FILE, changed.WALKING_FILE)]
+            if args.walking or args.other_ranking or args.other_unranked
+            else (),
             walking=args.walking,
-            other=walking.both(args.other_ranking, args.top)
+            other=walking.both(
+                args.other_ranking,
+                args.top,
+                args.out / (changed.FILE if args.walking else changed.WALKING_FILE),
+            )
             if args.other_ranking
             else (walking.NONE if args.other_unranked else None),
         )

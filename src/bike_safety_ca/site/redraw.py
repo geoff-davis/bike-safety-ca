@@ -55,7 +55,7 @@ WALKING_RANKING = "intersection_ranking_walking.csv"
 BEGUN = ".redraw-begun"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}[a-z]?$")
 # Made again in the new folder, so not copied from the old one.
-REMADE = ("*.log", "unusual_list*", "top_corners*", "*.pdf", "rough_change.json",
+REMADE = ("*.log", "unusual_list*", "top_corners*", "*.pdf", "rough_change.json", "rough_change_walking.json",
           "corner_states.json", "street_notes.json", BEGUN, MAP, WALKING_MAP)  # fmt: skip
 # The crash map's own data, by the names its script gives them.
 EMBEDDED = ("DATA", "SITES", "RANKED", "UNUSUAL", "CHANGED", "KINDS", "STUDY", "CIRCLES")
@@ -179,6 +179,8 @@ class Redraw:
             biking, walking = crashes[-1], new / "ranking" / WALKING_RANKING
             # A city with too few pedestrian crashes to rank has a walking map all the same.
             ranked = walking.is_file()
+            if ranked and (old / "rough_change.json").exists():
+                steps.append(("checks.rough_change", ["--walking", *given, "--out", new]))
             report += ["--other-ranking", walking] if ranked else ["--other-unranked"]
         steps.append(("report", report))
         if (old / WALKING_MAP).exists():

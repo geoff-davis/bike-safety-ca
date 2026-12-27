@@ -15,7 +15,7 @@ from bike_safety_ca import config
 from bike_safety_ca.model import street_note
 from bike_safety_ca.model.ranking import WALKING_COLUMNS
 from bike_safety_ca.report import __main__ as command
-from bike_safety_ca.report import codes, corner_states, movement, ranking, walking
+from bike_safety_ca.report import changed, codes, corner_states, movement, ranking, walking
 from bike_safety_ca.report.places import CALIFORNIA
 from bike_safety_ca.site import build as site
 
@@ -141,7 +141,12 @@ def test_only_street_changes_for_walking_are_marked() -> None:
         {"id": 1, "changes": [{"kind": "bike_lane"}, {"kind": "crossing"}]},
         {"id": 2, "changes": [{"kind": "bike_lane"}]},
     ]
-    assert walking.changes(entries) == [{"id": 1, "changes": [{"kind": "crossing"}]}]
+    assert walking.changes(entries, {}) == [{"id": 1, "changes": [{"kind": "crossing"}]}]
+    # A bike project that also counts for people walking is marked too.
+    lane = {"kind": "bike_lane", "month": "2024-05", "label": "Elm rebuilt"}
+    both = [{"id": 3, "changes": [lane]}]
+    assert walking.changes(both, {("2024-05", "Elm rebuilt"): True}) == both
+    assert walking.changes(both, {("2024-05", "Elm rebuilt"): False}) == []
 
 
 def test_a_crash_is_described_by_the_driver_and_the_pedestrian() -> None:
@@ -183,6 +188,30 @@ def _rankings(folder: Path) -> tuple[Path, Path]:
     held.to_csv(bike, index=False)
     held.assign(rank=[2, 1]).rename(columns=WALKING_COLUMNS).to_csv(walk, index=False)
     return bike, walk
+
+
+def test_each_map_s_marks_of_the_other_list_leave_out_changed_corners(tmp_path: Path) -> None:
+    """A corner still watched or cleared after a change is not marked as on the other map's
+    list, by that list's changed corners as they are now: not by the biking states an earlier
+    run left (WW-03)."""
+    bike, walk = _rankings(tmp_path)
+    changes = tmp_path / changed.WALKING_FILE
+    change = {"month": "2024-05", "label": "Elm rebuilt"}
+    row = {"at": [34.1, -117.7], "month": "2024-05", "changes": [change]}
+    here = "34.100000,-117.700000"
+    corner_states.write(bike, corner_states.decide(bike))
+    assert walking.both(bike, 1)["unusual"] == [here]
+    for state, listed in (("watching", []), ("cleared", []), ("noted", [here])):
+        changes.write_text(json.dumps({"corners": [row | {"state": state}]}))
+        assert walking.both(walk, 1, changes) == {
+            "risk": ["34.200000,-117.800000"], "unusual": listed
+        }  # fmt: skip
+        assert walking.both(bike, 1, changes) == {
+            "risk": [here], "unusual": listed
+        }  # fmt: skip
+    changes.unlink()  # no changed corners
+    for other in (walk, bike):
+        assert walking.both(other, 1, changes)["unusual"] == [here]
 
 
 def test_the_biking_ranking_s_files_are_not_read_for_the_walking_one(tmp_path: Path) -> None:

@@ -48,7 +48,7 @@ import pandas as pd
 import yaml
 
 from bike_safety_ca import links
-from bike_safety_ca.checks import change_files, reporting
+from bike_safety_ca.checks import change_files, reporting, rough_change
 from bike_safety_ca.config import PRINTED_PLACES, Print, prints_of
 from bike_safety_ca.hospital import charts, pdf
 from bike_safety_ca.model import few_crashes
@@ -6057,9 +6057,26 @@ def check_change_lists(site: Site) -> None:
             logging.warning("%s: %s %s", city.name, drawn, why)
         elif why:
             wrong.append(f"{city.name}: {drawn} {why}")
+        # The walking map has its own changed corners, by which changes count for people
+        # walking; one with no ranking lists no corners to move.
+        on_foot = found(city, WALKING_MAP)
+        if on_foot is None:
+            continue
+        files, answers = lists.get(city.id, []), change_files.walking_answers(city.id, folder)
+        if (city.folder / rough_change.WALKING_RANKING).is_file():
+            made = city.folder / changed.WALKING_FILE
+            if why := change_files.problem(made, city.id, files, answers):
+                wrong.append(f"{city.name}: {made} {why}")
+        if why := change_files.map_problem(on_foot.read_text(), city.id, files, answers):
+            wrong.append(f"{city.name}: {on_foot} {why}")
+        # Each of the two maps marks the other's list as well as its own.
+        made_from = [city.folder / name for name in (changed.FILE, changed.WALKING_FILE)]
+        for page in (drawn, on_foot):
+            if why := change_files.decided_problem(page.read_text(), made_from):
+                wrong.append(f"{city.name}: {page} {why}")
     if wrong:
         raise ValueError(
-            "street changes: run checks.rough_change, then the report step, again for\n  "
+            "street changes: run checks.rough_change (with --walking too for a walking map), then the report step, again for\n  "
             + "\n  ".join(wrong)
         )
 
