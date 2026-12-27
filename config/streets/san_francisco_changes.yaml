@@ -1,5 +1,6 @@
-# San Francisco street projects finished since July 2022, mapped to intersections.
-# Earlier projects, and Valencia Street at 15th Street (August 2023), are in
+# San Francisco street projects finished since July 2022, mapped to intersections, and
+# three earlier ones the quick-build list lacks (2nd Street, 4th Street at Berry Street and
+# Divisadero Street; see below). Other earlier projects, and Valencia Street at 15th Street (August 2023), are in
 # sf_quick_builds.yaml. That file stays as it is because the study in
 # docs/change_evaluation_method.md counts it. The list check reads both files,
 # which change_files.yaml names for San Francisco.
@@ -26,6 +27,17 @@
 # Ellis Streets, and says only "substantially completed in 2024"; the ribbon was cut on
 # January 3, 2025 (sfcta.org). December 2024, the latest month that fits, is used, so the
 # corner is watched no shorter than it should be.
+# Found by looking up corners with few recent crashes (December 2026):
+# - 2nd Street, Market to King Streets: "major construction was completed in fall 2020"
+#   (sfcta.org). December 2020 is the latest month that fits. The street's two ends are
+#   ends_here.
+# - Market Street at McCoppin Street: "substantially completed" in summer 2023 (SFMTA's Upper
+#   Market page). September 2023 is the latest month that fits.
+# - 4th Street at Berry Street: the northbound left turn was taken out with paint and signs in
+#   January 2021 and made permanent that September, so it is a note (paint_only).
+# - Divisadero Street at Oak Street: one of ten corners between Turk and Haight Streets with
+#   daylighting, larger signal lenses and walk-signal changes (the funding request names
+#   them), "completed construction" in April 2021 (sfcta.org): a note (paint_only).
 # Not here:
 # - Lincoln and Sloat Quick-Build Connections: no limits found;
 # - Winston Drive: its only corner is its end;
@@ -2185,6 +2197,12 @@
   - 37.78555
   - -122.39677
   changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
   - month: 2026-12
     note_only: ends_here
     cutoff: confirmed
@@ -2336,3 +2354,315 @@
     map_label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions'
     label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions.'
     source: https://www.sfmta.com/projects/safer-taylor-street
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - King Street
+  at:
+  - 37.77987
+  - -122.38949
+  changes:
+  - month: 2020-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Townsend Street
+  at:
+  - 37.78062
+  - -122.39054
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Brannan Street
+  at:
+  - 37.78186
+  - -122.39209
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - De Boom Street
+  at:
+  - 37.78229
+  - -122.39262
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - South Park
+  at:
+  - 37.78247
+  - -122.39288
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Federal Street
+  at:
+  - 37.78266
+  - -122.3931
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Taber Place
+  at:
+  - 37.78283
+  - -122.3933
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Bryant Street
+  at:
+  - 37.78309
+  - -122.39362
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Stillman Street
+  at:
+  - 37.78352
+  - -122.39417
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Harrison Street
+  at:
+  - 37.78431
+  - -122.39518
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Clementina Street
+  at:
+  - 37.78597
+  - -122.39728
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Tehama Street
+  at:
+  - 37.78634
+  - -122.39774
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Howard Street
+  at:
+  - 37.7868
+  - -122.39829
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Natoma Street
+  at:
+  - 37.78722
+  - -122.39882
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Minna Street
+  at:
+  - 37.78759
+  - -122.39928
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Mission Street
+  at:
+  - 37.78801
+  - -122.39981
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Jessie Street
+  at:
+  - 37.78844
+  - -122.40035
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Stevenson Street
+  at:
+  - 37.78883
+  - -122.40083
+  changes:
+  - month: 2020-12
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - 2nd Street
+  - Market Street
+  at:
+  - 37.78928
+  - -122.4014
+  changes:
+  - month: 2020-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals'
+    label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+    source: https://sfcta.org/blogs/celebrating-completion-second-street-improvements-project
+- city: san-francisco
+  streets:
+  - Market Street
+  - McCoppin Street
+  at:
+  - 37.77154
+  - -122.42374
+  changes:
+  - month: 2023-09
+    cutoff: confirmed
+    kind: construction
+    map_label: 'Market Street at McCoppin: bikeway widened, raised crosswalk'
+    label: 'Market Street at McCoppin: bikeway widened, raised crosswalk.'
+    source: https://www.sfmta.com/uppermarket
+- city: san-francisco
+  streets:
+  - 4th Street
+  - Berry Street
+  at:
+  - 37.77578
+  - -122.39334
+  changes:
+  - month: 2021-01
+    note_only: paint_only
+    cutoff: confirmed
+    kind: other
+    map_label: '4th Street at Berry: no left turn northbound (paint and signs)'
+    label: '4th Street at Berry: no left turn northbound (paint and signs).'
+    source: https://www.sfmta.com/projects/4th-street-bridge-transit-lanes-formerly-temporary-emergency-transit-lanes
+- city: san-francisco
+  streets:
+  - Divisadero Street
+  - Oak Street
+  at:
+  - 37.77315
+  - -122.43744
+  changes:
+  - month: 2021-04
+    note_only: paint_only
+    cutoff: confirmed
+    kind: crossing
+    map_label: 'Divisadero Street (Turk to Haight): no parking at corners, larger signal lights'
+    label: 'Divisadero Street (Turk to Haight): no parking at corners, larger signal lights.'
+    source: https://www.sfcta.org/sites/default/files/2020-02/Divisadero%20Intersection%20Improvements%20NTIP%20Prop%20K%20Funding%20Request%20%28PDF%29.pdf
