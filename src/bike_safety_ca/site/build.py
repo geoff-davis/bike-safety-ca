@@ -2433,6 +2433,8 @@ def _hint(section: str, city: City) -> str:
         " patient lives",
         "crashes": f"Every police-recorded bike crash in {city.name}{years}, on a map"
         " you can filter",
+        "on_foot": f"Every police-recorded pedestrian crash in {city.name}{years}, on a map"
+        " you can filter",
         "model": "The intersections where the crash model expects the most bike crashes",
         "unusual": ranking.UNUSUAL_HINT,
         "walking": "Intersections with more pedestrian crashes on record than a similar"
@@ -3378,12 +3380,19 @@ def _pdf_label(published: str, city: City) -> str:
     return f"Map: {re.sub(r'[-_]+', ' ', name).lower()}{risk}"
 
 
+def _on_foot_count(foot: walking_corners.Walking) -> str:
+    """How many pedestrian crashes, in words: "3,154 pedestrian crashes"."""
+    return f"{foot.crashes or 0:,} pedestrian crash{'' if foot.crashes == 1 else 'es'}"
+
+
 def _door(city: City, section: str) -> str:
     """Where a city's badge or small picture on the home page leads: the crash map
     itself for the crash map's, and that part of the city's page for the others, which
     have more than one map or a list to choose from."""
     if section == "crashes":
         return f"{city.id}/crash-map.html"
+    if section == "on_foot":
+        return f"{city.id}/{WALKING_MAP}"
     return f"{city.id}/index.html#{section}"
 
 
@@ -3516,11 +3525,14 @@ def _figure(number: str, label: str) -> str:
     return f'<div class="figure"><b>{number}</b><span>{label}</span></div>'
 
 
-def _city_row(city: City, most: int = 0) -> str:
+def _city_row(
+    city: City, most: int = 0, foot: walking_corners.Walking | None = None, both: bool = False
+) -> str:
     """A city's row in the home page's index: its name, its recorded bike crashes (with
     a bar beside them, its length the count's share of ``most``, the most of any city)
     and their years, then a link to each of its maps, or a dash where there is none,
-    which says why on hover and to a screen reader."""
+    which says why on hover and to a screen reader. ``both``: the table has pedestrian
+    crashes too, this city's being ``foot`` (None: no walking map)."""
     look = glance(city)
     years = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     ranked = (city.folder / "ranking" / "intersection_ranking.csv").exists()
@@ -3540,35 +3552,53 @@ def _city_row(city: City, most: int = 0) -> str:
         if most and look.years
         else ""
     )
+    if both:
+        walked = (
+            f"{foot.crashes:,}{missing_mark(city)}"
+            if foot and foot.crashes is not None
+            else none("No walking map yet")
+        )
+        maps = " · ".join(
+            [door("Biking", "crashes"), *([door("Walking", "on_foot")] if foot else [])]
+        )
+        listed = "model" if unusual(city) is None else "unusual"
+        named = [door("Biking", listed)] if ranked else []
+        named += [door("Walking", "walking")] if foot and foot.ranked else []
+        lists = " · ".join(named) or none("Intersections not yet ranked")
+    else:
+        maps = door("Map", "crashes")
+        lists = door("Intersections", "model") if ranked else none("Intersections not yet ranked")
     cells = [
         f'<th scope="row"><a href="{city.id}/index.html">{e(city.name)}</a></th>',
         f'<td class="n">{look.cyclist:,}{bar}{missing_mark(city)}</td>'
         if look.years
         else '<td class="n"></td>',
+        *([f'<td class="n">{walked}</td>'] if both else []),
         f'<td class="sub">{years}</td>',
-        f"<td>{door('Map', 'crashes')}</td>",
-        f"<td>{door('Intersections', 'model') if ranked else none('Intersections not yet ranked')}</td>",
+        f"<td>{maps}</td>",
+        f"<td>{lists}</td>",
         f"<td>{door('Routes', 'routes') if city.routes else none('No routes yet')}</td>",
     ]
     return f"<tr>{''.join(cells)}</tr>"
 
 
-def _county_group(name: str, rows: Sequence[str]) -> str:
+def _county_group(name: str, rows: Sequence[str], columns: int = 6) -> str:
     """A county's rows in the home page's index: its own row group, headed by its name and
     how many of its cities are listed (the count left off on a phone, where the heading is
     a small label), then a row for each of its cities. Its hospital figures are in the
     section after the index, as they count the county's residents and not its cities."""
     many = f"{len(rows)} {'city' if len(rows) == 1 else 'cities'}"
     head = (
-        f'<tr class="county"><th colspan="6" scope="rowgroup"><h3>{e(name)}'
+        f'<tr class="county"><th colspan="{columns}" scope="rowgroup"><h3>{e(name)}'
         f' <span class="sub count">· {many}</span></h3></th></tr>'
     )
     return f"<tbody>{head}{''.join(rows)}</tbody>"
 
 
-def _cities_intro(shown: Sequence[City]) -> str:
+def _cities_intro(shown: Sequence[City], both: bool = False) -> str:
     """What the home page's index of cities holds, counted at build time: how many cities,
-    and which of them have ranked intersections and walking and cycling routes."""
+    and which of them have ranked intersections and walking and cycling routes. ``both``: some
+    have a walking map too."""
     n = len(shown)
     ranked = sum((c.folder / "ranking" / "intersection_ranking.csv").exists() for c in shown)
     routed = sum(bool(c.routes) for c in shown)
@@ -3578,16 +3608,18 @@ def _cities_intro(shown: Sequence[City]) -> str:
             return what
         return f"for {k} {'city' if k == 1 else 'cities'}, {what}"
 
-    parts = ["its crash map"]
+    parts = ["its crash maps" if both else "its crash map"]
     if ranked:
-        parts.append(some(ranked, "risky intersections"))
+        parts.append(some(ranked, "intersections to look at" if both else "risky intersections"))
     if routed:
         parts.append(some(routed, "walking and cycling routes"))
     # "and, for 11 cities, walking and cycling routes": the comma closes the aside.
     last = ("and, " if parts[-1].startswith("for ") else "and ") + parts[-1]
     joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " " + last
     lead = f"{n} {'city' if n == 1 else 'cities'}, grouped by county." if n else ""
-    return f"{lead} Bike injury crashes police recorded in each city, with {joined}."
+    kinds = "Bike and pedestrian" if both else "Bike"
+    counted = f" {IN_BOTH[0].upper()}{IN_BOTH[1:]}." if both else ""
+    return f"{lead} {kinds} injury crashes police recorded in each city, with {joined}.{counted}"
 
 
 def _hospital_section(counties: Sequence[County]) -> str:
@@ -3613,13 +3645,13 @@ HOME_TASKS = (
     (
         "check-a-street-or-intersection",
         "Check a street or intersection",
-        "See every bike crash police recorded there, and how each happened.",
+        "See every crash police recorded there, and how each happened.",
     ),
     (
         "find-intersections-to-investigate",
         "Find intersections to investigate",
-        "The intersections the crash model ranks highest, and the ones with more crashes"
-        " than similar intersections.",
+        "The intersections with more crashes than similar ones, and those the crash model"
+        " ranks highest.",
     ),
     (
         "look-at-routes-to-a-school",
@@ -3647,48 +3679,93 @@ TASK_ICONS = {
 }
 
 
-def _task(section: str, figure: str, says: str, to: str, label: str) -> dict[str, str]:
+def _task(
+    section: str, figure: str, says: str, to: str, label: str, walk: str = "", walks: str = ""
+) -> dict[str, str]:
     """One of a city's four answers on the home page: its figure (may be empty), what the
-    figure is, and where it leads (``to`` empty: nowhere)."""
-    return {"s": section, "n": figure, "t": says, "h": to, "a": label}
+    figure is, where it leads (``to`` empty: nowhere), and the same for walking (``walk``,
+    under the words ``walks``)."""
+    out = {"s": section, "n": figure, "t": says, "h": to, "a": label}
+    return out | {"h2": walk, "a2": walks} if walk else out
 
 
-def _answers(site: Site, city: City) -> list[dict[str, str]]:
-    """What the home page says of a city once it is picked, one for each of ``HOME_TASKS``."""
+def _answers(
+    site: Site, city: City, foot: walking_corners.Walking | None = None
+) -> list[dict[str, str]]:
+    """What the home page says of a city once it is picked, one for each of ``HOME_TASKS``.
+    ``foot``: its pedestrian crashes, where it has a walking map (``on_foot``)."""
     look, county = glance(city), site.counties[city.county]
     crashes, listed, routes, hospital = (section for section, *_ in HOME_TASKS)
     over = f"{look.years[0]}–{look.years[1]}" if look.years else ""
     missing = f" ({MISSING})" if reporting_caution(city) else ""
+    walked = f" and {_on_foot_count(foot)}" if foot and foot.crashes is not None else ""
     out = [
         _task(
             crashes,
             f"{look.cyclist:,}" if look.years else "",
-            f"bike crash{'' if look.cyclist == 1 else 'es'} recorded by police, {over}{missing}"
+            f"bike crash{'' if look.cyclist == 1 else 'es'}{walked} recorded by police,"
+            f" {over}{missing}"
             if look.years
             else "Every bike crash police recorded, on a map",
             _door(city, "crashes"),
-            "Open the crash map",
+            "Open the biking map" if foot else "Open the crash map",
+            _door(city, "on_foot") if foot else "",
+            "Open the walking map",
         )
     ]
     ranked = bool(corners(city))
     odd = unusual(city) if ranked else None
+    listing = _door(city, "walking") if foot and foot.ranked else ""
+    on_foot_list = sum(not c.few for c in foot.corners) if foot and foot.ranked else 0
     if odd is None:
         says = "The intersections the crash model ranks highest" if ranked else ""
+        # The walking list does not wait for the biking one.
+        if listing:
+            says += (
+                f"{' for biking, and' if ranked else ''} {on_foot_list:,}"
+                f" intersection{'' if on_foot_list == 1 else 's'} for walking with stronger"
+                " evidence of more crashes than similar ones"
+            )
         out.append(
-            _task(listed, "", says, _door(city, "model"), "See the risky intersections")
+            _task(
+                listed,
+                "",
+                says,
+                _door(city, "model"),
+                "See the risky intersections",
+                listing,
+                "See the walking list",
+            )
             if ranked
+            else _task(listed, "", says.strip(), listing, "See the walking list")
+            if listing
             else _task(listed, "", f"No list of intersections for {city.name} yet", "", "")
         )
     else:
         few = int(odd.weak.sum()) if len(odd) else 0
         strong = len(odd) - few
-        says = (
-            f"intersection{'' if strong == 1 else 's'} with stronger evidence of more crashes"
-            " than similar ones"
-            + (f". {few:,} more on only {few_crashes.FEW} crashes" if few else "")
-        )
+        many = f"intersection{'' if strong == 1 else 's'}"
+        if foot and foot.ranked:
+            many += f" for biking and {on_foot_list:,} for walking"
+        elif foot:
+            many += " for biking"
+        says = f"{many} with stronger evidence of more crashes than similar ones"
+        if few:
+            says += (
+                f". {'For biking, ' if foot else ''}{few:,} more on only {few_crashes.FEW} crashes"
+            )
+        if foot and not foot.ranked:
+            says += ". Too few pedestrian crashes for a walking list"
         out.append(
-            _task(listed, f"{strong:,}", says, _door(city, "unusual"), "See the intersections")
+            _task(
+                listed,
+                f"{strong:,}",
+                says,
+                _door(city, "unusual"),
+                "See the biking list" if listing else "See the intersections",
+                listing,
+                "See the walking list",
+            )
         )
     kinds = _study_kinds(route_studies(city))
     if kinds:
@@ -3808,14 +3885,21 @@ def city_lines(shown: Sequence[City]) -> dict[str, Any]:
     return {"cities": lines, "state": CALIFORNIA}
 
 
-def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -> str:
+def _home_tasks(
+    site: Site,
+    shown: Sequence[City],
+    counties: Sequence[County],
+    feet: Mapping[str, walking_corners.Walking | None],
+) -> str:
     """The home page's four common tasks under a second menu of cities (Geoff, 2026-12-23).
     A city picked, in either menu, fills each task with its figure and its link (pick.js).
     With no script there is no second menu, and each task links to where every city has it."""
     if not shown:
         return ""
     hospital = any(k.hospital for k in counties)
-    held = json.dumps({c.id: _answers(site, c) for c in shown}).replace("</", "<\\/")
+    held = json.dumps({c.id: _answers(site, c, feet.get(c.id)) for c in shown}).replace(
+        "</", "<\\/"
+    )
     cards = []
     for section, title, what in HOME_TASKS:
         at_hospital = section == HOME_TASKS[3][0]
@@ -3839,7 +3923,7 @@ def _home_tasks(site: Site, shown: Sequence[City], counties: Sequence[County]) -
             ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
             f' stroke-linejoin="round" aria-hidden="true">{TASK_ICONS[section]}</svg></div>'
             f'<h3>{e(title)}</h3><p class="answer"><b></b> <span>{e(what)}</span></p>'
-            f"{go}{how}</section>"
+            f'{go}<p class="go" data-second hidden><a href="#cities"></a></p>{how}</section>'
         )
     also = (
         '<p class="also">Or compare <a href="region/index.html">cities side by side</a></p>'
@@ -3881,13 +3965,21 @@ def _in_brief(shown: Sequence[City]) -> str:
     )
 
 
-def _coverage(shown: Sequence[City]) -> str:
+def _coverage(shown: Sequence[City], walked: int = 0) -> str:
     """What the home page's headline total covers (#306): police records of crashes in
     the cities listed, whose latest year differs from city to city; hospital figures
-    count a county's residents instead. Said in full above the table of cities."""
+    count a county's residents instead. Said in full above the table of cities.
+    ``walked``: how many have pedestrian counts, too; with only some, there is no total."""
     ends = _ends(shown)
     if not ends:
         return ""
+    every = walked == len(shown)
+    some = (
+        f" {walked} of the {len(shown)} cities also {'has' if walked == 1 else 'have'} a count of"
+        " pedestrian crashes, so there is no total of those."
+        if walked and not every
+        else ""
+    )
     last = (
         f" The latest records are from {ends[0]}."
         if len(ends) == 1
@@ -3895,8 +3987,9 @@ def _coverage(shown: Sequence[City]) -> str:
         " each city's years are given with it."
     )
     return (
-        " The crash total counts bike injury crashes police recorded"
-        f" at places in the cities listed.{last} Hospital figures count each county's"
+        f" The crash {'totals count bike and pedestrian' if every else 'total counts bike'}"
+        " injury crashes police recorded"
+        f" at places in the cities listed.{some}{last} Hospital figures count each county's"
         " residents, wherever they were hurt."
     )
 
@@ -3938,16 +4031,23 @@ def city_point(city: City) -> tuple[float, float] | None:
     )
 
 
-def _bay_map(shown: Sequence[City]) -> str:
+def _bay_map(shown: Sequence[City], feet: Mapping[str, walking_corners.Walking | None]) -> str:
     """The home page's map: a dot for each city with crash records, sized by its crashes,
     that opens the city's page (home.js draws it). "" when no city can be placed."""
     dots = []
     for city in shown:
         look, point = glance(city), city_point(city)
         if point and look.years:
-            dots.append(
-                {"name": city.name, "n": look.cyclist, "ll": point, "href": f"{city.id}/index.html"}
-            )
+            dot = {
+                "name": city.name,
+                "n": look.cyclist,
+                "ll": point,
+                "href": f"{city.id}/index.html",
+            }
+            foot = feet.get(city.id)
+            if foot and foot.crashes is not None:
+                dot["w"] = foot.crashes
+            dots.append(dot)
     if not dots:
         return ""
     data = json.dumps(dots).replace("</", "<\\/")
@@ -4025,6 +4125,10 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     ``slides``: how many slides the site's own deck has (none: no card for it), and
     ``cover`` the address of the picture on its cover, from the site's root."""
     shown = [c for c in site.cities if any(c.county == k for k in site.counties)]
+    # Their pedestrian crashes, from the walking maps, as the cities' own pages count them.
+    feet = {c.id: on_foot(c) for c in shown}
+    walked = [f.crashes for f in feet.values() if f is not None and f.crashes is not None]
+    both = bool(walked)
     looks = [glance(c) for c in site.cities]
     total = sum(look.cyclist for look in looks if look.years)
     first = min((look.years[0] for look in looks if look.years), default=None)
@@ -4050,15 +4154,28 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
     hero.append(_city_menu(shown))
     # What the site is, its search and its menu of cities on the left; at a desktop width the
     # map of the cities and the figures sit beside them rather than under them (#315).
-    bay = _bay_map(shown)
+    bay = _bay_map(shown, feet)
     hero = [
         '<div class="opening"><div class="intro">' + "".join(hero) + "</div>"
         '<div class="at-a-glance">'
         + bay
         + '<div class="figures">'
         + _figure(f"{len(shown):,}", "cities" if len(shown) != 1 else "city")
-        + _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
-        + _figure(f"{total:,}", f"bike crashes recorded{f' since {first}' if first else ''}")
+        + (
+            ""
+            if both
+            else _figure(f"{len(counties):,}", "counties" if len(counties) != 1 else "county")
+        )
+        + _figure(
+            f"{total:,}",
+            f"bike crashes{'' if both else ' recorded'}{f' since {first}' if first else ''}",
+        )
+        # A total of some of the cities would be taken for all of them.
+        + (
+            _figure(f"{sum(walked):,}", f"pedestrian crashes{f' since {first}' if first else ''}")
+            if both and len(walked) == len(shown)
+            else ""
+        )
         + "</div>"
         + (
             '<p class="sub dotnote">Each dot is a city, sized by its bike crashes. Pick one'
@@ -4081,24 +4198,32 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
         )
         + "</div></div>"
     ]
-    hero.append(_home_tasks(site, shown, counties))
+    hero.append(_home_tasks(site, shown, counties, feet))
     most = max((glance(c).cyclist for c in shown), default=0)
     groups = [
-        _county_group(county.name, [_city_row(c, most) for c in shown if c.county == county.id])
+        _county_group(
+            county.name,
+            [_city_row(c, most, feet[c.id], both) for c in shown if c.county == county.id],
+            7 if both else 6,
+        )
         for county in counties
     ]
     # What the crash counts cover, in full (the line under the figures links here).
-    note = _coverage(shown).strip()
+    note = _coverage(shown, len(walked)).strip()
     index = (
         '<div class="cities-head"><h2 id="cities">Cities</h2>'
         '<a class="to-hospital wide-only" href="#hospital">Hospital figures by county'
         ' <span aria-hidden="true">↓</span></a></div>'
-        f'<p class="sub">{_cities_intro(shown)}</p>'
+        f'<p class="sub">{_cities_intro(shown, both)}</p>'
         '<p class="to-hospital phone-only"><a href="#hospital">Looking for hospital figures?'
         " They’re by county, below.</a></p>"
-        '<div class="wide"><table class="index"><thead><tr><th scope="col">City</th>'
-        '<th scope="col" class="n">Bike crashes</th><th scope="col">Years</th>'
-        '<th scope="col">Crash map</th><th scope="col">Risky intersections</th>'
+        f'<div class="wide"><table class="index{" both" if both else ""}"><thead><tr>'
+        '<th scope="col">City</th>'
+        '<th scope="col" class="n">Bike crashes</th>'
+        + ('<th scope="col" class="n">Pedestrian crashes</th>' if both else "")
+        + '<th scope="col">Years</th>'
+        f'<th scope="col">Crash map{"s" if both else ""}</th>'
+        f'<th scope="col">{"Intersections" if both else "Risky intersections"}</th>'
         '<th scope="col">Walking and cycling routes</th></tr></thead>'
         f"{''.join(groups)}</table></div>"
         + (f'<p class="sub coverage-note">{note}</p>' if note else "")

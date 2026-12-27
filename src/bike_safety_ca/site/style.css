@@ -492,6 +492,23 @@ p.to-sections { display: none; }
   table.index span.none > [aria-hidden] { display: none; }
   table.index span.none .vh { position: static; width: auto; height: auto; overflow: visible;
     clip-path: none; white-space: normal; }
+  /* With pedestrian crashes too: the city and its years, both counts, then a line for each
+     kind of link, named, as "Biking" and "Walking" are said of the maps and of the lists. */
+  table.both tbody tr:not(.county) > :nth-child(4) { order: 2; }
+  table.both tbody tr:not(.county) > :nth-child(n+2):nth-child(-n+3) { order: 4; font-size: 15px; }
+  table.both tbody tr:not(.county) > :nth-child(n+5) { order: 5; flex-basis: 100%; }
+  table.both tbody tr:not(.county) > :nth-child(2):not(:empty):has(.missing)::after,
+  table.both tbody tr:not(.county) > :nth-child(2):not(:empty):not(:has(.missing))::after { content: " bike crashes";
+    font-size: 13px; font-weight: 400; color: var(--muted); }
+  /* Said once, after the second count, or after the first where there is no second. */
+  table.both tbody tr:not(.county):has(> :nth-child(3) .missing) > :nth-child(2) .missing { display: none; }
+  table.both tbody tr:not(.county) > :nth-child(2) .missing::before { content: "bike crashes, "; }
+  table.both tbody tr:not(.county):not(:has(> :nth-child(3) .missing)) > :nth-child(2):has(.missing)::after { content: none; }
+  table.both tbody tr:not(.county) > :nth-child(3):not(:has(.none, .missing))::after { content: " pedestrian crashes";
+    font-size: 13px; font-weight: 400; color: var(--muted); }
+  table.both td:nth-child(3) .missing::before { content: "pedestrian crashes, "; }
+  table.both tbody tr:not(.county) > :nth-child(5)::before { content: "Crash maps: "; }
+  table.both tbody tr:not(.county) > :nth-child(6)::before { content: "Intersections: "; }
 
   /* City page: the page's sections as chips that
      scroll sideways; each corner a short stack; buttons the width of the column. */

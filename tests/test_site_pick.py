@@ -108,10 +108,12 @@ const label=el({textContent:"Pick a city"}),overview=el({hidden:true}),notes=[el
 const bar=el({hidden:true,querySelector:q=>q==="label"?label:overview});
 const card=(task,href,plain)=>{const go=el(),link=el({textContent:"All",parentNode:go,attrs:{href},
   dataset:plain?{plain:""}:{}}),says=el({textContent:"About "+task}),figure=el();
-  return {dataset:{task},go,link,says,figure,querySelector:q=>q===".go a"?link:q===".answer b"?figure:says}};
+  const second=el({parentNode:el({hidden:true})});
+  return {dataset:{task},go,link,says,figure,second,querySelector:q=>q==="[data-second] a"?second:q===".go a"?link:q===".answer b"?figure:says}};
 const cards=[card("crashes","#cities",true),card("hospital","#hospital",false)];
 const answers={};for(const id of ["west","east"])answers[id]=[
-  {s:"crashes",n:id==="west"?"12":"7",t:"crashes",h:id+"/crash-map.html",a:"Open"},
+  {s:"crashes",n:id==="west"?"12":"7",t:"crashes",h:id+"/crash-map.html",a:"Open",
+    ...(id==="west"?{h2:id+"/crash-map-walking.html",a2:"Open walking"}:{})},
   {s:"hospital",n:"",t:"injuries",h:"",a:""}];
 const buttons=[el({hidden:true}),el({hidden:true})],asked=[],located=[],timers=[];
 const ids={"pick-city":top_,"task-city":low,"task-pick":bar,
@@ -175,6 +177,19 @@ def test_both_menus_show_one_city_and_fill_the_tasks() -> None:
     )
     east = ["east/index.html"] * 2
     assert out == [START, False, 0, WEST, east, START, WEST, WEST["menus"], "west/index.html"]
+
+
+def test_a_task_gets_a_second_link_only_where_the_city_has_a_walking_map() -> None:
+    out = _page(
+        "const c=cards[0].second,see=()=>out.push([c.parentNode.hidden,c.textContent,c.attrs.href]);"
+        "run();see();pick(low,1);see();out.push(cards[1].second.parentNode.hidden);"
+        "pick(low,2);see();pick(low,0);see();"
+    )
+    west = "west/crash-map-walking.html"
+    # Hidden again for a city without one, and with no city picked.
+    assert out[0] == [True, ""] + [None]
+    assert out[1:3] == [[False, "Open walking", west], True]
+    assert [shown[0] for shown in out[3:]] == [True, True]
 
 
 def test_a_location_fills_both_menus_and_opens_nothing() -> None:

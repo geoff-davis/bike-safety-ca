@@ -90,6 +90,8 @@
         task: card.dataset.task,
         figure: card.querySelector(".answer b"),
         link: link,
+        // The same for walking, where the city has it.
+        second: card.querySelector("[data-second] a"),
         says: says,
         // With no city picked: the task's own words, and no link to the table of every city.
         first: {
@@ -122,6 +124,9 @@
       c.link.textContent = to.a;
       c.link.parentNode.hidden = !to.h;
       if (to.h) c.link.setAttribute("href", to.h);
+      c.second.parentNode.hidden = !to.h2;
+      c.second.textContent = to.a2 || "";
+      if (to.h2) c.second.setAttribute("href", to.h2);
     });
     label.textContent = own ? "Showing" : ask;
     overview.hidden = !own;
