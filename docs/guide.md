@@ -791,9 +791,16 @@ With a ranking that has a background (the fitted model's), the map's **Show**
 menu has a third choice, **More crashes than similar intersections**: a circle for
 each corner of the city's list (`ranking.unusual`), the bigger for the more
 extra crashes and the darker where the excess is very likely more than
-chance, with the list in the panel. A corner's pop-up gives its record, the
-conflict that the most of its crashes on the map share, if two or more do,
-and a link to its crashes. A conflict is the other party and its movement
+chance, with the list in the panel. A corner on this list or the risky one opens
+the same card (`cornerCard` in the map's template): its name and place on the
+list, how many crashes and how bad, how many similar corners have (or the
+model's estimate, for a risky one), the conflict that the most of its crashes on
+the map share, if two or more do, any dated change, and buttons to its crashes
+and to a route study. How sure this is, and the rest, is folded under "About
+these numbers". A corner with too few crashes says so in place of the
+comparison. The page places the card itself (`seatCard`): beside its corner on a
+computer, over the foot of the map on a phone, and over the list where the map
+is too narrow for both. A conflict is the other party and its movement
 ("car or truck right turn"), with the cyclist's movement when it was not
 going straight, or "no other party" for a fall or an object hit. Which way
 a turning party came is left out, since reported directions are coarse and
@@ -859,7 +866,7 @@ lies below, its foot fades and says "More below".
 
 ### Changes at a corner
 
-A ranked or stand-out corner's pop-up has a timeline of its bike crashes: a
+A ranked or stand-out corner's card has a timeline of its bike crashes: a
 dot per crash by month, coloured by worst injury. Bars under the years mark
 citywide spans when counts read low for reasons that are not the corner's:
 COVID-19, a low year, a fall in police reporting, an agency that stopped

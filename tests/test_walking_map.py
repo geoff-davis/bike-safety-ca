@@ -39,7 +39,9 @@ def _page(walk: bool = False, other: dict[str, list[str]] | None = None) -> str:
 
 def test_a_map_alone_has_no_switch_and_reads_a_place_after_the_word() -> None:
     page = _page()
-    assert "bwsw" not in page and "BWHERE" not in page and "since ${" not in page
+    assert "bwsw" not in page and "BWHERE" not in page
+    # Nothing says "for biking" where there is no other map to tell it from.
+    assert 'const MODE="";' in page
     # A link made for a map with the switch still opens at its place.
     assert r'.replace(/^(biking|walking)(,|$)/,"")' in page
 
@@ -204,10 +206,10 @@ def test_each_map_s_marks_of_the_other_list_leave_out_changed_corners(tmp_path: 
     for state, listed in (("watching", []), ("cleared", []), ("noted", [here])):
         changes.write_text(json.dumps({"corners": [row | {"state": state}]}))
         assert walking.both(walk, 1, changes) == {
-            "risk": ["34.200000,-117.800000"], "unusual": listed
+            "risk": ["34.200000,-117.800000"], "unusual": listed, "n": {"risk": [1], "unusual": [9] * len(listed)}
         }  # fmt: skip
         assert walking.both(bike, 1, changes) == {
-            "risk": [here], "unusual": listed
+            "risk": [here], "unusual": listed, "n": {"risk": [9], "unusual": [9] * len(listed)}
         }  # fmt: skip
     changes.unlink()  # no changed corners
     for other in (walk, bike):
@@ -226,7 +228,8 @@ def test_the_biking_ranking_s_files_are_not_read_for_the_walking_one(tmp_path: P
     for _ in range(2):  # and again with every file of the first run there
         assert corner_states.load(bike) is not None and corner_states.load(walk) is None
         assert walking.both(walk, 1) == {
-            "risk": ["34.200000,-117.800000"], "unusual": ["34.100000,-117.700000"]
+            "risk": ["34.200000,-117.800000"], "unusual": ["34.100000,-117.700000"],
+            "n": {"risk": [1], "unusual": [9]},
         }  # fmt: skip
         assert walking.both(bike, 1)["risk"] == ["34.100000,-117.700000"]
         assert decide(walk).data["corners"]

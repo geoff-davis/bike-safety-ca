@@ -745,14 +745,23 @@ def clipped(streets: gpd.GeoDataFrame, view: BaseGeometry) -> gpd.GeoDataFrame:
 
 
 def _with_shared(
-    unusual: dict[str, Any], rows: list[dict[str, Any]], directed: bool = True
-) -> dict[str, Any]:
-    """The corners with unusually many crashes, each with what its crashes share, if anything."""
-    corners = []
-    for corner in unusual.get("c", []):
+    corners: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    directed: bool = True,
+    walking: bool = False,
+) -> list[dict[str, Any]]:
+    """Listed corners, each with what its crashes share, if anything (``p``, see ``shared``),
+    and that as a clause for its pop-up's sentence (``m``). A map with no directions
+    recorded has no clause: its pop-up gives the kind of crash as it stands."""
+    said = foot.clause if walking else conflict_clause if directed else None
+    out = []
+    for corner in corners:
         common = shared(rows, corner.get("si"), directed)
-        corners.append(corner if common is None else corner | {"p": common})
-    return unusual | {"c": corners}
+        if common is None:
+            out.append(corner)
+        else:
+            out.append(corner | {"p": common} | ({"m": said(common[2])} if said else {}))
+    return out
 
 
 # What a corner's crashes share when the cyclist was alone.
@@ -1130,7 +1139,7 @@ def page(
     kinds: list[dict[str, Any]] | None = None,
     location: Place = CALIFORNIA,
     walking: bool = False,
-    other: dict[str, list[str]] | None = None,
+    other: dict[str, Any] | None = None,
     notes: Sequence[str] = (),
 ) -> str:
     """Fill the page template.
@@ -1169,6 +1178,7 @@ def page(
 
     template = resources.files("bike_safety_ca.report").joinpath("movement_map.html").read_text()
     directed = "directions" in location.records
+    ranked = _with_shared(ranked or [], rows, directed, walking)
     warn, credit = SYNTHETIC_NOTICE if config.synthetic else ("", location.credit)
     fills = {
         "/*WARN*/": f'<div class="warn">{html.escape(warn)}</div>' if warn else "",
@@ -1184,14 +1194,16 @@ def page(
         "/*MODEL_DOC*/": links.MODEL_DOC,
         "/*CRASH_DOC*/": links.CRASH_DOC,
         "/*SITES*/": compact(sites or []),
-        "/*RANKED*/": compact(ranked or []),
+        "/*RANKED*/": compact(ranked),
         "/*STUDY*/": compact(study or []),
         "/*STUDYHOW*/": compact(study_how),
         "/*KINDS*/": compact(kinds or []),
         "/*CIRCLES*/": compact(circles or {"y": "", "c": []}),
         "/*CHANGED*/": compact(changed or []),
         "/*UNUSUAL*/": compact(
-            _with_shared(unusual, rows, directed) if unusual else {"y": "", "c": []}
+            unusual | {"c": _with_shared(unusual.get("c", []), rows, directed, walking)}
+            if unusual
+            else {"y": "", "c": []}
         ),
         "/*OTHER*/": compact(other or {}),
         "/*SEVERITY*/": compact(location.severity),
@@ -1255,7 +1267,7 @@ def page(
                 mine |= {
                     "/*DATA*/": compact([say.row(row) for row in rows]),
                     "/*UNUSUAL*/": compact(say.kinds(json.loads(fills["/*UNUSUAL*/"]))),
-                    "/*RANKED*/": compact(say.ranked(ranked or [])),
+                    "/*RANKED*/": compact(say.ranked(ranked)),
                     "/*REPORTING*/": compact(
                         [say.sentence(text) for text in [*notes, *(warnings or [])]]
                     ),
@@ -1354,7 +1366,7 @@ def build(
     | None = None,
     location: Place = CALIFORNIA,
     walking: bool = False,
-    other: dict[str, list[str]] | None = None,
+    other: dict[str, Any] | None = None,
 ) -> Path:
     """Write the map of ``crashes`` to ``out``.
 
