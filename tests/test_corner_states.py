@@ -377,8 +377,11 @@ def test_a_school_route_corner_comes_before_a_serious_one_and_numbers_have_no_ga
     ]
     fold = fold[: fold.index("</details>")]
     assert '<td class="n" data-label="Rank">2</td>' in fold and "Elm Street" in fold
-    assert "Only 2 crashes: too few to be sure. One was fatal." in fold
-    assert '"Pattern on the crash map">2 of 2: broadside</td>' in part
+    # The caution for 2 crashes is said once, above the table; the row has the fatal one.
+    assert "2 bike crashes, 1 fatal, where similar corners average" in fold
+    assert "have had only 2 bike crashes each, too few to be sure they stand out." in page
+    # 2 crashes are too few to say what they share, whatever the map holds.
+    assert "broadside" not in part and "Worth looking at" not in part
     assert '<span class="sub">On a state highway</span>' in part
     oak_page = (city / "corner" / "oak-street-first-street" / "index.html").read_text()
     assert "More crashes than similar intersections #1<" in oak_page

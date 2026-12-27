@@ -1,0 +1,93 @@
+{
+ "doubtful": {
+  "menlo-park": {
+   "Crane Street / Oak Grove Avenue": "stop signs on the street map only: no police report nearby cites one",
+   "Ringwood Avenue / Van Buren Road": "stop signs on the street map only: no police report nearby cites one"
+  },
+  "oakland": {
+   "Alcatraz Avenue / College Avenue": "signal on the street map only: no police report nearby cites one"
+  },
+  "palo-alto": {
+   "Greer Road / Oregon Avenue / Oregon Expressway": "signal on the street map only: no police report nearby cites one"
+  },
+  "san-francisco": {
+   "Columbus Avenue / Leavenworth Street / North Point Street": "signal on the street map only: no police report nearby cites one"
+  },
+  "san-mateo": {
+   "Airport Boulevard / Coyote Point Drive / Peninsula Avenue": "signal on the street map only: no police report nearby cites one"
+  }
+ },
+ "corners": {
+  "berkeley": {
+   "Hearst Avenue / Shattuck Avenue": "signal",
+   "Ashby Avenue / Shattuck Avenue": "signal",
+   "Oxford Street / The Crescent / University Avenue": "signal",
+   "Euclid Avenue / Hearst Avenue": "signal",
+   "Allston Way / San Pablo Avenue": "signal",
+   "Channing Way / Milvia Street": "stops"
+  },
+  "cupertino": {
+   "Bollinger Road / South De Anza Boulevard": "signal",
+   "Hollenbeck Avenue / North Stelling Road / West Homestead Road": "signal",
+   "Lawrence Expressway / Mitty Way": "signal"
+  },
+  "menlo-park": {
+   "Coleman Avenue / Willow Road": "signal",
+   "El Camino Real / Middle Avenue": "signal",
+   "Ringwood Avenue / Van Buren Road": "stops",
+   "Crane Street / Oak Grove Avenue": "stops"
+  },
+  "mountain-view": {
+   "South Shoreline Boulevard / Villa Street": "signal",
+   "North Shoreline Boulevard / Pear Avenue": "signal",
+   "Calderon Avenue / West Dana Street": "signal",
+   "Cuesta Drive / Miramonte Avenue": "signal",
+   "Rock Street / Sierra Vista Avenue": "stops"
+  },
+  "oakland": {
+   "73rd Avenue / Hegenberger Road / International Boulevard": "signal",
+   "40th Street / Martin Luther King Junior Way": "signal",
+   "Grand Avenue / Perkins Street": "signal",
+   "Foothill Boulevard / Fruitvale Avenue": "signal",
+   "Grand Avenue / Harrison Street": "signal",
+   "52nd Street / Shattuck Avenue": "signal",
+   "Broadway / Thomas L. Berkley Way": "signal",
+   "West MacArthur Boulevard / West Street": "signal",
+   "Alcatraz Avenue / College Avenue": "signal"
+  },
+  "palo-alto": {
+   "University Avenue / Woodland Avenue": "signal",
+   "Colorado Avenue / Middlefield Road": "signal",
+   "West Charleston Road / Wilkie Way": "signal",
+   "Loma Verde Avenue / Middlefield Road": "signal",
+   "Greer Road / Oregon Avenue / Oregon Expressway": "signal",
+   "West Meadow Drive / Wilkie Way": "stops",
+   "Louis Road / Oregon Expressway": "signal",
+   "Hanover Street / Page Mill Road": "signal"
+  },
+  "redwood-city": {
+   "Hess Road / Woodside Road": "signal",
+   "Bridge Parkway / Redwood Shores Parkway": "stops",
+   "Alameda de las Pulgas near Woodside Road": "signal"
+  },
+  "san-francisco": {
+   "Market Street / Octavia Boulevard / Octavia Street": "signal",
+   "5th Street / Cyril Magnin Street / Market Street": "signal",
+   "7th Street / Charles J. Brenham Place / Market Street": "signal",
+   "Fulton Street / Webster Street": "signal",
+   "Fell Street / Masonic Avenue": "signal",
+   "17th Street / Church Street": "signal",
+   "4th Street / Market Street / Stockton Street": "signal",
+   "California Street / Polk Street": "signal",
+   "Columbus Avenue / Leavenworth Street / North Point Street": "signal",
+   "Market Street / Oak Street / Van Ness Avenue": "signal"
+  },
+  "san-mateo": {
+   "Airport Boulevard / Coyote Point Drive / Peninsula Avenue": "signal"
+  },
+  "sunnyvale": {
+   "Kifer Road / North Wolfe Road": "signal",
+   "Hollenbeck Avenue / North Stelling Road / West Homestead Road": "signal"
+  }
+ }
+}

@@ -10,7 +10,7 @@ import re
 import shutil
 import subprocess
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -1504,7 +1504,7 @@ def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
     entries = [{"where": f"Walk {i}", "why": "w", "mode": "walk"} for i in range(7)]
     entries += [{"where": f"Bike {i}", "why": "b", "mode": "bike"} for i in range(7)]
     found = site._priorities(entries)
-    assert [(name, n) for name, _, n in found] == [("Walking", site.TOP), ("Cycling", site.TOP)]
+    assert [(name, n) for name, _, n in found] == [("Walking", site.TOP), ("Biking", site.TOP)]
     walking, cycling = (items for _, items, _ in found)
     assert "Walk 0" in walking and f"Walk {site.TOP - 1}" in walking
     assert f"Walk {site.TOP}" not in walking and "Bike" not in walking
@@ -1808,15 +1808,6 @@ def test_the_rankings_are_defined_alike_on_the_pages_the_guide_and_the_map() -> 
         assert f"- **{name}**: {rest}" in guide
 
 
-def test_the_time_bases_are_said_only_when_they_differ() -> None:
-    assert ranking.bases(None) == ""
-    assert ranking.bases((2016, 2025)) == ""  # ten years: the same span as the estimate
-    assert ranking.bases((2015, 2026)) == (
-        "Don't compare the two columns directly. Recorded covers 12 years, and the estimate"
-        " covers 10."
-    )
-
-
 def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     out = tmp_path / "site"
@@ -1840,10 +1831,7 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert '<h2 id="unusual" title="Intersections with more bike crashes on record than' in city
-    assert (
-        "by bike crashes expected per 10 years, beside the bike crashes recorded there in"
-        " 2019–2020." in city
-    )
+    assert "by bike crashes expected per 10 years.</p>" in city
     assert '<th class="n">Expected per 10 years</th>' in city
     assert ">More crashes than similar intersections</h2>" in city
     # The page's wording changed with #308: each list opens on the one-line definition the
@@ -1859,20 +1847,16 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
     assert city.index(
         "<b>More crashes than similar intersections (“Stand-out” for short):</b>"
     ) > city.index('<h2 id="unusual"')
-    # The counts cover two years and the estimates ten, said beside the table.
-    assert (
-        " Don't compare the two columns directly."
-        " Recorded covers 2 years, and the estimate covers 10.</p>"
-    ) in city
+    # The counts cover two years and the estimates ten, so the table has only the estimate.
+    assert "Recorded" not in city[city.index('<h2 id="model"') :].split("</table>")[0]
     # Elm Street has 3 on record against 0.2; Oak Avenue, the top corner, is not sure enough.
-    # With no patterns on the crash map there is no column for them.
+    # With no crash map to read, its row still says why it is listed.
     assert (
         '<tbody><tr><td class="n" data-label="Rank">1</td><td data-label="Intersection">Elm Street / Main Street<span class="sub">'
-        'Also a <a href="#model">risky intersection</a> (#2): one of the places in the city where the crash model estimates the most bike crashes</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td><td class="n" data-label="Recorded">3</td>'
-        '<td class="n" data-label="A similar intersection would have">about&nbsp;0.2</td>'
-        '<td data-label="Evidence">Hard to explain by chance</td></tr></tbody>'
+        'Also a <a href="#model">risky intersection</a> (#2)</span> <a class="sub corner-page" href="corner/elm-street-main-street/index.html">Page for this intersection</a></td>'
+        '<td class="why" data-label="Why here"><b>Why here:</b> 3 bike crashes, where similar corners average about 0.2.</td></tr></tbody>'
     ) in city
-    assert "Pattern on the crash map" not in city
+    assert "Worth looking at:" not in city and "Where nothing is suggested, start" in city
     assert "when it has 2 or more bike crashes on record and at least a 90% chance" in city
     assert "are listed, of" not in city
     # A crash map made before it could show these corners is not linked for them, nor is
@@ -1885,67 +1869,47 @@ def test_a_city_page_lists_the_corners_with_unusually_many_crashes(tmp_path: Pat
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         assert (link in (out / "exampleton" / "index.html").read_text()) is linked
 
-    # A map that holds what a corner's crashes share gives the corner's row the pattern,
-    # in the map's own count, in a column of its own.
-    def with_corner(corner: dict[str, object]) -> str:
-        held = json.dumps({"y": "2019–2020", "c": [corner]})
-        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+    # A map whose crashes at a corner share something gives the corner's row that, and
+    # what is worth looking at because of it.
+    turning = "cyclist going straight; car or truck right turn, same direction"
+    crashes: list[dict[str, object]] = [{"si": 3, "y": 2020, "pk": turning}] * 3 + [
+        {"si": 9, "y": 2020, "pk": turning}
+    ] * 3
+
+    city_s = [{"si": None, "y": 2020, "sv": "4", "la": True}] * 13  # the city's own count
+
+    def with_corner(corner: dict[str, object], shown: Sequence[dict[str, object]]) -> str:
+        listed = json.dumps({"y": "2019–2020", "c": [corner]})
+        crash_map.write_text(
+            f"<html><body>map<script>const UNUSUAL={listed};const DATA={json.dumps([*shown, *city_s])};"
+            "</script></body></html>"
+        )
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         return (out / "exampleton" / "index.html").read_text()
 
-    elm = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
-    hook = "cyclist going straight; car or truck right turn, same direction"
-    said = (
-        '<td data-label="Evidence">Hard to explain by chance</td>'
-        f'<td data-label="Pattern on the crash map">2 of 3: {ranking.movement.plain(hook)}</td></tr>'
-    )
-    found = with_corner(elm | {"p": [2, 3, hook]})
-    assert said in found and "<th>Pattern on the crash map</th>" in found
-    # Nothing is said for a corner whose crashes share nothing, for a map made from
-    # another ranking (the corner's number or its streets differ), or for a map whose
-    # entry is not of the expected form. With no pattern on the map at all there is no
-    # column. A corner the map holds under no matching number and streets is not said to
-    # share nothing, nor to be missing from the map, which may list it under another
-    # number (RC-003): its pattern is not available.
-    alone = '<td data-label="Evidence">Hard to explain by chance</td></tr>'
-    absent = '<td data-label="Evidence">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">Not available</td></tr>'
-    for corner, row in (
-        (elm, alone),
-        (elm | {"c": 2, "p": [2, 3, hook]}, absent),
-        (elm | {"n": "Oak Avenue / Main Street", "p": [2, 3, hook]}, absent),
-        (elm | {"p": [2, hook]}, alone),
-        (elm | {"p": ["2", 3, hook]}, alone),
-        (elm | {"p": [2, 3, None]}, alone),
-    ):
-        page = with_corner(corner)
-        assert row in page and " of 3: " not in page
-    # The map holds Elm with nothing shared and another corner with a pattern: Elm's
-    # crashes share none.
-    other = {"c": 9, "n": "Pine Street / Main Street", "p": [2, 3, hook]}
-    held = json.dumps({"y": "2019–2020", "c": [elm, other]})
-    crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
-    site.build(site.load(config, tmp_path), out, thumbnails=False)
-    page = (out / "exampleton" / "index.html").read_text()
-    assert (
-        '<td data-label="Evidence">Hard to explain by chance</td><td class="sub" data-label="Pattern on the crash map">None repeated</td></tr>'
-        in page
-    )
-    assert "Not on the crash map" not in page
-    # A pattern is text from a record's codes; it is escaped like any other on the page.
-    assert (
-        '<td data-label="Pattern on the crash map">2 of 3: a &lt;b&gt; &amp; c</td>'
-        in with_corner(elm | {"p": [2, 3, "a <b> & c"]})
-    )
+    elm: dict[str, object] = {"c": 1, "si": 3, "n": "Elm Street / Main Street"}
+    said = "The other vehicle was turning right in all 3."
+    found = with_corner(elm, crashes)
+    assert f"where similar corners average about 0.2. {said}" in found
+    assert "<b>Worth looking at:</b> separating cyclists from right-turning drivers (<a" in found
+    assert "Where nothing is suggested" not in found
+    # Two crashes alike are too few: the row keeps its count alone. A map whose list is
+    # numbered otherwise is read as the site lists it (``as_listed``), so it says the same.
+    page = with_corner(elm, [{"si": 3, "y": 2020, "pk": turning}] * 2)
+    assert "where similar corners average about 0.2.</td></tr>" in page
+    assert "turning right" not in page and "<b>Worth looking at:</b>" not in page
+    assert "Where nothing is suggested" in page
+    assert said in with_corner(elm | {"c": 2}, crashes)
     # A corner of streets without names is "unnamed" in the page's table of risky
     # intersections, in their table of reasons and among these corners, as on the map,
     # so it still finds its pattern there; it is never "nan".
     names: list[str | None] = [None, "Oak Avenue / Main Street"]
     table.assign(streets=pd.Series(names, dtype=object)).to_csv(ranked, index=False)
-    page = with_corner(elm | {"n": "unnamed", "p": [2, 3, hook]})
+    page = with_corner(elm | {"n": "unnamed"}, crashes)
+    assert said in page
     assert (
         '<td data-label="Intersection">unnamed<span class="sub">'
-        'Also a <a href="#model">risky intersection</a> (#2): one of the places in the city where the crash model estimates the most bike crashes</span>'
-        in page
+        'Also a <a href="#model">risky intersection</a> (#2)</span>' in page
     )
     # In the risky intersections' table (its cells labelled for a phone) and in the
     # table of reasons.
@@ -3731,7 +3695,7 @@ def test_a_reason_every_priority_shares_is_said_once() -> None:
         for n in (1, 2, 3)
     ]
     [(name, items, n)] = site._priorities(same)
-    assert (name, n) == ("Cycling", 3)
+    assert (name, n) == ("Biking", 3)
     assert items.startswith('<p class="sub">Each for the same reason: High traffic stress</p>')
     assert items.count("High traffic stress") == 1
     mixed = [*same[:2], {"mode": "bike", "where": "Made-up Lane", "why": "No sidewalk"}]
@@ -4188,14 +4152,18 @@ def test_a_renamed_corner_matches_a_map_that_holds_its_reader_name(tmp_path: Pat
     for corner, said in (
         ({"c": 1, "n": shown, "s": "Elm Street"} | here, True),
         ({"c": 1, "n": "Elm Street"} | here, False),
-        # Another number is another corner, whatever its name.
-        ({"c": 2, "n": shown, "s": "Elm Street"} | here, False),
+        # Numbered otherwise on the map: the site lists it again by its intersection.
+        ({"c": 2, "n": shown, "s": "Elm Street"} | here, True),
     ):
-        held = json.dumps({"y": "2019–2020", "c": [corner | {"si": 3, "p": [2, 3, hook]}]})
-        crash_map.write_text(f"<html><body>map<script>const UNUSUAL={held};</script></body></html>")
+        held = json.dumps({"y": "2019–2020", "c": [corner | {"si": 3}]})
+        rest = [{"si": None, "y": 2020, "sv": "4", "la": True}] * 13  # the city's own count
+        crashes = json.dumps([*[{"si": 3, "y": 2020, "pk": hook}] * 3, *rest])
+        crash_map.write_text(
+            f"<html><body>map<script>const UNUSUAL={held};const DATA={crashes};</script></body></html>"
+        )
         site.build(site.load(config, tmp_path), out, thumbnails=False)
         page = (out / "exampleton" / "index.html").read_text()
-        assert (f"2 of 3: {ranking.movement.plain(hook)}" in page) is said
+        assert ("The other vehicle was turning right in all 3." in page) is said
         assert html.escape(shown) in page
 
 

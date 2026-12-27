@@ -92,6 +92,27 @@ def href(folder: str, corner: Mapping[str, Any], start: Sequence[str]) -> str:
     )
 
 
+# How a route map's address names a mode (``WORD`` in its page), and how close in it opens
+# on a priority place: a stretch of street needs more room than a crossing.
+MODE_WORDS = {"walk": "walking", "bike": "biking"}
+STRETCH_ZOOM = 15
+
+
+def place_href(folder: str, place: Mapping[str, Any]) -> str:
+    """The route map's address for one of its study's priority places, in the place's own
+    mode, with the layer that marks the priority places on; "" where the export gives no mode the map knows or no place."""
+    mode, at = MODE_WORDS.get(str(place.get("mode", ""))), place.get("at")
+    if mode is None or not isinstance(at, Sequence) or len(at) != 2:
+        return ""
+    zoom = ZOOM if str(place.get("tag", "")).startswith("C") else STRETCH_ZOOM
+    # The export's list is of the mode's run with no limit on trip length, which the map
+    # finds from the mode's name alone (``showRun`` in its page); it may start on another.
+    return (
+        f"{folder}/map.html#{mode},{js_number(at[0])},{js_number(at[1])},{zoom},"
+        f"{place['mode']}-,,{'-'.join([*START, 'risk'])}"
+    )
+
+
 def study_use(use: facts.RouteUse, folder: str) -> facts.RouteUse:
     """What one study (its export folder) found at a corner, of what all of them found."""
 

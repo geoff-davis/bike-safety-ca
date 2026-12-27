@@ -75,20 +75,6 @@ STANDOUT_DEF = (
     " so a quiet intersection can be on this list."
 )
 
-
-def bases(years: tuple[int, int] | None) -> str:
-    """Why a corner's recorded crashes and its estimate do not compare as they stand: the
-    counts cover the ranking's years, the estimates ``PER`` years. Empty when the two are
-    the same span or the years are not known. The crash map says the same (``BASES``)."""
-    if not years or years[1] - years[0] + 1 == PER:
-        return ""
-    span = years[1] - years[0] + 1
-    return (
-        f"Don't compare the two columns directly. Recorded covers"
-        f" {_count(span, 'year', 'years')}, and the estimate covers {PER}."
-    )
-
-
 UNUSUAL_HINT = (
     "Intersections with more bike crashes on record than a similar intersection would "
     "usually have, judged from their car crashes, the size of their roads and the bike "

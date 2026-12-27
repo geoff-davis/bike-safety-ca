@@ -963,3 +963,8 @@ p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; ma
 
 /* The line asking for a street change (change_tips.py): an email link, no use on paper. */
 @media print { .tell { display: none; } }
+
+/* A stand-out corner's "Why here" and "Worth looking at" lines, which carry their own labels. */
+.toplist table.corners tbody td.why::before { content: none !important; }
+.toplist table.corners tbody tr > td.why { display: block; }
+td.why .look { display: block; }

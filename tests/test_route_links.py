@@ -178,3 +178,13 @@ def test_a_crash_map_drawn_otherwise_stops_the_build(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="does not draw its corner marks"):
         rl.add(page, studies, lambda s, p: [_use(s1={"bike": 12}) for _ in p])
     assert page.read_text() == before
+
+
+def test_a_priority_place_opens_its_route_map_in_its_own_mode():
+    crossing = {"mode": "walk", "tag": "C2", "at": [37.5, -122.25]}
+    stretch = {"mode": "bike", "tag": "S1", "at": [37.5, -122.25]}
+    layers = "trips-time-outline-risk"
+    assert rl.place_href("r", crossing) == f"r/map.html#walking,37.5,-122.25,17,walk-,,{layers}"
+    assert rl.place_href("r", stretch) == f"r/map.html#biking,37.5,-122.25,15,bike-,,{layers}"
+    assert rl.place_href("r", {"mode": "walk", "tag": "C2"}) == ""
+    assert rl.place_href("r", {"mode": "car", "at": [37.5, -122.25]}) == ""
