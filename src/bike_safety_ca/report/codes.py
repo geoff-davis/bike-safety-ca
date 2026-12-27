@@ -9,6 +9,8 @@ CAUSES = {
     "07": "Unsafe lane change",
     "08": "Improper turning",
     "09": "Failure to yield (vehicle right-of-way)",
+    # Whoever it was: a driver, or a cyclist.
+    "10": "Did not yield to a pedestrian",
     "12": "Traffic signals and signs",
     "17": "Other hazardous violation",
     "18": "Other than driver",

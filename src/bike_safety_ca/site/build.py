@@ -170,6 +170,8 @@ HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
 ROUTES_VERSION = 1  # the walkbike-routes export format this build reads
 CRASH_CREDIT = RECORDS.credit[0].upper() + RECORDS.credit[1:] + "."
 OSM_CREDIT = "Streets © OpenStreetMap contributors (ODbL)."
+# Where the walking estimate is used, which counts shops and bus stops nearby.
+OSM_WALKING = "Streets, shops and bus stops © OpenStreetMap contributors (ODbL)."
 HOSPITAL_CREDIT = pdf.CREDIT + "."
 CODE = "https://github.com/geoff-davis/bike-safety-ca"
 
@@ -3155,7 +3157,8 @@ def city_page(
         "<p>Where you use its figures or maps, a line to paste:</p>"
         f'<p class="cite">{e(cite(site, city, look))}</p>'
     )
-    parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
+    streets = OSM_WALKING if walked else OSM_CREDIT
+    parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(streets)}</p>')
     return shell(site, city.name, _labelled("".join(parts)), depth=1, trail=[(city.name, None)])
 
 
@@ -4844,6 +4847,7 @@ SOURCE_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
         ("CCRS", "https://data.ca.gov/dataset/ccrs"),
     ),
     OSM_CREDIT: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
+    OSM_WALKING: (("OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"),),
     HOSPITAL_CREDIT: (("EpiCenter", "https://skylab4.cdph.ca.gov/epicenter/"),),
     "Map library: Leaflet (BSD license).": (("Leaflet", "https://leafletjs.com/"),),
     FONT_CREDIT: (("Public Sans", "https://github.com/uswds/public-sans"),),
@@ -4912,7 +4916,7 @@ def credits_page(site: Site) -> str:
     )
     items = [
         CRASH_CREDIT,
-        OSM_CREDIT,
+        OSM_WALKING if any(found(c, WALKING_MAP) for c in site.cities) else OSM_CREDIT,
         HOSPITAL_CREDIT,
         "Map library: Leaflet (BSD license).",
         FONT_CREDIT,

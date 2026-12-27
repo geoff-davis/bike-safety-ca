@@ -512,3 +512,12 @@ def test_the_options_for_a_city_that_cannot_be_ranked(
         with pytest.raises(SystemExit):
             command.main()
         assert said in capsys.readouterr().err
+
+
+def test_a_walking_map_credits_the_shops_and_bus_stops_its_estimate_counts() -> None:
+    walks = movement.page([], {}, [], SETTINGS, (34.1, -117.7), walking=True)
+    # On the map, under the lists and in print.
+    assert walks.count("Streets, shops and bus stops &copy; OpenStreetMap contributors") == 3
+    rides = movement.page([], {}, [], SETTINGS, (34.1, -117.7))
+    assert rides.count("Streets &copy; OpenStreetMap contributors") == 3
+    assert "bus stops &copy;" not in rides

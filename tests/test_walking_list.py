@@ -69,6 +69,26 @@ def test_totals_are_those_inside_the_city_with_fatal_and_serious_apart() -> None
     assert walking_corners.how_bad(0, 0) == ""
 
 
+def test_a_crash_just_outside_the_outline_is_drawn_but_not_counted() -> None:
+    # Mountain View's and San Francisco's maps draw a few crashes recorded just past the
+    # outline, for an intersection inside it. They made the map's count differ from the
+    # page's, and the page then left out how many were fatal and serious.
+    past = {**_crash(1, "2"), "eg": True}
+    held = walking_corners.read(_map([], [_crash(1, "1"), _crash(2), past]))
+    assert (held.crashes, held.fatal, held.serious) == (2, 1, 0)
+
+
+def test_the_city_s_totals_are_the_map_s_own_count_where_it_gives_one() -> None:
+    # Los Altos: one crash is recorded in the city and placed beyond the part the map shows,
+    # so the crashes drawn are not all of the city's.
+    drawn = _map([], [_crash(1, "1"), _crash(2)])
+    held = walking_corners.read(drawn + 'const TOWN={"":1,"1":1,"2":3,"4":5};')
+    assert (held.crashes, held.fatal, held.serious) == (10, 1, 3)
+    none = walking_corners.read(drawn + "const TOWN={};")
+    assert (none.crashes, none.fatal, none.serious) == (0, 0, 0)
+    assert walking_corners.read(drawn + "const TOWN=null;").crashes == 2
+
+
 def test_no_crashes_is_said_and_unreadable_crashes_are_not_taken_for_none() -> None:
     for none in ([], [_crash(1, inside=False)]):
         held = walking_corners.read(_map([], none, years=0))
@@ -218,3 +238,7 @@ def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> Non
     assert "Biking: risky intersections" in page
     assert 'href="#walking"' in page and "walking" in _Page(page).ids
     assert (built / site.WALKING_MAP).is_file()
+    # The walking estimate counts shops and bus stops, so they are credited where it is used.
+    credits = (tmp_path / "site" / "credits" / "index.html").read_text()
+    assert site.OSM_WALKING in page and "Streets, shops and bus stops ©" in credits
+    assert "shops and bus stops ©" not in plain

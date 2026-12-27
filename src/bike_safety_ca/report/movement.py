@@ -477,6 +477,19 @@ def _recorded(entry: dict[str, Any], location: Place) -> dict[str, Any]:
     return entry
 
 
+def _severity(recorded: Any) -> str:
+    """The map's key for a crash's severity in the standard table; "" for none it knows."""
+    return keys.SEVERITY.get(recorded, keys.INJURED if recorded == standard.INJURY else "")
+
+
+def in_town(crashes: pd.DataFrame) -> dict[str, int]:
+    """How many of the city's ``crashes`` there are of each severity: what its page on the
+    site counts. The map's own list is not quite the same crashes. It adds some placed just
+    outside the outline (``at_edge``), and leaves out any recorded in the city but placed
+    beyond the part the map shows."""
+    return dict(sorted(Counter(_severity(s) for s in crashes.severity).items()))
+
+
 def crash_rows(
     crashes: gpd.GeoDataFrame,
     parties: pd.DataFrame,
@@ -538,9 +551,7 @@ def crash_rows(
         roads = [_text(crash.street), _text(crash.cross_street)]
         placed = site is not None and pd.notna(site)
         kind = _text(getattr(crash, "type_label", None)) or _text(crash.crash_type)
-        severity = keys.SEVERITY.get(
-            crash.severity, keys.INJURED if crash.severity == standard.INJURY else ""
-        )
+        severity = _severity(crash.severity)
         day = when.iloc[i]
         row: dict[str, Any] = {
             # Not for a crash that cites the wrong side with the party unclear: nothing then
@@ -1167,6 +1178,7 @@ def page(
     walking: bool = False,
     other: dict[str, Any] | None = None,
     notes: Sequence[str] = (),
+    town: dict[str, int] | None = None,
 ) -> str:
     """Fill the page template.
 
@@ -1191,7 +1203,8 @@ def page(
     ``kinds`` the corners where one kind of crash stands out (``kinds.for_map``).
     ``location`` says whose records these are.  ``walking`` words the page for pedestrian
     crashes, and ``other``, the corners on the other map's lists (``walking.both``), adds the
-    switch between the two.
+    switch between the two.  ``town`` is the city's own crashes by severity
+    (``in_town``), for the city's page on the site.
     """
 
     def compact(value: Any) -> str:
@@ -1212,6 +1225,7 @@ def page(
         "/*SHORT*/": html.escape(SYNTHETIC_SHORT if config.synthetic else location.short_credit),
         "/*REPORTING*/": compact([*notes, *(warnings or [])]),
         "/*NOTES*/": str(len(notes)),
+        "/*TOWN*/": compact(town),
         "/*TIMELINE*/": compact(marks),
         "/*EVENTS*/": compact(events or []),
         "/*EVENTS_FROM*/": compact(events_from),
@@ -1531,6 +1545,7 @@ def build(
         walking=walking,
         other=other,
         notes=config.walking_notes if walking else (),
+        town=in_town(cyclists(town)),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)
