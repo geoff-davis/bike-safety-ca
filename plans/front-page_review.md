@@ -74,3 +74,23 @@
 - FP-03 resolved. I checked the coverage text for zero, one and two walking counts in a two-city site. Only complete coverage describes two totals.
 - The reverse diff check and all 250 tests in test_site.py, test_site_pick.py and test_walking_list.py passed. No open findings.
 - Verdict: accepted
+
+## Loop 2
+
+- Loop ID and round: `front-page-2`, round 1 of at most 3. Loop 1 was accepted and pushed as `0fa206b`.
+- Reviewer: `bsc-reviewer` (Codex); implementer `bsc-implementer`, as above
+- Expires (UTC): `2026-12-27T20:21:30Z`
+
+## Handoff, front-page-2, round 1
+
+- Tree: `f2de97299e6fdf3dd8863e31bbdd8db6160ff349`
+- Snapshot: `/tmp/bsc-review/front-page-2-r1/`. Its `staged.diff` is this change alone, against `0fa206b`.
+- The one change: `test_the_home_page_covers_walking_where_the_cities_have_walking_maps` moves, word for word, from the end of `tests/test_walking_list.py` to before `test_a_built_city_page_with_and_without_a_walking_map`. PR 564 also adds tests at the end of that file, so the two conflicted. A trial merge with each of PR 564 and PR 565 is now clean.
+- Verification: `make check`, staged tree, 3,026 passed, 1 skipped.
+
+## Verdict, front-page-2, round 1
+
+- Tree: f2de97299e6fdf3dd8863e31bbdd8db6160ff349
+- No findings. The only change swaps the last two tests in tests/test_walking_list.py. Restoring their prior order reproduced the base file's Git blob ID. Both test bodies are unchanged.
+- The reverse diff check and all 13 tests in the file passed. I did not repeat the trial merges with PRs 564 and 565.
+- Verdict: accepted

@@ -191,35 +191,6 @@ def test_the_switch_offers_only_lists_that_are_there() -> None:
     assert "S" in site._top_lists("S", "R", True, "W").split("</div>")[1]
 
 
-def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> None:
-    plain = (_city(tmp_path / "plain", CORNERS[:2]) / "index.html").read_text()
-    assert "pedestrian injury" not in plain and "Biking:" not in plain and "Walking:" not in plain
-
-    config = _outputs(tmp_path)
-    folder = tmp_path / "out" / "exampleton"
-    _ranking(CORNERS[:2]).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
-    rides = [{"si": None, "y": 2020, "sv": "2", "la": True}] * 13
-    shell = "<html><head></head><body>map{}<script>const BWHERE={};</script></body></html>"
-    (folder / "exampleton-crash-map.html").write_text(
-        shell.format(f"<script>const DATA={json.dumps(rides)};</script>", '"biking"')
-    )
-    (folder / "exampleton-crash-map-walking.html").write_text(
-        shell.format(
-            _map([_corner(1, 5)], [_crash(1, "1")] + [_crash(1)] * 4) + "</script>", '"walking"'
-        )
-    )
-    site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
-    built = tmp_path / "site" / "exampleton"
-    page = (built / "index.html").read_text()
-    assert "<b>13</b> bike injury crashes" in page and "13 serious" in page
-    assert "They recorded <b>5</b> pedestrian injury crashes, 1 fatal." in page
-    assert site.IN_BOTH in page
-    assert page.index('id="list-model"') < page.index('id="list-walking"')
-    assert "Biking: risky intersections" in page
-    assert 'href="#walking"' in page and "walking" in _Page(page).ids
-    assert (built / site.WALKING_MAP).is_file()
-
-
 def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_path: Path) -> None:
     config = _outputs(tmp_path)
     folder = tmp_path / "out" / "exampleton"
@@ -276,3 +247,32 @@ def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_pat
     listed = tasks(site.home_page(alone))[1]
     assert listed["t"].startswith("1 intersection for walking with stronger evidence")
     assert listed["h"] == "exampleton/index.html#walking" and "h2" not in listed
+
+
+def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> None:
+    plain = (_city(tmp_path / "plain", CORNERS[:2]) / "index.html").read_text()
+    assert "pedestrian injury" not in plain and "Biking:" not in plain and "Walking:" not in plain
+
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton"
+    _ranking(CORNERS[:2]).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    rides = [{"si": None, "y": 2020, "sv": "2", "la": True}] * 13
+    shell = "<html><head></head><body>map{}<script>const BWHERE={};</script></body></html>"
+    (folder / "exampleton-crash-map.html").write_text(
+        shell.format(f"<script>const DATA={json.dumps(rides)};</script>", '"biking"')
+    )
+    (folder / "exampleton-crash-map-walking.html").write_text(
+        shell.format(
+            _map([_corner(1, 5)], [_crash(1, "1")] + [_crash(1)] * 4) + "</script>", '"walking"'
+        )
+    )
+    site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+    built = tmp_path / "site" / "exampleton"
+    page = (built / "index.html").read_text()
+    assert "<b>13</b> bike injury crashes" in page and "13 serious" in page
+    assert "They recorded <b>5</b> pedestrian injury crashes, 1 fatal." in page
+    assert site.IN_BOTH in page
+    assert page.index('id="list-model"') < page.index('id="list-walking"')
+    assert "Biking: risky intersections" in page
+    assert 'href="#walking"' in page and "walking" in _Page(page).ids
+    assert (built / site.WALKING_MAP).is_file()
