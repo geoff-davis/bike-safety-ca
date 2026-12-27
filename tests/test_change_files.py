@@ -13,6 +13,7 @@ import yaml
 from test_site import _outputs
 
 from bike_safety_ca.checks import change_files as cf
+from bike_safety_ca.checks import past_changes, rough_change
 from bike_safety_ca.report import changed
 from bike_safety_ca.site import build as site
 
@@ -131,6 +132,142 @@ def test_the_record_is_of_the_entries_that_were_read(tmp_path: Path) -> None:
     made = tmp_path / changed.FILE
     made.write_text(json.dumps({"corners": [{}], cf.RECORD: cf.record([path], read, "town")}))
     assert "as it is now" in (cf.problem(made, "town", [path]) or "")
+
+
+def _answer(counts: object = True, **given: object) -> dict:
+    return {"month": "2023-05", "label": "new lane", "counts": counts, "why": "said so"} | given
+
+
+def test_every_change_says_whether_it_counts_for_people_walking() -> None:
+    """One answer for each confirmed change in the repository's lists, and none left over."""
+    folder = REPO / cf.STREETS
+    for city, files in cf.load(folder).items():
+        listed = {
+            (str(c["month"]), str(c.get("label", "")))
+            for item in cf.items(files)
+            if item["city"] == city
+            for c in item.get("changes", [])
+            if c.get("cutoff") == "confirmed"
+        }
+        answers = cf.counted(cf.walking_answers(city, folder))
+        assert listed <= set(answers), (city, listed - set(answers))
+        assert set(answers) <= listed, (city, set(answers) - listed)
+
+
+def test_walking_answers_are_whole_and_given_once(tmp_path: Path) -> None:
+    assert cf.walking_answers("town", tmp_path) == []
+    file = tmp_path / cf.WALKING
+    file.write_text(yaml.safe_dump({"town": [_answer()]}))
+    assert cf.counted(cf.walking_answers("town", tmp_path)) == {("2023-05", "new lane"): True}
+    assert cf.walking_answers("port", tmp_path) == []
+    for wrong in ([_answer(why="")], [_answer(counts="yes")], [_answer(), _answer(False)]):
+        file.write_text(yaml.safe_dump({"town": wrong}))
+        with pytest.raises(ValueError, match=r"needs month|two answers"):
+            cf.walking_answers("town", tmp_path)
+
+
+def test_a_change_counts_for_walking_only_by_its_answer() -> None:
+    items = [_item("town")]
+    key = ("2023-05", "new lane")
+
+    def notes(answers: dict | None) -> list[str | None]:
+        found, _ = past_changes.corners(items, "town", lambda lat, lon: 1, answers)
+        return [c.get("note_only") for c in found[0]["changes"]]
+
+    assert notes(None) == [None] and notes({key: True}) == [None]
+    assert notes({key: False}) == [past_changes.NOT_WALKING]
+    with pytest.raises(ValueError, match="has no answer"):
+        notes({})
+    # Nor may one go unanswered because it is at no intersection, or has no place.
+    placeless = [{k: v for k, v in items[0].items() if k != "at"}]
+    for these in (items, placeless):
+        with pytest.raises(ValueError, match="has no answer"):
+            past_changes.corners(these, "town", lambda lat, lon: None, {})
+    assert past_changes.corners(items, "port", lambda lat, lon: None, {}) == ([], 0)
+    # A list's own reason stays, whatever the answer; no list may give the walking one.
+    items[0]["changes"][0]["note_only"] = "paint_only"
+    assert notes({key: False}) == ["paint_only"] == notes({key: True})
+    items[0]["changes"][0]["note_only"] = past_changes.NOT_WALKING
+    with pytest.raises(ValueError, match="note_only must be"):
+        notes({key: False})
+
+
+def test_a_walking_event_is_a_dated_note_alone() -> None:
+    items = [_item("town")]
+    found, _ = past_changes.corners(
+        items, "town", lambda lat, lon: lat, {("2023-05", "new lane"): False}
+    )
+    event = {"corner": "Elm / Oak", "date": "2020-08-09", "label": "Bus line opened"}
+    events = [event | {"at": [lat, -122.0]} for lat in (37.0, 38.0, 38.0, 39.0)]
+    missed = past_changes.add_events(found, events, lambda lat, lon: lat if lat < 39 else None)
+    assert missed == 1 and [c["site"] for c in found] == [37.0, 38.0]
+    assert [c["month"] for c in found[0]["changes"]] == ["2020-08", "2023-05"]
+    assert [c["note_only"] for c in found[1]["changes"]] == [past_changes.EVENT]
+    for corner in found:
+        assert rough_change.watch(corner["changes"], 1, (99, 1.0, 1.0))[0] == rough_change.NOTED
+    assert changed.note({"state": "noted", **found[1]}) == "Changed: Bus line opened, August 2020."
+    assert "(no change confirmed for people walking)" in changed.short(found[0])
+
+
+def test_a_walking_map_made_before_an_answer_changed_is_a_problem(tmp_path: Path) -> None:
+    folder = _lists(tmp_path, {"town": ["town_changes.yaml"]}, town_changes=[_item("town")])
+    files, was = [folder / "town_changes.yaml"], [_answer()]
+    record = cf.record(files, cf.items(files), "town", was)
+    made = tmp_path / changed.WALKING_FILE
+    made.write_text(json.dumps({"corners": [{}], cf.RECORD: record}))
+    page = f"const EVENTS_FROM={json.dumps(record)};"
+    for answers, wrong in ((was, None), ([_answer(why="x")], None), ([_answer(False)], cf.ANSWERS)):
+        assert cf.problem(made, "town", files, answers) == wrong
+        assert cf.map_problem(page, "town", files, answers) == wrong
+    assert cf.problem(_made(made, files, "town"), "town", files, was) == cf.ANSWERS
+
+
+def test_the_site_build_checks_a_walking_map_s_changes_too(tmp_path: Path) -> None:
+    loaded = site.load(_outputs(tmp_path), tmp_path)
+    city = loaded.cities[0]
+    repo = tmp_path / "repo"
+    folder = _lists(
+        repo / cf.STREETS, {city.id: ["town_changes.yaml"]}, town_changes=[_item(city.id)]
+    )
+    (folder / cf.WALKING).write_text(yaml.safe_dump({city.id: [_answer()]}))
+    ours = dataclasses.replace(loaded, repo=repo)
+    lists = [folder / "town_changes.yaml"]
+    _made(city.folder / changed.FILE, lists, city.id)
+    record = cf.record(lists, cf.items(lists), city.id, [_answer()])
+    page = city.folder / "walking_map.html"
+    biking = site.found(city, "crash-map.html")
+    assert biking is not None
+    before = biking.read_text()
+    made = city.folder / changed.WALKING_FILE
+
+    def draw(*maps: Path) -> None:
+        kept = record | {cf.DECIDED: cf.decided([city.folder / changed.FILE, made])}
+        for drawn in maps:
+            start = before if drawn == biking else ""
+            drawn.write_text(f"{start}const EVENTS_FROM={json.dumps(kept)};")
+
+    draw(page, biking)
+    site.check_change_lists(ours)  # no walking ranking: its map lists no corners
+    (city.folder / rough_change.WALKING_RANKING).write_text("intersection\n")
+    with pytest.raises(ValueError, match="rough_change_walking.json has no changed corners"):
+        site.check_change_lists(ours)
+    made.write_text(json.dumps({"corners": [{}], cf.RECORD: record}))
+    # Both maps were drawn before the file was there, then before it was made again (WW-02).
+    for corners in (1, 2):
+        made.write_text(json.dumps({"corners": [{}] * corners, cf.RECORD: record}))
+        with pytest.raises(ValueError, match="was drawn before rough_change_walking") as stopped:
+            site.check_change_lists(ours)
+        assert str(stopped.value).count("was drawn before") == 2
+        draw(page)
+        with pytest.raises(ValueError, match="crash.* was drawn before") as stopped:
+            site.check_change_lists(ours)
+        assert str(stopped.value).count("was drawn before") == 1
+        draw(page, biking)
+        site.check_change_lists(ours)
+    (folder / cf.WALKING).write_text(yaml.safe_dump({city.id: [_answer(False)]}))
+    with pytest.raises(ValueError, match="other answers") as stopped:
+        site.check_change_lists(ours)
+    assert str(stopped.value).count("other answers") == 2
 
 
 def test_the_site_build_stops_on_a_folder_made_without_its_lists(tmp_path: Path) -> None:

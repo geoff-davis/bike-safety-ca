@@ -8,6 +8,7 @@ written.  Nothing in this module touches the biking map but ``both``, which the 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -108,14 +109,20 @@ def mixed_up(walks: bool, own: Path | None, other: Path | None, allowed: bool) -
 NONE: dict[str, list[str]] = {"risk": [], "unusual": []}
 
 
-def both(ranking_file: Path, top: int) -> dict[str, list[str]]:
+def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict[str, list[str]]:
     """The corners on each list of the other map, by their place to six decimals: two corners
-    can be the same to five."""
+    can be the same to five. Its list leaves out the corners still watched or cleared after a
+    change, decided from its changed corners as they are now (``changes_file``), as when it
+    is drawn: the states an earlier run wrote beside the biking ranking may be of older ones.
+    Without ``changes_file`` those states are read, where there are any."""
     # They read the map's module, which reads this one.
-    from bike_safety_ca.report import corner_states, ranking
+    from bike_safety_ca.report import changed, corner_states, ranking
 
-    # The biking list leaves out the corners its own file says are being watched.
-    states = corner_states.load(ranking_file)
+    if changes_file is None:
+        states = corner_states.load(ranking_file)
+    else:
+        rows = changed.load(changes_file)
+        states = corner_states.States(corner_states.decide(ranking_file, changes=rows))
     odd = ranking.standouts(ranking_file, None, states)
     if states is not None:
         odd = corner_states.map_lists(states, odd, (), None)[0] or {"c": []}
@@ -130,11 +137,17 @@ def both(ranking_file: Path, top: int) -> dict[str, list[str]]:
 WALKING = frozenset({"signal", "crossing", "traffic_calming", "road_diet", "construction"})
 
 
-def changes(entries: list[Any]) -> list[Any]:
-    """The street change lists' entries the walking map marks: not the bike projects."""
+def _marked(change: Mapping[str, Any], counted: Mapping[tuple[str, str], bool]) -> bool:
+    key = (str(change.get("month")), str(change.get("label", "")))
+    return change.get("kind") in WALKING or counted.get(key, False)
+
+
+def changes(entries: list[Any], counted: Mapping[tuple[str, str], bool]) -> list[Any]:
+    """The street change lists' entries the walking map marks: not the bike projects, but
+    for those that count for people walking too (``change_files.counted``)."""
     kept = []
     for item in entries:
-        some = [c for c in item.get("changes") or () if c.get("kind") in WALKING]
+        some = [c for c in item.get("changes") or () if _marked(c, counted)]
         if some:
             kept.append({**item, "changes": some})
     return kept

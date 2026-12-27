@@ -1,0 +1,1239 @@
+# Whether each street change counts for the walking map's watching rule, and why.
+# One answer per distinct confirmed change in the city's lists (change_files.yaml), by its month and
+# label; a change with no answer stops the walking check, so a new entry has to answer it.
+# counts: true only where a source confirms something built for people on foot: signals, walk-signal
+# head starts, beacons, new or raised crosswalks, islands, corner extensions, fewer driving lanes,
+# lighting, turn restrictions, roundabouts, wider sidewalks. Anything else is a dated note and moves no corner.
+# Decided with Geoff, 2026-12-26. Sources are the lists' own, and the project pages read that day.
+los-altos:
+- month: '2023-08'
+  label: 'First reconfiguration of Jardin Drive, in place when school reopened in 2023: a two-way protected bike lane, with parking.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2024-12'
+  label: 'Second redesign: Jardin Drive was repaved from Valencia Drive to Alicia Way with a new bike lane, in work due to start in late July 2024; the council accepted that year''s street resurfacing as complete on December 10, 2024.'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-03'
+  label: 'Santa Clara County installed pedestrian sensors, larger signal poles with mast arms and replacement traffic cameras, in work scheduled for December 2020 to March 2021; the county called the work complete by September 2022.'
+  counts: true
+  why: 'pedestrian sensors and larger signals'
+- month: '2025-10'
+  label: 'Caltrans repaved El Camino Real (State Route 82) from south of State Route 237 to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility crosswalks and accessible signals; finished by October 6, 2025.'
+  counts: true
+  why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
+berkeley:
+- month: '2016-05'
+  label: 'Fulton St (Bancroft Way to Channing Way): two-block protected bike lane'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2025-08'
+  label: 'Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete curb-protected bikeway'
+  counts: true
+  why: 'raised crossings and separate signal phases for people crossing (City of Berkeley)'
+- month: '2017-12'
+  label: 'Bancroft Way (Fulton St to Dana St): two-way parking-protected cycle track (south side) plus a transit-only lane, on a one-way street'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2025-08'
+  label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets: concrete curb-protected bikeway + Fulton St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete curb-protected bikeway'
+  counts: true
+  why: 'raised crossings and separate signal phases for people crossing (City of Berkeley)'
+- month: '2025-08'
+  label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets: concrete curb-protected bikeway'
+  counts: true
+  why: 'raised crossings and separate signal phases for people crossing (City of Berkeley)'
+- month: '2025-08'
+  label: 'Bancroft Way (Piedmont Ave to Milvia St): Southside Complete Streets: concrete curb-protected bikeway + Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete curb-protected bikeway'
+  counts: true
+  why: 'raised crossings and separate signal phases for people crossing (City of Berkeley)'
+- month: '2018-01'
+  label: 'Hearst Ave (Shattuck Ave to Euclid Ave): road diet with parking-protected bike lanes, bus boarding islands at Arch and Euclid, and a bike signal at Northgate'
+  counts: true
+  why: 'a driving lane removed'
+- month: '2022-05'
+  label: 'Milvia St (Hearst Ave to Blake St): bike boulevard and Class II/III converted to a Class IV separated bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2023-04'
+  label: 'San Pablo Ave (Virginia St to Virginia St): push-button flashing-beacon crossing where the Virginia St bike boulevard crosses San Pablo Ave (Caltrans)'
+  counts: true
+  why: 'a flashing beacon at the crossing'
+- month: '2023-04'
+  label: 'San Pablo Ave (Hearst Ave to Hearst Ave): push-button flashing-beacon crossing at Hearst Ave (Caltrans)'
+  counts: true
+  why: 'a flashing beacon at the crossing'
+- month: '2025-08'
+  label: 'Dana St (Bancroft Way to Dwight Way): Southside Complete Streets: concrete curb-protected bikeway'
+  counts: true
+  why: 'raised crossings and separate signal phases for people crossing (City of Berkeley)'
+cupertino:
+- month: '2020-01'
+  label: 'McClellan Road (Imperial Avenue to Stelling Road): concrete-separated bike lanes both sides, intersection treatments'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-12'
+  label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes extended'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-12'
+  label: 'McClellan Road (Stelling Road to De Anza Boulevard): separated bike lanes extended + Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike lanes extended'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2024-06'
+  label: 'De Anza Boulevard (at McClellan Road): intersection rebuild - signal mast arms moved, vehicle movements adjusted for bikes, new south-leg crosswalk across De Anza'
+  counts: true
+  why: 'signals moved and a new crosswalk'
+- month: '2024-12'
+  label: 'De Anza Boulevard (Bollinger Road to Homestead Road): painted buffers added to existing bike lanes, green paint'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-01'
+  label: 'Stevens Creek Boulevard (Wolfe Road to Tantau Avenue): Class IV separated bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-12'
+  label: 'Pacifica Drive (De Anza Boulevard to Torre Avenue): separated bike lanes extended'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+oakland:
+- month: '2015-02'
+  label: 'Jackson St (8th St to 14th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '8th St (Harrison St to Fallon St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '9th St (Harrison St to Fallon St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-10'
+  label: '10th St (Alice St to Madison St): separated (new)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2021-01'
+  label: '11th St (Broadway to Jackson St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-10'
+  label: '13th St (Franklin St to Fallon St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-03'
+  label: 'Peralta St (Mandela Pkwy to 32nd St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Mandela Pkwy (W Grand Ave to Peralta St): buffered (upgrade)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2025-09'
+  label: '26th St (Mandela Pkwy to Magnolia St): boulevard (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-02'
+  label: '32nd St (Filbert St to Louise St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-08'
+  label: 'Peralta St (32nd St to 36th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-06'
+  label: 'Hollis St (Emeryville to Peralta St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-03'
+  label: 'Chabot Rd (College Ave to Golden Gate Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-06'
+  label: 'College Ave (Alcatraz Ave to Broadway): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-02'
+  label: 'Golden Gate Ave & Wy (Chabot Rd to Broadway): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2015-06'
+  label: '17th St (MLK Jr Wy to Broadway): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-06'
+  label: 'San Pablo Ave (17th St to 19th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-09'
+  label: 'Clay St (7th St to 17th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'San Pablo Ave (16th St to 17th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: '17th St (San Pablo Ave to Telegraph Ave): separated (upgrade)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2020-04'
+  label: 'Jefferson St (6th St to 19th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-05'
+  label: 'Telegraph Ave (17th St to 20th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-06'
+  label: 'Telegraph Ave (16th St to 17th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-06'
+  label: 'Telegraph Ave (16th St to Thomas L Berkley Wy): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-06'
+  label: 'Webster St (14th St to Grand Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: 'Webster St (11th St to 14th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-06'
+  label: 'Adeline St (47th St to 61st St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'Lowell St (Adeline St to Market St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-10'
+  label: 'Market St (W Grand Ave to 61st St): buffered bike lanes + Market St (Adeline St to 45th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-06'
+  label: '59th St (Adeline St to MLK Jr Wy): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-06'
+  label: 'Genoa St (Aileen St to Adeline St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2015-06'
+  label: 'Grand Ave (Elwood Ave to El Embarcadero): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-08'
+  label: 'MacArthur Blvd (Chetwood St to Grand Ave): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-04'
+  label: 'MacArthur Blvd (Grand Ave to Lakeshore Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-05'
+  label: 'Grand Ave (Jean St to Elwood Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2015-08'
+  label: 'College Ave (Miles Ave to Keith Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-08'
+  label: 'Keith Ave (College Ave to Rockridge BART Driveway): bike lanes (Class II) + Shafter Ave (Forest St to College Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-06'
+  label: 'Keith Ave (College Ave to Broadway): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-02'
+  label: 'Miles Ave (College Ave to Forest St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-09'
+  label: 'Miles Ave (Patton St to Forest St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-02'
+  label: 'Chetwood St (MacArthur Blvd to Santa Clara Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-08'
+  label: 'Forest St (Ayala Ave to College Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2016-04'
+  label: '16th St (Telegraph Ave to San Pablo Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-06'
+  label: '16th St (San Pablo Ave to Clay St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-05'
+  label: 'Telegraph Ave (20th St to 29th St): separated (Class IV) bikeway + Telegraph Ave (17th St to 20th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-10'
+  label: 'Telegraph Ave (20th St to 29th St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2016-05'
+  label: 'Telegraph Ave (20th St to 29th St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2022-03'
+  label: 'Telegraph Ave (29th St to 37th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-06'
+  label: 'San Pablo Ave (21st St to MLK Jr Wy): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'San Pablo Ave (23rd St to Martin Luther King Jr Wy): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2016-06'
+  label: 'Fruitvale Ave (E 10th St to E 12th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-04'
+  label: 'Fruitvale Ave (Alameda Ave to E 12th St): separated (upgrade)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2021-08'
+  label: 'Fruitvale Ave (E 12th St to 130'' north of Foothill Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-07'
+  label: 'Howe St (Pleasant Valley Ave to Kaiser Hospital): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-07'
+  label: 'Howe St (40th St to Kaiser Hospital): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-09'
+  label: 'Bellevue Ave (Grand Ave to Perkins St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-07'
+  label: 'Bellevue Ave (Perkins St to Grand Ave E): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-10'
+  label: 'Beaumont Ave (Park Blvd to Excelsior Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '9th St (Harrison St to Fallon St): buffered bike lanes + Madison St (2nd St to Lakeside Dr): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '9th St (Harrison St to Fallon St): buffered bike lanes + Oak St (Embarcadero to 14th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '8th St (Harrison St to Fallon St): buffered bike lanes + Oak St (Embarcadero to 14th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: '8th St (Harrison St to Fallon St): buffered bike lanes + Madison St (2nd St to Lakeside Dr): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: 'Madison St (2nd St to Lakeside Dr): buffered bike lanes + 2nd St (Washington St to Oak St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: 'Madison St (2nd St to Lakeside Dr): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-06'
+  label: '10th St (Madison St to 9th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-10'
+  label: '11th St (Madison St to Oak St): sharrows (new)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Madison St (11th St to 12th St): buffered (restripe)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-10'
+  label: 'Lakeside Dr (19th St to Harrison St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2016-11'
+  label: 'Oak St (Embarcadero to 14th St): buffered bike lanes + Embarcadero (Oak St to JLAC Driveway): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-04'
+  label: 'Embarcadero (JLAC Driveway to Oak St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2016-11'
+  label: 'Oak St (Embarcadero to 14th St): buffered bike lanes + 2nd St (Washington St to Oak St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-11'
+  label: 'Oak St (Embarcadero to 14th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-07'
+  label: '4th St (Oak St to Fallon St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Oak St (10th St to 13th St): buffered (restripe)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2016-11'
+  label: '2nd St (Washington St to Oak St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-08'
+  label: '2nd St (Jefferson St to Washington St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-11'
+  label: 'Washington St (7th St to 2nd St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2016-12'
+  label: '14th St (Brush St to Castro St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-02'
+  label: 'Linda Ave (Piedmont Ave to Rose Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-02'
+  label: '8th St (Broadway to Jefferson St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Washington St (10th St to 7th St): lanes (upgrade)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2017-03'
+  label: 'Golf Links Rd (Oak Hill Rd to Elysian Fields Rd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-06'
+  label: 'Broadway (Ocean View Dr to Golden Gate Wy): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2017-12'
+  label: 'Broadway (Broadway Ter to Keith Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-02'
+  label: 'Keith Ave (5985 Keith Ave to Broadway): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2017-06'
+  label: '14th Ave (International Blvd to Foothill Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-08'
+  label: 'Harrison St (Grand Ave to 27th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-04'
+  label: 'Harrison St (20th St to Grand Ave): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2022-08'
+  label: '27th St (Valdez St to Harrison St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2017-09'
+  label: 'Broadway Terrace (Harbord Dr to Broadway): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-09'
+  label: 'Market St (7th St to 18th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-07'
+  label: 'Market St (4th St-7th St to 18th St-19th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-06'
+  label: '8th St (Market St to Wood St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2019-04'
+  label: 'Market St (18th St to W Grand Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Market St (18th St to 19th St): separated (upgrade)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2017-09'
+  label: 'Adeline St (10th St to 19th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-08'
+  label: 'Adeline St (7th St to 10th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-12'
+  label: 'Adeline St (19th St to 35th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-09'
+  label: '98th Ave (Walnut St to Bancroft Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'Plymouth St (79th Ave to 104th Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-01'
+  label: 'Olive St (90th Ave to 98th Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-06'
+  label: 'Bancroft Ave (98th Ave to Durant Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-03'
+  label: 'Bancroft Ave (42nd Ave to 98th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2017-09'
+  label: 'Fruitvale Ave (Foothill Blvd to Harold St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-12'
+  label: 'Foothill Blvd (Fruitvale Ave to High St): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-08'
+  label: 'Brookdale Ave (Fruitvale Ave to 35th Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2017-12'
+  label: 'Coronado St (Broadway to Gilbert St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-05'
+  label: '38th Ave (Foothill Blvd to Brookdale Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-09'
+  label: '38th Ave (E 12th St to Foothill Blvd): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-05'
+  label: 'MacArthur Blvd (Coolidge Ave to 35th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-11'
+  label: 'MacArthur Blvd (Boston Ave to Coolidge Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: '4th Ave (E 10th St to E 18th St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-07'
+  label: 'Moraga Ave (Estates Dr to 350'' East of Maxwelton Rd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-07'
+  label: 'Edgewater Dr (Pendleton Wy to Hegenberger Rd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-05'
+  label: 'Edgewater Dr (North End to Pendleton Wy): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-08'
+  label: '105th Ave (Edes Ave to Pippin St): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-08'
+  label: '105th Ave (Edes Ave to San Leandro Creek Path): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2018-08'
+  label: 'Peralta St (7th St to Mandela Pkwy): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-08'
+  label: '7th St (Wood St to Peralta St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-05'
+  label: '14th St (Wood St to Mandela Pkwy): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-06'
+  label: '18th St (Peralta St to Mandela Pkwy): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-02'
+  label: '18th St (Campbell St to Peralta St): boulevard (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-06'
+  label: '20th St (Peralta St to Mandela Pkwy): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-10'
+  label: 'Fruitvale Ave (Montana St to MacArthur Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-11'
+  label: 'MacArthur Blvd (Ardley Ave to Boston St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-10'
+  label: 'Market St (W Grand Ave to 61st St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-01'
+  label: '31st St (San Pablo Ave to Market St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-10'
+  label: 'Embarcadero (10th Ave to 16th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-09'
+  label: 'Embarcadero (16th Ave to Dennison St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-10'
+  label: 'Embarcadero (Dennison St to Kennedy St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-11'
+  label: 'Piedmont Ave (Randwick Ave to MacArthur Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-11'
+  label: 'Shafter Ave (Forest St to 51st St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-05'
+  label: '51st St (Telegraph Ave to Broadway): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-06'
+  label: 'Cavour St (Claremont Ave to Shafter Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-08'
+  label: 'Shafter Ave (Forest St to College Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2018-11'
+  label: 'Webster St (34th St to 36th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-05'
+  label: '27th St (Broadway to Valdez St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2019-06'
+  label: 'Clay St (Water St to 2nd St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-06'
+  label: '73rd Ave (San Leandro St to Amtrak): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-06'
+  label: 'San Leandro St (69th Ave to 75th Ave): lanes (new)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-06'
+  label: 'Embarcadero (JLAC Driveway to 5th Ave): buffered bike lanes + Embarcadero (bridge end, east to 9th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-07'
+  label: '5th Ave (Embarcadero to 251 5th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-06'
+  label: '2nd St (Brush St to Jefferson St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-06'
+  label: '90th Ave (International Blvd to MacArthur Blvd): signed bike route (Class III)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2019-06'
+  label: 'Foothill Blvd (15th Ave to 23rd Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-05'
+  label: '22nd Ave (Foothill Blvd to E 21st St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2019-06'
+  label: 'Embarcadero (bridge end, east to 9th Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-07'
+  label: 'Mandana Blvd (Lakeshore Ave to Carlston Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2026-06'
+  label: 'Ardley Ave (MacArthur Blvd to Excelsior Ave): boulevard (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2019-11'
+  label: 'Havenscourt Blvd (Foothill Blvd to International Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'International Blvd (54th Ave to 85th Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-11'
+  label: 'MacArthur Blvd (High St to Richards Rd): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-12'
+  label: 'High St (MacArthur Blvd to Tompkins Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'MacArthur Blvd (High St to Buell St): separated (upgrade)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2021-05'
+  label: '69th Ave (International Blvd to San Leandro St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-04'
+  label: 'MacArthur Blvd (Hilgirt Cir to Park Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-06'
+  label: 'Park Blvd (McKinley Ave to Chatham Rd): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-04'
+  label: 'Church St (Flora St to Bancroft Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-10'
+  label: 'Telegraph Ave (37th St to 52nd St): separated (Class IV) bikeway'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-06'
+  label: 'Lake Park Ave (Wesley Wy to MacArthur Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-07'
+  label: '42nd St (Telegraph Ave to Broadway): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2026-06'
+  label: 'Webster St (40th St to 48th St): boulevard (redesign)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2020-08'
+  label: 'A St (85th Ave to 95th Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-09'
+  label: 'Hillside St (73rd Ave to 82nd Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2020-10'
+  label: 'Camden St (Seminary Ave to Foothill Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'MacArthur Blvd (Richards Rd to Seminary Ave): separated (upgrade)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2021-08'
+  label: 'Claremont Ave (5497 Claremont Ave to Telegraph Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: '35th Ave (E 12th St to International Blvd): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-11'
+  label: '35th Ave (International Blvd to Foothill Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: 'Franklin St (11th St to 14th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2026-04'
+  label: '13th St (Broadway to Franklin St): buffered (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-07'
+  label: 'Park Blvd (E 18th St to McKinley Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: 'D St (84nd Ave to 92nd Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-03'
+  label: '11th Ave (E 18th St to E 28th St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-11'
+  label: '11th Ave (E 8th St to E 18th St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-11'
+  label: '11th Ave (E 28th St to Bayview Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-03'
+  label: '26th St (Union St to Linden St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-05'
+  label: 'Lakeshore Ave (1st Ave to cul de sac): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-06'
+  label: 'Caldecott Ln (Highway 24 Kay Overcrossing to Caldecott Ln Cul de Sac): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-06'
+  label: 'Colby St (Alcatraz Ave to City Limit): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-06'
+  label: 'Genoa St (Aileen St to Adeline St): bike boulevard (neighborhood bike route) + 59th St (Adeline St to MLK Jr Wy): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-06'
+  label: '63rd St (San Pablo Ave to Vallejo St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2022-06'
+  label: '3rd Ave (Park Blvd to E 18th St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-08'
+  label: 'Claremont Ave (8363 Claremont Ave to Grizzly Peak Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2021-09'
+  label: 'Steele St (High St to Buell St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2021-11'
+  label: 'Shattuck Ave (63rd St to 65th St): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-03'
+  label: '53rd St (San Pablo Ave to Gaskill St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-07'
+  label: 'Gaskill St (55th St to 53rd St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2022-07'
+  label: 'John Glenn Dr (Ron Cowan Pkwy to Alan Shepard Wy): shared-lane markings (sharrows)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-08'
+  label: 'West St (Grand Ave to 52nd St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2022-09'
+  label: 'Thornhill Dr (Moraga Ave to Mountain Blvd): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-05'
+  label: 'Oakland Ave (Orange St to Perry Pl): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2023-11'
+  label: '34th Ave (Foothill Blvd to Peralta Hacienda Park): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-05'
+  label: 'Webster St (W MacArthur Blvd to 40th St): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-06'
+  label: 'Mountain Blvd (Calaveras Ave to Kuhnle Ave): bike lanes (Class II)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-07'
+  label: 'Piedmont Ave (Pleasant Valley Ave to Ramona Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-07'
+  label: 'Piedmont Ave (Pleasant Valley Ave to Ramona Ave): buffered bike lanes + Ramona Ave (Piedmont Ave to Moraga Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-07'
+  label: 'Ramona Ave (Piedmont Ave to Moraga Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-08'
+  label: '103rd Ave (Royal Ann St to International Blvd): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-08'
+  label: 'Howell St (59th St to Ayala Ave): bike boulevard (neighborhood bike route)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2025-06'
+  label: '59th St (Shattuck Ave to Howell St): boulevard (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2024-08'
+  label: '3rd St (Union St to Linden St): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2024-11'
+  label: 'Edes Ave (85th Ave to Jones Ave): buffered bike lanes'
+  counts: false
+  why: 'paint or markings only'
+- month: '2026-05'
+  label: 'Jones Ave (Edes Ave to Lindheim Overcrossing): boulevard (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2025-02'
+  label: 'Wood St (16th St to 34th St): sharrows (new)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-07'
+  label: 'Leimert Blvd (Park Blvd to Clemens Rd): sharrows (new)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-10'
+  label: 'Webster St (4th St to 6th St): lanes (new)'
+  counts: false
+  why: 'paint or markings only'
+- month: '2025-11'
+  label: 'Broadway (Kaiser Garage to 38th St): lanes (upgrade)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2025-11'
+  label: 'Oakland Ave (Monte Vista Ave to Piedmont CL): buffered (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+- month: '2025-11'
+  label: 'San Pablo Ave (63rd St to 63rd St): separated (new)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2025-12'
+  label: 'Wake Ave (W Grand Ave to Engineer Rd): buffered (new)'
+  counts: false
+  why: 'bike lanes, markings or signs only'
+palo-alto:
+- month: '2018-04'
+  label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB segments 1-3)'
+  counts: true
+  why: 'raised crossings'
+- month: '2018-04'
+  label: 'Ross Road (Garland Drive to Louis Road): bike boulevard - roundabouts/traffic circles, chicanes and planters, slotted speed humps, raised crossings (NTSBB segments 1-3) + Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming (part of NTSBB segments 1-3)'
+  counts: true
+  why: 'raised crossings'
+- month: '2018-04'
+  label: 'Moreno Avenue (Ross Road to Louis Road): bike boulevard traffic calming (part of NTSBB segments 1-3)'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2018-07'
+  label: 'Louis Road (Moreno Avenue to Fielding Drive): raised (enhanced) intersections at Moreno and at Amarillo/Fielding (NTSBB segment 4)'
+  counts: true
+  why: 'raised crossings'
+- month: '2020-11'
+  label: 'Louis Road (at Moreno Avenue): stop-control changes at the two Moreno Avenue corners (a three-way stop at one, stops removed at the other)'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2020-11'
+  label: 'Louis Road (at Fielding Drive): stop-control change: stops removed at Fielding Drive'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2020-11'
+  label: 'Arastradero Road (Foothill Expressway to Clemo Avenue): corridor rebuild - bike lane upgrades, crosswalks, wider sidewalks, signals, medians'
+  counts: true
+  why: 'crosswalks, wider sidewalks and signals rebuilt'
+- month: '2024-07'
+  label: 'Arastradero Road (at Los Palos Avenue): remaining corridor rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+  counts: true
+  why: 'crosswalks, wider sidewalks and signals rebuilt'
+- month: '2024-07'
+  label: 'Arastradero Road (at Clemo Avenue): remaining corridor rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+  counts: true
+  why: 'crosswalks, wider sidewalks and signals rebuilt'
+- month: '2020-11'
+  label: 'Charleston Road (Alma Street to Middlefield Road): corridor rebuild - bike lane upgrades, crosswalks, signals'
+  counts: true
+  why: 'crosswalks and signals rebuilt'
+- month: '2024-07'
+  label: 'Charleston Road (at Alma Street): remaining corridor rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+  counts: true
+  why: 'crosswalks and signals rebuilt'
+- month: '2024-07'
+  label: 'Charleston Road (Middlefield Road to San Antonio Road): remaining corridor rebuild - bike lanes, crosswalks, wider sidewalks, signals, public art'
+  counts: true
+  why: 'crosswalks and signals rebuilt'
+- month: '2020-11'
+  label: 'Ross Road (at Meadow Drive): stop-control change: two-way stop at East Meadow Drive'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2020-11'
+  label: 'Louis Road (at Amarillo Avenue): stop-control change: three-way stop at Amarillo Avenue'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2025-10'
+  label: 'Caltrans repaved El Camino Real (State Route 82) from south of State Route 237 to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility crosswalks and accessible signals; finished by October 6, 2025.'
+  counts: true
+  why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
+mountain-view:
+- month: '2025-10'
+  label: 'Caltrans repaved El Camino Real (State Route 82) from south of State Route 237 to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility crosswalks and accessible signals; finished by October 6, 2025.'
+  counts: true
+  why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
+- month: '2026-07'
+  label: 'California Street pilot, Showers Drive to Shoreline Boulevard: fewer driving lanes, parking-protected bikeways and mid-block crossings. Built from March 2025; complete by July 2026, the month finished not found.'
+  counts: true
+  why: 'driving lanes removed and mid-block crossings added'
+menlo-park:
+- month: '2025-10'
+  label: 'Caltrans repaved El Camino Real (State Route 82) from south of State Route 237 to Sand Hill Road, with bike lanes (Class II, and Class IV with flex posts), high-visibility crosswalks and accessible signals; finished by October 6, 2025.'
+  counts: true
+  why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
+san-francisco:
+- month: '2025-08'
+  label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+  counts: true
+  why: 'corner extensions, new signals and crosswalks, and one fewer driving lane (SFMTA)'
+- month: '2024-12'
+  label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions.'
+  counts: true
+  why: 'wider sidewalks and corner extensions (SFMTA)'
+- month: '2020-07'
+  label: '3rd Street (Berry to Terry Francois).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-08'
+  label: '3rd Street (Mission to Townsend).'
+  counts: true
+  why: 'walk signals start before the green, and bus boarding islands (SFMTA)'
+- month: '2019-04'
+  label: 'Howard Street (3rd to 6th).'
+  counts: true
+  why: 'a driving lane removed and crosswalks widened (SFMTA)'
+- month: '2020-12'
+  label: 'Howard Street (Embarcadero to 3rd).'
+  counts: true
+  why: 'a driving lane removed and crosswalks widened (SFMTA)'
+- month: '2021-05'
+  label: 'Folsom Street (2nd to 5th).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2019-11'
+  label: 'Brannan Street (Embarcadero to Division).'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-09'
+  label: 'Townsend Street (3rd to 8th).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-01'
+  label: 'Market Street (Octavia to Steuart).'
+  counts: false
+  why: 'no source read that says what changed for people walking'
+- month: '2020-03'
+  label: '5th Street (Market to Townsend).'
+  counts: true
+  why: 'walk signals start before the green, and bus boarding islands (SFMTA)'
+- month: '2019-06'
+  label: 'Taylor Street (Market to Sutter).'
+  counts: true
+  why: 'a driving lane removed'
+- month: '2019-09'
+  label: '6th Street (Market to Folsom).'
+  counts: true
+  why: 'a driving lane removed'
+- month: '2021-05'
+  label: 'Golden Gate Avenue (Market to Polk).'
+  counts: true
+  why: 'driving lanes removed (SFMTA)'
+- month: '2020-07'
+  label: '7th Street (Folsom to Townsend).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2019-07'
+  label: '7th Street (Townsend to 16th).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-12'
+  label: 'Alemany Boulevard (Stoneybrook to Putnam).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-12'
+  label: 'Beale Street (Market to Natoma).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-07'
+  label: 'California Street (Arguello to 18th).'
+  counts: false
+  why: 'paint or markings only'
+- month: '2020-12'
+  label: 'The Embarcadero (Bay to North Point, Mission to Harrison).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2022-02'
+  label: 'The Embarcadero (Mission to Broadway).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2021-04'
+  label: 'Evans Avenue/Hunters Point Blvd/Innes Avenue (Jennings to Donahue).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2021-10'
+  label: 'Jones Street (O''Farrell to Golden Gate).'
+  counts: false
+  why: 'SFMTA says the street was restriped with two driving lanes, not that one was removed'
+- month: '2021-06'
+  label: 'Leavenworth Street (McAllister to Post).'
+  counts: true
+  why: 'a driving lane removed'
+- month: '2019-11'
+  label: 'Indiana Street (24th to Cesar Chavez).'
+  counts: true
+  why: 'a driving lane removed (SFMTA)'
+- month: '2018-04'
+  label: 'Turk Street Safety Project (Mason to Polk).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2020-07'
+  label: 'Mission Street (Trumbull to Geneva) / Geneva Avenue (Mission to Prague).'
+  counts: false
+  why: 'paint or markings only'
+- month: '2019-08'
+  label: 'Terry Francois Boulevard (Mariposa to Mission Bay).'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2021-10'
+  label: 'Williams Avenue (3rd to Vesta/Phelps).'
+  counts: false
+  why: 'SFMTA pages list lane removals for a group of Bayview streets and do not say whether this is one'
+- month: '2019-02'
+  label: 'Valencia Street (Market to 15th) parking-protected pilot.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2023-08'
+  label: 'Valencia Street (15th to 23rd) pilot; it ends the 2019 pilot''s period here.'
+  counts: false
+  why: 'a bikeway with bike signals; no source says the walk signal changed'
+- month: '2018-08'
+  label: 'Masonic Avenue Streetscape (Geary to Fell).'
+  counts: true
+  why: 'wider sidewalks and corner extensions (SFMTA)'
+- month: '2023-08'
+  label: 'Valencia Street (15th to 23rd) center-running bikeway pilot.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2025-05'
+  label: 'Valencia Street (15th to 23rd) curbside protected bike lanes.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2024-03'
+  label: '3rd Street (Bay Trail to Townsend) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2024-06'
+  label: '17th Street (Potrero to Pennsylvania) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2023-01'
+  label: 'Battery Street (Market to Broadway) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2023-01'
+  label: 'Sansome Street (Market to Broadway) quick-build with posts.'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2023-09'
+  label: 'Bayshore Boulevard (Oakdale to Industrial) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2026-10'
+  label: 'Beach Street (Van Ness to Columbus) two-way separated bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2026-10'
+  label: 'Beach Street (Embarcadero to Polk): crosswalk upgrades, daylighting.'
+  counts: false
+  why: 'crosswalk markings, painted safety zones, daylighting or signal timing alone'
+- month: '2024-10'
+  label: 'Dr. Carlton B. Goodlett Place (Grove to McAllister) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2022-10'
+  label: 'Evans Avenue (Cesar Chavez to 3rd) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2024-08'
+  label: 'Frida Kahlo Way (Judson to Ocean/Geneva) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2022-12'
+  label: 'Franklin Street (Broadway to Lombard): daylighting, painted safety zones.'
+  counts: false
+  why: 'crosswalk markings, painted safety zones, daylighting or signal timing alone'
+- month: '2024-08'
+  label: 'Guerrero Street (Market to 20th): crosswalks, painted safety zones.'
+  counts: false
+  why: 'crosswalk markings, painted safety zones, daylighting or signal timing alone'
+- month: '2023-12'
+  label: 'Hyde Street (McAllister to Geary): travel lane removed, transit lane.'
+  counts: true
+  why: 'a driving lane removed'
+- month: '2024-03'
+  label: 'Lake Merced Boulevard (Skyline to Higuera) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2025-12'
+  label: 'Lake Merced Boulevard (Brotherhood to John Muir) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2026-05'
+  label: 'Larkin Street (Market to Sutter): painted safety zones, signal timing.'
+  counts: false
+  why: 'crosswalk markings, painted safety zones, daylighting or signal timing alone'
+- month: '2024-05'
+  label: 'Lincoln Way (Arguello to Great Highway): crosswalks, signal timing.'
+  counts: false
+  why: 'crosswalk markings, painted safety zones, daylighting or signal timing alone'
+- month: '2026-05'
+  label: 'New bike signal at Lincoln Way and 20th Avenue.'
+  counts: false
+  why: 'a bike signal; no source says the walk signal changed'
+- month: '2026-08'
+  label: 'Mission Bay Boulevard (4th to 6th) speed tables.'
+  counts: false
+  why: 'no source read confirms a change for people walking'
+- month: '2025-12'
+  label: 'Sloat Boulevard (Great Highway to Skyline) protected bikeway.'
+  counts: false
+  why: 'a bikeway; no source read confirms a change for people walking'
+- month: '2026-12'
+  label: 'Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.'
+  counts: true
+  why: 'raised crosswalks, corner extensions and signal upgrades (SFMTA)'

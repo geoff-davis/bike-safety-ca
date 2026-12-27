@@ -48,6 +48,9 @@ class Fake(Redraw):
     def run(self, args, log) -> bool:
         said = [str(a) for a in args]
         self.ran = [*getattr(self, "ran", []), said]
+        if "bike_safety_ca.checks.rough_change" in said:
+            foot = "_walking" if "--walking" in said else ""
+            (Path(said[said.index("--out") + 1]) / f"rough_change{foot}.json").write_text("{}")
         if "bike_safety_ca.report" in said:
             out = Path(said[said.index("--out") + 1])
             if self.fail and out.name.startswith(self.fail):
@@ -88,6 +91,8 @@ def test_a_city_with_a_walking_map_has_both_drawn_each_naming_the_other(place: P
     old = place / "output" / "beta_r3_watch_2026-12-25c"
     (old / WALKING_MAP).write_text(_map())
     (old / "ranking" / "intersection_ranking_walking.csv").write_text("intersection\nA / B\n")
+    for name in ("rough_change.json", "rough_change_walking.json"):
+        (old / name).write_text("{}")
     redraw = Fake(place, place, NEW)
     redraw.maps(1)
     folder = redraw.new("beta") / "ranking"
@@ -99,6 +104,11 @@ def test_a_city_with_a_walking_map_has_both_drawn_each_naming_the_other(place: P
     }
     assert drawn == {False: pair, True: pair[::-1]} and len(reports) == 2
     assert not any("--other-ranking" in r for r in redraw.ran if r not in reports)
+    # Its changed corners are found for people walking too, before either map is drawn.
+    beta = [r for r in redraw.ran if str(folder.parent) in r]
+    checks = [r for r in beta if r[1] == "bike_safety_ca.checks.rough_change"]
+    assert ["--walking" in r for r in checks] == [False, True]
+    assert max(map(beta.index, checks)) < min(map(beta.index, reports))
     assert (redraw.new("beta") / WALKING_MAP).read_text().endswith("// new\n")
     redraw.compare()
     (redraw.new("beta") / WALKING_MAP).write_text(_map(crashes=4))

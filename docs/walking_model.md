@@ -214,7 +214,44 @@ publishes both or neither. An address may start with the word: `#walking` or
 without it opens the crash map as before.
 
 The walking map has no collision diagrams, since reports do not say which leg of
-the intersection a pedestrian was crossing. It also has no bike projects.
+the intersection a pedestrian was crossing. Its timelines leave out bike projects,
+except those that also changed the street for people walking.
+
+### Changed corners
+
+A corner rebuilt for people walking follows the same rule as the biking list
+([Changed corners](changed_corners.md)): it leaves "More crashes than similar
+intersections" for four years, shown as "Changed, still watching", and after that its
+pedestrian crashes since the change decide whether it is listed again. "Still seeing
+crashes" and the line for a serious crash since the change use pedestrian crashes too.
+
+Which changes count is a separate question from biking, answered for every change in
+`config/streets/walking_answers.yaml` with the reason:
+
+- **It counts** when a source confirms something built for people on foot: new or
+  upgraded signals, a head start for the walk signal, beacons, new or raised crosswalks,
+  islands, corner extensions, wider sidewalks, fewer driving lanes, lighting, turn
+  restrictions or roundabouts.
+- **It is a dated note only** when no source confirms that. Protected bike lanes alone,
+  paint, crosswalk markings and signal timing alone are notes. The corner keeps its place,
+  and its pop-up says what was changed and when, with "no change confirmed for people
+  walking". A change marked paint only, or one that only ends at the corner, is a note
+  here as it is for biking.
+- **Events in the city's `walking_events` file** are notes too: Oakland's Tempo bus line
+  on International Boulevard is the one there now.
+
+A change with no answer stops the check, so a new entry in a change list has to say
+whether it counts for walking. Run it before drawing the maps, since the biking map also
+shows which corners are on the walking list:
+
+```bash
+uv run python -m bike_safety_ca.checks.rough_change --walking \
+  --config config/oakland.yaml --processed data/processed --out output
+```
+
+It writes `rough_change_walking.json` beside the biking file. `make redraw` runs it for
+each city with a walking ranking and changed corners, and the site build stops when a
+walking map was made from other lists or answers than the ones there now.
 
 Its Streets view (`?view=streets`) shows the 10 streets with the most recorded
 pedestrian crashes in the city. It is not the crash map's "Streets to study",

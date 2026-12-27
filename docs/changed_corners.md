@@ -84,7 +84,11 @@ The changes come from lists in `config/streets/`, one per city or source.
   only: Brannan Street, California Street and Mission Street/Geneva Avenue. Projects
   finished since July 2022 are in a second list, `san_francisco_changes.yaml`, where
   Guerrero Street, Larkin Street, Franklin Street and Lincoln Way are paint only. The
-  list check reads both files, which `change_files.yaml` names.
+  list check reads both files, which `change_files.yaml` names; each change is in one of
+  them. Two rebuilds after the 2019 quick-builds are in it: 6th Street from Market Street
+  to Howard Street (August 2025) and Taylor Street from Turk Street to Ellis Street. SFMTA
+  dates Taylor Street only to 2024, so it is entered as December, the latest month it can
+  be, and its corner is watched a few months longer than it might need.
 - **Oakland.** The City of Oakland's "Oakland Bikeway Projects" open dataset, dated to
   the month each project was done. Many of these projects were striped as part of
   repaving, and most are paint.
@@ -96,6 +100,10 @@ The changes come from lists in `config/streets/`, one per city or source.
   finished by October 2025. It is listed for all four cities it runs through: Mountain
   View, Los Altos, Palo Alto and Menlo Park. Mountain View's list also has the
   California Street pilot.
+
+The walking map uses the same lists and the same rule, with pedestrian crashes. Which
+changes count there is answered for each in `walking_answers.yaml`: see "Changed corners"
+in [The walking model](walking_model.md). An entry added to a list needs an answer there.
 
 In Oakland, Berkeley, Cupertino and Palo Alto, each project is matched to the
 intersections along it: those on the project's street within 20 m of the line of the
@@ -332,7 +340,8 @@ Francisco drop" on the [method page](change_evaluation_method.md).
   folder. `--watch-years` (default 4) sets the watch, and `--keep-flagged` keeps the
   short years (Los Altos). It reads the city's lists from
   `config/streets/change_files.yaml` and records them in `rough_change.json`; the site
-  build stops when a city's folder was made from other lists. It needs the city's ranking
+  build stops when a city's folder was made from other lists. `--walking` does the same
+  for the walking map, in `rough_change_walking.json`. It needs the city's ranking
   (`ranking/intersection_ranking.csv` in the same folder) and stops with an error
   without it.
 - `report/changed.py` turns that file into the map's marks and notes.

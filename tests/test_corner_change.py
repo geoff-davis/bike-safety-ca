@@ -358,9 +358,9 @@ def test_the_lists_with_el_camino_real_and_later_sf_projects_load() -> None:
         assert rebuilt and {str(c["month"]) for c in rebuilt} == {"2025-10"}
 
 
-def test_a_change_in_both_sf_lists_is_told_once() -> None:
-    """Valencia at 15th: the August 2023 rebuild is in both San Francisco lists, so that
-    each reader has it, and the corner's note gives it once."""
+def test_a_corner_in_both_sf_lists_has_each_change_once() -> None:
+    """Valencia at 15th is in both San Francisco lists, with each change in one of them,
+    and no other change is in both."""
     import yaml
 
     from bike_safety_ca.checks import past_changes
@@ -384,4 +384,13 @@ def test_a_change_in_both_sf_lists_is_told_once() -> None:
     ]
     assert changed.note({"state": "watching", **found[0]}).count("August 2023") == 1
     listed = events.load(folder / "san_francisco_changes.yaml", city="San Francisco")
-    assert [e.start[:7] for e in listed if (e.lat, e.lon) == here] == ["2023-08", "2025-05"]
+    assert [e.start[:7] for e in listed if (e.lat, e.lon) == here] == ["2025-05"]
+    held = [
+        {
+            (tuple(item["at"]), str(c["month"]), c["label"])
+            for item in yaml.safe_load((folder / name).read_text())
+            for c in item.get("changes", [])
+        }
+        for name in ("sf_quick_builds.yaml", "san_francisco_changes.yaml")
+    ]
+    assert not held[0] & held[1]

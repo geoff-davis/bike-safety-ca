@@ -1349,6 +1349,7 @@ def build(
     line_is_city: bool = True,
     drops: pd.DataFrame | None = None,
     change_lists: Sequence[Path] = (),
+    decided: Sequence[Path] = (),
     decide: Callable[[list[dict[str, Any]]], tuple[dict[str, Any] | None, list[dict[str, Any]]]]
     | None = None,
     location: Place = CALIFORNIA,
@@ -1386,6 +1387,10 @@ def build(
     and the dated changes in ``change_lists`` (the city's street change lists,
     ``checks.change_files``) and in the config's ``timeline_events`` drawn on the timeline
     of the corner each is at.  ``walking`` and ``other`` are ``page``'s.
+
+    ``decided`` is, for a city with a walking map, both maps' changed-corner files, which
+    the page records so that the site build can tell a map drawn before they were made
+    again.
     """
     if walking:
         location = foot.place(location)
@@ -1404,9 +1409,13 @@ def build(
     corners = [(k["lat"], k["lon"]) for k in listed]
     box = (config.latitude, config.longitude)
     entries = change_files.items(change_lists)
+    answers = change_files.walking_answers(local.city_id(config.city)) if walking else None
     events = local.attach(
         local.on_lists(
-            foot.changes(entries) if walking else entries, change_lists, config.city, *box
+            entries if answers is None else foot.changes(entries, change_files.counted(answers)),
+            change_lists,
+            config.city,
+            *box,
         ),
         corners,
         within=local.LIST_M,
@@ -1417,7 +1426,9 @@ def build(
     if own is not None and own not in [path.resolve() for path in change_lists]:
         events += local.attach(local.load(own, *box, config.city), corners)
         events.sort(key=lambda e: (e[2], e[3] or ""))
-    events_from = change_files.record(change_lists, entries, local.city_id(config.city))
+    events_from = change_files.record(change_lists, entries, local.city_id(config.city), answers)
+    if decided:
+        events_from[change_files.DECIDED] = change_files.decided(decided)
     if view is not None:
         crashes = crashes[crashes.geometry.within(view)]
     bike = cyclists(crashes)

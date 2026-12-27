@@ -18,9 +18,14 @@
 # 2025) 39th Avenue. Two gaps in the data are not ends: the Beach Street project runs
 # through Larkin Street, where the line has a short break, and the 17th Street project
 # goes on from Mississippi Street, where the line stops, to Pennsylvania Avenue.
-# Valencia Street at 15th Street: the August 2023 change, which rebuilt the corner (new
-# bike signals), is copied word for word from sf_quick_builds.yaml. Read together,
-# the two copies count once.
+# Valencia Street at 15th Street: its August 2023 change is in sf_quick_builds.yaml alone.
+# 6th Street (August 2025) and Taylor Street (2024) are rebuilds with sidewalk work,
+# after the 2019 quick-builds there. SFMTA's 6th Street page puts lane removal, corner
+# extensions and signals between Market and Howard Streets, so those two corners are its
+# ends. Its Taylor Street page puts wider sidewalks and corner extensions between Turk and
+# Ellis Streets, and says only "substantially completed in 2024"; the ribbon was cut on
+# January 3, 2025 (sfcta.org). December 2024, the latest month that fits, is used, so the
+# corner is watched no shorter than it should be.
 # Not here:
 # - Lincoln and Sloat Quick-Build Connections: no limits found;
 # - Winston Drive: its only corner is its end;
@@ -74,13 +79,6 @@
   - 37.76655
   - -122.42207
   changes:
-  - month: 2023-08
-    cutoff: confirmed
-    kind: protected_bike_lane
-    map_label: Valencia Street (15th to 23rd) center-running pilot, with new bike signals
-      here
-    label: Valencia Street (15th to 23rd) pilot; it ends the 2019 pilot's period here.
-    source: https://www.sfmta.com/media/39451/download
   - month: 2025-05
     note_only: ends_here
     cutoff: confirmed
@@ -2194,3 +2192,147 @@
     map_label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway
     label: Folsom Street (2nd to 11th) rebuilt with a two-way protected bikeway.
     source: https://www.sf.gov/news-mayor-lurie-delivers-safer-streets-faster-transit-in-soma
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Market Street
+  at:
+  - 37.78221
+  - -122.41036
+  changes:
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Stevenson Street
+  at:
+  - 37.78176
+  - -122.4097
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Jessie Street
+  at:
+  - 37.78141
+  - -122.40926
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Mission Street
+  at:
+  - 37.78097
+  - -122.40873
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Minna Street
+  at:
+  - 37.78055
+  - -122.40821
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Natoma Street
+  at:
+  - 37.78017
+  - -122.40773
+  changes:
+  - month: 2025-08
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - 6th Street
+  - Howard Street
+  at:
+  - 37.77976
+  - -122.4072
+  changes:
+  - month: 2025-08
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals'
+    label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
+    source: https://www.sfmta.com/projects/6th-street-pedestrian-safety-project
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Turk Street
+  at:
+  - 37.78322
+  - -122.41078
+  changes:
+  - month: 2024-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions'
+    label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions.'
+    source: https://www.sfmta.com/projects/safer-taylor-street
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Eddy Street
+  at:
+  - 37.78415
+  - -122.41097
+  changes:
+  - month: 2024-12
+    cutoff: confirmed
+    kind: construction
+    map_label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions'
+    label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions.'
+    source: https://www.sfmta.com/projects/safer-taylor-street
+- city: san-francisco
+  streets:
+  - Taylor Street
+  - Ellis Street
+  at:
+  - 37.78508
+  - -122.41116
+  changes:
+  - month: 2024-12
+    note_only: ends_here
+    cutoff: confirmed
+    kind: construction
+    map_label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions'
+    label: 'Taylor Street (Turk to Ellis) rebuilt, 2024: wider sidewalks, corner extensions.'
+    source: https://www.sfmta.com/projects/safer-taylor-street
