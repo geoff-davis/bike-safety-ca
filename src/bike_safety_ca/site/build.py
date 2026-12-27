@@ -2521,6 +2521,7 @@ def shell(
     part: str = "",
     kind: str = "",
     home: bool = False,
+    described: str = "",
 ) -> str:
     """A whole page; ``depth`` is how many folders below the site root it sits.
     ``home``: the home page, which carries the share card's own tags (see
@@ -2528,12 +2529,14 @@ def shell(
     ``kind`` is a class for its ``<main>`` ("page": a text page with a rail).
 
     Its title in the browser names the site after the page, and its description is the
-    page's first paragraph. ``part`` is the part of the site it is in, for the bar (see
+    page's first paragraph, or ``described`` where given. ``part`` is the part of the site it is in, for the bar (see
     ``_links``); a page whose trail has one step is that part's own page.
     """
     up = "../" * depth
     named = title if title == site.title else f"{title} | {site.title}"
-    described = site.share.description if home and site.share else _described(body)
+    if home and site.share:
+        described = site.share.description
+    described = described or _described(body)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -3156,7 +3159,20 @@ def city_page(
         f'<p class="cite">{e(cite(site, city, look))}</p>'
     )
     parts.append(f'<p class="credit">{e(CRASH_CREDIT)} {e(OSM_CREDIT)}</p>')
-    return shell(site, city.name, _labelled("".join(parts)), depth=1, trail=[(city.name, None)])
+    # The page's first words are its bike crashes: one with a walking map too says both in
+    # its title and description.
+    both = found(city, WALKING_MAP) is not None
+    return shell(
+        site,
+        f"{city.name}: biking and walking crashes" if both else city.name,
+        _labelled("".join(parts)),
+        depth=1,
+        trail=[(city.name, None)],
+        described=f"Where people biking and walking are hurt in {city.name}, from police"
+        " records: crash maps, and the intersections to look at first."
+        if both
+        else "",
+    )
 
 
 def _how_bad_biking(city: City, total: int) -> str:

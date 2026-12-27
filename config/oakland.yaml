@@ -6,7 +6,7 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
-# The one city with a ranking of pedestrian crashes too (docs/walking_model.md).
+# A ranking of pedestrian crashes too (docs/walking_model.md).
 walking: true
 walking_events: streets/oakland_walking_events.yaml
 holdout_windows:

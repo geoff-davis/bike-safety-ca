@@ -6,6 +6,7 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
+walking: true
 holdout_windows:
   - [2018, 2019, 2022]
   - [2020, 2021, 2022]
