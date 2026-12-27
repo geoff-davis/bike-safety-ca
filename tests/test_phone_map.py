@@ -153,6 +153,65 @@ def _phone_control(steps: str, kept: dict[str, str] | None = None) -> Any:
     return _phone(find + steps, kept=kept)
 
 
+def _whole_screen_words(steps: str, switch: bool) -> Any:
+    """What the whole-screen map says it shows: ``note()`` in the steps adds it, and what is shown."""
+    corner = {"lat": 34.05, "lon": -118.05}
+    page = movement.page(
+        [_crash(si=7), _crash(si=7, pk="other")], {k: [] for k in "MTLSP"}, [], CONFIG, (34.05, -118.05),
+        ranked=[{"r": 1, "c": 1, "n": "A / B", "w": "why", **corner}],
+        unusual={"y": "2015 to 2025", "c": [{"c": 1, "si": 7, "n": "A / B", "x": 3.0, "v": True, "o": 4, "t": 1.0, "w": "why", **corner}]},
+        sites=[{"i": 7, "n": "A / B", "w": [], **corner}],
+        other={"risk": [], "unusual": []} if switch else None,
+    )  # fmt: skip
+    # The two parts of the page that the words are taken from: the switch's side in use, and the view's button.
+    parts = """
+T_.meta={'#bwsw a[aria-current]':T_.el('a'),'#bwsw a[aria-current] span':T_.el('span'),'.bwp':T_.el('i')};T_.ids.bwboth=T_.el('b');
+T_.meta['#bwsw a[aria-current] span'].textContent='Biking';
+Object.getPrototypeOf(T_.el('i')).remove=()=>{};T_.map.attributionControl={options:{},setPrefix(){},addAttribution(){},getContainer:()=>T_.el('credits')};
+for(const [v,n] of [["crashes","Recorded crashes"],["risk","Risky"],["unusual","Stand-out"]]){
+  const b=T_.ids["v-"+v]=T_.el("v-"+v);b.textContent=n;b.dataset={v};b.querySelector=()=>null;}
+"""
+    return _node(
+        SCREEN.replace("KEPT", '{"mapfull":"1"}').replace("WIDTH", "390"),
+        parts,
+        page[page.rindex("<script>") + len("<script>") : page.rindex("</script>")],
+        "const out=[],note=()=>out.push([T_made.find(e=>e.id==='mxsay').textContent,shown()]);"
+        "const button=v=>$('seg').fire('click',{target:{closest:()=>T_.ids['v-'+v]}});"
+        # "See the 2 crashes" on a corner's card.
+        "const card=()=>T_.doc.click.forEach(f=>f({preventDefault(){},target:{"
+        "closest:q=>q==='a[data-see]'?{dataset:{see:'34.05,-118.05'}}:null}}));"
+        f"if(!maxed)throw Error('not the whole screen');note();{steps}console.log(JSON.stringify(out));",
+    )
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_the_whole_screen_names_the_view_however_it_was_changed(switch: bool) -> None:
+    # A corner's "See the 2 crashes" went from the stand-out list to the crashes, under the words
+    # "Biking: Stand-out" until the whole screen was left and entered again.
+    changes = {
+        "button('unusual');": "unusual",
+        "card();": "crashes",
+        "byId('view').value='risk';byId('view').fire('change');": "risk",
+        "showView('unusual');": "unusual",  # "See the list" over the crashes
+        "button('crashes');": "crashes",
+    }
+    names = {"crashes": "Recorded crashes", "risk": "Risky", "unusual": "Stand-out"}
+    steps = "button('crashes');note();" + "".join(f"{step}note();" for step in changes)
+    said = _whole_screen_words(steps, switch)
+    side = "Biking: " if switch else ""
+    assert [view for _, view in said[1:]] == ["crashes", *changes.values()]
+    assert [words for words, _ in said] == [side + names[view] for _, view in said]
+
+
+def test_the_whole_screens_words_are_hidden_on_a_wide_screen() -> None:
+    # They are written with every change of view, at every width, so they are hidden by a rule
+    # outside every media query, and shown only by one for a small screen.
+    styles = TEMPLATE[: TEMPLATE.index("</style>")]
+    outside = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", styles)
+    said = re.findall(r"([^{}]*#mxsay[^{}]*)\{([^{}]*)\}", outside)
+    assert said and all("display:none" in rule for _, rule in said)
+
+
 # Marks that say when they join and leave a group, as Leaflet's do, and join it once.
 EVENTS = """
 {const mark=T_.mark;T_.mark=(...a)=>{const m=mark(...a),add=m.addTo,h=Object.create(null);m.on=(t,f)=>{(h[t]=h[t]||[]).push(f);return m;};
