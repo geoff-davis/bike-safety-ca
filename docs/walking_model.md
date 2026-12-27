@@ -1,8 +1,8 @@
 # The walking model
 
-Status: 26 December 2026. This is how the project ranks intersections by
-their pedestrian crashes, and how well that does. One city, Oakland, has the
-setting on. The bike model it is built from is described in
+Status: 27 December 2026. This is how the project ranks intersections by
+their pedestrian crashes, and how well that does. All 22 cities on the site have
+the setting on. The bike model it is built from is described in
 [the intersection crash model](forecasting_model.md); every bike ranking is the
 same with the walking setting on or off.
 
@@ -168,7 +168,7 @@ and none is in the model.
 
 ## Running it
 
-The city's settings need `walking: true`; only `config/oakland.yaml` has it. The
+The city's settings need `walking: true`, as all 22 cities on the site have. The
 shops and bus stops come from a regional OpenStreetMap extract, such as
 Geofabrik's `norcal-latest.osm.pbf`:
 

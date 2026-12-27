@@ -83,3 +83,24 @@
 - No blocking findings. The summary and map apply the same city and view filters to crashes inside the outline. Edge-only markers stay out of TOWN, and the area tables and records end date keep their original scope.
 - The reverse diff check and 82 selected tests passed across test_commands.py, test_report.py and test_walking_list.py. Synthetic checks through the site severity reader also returned the expected total, fatal and serious counts with no view limit, a boundary point, a positive buffer and an empty view. I did not verify the reported changes to real city totals or run the full suite.
 - Verdict: accepted
+
+## Loop 3
+
+- Loop ID and round: `before-redraw-3`, round 1 of at most 3. Loop 2 was accepted and pushed as `6bed7c7`.
+- Reviewer: `bsc-reviewer-2` (Codex); implementer `bsc-implementer`, as above
+- Expires (UTC): `2026-12-27T20:06:22Z`
+
+## Handoff, before-redraw-3, round 1
+
+- Tree: `232d4be0c1c84e1e8e443c1d8d1c742e470a38ba`
+- Snapshot: `/tmp/bsc-review/before-redraw-3-r1/`. This is a merge of main (`c8b0a08`, PR 563, itself reviewed) into the branch, so `staged.diff` is mostly that pull request. Only the resolution is new.
+- Resolution to check: one conflict, in `site/build.py`, at the end of `city_page`: this branch chose the credit (`OSM_WALKING` where the city has a walking map), and main gave the page a title and description for both. Both are kept.
+- Verification: `make check`, staged tree, 3,030 passed, 1 skipped.
+
+## Verdict, before-redraw-3, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: 232d4be0c1c84e1e8e443c1d8d1c742e470a38ba
+- No findings. The city_page resolution preserves both changes. I built synthetic city pages with and without a walking map and verified the credit, browser title, description, Open Graph and Twitter tags together. Only the paired city received the expanded credit and biking and walking metadata.
+- The staged diff passed the reverse application check. All 17 tests in test_walking_settings.py and test_walking_list.py passed. I reviewed the merge resolution and did not rerun the full suite.
+- Verdict: accepted

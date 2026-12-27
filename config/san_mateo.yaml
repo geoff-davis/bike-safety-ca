@@ -8,6 +8,10 @@ crash_source: tims+ccrs
 # against 248 in 2017), so the years start at 2017.
 first_year: 2017
 child_max_age: 18
+walking: true
+walking_notes:
+  - >-
+    Crash records here start in 2017. Other cities' start in 2015.
 holdout_windows:
   - [2018, 2019, 2022]
   - [2020, 2021, 2022]

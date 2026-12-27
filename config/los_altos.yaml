@@ -13,6 +13,10 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
+walking: true
+walking_notes:
+  - >-
+    About half of the crash reports are missing from 2024 on. Los Altos also has few pedestrian crashes on record, so its list is worked out together with five neighboring cities.
 holdout_windows:
   - [2018, 2019, 2022]
   - [2020, 2021, 2022]

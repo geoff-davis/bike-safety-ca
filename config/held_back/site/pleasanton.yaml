@@ -10,6 +10,10 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
+walking: true
+walking_notes:
+  - >-
+    Pleasanton has too few pedestrian crashes at intersections to rank them. It has 96 and a ranking needs at least 100, so this map shows recorded crashes and streets only.
 # The evaluation's one window: fitted through 2020, scored on 2021 to 2024.
 holdout_windows:
   - [2020, 2021, 2024]
