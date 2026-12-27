@@ -260,7 +260,7 @@ class _Map:
         )
 
     def standout(self, k: Mapping[str, Any]) -> dict[str, Any]:
-        """A stand-out corner, as ``unPop`` says it."""
+        """A stand-out corner, in the sentences the crash map used before its card."""
         place = key(k["lat"], k["lon"])
         lines: list[Any] = [str(k.get("w", ""))]
         if place in self.noted:
@@ -308,8 +308,9 @@ class _Map:
         }
 
     def risky(self, name: str, expected: Any, lat: float, lon: float) -> dict[str, Any]:
-        """A risky intersection's circle, as ``riskPop`` says it: one on the city's risky
-        list with its rank and the model's words, any other with its expected crashes."""
+        """A risky intersection's circle, in the crash map's words from before its card:
+        one on the city's risky list with its rank and the model's words, any other with
+        its expected crashes."""
         place = key(lat, lon)
         k = self.rank_at.get(place)
         if k is not None:

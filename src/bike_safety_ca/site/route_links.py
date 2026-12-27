@@ -122,6 +122,12 @@ def count(students: float) -> str:
     return COUNT.format(n=round(n, -2 if n >= 1000 else -1 if n >= 100 else 0))
 
 
+def button(study: Mapping[str, Any]) -> str:
+    """The words on a listed corner's button to a study's routes: "School routes here", or a
+    study's own label where it is not of schools ("Downtown routes here")."""
+    return "School routes here" if study["schools"] else f"{study['label']} routes here"
+
+
 def table(
     studies: Sequence[Mapping[str, Any]],
     uses: Sequence[facts.RouteUse],
@@ -141,7 +147,8 @@ def table(
             # Only a school study has a figure: another's model has everyone nearby go.
             said = count(facts.school_students(mine)) if study["schools"] else ""
             link = (
-                f'<a href="{html.escape(href(study["folder"], corner, study["start"]))}">'
+                f'<a href="{html.escape(href(study["folder"], corner, study["start"]))}"'
+                f' data-b="{html.escape(button(study))}">'
                 f"{html.escape(str(study['label']))}</a>"
             )
             links.append(link + (f" ({said})" if said else ""))
@@ -181,8 +188,20 @@ HOOK = (
     'if(p.options.corner)return p.options.corner;if(!s)return "";'
     "if(s.corner)return s.corner;if(s.rk)return s.rk;"
     'return o&&typeof SITE!=="undefined"&&SITE[o.i]===o?o.lat.toFixed(5)+","+o.lon.toFixed(5):"";},'
-    "add=p=>{const n=p._contentNode,line=T[keyOf(p)];"
-    "if(n&&line&&!n.querySelector('.rl'))n.insertAdjacentHTML('beforeend',line);},"
+    "add=p=>{const n=p._contentNode,line=T[keyOf(p)];if(!n||!line||n.querySelector('.rl'))return;"
+    # A listed corner's card (``cornerCard``) has a button for each study beside the crashes'
+    # own, and the figure in its fold, or on the card where it rests on too few crashes.
+    "const card=n.querySelector('.card'),go=card&&card.querySelector('.go');"
+    "if(!go){n.insertAdjacentHTML('beforeend',line);return;}"
+    "const d=document.createElement('div');d.innerHTML=line;const as=[...d.querySelectorAll('a')],"
+    "twin=as.length!==new Set(as.map(a=>a.dataset.b)).size,said=/up to about [\\d,]+ students/.exec(d.textContent);"
+    "for(const a of as){a.classList.add('rl');if(twin)a.textContent+=' routes here';"
+    "else a.textContent=a.dataset.b;go.append(a);}"
+    # A corner kept for its routes already says how many students pass it.
+    "const stu=card.querySelector('.stu');if(said&&!stu.firstChild){"
+    "const at=card.dataset.few?stu:card.querySelector('.stf'),q=document.createElement('p');"
+    "q.textContent=said[0][0].toUpperCase()+said[0].slice(1)+' a school day are estimated to pass here.';"
+    "at.append(q);}},"
     # Seen first as it opens: the line is added at once, and the pop-up laid out again
     # once the opening is done (another handler of the opening may have closed it).
     'see=p=>{if(p._rl)return;p._rl=1;p.on("contentupdate",()=>add(p));if(!T[keyOf(p)])return;'

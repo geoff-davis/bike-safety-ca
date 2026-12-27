@@ -109,8 +109,8 @@ def test_a_corner_links_only_the_studies_with_a_route_through_it() -> None:
     first = lines["37.10000,-122.20000"]
     assert first == (
         f'<div class="pl rl">{rl.LEAD} <a href="routes-s/map.html#37.1,-122.2,17,,'
-        'S:37.1:-122.2:0,trips-unusual">Schools &amp; more</a> (up to about 60 students a school day) · '
-        '<a href="routes-d/map.html#37.1,-122.2,17,,S:37.1:-122.2:0,trips-unusual">'
+        'S:37.1:-122.2:0,trips-unusual" data-b="School routes here">Schools &amp; more</a> (up to about 60 students a school day) · '
+        '<a href="routes-d/map.html#37.1,-122.2,17,,S:37.1:-122.2:0,trips-unusual" data-b="Downtown routes here">'
         "Downtown</a></div>"
     )
     assert "Schools" not in lines["37.00000,-122.12346"]

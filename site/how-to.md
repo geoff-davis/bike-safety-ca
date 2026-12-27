@@ -63,7 +63,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     In these two views the filters are put away, with a note that they do not apply. Filters choose among recorded crashes and do not change what the model shows. They come back as you left them when you return to **Recorded crashes**.
 
-    In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. **See this intersection's crashes** in the pop-up goes to the collision diagrams.
+    In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. The button that counts its crashes (**See the 6 crashes**) goes to the collision diagrams.
 
 4. If the city has route maps, open one and look at the same place under **Where routes meet traffic danger**.
 

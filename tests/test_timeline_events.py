@@ -228,11 +228,12 @@ def test_without_changes_the_chart_is_as_before() -> None:
 
 
 def test_both_pop_ups_pass_their_corner_s_changes() -> None:
-    calls = re.findall(
-        r"timeline\(crashesAt\(at\(([^)]*)\)\),TIMELINE,sevc,edge,EV\.get\(at\(([^)]*)\)\)\)",
-        TEMPLATE,
-    )
-    assert sorted(calls) == [("k.lat,k.lon", "k.lat,k.lon"), ("la,lo", "la,lo")]
+    # Both lists' pop-ups are one card, whose crashes and changes are of the same corner.
+    assert "const riskPop=(n,e,k,la,lo)=>cornerCard({" in TEMPLATE
+    assert 'const unPop=k=>cornerCard({v:"unusual",n:k.n,k,la:k.lat,lo:k.lon});' in TEMPLATE
+    card = TEMPLATE[TEMPLATE.index("function cornerCard(") :]
+    assert "key=at(la,lo)" in card and "rs=crashesAt(key)" in card
+    assert "ev=k&&EV.get(key)||[],T=k?timeline(rs,TIMELINE,sevc,edge,ev,true)" in card
 
 
 @pytest.mark.parametrize(

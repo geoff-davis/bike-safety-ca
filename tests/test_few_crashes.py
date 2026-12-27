@@ -242,7 +242,8 @@ def test_the_crash_map_says_a_weak_corner_has_too_few_crashes() -> None:
     assert "1 , hard to explain by chance A / B" in found["list"]
     assert "Listed last, in light purple: those with only 2 bike crashes" in found["list"]
     assert "only 2 crashes: too few to be sure" in found["key"]
-    assert f"{FEW_SAID}." in found["pop"]
+    # The card says it straight after the count, and has no bars for so few.
+    assert "Too few to be sure." in found["pop"] and "This corner" not in found["pop"]
     # A map with no weak corner says nothing of them.
     plain = {"y": "2019–2024", "c": corners["c"][:1]}
     none = _node(

@@ -220,9 +220,9 @@ def test_nothing_is_drawn_without_marks_or_crashes_in_the_records() -> None:
 
 
 def test_only_ranked_and_stand_out_corners_pop_ups_draw_it() -> None:
-    calls = re.findall(r"\$\{(k\?)?timeline\(crashesAt\(at\(([^)]*)\)\),TIMELINE", TEMPLATE)
-    # A ranked corner (k) in the risk view; every stand-out corner.
-    assert sorted(calls) == [("", "k.lat,k.lon"), ("k?", "la,lo")]
+    # One card for both lists; a circle on neither (no k) has no timeline.
+    calls = re.findall(r"T=(k\?)?timeline\((\w+),TIMELINE", TEMPLATE)
+    assert calls == [("k?", "rs")] and "rs=crashesAt(key)" in TEMPLATE
 
 
 def test_a_fall_placed_after_the_city_s_records_end_is_left_off() -> None:
