@@ -210,6 +210,64 @@ def test_the_switch_offers_only_lists_that_are_there() -> None:
     assert "S" in site._top_lists("S", "R", True, "W").split("</div>")[1]
 
 
+def test_the_home_page_covers_walking_where_the_cities_have_walking_maps(tmp_path: Path) -> None:
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton"
+    _ranking(CORNERS[:2]).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    built = site.load(config, tmp_path)
+    city = next(c for c in built.cities if c.id == "exampleton")
+    alone = site.Site(**{**vars(built), "cities": [city]})
+
+    def row(home: str) -> str:
+        found = re.search(r'<tr><th scope="row"><a href="exampleton/.*?</tr>', home)
+        assert found is not None
+        return found[0]
+
+    def tasks(home: str) -> list[dict[str, str]]:
+        found = re.search(r'id="city-answers">(.*?)</script>', home, re.S)
+        assert found is not None
+        answers: list[dict[str, str]] = json.loads(found[1])["exampleton"]
+        return answers
+
+    before = site.home_page(alone)
+    assert "edestrian crash" not in before and "Walking</a>" not in row(before)
+    assert ">Map</a>" in row(before) and "h2" not in tasks(before)[0]
+
+    walking = folder / "exampleton-crash-map-walking.html"
+    walking.write_text(_map([_corner(1, 5), _corner(2, 2, few=True)], [_crash(1)] * 5))
+    home = site.home_page(alone)
+    assert "<b>5</b><span>pedestrian crashes" in home and '<th scope="col" class="n">Pede' in home
+    assert '<th colspan="7"' in home and site.IN_BOTH[1:] in home
+    assert f'href="exampleton/{site.WALKING_MAP}"' in row(home)
+    assert 'href="exampleton/index.html#walking"' in row(home)
+    crashes, listed = tasks(home)[:2]
+    assert " and 5 pedestrian crashes recorded by police" in crashes["t"]
+    assert crashes["h2"] == f"exampleton/{site.WALKING_MAP}"
+    assert listed["h2"] == "exampleton/index.html#walking"
+    # The one on two crashes is not among those with stronger evidence.
+    assert " for biking and 1 for walking with stronger evidence" in listed["t"]
+
+    # Too few to rank: its map, and no list to link to.
+    walking.write_text(_map([], [_crash(1)] * 5, years=None))
+    few = site.home_page(alone)
+    assert f'href="exampleton/{site.WALKING_MAP}"' in row(few) and "#walking" not in row(few)
+    assert "h2" not in tasks(few)[1]
+
+    # A total of some of the cities is not given as if it were all of them.
+    some = site.home_page(built)
+    assert len(built.cities) > 1 and "<span>pedestrian crashes" not in some
+    assert "No walking map yet" in some
+    assert " count bike and pedestrian" in home and " count bike and pedestrian" not in some
+    assert f"1 of the {len(built.cities)} cities also has a count of pedestrian crashes" in some
+
+    # A walking list is offered where there is no biking one.
+    walking.write_text(_map([_corner(1, 5)], [_crash(1)] * 5))
+    (folder / "ranking" / "intersection_ranking.csv").unlink()
+    listed = tasks(site.home_page(alone))[1]
+    assert listed["t"].startswith("1 intersection for walking with stronger evidence")
+    assert listed["h"] == "exampleton/index.html#walking" and "h2" not in listed
+
+
 def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> None:
     plain = (_city(tmp_path / "plain", CORNERS[:2]) / "index.html").read_text()
     assert "pedestrian injury" not in plain and "Biking:" not in plain and "Walking:" not in plain

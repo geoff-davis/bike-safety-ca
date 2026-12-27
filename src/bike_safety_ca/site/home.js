@@ -39,6 +39,11 @@
   );
   // The biggest dot is a twentieth of the map's width, at most 22 pixels across its radius.
   var biggest = Math.min(22, box.clientWidth / 20);
+  // "Oakland: 1,687 bike crashes, 3,154 pedestrian crashes": the second where the city has a walking map.
+  function said(d) {
+    var bikes = d.name + ": " + d.n.toLocaleString("en-US") + " bike crashes";
+    return d.w === undefined ? bikes : bikes + ", " + d.w.toLocaleString("en-US") + " pedestrian crashes";
+  }
   var marks = dots.map(function (d) {
     var mark = L.circleMarker(d.ll, {
       radius: 4 + (biggest - 4) * Math.sqrt(d.n / most),
@@ -47,7 +52,7 @@
       fillColor: "#17643a",
       fillOpacity: 0.8,
     })
-      .bindTooltip(d.name + ": " + d.n.toLocaleString("en-US") + " bike crashes", {
+      .bindTooltip(said(d), {
         className: "city-tip",
       })
       .on("click", function () {
