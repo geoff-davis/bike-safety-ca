@@ -16,7 +16,8 @@
     const id = decodeURIComponent(location.hash.slice(1)), at = id && document.getElementById(id);
     const list = at && at.closest(".toplist");
     if (!list) return;
-    show(list.id.replace("list-", ""));
+    // A list with nothing on it has no button: it always shows, so nothing is switched.
+    if (buttons.some(b => "list-" + b.dataset.list === list.id)) show(list.id.replace("list-", ""));
     at.scrollIntoView();
   };
   for (const b of buttons) b.addEventListener("click", () => show(b.dataset.list));

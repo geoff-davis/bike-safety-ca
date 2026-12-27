@@ -1,0 +1,143 @@
+"""A city's pedestrian crashes, read from its walking map: the totals its page puts beside
+the bike ones, and the intersections with more of them than similar intersections have.
+
+Everything comes from the map the site publishes, so the page and the map cannot differ.
+What a corner's crashes share and what is worth looking at are ``report.corner_clues``'.
+"""
+
+import json
+import re
+from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from bike_safety_ca.report import corner_clues
+from bike_safety_ca.report.corner_clues import Shared, Source
+
+SAY = {
+    "dark": "{} after dark",
+    "left": "the driver was turning left in {}",
+    "turn": "the driver was turning in {}",
+    "signal": "someone ran a light or stop sign in {}",
+    "child": "{} involved someone 18 or under",
+}
+_USUAL = re.compile(r"would usually have ((?:about|under) [\d.,]+) over those years")
+_YEARS = re.compile(r"(\d{4})(?:–(\d{4}))?")
+
+
+@dataclass(frozen=True)
+class Corner:
+    number: int  # its place in the walking map's list
+    name: str
+    lat: float
+    lon: float
+    crashes: int
+    fatal: int
+    serious: int  # without the fatal ones
+    usual: str  # "about 4.1": what similar intersections average
+    few: bool  # too few crashes to be sure
+    beyond_chance: bool
+    shared: tuple[Shared, ...] = ()
+    changed: bool = False  # a street change is on record here, which the map describes
+
+
+@dataclass(frozen=True)
+class Walking:
+    years: tuple[int, int] | None  # those the list is of; None without a list
+    crashes: int | None = 0  # inside the city; None where the map's crashes cannot be read
+    fatal: int = 0
+    serious: int = 0
+    corners: tuple[Corner, ...] = ()
+    notes: tuple[str, ...] = ()  # what the map tells its reader first
+
+    @property
+    def ranked(self) -> bool:
+        """Whether the city has enough pedestrian crashes for its intersections to be compared."""
+        return self.years is not None
+
+
+def _held(page: str, name: str) -> Any:
+    at = re.search(rf"\bconst\s+{name}\s*=\s*", page)
+    if at is None:
+        return None
+    try:
+        return json.JSONDecoder().raw_decode(page, at.end())[0]
+    except ValueError:
+        return None
+
+
+def _span(said: object) -> tuple[int, int] | None:
+    at = _YEARS.fullmatch(said) if isinstance(said, str) else None
+    return (int(at[1]), int(at[2] or at[1])) if at else None
+
+
+def severities(page: str) -> tuple[int, int, int]:
+    """How many crashes a crash map or a walking map has inside the city, and how many of
+    them were fatal and serious."""
+    inside = [c["sv"] for c in _held(page, "DATA") or [] if c.get("la")]
+    return len(inside), inside.count("1"), inside.count("2")
+
+
+def how_bad(fatal: int, serious: int) -> str:
+    """ ", 26 fatal and 133 serious", to follow a count of crashes; nothing for neither."""
+    said = [f"{n:,} {word}" for n, word in ((fatal, "fatal"), (serious, "serious")) if n]
+    return f", {' and '.join(said)}" if said else ""
+
+
+def read(page: str) -> Walking:
+    """What a walking map holds. Its list's figures are taken as the map gives them."""
+    crashes: list[Mapping[str, Any]] = _held(page, "DATA") or []
+    held = _held(page, "UNUSUAL")
+    listed = held if isinstance(held, dict) else {}
+    years = _span(listed.get("y"))
+    by: dict[int, list[Mapping[str, Any]]] = defaultdict(list)
+    for crash in crashes:
+        if crash.get("si") is not None and (
+            years is None or years[0] <= int(crash.get("y") or 0) <= years[1]
+        ):
+            by[crash["si"]].append(crash)
+    noted = {
+        (c["lat"], c["lon"], c["n"]) for c in _held(page, "CHANGED") or [] if c.get("s") == "noted"
+    }
+    corners = []
+    for c in listed.get("c") or []:
+        usual = _USUAL.search(c["w"])
+        if usual is None:
+            raise ValueError(f"walking map: no usual count for {c['n']}: {c['w']}")
+        here = by[c["si"]]
+        corners.append(
+            Corner(
+                number=c["c"],
+                name=c["n"],
+                lat=c["lat"],
+                lon=c["lon"],
+                crashes=c["o"],
+                fatal=sum(x["sv"] == "1" for x in here),
+                serious=sum(x["sv"] == "2" for x in here),
+                usual=usual[1],
+                few=bool(c.get("f")),
+                beyond_chance="Hard to explain by chance" in c["w"],
+                shared=tuple(corner_clues.shared(here, walking=True)),
+                changed=(c["lat"], c["lon"], c["n"]) in noted,
+            )
+        )
+    inside, fatal, serious = severities(page)
+    return Walking(
+        years=years,
+        crashes=inside if isinstance(_held(page, "DATA"), list) else None,
+        fatal=fatal,
+        serious=serious,
+        corners=tuple(corners),
+        notes=tuple(n for n in _held(page, "REPORTING") or [] if isinstance(n, str)),
+    )
+
+
+def look(corner: Corner, control: str = "") -> list[tuple[str, Source | None]]:
+    """What is worth looking at for each pattern said; nothing from too few crashes."""
+    if corner.few:
+        return []
+    ways = (
+        corner_clues.walking_look(p.key, control) for p in corner_clues.strongest(corner.shared)
+    )
+    return [way for way in ways if way]

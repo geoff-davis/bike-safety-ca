@@ -1,4 +1,4 @@
-"""What a listed corner's bike crashes share, and what is worth looking at because of it.
+"""What a listed corner's bike or pedestrian crashes share, and what is worth looking at because of it.
 
 The one rule and the one set of words for the city pages (``site.why_here``) and the city
 reports: change either here, never in a page or a report. A pattern is said when ``LEAST``
@@ -29,6 +29,18 @@ class Shared(NamedTuple):
 
 
 _FHWA = "https://highways.dot.gov/"
+LPI = Source(
+    "FHWA",
+    "FHWA, Leading Pedestrian Interval",
+    _FHWA + "sites/fhwa.dot.gov/files/Leading_Pedestrian_Interval_1.pdf",
+)
+TOOLBOX = Source(
+    "FHWA",
+    "FHWA pedestrian countermeasure toolbox",
+    _FHWA
+    + "safety/pedestrian-bicyclist/safety-countermeasures/"
+    + "toolbox-countermeasures-and-their-potential",
+)
 LIGHT = Source("FHWA", "FHWA, Lighting", _FHWA + "safety/proven-safety-countermeasures/lighting")
 YELLOW = Source(
     "FHWA",
@@ -53,6 +65,8 @@ PARKING = Source(
 
 # The patterns, in the order that settles a tie. "child" says who is there, not what to do.
 KEYS = ("dark", "left", "right", "same", "cross", "signal", "child")
+# For people walking. "turn" is either turn, said only where "left" is not.
+WALKING_KEYS = ("dark", "left", "turn", "signal", "child")
 
 
 def flags(crash: Mapping[str, Any]) -> dict[str, bool | None]:
@@ -84,16 +98,36 @@ def flags(crash: Mapping[str, Any]) -> dict[str, bool | None]:
     }
 
 
+def walking_flags(crash: Mapping[str, Any]) -> dict[str, bool | None]:
+    """What one pedestrian crash on a walking map was; None where its record does not say.
+
+    The driver's movement is the first part of ``coll``. That a driver did not yield is not
+    among these: the map holds it under "Other / unknown"."""
+    light, cause = crash.get("lt"), crash.get("cause") or ""
+    driver = (crash.get("coll") or "").partition(";")[0]
+    known = driver.startswith("driver") and "unstated" not in driver
+    return {
+        "dark": light in ("C", "D", "E") if light and light != "-" else None,
+        "left": "turning left" in driver if known else None,
+        "turn": "turning" in driver if known else None,
+        "signal": "signals and signs" in cause if cause else None,
+        "child": bool(crash.get("child")),
+    }
+
+
 def enough(count: int, known: int) -> bool:
     """Whether a pattern is said: the bar for every page and report."""
     return count >= LEAST and count >= SHARE * known
 
 
-def shared(crashes: Sequence[Mapping[str, Any]]) -> list[Shared]:
-    """The patterns a corner's crashes share, the commonest first."""
-    held = [flags(crash) for crash in crashes]
-    found = []
-    for key in KEYS:
+def shared(crashes: Sequence[Mapping[str, Any]], walking: bool = False) -> list[Shared]:
+    """The patterns a corner's crashes share, the commonest first: its bike crashes, or
+    with ``walking`` its pedestrian crashes."""
+    held = [walking_flags(crash) if walking else flags(crash) for crash in crashes]
+    found: list[Shared] = []
+    for key in WALKING_KEYS if walking else KEYS:
+        if key == "turn" and any(p.key == "left" for p in found):
+            continue  # its turns were mostly left ones, which is said
         known = [bool(f[key]) for f in held if f[key] is not None]
         if enough(sum(known), len(known)):
             found.append(Shared(key, sum(known), len(known), len(held)))
@@ -117,6 +151,22 @@ def stops_there(stops: Sequence[float], signals: Sequence[float]) -> bool:
     """Whether the street map has stop signs on three or more approaches, and no signal
     anywhere near."""
     return sum(m <= 15 for m in stops) >= 3 and not signals
+
+
+def walking_look(key: str, control: str = "") -> tuple[str, Source | None] | None:
+    """What is worth looking at for people walking, as ``look`` for people biking."""
+    signal = control == "signal"
+    if key == "left":
+        if signal:
+            return "a protected left turn, or a head start for people walking", TOOLBOX
+        return "how drivers turn left across the crosswalk", None
+    if key == "turn":
+        if signal:
+            return "a head start for people walking", LPI
+        return "how drivers turn across the crosswalk", None
+    if key == "dark":
+        return "lighting at the crosswalk", LIGHT
+    return look(key, control) if key == "signal" else None
 
 
 def look(key: str, control: str = "") -> tuple[str, Source | None] | None:

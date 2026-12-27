@@ -24,25 +24,42 @@
    "Oxford Street / The Crescent / University Avenue": "signal",
    "Euclid Avenue / Hearst Avenue": "signal",
    "Allston Way / San Pablo Avenue": "signal",
-   "Channing Way / Milvia Street": "stops"
+   "Channing Way / Milvia Street": "stops",
+   "Ashby Avenue / College Avenue": "signal",
+   "Hearst Avenue / Oxford Street": "signal",
+   "Center Street / Milvia Street": "signal",
+   "Allston Way / Martin Luther King Junior Way": "signal"
   },
   "cupertino": {
    "Bollinger Road / South De Anza Boulevard": "signal",
    "Hollenbeck Avenue / North Stelling Road / West Homestead Road": "signal",
-   "Lawrence Expressway / Mitty Way": "signal"
+   "Lawrence Expressway / Mitty Way": "signal",
+   "Bandley Drive / Stevens Creek Boulevard": "signal",
+   "Mann Drive / Orange Avenue / Stevens Creek Boulevard": "signal",
+   "Rodrigues Avenue / Torre Avenue": "stops"
+  },
+  "los-altos": {
+   "2nd Street / Main Street": "stops",
+   "Miramonte Avenue / Portland Avenue": "stops"
   },
   "menlo-park": {
    "Coleman Avenue / Willow Road": "signal",
    "El Camino Real / Middle Avenue": "signal",
    "Ringwood Avenue / Van Buren Road": "stops",
-   "Crane Street / Oak Grove Avenue": "stops"
+   "Crane Street / Oak Grove Avenue": "stops",
+   "Menlo Avenue / University Drive": "stops"
   },
   "mountain-view": {
    "South Shoreline Boulevard / Villa Street": "signal",
    "North Shoreline Boulevard / Pear Avenue": "signal",
    "Calderon Avenue / West Dana Street": "signal",
    "Cuesta Drive / Miramonte Avenue": "signal",
-   "Rock Street / Sierra Vista Avenue": "stops"
+   "Rock Street / Sierra Vista Avenue": "stops",
+   "North Whisman Road / Whisman Station Drive": "signal",
+   "Montecito Avenue / North Shoreline Boulevard": "signal",
+   "Cypress Point Drive / Moffett Boulevard": "signal",
+   "Charleston Road / Huff Avenue": "signal",
+   "Bryant Avenue / Truman Avenue": "stops"
   },
   "oakland": {
    "73rd Avenue / Hegenberger Road / International Boulevard": "signal",
@@ -53,7 +70,14 @@
    "52nd Street / Shattuck Avenue": "signal",
    "Broadway / Thomas L. Berkley Way": "signal",
    "West MacArthur Boulevard / West Street": "signal",
-   "Alcatraz Avenue / College Avenue": "signal"
+   "Alcatraz Avenue / College Avenue": "signal",
+   "7th Street / Webster Street": "signal",
+   "34th Avenue / International Boulevard": "signal",
+   "42nd Avenue / International Boulevard": "signal",
+   "82nd Avenue / MacArthur Boulevard": "signal",
+   "East 27th Street / Fruitvale Avenue": "signal",
+   "Fruitvale Avenue / MacArthur Boulevard": "signal",
+   "14th Street / Broadway": "signal"
   },
   "palo-alto": {
    "University Avenue / Woodland Avenue": "signal",
@@ -63,12 +87,16 @@
    "Greer Road / Oregon Avenue / Oregon Expressway": "signal",
    "West Meadow Drive / Wilkie Way": "stops",
    "Louis Road / Oregon Expressway": "signal",
-   "Hanover Street / Page Mill Road": "signal"
+   "Hanover Street / Page Mill Road": "signal",
+   "Page Mill Road / Park Boulevard": "signal"
   },
   "redwood-city": {
    "Hess Road / Woodside Road": "signal",
    "Bridge Parkway / Redwood Shores Parkway": "stops",
-   "Alameda de las Pulgas near Woodside Road": "signal"
+   "Alameda de las Pulgas near Woodside Road": "signal",
+   "Center Street / El Camino Real": "signal",
+   "Kentfield Avenue / Woodside Road": "signal",
+   "Maple Street / Marshall Street": "stops"
   },
   "san-francisco": {
    "Market Street / Octavia Boulevard / Octavia Street": "signal",
@@ -80,14 +108,37 @@
    "4th Street / Market Street / Stockton Street": "signal",
    "California Street / Polk Street": "signal",
    "Columbus Avenue / Leavenworth Street / North Point Street": "signal",
-   "Market Street / Oak Street / Van Ness Avenue": "signal"
+   "Market Street / Oak Street / Van Ness Avenue": "signal",
+   "Leavenworth Street / Turk Street": "signal",
+   "Ellis Street / Jones Street": "signal",
+   "8th Street / Mission Street": "signal",
+   "Geneva Avenue / Mission Street": "signal",
+   "6th Street / Howard Street": "signal",
+   "Arleta Avenue / Bayshore Boulevard / San Bruno Avenue": "signal",
+   "16th Street / Potrero Avenue": "signal"
   },
   "san-mateo": {
-   "Airport Boulevard / Coyote Point Drive / Peninsula Avenue": "signal"
+   "Airport Boulevard / Coyote Point Drive / Peninsula Avenue": "signal",
+   "East Poplar Avenue / North Humboldt Street": "signal",
+   "9th Avenue / South El Camino Real": "signal",
+   "2nd Avenue / South El Camino Real": "signal",
+   "28th Avenue / South El Camino Real": "signal",
+   "El Cerrito Avenue / North El Camino Real / Tilton Avenue": "signal",
+   "East Poplar Avenue / North San Mateo Drive": "signal",
+   "East 3rd Avenue / South Humboldt Street": "signal",
+   "West Hillsdale Boulevard at the East Hillsdale Boulevard exit": "signal"
   },
   "sunnyvale": {
    "Kifer Road / North Wolfe Road": "signal",
-   "Hollenbeck Avenue / North Stelling Road / West Homestead Road": "signal"
+   "Hollenbeck Avenue / North Stelling Road / West Homestead Road": "signal",
+   "Iris Avenue / South Fair Oaks Avenue": "signal",
+   "Alberta Avenue / Hollenbeck Avenue": "signal",
+   "South Mary Avenue / West Washington Avenue": "signal",
+   "French Street / Lawrence Expressway / Monroe Street": "signal",
+   "North Mathilda Avenue / Ross Drive": "signal",
+   "Reed Avenue / Sequoia Drive": "signal",
+   "Recreation Drive / Tasman Drive / Vienna Drive": "signal",
+   "Danforth Drive / Hollenbeck Avenue": "signal"
   }
  }
 }
