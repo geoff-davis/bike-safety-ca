@@ -1,11 +1,15 @@
-"""A page for each corner a city page lists, at a short address of its own
-(``<city>/corner/<streets>/``): the address someone sends a council member, and what its
-share card hangs on.
+"""A page for each corner a city page or its walking map lists, at a short address of its
+own (``<city>/corner/<streets>/``): the address someone sends a council member, and what
+its share card hangs on.
 
-The page says only what the city page and the crash map already say about the corner:
-its ranks, its counts and what the model saw, with a link that opens it on the crash
-map, then the crash history the map's pop-up shows (``corner_history``): the timeline
-of its bike crashes, the changes recorded there, and what the crashes have in common.
+One page covers both ways of getting about: a biking part and, where the city has a
+walking map, a walking part (Geoff, 2026-12-27). Each says only what the city page and
+that map already say about the corner: its ranks, its counts, what its crashes share and
+what is worth looking at, the timeline the map's pop-up shows (``corner_history``), and a
+link that opens the corner on the map. The street changes recorded there come once, after
+both. A corner on the walking list alone has a page too, unless it rests on too few
+crashes; it takes the address a biking corner there would have, so the two never clash
+and a corner that moves from one list to the other keeps its page.
 """
 
 from __future__ import annotations
@@ -14,14 +18,24 @@ import hashlib
 import json
 import math
 from collections import Counter
+from dataclasses import dataclass, field, replace
 from html import escape as e
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import pandas as pd
 
-from bike_safety_ca.report import changed, corner_states, ranking
-from bike_safety_ca.site import build, change_tips, corner_history
+from bike_safety_ca.report import changed, corner_clues, corner_states, ranking
+from bike_safety_ca.site import (
+    build,
+    change_tips,
+    corner_drawings,
+    corner_history,
+    corner_parts,
+    walking_corners,
+    why_here,
+)
 
 FOLDER = "corner"
 
@@ -118,7 +132,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
                 if key in found or at_ in kept_pages:
                     corner = found.setdefault(key, {"name": name, "lat": lat, "lon": lon})
                     corner["stands_out"] = ranking.stands_out(row, years)
-                    corner["weak"] = True
+                    corner["weak"] = corner["few"] = True
                     # A changed corner keeps its note, as it would on the list (FW-02);
                     # one still watched is off the list the weak links follow.
                     if state is not None and state.get("state") in ("noted", "watching"):
@@ -142,6 +156,7 @@ def listed(city: build.City) -> list[dict[str, Any]]:
             if state is not None and state.get("state") in ("noted", "watching"):
                 corner["change"] = changed.note(state)
             corner["stands_out"] = ranking.stands_out(row, years)
+            corner["few"] = ranking._weak(row)
             if school:
                 corner["school"] = ranking.school_words(school)
     # A corner whose streets have no names gets no page: "unnamed" says nothing to share.
@@ -184,6 +199,72 @@ def _paged_before(odd: pd.DataFrame) -> set[Any]:
     return found
 
 
+def _key_of(corner: dict[str, Any]) -> tuple[str, float, float]:
+    return _key(corner["name"], corner["lat"], corner["lon"])
+
+
+def _walker(foot: walking_corners.Walking | None) -> dict[Any, walking_corners.Corner]:
+    """The corners of the walking map's list, by place (``_key``)."""
+    return {
+        _key(c.name, round(c.lat, 6), round(c.lon, 6)): c for c in (foot.corners if foot else ())
+    }
+
+
+def walking_only(
+    site: build.Site | None,
+    city: build.City,
+    on_lists: list[dict[str, Any]],
+    foot: walking_corners.Walking | None,
+) -> list[dict[str, Any]]:
+    """The corners on the walking map's list that are on neither biking list
+    (``on_lists``), in its order: each gets a page, at the address its place in the biking
+    ranking gives it (``_slugs``). One with too few crashes keeps only its link to the map,
+    unless the published site has had its page."""
+    have = {_key_of(c) for c in on_lists}
+    wanted = {key: c for key, c in _walker(foot).items() if key not in have}
+    unnamed = ranking.label(pd.Series(dtype=object))
+    if not wanted:
+        return []
+    ranked = _slugs(city)
+    # The address without a place tag comes later in ``_slugs``, so it wins.
+    address = {_key_of(c): slug for slug, c in ranked.items()}
+    prefix = f"{city.id}/{FOLDER}/"
+    had = {
+        _key_of(ranked[slug])
+        for a in (site.published if site is not None else ())
+        if a.startswith(prefix) and (slug := a.removeprefix(prefix)) in ranked
+    }
+    states = build.states(city)
+    taken = {c["slug"] for c in on_lists}
+    found = []
+    for key, c in wanted.items():
+        if c.name == unnamed or (c.few and key not in had):
+            continue
+        lat, lon = round(c.lat, 6), round(c.lon, 6)
+        slug = address.get(key, f"{_base(c.name)}-{_at(lat, lon)}")
+        if slug in taken:
+            slug = f"{_base(c.name)}-{_at(lat, lon)}"
+        taken.add(slug)
+        corner: dict[str, Any] = {"name": c.name, "lat": lat, "lon": lon, "slug": slug}
+        rank = ranked.get(slug, {}).get("rank")
+        state = states.change(rank) if states is not None and rank is not None else None
+        if state is not None and state.get("state") in ("noted", "watching"):
+            corner["change"] = changed.note(state)
+        found.append(corner)
+    return found
+
+
+def every(
+    site: build.Site | None, city: build.City, foot: walking_corners.Walking | None
+) -> list[dict[str, Any]]:
+    """Every corner of the city with a page: those on the biking lists (``listed``), those
+    on the walking list alone (``walking_only``), then, with ``site``, those whose
+    published page is kept (``kept``)."""
+    on_lists = listed(city)
+    on_lists += walking_only(site, city, on_lists, foot)
+    return [*on_lists, *(kept(site, city, on_lists) if site is not None else [])]
+
+
 def weak_pages(city: build.City) -> list[dict[str, Any]]:
     """The corners with a page that rest on too few crashes and are on no list the city
     page shows: listed last on the crash map, linked from under the city page's list. A
@@ -209,15 +290,19 @@ def link(city: build.City, view: str, number: int, name: str) -> str:
 Pages = dict[tuple[str, float, float], str]
 
 
-def by_place(city: build.City, site: build.Site | None = None) -> Pages:
+def by_place(
+    city: build.City,
+    site: build.Site | None = None,
+    foot: walking_corners.Walking | None = None,
+) -> Pages:
     """From the city page, the address of each page the city's corners have, by the
-    corner (its streets and place, ``_key``): whichever list gave it one, then the pages
-    kept from the published site (``kept``, with ``site``). For the rows of the city
+    corner (its streets and place, ``_key``): whichever list gave it one, the walking one
+    too with ``foot``, then the pages kept from the published site (``kept``, with
+    ``site``). For the walking list's rows, and the rows of the city
     page's "Show more" folds and its changed corners, which get no page of their own
     (Geoff, 2026-12-19): read once for the page."""
-    on_lists = listed(city)
     found: Pages = {}
-    for corner in [*on_lists, *(kept(site, city, on_lists) if site is not None else [])]:
+    for corner in every(site, city, foot):
         found.setdefault(
             _key(corner["name"], corner["lat"], corner["lon"]),
             f"{FOLDER}/{corner['slug']}/index.html",
@@ -272,12 +357,17 @@ def _said(corner: dict[str, Any]) -> list[str]:
     return said
 
 
-def held(city: build.City, site: build.Site | None = None) -> dict[str, Any]:
-    """What the city's crash map embeds for the corner pages' crash history, nothing
-    without a map; with the site, the changes its dated street change lists give the
-    city as well (``corner_history.listed_changes``), so a change on a list shows on the
-    page before the map is made again."""
-    found = build.found(city, "crash-map.html")
+KIND = {"bike": "bike", "walk": "pedestrian"}
+MAP = {"bike": "biking", "walk": "walking"}
+FILE = {"bike": "crash-map.html", "walk": build.WALKING_MAP}
+
+
+def held(city: build.City, site: build.Site | None = None, mode: str = "bike") -> dict[str, Any]:
+    """What the city's crash map (or, for ``walk``, its walking map) embeds for the corner
+    pages' crash history, nothing without a map; with the site, the changes its dated
+    street change lists give the city as well (``corner_history.listed_changes``), so a
+    change on a list shows on the page before the map is made again."""
+    found = build.found(city, FILE[mode])
     data = corner_history.map_data(found.read_text()) if found is not None else {}
     if data and site is not None and site.repo is not None:
         listed = corner_history.listed_changes(site.repo / "config" / "streets", city.name)
@@ -285,29 +375,214 @@ def held(city: build.City, site: build.Site | None = None) -> dict[str, Any]:
     return data
 
 
-def page(
-    site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
-) -> str:
-    """One corner's page: what the lists say, then its place on each list, with the
-    notes the city page gives it there, then its crash history from the crash map
-    (``data``, ``held``'s, read here when not given)."""
-    places = build.map_places(city)
+@dataclass(frozen=True)
+class Known:
+    """What every corner page of a city is written from, read once: its two maps' crashes
+    and changes (``held``), its walking map's list, and the students biking through each
+    corner on their way to school, by place (``_key``)."""
+
+    bike: dict[str, Any]
+    walk: dict[str, Any]
+    foot: walking_corners.Walking | None = None
+    students: dict[tuple[str, float, float], int] = field(default_factory=dict)
+    more: More | None = None
+
+    def of(self, mode: str) -> dict[str, Any]:
+        return self.walk if mode == "walk" else self.bike
+
+
+@dataclass(frozen=True)
+class More:
+    """What the further parts of a city's corner pages are written from (``corner_parts``),
+    read once for all of them: by place (``_key``) unless said."""
+
+    corners: list[dict[str, Any]] = field(default_factory=list)  # every page's
+    rows: dict[str, dict[Any, pd.Series]] = field(default_factory=dict)  # mode -> its ranking
+    usual: dict[tuple[str, Any], dict[str, float]] = field(default_factory=dict)
+    above: dict[tuple[str, Any], set[str]] = field(default_factory=dict)
+    plan: dict[str, Any] | None = None  # by the corner's address
+    uses: dict[Any, Any] = field(default_factory=dict)
+    studies: list[dict[str, Any]] = field(default_factory=list)
+    streets: dict[str, Any] = field(default_factory=dict)
+    labels: list[list[Any]] = field(default_factory=list)
+    drawings: dict[Any, str] = field(default_factory=dict)  # its crashes' diagrams
+
+
+def _spot(corner: Any) -> tuple[float, float]:
+    return round(float(corner["lat"]), 6), round(float(corner["lon"]), 6)
+
+
+def _counted(about: Known, corner: dict[str, Any], mode: str, city: build.City) -> list[Any]:
+    """The corner's crashes its pattern is of: those in its list's years."""
+    data = about.of(mode)
+    rows = corner_history.crashes(data, corner) if _drawn(data) else []
+    return _within(rows, _years(about, mode, city))
+
+
+def _years(about: Known, mode: str, city: build.City) -> tuple[int, int] | None:
+    """The years a list's crashes are of: the biking ranking's, or the walking list's own."""
+    if mode == "bike":
+        return build.ranked_years(city)
+    return about.foot.years if about.foot is not None else None
+
+
+def _within(rows: list[Any], years: tuple[int, int] | None) -> list[Any]:
+    if years is None:
+        return rows
+    return [r for r in rows if years[0] <= int(r.get("y") or 0) <= years[1]]
+
+
+def _placed(rows: list[Any]) -> list[Any]:
+    """The crashes at an intersection, that count: the city's others are compared with."""
+    return [r for r in rows if r.get("la") and not r.get("eg") and r.get("si") is not None]
+
+
+def more(site: build.Site, city: build.City, about: Known, corners: list[dict[str, Any]]) -> More:
+    """``More`` for a city's pages."""
+    from bike_safety_ca.actions import facts  # it imports the site build
+
+    rows: dict[str, dict[Any, pd.Series]] = {}
+    usual: dict[tuple[str, Any], dict[str, float]] = {}
+    above: dict[tuple[str, Any], set[str]] = {}
+    for mode, name in (("bike", "intersection_ranking.csv"), ("walk", WALKING_RANKING)):
+        path = city.folder / "ranking" / name
+        if path.exists():
+            table = build._table(path)
+            rows[mode] = {
+                (round(float(r.latitude), 6), round(float(r.longitude), 6)): r
+                for _, r in table.iterrows()
+            }
+        walking = mode == "walk"
+        inside = _placed(_within(about.of(mode).get("DATA") or [], _years(about, mode, city)))
+        whole = corner_parts.tally(inside, walking)
+        tests: dict[Any, tuple[int, int, int, int]] = {}
+        for corner in corners:
+            counted = _counted(about, corner, mode, city)
+            here = corner_parts.tally(_placed(counted), walking)
+            spot = (mode, _spot(corner))
+            usual[spot] = {}
+            # Every pattern with enough crashes to be shown, not only those that are.
+            for key, (has, known_) in corner_parts.tally(counted, walking).items():
+                others, total = corner_parts.elsewhere(whole, here, key)
+                if known_ >= corner_clues.LEAST and total:
+                    usual[spot][key] = others / total
+                    tests[(*spot, key)] = (has, known_, others, total)
+        for m, spot_, key in corner_parts.well_above(tests):
+            above.setdefault((m, spot_), set()).add(key)
+    places = [{"id": c["slug"], **{k: c[k] for k in ("name", "lat", "lon")}} for c in corners]
+    plan = build.plan_lines(
+        site, city, {"city": {"id": city.id, "name": city.name}, "watch": places}
+    )
+    uses: dict[Any, Any] = {}
+    studies: list[dict[str, Any]] = []
+    if tuple(getattr(city, "routes", None) or ()):
+        studies = build.study_links(city.folder, city)
+        points = [(c["lat"], c["lon"]) for c in corners]
+        found_ = facts.route_use(build.route_studies(city), points)
+        uses = {_spot(c): use for c, use in zip(corners, found_, strict=True)}
+    page = build.found(city, FILE["bike"])
+    drawn = corner_history.map_data(page.read_text(), ("STREETS", "LABELS")) if page else {}
+    years = build.ranked_years(city)
+    drawings: dict[Any, str] = {}
+    if page and years is not None:
+        with_crashes = [_spot(c) for c in corners if _counted(about, c, "bike", city)]
+        found_at = corner_drawings.drawn(page, with_crashes, years)
+        drawings = {spot: corner_parts.diagrams(seen, years) for spot, seen in found_at.items()}
+    return More(
+        corners, rows, usual, above, plan, uses, studies,
+        drawn.get("STREETS") or {}, drawn.get("LABELS") or [], drawings,
+    )  # fmt: skip
+
+
+def _said_more(
+    site: build.Site, city: build.City, about: Known, corner: dict[str, Any], mode: str, found: Any
+) -> tuple[str, str, str]:
+    """A side's further parts: what its crashes share, the estimate, how they happened."""
+    held_ = about.more
+    if held_ is None:
+        return "", "", ""
+    spot = _spot(corner)
+    # The city's shares and the count are of the same crashes the page's list counts.
+    common = corner_parts.common(
+        found,
+        mode,
+        city.name,
+        held_.usual.get((mode, spot), {}),
+        held_.above.get((mode, spot), set()),
+    )
+    years = _years(about, mode, city)
+    beside = corner_parts.compared(
+        held_.rows.get(mode, {}).get(spot),
+        mode,
+        years,
+        build._how_link(site, corner_parts.HOW[mode], "How we work this out", "../../../"),
+    )
+    rows = _counted(about, corner, mode, city)
+    how = corner_parts.movements(rows) if mode == "walk" else held_.drawings.get(spot, "")
+    return common, beside, how
+
+
+def known(site: build.Site, city: build.City) -> Known:
+    foot = build.on_foot(city)
+    return Known(held(city, site), held(city, site, "walk") if foot is not None else {}, foot)
+
+
+def _students(city: build.City, corners: list[dict[str, Any]]) -> dict[Any, int]:
+    from bike_safety_ca.actions import facts  # it imports the site build
+
+    if not corners or not tuple(getattr(city, "routes", None) or ()):
+        return {}
+    uses = facts.route_use(build.route_studies(city), [(c["lat"], c["lon"]) for c in corners])
+    return {
+        _key_of(c): round(use.people("bike", schools_only=True))
+        for c, use in zip(corners, uses, strict=True)
+    }
+
+
+def _drawn(data: dict[str, Any]) -> bool:
+    """Whether a map gives its crashes, their places and its months: without them a page
+    would say there are none (CH-02)."""
+    return (
+        isinstance(data.get("DATA"), list)
+        and isinstance(data.get("TIMELINE"), dict)
+        and isinstance(data.get("SITES"), list)
+    )
+
+
+def _events(about: Known, corner: dict[str, Any]) -> list[dict[str, Any]]:
+    """The street changes either map has at the corner, each once, in date order."""
+    found: dict[tuple[int, str], dict[str, Any]] = {}
+    for data in (about.bike, about.walk):
+        if _drawn(data):
+            for change in corner_history.changes(data, corner):
+                found.setdefault((change["start"], change["label"]), change)
+    return [found[key] for key in sorted(found)]
+
+
+def _bike_ranks(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
+    """The corner's place on each biking list, with the notes the city page gives it there."""
     ranks = []
     for view, words in (
-        ("risk", "Risky intersection"),
         ("unusual", "More crashes than similar intersections"),
+        ("risk", "Risky intersection"),
     ):
         if view not in corner:
             continue
         note = build.line_note(site, city, view, corner[view], corner["name"])
         note += build.road_note(city, view, corner[view], corner["name"])
         ranks.append(f"<li><strong>{words} #{corner[view]}</strong> in {e(city.name)}{note}</li>")
-    said = _said(corner)
+    return f'<ul class="corner-facts">{"".join(ranks)}</ul>' if ranks else ""
 
-    # The map opens on the corner's recorded crashes, close enough for their collision
-    # diagrams, as "See this intersection's crashes" leaves it (Geoff, 2026-12-16: "let's
-    # make them visible"): what the lists say is on this page already. The corner is
-    # named by its place in whichever list's view holds it, the risky list's first (CP-02).
+
+def _bike_opens(city: build.City, corner: dict[str, Any]) -> str:
+    """The crash map's address at the corner, from its page.
+
+    The map opens on the corner's recorded crashes, close enough for their collision
+    diagrams, as "See this intersection's crashes" leaves it (Geoff, 2026-12-16: "let's
+    make them visible"): what the lists say is on this page already. The corner is named
+    by its place in whichever list's view holds it, the risky list's first (CP-02)."""
+    places = build.map_places(city)
+
     def here(pin: str | None) -> bool:
         # A pin of the corner's number and streets that is somewhere else is another
         # corner's, from a map made before the ranks moved (CP-02).
@@ -318,40 +593,255 @@ def page(
         near = build.SAME_CORNER
         return abs(lat - corner["lat"]) <= near and abs(lon - corner["lon"]) <= near
 
-    pinned = [
-        v
-        for v in ("risk", "unusual")
-        if v in corner and here(places[v].get((corner[v], corner["name"])))
-    ]
-    place = places[pinned[0]].get((corner[pinned[0]], corner["name"])) if pinned else None
-    at = f"{corner['lat']:.5f},{corner['lon']:.5f}"
+    pins = [places[v].get((corner[v], corner["name"])) for v in ("risk", "unusual") if v in corner]
+    place = next((p for p in pins if here(p)), None)
     # The corner alone, no framing: a corner come to unframed is shown with the crashes
     # beyond the city line too, where it has some (CD-02). With no pin, the map opens
-    # close on the place, naming no corner. The crash history's link goes there too.
-    opens = f"?corner={place}" if place else f"#{at},18"
-    crash_map = f"../../crash-map.html{opens}"
-    story = corner_history.section(held(city, site) if data is None else data, corner, crash_map)
+    # close on the place, naming no corner.
+    return f"../../crash-map.html{f'?corner={place}' if place else _near_place(corner)}"
+
+
+def _near_place(corner: dict[str, Any]) -> str:
+    return f"#{corner['lat']:.5f},{corner['lon']:.5f},18"
+
+
+def _clues(why: str, look: list[tuple[str, corner_clues.Source | None]]) -> str:
+    """What the corner's crashes share and what is worth looking at, as the city page says
+    them; "" with neither."""
+    ways = "; ".join(
+        e(what) + (f' (<a href="{e(src.url)}">{e(src.short)}</a>)' if src else "")
+        for what, src in look
+    )
+    out = f"<dt>Why here</dt><dd>{e(why)}</dd>" if why else ""
+    if ways:
+        out += f"<dt>Worth looking at</dt><dd>{ways[0].upper()}{ways[1:]}.</dd>"
+    return f'<dl class="clues">{out}</dl>' if out else ""
+
+
+def _side(
+    mode: str,
+    about: Known,
+    corner: dict[str, Any],
+    events: list[dict[str, Any]],
+    opens: str,
+    before: str,
+    after: str = "",
+    how: str = "",
+) -> str:
+    """One way of getting about on the corner's page: what its lists say (``before``), its
+    crashes on a timeline, and the map. A corner with no crash of the kind says so."""
+    data = about.of(mode)
+    drawn = _drawn(data)
+    rows = corner_history.crashes(data, corner) if drawn else []
+    picture = corner_history.picture(rows, data["TIMELINE"], events, KIND[mode]) if rows else ""
+    if picture:
+        picture = (
+            f'<figure class="corner-history">{picture}'
+            f"{corner_history.key(rows, data['TIMELINE'])}</figure>"
+        )
+    none = "" if rows or not drawn else f"<p>No {KIND[mode]} crash is on record here.</p>"
+    # No count here: a list counts its own years, the map every crash it draws.
+    label = f"{'See its crashes' if rows else 'Open'} on the {MAP[mode]} map"
+    return (
+        f'<section class="corner-side"><h2>{MAP[mode].capitalize()}</h2>{before}{none}{after}'
+        f'{picture}{how}<p><a class="button" href="{e(opens)}">{label}</a></p></section>'
+    )
+
+
+def _so_far(about: Known, corner: dict[str, Any], mode: str) -> str:
+    """The count of a corner's crashes, for a page whose list does not say it."""
+    data = about.of(mode)
+    rows = corner_history.crashes(data, corner) if _drawn(data) else []
+    if not rows:
+        return ""
+    worst = Counter(str(row.get("sv")) for row in rows)
+    bad = walking_corners.how_bad(worst["1"], worst["2"])
+    since = str(data["TIMELINE"].get("a"))[:4]
+    kind = f"{KIND[mode]} crash{'' if len(rows) == 1 else 'es'}"
+    return f"<p>{len(rows):,} {kind} on record since {since}{bad}.</p>"
+
+
+def _bike_side(
+    site: build.Site,
+    city: build.City,
+    corner: dict[str, Any],
+    about: Known,
+    events: list[dict[str, Any]],
+) -> str:
+    said = _said(corner)
+    opens = _bike_opens(city, corner)
+    if not said:
+        where = ""
+        if not corner.get("kept"):
+            listed = _where_listed(city, corner)
+            where = f"It is not on {e(city.name)}'s biking lists."
+            where = f"<p>{_still_listed(city, corner) if listed else where}</p>"
+        how = about.more.drawings.get(_spot(corner), "") if about.more else ""
+        said_ = _so_far(about, corner, "bike") + where
+        return _side("bike", about, corner, events, opens, said_, how=how)
+    years = build.ranked_years(city)
+    rows = corner_history.crashes(about.bike, corner) if _drawn(about.bike) else []
+    if years is not None:
+        rows = [r for r in rows if years[0] <= int(r.get("y") or 0) <= years[1]]
+    shared = corner_clues.shared(rows)
+    control = why_here.controls(getattr(city, "id", "")).get(corner["name"], "")
+    before = _bike_ranks(site, city, corner) + f'<p class="big">{e(said[0])}</p>'
+    look = [] if corner.get("few") else why_here.look(shared, control)
+    common, beside, how = _said_more(site, city, about, corner, "bike", shared)
+    # The comparison has its own account of the estimate.
+    told = {str(corner.get("why"))} if beside else set()
+    before += "".join(f"<p>{e(line)}</p>" for line in said[1:] if line not in told)
+    before += common + _clues("" if common else why_here.why(shared), look) + beside
+    return _side("bike", about, corner, events, opens, before, how=how)
+
+
+def _walk_side(
+    site: build.Site,
+    city: build.City,
+    corner: dict[str, Any],
+    listed: walking_corners.Corner | None,
+    about: Known,
+    events: list[dict[str, Any]],
+) -> str:
+    assert about.foot is not None
+    # What the map tells its reader first, except what the page's own caution covers, as on
+    # the city page.
+    told = {build.reporting_caution(city), *build.reporting_notes(city)}
+    notes = "".join(f'<p class="sub">{e(n)}</p>' for n in about.foot.notes if n not in told)
+    if listed is None:
+        why = (
+            f"It is not on {e(city.name)}'s list of intersections with more pedestrian crashes"
+            " than similar ones."
+            if about.foot.ranked
+            else f"{e(city.name)} has too few pedestrian crashes at intersections to say which"
+            " of them stand out."
+        )
+        before = _so_far(about, corner, "walk") + f"<p>{why}</p>"
+        opens = f"../../{build.WALKING_MAP}{_near_place(corner)}"
+        return _side("walk", about, corner, events, opens, before, notes)
+    control = why_here.controls(getattr(city, "id", "")).get(listed.name, "")
+    common, beside, how = _said_more(site, city, about, corner, "walk", listed.shared)
+    before = (
+        '<ul class="corner-facts"><li><strong>More pedestrian crashes than similar'
+        f" intersections #{listed.number}</strong> in {e(city.name)}</li></ul>"
+        f'<p class="big">{e(listed.words)}</p>'
+        + common
+        + _clues(
+            "" if common else why_here.why(listed.shared, say=walking_corners.SAY),
+            walking_corners.look(listed, control),
+        )
+        + beside
+    )
+    opens = f"../../{build._walking_address(listed)}"
+    return _side("walk", about, corner, events, opens, before, notes, how)
+
+
+def _lead(city: build.City, corner: dict[str, Any], walk: walking_corners.Corner | None) -> str:
+    """The page's first sentence, and its description: the lists the corner is on."""
+    on = []
+    if "unusual" in corner:
+        on.append(
+            f"#{corner['unusual']} among intersections with more bike crashes than similar ones"
+        )
+    if "risk" in corner:
+        on.append(f"#{corner['risk']} among risky intersections for biking")
+    if walk is not None:
+        on.append(
+            f"#{walk.number} among intersections with more pedestrian crashes than similar ones"
+        )
+    if not on:
+        return ""
+    several = f"{', '.join(on[:-1])} and {on[-1]}" if len(on) > 1 else on[0]
+    return f"In {city.name}, this intersection is {several}."
+
+
+def page(
+    site: build.Site, city: build.City, corner: dict[str, Any], about: Known | None = None
+) -> str:
+    """One corner's page: the lists it is on, then a biking part and a walking part, then
+    the street changes recorded there (``about``, ``known``'s, read here when not given).
+    A corner kept from the published site after leaving every list (``kept``) says so
+    first. In a city with no walking map the page has the biking part alone."""
+    about = known(site, city) if about is None else about
+    walk = _walker(about.foot).get(_key_of(corner))
+    events = _events(about, corner)
+    caution = build.caution_block(city)
+    if corner.get("kept"):
+        lead = _still_listed(city, corner)
+        opening = (
+            f'<p class="lead">{lead}</p>'
+            "<p>It was on a list when this page was made. The lists change as new crash"
+            " records come in and as the way intersections are compared is updated. The page"
+            " stays here because its address may have been shared.</p>"
+        )
+    else:
+        # A corner with no number (too few crashes, or still watched) leads with its record.
+        opening = f'<p class="lead">{e(_lead(city, corner, walk) or _said(corner)[0])}</p>'
     change = corner.get("change")
+    sides = [_bike_side(site, city, corner, about, events)]
+    if about.foot is not None:
+        side = _walk_side(site, city, corner, walk, about, events)
+        # The list that has the corner comes first.
+        first = walk is not None and not _said(corner)
+        sides = [side, *sides] if first else [*sides, side]
+    students = about.students.get(_key_of(corner), 0)
+    held_ = about.more
+    osm = (
+        f" {build.OSM_CREDIT if about.foot is None else build.OSM_WALKING}"
+        if about.foot is not None or (held_ is not None and held_.streets)
+        else ""
+    )
+    plan = routes = near = ""
+    if held_ is not None:
+        plan = corner_parts.planned(held_.plan, corner["slug"], events)
+        routes = corner_parts.routes(held_.uses.get(_spot(corner)), held_.studies, corner)
+        others = [c for c in held_.corners if c["slug"] != corner["slug"]]
+        opens = _bike_opens(city, corner)
+        near = (
+            corner_parts.around(held_.streets, held_.labels, corner, others, opens)
+            if held_.streets
+            else ""
+        ) + corner_parts.along(corner, others)
+        near = f"<h2>Around this intersection</h2>{near}" if near else ""
     body = (
         f"<h1>{e(corner['name'])}</h1>"
-        f'<p class="lead">{e(said[0])}</p>'
-        + "".join(f"<p>{e(more)}</p>" for more in said[1:])
+        + opening
         + (f'<p class="change-note">{e(change)}</p>' if change else "")
+        + change_tips.jump(site.contact)
+        + caution
+        + "".join(sides)
+        + (
+            '<p class="sub">A crash between a cyclist and a person walking is in both counts,'
+            " so don't add them together.</p>"
+            if about.foot is not None
+            else ""
+        )
+        + (
+            f"<p>On routes to schools, an estimated {students:,} students a day bike through.</p>"
+            if students >= why_here.STUDENTS and "school" not in corner and not routes
+            else ""
+        )
+        + plan
+        + corner_history.changes_section(events)
         + _tell(site, city, corner)
-        + build.caution_block(city)
-        + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
+        + routes
+        + near
         + _street_note(city, corner)
-        + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
-        + story
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
-        f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
+        f'<p class="sub">{e(build.CRASH_CREDIT)}{osm}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
+    about_ = "walking and biking crashes" if _said(corner) else "pedestrian crashes"
+    title = f"{corner['name']}, {city.name}" + (f": {about_}" if walk is not None else "")
     # No message to city staff here, only on the city page: one about a single corner can
     # read as a complaint (Geoff, 2026-12-17).
-    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
+    # For a search result or a shared link: the record itself, where one list has the corner.
+    record = str(corner.get("stands_out", "")) if walk is None else ""
+    if walk is not None and not _said(corner):
+        record = walk.words
+    return build.shell(site, title, body, depth=3, trail=trail, described=record)
 
 
 def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
@@ -366,6 +856,25 @@ def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
     path = city.folder / "ranking" / "intersection_ranking.csv"
     if not path.exists():
         return {}
+    # Read once while the files it comes from stay as they were: a city's page and its
+    # corners' pages all ask.
+    files = (path, path.with_name(WALKING_RANKING), corner_states.path_for(path))
+    stamp = (
+        city.id,
+        *((str(f), f.stat().st_mtime_ns, f.stat().st_size) for f in files if f.exists()),
+    )
+    if stamp not in _SLUGS:
+        _SLUGS.clear()
+        _SLUGS[stamp] = _read_slugs(city, path)
+    return _SLUGS[stamp]
+
+
+WALKING_RANKING = "intersection_ranking_walking.csv"
+_SLUGS: dict[tuple[Any, ...], dict[str, dict[str, Any]]] = {}  # the last city's
+
+
+def _read_slugs(city: build.City, path: Path) -> dict[str, dict[str, Any]]:
+    """``_slugs``'s reading of the ranking at ``path``. Not to be changed in place."""
     shared = _shared(city)
     unnamed = ranking.label(pd.Series(dtype=object))
     now: dict[str, dict[str, Any]] = {}
@@ -387,6 +896,20 @@ def _slugs(city: build.City) -> dict[str, dict[str, Any]]:
         tag = f"{base}-{_at(lat, lon)}"
         now.setdefault(tag if base in shared else base, corner)
         tagged.setdefault(tag, corner)
+    # A corner of the walking ranking that the biking one lacks, by its place tag, so the
+    # page it had is found once it leaves the walking list too.
+    on_foot = path.with_name(WALKING_RANKING)
+    if on_foot.exists():
+        known = {_key_of(c) for c in tagged.values()}
+        for _, row in build._table(on_foot).iterrows():
+            name, lat, lon = ranking.label(row), float(row.latitude), float(row.longitude)
+            if name == unnamed or not (math.isfinite(lat) and math.isfinite(lon)):
+                continue
+            lat, lon = round(lat, 6), round(lon, 6)
+            if _key(name, lat, lon) not in known:
+                tagged.setdefault(
+                    f"{_base(name)}-{_at(lat, lon)}", {"name": name, "lat": lat, "lon": lon}
+                )
     return {**tagged, **now}
 
 
@@ -539,9 +1062,9 @@ def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
 
 
 def _tell(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
-    """The line asking for a change made or planned at the corner (``change_tips``)."""
+    """The box asking for an update about the corner (``change_tips``)."""
     at = f"{city.id}/{FOLDER}/{corner['slug']}/index.html"
-    return change_tips.line(
+    return change_tips.box(
         site.contact,
         f"{corner['name']}, {city.name}",
         f"{site.url or ''}/{at}".lstrip("/"),
@@ -549,47 +1072,12 @@ def _tell(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
     )
 
 
-def kept_page(
-    site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
-) -> str:
-    """The page a corner keeps once it has left the city's lists (``kept``): a plain
-    note that it is no longer listed there, and where the crash map still lists it
-    (``on_map``), any change note, and its crash history from the crash map (``data``,
-    ``held``'s, read here when not given); nothing on how sure a list was of it."""
-    at = f"{corner['lat']:.5f},{corner['lon']:.5f}"
-    crash_map = f"../../crash-map.html#{at},18"
-    story = corner_history.section(held(city, site) if data is None else data, corner, crash_map)
-    change = corner.get("change")
-    body = (
-        f"<h1>{e(corner['name'])}</h1>"
-        f'<p class="lead">{_still_listed(city, corner)}</p>'
-        "<p>It was on a list when this page was made. The lists change as new crash"
-        " records come in and as the way intersections are compared is updated. The page"
-        " stays here because its address may have been shared.</p>"
-        + (f'<p class="change-note">{e(change)}</p>' if change else "")
-        + _tell(site, city, corner)
-        + build.caution_block(city)
-        + _street_note(city, corner)
-        + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'
-        + story
-        + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
-        f'<p class="sub">{e(build.CRASH_CREDIT)}</p>'
-    )
-    trail = [(city.name, "../../index.html"), (corner["name"], None)]
-    return build.shell(site, f"{corner['name']}, {city.name}", body, depth=3, trail=trail)
-
-
 def pages(site: build.Site, city: build.City) -> dict[str, str]:
-    """The city's corner pages, by their path under the city's folder: one for each
-    corner on its lists (``listed``), and the pages kept for those that have left them
-    (``kept``)."""
-    data = held(city, site)
-    on_lists = listed(city)
+    """The city's corner pages (``every``), by their path under the city's folder."""
+    about = known(site, city)
+    corners = every(site, city, about.foot)
+    about = replace(about, students=_students(city, corners), more=more(site, city, about, corners))
     return {
-        f"{FOLDER}/{corner['slug']}/index.html": (
-            kept_page(site, city, corner, data)
-            if corner.get("kept")
-            else page(site, city, corner, data)
-        )
-        for corner in [*on_lists, *kept(site, city, on_lists)]
+        f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, about)
+        for corner in corners
     }

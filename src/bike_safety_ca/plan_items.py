@@ -901,6 +901,31 @@ def _confirmed(found: Mapping[str, Any], confirm: Sequence[Mapping]) -> set[tupl
     return sure
 
 
+# A plan's own lists of what it proposes, by the heading an item was read under.
+ASKS = re.compile(
+    r"recommend|projec\w* list|projects list|priorit|project ranking|tier [12]\b|north star"
+    r"|proposed bikeway|improvement plan|near-term|longer-term|corridor stud|cutsheet"
+    r"|\bplan \d+\b.*projects|bicycle boulevard|parallel routes|improvements? project\b"
+    r"|los altos loop",
+    re.IGNORECASE,
+)
+# What a plan prints beside them: what residents said, what is finished, counts, barriers.
+OTHERWISE = re.compile(
+    r"heard|open house|complet|\bbuilt\b|volumes|comment|survey|webmap|community|public"
+    r"|challeng|barrier|scoring|support|bpac",
+    re.IGNORECASE,
+)
+
+
+def proposed(item: Mapping[str, Any]) -> bool:
+    """Whether a plan item is from one of the plan's lists of what it proposes. A plan's
+    saved items are every place it names, and it also names those of residents' comments,
+    finished projects and barriers: a page must not call one of these the city's plan for
+    the place. "Complete Streets" is a kind of project, not a finished one."""
+    table = re.sub(r"complete streets?", "", str(item.get("table") or ""), flags=re.IGNORECASE)
+    return bool(ASKS.search(table)) and not OTHERWISE.search(table)
+
+
 def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """What a report says of each place from a match: items within 50 m by themselves,
     and a nearer look ("near plan", "needs a human look") only once a person lists it

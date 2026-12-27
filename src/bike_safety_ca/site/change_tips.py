@@ -32,15 +32,29 @@ BODY = """{place}
 
 3. Is there a link to a city page, plan, council item or news story? If not, a photo helps.
 """
+# An intersection's own page asks for what is wrong on it too (Geoff, 2026-12-27: "a link
+# for people to send updates to each corner page").
+UPDATE = "Send us an update about this corner"
+UPDATE_AT = "send-an-update"
+UPDATE_SUBJECT = "Corner update: {place}"
+UPDATE_BODY = """{place}
+{address}
+
+1. What was built, what is planned, or what is wrong on the page?
+
+2. If something was built or is planned: when?
+
+3. Is there a link to a document or news story? If not, a photo helps.
+"""
 MODES = {"biking": "biking map", "walking": "walking map"}
 
 
-def href(contact: str, place: str, address: str) -> str:
+def href(contact: str, place: str, address: str, subject: str = SUBJECT, body: str = BODY) -> str:
     """The mail link, begun with the place and its page. Every character that means
     something in an address is encoded, so "Main St & 1st / O'Hara" arrives whole."""
-    body = BODY.format(place=place, address=address).replace("\n\n\n", "\n\n")
+    body = body.format(place=place, address=address).replace("\n\n\n", "\n\n")
     # An email's lines end in CR LF, in a link's body too (RFC 6068).
-    subject = quote(SUBJECT.format(place=place), safe="")
+    subject = quote(subject.format(place=place), safe="")
     return f"mailto:{contact}?subject={subject}&body={quote(body.replace(chr(10), chr(13) + chr(10)), safe='')}"
 
 
@@ -57,6 +71,31 @@ def line(contact: str, place: str, address: str, root: str | None, before: str =
         f' <a href="{e(href(contact, place, address))}"'
         f' aria-label="{e(f"{TELL} about a change at {place}, by email")}">{TELL}</a>'
         f" at {e(contact)}.{rules}</p>"
+    )
+
+
+def jump(contact: str) -> str:
+    """The short link near the top of an intersection's page to its ``box``."""
+    if not EMAIL.fullmatch(contact):
+        return ""
+    return f'<p class="tell"><a href="#{UPDATE_AT}">{UPDATE}</a></p>'
+
+
+def box(contact: str, place: str, address: str, root: str | None) -> str:
+    """An intersection page's own box asking for an update, set apart from the rest; ""
+    where the site has no email address. The address is in the text for a reader whose
+    browser opens no mail app. Paper has none."""
+    if not EMAIL.fullmatch(contact):
+        return ""
+    e = html.escape
+    rules = f'<p><a href="{e(root + RULES_AT)}">{RULES}</a></p>' if root is not None else ""
+    link = e(href(contact, place, address, UPDATE_SUBJECT, UPDATE_BODY))
+    return (
+        f'<section class="tell update" id="{UPDATE_AT}"><h2>Know something we don’t?</h2>'
+        "<p>Tell us about a change here that’s built or planned, or anything on this page"
+        " that’s wrong. A link to a document or a photo helps.</p>"
+        f'<p><a class="button" href="{link}" aria-label="{e(f"{UPDATE}: {place}, by email")}">'
+        f"{UPDATE}</a></p><p>Or write to {e(contact)} and name the intersection.</p>{rules}</section>"
     )
 
 

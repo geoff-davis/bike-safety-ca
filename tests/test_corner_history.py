@@ -37,7 +37,6 @@ def test_the_map_values_are_read_and_a_map_without_them_gives_none() -> None:
     held = _held([_row("Jun 2016")])
     assert sorted(held) == ["DATA", "EVENTS", "SITES", "TIMELINE"]
     assert ch.map_data("<html>no map values</html>") == {}
-    assert ch.section({}, CORNER, "m.html") == ""
 
 
 def test_the_corner_s_crashes_are_those_drawn_at_its_place() -> None:
@@ -66,57 +65,33 @@ def test_the_timeline_draws_a_dot_a_crash_worst_on_top_and_the_spans() -> None:
     assert ch.picture([], held["TIMELINE"], []) == ""
 
 
-def test_the_section_lists_the_changes_and_what_the_crashes_share() -> None:
-    rows = [
-        _row("Jun 2016", "2", child=True),
-        _row("Jun 2017", "1", child=True),
-        _row("Jun 2022", "3", lt="C"),
-        _row("Jun 2023", "3", lt="D", coll="rear end"),
-    ]
-    html = ch.section(
-        _held(rows, [CHANGE_TOO, FAR]), CORNER, "../../crash-map.html?view=risk&corner=1"
-    )
-    assert "<h2>Changes here</h2>" in html and "Elsewhere" not in html
+def test_the_changes_are_dated_with_no_counts_before_and_since() -> None:
+    html = ch.changes_section(ch.changes(_held([], [CHANGE_TOO, FAR]), CORNER))
+    assert "<h2>Street changes here</h2>" in html and "Elsewhere" not in html
     assert "<strong>May 2021:</strong> Protected bike lane" in html
-    # The change is dated, with no counts before and since it (Geoff, 2026-12-18).
+    # Geoff, 2026-12-18.
     assert "Before (" not in html and "Since (" not in html and "Counts since" not in html
-    assert "3 of the 4 were broadside collisions." in html and "before the change" not in html
     assert "so we don't give before-and-after counts" in html
-    assert "In 2 of the 4, someone was killed or seriously injured." in html
-    assert "2 of the 4 involved a child." in html
-    assert "2 of the 4 happened in the dark." in html
-    assert 'href="../../crash-map.html?view=risk&amp;corner=1"' in html
+    assert ch.changes_section([]) == ""
+
+
+def test_the_walking_timeline_says_pedestrian_crashes() -> None:
+    rows = [_row("Jun 2016")]
+    svg = ch.picture(rows, _held(rows)["TIMELINE"], [], "pedestrian")
+    assert "Pedestrian crashes at this intersection by year: 2016: 1" in svg
 
 
 def test_the_changes_say_where_they_are_known_from() -> None:
     """A change with a linked source is from public records too; one with none gets no link."""
-    rows = [_row("Jun 2016")]
     unsourced = [*CHANGE_TOO[:5], "", *CHANGE_TOO[6:]]
     both, none = (
-        ch.section(_held(rows, events), CORNER, "m.html")
+        ch.changes_section(ch.changes(_held([], events), CORNER))
         for events in ([CHANGE_TOO, unsourced], [unsourced])
     )
     assert "We know of these changes from public records and local knowledge. A few" in both
     assert both.count(">source</a>)") == 1
     assert "We know of these changes from local knowledge. A few" in none
     assert ">source</a>" not in none and 'href=""' not in none
-
-
-def test_one_crash_shares_nothing_and_a_corner_with_none_gets_no_section() -> None:
-    rows = [_row("Jun 2016")]
-    html = ch.section(_held(rows), CORNER, "m.html")
-    assert "in common" not in html and "2016: 1" in html
-    assert ch.section(_held([]), CORNER, "m.html") == ""
-
-
-def test_a_map_missing_its_crashes_gives_no_history_but_an_empty_list_is_none() -> None:
-    held = _held([_row("Jun 2016")], [CHANGE_TOO])
-    assert ch.section({k: v for k, v in held.items() if k != "DATA"}, CORNER, "m") == ""
-    assert ch.section({k: v for k, v in held.items() if k != "TIMELINE"}, CORNER, "m") == ""
-    empty = ch.section(_held([], [CHANGE_TOO]), CORNER, "m")
-    assert "No bike crash at this intersection is on the crash map." in empty
-    assert "<strong>May 2021:</strong> Protected bike lane" in empty
-    assert "0 bike crashes" not in empty  # no counts before and since a change
 
 
 def test_change_numbers_that_would_touch_share_one_label() -> None:
@@ -176,7 +151,7 @@ def test_the_map_s_snapped_copy_of_a_listed_change_shows_once_at_the_listed_plac
         assert snapped and snapped[0][:2] == [37.5, -122.1]
         both = ch.merged(snapped, listed)
         assert len(both) == 1 and both[0][0] == lat
-        html = ch.section(_held([_row("Jun 2016")], both), CORNER, "m")
+        html = ch.changes_section(ch.changes(_held([], both), CORNER))
         assert html.count("</strong> New signal") == shown  # listed once, if near enough
     # A different change near by, and one only on the map, both stay.
     other = [[37.5002, -122.1, "2021-05", None, "Crosswalk", "https://example.org/c"]]

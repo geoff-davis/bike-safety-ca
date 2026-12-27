@@ -1343,12 +1343,39 @@ page fetches nothing from another site. The link and the email take the
 address in the browser, so a map shared from the menu keeps its view. The
 button is hidden in print.
 
-Each corner a city page lists, on either of its two lists, also has a page of
-its own at a short address, `<city>/corner/<streets>/` (for example
+Each corner a city page lists, on its two biking lists or its walking list, also has
+one page of its own for both at a short address, `<city>/corner/<streets>/` (for example
 `palo-alto/corner/colorado-avenue-middlefield-road/`), made by
 `site/corner_pages.py`. It is the link to send someone about one intersection.
 It says what the city page says about the corner, with its place on each
-list and a button that opens it on the crash map, and holds no crash record.
+list and buttons that open it on the biking and walking maps, and holds no crash
+record beyond the drawings and timelines the maps show. A walking corner listed on
+just two crashes gets no page: its name opens the walking map.
+
+A page also has these parts, each only where there is something to say
+(`site/corner_parts.py`):
+
+- **What its crashes share**, with how common that is at the city's other
+  intersections in the same years, and whether it is well above that (Fisher's exact
+  test on every pattern with enough crashes to show, with Benjamini and Hochberg's
+  correction at 10% for how many a city's pages look at; a guide to what stands out, not
+  a guarantee).
+- **The estimate**: the crashes on record beside what the model expects at a similar
+  intersection.
+- **How the crashes happened**: for biking, the crash map's own collision diagrams,
+  and for walking, the movements police recorded. The build takes the diagrams from the
+  city's crash map with one run of headless Chrome (`site/corner_drawings.py`) and keeps
+  no copy. With no browser it warns, and the pages go without them.
+- **In the city's plan**: what the plan proposes there, with the page or row. A plan's
+  saved items are every place it names, so residents' comments, finished projects and
+  lists of barriers are left out (`plan_items.proposed`, by the heading each was read
+  under), as is an item that only names the street.
+- **Routes** through it in the city's route studies, with links to the route maps.
+- **The streets around it**: a small drawing, and the other listed corners on the same
+  streets.
+- **Send an update**: an email link, with the corner and the city filled in, for a
+  change that has been made or planned there (`site/change_tips.py`).
+
 A corner whose streets have no names gets no page. Where the city's ranking
 has more than one corner with the same streets, each such address ends in a
 short tag for the corner's place, so it keeps naming the same corner however

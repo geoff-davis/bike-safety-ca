@@ -35,6 +35,7 @@ class Corner:
     crashes: int
     fatal: int
     serious: int  # without the fatal ones
+    words: str  # the map's own sentence on its record against similar intersections
     usual: str  # "about 4.1": what similar intersections average
     few: bool  # too few crashes to be sure
     beyond_chance: bool
@@ -122,6 +123,7 @@ def read(page: str) -> Walking:
                 crashes=c["o"],
                 fatal=sum(x["sv"] == "1" for x in here),
                 serious=sum(x["sv"] == "2" for x in here),
+                words=c["w"],
                 usual=usual[1],
                 few=bool(c.get("f")),
                 beyond_chance="Hard to explain by chance" in c["w"],

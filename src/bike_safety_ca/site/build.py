@@ -1590,7 +1590,7 @@ def _unusual(site: Site, city: City, pictured: bool = False, walking: bool = Fal
     places = map_places(city)["unusual"]
     # The city's corner pages by place, read only where a folded row or a watched corner
     # needs them.
-    pages = functools.cache(lambda: corner_pages.by_place(city, site))
+    pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
     years = ranked_years(city)
     period = f"in {years[0]}–{years[1]}" if years else "on record"
 
@@ -1828,7 +1828,16 @@ def _top_list(
 def on_foot(city: City) -> walking_corners.Walking | None:
     """The city's pedestrian crashes, where the site publishes its walking map."""
     page = found(city, WALKING_MAP)
-    return walking_corners.read(page.read_text()) if page is not None else None
+    if page is None:
+        return None
+    now = page.stat()
+    return _read_on_foot(page, now.st_mtime_ns, now.st_size)
+
+
+@functools.lru_cache(maxsize=4)
+def _read_on_foot(page: Path, _mtime: int, _size: int) -> walking_corners.Walking:
+    """``on_foot``'s reading, kept for the map as last modified."""
+    return walking_corners.read(page.read_text())
 
 
 def walking_shown(held: walking_corners.Walking) -> tuple[list[Corner], list[Corner]]:
@@ -1863,11 +1872,16 @@ def _walking_heading(held: walking_corners.Walking) -> str:
 
 
 def _walking_list(
-    city: City, held: walking_corners.Walking, pictured: bool, told: Collection[str | None] = ()
+    city: City,
+    held: walking_corners.Walking,
+    pictured: bool,
+    told: Collection[str | None] = (),
+    pages: Callable[[], corner_pages.Pages] = dict,
 ) -> str:
     """The city page's list of intersections with more pedestrian crashes than similar ones
     (``id="walking"``), in the biking list's form. The names open the walking map: a
-    walking corner has no page of its own. What the map tells its reader first is said here
+    link under one opens its own page (``corner_pages.walking_only``), and those past the
+    fold with a page are linked together below it. What the map tells its reader first is said here
     too, except what the page has already ``told``."""
     heading = f'<h2 id="walking">{_icon("walking", 22)}Walking: {{}}</h2>'
     see = f'<a href="{WALKING_MAP}">Open the walking map</a>'
@@ -1893,6 +1907,7 @@ def _walking_list(
         look = walking_corners.look(c, controls.get(c.name, ""))
         unsuggested = unsuggested or not look
         changed = f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
+        changed += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
         return (
             f'<tr><td class="n">{c.number}</td><td><a href="{e(_walking_address(c))}"'
             f' title="Open this intersection on the walking map">{e(c.name)}</a>{changed}</td>'
@@ -1916,6 +1931,16 @@ def _walking_list(
         " intersections by this test.</p>"
     )
     fold = _fold(_ranks(folded[0].number, folded[-1].number), rows(folded)) if folded else ""
+    more = [
+        f'<li><a href="{to}">#{c.number} {e(c.name)}</a></li>'
+        for c in held.corners[len(table) + len(folded) :]
+        if (to := corner_pages.href_at(pages(), c.name, c.lat, c.lon))
+    ]
+    if more:
+        fold += (
+            '<details class="sub more-pages"><summary>Pages for'
+            f" {_other(len(more))} on this list</summary><ul>{''.join(more)}</ul></details>"
+        )
     n = len(held.corners)
     few = sum(c.few for c in held.corners)
     if few and few == n:
@@ -1975,6 +2000,10 @@ WALKING_RESULT = (
     " on to have about 2.5 times the pedestrian crashes of similar intersections (between 2.2"
     " and 2.8 times, allowing for chance)."
 )
+
+
+def _other(n: int) -> str:
+    return "one more intersection" if n == 1 else f"{n:,} more intersections"
 
 
 def _look_html(look: Sequence[tuple[str, Source | None]]) -> str:
@@ -2848,7 +2877,17 @@ def city_page(
         )
     # The two lists go to the top of the page once they are made (``lists_at``).
     standout = _unusual(site, city, "unusual" in pictures, walked is not None) if top else ""
-    walking = _walking_list(city, walked, "walking" in pictures, {said, *notes}) if walked else ""
+    walking = (
+        _walking_list(
+            city,
+            walked,
+            "walking" in pictures,
+            {said, *notes},
+            functools.cache(lambda: corner_pages.by_place(city, site, walked)),
+        )
+        if walked
+        else ""
+    )
     parts.append(
         '<nav class="actions" id="sections" aria-label="On this page">'
         + "".join(
@@ -2960,7 +2999,9 @@ def city_page(
         # The crash map's other views, and the changed corners, under their own headings.
         + (_other_views(city) if top else "")
         + (
-            _watching(city, functools.cache(lambda: corner_pages.by_place(city, site)))
+            _watching(
+                city, functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
+            )
             if standout
             else ""
         )
@@ -2969,7 +3010,7 @@ def city_page(
     )
     if top:
         places = map_places(city)["risk"]
-        pages = functools.cache(lambda: corner_pages.by_place(city, site))
+        pages = functools.cache(lambda: corner_pages.by_place(city, site, on_foot(city)))
 
         def name(corner: dict[str, Any], folded: bool = False) -> str:
             shown = _on_the_map(corner["n"], "risk", places.get((corner["c"], corner["n"])))
