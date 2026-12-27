@@ -28,7 +28,7 @@ from shapely.geometry import LineString, Point
 
 from bike_safety_ca import config as settings
 from bike_safety_ca import links
-from bike_safety_ca.report import movement
+from bike_safety_ca.report import codes, movement
 from bike_safety_ca.report.crashes import describe
 from bike_safety_ca.report.movement import conflict_clause, plain
 from bike_safety_ca.report.places import CALIFORNIA
@@ -60,7 +60,8 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
   inside:null,contains(e){return !!e&&e.inside===this;},focus(){T_.focused=this;this.fire("focus");}, // the one element with the focus: document.activeElement
   blur(){if(T_.focused===this)T_.focused=null;this.fire("blur");},select(){this.selected=true;},
   getBoundingClientRect(){return this.rect||{left:0,top:0,right:0,bottom:0,width:0,height:0};},
-  get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};},
+  get innerHTML(){return this._h;},set innerHTML(v){this._h=String(v);this._kids={};this._rows={};
+    if(/<option/.test(this._h))this.options=[...this._h.matchAll(/<option value="([^"]*)"/g)].map(m=>({value:m[1]}));},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f);},
   insertAdjacentHTML(where,h){this._h+=h;},
   fire(t,e){(this.listeners[t]||[]).slice().forEach(f=>f(e||{}));},
@@ -72,7 +73,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       while((m=re.exec(this._h))){const e=T_.el(sel);e.inside=this;e.dataset[keyed?"f":"k"]=m[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");out.push(e);}
       this._rows[sel]=out;}
     return this._rows[sel];}});
-for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
+for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
   "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said",
   "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
@@ -1819,7 +1820,7 @@ def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> No
     # hours" to read what it means ticked the box, and one on "Other party" went to the menu.
     bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
     labels = re.findall(r"<label[^>]*>.*?</label>", bar, re.S)
-    assert len(labels) == 9 and not any("data-term" in label for label in labels)
+    assert len(labels) == 10 and not any("data-term" in label for label in labels)
     terms = re.findall(
         r'<(\w+) type="button" class="def" data-term="(\w+)" aria-label="([^"]+)">', bar
     )
@@ -1828,11 +1829,12 @@ def test_a_definition_has_a_button_of_its_own_outside_the_filter_s_label() -> No
         ("button", "age"),
         ("button", "years"),
         ("button", "commute"),
+        ("button", "cause"),
         ("button", "other"),
         ("button", "wrong"),
         ("button", "dark"),
     ]
-    assert bar.count("data-term") == 7
+    assert bar.count("data-term") == 8
     # The filter is still named by its words, and the button by the term it explains.
     assert '<label><input type="checkbox" id="com"> school commute hours only</label>' in bar
     assert '<label for="mv">Other party</label>' in bar and '<select id="mv">' in bar
@@ -2103,6 +2105,43 @@ def test_the_address_says_what_the_page_shows() -> None:
     assert "replaceState" in TEMPLATE and "pushState" not in TEMPLATE
 
 
+def test_the_cause_filter_lists_the_causes_on_record_and_shows_only_the_one_chosen() -> None:
+    # The recorded cause was in each crash's pop-up alone: "which corners have drivers who
+    # did not yield to people walking?" could not be asked of the map.
+    yielding = codes.CAUSES["10"]
+    assert yielding == "Did not yield to a pedestrian"
+    rows = [
+        _crash(34.031, -118.071, cause=codes.OTHER_CAUSE),
+        _crash(34.032, -118.072, cause=codes.OTHER_CAUSE),
+        _crash(34.033, -118.073, cause=codes.OTHER_CAUSE),
+        _crash(34.034, -118.074, cause="Unsafe speed"),
+        _crash(34.035, -118.075, cause=yielding),
+        _crash(34.036, -118.076, cause=yielding),
+    ]
+    found = _places(
+        rows=rows,
+        then='out.menu=T_.ids.cause.innerHTML.match(/value="[^"]*"/g);'
+        f"T_.set('cause',{json.dumps(yielding)});out.one=page_();"
+        "for(const i of ['who','area','cause'])T_.ids[i].selectedOptions=[{text:T_.ids[i].value}];"
+        "out.said=filters();"
+        "T_.ids.reset.fire('click');",
+    )
+    # The commonest first, and those with no known cause last however many they are.
+    assert found["menu"] == [
+        'value=""',
+        f'value="{yielding}"',
+        'value="Unsafe speed"',
+        f'value="{codes.OTHER_CAUSE}"',
+    ]
+    one = found["one"]
+    assert one["count"].startswith("2 ") and one["drawn"] == [4, 5]
+    assert one["ftog"] == "Filters (1 set)" and f"cause: {yielding}" in found["said"]
+    assert one["url"].startswith("/map.html?cause=Did%20not%20yield%20to%20a%20pedestrian#")
+    assert found["count"].startswith("6 ") and "cause=" not in found["url"]
+    # A link sent with it opens on the same crashes.
+    assert _reopened(one, rows=rows)["drawn"] == [4, 5]
+
+
 KEYED = [{**r, "k": f"k{i}"} for i, r in enumerate(PLACE_ROWS)]
 
 
@@ -2180,7 +2219,7 @@ def test_the_page_opens_on_the_crash_and_background_its_address_names() -> None:
 def test_the_page_opens_as_its_address_says() -> None:
     asked = "?who=adult&area=all&y0=2021&y1=2023&com=1&mv=turn&ws=either&dk=1"
     found = _places(asked)
-    assert found["filters"] == ["adult", "all", "2021", "2023", True, "turn", "either", True]
+    assert found["filters"] == ["adult", "all", "2021", "2023", True, "", "turn", "either", True]
     assert found["ftog"] == "Filters (8 set)" and found["url"].startswith(f"/map.html{asked}#")
     assert found["count"].startswith("0 bike crashes match the filters")
     # The pattern, with a view.
@@ -2195,7 +2234,7 @@ def test_the_page_opens_as_its_address_says() -> None:
         "&pattern=none&corner=1,2"
     )
     assert found["view"] == "crashes" and found["hi"] == "" and found["pop"] == ""
-    assert found["filters"] == ["all", "la", "2020", "2024", False, "", "either", False]
+    assert found["filters"] == ["all", "la", "2020", "2024", False, "", "", "either", False]
     assert found["ftog"] == "Filters (1 set)"
     assert re.fullmatch(r"/map\.html\?ws=either#34\.\d{5},-118\.\d{5},12\.5", found["url"])
     assert found["went"][-1] == ["fit", 4]  # framed on the city's four crashes, as with no address
@@ -2851,13 +2890,13 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
     # Area is widened only where it would hide a crash of the corner; the other filters
     # stay, and the header says that they are on.
     area = "all" if view == "risk" else "la"
-    assert there["filters"] == ["child", area, "2020", "2024", False, "", "", True]
+    assert there["filters"] == ["child", area, "2020", "2024", False, "", "", "", True]
     assert there["fon"] == "2 filters are on: crashes here may be hidden." and there["drawn"] == []
     lat, lon = corner.split(",")
     query = f"?who=child{'&area=all' if view == 'risk' else ''}&dk=1&corner={lat}000,{lon}000"
     assert there["url"] == f"/map.html{query}#{lat}000,{lon}000,18"
     # "Show every crash here": the corner's crashes, the map where it was, Area as it was.
-    assert found["filters"] == ["all", area, "2020", "2024", False, "", "", False]
+    assert found["filters"] == ["all", area, "2020", "2024", False, "", "", "", False]
     assert found["drawn"] == crashes and found["fon"] == "" and found["moved"] == 0
     assert found["focus"] and "who" not in found["url"] and f"corner={lat}000" in found["url"]
     assert (
@@ -3719,7 +3758,7 @@ def test_more_filters_hold_the_four_less_used_filters_and_count_those_set() -> N
     assert TEMPLATE.index('<button id="reset"') < TEMPLATE.index(
         "</span></span>", TEMPLATE.index('<span id="morebox"')
     )  # Reset ends the menu
-    assert all(f'id="{i}"' in menu for i in ("com", "mv", "ws", "dk"))
+    assert all(f'id="{i}"' in menu for i in ("com", "cause", "mv", "ws", "dk"))
     assert 'id="who"' not in menu and 'id="y0"' not in menu
     found = _node(
         _page_script([AWAY]),
