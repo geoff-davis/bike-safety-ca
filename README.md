@@ -10,10 +10,13 @@ reports and OpenStreetMap) into three things a city can use:
    visits for bicycle injuries set against the state, and hospital admissions
    by age.
 2. **[An interactive crash map](#an-interactive-crash-map):** where police
-   recorded bike crashes, how each happened, and what keeps happening.
+   recorded bike crashes, how each happened, and what keeps happening. All 22
+   cities on the site also have a map of pedestrian crashes.
 3. **[A ranking of where to look next](#a-ranking-of-where-to-look-next):**
    intersections and streets ordered by where bike crashes are most likely,
-   from a model tested on 28 cities.
+   from a model tested on 28 cities, and a version of it
+   for [people walking](docs/walking_model.md) in cities with at least 100
+   pedestrian crashes at intersections.
 
 **Who it is for:** city traffic staff, bike and pedestrian commissions, and
 advocates who need to show how big the problem is, where it is, and where to
