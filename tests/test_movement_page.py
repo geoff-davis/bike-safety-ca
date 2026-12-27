@@ -1859,8 +1859,8 @@ def test_a_phone_s_controls_are_big_enough_to_tap() -> None:
     )
     assert '.legend summary::after{content:"";position:absolute;inset:-13px -8px}' in PHONE
     assert 'a.leaflet-popup-close-button::after{content:"";position:absolute;inset:-10px}' in PHONE
-    # The choice of background is a button there, which opens it.
-    assert "collapsed:innerWidth<=760}" in TEMPLATE
+    # The choice of background is a button there, and on any map too narrow for the open box, which opens it.
+    assert "collapsed:innerWidth<=760||map.getSize().x<500}" in TEMPLATE
 
 
 def test_the_circles_of_listed_corners_carry_their_numbers() -> None:
@@ -4685,13 +4685,18 @@ def test_on_a_phone_under_the_sites_bar_the_maps_title_is_for_screen_readers_onl
     # so below 480 px the map's own heading leaves the screen. It is hidden visually,
     # not with display:none, so the page keeps its h1 for screen readers. A map
     # without the bar (opened on its own) keeps its heading in view.
-    phone = TEMPLATE[TEMPLATE.index("@media screen and (max-width:480px){") :]
     rule = (
         "#site-bar~header #title{position:absolute;width:1px;height:1px;overflow:hidden;"
         "clip:rect(0 0 0 0);white-space:nowrap}"
     )
-    assert rule in phone and phone.index(rule) < phone.index("}}")
-    assert TEMPLATE.count("#site-bar") == 1
+    # (The page has a second block of the same width: the rule's own is the last one opened before it.)
+    phone = "@media screen and (max-width:480px){"
+    assert (
+        "}}" not in TEMPLATE[TEMPLATE.rindex(phone, 0, TEMPLATE.index(rule)) : TEMPLATE.index(rule)]
+    )
+    # The bar is named once more, to leave with the header while the map has the whole screen.
+    assert TEMPLATE.count("#site-bar") == 2
+    assert "body.maxed:not(.printing) :is(header,#site-bar,.bwmode>b){display:none" in TEMPLATE
 
 
 def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
@@ -4703,7 +4708,8 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # for printing, which sizes the map itself.
     assert (
         '<button type="button" id="grab" aria-controls="panel" aria-expanded="false" '
-        'aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection">'
+        'aria-label="Show the lists"><span id="gline" aria-hidden="true"></span></button>'
+        '<button type="button" id="gmin" aria-label="Make the list smaller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection">'
         in TEMPLATE
     )
     style = TEMPLATE[: TEMPLATE.index("</style>")]
@@ -4732,7 +4738,7 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
         'byId("map").focus({preventScroll:true});' in TEMPLATE
     )
     assert "e.preventDefault();sheet(true); // on a phone the credits" in TEMPLATE
-    assert 'g.addEventListener("click",e=>{if(e.detail===0)lay(' in TEMPLATE
+    assert 'g.addEventListener("click",e=>{if(e.detail===0)step(' in TEMPLATE
     assert (
         'if(e.key==="Escape"&&document.body.classList.contains("sheet-up"))lay(false);' in TEMPLATE
     )
@@ -4757,7 +4763,7 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     assert 'document.body.classList.toggle("filtering",open);if(open)sheet(false);' in TEMPLATE
     # MPS-03: the map is told when its box changes with no window resize.
     assert (
-        "if(inPrint||sizing||!phone())return;map.invalidateSize({animate:false});draw();})"
+        "if(inPrint||sizing||!phone()&&!maxed)return;map.invalidateSize({animate:false});draw();})"
         '.observe(byId("map"));' in TEMPLATE
     )
     # MPS-07: a pop-up closed by Escape or its cross sends the focus back to its row; on
@@ -4771,13 +4777,14 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     assert "if(was||key)refocus(key,true)" in TEMPLATE
     # MPS-09: lowering the sheet by its handle with the focus in the lists moves the
     # focus to the handle, in sight, not left on a row below the peek.
-    assert "if(!moved){lay(!was);return;}lay(was?dy>-80:dy>60);};" in TEMPLATE
+    # A tap goes one place up, or down from the full height (see the test of the third place).
+    assert "if(!moved){step(was?-1:1);return;}" in TEMPLATE
     assert 'sheet(up);if(had)byId("grab").focus({preventScroll:true});};' in TEMPLATE
     # MPS-10: on a phone the open key lowers the list's sheet and makes it, its handle
     # and the map's credits inert, so the keyboard cannot reach what the key covers.
     assert "const modal=det.open&&phone();if(modal)sheet(false);" in TEMPLATE
     assert (
-        'for(const el of [byId("panel"),byId("grab"),map.attributionControl&&'
+        'for(const el of [byId("panel"),byId("grab"),byId("gmin"),map.attributionControl&&'
         "map.attributionControl.getContainer()])if(el)el.inert=modal;};" in TEMPLATE
     )
     # MPS-11: crossing the phone width with the key open runs the same sync.

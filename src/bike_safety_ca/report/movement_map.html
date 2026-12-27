@@ -183,6 +183,32 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:45vh!important;max-height:45dvh!important}
   .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link,#print{padding:0 7px;font-size:14px}#filters[hidden]~#find{flex-basis:100%}}
+#tools,#gmin,.mxc,#gline{display:none}
+/*! Small screens: the header keeps the title, the biking and walking switch, the views and Filters. Search, Copy link and Print wait
+   behind one button (body.tools: open), the marks of Layers are in the map's own layers button (see marksHome), and a button gives
+   the map the whole screen (body.maxed). On a phone the lists' sheet has a third place, its handle alone (body.sheet-min). */
+@media screen and (max-width:760px){
+  body:not(.printing) #tools{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;padding:0}#tools[aria-expanded=true]{background:#1d2126;color:#fff}
+  #tools svg,#gmin svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  /*?switch*/#bwsw{flex:1 1 200px;width:auto!important}/*/switch*/body:not(.printing):not(.tools) :is(#find,#lk,#print,#rkw>.def){display:none!important}body:not(.printing) #lyr{display:none!important}
+  .leaflet-control-layers #lyrbox{position:static;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:6px 0 0;margin-top:6px;max-width:min(260px,70vw)}.leaflet-control-layers #lyrbox:empty{display:none}
+  .mxc{display:block;border:2px solid rgba(0,0,0,.2);border-radius:5px}.mxc button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0;border:0;border-radius:4px;background:#fff;color:#1d2126;font:600 14px inherit;cursor:pointer}
+  .mxc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mxc .on,.mxc span{display:none}
+  .mxc button[aria-pressed=true]{background:#1d2126;color:#fff;padding:0 10px}.mxc [aria-pressed=true] .on,.mxc [aria-pressed=true] span{display:inline}.mxc [aria-pressed=true] .off{display:none}
+  :is(#tools,#gmin,.mxc button):focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+  #mxsay{display:none}body.maxed:not(.printing) #mxsay{display:block;position:absolute;z-index:900;top:10px;left:64px;max-width:calc(100% - 190px);background:rgba(255,255,255,.94);border-radius:6px;padding:5px 9px;font-size:13px;font-weight:600;line-height:1.3;box-sizing:border-box;pointer-events:none}
+  body.maxed:not(.printing) :is(header,#site-bar,.bwmode>b){display:none!important}body.maxed:not(.printing) .bwmode{top:44px}}
+@media screen and (min-width:481px) and (max-width:760px){body.maxed:not(.printing){overflow:hidden}body.maxed:not(.printing) #map{position:fixed;left:0;right:0;top:0;bottom:0;height:auto;z-index:1200}body.maxed:not(.printing) :is(#panel,#credits,#site-foot){display:none}}
+@media screen and (max-width:480px){
+  /*! The views fit in one row in any language: the room beside each name gives way first, so the last one is never cut. */
+  #rkw,#rkw #seg{max-width:100%;box-sizing:border-box}#rkw #seg button{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 2px}#rkw #seg button::before,#rkw #seg button::after{content:"";width:8px;flex:0 1 auto}
+  /*! The count is the sheet's first line, or its handle's, so the header leaves it to them; screen readers still hear it. */
+  body:not(.printing) header #count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}body.tools:not(.printing) #filters~#print{display:inline-block!important}
+  body.sheet-min:not(.sheet-up):not(.filtering):not(.printing){--peek:56px}body.sheet-min:not(.sheet-up):not(.printing) #panel>*{visibility:hidden}body.sheet-min:not(.sheet-up):not(.printing) #grab{--g:56px}
+  body.sheet-min:not(.sheet-up):not(.printing) #gline{display:block;position:absolute;left:16px;right:16px;top:20px;font-size:14px;line-height:24px;color:var(--fg);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body:not(.printing):not(.sheet-min):not(.carded):not(.filtering) #gmin,body.sheet-up:not(.printing):not(.carded):not(.filtering) #gmin{display:flex;align-items:center;justify-content:center;position:absolute;right:6px;bottom:calc(var(--peek) - 44px);width:44px;height:44px;padding:0;border:0;background:none;color:var(--muted);z-index:1003}
+  body.sheet-up:not(.printing) #gmin{bottom:auto!important;top:0}#grab{color:inherit}}
+@media print{#mxsay{display:none}}
 body.printing #credits{display:none}
 body.printing main{display:grid;grid-template-columns:6.5in 3.25in;gap:0 .25in;align-items:start}
 body.printing #map{width:6.5in;height:4.85in;flex:none;border:1px solid #111}
@@ -225,7 +251,7 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 .cl-name{display:inline-block;width:max-content;font:700 20px/1.1 system-ui,sans-serif;color:#2b3138;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .stn span{display:flex;flex:none;align-items:center;justify-content:center;box-sizing:content-box;width:19px;height:19px;border-radius:50%;background:#0b5c78;color:#fff;font:700 11.5px/1 system-ui,sans-serif;border:1.5px solid #fff;text-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .stname{display:flex;align-items:center;gap:4px;white-space:nowrap;color:#0b5c78;font:700 12.5px/22px system-ui,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,1px 1px 0 #fff,-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff}.stname.rev{flex-direction:row-reverse}
-/*?calm*/.few{position:absolute;left:50vw;top:0;transform:translateX(-50%);white-space:nowrap;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}.few[hidden]{display:none}.few button{min-height:40px;padding:0 12px;font-size:14px}@media print{.few{display:none}}
+/*?calm*/.few{position:absolute;left:50vw;top:0;transform:translateX(-50%);white-space:nowrap;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}.few[hidden]{display:none}@media screen and (min-width:761px){.few{left:56px;top:50px;transform:none}}.few button{min-height:40px;padding:0 12px;font-size:14px}@media print{.few{display:none}}
 /*/calm*//*?langs*/#langs{flex:none;margin-left:auto}#langs button{min-height:36px;padding:0 10px}
 @media screen and (max-width:640px){header #title{flex:1 1 calc(100% - 165px);min-width:0}#langs button{padding:0 8px;font-size:14px}}@media print{#langs{display:none}}body.printing #langs{display:none}
 /*/langs*//*?switch*/:root{--bwc:/*?walking*/#7d4304/*/walking*//*!walking*/#0b6560/*/walking*/}
@@ -256,11 +282,13 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <header>
 <h1 id="title">Bike crashes, /*CITY*/</h1>
 /*?switch*//*?walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*//*!walking*/<nav id="bwsw" aria-label="Crashes shown"><a class="bwo" data-m="b" href="#biking" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/></svg><span>Biking</span></a><a class="bwo" data-m="w" href="#walking"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/></svg><span>Walking</span></a></nav>/*/walking*/
+<button id="tools" type="button" aria-expanded="false" aria-label="Search, copy link and print"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
 /*/switch*//*?langs*/<span id="langs" class="seg" role="group">/*LANGS*/</span>
 /*/langs*/<span id="rkw" hidden><span class="seg" id="seg" role="group" aria-label="Show"><button type="button" id="v-crashes" data-v="crashes" aria-pressed="true"><span class="lg">Recorded crashes</span><span class="sh">Crashes</span></button><button type="button" id="v-risk" data-v="risk" aria-pressed="false"><span class="lg">Risky intersections</span><span class="sh">Risky</span></button></span><button type="button" class="def" data-term="views" aria-label="What each view shows">?</button><details id="lyr" class="lyr"><summary>Layers</summary><div id="lyrbox"></div></details><label class="vh" aria-hidden="true">Show <select id="view" tabindex="-1"><option value="crashes">recorded crashes</option><option value="risk">risky intersections</option></select></label></span>
 <span id="nofilt" hidden>The crash filters do not apply to this view.</span>
 <button id="ftog" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
-<span id="filters">
+/*!switch*/<button id="tools" type="button" aria-expanded="false" aria-label="Search, copy link and print"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
+/*/switch*/<span id="filters">
 /*?ages*/<span class="f"><label>Cyclists <select id="who"><option value="all">all ages</option><option value="child">/*CHILD*/</option><option value="adult">adult</option></select></label><button type="button" class="def" data-term="age" aria-label="What the age groups mean">?</button></span>
 /*/ages*//*!ages*/<select id="who" hidden><option value="all">all ages</option></select>
 /*/ages*/<label>Area <select id="area"><option value="la">/*CITY*/</option><option value="all">/*AREA*/</option></select></label>
@@ -281,7 +309,7 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <span id="count" role="status"></span>
 <span id="here" hidden></span><span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection"><button type="button" class="x" aria-label="Close and show the list">×</button></div></main><div id="said" class="vh" role="status" data-hi=""></div>
+<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"><span id="gline" aria-hidden="true"></span></button><button type="button" id="gmin" aria-label="Make the list smaller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection"><button type="button" class="x" aria-label="Close and show the list">×</button></div></main><div id="said" class="vh" role="status" data-hi=""></div>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
@@ -639,13 +667,13 @@ const fewOf=()=>small()&&!inPrint&&(risk()?RANKED.length:odd()?UNUSUAL.c.length:
   leading=ks=>fewer()?ks.slice(0,FEWN):ks;
 // Lays the shown view's circles again when that choice changes, in their first order (the page's: the first in the list on top). One whose pop-up is open (sel) stays until it closes,
 // and those before it in that order go back under it.
-let trimmed="";
+let trimmed="",alsoDrawn=null,alsoFor=""; // alsoDrawn: circles drawn beside the first ones ("Both", on a map with a switch), of the view alsoFor
 const trim=()=>{const f=few(),box=fewBar.getContainer();box.hidden=!fewOf()||level()>0;
   for(const b of box.querySelectorAll("button"))b.setAttribute("aria-pressed",String((b.dataset.few==="1")===!everyOne));
   if(!risk()&&!odd())return;const mine=openCircle(),key=shown()+(f?`few${sel}#${openRank()}`:"");if(key===trimmed)return;trimmed=key;
   const g=risk()?rkLayer:unLayer,top=new Set((risk()?RANKED:UNUSUAL.c).slice(0,FEWN).map(k=>k.c));
   const under=[];let kept=null;
-  for(const c of risk()?rkAll:unAll){const open=c===mine;if(open&&g.getLayers().includes(c)){kept=c;continue;}g.removeLayer(c);if(!f||open||top.has(c.rank)){c.addTo(g);if(!kept)under.unshift(c);}}
+  for(const c of risk()?rkAll:unAll){const open=c===mine;if(open&&g.getLayers().includes(c)){kept=c;continue;}g.removeLayer(c);if(!f||open||top.has(c.rank)||alsoDrawn&&alsoDrawn.has(c)){c.addTo(g);if(!kept)under.unshift(c);}}
   if(kept)for(const c of under)c.bringToBack();};
 const drawnOf=(g,m)=>new Map([...m].filter(([,c])=>g.getLayers().includes(c))),// A circle about to be opened is put on the map if it is not there, in its place in the order: under those listed before it.
   reach=c=>{const g=risk()?rkLayer:unLayer,on=g.getLayers();if(on.includes(c))return;const all=risk()?rkAll:unAll;
@@ -709,7 +737,7 @@ const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 map.attributionControl.addAttribution('<span class="cw">Streets &copy; OpenStreetMap contributors | /*CREDIT*//*TO*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
 (ASK.get("bg")==="osm"?osm:builtin).addTo(map); // the background the address names (bg=osm), else the built-in streets
-const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760}).addTo(map); // on a narrow map, a button that opens the choice
+const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760||map.getSize().x<500}).addTo(map); // on a narrow map, a button that opens the choice
 L_.control.scale({position:"bottomleft"/*!feet*/,imperial:false/*/feet*/}).addTo(map);
 // Street names: the main roads at city zoom so a reader can find their way, the next roads from zoom 15, the rest from 17 and 18 as
 // before. A name is left out where it would touch one already placed, or come within 220px of the same name, so a long road is
@@ -1297,20 +1325,35 @@ const shown=()=>byId("view").value||"crashes",risk=()=>shown()==="risk",odd=()=>
 const phone=()=>!!(window.matchMedia&&matchMedia("(max-width:480px)").matches);
 // The reader lowering the sheet (its handle: a drag, a tap, Enter, Escape) with the focus in the lists: the focus moves to
 // the handle, in sight at the peek's top, so it is not left on a row below the peek. toMap() keeps its own way to the map.
+// Lowered, it is the peek or, where the reader made it smaller or gave the map the whole screen, its handle alone (sheet-min).
+const kept=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k)||"";v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k);}catch(x){}return "";};
+let atHandle=kept("mapsheet")==="min",maxed=false;
+const sheetLow=()=>{const b=document.body.classList,had=phone()&&byId("panel").contains(document.activeElement);b.toggle("sheet-min",maxed?!peeked:atHandle);
+  if(had&&b.contains("sheet-min")&&!b.contains("sheet-up"))byId("grab").focus({preventScroll:true});gline();};
+let peeked=false; // on the whole-screen map, the sheet pulled up from its handle
+const gline=()=>{const g=byId("gline"),c=byId("count");if(g&&c)g.textContent=c.textContent;};
+// One place up or down: the handle alone, the peek, the whole height. The reader's smallest place is kept for the visit.
+const step=d=>{const b=document.body.classList,up=b.contains("sheet-up"),low=b.contains("sheet-min");
+  if(d>0&&low&&!up){if(maxed)peeked=true;else atHandle=false;}else if(d>0){lay(true);return;}else if(up){lay(false);return;}else if(maxed)peeked=false;else atHandle=true;
+  if(!maxed)kept("mapsheet",atHandle?"min":"");sheetLow();};
 const lay=up=>{const had=!up&&phone()&&byId("panel").contains(document.activeElement);sheet(up);if(had)byId("grab").focus({preventScroll:true});};
-const sheet=up=>{document.body.classList.toggle("sheet-up",up);const g=byId("grab");if(!g)return;g.setAttribute("aria-expanded",String(up));
+const sheet=up=>{document.body.classList.toggle("sheet-up",up);sheetLow();const g=byId("grab");if(!g)return;g.setAttribute("aria-expanded",String(up));
   g.setAttribute("aria-label",up?"Hide the lists":"Show the lists");byId("panel").style.height="";if(!up)byId("panel").scrollTop=0;
   if(!up&&phone()&&open.has("warnmore")){open.delete("warnmore");draw();}}; // lowered, the warning is one line again: its button says "Read more" and opens it in one tap (MPK-01)
 {const g=byId("grab"),pl=byId("panel");let y0=null,h0=0,moved=false;
   if(g&&g.addEventListener){
     g.addEventListener("pointerdown",e=>{y0=e.clientY;h0=pl.getBoundingClientRect().height;moved=false;if(g.setPointerCapture)g.setPointerCapture(e.pointerId);});
     g.addEventListener("pointermove",e=>{if(y0===null)return;const dy=y0-e.clientY;if(Math.abs(dy)>6)moved=true;
-      if(moved)pl.style.height=Math.max(120,Math.min(pl.parentNode.getBoundingClientRect().height,h0+dy))+"px";});
+      if(moved)pl.style.height=Math.max(56,Math.min(pl.parentNode.getBoundingClientRect().height,h0+dy))+"px";});
     const end=e=>{if(y0===null)return;const was=document.body.classList.contains("sheet-up"),dy=y0-e.clientY;y0=null;
-      if(!moved){lay(!was);return;}lay(was?dy>-80:dy>60);};
+      pl.style.height="";const low=!was&&document.body.classList.contains("sheet-min");
+      if(!moved){step(was?-1:1);return;}
+      if(was){if(dy>-80)lay(true);else{step(-1);if(h0+dy<110)step(-1);}}else if(dy>(low?260:60)){if(low)step(1);lay(true);}else if(dy>(low?30:60))step(1);else if(!low&&dy<-40)step(-1);};
     g.addEventListener("pointerup",end);g.addEventListener("pointercancel",e=>{y0=null;pl.style.height="";});
-    g.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("sheet-up"))lay(false);});
-    g.addEventListener("click",e=>{if(e.detail===0)lay(!document.body.classList.contains("sheet-up"));});
+    g.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("sheet-up"))lay(false);
+      if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();step(e.key==="ArrowUp"?1:-1);}});
+    g.addEventListener("click",e=>{if(e.detail===0)step(document.body.classList.contains("sheet-up")?-1:1);});
+    byId("gmin").addEventListener("click",()=>{const was=document.body.classList.contains("sheet-min");step(-1);if(was!==document.body.classList.contains("sheet-min")||document.body.classList.contains("sheet-min"))g.focus({preventScroll:true});});
     // Tabbing into the lowered sheet raises it, so the peek is never scrolled away from its head while it says it is
     // closed. Focus the page puts back (after a drawing, or a pop-up closing) does not: the sheet stays as it is, and the
     // peek is kept at its head.
@@ -1396,7 +1439,8 @@ const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
 // Each row of a list holds a button, reached by Tab and worked by Enter or Space, with a key (data-f) by which it is found
 // again once the list has been rebuilt. `refocus` puts the focus on the row of that key, or on the list itself if the row has gone.
 // A pop-up chosen in the search field (key "find") goes back to that field. This is for a pop-up the reader closes (Escape, its cross); one the page closes is another matter (see shut).
-const refocus=(key,still)=>{if(key==="find"){byId("q").focus({preventScroll:still});return;}
+const inSight=id=>{const e=byId(id);return !!e&&(!e.getClientRects||e.getClientRects().length>0);};
+const refocus=(key,still)=>{if(key==="find"){(inSight("q")?byId("q"):inSight("tools")?byId("tools"):byId("map")).focus({preventScroll:still});return;}
   const p=byId("panel"),el=key&&[...p.querySelectorAll("[data-f]")].find(x=>x.dataset.f===key);
   // On a phone, a pop-up closed (Escape, its cross) going back to a row in the lowered sheet raises it first: the row may
   // lie below the peek, out of sight. A redraw putting the focus back (`still`) leaves the sheet as the reader left it.
@@ -1456,7 +1500,7 @@ document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.targe
 // is put away first: Filters open (the sheet is not shown) or the key open (the sheet is inert under it).
 {const sk=byId("skipmap");if(sk)sk.addEventListener("click",e=>{e.preventDefault();const p=byId("panel");
   if(phone()){if(byId("filters").classList.contains("open"))byId("ftog").click();
-    const k=lg.getContainer().querySelector("details");if(k&&k.open){k.open=false;for(const el of [p,byId("grab")])if(el)el.inert=false;} // its toggle event comes later
+    const k=lg.getContainer().querySelector("details");if(k&&k.open){k.open=false;for(const el of [p,byId("grab"),byId("gmin")])if(el)el.inert=false;} // its toggle event comes later
     sheet(true);}
   p.tabIndex=-1;p.classList.add("skipped");p.addEventListener("blur",()=>p.classList.remove("skipped"),{once:true});p.focus();});}
 // The list of corners with unusually many crashes: the first UCAP, each with its record and what its crashes share.
@@ -1647,7 +1691,7 @@ function head(n,lv){
   $("count").textContent=risk()?`the model's top ${RANKED.length} intersection${RANKED.length===1?"":"s"} listed`
     :odd()?`${UNUSUAL.c.length} intersection${UNUSUAL.c.length===1?"":"s"} with more crashes than similar ones`
     :stv()?`${STUDY.length} street${STUDY.length===1?"":"s"} to study`
-    :bad||`${num(n)} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?/*?directions*/" · zoom in for collision diagrams"/*/directions*//*!directions*/""/*/directions*/:""}`;
+    :bad||`${num(n)} bike crash${n===1?"":"es"} match${n===1?"es":""} the filters · ${LEVEL[lv]} view${lv<2?/*?directions*/" · zoom in for collision diagrams"/*/directions*//*!directions*/""/*/directions*/:""}`;gline();
   sizing=true;map.invalidateSize({animate:false});sizing=false;}
 // The page's address says what the page shows, so that a view can be sent, kept and come back to. Before the "#": the view
 // (view=risk or view=unusual), each filter that is not as the page opens with it, under its field's name (who, area, y0, y1, mv,
@@ -2029,7 +2073,7 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // inert while it is open, so the keyboard cannot reach what lies under it, and closing it goes back to the pill, in sight.
   const det=d.querySelector("details"),up=()=>{d.classList.toggle("open",det.open);if(d.parentNode)d.parentNode.classList.toggle("keyup",det.open);
     const modal=det.open&&phone();if(modal)sheet(false);
-    for(const el of [byId("panel"),byId("grab"),map.attributionControl&&map.attributionControl.getContainer()])if(el)el.inert=modal;};
+    for(const el of [byId("panel"),byId("grab"),byId("gmin"),map.attributionControl&&map.attributionControl.getContainer()])if(el)el.inert=modal;};
   det.addEventListener("toggle",up);up();
   // The same when the screen crosses the phone width with the key open (a rotated phone, a resized window).
   if(window.matchMedia){const mq=matchMedia("(max-width:480px)");if(mq.addEventListener)mq.addEventListener("change",up);else if(mq.addListener)mq.addListener(up);}
@@ -2122,7 +2166,7 @@ head(DATA.filter(keep).length,level());
 // On a phone the map's box changes with the page around it (Filters opening, the credits under the raised sheet), with no
 // window resize to tell Leaflet: watched here, the map is told its size and drawn again. Not while printing, which sizes it.
 if(typeof ResizeObserver!=="undefined"){let was="";new ResizeObserver(()=>{const r=byId("map").getBoundingClientRect(),k=Math.round(r.width)+"x"+Math.round(r.height);
-  if(k===was)return;was=k;if(inPrint||sizing||!phone())return;map.invalidateSize({animate:false});draw();}).observe(byId("map"));}
+  if(k===was)return;was=k;if(inPrint||sizing||!phone()&&!maxed)return;map.invalidateSize({animate:false});draw();}).observe(byId("map"));}
 lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legend);map.on("resize",keyRoom);legend();keyRoom();
 // A framing given in the address (#lat,lon,zoom) is kept, in every view. But a corner whose pop-up the address has open is not
 // left out of the window (a narrower window than the address was written in): the map is put on it, as close as the address says.
@@ -2255,6 +2299,28 @@ sHits.addEventListener("mousedown",e=>e.preventDefault()); // the field keeps th
 sHits.addEventListener("click",e=>{const li=e.target.closest?e.target.closest("li[data-i]"):null;if(li)sChoose(+li.dataset.i,false);});
 $("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contains(e.relatedTarget))sShut();});
 
+// Small screens (see #tools in the styles): Search, Copy link and Print behind one button, open where the address looks for a
+// street, and the map on the whole screen. Both are kept for the visit. A wider screen shows everything, whatever is kept.
+{const small760=window.matchMedia?matchMedia("(max-width:760px)"):{matches:false},body=document.body.classList,t=byId("tools");
+  const tray=on=>{body.toggle("tools",on);if(t)t.setAttribute("aria-expanded",String(on));};
+  if(t&&t.addEventListener){t.addEventListener("click",()=>{const on=!body.contains("tools");tray(on);kept("maptools",on?"1":"");if(on&&byId("q").focus)byId("q").focus({preventScroll:true});});
+    tray(!!ASK.get("find")||kept("maptools")==="1");}
+  // The marks that Layers offers move into the map's own layers button on a small screen, so that there is one such button.
+  const bgc=bg.getContainer(),list=bgc&&bgc.querySelector&&bgc.querySelector(".leaflet-control-layers-list"),marksHome=()=>{const b=byId("lyrbox"),to=small760.matches?list:byId("lyr");if(b&&to&&to.appendChild&&b.parentNode!==to)to.appendChild(b);};
+  const say=L_.DomUtil.create("div"),mx=L_.control({position:"topright"});say.id="mxsay";
+  const words=()=>{const m=/*?switch*/document.querySelector("#bwsw a[aria-current] span")/*/switch*//*!switch*/null/*/switch*/,v=byId("v-"+shown());say.textContent=[m,v&&(v.querySelector(".lg")||v)].map(e=>e?e.textContent:"").filter(Boolean).join(": ");};
+  mx.onAdd=()=>{const d=L_.DomUtil.create("div","mxc");d.innerHTML=`<button type="button" aria-pressed="false" aria-label="Full screen"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg><span>Full screen</span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button>`;
+    L_.DomEvent.disableClickPropagation(d);return d;};mx.addTo(map);
+  const btn=mx.getContainer().querySelector("button"),fit=()=>{map.invalidateSize({animate:false});draw();}, // the map keeps its middle, then lays out an open pop-up afresh (see "resize"): nothing may move it after that
+    full=on=>{if(on===maxed)return;maxed=on;peeked=false;body.toggle("maxed",on);btn.setAttribute("aria-pressed",String(on));kept("mapfull",on?"1":"");words();if(on)sheet(false);else sheetLow();fit();};
+  if(btn&&btn.addEventListener&&byId("map").appendChild){byId("map").appendChild(say);btn.addEventListener("click",()=>full(!maxed));
+    // Escape puts back what is open first (a pop-up, the key, the raised sheet), and only then the header.
+    document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!maxed||!small760.matches)return;const p=map._popup,k=lg.getContainer().querySelector("details[open]");
+      if(k){k.open=false;k.querySelector("summary").focus();return;}if(body.contains("sheet-up")){lay(false);return;}
+      if(p&&p._map){setTimeout(()=>{if(p._map)map.closePopup(p);},0);return;}full(false);btn.focus({preventScroll:true});},true);
+    if(kept("mapfull")==="1"&&small760.matches&&!ASK.get("find"))full(true);
+    marksHome();if(small760.addEventListener)small760.addEventListener("change",()=>{marksHome();if(maxed)fit();});}
+  sheetLow();}
 // The address's corner has its pop-up open (see CAME, OPEN): its circle's in a view of the model's corners; among the recorded
 // crashes, only where the address says so, what a pop-up there now says (see cornerSays). Where the address gave the map's
 // place, the pop-up is put where it fits (see listPopup, seatCard), not the map moved to fit it: the page stays at its address.
@@ -2299,12 +2365,14 @@ document.querySelector("#bwsw a[aria-current]").addEventListener("click",e=>e.pr
 // A corner on the same list of the other map has a second border. The key and the chip can turn it off or show those corners alone.
 const BWBOTH={risk:[],unusual:[]};let bwRings=true,bwOnly=false;
 {const on=k=>new Set(OTHER[k]);for(const [v,list,own,layer] of [["risk",RANKED,k=>circleOf.get(k.c),rkLayer],["unusual",UNUSUAL.c,k=>unOf.get(k.c),unLayer]]){const there=on(v);
-  for(const k of list){const c=there.has(k.lat.toFixed(6)+","+k.lon.toFixed(6))&&own(k);if(!c)continue;const ring=L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:c.getRadius()+4,fill:false,color:"#1d2126",weight:2,interactive:false}).addTo(layer),set=c.setRadius.bind(c);
+  for(const k of list){const c=there.has(k.lat.toFixed(6)+","+k.lon.toFixed(6))&&own(k);if(!c)continue;const ring=L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:c.getRadius()+4,fill:false,color:"#1d2126",weight:2,interactive:false}),set=c.setRadius.bind(c);
+    c.on("add",()=>{if(bwRings)ring.addTo(layer);});c.on("remove",()=>layer.removeLayer(ring)); // no ring without its circle (see trim)
     c.setRadius=r=>{ring.setRadius(r+4);return set(r);};BWBOTH[v].push({c,ring,layer});}}}
 const bwBox=L_.control({position:"topleft"});bwBox.onAdd=()=>{const d=L_.DomUtil.create("div","bwmode");L_.DomEvent.disableClickPropagation(d);d.innerHTML=`<b>/*?walking*/Walking<span>: pedestrian crashes</span>/*/walking*//*!walking*/Biking<span>: bike crashes</span>/*/walking*/</b><i class="bwp">Second ring: on this list for /*?walking*/biking/*/walking*//*!walking*/walking/*/walking*/ too</i><button type="button" id="bwboth" hidden></button>`;return d;};bwBox.addTo(map);
 const bwDraw=()=>{const v=shown(),both=BWBOTH[v]||[],b=$("bwboth"),all=v==="risk"?rkAll:v==="unusual"?unAll:[],in_=new Set(both.map(x=>x.c));if(!both.length||!bwRings)bwOnly=false;
+  /*?calm*/if(alsoFor!==(bwOnly?v:"")){alsoFor=bwOnly?v:"";alsoDrawn=bwOnly?in_:null;trimmed="";trim();renumber();}/*/calm*/
   b.hidden=!both.length||!bwRings;document.querySelector(".bwp").hidden=b.hidden;b.innerHTML=`Both: ${both.length}${bwOnly?' <span aria-hidden="true">×</span>':""}`;b.setAttribute("aria-pressed",bwOnly);b.setAttribute("aria-label",`Show only the ${both.length} intersections on this list for both biking and walking`);
-  for(const x of both)bwRings?x.ring.addTo(x.layer):x.ring.remove();for(const c of all){const el=c.getElement&&c.getElement(),dim=bwOnly&&!in_.has(c);if(el)el.style.opacity=dim?".12":"";}};
+  for(const x of both)bwRings&&x.layer.getLayers().includes(x.c)?x.ring.addTo(x.layer):x.layer.removeLayer(x.ring);for(const c of all){const el=c.getElement&&c.getElement(),dim=bwOnly&&!in_.has(c);if(el)el.style.opacity=dim?".12":"";}};
 const bwFlip=()=>{bwOnly=!bwOnly;bwDraw();bwSync();};
 $("bwboth").addEventListener("click",()=>{bwFlip();if(!$("bwboth").offsetParent)lg.getContainer().querySelector("summary")?.focus();}); // gone from a phone's map: the key has it
 // A phone's credit line leaves out the map library's name; the credits themselves stay.

@@ -750,7 +750,16 @@ such as a cyclist going straight and a car turning right the same way. On a
 screen narrower than 760 pixels, such as a phone's, the panel is under the map
 and the page scrolls as a whole: the controls, the map, then the panel at its
 full length; a row that leads to a place on the map brings the map back into
-view. Patterns
+view. On such a screen the header keeps the title, the biking and walking
+switch, the views and Filters. Search, Copy link and Print wait behind one
+button, which is open when the address looks for a street (`find=`), and the
+marks that Layers offers are in the map's own layers button. A button on the
+map gives it the whole screen (`body.maxed`); the same button or Escape puts
+everything back. Up to 480 pixels the lists are a sheet over the foot of the
+map with three places: its handle and one line, a peek, and the full height
+(a drag, a tap, the arrow keys, or the button at its corner). These choices
+last for the visit, in the browser's session storage, and are not in the
+address. Patterns
 are relative, so the same conflict from any approach counts once; with one
 intersection in view, each pattern also says which approaches it came from.
 Clicking a pattern picks out its crashes. A "Streets in view" table groups the
