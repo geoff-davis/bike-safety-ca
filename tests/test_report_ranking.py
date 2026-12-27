@@ -110,6 +110,7 @@ def test_each_corner_says_what_the_model_saw(tmp_path: Path) -> None:
     assert marks[0] == {
         "r": 1,
         "c": 1,
+        "si": None,  # the fixture's corners have no intersection number
         "n": "Elm Street / Oak Avenue",
         "lat": 34.05,
         "lon": -118.05,
