@@ -960,3 +960,6 @@ p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; ma
 .street-note p { margin: 0; }
 .street-note p + p { margin-top: 6px; }
 .street-line { display: block; }
+
+/* The line asking for a street change (change_tips.py): an email link, no use on paper. */
+@media print { .tell { display: none; } }

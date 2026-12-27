@@ -1019,6 +1019,22 @@ The map shows individual crash records and carries the TIMS and CCRS
 credits; it, its PDFs and the summary tables may be shared or published (see
 "Crash records").
 
+#### When someone tells us of a change
+
+City pages, intersection pages and the crash map's cards ask "Know of a change here,
+built or planned? Tell us." (`site/change_tips.py`), an email to the site's `contact`.
+Handle each message the same way:
+
+1. Find a public source: a city page, plan, council item or news story. A photo helps
+   to find one, and is not a source on its own.
+2. Built, with a source and a finish month: add it to the city's list in
+   `config/streets`, and answer whether it counts for people walking
+   (`walking_answers.yaml`). The four-year rule then applies as to any other
+   change: a paint-only change, or one ending at the corner, is `note_only`.
+3. Planned: a dated note only. It moves no corner.
+4. No source found: leave it out, and say so in the reply.
+5. Never write down who sent it, here or on the site.
+
 ## Bicycle injuries treated in hospital
 
 Police reports mostly cover crashes with cars. Hospital counts also catch the

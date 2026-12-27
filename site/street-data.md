@@ -110,3 +110,12 @@ The wiki pages linked here are written by the community and change over time; th
 ## Tell us
 
 If you know of a street change that should be on a crash timeline, a layer your city has published, or a place where the map or this site gets something wrong, write to [info@bikesafetyca.org](mailto:info@bikesafetyca.org), the address at the foot of every page. For a change at an intersection, say what changed, where, when, and a web address where anyone can check it.
+
+What happens to a street change you send:
+
+- Nothing is added automatically. We read each message, and look for a public source before adding anything.
+- A finished change with a source is recorded with its date and a link to the source.
+- A change that rebuilds the intersection itself can take it off the stand-out list for at least four years from when the work finished, while we watch it. After that we judge it on crashes since the change, once there are enough records to do so.
+- Other finished changes get a dated note, and the intersection stays on its lists. Paint alone is one example, and a project that ends at the intersection is another. Biking and walking are judged separately, so a change can count for one and not the other.
+- A planned change gets a dated note only. The intersection stays on its lists until the work is finished.
+- We don't publish who sent it.
