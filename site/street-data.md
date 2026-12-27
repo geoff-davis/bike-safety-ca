@@ -114,6 +114,8 @@ If you know of a street change that should be on a crash timeline, a layer your 
 What happens to a street change you send:
 
 - Nothing is added automatically. We read each message, and look for a public source before adding anything.
-- A finished change with a source is recorded with its date and a link to the source. If the intersection is on the stand-out list, we leave it off for four years while we watch it, then judge it on crashes since the change.
+- A finished change with a source is recorded with its date and a link to the source.
+- A change that rebuilds the intersection itself can take it off the stand-out list for at least four years from when the work finished, while we watch it. After that we judge it on crashes since the change, once there are enough records to do so.
+- Other finished changes get a dated note, and the intersection stays on its lists. Paint alone is one example, and a project that ends at the intersection is another. Biking and walking are judged separately, so a change can count for one and not the other.
 - A planned change gets a dated note only. The intersection stays on its lists until the work is finished.
 - We don't publish who sent it.

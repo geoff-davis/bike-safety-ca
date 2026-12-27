@@ -1029,7 +1029,8 @@ Handle each message the same way:
    to find one, and is not a source on its own.
 2. Built, with a source and a finish month: add it to the city's list in
    `config/streets`, and answer whether it counts for people walking
-   (`walking_answers.yaml`). The four-year rule then applies as to any other change.
+   (`walking_answers.yaml`). The four-year rule then applies as to any other
+   change: a paint-only change, or one ending at the corner, is `note_only`.
 3. Planned: a dated note only. It moves no corner.
 4. No source found: leave it out, and say so in the reply.
 5. Never write down who sent it, here or on the site.
