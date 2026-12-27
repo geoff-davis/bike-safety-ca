@@ -13,6 +13,8 @@ Why not just count past crashes? At any one intersection bike crashes are rare, 
 - **Risky intersections** are where the model expects the most bike crashes. They are mostly busy intersections: where there is a lot of traffic, there are a lot of crashes. This list shows where crashes concentrate.
 - **More crashes than similar intersections** names the intersections with more bike crashes on record than is typical for an intersection like them, so a quiet intersection can be on this list. The traffic on their streets, as the model estimates it, does not explain the extra crashes, so something about the intersection may. That can make them better places to look for a fix than the busiest intersections. The other explanation is that more people ride there than the streets suggest, and the records cannot tell the two apart.
 
+Both lists are about bike crashes. **Walking has its own lists.** The same method, given pedestrian crashes and told where shops and bus stops are, answers the same two questions for people on foot: [how the walking intersections are found](walking-intersections.md).
+
 ## Reasons to take it seriously
 
 - **It was tested on years it had not seen.** The model was built from crashes through 2020 and scored on crashes from 2021 to 2024, in 37 California cities that played no part in building it. In every one of the 37, its top intersections held more of the later bike crashes than a list of past bike crashes did. On average, the top of its list (from 1 intersection up to 5% of a city's intersections) held 29.3% of a city's later bike crashes at intersections, against 21.3% for a list of past bike crashes.

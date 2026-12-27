@@ -45,7 +45,9 @@ ranked["method"]  # "street-length model" or "hand-built blend"
 `streets` maps each intersection to the names of the streets that meet there.
 For a city whose tables you have built, `python -m bike_safety_ca.model`
 makes these inputs and writes the ranking (see "The intersection ranking").
-Oakland can be ranked by its pedestrian crashes too: see
+All 22 cities on the site have a walking map. A city whose settings have
+`walking: true` gets one, and it is ranked by its pedestrian crashes too if at
+least 100 of them were at intersections: see
 [the walking model](walking_model.md).
 
 With fewer than 100 bike crashes in all there is too little to fit the model, so
@@ -981,8 +983,9 @@ streets are cut at that edge and crashes beyond it are left off (even one
 whose report names the city: its place on record is what the map can show),
 and the
 area menu's second choice reads "within 300 m of Los Altos" instead of
-"whole area". The model, the rankings and the summaries still use the whole
-area. It needs a city limit.
+"whole area". The city's own summary leaves out the crashes beyond that edge
+too, so the city page and the map count the same ones. The model, the rankings
+and the area summary still use the whole area. It needs a city limit.
 
 A city whose limit runs down the middle of a street (Mountain View along El
 Camino Real) loses the corners on the far side, and the crashes filed by the
@@ -994,7 +997,7 @@ where they happened, whichever city filed them: corners within 30 m of the
 line count for the city on either side, and the rest of the margin feeds the
 model and the area's own figures (the area summary takes every crash in it).
 The city's summary still takes the crashes its table files under the city
-(`CITY`), so a crash just inside the line that the neighbour filed is in the
+(`CITY`) that its map shows, so a crash just inside the line that the neighbour filed is in the
 area's figures and not in the city's.
 
 A city on a county line (Palo Alto, beside San Mateo County) needs both

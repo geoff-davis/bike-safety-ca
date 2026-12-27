@@ -2973,7 +2973,7 @@ def test_a_method_page_s_link_to_another_works_on_github_and_on_the_site() -> No
     folder = Path(__file__).parents[1] / "site/methods"
     named = re.findall(r"\]\(([\w-]+\.(?:md|html))[#)]", (folder / "crashes.md").read_text())
     # The city-line paragraph links its section there too (site review 3, M4).
-    assert named == ["risky-intersections.md", "risky-intersections.md"]
+    assert set(named) == {"risky-intersections.md", "walking-intersections.md"}
     assert all((folder / n).is_file() for n in named)
     pages = {"crashes": ("", ""), "risky-intersections": ("", "")}
     body = (

@@ -4676,7 +4676,15 @@ def _tasks(body: str) -> str:
 def methods_index(site: Site) -> str:
     pages = methods(site)
     ours: list[str] = [
-        n for n in ("approach", "crashes", "risky-intersections", "hospital") if n in pages
+        n
+        for n in (
+            "approach",
+            "crashes",
+            "risky-intersections",
+            "walking-intersections",
+            "hospital",
+        )
+        if n in pages
     ]
     ours += [n for n in pages if n not in ours and not n.startswith("routes")]
     routes = [n for n in pages if n.startswith("routes")]
