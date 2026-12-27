@@ -182,13 +182,8 @@ def test_a_walking_ranking_is_refused_where_it_was_not_asked_for_or_tested(
     assert "bike" not in ranking.describe(summary)
 
 
-def test_oakland_alone_has_a_walking_ranking() -> None:
-    on = [
-        path.name
-        for path in sorted((ROOT / "config").glob("*.yaml"))
-        if "\nwalking: true" in path.read_text()
-    ]
-    assert on == ["oakland.yaml"] and config.load(ROOT / "config" / on[0]).walking
+def test_a_city_has_no_walking_ranking_unless_its_settings_say_so() -> None:
+    """The cities on the site have one (``test_walking_settings.py``)."""
     assert not SETTINGS.walking
 
 

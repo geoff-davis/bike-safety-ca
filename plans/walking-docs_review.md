@@ -96,3 +96,23 @@
 - No findings. Both pages match the supplied PR 564 rule. The report must name the city, and a restricted map excludes crashes beyond its coverage. The guide keeps the wider area summary and ranking separate.
 - The reverse diff check and 20 focused site tests passed. I used the handoff for PR 564’s pending implementation and the Los Altos example. I did not independently verify that PR or the underlying record.
 - Verdict: accepted
+
+## Loop 3
+
+- Loop ID and round: `walking-docs-3`, round 1 of at most 3. Loop 2 was accepted and pushed as `bb81344`.
+- Reviewer: `bsc-reviewer` (Codex); implementer `bsc-implementer`, as above
+- Expires (UTC): `2026-12-27T20:06:23Z`
+
+## Handoff, walking-docs-3, round 1
+
+- Tree: `28a004979711988248a5bb7446a3a3e9b6c57405`
+- Snapshot: `/tmp/bsc-review/walking-docs-3-r1/`. This is a merge of main (`c8b0a08`, PR 563, itself reviewed) into the branch, so `staged.diff` is mostly that pull request. Only the resolution is new.
+- Resolution to check: two conflicts, both in `docs/walking_model.md`, where the two branches said the same thing in slightly different words (the status line, and that all 22 cities have the setting). Main's words are kept.
+- Verification: `make check`, staged tree, 3,024 passed, 1 skipped.
+
+## Verdict, walking-docs-3, round 1
+
+- Tree: 28a004979711988248a5bb7446a3a3e9b6c57405
+- No findings. The two resolved passages in docs/walking_model.md update the status date and preserve the statement that all 22 cities enable walking. The test reading the 22 site configurations confirmed that claim. The walking Methods entry and the earlier city-count wording remain intact.
+- The reverse diff check and 23 focused tests passed. Review scope was the merge resolution and its interaction with the accepted documentation.
+- Verdict: accepted

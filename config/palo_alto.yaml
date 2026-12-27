@@ -6,6 +6,10 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
+walking: true
+walking_notes:
+  - >-
+    Pedestrian crash reports are missing from 2022 to 2025, so the real numbers are higher. Palo Alto has 1 to 5 pedestrian crashes a year on record in those years, against 21 to 39 a year in 2015 to 2019.
 holdout_windows:
   - [2018, 2019, 2022]
   - [2020, 2021, 2022]

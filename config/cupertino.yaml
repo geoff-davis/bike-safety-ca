@@ -6,6 +6,10 @@ crash_source: tims+ccrs
 # TIMS no longer offers 2014.
 first_year: 2015
 child_max_age: 18
+walking: true
+walking_notes:
+  - >-
+    Few pedestrian crashes are behind these lists, so read their order as a rough guide.
 holdout_windows:
   - [2018, 2019, 2022]
   - [2020, 2021, 2022]
