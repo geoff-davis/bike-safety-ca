@@ -154,7 +154,8 @@ def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict
     change, decided from its changed corners as they are now (``changes_file``), as when it
     is drawn: the states an earlier run wrote beside the biking ranking may be of older ones.
     Without ``changes_file`` those states are read, where there are any. ``n`` has the
-    crashes recorded at each, in the same order."""
+    crashes recorded at each and ``s`` its name, in the same order, and ``b`` the extent of every
+    corner that map ranks, listed or not: its south-west and north-east."""
     # They read the map's module, which reads this one.
     from bike_safety_ca.report import changed, corner_states, ranking
 
@@ -170,9 +171,19 @@ def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict
         "risk": ranking.markers(ranking.top(ranking_file, top, states), None),
         "unusual": odd["c"],
     }
-    return {
-        name: [f"{k['lat']:.6f},{k['lon']:.6f}" for k in rows] for name, rows in lists.items()
-    } | {"n": {name: [k["o"] for k in rows] for name, rows in lists.items()}}
+    return (
+        {name: [f"{k['lat']:.6f},{k['lon']:.6f}" for k in rows] for name, rows in lists.items()}
+        | {
+            key: {name: [k[of] for k in rows] for name, rows in lists.items()}
+            for key, of in (("n", "o"), ("s", "n"))
+        }
+        | {"b": _extent(ranking_file)}
+    )
+
+
+def _extent(ranking_file: Path) -> list[list[float]]:
+    places = pd.read_csv(ranking_file, usecols=["latitude", "longitude"])[["latitude", "longitude"]]
+    return [[round(float(v), 6) for v in end] for end in (places.min(), places.max())]
 
 
 # The kinds of street change that alter a street for people walking, whatever they were for.

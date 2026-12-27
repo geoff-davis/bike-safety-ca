@@ -197,6 +197,8 @@
   "gives it about": "arvioi noin",
   "gives": "antaa",
   "about ": "noin ",
+  "about {1}": "noin {1}",
+  " since {1}": " vuodesta {1}",
   "<b>{1}. {2}</b><br>{3} bike crash{4} on record over {5} miles ({6} km); the street model {7} {8}, {9}{10} of them between intersections.": "<b>{1}. {2}</b><br>{3} {3?kirjattu pyöräonnettomuus|kirjattua pyöräonnettomuutta} {6} km:n matkalla; katumalli {7} {8}, joista {9}{10} risteysten välillä.",
   "<option value=\"streets\">streets to study</option>": "<option value=\"streets\">tutkittavat kadut</option>",
   "<button type=\"button\" id=\"v-streets\" data-v=\"streets\" aria-pressed=\"false\"><span class=\"lg\">Streets to study</span><span class=\"sh\">Streets</span></button>": "<button type=\"button\" id=\"v-streets\" data-v=\"streets\" aria-pressed=\"false\"><span class=\"lg\">Tutkittavat kadut</span><span class=\"sh\">Kadut</span></button>",

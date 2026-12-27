@@ -6,10 +6,12 @@ import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pandas as pd
 import pytest
-from test_movement_page import _node, _page_script
+from test_movement_page import CORNER as SITE_
+from test_movement_page import _crash, _node, _page_script
 
 from bike_safety_ca import config
 from bike_safety_ca.model import street_note
@@ -118,9 +120,155 @@ def test_two_corners_very_close_together_are_not_taken_for_one(tmp_path: Path) -
 def test_the_switch_and_the_key_keep_what_the_reader_set() -> None:
     page = _page(other={"risk": [], "unusual": []})
     # Filters that mean the same on both maps go along; the box is set, never drawn again.
-    kept = re.search(r"BWKEEP=new Set\((\[.*?\])\)", page)
-    assert kept and {"who", "sev", "com", "dk"} <= set(json.loads(kept[1]))
+    kept = re.search(r"keep=new Set\((\[.*?\])\)", page)
+    assert kept and {"who", "sev", "com", "dk", "corner", "open"} <= set(json.loads(kept[1]))
     assert 'id="bwrings">' in page and 'k.querySelector("input").checked=bwRings' in page
+
+
+OTHER = {
+    "risk": [],
+    "unusual": ["34.050000,-118.050000", "34.060000,-118.040000"],
+    "n": {"risk": [], "unusual": [1, 9]},
+    "s": {"risk": [], "unusual": ["A / B", "Elm / <Oak>"]},
+}
+LISTED = {**CORNER, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05}
+
+
+def _opened(
+    search: str, walk: bool = False, listed: bool = False, other: Any = None, corners: Any = None
+) -> dict[str, str]:
+    """What a map with a switch shows at an address, and where its ways to the other map go."""
+    head = (
+        "T_.meta={'#bwsw a[aria-current]':T_.el('a'),'.bwp':T_.el('i')};T_.ids.bwboth=T_.el('b');"
+        "Object.getPrototypeOf(T_.el('i')).remove=()=>{};location.search="
+        + json.dumps(search)
+        + f";globalThis.BWHERE='{'walking' if walk else 'biking'}';globalThis.BWFILE='other.html';"
+    )
+    script = _page_script(
+        [_crash(si=7), _crash(si=7)],
+        sites=[SITE_],
+        unusual={"y": "2015 to 2025", "c": corners or [LISTED if listed else {**LISTED, "si": None, "lat": 34.02}]},
+        location=walking.place(CALIFORNIA) if walk else CALIFORNIA,
+        walking=walk,
+        other=other or OTHER,
+    )  # fmt: skip
+    return _node(
+        head,
+        script,
+        "const p=map._popup,on=p&&p.open,h=on?String(p.said):'';console.log(JSON.stringify({"
+        "said:h.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(),html:h,"
+        "url:(T_.url||'').split('#')[0],way:bwHref().split('#')[0],"
+        "hash:bwHref().split('#')[1].split(',')[0],"
+        'button:(/class="bwj" href="([^"#]*)/.exec(h)||[])[1]||\'\'}));',
+    )
+
+
+def test_the_way_over_takes_the_open_corner_along() -> None:
+    here = _opened("?view=unusual&corner=34.05000,-118.05000", listed=True)
+    assert here["said"].startswith("A / B Stand-out, 1 of 1 for biking")
+    assert here["way"] == "other.html?view=unusual&corner=34.050000,-118.050000"
+    assert here["hash"] == "walking"
+    # The line for the other map's list is a link to the corner there, with the right plural.
+    assert "Also a stand-out for walking: 1 pedestrian crash " in here["said"] + " "
+    assert here["button"].replace("&amp;", "&") == here["way"]
+    # With no pop-up open there is no corner to take.
+    assert _opened("?view=unusual", listed=True)["way"] == "other.html?view=unusual"
+
+
+def test_a_corner_on_no_list_here_still_says_what_is_recorded() -> None:
+    bike = _opened("?view=unusual&corner=34.05000,-118.05000")
+    assert "A / B 2 bike crashes here, not on a biking list." in bike["said"]
+    assert "See the 2 crashes" in bike["said"]
+    # The site's own script writes in these two places of every card.
+    assert all(f'<div class="{name}"></div>' in bike["html"] for name in ("stu", "stf"))
+    # Its address opens it again.
+    assert bike["url"] == "/map.html?view=unusual&corner=34.05000,-118.05000"
+    walk = _opened("?view=unusual&corner=34.05000,-118.05000", walk=True)
+    assert "A / B 2 pedestrian crashes here, not on a walking list." in walk["said"]
+    assert "Also a stand-out for biking: 1 bike crash" in walk["said"]
+
+
+def test_a_corner_with_nothing_here_has_the_other_map_s_name() -> None:
+    none = _opened("?view=unusual&corner=34.06000,-118.04000")
+    assert none["said"].startswith("Elm / <Oak>".replace("<", "&lt;").replace(">", "&gt;"))
+    assert "No bike crashes recorded here." in none["said"] and "data-see" not in none["html"]
+    # A list this map lacks: the recorded crashes, with the corner's pop-up, and again at its address.
+    lost = _opened("?view=risk&corner=34.05000,-118.05000")
+    assert "2 bike crashes here" in lost["said"]
+    assert lost["url"] == "/map.html?corner=34.05000,-118.05000&open=2"
+    assert _opened(lost["url"].removeprefix("/map.html"))["said"] == lost["said"]
+
+
+def test_a_place_out_of_reach_or_beside_a_corner() -> None:
+    assert _opened("?view=unusual&corner=35.00000,-118.05000")["said"] == ""
+    assert _opened("?view=unusual&corner=x,y")["said"] == ""
+    # The two maps can write one corner a last decimal apart.
+    near = _opened("?view=unusual&corner=34.05000,-118.05001", listed=True)
+    assert near["said"].startswith("A / B Stand-out, 1 of 1")
+
+
+def _lists(*corners: tuple[str, str, int]) -> dict[str, Any]:
+    place, names, counts = ([c[i] for c in corners] for i in range(3))
+    empty: list[Any] = []
+    return {"risk": empty, "unusual": place, "n": {"risk": empty, "unusual": counts}, "s": {"risk": empty, "unusual": names}}  # fmt: skip
+
+
+def test_two_corners_at_one_rounded_place_stay_apart_both_ways() -> None:
+    first, second = LISTED, {**LISTED, "si": 8, "n": "Second", "lon": -118.049999}
+    # The one with both moves Second's key; its way over still gives Second's own place.
+    there = _lists(("34.050000,-118.049999", "Second", 5))
+    both = _opened(
+        "?view=unusual&corner=34.050000,-118.049999", corners=[first, second], other=there
+    )
+    assert both["said"].startswith("Second Stand-out")
+    assert "Also a stand-out for walking: 5 pedestrian crashes" in both["said"]
+    for way in (both["way"], both["button"].replace("&amp;", "&")):
+        assert way == "other.html?view=unusual&corner=34.050000,-118.049999"
+    # And from the map with Second alone, to the one with both and back.
+    here = _lists(("34.050000,-118.050000", "A / B", 4), ("34.050000,-118.049999", "Second", 5))
+    alone = _opened("?view=unusual&corner=34.050000,-118.049999", corners=[second], other=here)
+    assert alone["said"].startswith("Second") and "5 pedestrian crashes" in alone["said"]
+    assert alone["way"].endswith("corner=34.050000,-118.049999")
+    # A map with A / B alone does not show A / B for Second, on arrival or at its own address again.
+    lacks = _opened("?view=unusual&corner=34.050000,-118.049999", corners=[first], other=there)
+    assert lacks["said"].startswith("Second No bike crashes recorded here.")
+    # Its card's link is to Second there, with Second's count, whether or not the other map lists A / B as well.
+    for other in (there, here):
+        card = _opened("?view=unusual&corner=34.050000,-118.049999", corners=[first], other=other)
+        assert card["said"].startswith("Second No bike crashes recorded here.")
+        assert "Also a stand-out for walking: 5 pedestrian crashes" in card["said"]
+        for way in (card["way"], card["button"].replace("&amp;", "&")):
+            assert way == "other.html?view=unusual&corner=34.050000,-118.049999"
+    assert _opened(lacks["url"].removeprefix("/map.html"), corners=[first], other=there)["said"] == lacks["said"]  # fmt: skip
+    # Nor does a map with neither, where the other map has two that round to one place: each keeps its own name and count.
+    two = _lists(("34.060000,-118.040000", "First", 4), ("34.060000,-118.039999", "Second", 5))
+    for place, name, crashes in (("-118.040000", "First", 4), ("-118.039999", "Second", 5)):
+        for walk, kind in ((False, "bike"), (True, "pedestrian")):
+            card = _opened(f"?view=unusual&corner=34.060000,{place}", walk=walk, other=two)
+            assert card["said"].startswith(f"{name} No {kind} crashes recorded here."), card
+            assert f": {crashes} " in card["said"]
+            for way in (card["way"], card["button"].replace("&amp;", "&")):
+                assert way == f"other.html?view=unusual&corner=34.060000,{place}"
+            assert f"corner=34.060000,{place}" in card["url"]
+            again = _opened(card["url"].removeprefix("/map.html"), walk=walk, other=two)
+            assert again["said"] == card["said"]
+
+
+def test_a_corner_the_other_map_has_on_no_list_has_its_card() -> None:
+    none = _lists()
+    far = _opened("?corner=34.06000,-118.04000&open=1", other=none)
+    assert far["said"].startswith("This intersection No bike crashes recorded here.")
+    assert far["url"] == "/map.html?corner=34.06000,-118.04000&open=2"
+    assert _opened(far["url"].removeprefix("/map.html"), other=none)["said"] == far["said"]
+    assert far["way"].endswith("?corner=34.06000,-118.04000&open=2")
+    assert _opened("?corner=34.20000,-118.05000&open=1", other=none)["said"] == ""
+    # The other map says how far its corners reach: any within that has its card, and nothing beyond.
+    wide = none | {"b": [[34.05, -118.05], [34.08, -118.04]]}
+    for walk in (False, True):
+        edge = _opened("?corner=34.080000,-118.050000&open=1", walk=walk, other=wide)
+        assert edge["said"].startswith("This intersection No "), edge
+        assert "corner=34.080000,-118.050000&open=2" in edge["way"]
+        assert _opened("?corner=34.081000,-118.050000&open=1", walk=walk, other=wide)["said"] == ""
 
 
 def test_on_a_phone_both_waits_in_the_key() -> None:
@@ -206,10 +354,14 @@ def test_each_map_s_marks_of_the_other_list_leave_out_changed_corners(tmp_path: 
     for state, listed in (("watching", []), ("cleared", []), ("noted", [here])):
         changes.write_text(json.dumps({"corners": [row | {"state": state}]}))
         assert walking.both(walk, 1, changes) == {
-            "risk": ["34.200000,-117.800000"], "unusual": listed, "n": {"risk": [1], "unusual": [9] * len(listed)}
+            "risk": ["34.200000,-117.800000"], "unusual": listed, "n": {"risk": [1], "unusual": [9] * len(listed)},
+            "s": {"risk": ["Elm St / 1st Ave"], "unusual": ["Ash St / 1st Ave"] * len(listed)},
+            "b": [[34.1, -117.8], [34.2, -117.7]],  # every corner of the ranking
         }  # fmt: skip
         assert walking.both(bike, 1, changes) == {
-            "risk": [here], "unusual": listed, "n": {"risk": [9], "unusual": [9] * len(listed)}
+            "risk": [here], "unusual": listed, "n": {"risk": [9], "unusual": [9] * len(listed)},
+            "s": {"risk": ["Ash St / 1st Ave"], "unusual": ["Ash St / 1st Ave"] * len(listed)},
+            "b": [[34.1, -117.8], [34.2, -117.7]],  # every corner of the ranking
         }  # fmt: skip
     changes.unlink()  # no changed corners
     for other in (walk, bike):
@@ -230,6 +382,8 @@ def test_the_biking_ranking_s_files_are_not_read_for_the_walking_one(tmp_path: P
         assert walking.both(walk, 1) == {
             "risk": ["34.200000,-117.800000"], "unusual": ["34.100000,-117.700000"],
             "n": {"risk": [1], "unusual": [9]},
+            "s": {"risk": ["Elm St / 1st Ave"], "unusual": ["Ash St / 1st Ave"]},
+            "b": [[34.1, -117.8], [34.2, -117.7]],  # every corner of the ranking
         }  # fmt: skip
         assert walking.both(bike, 1)["risk"] == ["34.100000,-117.700000"]
         assert decide(walk).data["corners"]

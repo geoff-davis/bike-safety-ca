@@ -362,7 +362,10 @@ class Data:
         out = []
         for corner in corners:
             lines = [self.sentence(line) for line in corner["wl"]]
-            out.append({**corner, "w": " ".join(lines), "wl": lines})
+            row = {**corner, "w": " ".join(lines), "wl": lines}
+            if corner.get("p"):  # the kind of crash its crashes share, as in ``kinds``
+                row["p"] = [self(v) if isinstance(v, str) else v for v in corner["p"]]
+            out.append(row)
         return out
 
     def circles(self, found: Mapping[str, Any]) -> dict[str, Any]:
