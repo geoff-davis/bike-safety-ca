@@ -15,7 +15,9 @@ from typing import Any, cast
 import pandas as pd
 import pytest
 from test_few_crashes import (
+    CLEAR,
     CORNERS,
+    FEW,
     FEW_SAID,
     _alder_changed,
     _city,
@@ -93,9 +95,9 @@ def test_a_school_kept_corner_fills_the_city_page_s_remaining_rows(
     city = _city(tmp_path / "root", CORNERS[:3], made)
     page = (city / "index.html").read_text()
     assert _rows(page) == [
-        ("Birch", "Hard to explain by chance"),
-        ("Cedar", "Hard to explain by chance"),
-        ("Alder", FEW_SAID),
+        ("Birch", CLEAR),
+        ("Cedar", CLEAR),
+        ("Alder", FEW),
     ]
     table = page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     assert (
@@ -136,7 +138,7 @@ def test_a_school_kept_corner_never_pushes_out_a_stronger_one(
     assert "school routes" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     # Under "Show more", seventh as on the map, with both lines; its page (from the risky
     # list) says both too.
-    assert _rows(page, folded=True) == [("Gum", "Hard to explain by chance"), ("Alder", FEW_SAID)]
+    assert _rows(page, folded=True) == [("Gum", CLEAR), ("Alder", FEW)]
     fold = page[
         page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
     ]

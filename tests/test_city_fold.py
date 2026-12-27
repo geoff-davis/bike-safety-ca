@@ -122,7 +122,7 @@ def test_the_risky_list_folds_ranks_6_to_20_with_their_change_notes(tmp_path: Pa
         in row
     )
     # Each folded row is labelled for a phone, as the table's are.
-    assert 'data-label="Recorded"' in fold
+    assert 'data-label="Expected per 10 years"' in fold and "Recorded" not in fold
     # Gum, 7th, has no page: its row has no page link, and the fold makes none.
     gum = fold[fold.index("Gum Street") :].split("</tr>")[0]
     assert "corner-page" not in gum and not (city / "corner" / "gum-street-first-street").exists()
@@ -149,9 +149,7 @@ def test_the_stand_out_fold_stops_at_the_crash_map_s_tenth(tmp_path: Path) -> No
     assert "The table shows the first 5 of " in page
     # Alder, weak, is the map's 27th: past the fold, said to be left out.
     assert "Alder" not in [name for name, _ in _rows(page, folded=True)]
-    assert (
-        "Another intersection has only 2 bike crashes, too few to be sure. It is at the end" in page
-    )
+    assert "Another intersection has only 2 bike crashes. It is at the end" in page
 
 
 def test_the_finding_above_the_stand_out_table_is_the_test_s_not_a_city_total(
@@ -371,10 +369,11 @@ def test_a_table_left_empty_still_folds_the_crash_map_s_first(tmp_path: Path) ->
     assert section.index('<details class="fold">') < section.index('<table class="corners"')
     assert _numbers(page, folded=True) == [1]
     assert "Show rank 1</summary>" in page
-    assert "too few to be sure, so none is in the table.</p>" in page
+    assert "has only 2 bike crashes, so none is in the table.</p>" in page
     assert (
         " The one intersection on this list has had only 2 bike crashes, too few to be sure"
-        " it stands out.</p>" in page
+        " it stands out. Where nothing is suggested, start with the police reports and a"
+        " visit.</p>" in page
     )
     assert "See these intersections on the map" in page
     assert "is not listed here" not in page

@@ -222,13 +222,13 @@ def test_a_list_emptied_by_watched_corners_says_so(monkeypatch: Any, tmp_path: P
     from bike_safety_ca.site import build
 
     full = pd.DataFrame({"latitude": [37.0, 37.01], "longitude": [-122.0, -122.0]})
-    for name, value in {
-        "map_shared": {},
-        "map_holds": False,
+    empty: dict[str, Any] = {
+        "map_spots": {},
         "map_places": {"unusual": {}},
         "ranked_years": None,
         "shows_unusual": False,
-    }.items():
+    }
+    for name, value in empty.items():
         monkeypatch.setattr(build, name, lambda city, value=value: value)
     monkeypatch.setattr(build, "unusual", lambda city, watched=False: full if watched else full[:0])
     city = cast(build.City, types.SimpleNamespace(folder=tmp_path, files="city", name="City"))

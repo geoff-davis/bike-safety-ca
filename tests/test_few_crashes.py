@@ -23,6 +23,7 @@ from bike_safety_ca.report import changed, corner_states, ranking
 from bike_safety_ca.site import build as site
 
 FEW_SAID = "Only 2 crashes: too few to be sure"
+FEW, MAYBE, CLEAR = "2 crashes", "could be chance", "clear"  # a city page row (``_rows``)
 
 
 def test_the_one_rule_for_too_few_crashes() -> None:
@@ -280,7 +281,9 @@ def _city(
 
 def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     """The stand-out table's rows (``folded``: those under its "Show more" fold): each
-    corner's first street and what Chance says."""
+    corner's first street, and ``FEW`` for 2 crashes, ``MAYBE`` where "Why here" says it
+    could still be chance, else ``CLEAR``. The section's opening gives the one caution for
+    the corners with 2 crashes."""
     table = page[page.index('<h2 id="unusual"') :]
     if folded:
         table = table[table.index('<details class="fold">') :]
@@ -289,8 +292,10 @@ def _rows(page: str, folded: bool = False) -> list[tuple[str, str]]:
     for row in table.split("<tr>")[2:]:
         cell = row.split('data-label="Intersection">')[1]
         name = cell.removeprefix("<a ").split(">", 1)[1] if cell.startswith("<a ") else cell
-        said = row.split('data-label="Evidence">')[1].split("<")[0]
-        found.append((name.split(" ")[0], said))
+        why = row.split("<b>Why here:</b> ")[1].split("</td>")[0]
+        few, maybe = why.startswith("2 bike crashes"), "Could still be chance." in why
+        assert not (few and ("Worth looking at" in why or maybe))
+        found.append((name.split(" ")[0], FEW if few else MAYBE if maybe else CLEAR))
     return found
 
 
@@ -318,16 +323,16 @@ def test_the_city_page_keeps_weak_corners_out_of_its_top_five(tmp_path: Path) ->
     # Alder has the most extra crashes but rests on 2, none serious: not among the five.
     # Cedar, with 3 and one serious, keeps its place and its wording.
     assert _rows(page) == [
-        ("Birch", "Hard to explain by chance"),
-        ("Cedar", "Hard to explain by chance"),
-        ("Dogwood", "Could still be chance"),
-        ("Elder", "Hard to explain by chance"),
-        ("Fir", "Hard to explain by chance"),
+        ("Birch", CLEAR),
+        ("Cedar", CLEAR),
+        ("Dogwood", MAYBE),
+        ("Elder", CLEAR),
+        ("Fir", CLEAR),
     ]
     assert "Alder" not in page[page.index('<h2 id="unusual"') :].split("</table>")[0]
     # Under "Show more", the rest of the crash map's first 10, numbered as on the map:
     # Gum, then Alder with its words for too few crashes (Geoff, 2026-12-19).
-    assert _rows(page, folded=True) == [("Gum", "Hard to explain by chance"), ("Alder", FEW_SAID)]
+    assert _rows(page, folded=True) == [("Gum", CLEAR), ("Alder", FEW)]
     assert _numbers(page) == [1, 2, 3, 4, 5] and _numbers(page, folded=True) == [6, 7]
     assert '<th class="n">Map #</th>' not in page
     assert "One intersection with only 2 bike crashes is not listed here" not in page
@@ -354,8 +359,8 @@ def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
     city = _city(tmp_path, CORNERS[:3])
     page = (city / "index.html").read_text()
     assert _rows(page) == [
-        ("Birch", "Hard to explain by chance"),
-        ("Cedar", "Hard to explain by chance"),
+        ("Birch", CLEAR),
+        ("Cedar", CLEAR),
     ]
     # Alder has the most extra crashes of the three, so the page does not say these two
     # have the most (FW-03).
@@ -364,7 +369,7 @@ def test_a_weak_corner_never_fills_a_top_five_place(tmp_path: Path) -> None:
         "The table shows the first 2 of 3. Intersections with more than 2 crashes come first."
         " Those with only 2 come after." in page
     )
-    assert _rows(page, folded=True) == [("Alder", FEW_SAID)]
+    assert _rows(page, folded=True) == [("Alder", FEW)]
     assert "See all 3 on the map" not in page  # this map has no stand-out view
     cedar = (city / "corner" / "cedar-street-first-street" / "index.html").read_text()
     assert "Hard to explain by chance." in cedar and "too few" not in cedar
@@ -510,7 +515,7 @@ def test_a_watched_corner_that_is_not_weak_is_not_among_the_weak_pages(
     assert (city / "corner" / "birch-street-first-street" / "index.html").exists()
     page = (city / "index.html").read_text()
     assert "Their pages:" not in page
-    assert _rows(page, folded=True) == [("Alder", FEW_SAID)]
+    assert _rows(page, folded=True) == [("Alder", FEW)]
     assert _numbers(page, folded=True) == [6]
     fold = page[
         page.index('<details class="fold"><summary>Show rank', page.index('id="unusual"')) :
