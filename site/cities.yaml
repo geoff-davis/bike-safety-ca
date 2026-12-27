@@ -16,10 +16,10 @@ url: https://bikesafetyca.org
 # (1200 x 630, under images/; it needs url above, since a card names it by its whole
 # address). The picture is a crop of a crash map, so it carries the TIMS and CCRS credit.
 share:
-  title: "Bike Safety CA: where Bay Area bike crashes happen, and where to fix next"
+  title: "Bike Safety CA: where people biking and walking are hurt, and where to fix next"
   description: >-
     Crash maps, risk rankings and reports for 22 Bay Area cities, showing which
-    intersections to make safer for bikes first.
+    intersections to make safer for biking and walking first.
   image: images/share.png
   alt: >-
     Bike Safety CA: where should Bay Area cities fix streets for bikes first? Beside it,
