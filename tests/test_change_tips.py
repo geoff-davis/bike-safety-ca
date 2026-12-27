@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import dataclasses
 import html
+import json
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from test_site import _kept_town
 
 from bike_safety_ca.site import build, change_tips
 
@@ -68,3 +71,54 @@ def test_the_rules_are_on_the_page_the_line_leads_to() -> None:
     rules = page[page.index("## Tell us") :]
     for said in ("Nothing is added automatically", "source", "four years", "publish who sent it"):
         assert said in rules
+
+
+def test_a_page_without_the_guide_to_lead_to_has_no_link_to_it() -> None:
+    said = change_tips.line(TO, PLACE, "x", None)
+    assert said.endswith(f"at {TO}.</p>") and "how-to" not in said
+
+
+@pytest.mark.parametrize("guide", [True, False])
+def test_a_built_site_asks_on_its_city_corner_and_kept_pages_and_its_map(
+    tmp_path: Path, guide: bool
+) -> None:
+    # The build itself refuses a link to a missing page, so a site without the guide builds.
+    config = _kept_town(tmp_path, "exampleton/corner/pine-street-main-street\n")
+    config.write_text(config.read_text() + f"contact: {TO}\nurl: https://example.org\n")
+    if guide:
+        (tmp_path / "how-to.md").write_text("# Finding your way\n\nStart.\n")
+        (tmp_path / "street-data.md").write_text("# Street data\n\n## Tell us\n\nWords.\n")
+    drawn = tmp_path / "out" / "exampleton" / "exampleton-crash-map.html"
+    drawn.write_text("<html><body>map<!--function cornerCard(--></body></html>")
+    loaded = build.load(config, tmp_path)
+    out = tmp_path / "site"
+    build.build(loaded, out, thumbnails=False)
+    listed, kept = "elm-street-main-street", "pine-street-main-street"
+    for page, place, up in (
+        ("exampleton", "Exampleton", "../"),
+        (f"exampleton/corner/{listed}", "Elm Street / Main Street, Exampleton", "../../../"),
+        (f"exampleton/corner/{kept}", "Pine Street / Main Street, Exampleton", "../../../"),
+    ):
+        said = (out / page / "index.html").read_text()
+        assert said.count(change_tips.ASK) == 1, page
+        lines = re.findall(r'<p class="tell">.*?</p>', said)
+        assert len(lines) == 1
+        to, subject, body = _mail(lines[0])
+        assert to == TO and subject == f"Street change: {place}"
+        assert body.startswith(f"{place}\r\nhttps://example.org/{page}/")
+        assert (f'href="{up}{change_tips.RULES_AT}"' in lines[0]) is guide
+    crash_map = (out / "exampleton" / "crash-map.html").read_text()
+    assert crash_map.count(json.dumps(change_tips.ASK)) == 1
+    assert (f'"rules": "../{change_tips.RULES_AT}"' in crash_map) is guide
+
+
+def test_a_city_page_says_there_is_no_change_list_only_where_there_is_none(tmp_path: Path) -> None:
+    site = build.load(_kept_town(tmp_path, ""), tmp_path)
+    site = dataclasses.replace(site, contact=TO, repo=tmp_path)
+    streets = tmp_path / "config" / "streets"
+    streets.mkdir(parents=True, exist_ok=True)
+    (streets / "one.yaml").write_text("[]\n")
+    (streets / "change_files.yaml").write_text("exampleton: [one.yaml]\n")
+    said = {c.id: build._tell(site, c) for c in site.cities}
+    assert change_tips.NO_LIST not in said["exampleton"] and change_tips.ASK in said["exampleton"]
+    assert said["plainville"].startswith(f'<p class="tell">{change_tips.NO_LIST} {change_tips.ASK}')

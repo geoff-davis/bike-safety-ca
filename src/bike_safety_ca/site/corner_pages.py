@@ -545,7 +545,7 @@ def _tell(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
         site.contact,
         f"{corner['name']}, {city.name}",
         f"{site.url or ''}/{at}".lstrip("/"),
-        "../../../",
+        build.tell_root(site, "../../../"),
     )
 
 

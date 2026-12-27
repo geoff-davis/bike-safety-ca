@@ -44,17 +44,19 @@ def href(contact: str, place: str, address: str) -> str:
     return f"mailto:{contact}?subject={subject}&body={quote(body.replace(chr(10), chr(13) + chr(10)), safe='')}"
 
 
-def line(contact: str, place: str, address: str, root: str, before: str = "") -> str:
+def line(contact: str, place: str, address: str, root: str | None, before: str = "") -> str:
     """The line for a page, or "" where the site has no email address. ``root`` leads
-    from the page to the site's top; ``before`` is a sentence said ahead of it."""
+    from the page to the site's top, for a link to what is done with a message; None on a
+    site without that page. ``before`` is a sentence said ahead of the line."""
     if not EMAIL.fullmatch(contact):
         return ""
     e = html.escape
+    rules = f' <a href="{e(root + RULES_AT)}">{RULES}</a>.' if root is not None else ""
     return (
         f'<p class="tell">{e(before)}{" " if before else ""}{ASK}'
         f' <a href="{e(href(contact, place, address))}"'
         f' aria-label="{e(f"{TELL} about a change at {place}, by email")}">{TELL}</a>'
-        f' at {e(contact)}. <a href="{e(root + RULES_AT)}">{RULES}</a>.</p>'
+        f" at {e(contact)}.{rules}</p>"
     )
 
 
@@ -72,13 +74,13 @@ HOOK = (
     "q(T.body.replace('{place}',()=>place).replace('{address}',()=>location.href).replace(/\\n/g,'\\r\\n'));};"
     "l.className='tell';a.textContent=T.tell;a.setAttribute('aria-label',T.label.replace('{place}',()=>place));"
     "r.href=T.rules;r.textContent=T.rulesSay;aim();for(const t of ['pointerdown','focus','click'])a.addEventListener(t,aim);"
-    "l.append(T.ask+' ',a,' '+T.at+'. ',r,'.');d.querySelector('summary').after(l);},"
+    "l.append(T.ask+' ',a,' '+T.at+'.');if(T.rules)l.append(' ',r,'.');d.querySelector('summary').after(l);},"
     "see=p=>{if(!p._tell){p._tell=1;p.on('contentupdate',()=>put(p));}put(p);};"
     "map.on('popupopen',e=>see(e.popup));if(map._popup&&map._popup._map)see(map._popup);})();</script>"
 )
 
 
-def add(crash_map: Path, contact: str, city: str, root: str) -> bool:
+def add(crash_map: Path, contact: str, city: str, root: str | None) -> bool:
     """Give a city's crash map the line in its corners' cards; False, and the page as it
     was, for a site with no address or a map drawn before the cards."""
     text = crash_map.read_text()
@@ -87,7 +89,7 @@ def add(crash_map: Path, contact: str, city: str, root: str) -> bool:
     said = {
         "to": contact, "city": city, "ask": ASK, "tell": TELL, "at": f"at {contact}",
         "label": f"{TELL} about a change at {{place}}, by email", "modes": MODES,
-        "subject": SUBJECT, "body": BODY, "rules": root + RULES_AT, "rulesSay": RULES,
+        "subject": SUBJECT, "body": BODY, "rules": "" if root is None else root + RULES_AT, "rulesSay": RULES,
     }  # fmt: skip
     # "</" would end the script early, wherever a name brought it.
     block = HOOK % json.dumps(said, ensure_ascii=False).replace("</", "<\\/")

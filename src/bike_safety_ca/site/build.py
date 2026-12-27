@@ -1924,13 +1924,18 @@ def _watching(city: City, pages: Callable[[], corner_pages.Pages]) -> str:
     )
 
 
+def tell_root(site: Site, root: str) -> str | None:
+    """``root``, for ``change_tips``' link to the street data page; None without that page."""
+    return root if street_data(site) else None
+
+
 def _tell(site: Site, city: City) -> str:
     """The city's line asking for a change made or planned (``change_tips``), and, where
     no street change list names the city, that we have none for it yet."""
     lists = site.repo and change_files.of(city.name, site.repo / "config" / "streets")
     page = f"{site.url or ''}/{city.id}/index.html".lstrip("/")
     before = "" if lists else change_tips.NO_LIST
-    return change_tips.line(site.contact, city.name, page, "../", before)
+    return change_tips.line(site.contact, city.name, page, tell_root(site, "../"), before)
 
 
 def _years_words(n: int) -> str:
@@ -6212,7 +6217,8 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             local_crash_links(out / city.id / "crash-map.html", "../", methods(site)[CRASH_PAGE][1])
         # The crash map's pop-ups link to the route studies with routes through the corner.
         route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
-        change_tips.add(out / city.id / "crash-map.html", site.contact, city.name, "../")
+        rules = tell_root(site, "../")
+        change_tips.add(out / city.id / "crash-map.html", site.contact, city.name, rules)
         if walking_map(city, out / city.id):
             add_bar(
                 out / city.id / WALKING_MAP,
@@ -6225,7 +6231,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             )
             dress_crash_map(out / city.id / WALKING_MAP, site, city.name, "pedestrian")
             route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
-            change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, "../")
+            change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, rules)
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
