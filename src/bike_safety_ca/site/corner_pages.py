@@ -21,7 +21,7 @@ from urllib.parse import quote
 import pandas as pd
 
 from bike_safety_ca.report import changed, corner_states, ranking
-from bike_safety_ca.site import build, corner_history
+from bike_safety_ca.site import build, change_tips, corner_history
 
 FOLDER = "corner"
 
@@ -337,6 +337,7 @@ def page(
         f'<p class="lead">{e(said[0])}</p>'
         + "".join(f"<p>{e(more)}</p>" for more in said[1:])
         + (f'<p class="change-note">{e(change)}</p>' if change else "")
+        + _tell(site, city, corner)
         + build.caution_block(city)
         + f'<ul class="corner-facts">{"".join(ranks)}</ul>'
         + _street_note(city, corner)
@@ -537,6 +538,17 @@ def _still_listed(city: build.City, corner: dict[str, Any]) -> str:
     return lead
 
 
+def _tell(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
+    """The line asking for a change made or planned at the corner (``change_tips``)."""
+    at = f"{city.id}/{FOLDER}/{corner['slug']}/index.html"
+    return change_tips.line(
+        site.contact,
+        f"{corner['name']}, {city.name}",
+        f"{site.url or ''}/{at}".lstrip("/"),
+        "../../../",
+    )
+
+
 def kept_page(
     site: build.Site, city: build.City, corner: dict[str, Any], data: dict[str, Any] | None = None
 ) -> str:
@@ -555,6 +567,7 @@ def kept_page(
         " records come in and as the way intersections are compared is updated. The page"
         " stays here because its address may have been shared.</p>"
         + (f'<p class="change-note">{e(change)}</p>' if change else "")
+        + _tell(site, city, corner)
         + build.caution_block(city)
         + _street_note(city, corner)
         + f'<p><a class="button" href="{e(crash_map)}">Open on the crash map</a></p>'

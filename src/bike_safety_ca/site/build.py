@@ -55,7 +55,7 @@ from bike_safety_ca.model import few_crashes
 from bike_safety_ca.report import changed, corner_states, movement, ranking
 from bike_safety_ca.report.movement import SCRIPT_SAFE
 from bike_safety_ca.report.places import CALIFORNIA as RECORDS
-from bike_safety_ca.site import route_links, route_popups, share, top_maps
+from bike_safety_ca.site import change_tips, route_links, route_popups, share, top_maps
 from crash_corners import crash_history
 
 MAX_BYTES = 25 * 1024 * 1024  # Cloudflare Pages' limit for one file
@@ -105,7 +105,7 @@ ACCENT = "#17643a"
 # Public Sans itself); the site's bar on it loads Public Sans (see add_bar).
 SYSTEM_STACK = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'
 FONT_STACK = f'"Public Sans",{SYSTEM_STACK}'
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+EMAIL = change_tips.EMAIL
 # A small picture for each kind of content, keyed by the id of its section on a city
 # page. Drawn on a 24-unit square in the line style of the mark's bicycle; the
 # hospital cross is solid, so that it reads as a cross and not as a plus sign, and
@@ -1924,6 +1924,15 @@ def _watching(city: City, pages: Callable[[], corner_pages.Pages]) -> str:
     )
 
 
+def _tell(site: Site, city: City) -> str:
+    """The city's line asking for a change made or planned (``change_tips``), and, where
+    no street change list names the city, that we have none for it yet."""
+    lists = site.repo and change_files.of(city.name, site.repo / "config" / "streets")
+    page = f"{site.url or ''}/{city.id}/index.html".lstrip("/")
+    before = "" if lists else change_tips.NO_LIST
+    return change_tips.line(site.contact, city.name, page, "../", before)
+
+
 def _years_words(n: int) -> str:
     """A watch's length as the site says it: "four years"."""
     words = {1: "one year", 2: "two years", 3: "three years", 4: "four years", 5: "five years"}
@@ -2697,6 +2706,7 @@ def city_page(
             if standout
             else ""
         )
+        + _tell(site, city)
         + BACK
     )
     if top:
@@ -6202,6 +6212,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             local_crash_links(out / city.id / "crash-map.html", "../", methods(site)[CRASH_PAGE][1])
         # The crash map's pop-ups link to the route studies with routes through the corner.
         route_links.add(out / city.id / "crash-map.html", study_links(out / city.id, city))
+        change_tips.add(out / city.id / "crash-map.html", site.contact, city.name, "../")
         if walking_map(city, out / city.id):
             add_bar(
                 out / city.id / WALKING_MAP,
@@ -6214,6 +6225,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             )
             dress_crash_map(out / city.id / WALKING_MAP, site, city.name, "pedestrian")
             route_links.add(out / city.id / WALKING_MAP, study_links(out / city.id, city))
+            change_tips.add(out / city.id / WALKING_MAP, site.contact, city.name, "../")
         for study in route_studies(city):
             folder = out / city.id / f"routes-{_slug(study['study'])}"
             home = (city.name, "../index.html")
