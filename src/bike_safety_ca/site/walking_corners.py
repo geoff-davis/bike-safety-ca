@@ -73,9 +73,16 @@ def _span(said: object) -> tuple[int, int] | None:
 
 
 def severities(page: str) -> tuple[int, int, int]:
-    """How many crashes a crash map or a walking map has inside the city, and how many of
-    them were fatal and serious."""
-    inside = [c["sv"] for c in _held(page, "DATA") or [] if c.get("la")]
+    """How many crashes the city had, by its crash map or walking map, and how many of them
+    were fatal and serious. The map says so itself (``movement.in_town``), by the rule of
+    the city's summary: recorded in the city and placed inside its outline, where the map
+    shows it. A map drawn
+    before it did is counted, without the crashes it marks as just outside (``eg``)."""
+    town = _held(page, "TOWN")
+    if isinstance(town, dict):
+        return sum(town.values()), town.get("1", 0), town.get("2", 0)
+    held = _held(page, "DATA") or []
+    inside = [c["sv"] for c in held if c.get("la") and not c.get("eg")]
     return len(inside), inside.count("1"), inside.count("2")
 
 

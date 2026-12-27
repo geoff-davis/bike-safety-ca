@@ -1,6 +1,6 @@
 # How to use this site
 
-This site is for people who want walking and cycling to be safer where they live: advocates, Safe Routes to School volunteers, parents and city staff. It shows where cyclists have been hurt, which intersections a crash model flags, and where walking and cycling routes meet traffic.
+This site is for people who want walking and cycling to be safer where they live: advocates, Safe Routes to School volunteers, parents and city staff. It shows where people biking and walking have been hurt, which intersections a crash model flags, and where walking and cycling routes meet traffic.
 
 Pick what you came to do:
 
@@ -19,12 +19,12 @@ The pictures are of a demo city, Claremont. Its streets are real, but every cras
 
 On the [front page](../index.html), choose a city under **Or pick a city** and press **See city overview** to open its page. The same menu is over the four boxes further down: pick a city in either one and each box shows that city's figure and a link to its map or list. **Use my location** picks the city for you. Your browser asks first, the city is worked out on your own device, and your location is not sent to this site or saved by it.
 
-Each city has one page, with up to four parts. Its counts and the two lists of intersections come first, as in the picture, and a row of links under them goes to the other parts.
+Each city has one page, with up to four parts. Its counts and the lists of intersections come first, as in the picture, and a row of links under them goes to the other parts.
 
 | Part of the city's page | What it shows | What it is good for |
 | --- | --- | --- |
-| **Crash map** | Every injury crash involving a cyclist that police recorded, on a map you can filter | Seeing what has happened on a street or at an intersection, and how |
-| **The two lists of intersections** | At the top of the page, with a map. **Stand-out** lists the ones with more bike crashes on record than a similar intersection would usually have. **Risky** lists the ones a crash model ranks highest, from each one's own record and the record of similar intersections | Finding intersections worth a look, including busy ones with no bike crash on record and quiet ones with more crashes than similar intersections |
+| **Crash maps** | Every injury crash involving a cyclist that police recorded, on a map you can filter. A second map does the same for people walking | Seeing what has happened on a street or at an intersection, and how |
+| **The lists of intersections** | At the top of the page, with a map. **Stand-out** lists the ones with more bike crashes on record than a similar intersection would usually have. **Risky** lists the ones a crash model ranks highest, from each one's own record and the record of similar intersections. **Walking** lists the ones with more pedestrian crashes than similar ones | Finding intersections worth a look, including busy ones with no bike crash on record and quiet ones with more crashes than similar intersections |
 | **Walking and cycling routes** | Where people would walk or cycle to a school or a downtown, and where those routes meet traffic | Finding the streets and crossings that many routes share, and the changes that would open better routes |
 | **Bike injuries treated in hospital** | Emergency visits and admissions for bicycle injuries, for the county and the state | Showing how many people are hurt, including in the falls and crashes that police reports miss |
 
@@ -32,7 +32,7 @@ Not every city has every part. The route maps are drafts, and so far only some c
 
 ## Check a street or intersection
 
-Start from a city's page, then choose **Crash map**.
+Start from a city's page, then choose **Crash map**. It opens on bike crashes. For people walking, press **Walking** at the top of the map; [what is different there](#the-walking-map) is below.
 
 The crash map is the record of what police wrote down, crash by crash. It shows the police-reported injury crashes involving a cyclist that could be placed on the map. Crashes with no usable location are left out. The latest year is only partly recorded, so it looks low. Start there, then see how the place compares with others.
 
@@ -48,7 +48,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     Zoomed in, each crash is drawn with a line for each party, up to where they met. The cyclist's line is red and a car's or truck's is blue. In the picture, 5 of the 6 crashes look the same: a cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, 5 times, is something to show an engineer.
 
-2. Narrow the crashes with the filters: choose the cyclist's age group, the area and the years. **More filters** adds school commute hours, after dark, what the other party was doing, and whether the cyclist may have been riding on the wrong side, and its button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means. The one beside the years gives the month the records run to, because the latest year is partial.
+2. Narrow the crashes with the filters: choose the cyclist's age group, the area and the years. **More filters** adds school commute hours, after dark, the cause the officer recorded, what the other party was doing, and whether the cyclist may have been riding on the wrong side, and its button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means. The one beside the years gives the month the records run to, because the latest year is partial.
 3. The map opens on **Recorded crashes**. Press **Risky intersections**, beside it at the left of the controls, to see how the crash model rates the intersections nearby.
 
     ![The crash map's controls, with the three view buttons boxed](../images/how-to/show-controls.png)
@@ -65,9 +65,21 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. The button that counts its crashes (**See the 6 crashes**) goes to the collision diagrams.
 
-4. If the city has route maps, open one and look at the same place under **Where routes meet traffic danger**.
+4. Click an intersection on either list for its card. On **Stand-out** it compares the crashes there with the number at similar intersections. On **Risky** it gives our estimate. Where some of the crashes happened the same way, it names the most common way and how many there were, and it lists any street change we know of. **See the crash**, or **See the 6 crashes**, shows them on the map. Choosing another view closes the card. **Know of a change here?** is for telling us about one we have missed.
+5. If the city has route maps, open one and look at the same place under **Where routes meet traffic danger**.
 
 The same kind of collision from the same direction, again and again, is what to show an engineer. A street with no crash on the map has not been shown to be safe.
+
+### The walking map
+
+The **Biking** and **Walking** buttons at the top of a crash map switch between two maps of the same city. The walking map shows the injury crashes involving a pedestrian. It works like the biking one, with these differences:
+
+- There are no collision diagrams. Reports do not say which side of the intersection the person was crossing.
+- Its lists come from [a version of the crash model for walking](../methods/walking-intersections.html), which also counts nearby shops and bus stops.
+- **Streets** shows the streets with the most pedestrian crashes recorded, not an estimate.
+- A city with too few pedestrian crashes has recorded crashes and streets only. The map says so.
+
+A crash between a cyclist and a person walking is on both maps, so don't add their counts together.
 
 ## Look at routes to a school
 
@@ -98,10 +110,11 @@ The streets and crossings that many routes share and that rank as priorities are
 
 Start at the top of a city's page.
 
-A city's page has two lists of intersections, and they answer different questions. The numbers on the map beside each list match its rows. Press **Stand-out** or **Risky** to change which list you see. A city with nothing on the first list shows both, with no buttons.
+A city's page has two lists of intersections for biking, and they answer different questions. A third, **Walking**, is described after them. The numbers on the map beside each list match its rows. Press a list's button to change which one you see.
 
 - **Risky intersections**: where the crash model estimates the most bike crashes, from each intersection's streets and crash records, so busy intersections come first. An estimate for comparing intersections, not a per-trip risk or a forecast. The estimate is given per 10 years, beside the crashes recorded over the years of the ranking. Don't compare the two directly: the records cover more years than the estimate, 12 against 10, say.
 - **More crashes than similar intersections (“Stand-out” for short)**: more bike crashes on record than a similar intersection would usually have, so a quiet intersection can be on this list. A busy intersection with 5 crashes may be ordinary, and a quiet one with 3 may not be.
+- **Walking**: the intersections with more pedestrian crashes on record than a similar intersection would usually have. It is the stand-out list for people on foot. Names open the walking map at that intersection.
 
 An intersection on the stand-out list may be one where a change would do the most good, because something other than traffic may be behind its crashes.
 
@@ -111,9 +124,10 @@ The picture shows the stand-out list, which is the one a city's page opens on. I
 
 1. Press **Risky** and read **Risky intersections**. It names the top intersections, with the bike crashes recorded at each and our estimate for that intersection. Under "How this is worked out", "The top 5, and why" (the number differs by city) gives the reasons for each. Where a name is a link, it opens that intersection on the map.
 2. Follow "See the risky intersections on the map" to see them across the whole city.
-3. Press **Stand-out** and read **More crashes than similar intersections**. The risky list is mostly busy intersections. The stand-out list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the risky list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. Where 2 or more of an intersection's crashes on the crash map were the same kind of collision, the line names it.
-4. Follow the link under that list to see all of those intersections on the map. Click one for its record, then **See this intersection's crashes**. If the same kind of collision keeps happening there, that is something to show an engineer.
-5. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them.
+3. Press **Stand-out** and read **More crashes than similar intersections**. The risky list is mostly busy intersections. The stand-out list names intersections with more bike crashes on record than a similar intersection would usually have, and many of them are quieter ones that the risky list leaves out. Each line gives the crashes recorded beside the number a similar intersection would usually have. **Why here** says what its crashes have in common, when at least 3 of them, and at least 40% of those on record for it, share something. **Worth looking at** follows only where that points to something a city could check, such as how left turns are signaled. It is a prompt for an engineer, not a finding. Intersections listed on only two crashes are folded away below the rest.
+4. Press **Walking** and read the list the same way.
+5. Follow the link under a list to see all of those intersections on the map. Click one for its card. If crashes are on record there, choose **See the crash** or the button that counts them (**See the 6 crashes**) to show them on the map. If the same kind of collision keeps happening there, that is something to show an engineer.
+6. Read the walking priorities and cycling priorities under **Walking and cycling routes**, if the city has them. Each one opens the route map at that place.
 
 The city page's count of crashes and the crash map's can differ by a few, because the map also shows crashes at intersections on the city boundary.
 
@@ -138,12 +152,13 @@ Hospital figures show how many people are hurt, including in the falls and crash
 - The route maps do not count people. They are drafts and show potential trips. Their risk points are set by hand and are not crash rates.
 - Hospital figures and police counts measure different things. Do not add them together.
 
-[How we pick places, and why](../methods/approach.html) says why the site ranks places the way it does, how far its lists can be trusted and where they fall short. Each part has a methods page on how it is made and how far it has been checked: [the crash map](../methods/crashes.html), [the risky intersections](../methods/risky-intersections.html), [the route maps](../methods/routes.html) and [the hospital figures](../methods/hospital.html).
+[How we pick places, and why](../methods/approach.html) says why the site ranks places the way it does, how far its lists can be trusted and where they fall short. Each part has a methods page on how it is made and how far it has been checked: [the crash map](../methods/crashes.html), [the risky intersections](../methods/risky-intersections.html), [the walking intersections](../methods/walking-intersections.html), [the route maps](../methods/routes.html) and [the hospital figures](../methods/hospital.html).
 
 ## Taking it to a meeting
 
-- **Print a map.** Every map has a print button, which prints the map as you have set it on a landscape page. On the crash map it is **Print**, in the row of controls. On a phone, in the recorded crashes view, it is at the end of **Filters**, so open Filters first. The crash map prints with the filters, the key, a scale bar, the data credits and the side panel's tables. On a route map the button is **Print**, at the right of the row above the map. On a phone it is inside **Filters**, which starts closed. A route map prints with its key and the top priority places beside it, and with the notices, sources, the view's link and the date at the foot. The side panel and the menus are left out.
-- **Use the ready-made prints.** Near the end of a city's page, **Printable maps and lists** has PDFs of the crash map, of the risky intersections as a map and as a list, and of a map of each top intersection.
+- **Print a map.** Every map has a print button, which prints the map as you have set it on a landscape page. On the crash map it is **Print**, in the row of controls. On a phone, open the search button (the magnifying glass) to find it. The crash map prints with the filters, the key, a scale bar, the data credits and the side panel's tables. On a route map the button is **Print**, at the right of the row above the map. On a phone it is inside **Filters**, which starts closed. A route map prints with its key and the top priority places beside it, and with the notices, sources, the view's link and the date at the foot. The side panel and the menus are left out.
+- **Fill the screen.** On a phone, the crash map has a full-screen button at the right, under the one for layers. Press it again to go back.
+- **Use the ready-made prints.** Near the end of a city's page, **Printable maps and lists** has PDFs of the biking crash map, of the risky intersections as a map and as a list, and of a map of each top intersection.
 - **Send a link.** Every crash map and every route map has a button that copies a link to the map as you have it. That includes the map of all of a study's destinations and each destination's own map. The printable maps (PDF) have no such button. On the crash map it is **Copy link**. Its link opens the map at the same place, with the same view, filters and background, and with the same pop-up open, whether an intersection's or a single crash's with its collision diagram. On a route map it is **Copy link**, beside **Print** (on a phone, inside **Filters**). Its link opens the same destination, way of getting there, route model and longest trip, with the map at the same place and the same layers, background and pop-up.
 - **Say where the figures come from.** If you reuse a figure or a map, give its sources, which are on the [credits page](../credits/index.html).
 

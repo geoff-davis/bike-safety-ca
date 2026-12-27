@@ -8,6 +8,8 @@
 4. Read each party's direction and movement, and sort the crash by what the other party was doing and by whether the cyclist may have been riding on the wrong side.
 5. Draw every bike crash on an interactive map with filters, and total the same records for the city page.
 
+**The walking map** is made the same way from the crashes that hurt someone in which a pedestrian was involved, except that it has no collision diagrams, because reports do not say which side of an intersection the person was crossing. A crash between a cyclist and a person walking is on both maps. Its lists are explained in [how the walking intersections are found](walking-intersections.md).
+
 ## Where the records come from
 
 There are two sources.
@@ -53,6 +55,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 | **Area** | The city itself, or the wider area around it. A city studied with its neighbors shows only the city and a margin around it, such as "within 300 m". |
 | **Years** | The first and last year to show. |
 | **School commute hours only** | Weekdays outside the summer break, with the crash between 7:00 and 8:59 am or 2:00 and 4:59 pm. This is a rough flag, because the summer break is set per city (by default 8 June to 14 August) and other school holidays are not known. |
+| **Cause** | The main cause the officer recorded, as a category of traffic violation, such as unsafe speed or not yielding to a pedestrian. The menu has the causes on this map, the most common first. |
 | **Other party** | What the other vehicle or person was doing just before the crash: turning, going straight, stopped or parked, or no other party (a cyclist alone on the report). |
 | **Wrong side** | The report says the cyclist; the directions suggest the cyclist; either of those; or cited, but not against the cyclist. See the next section. |
 | **After dark only** | Lighting recorded as dark, with street lights, without them, or with them not working. Dusk and dawn do not count. |
@@ -84,7 +87,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 
 The city page's counts come from the same crash tables as the map. The summary tables give injury crashes by year and group, bike crashes by coded cause and by time of day, and cyclists by age band. Possible duplicate reports are left out. A bike crash with no age recorded counts toward all cyclists but not toward the child figures, which cover known ages only.
 
-"In the city" means the city named on the report for these totals. The intersection ranking uses the city outline instead, so the two counts can differ.
+"In the city" means two things for these totals: the report names the city, and the city's map shows the crash. A report that names the city but places the crash beyond its map is left out. One Los Altos report places its crash in Los Altos Hills, for example. The intersection ranking uses the city outline instead, so the two counts can differ.
 
 ## Limits
 
