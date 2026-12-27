@@ -1017,6 +1017,22 @@ menlo-park:
   counts: true
   why: 'signals upgraded and new pedestrian beacons (Caltrans, October 2025)'
 san-francisco:
+- month: '2020-12'
+  label: '2nd Street (Market to King) rebuilt: bike lanes, sidewalks, crosswalks, signals.'
+  counts: true
+  why: 'wider sidewalks, raised crosswalks and new signals (San Francisco County Transportation Authority)'
+- month: '2023-09'
+  label: 'Market Street at McCoppin: bikeway widened, raised crosswalk.'
+  counts: true
+  why: 'a raised crosswalk (SFMTA)'
+- month: '2021-01'
+  label: '4th Street at Berry: no left turn northbound (paint and signs).'
+  counts: false
+  why: 'paint and signs only'
+- month: '2021-04'
+  label: 'Divisadero Street (Turk to Haight): no parking at corners, larger signal lights.'
+  counts: false
+  why: 'daylighting, larger signal lenses and signal timing only'
 - month: '2025-08'
   label: '6th Street (Market to Howard) rebuilt: one less lane, corner extensions, signals.'
   counts: true
