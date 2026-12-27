@@ -183,7 +183,7 @@ main{flex:1;display:flex;min-height:0}
   .leaflet-bottom.keyup{z-index:1050}.legend.open .kb{max-width:none!important;width:auto!important;max-height:45vh!important;max-height:45dvh!important}
   .legend.open .kx{display:block;position:absolute;top:6px;right:8px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--fg)}}
 @media screen and (max-width:380px){header{padding:6px 8px;gap:6px}#rkw .seg button,#ftog,#link,#print{padding:0 7px;font-size:14px}#filters[hidden]~#find{flex-basis:100%}}
-#tools,#gmin,.mxc,#gline{display:none}
+#mxsay,#tools,#gmin,.mxc,#gline{display:none}
 /*! Small screens: the header keeps the title, the biking and walking switch, the views and Filters. Search, Copy link and Print wait
    behind one button (body.tools: open), the marks of Layers are in the map's own layers button (see marksHome), and a button gives
    the map the whole screen (body.maxed). On a phone the lists' sheet has a third place, its handle alone (body.sheet-min). */
@@ -196,7 +196,7 @@ main{flex:1;display:flex;min-height:0}
   .mxc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mxc .on,.mxc span{display:none}
   .mxc button[aria-pressed=true]{background:#1d2126;color:#fff;padding:0 10px}.mxc [aria-pressed=true] .on,.mxc [aria-pressed=true] span{display:inline}.mxc [aria-pressed=true] .off{display:none}
   :is(#tools,#gmin,.mxc button):focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
-  #mxsay{display:none}body.maxed:not(.printing) #mxsay{display:block;position:absolute;z-index:900;top:10px;left:64px;max-width:calc(100% - 190px);background:rgba(255,255,255,.94);border-radius:6px;padding:5px 9px;font-size:13px;font-weight:600;line-height:1.3;box-sizing:border-box;pointer-events:none}
+  body.maxed:not(.printing) #mxsay{display:block;position:absolute;z-index:900;top:10px;left:64px;max-width:calc(100% - 190px);background:rgba(255,255,255,.94);border-radius:6px;padding:5px 9px;font-size:13px;font-weight:600;line-height:1.3;box-sizing:border-box;pointer-events:none}
   body.maxed:not(.printing) :is(header,#site-bar,.bwmode>b){display:none!important}body.maxed:not(.printing) .bwmode{top:44px}}
 @media screen and (min-width:481px) and (max-width:760px){body.maxed:not(.printing){overflow:hidden}body.maxed:not(.printing) #map{position:fixed;left:0;right:0;top:0;bottom:0;height:auto;z-index:1200}body.maxed:not(.printing) :is(#panel,#credits,#site-foot){display:none}}
 @media screen and (max-width:480px){
@@ -1570,7 +1570,8 @@ $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.incl
 $("allhere").addEventListener("click",()=>{for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";draw();byId("map").focus({preventScroll:true});});
 // On a narrow screen the filters are put away behind their button until asked for: open, they took most of the screen above the map.
 // The view switch: three buttons over the Show menu, which keeps the view as before.
-const seg=()=>{for(const v of Object.keys(VIEWS)){const b=$("v-"+v);if(b)b.setAttribute("aria-pressed",String(v===shown()));}};
+let mxWords=()=>{}; // the whole-screen map's words for its view (see mxsay), told with the buttons however the view came to change
+const seg=()=>{for(const v of Object.keys(VIEWS)){const b=$("v-"+v);if(b)b.setAttribute("aria-pressed",String(v===shown()));}mxWords();};
 $("seg").addEventListener("click",e=>{const b=e.target.closest?e.target.closest("button[data-v]"):null;if(!b||b.dataset.v===shown())return;
   $("view").value=b.dataset.v;spot="";showView(shown());}); // as the Show menu's change does
 // More filters: the four less used crash filters in a menu, its button saying how many are set; Escape or a click elsewhere closes it.
@@ -2308,11 +2309,11 @@ $("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contai
   // The marks that Layers offers move into the map's own layers button on a small screen, so that there is one such button.
   const bgc=bg.getContainer(),list=bgc&&bgc.querySelector&&bgc.querySelector(".leaflet-control-layers-list"),marksHome=()=>{const b=byId("lyrbox"),to=small760.matches?list:byId("lyr");if(b&&to&&to.appendChild&&b.parentNode!==to)to.appendChild(b);};
   const say=L_.DomUtil.create("div"),mx=L_.control({position:"topright"});say.id="mxsay";
-  const words=()=>{const m=/*?switch*/document.querySelector("#bwsw a[aria-current] span")/*/switch*//*!switch*/null/*/switch*/,v=byId("v-"+shown());say.textContent=[m,v&&(v.querySelector(".lg")||v)].map(e=>e?e.textContent:"").filter(Boolean).join(": ");};
+  mxWords=()=>{const m=/*?switch*/document.querySelector("#bwsw a[aria-current] span")/*/switch*//*!switch*/null/*/switch*/,v=byId("v-"+shown());say.textContent=[m,v&&(v.querySelector(".lg")||v)].map(e=>e?e.textContent:"").filter(Boolean).join(": ");};
   mx.onAdd=()=>{const d=L_.DomUtil.create("div","mxc");d.innerHTML=`<button type="button" aria-pressed="false" aria-label="Full screen"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg><span>Full screen</span><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button>`;
     L_.DomEvent.disableClickPropagation(d);return d;};mx.addTo(map);
   const btn=mx.getContainer().querySelector("button"),fit=()=>{map.invalidateSize({animate:false});draw();}, // the map keeps its middle, then lays out an open pop-up afresh (see "resize"): nothing may move it after that
-    full=on=>{if(on===maxed)return;maxed=on;peeked=false;body.toggle("maxed",on);btn.setAttribute("aria-pressed",String(on));kept("mapfull",on?"1":"");words();if(on)sheet(false);else sheetLow();fit();};
+    full=on=>{if(on===maxed)return;maxed=on;peeked=false;body.toggle("maxed",on);btn.setAttribute("aria-pressed",String(on));kept("mapfull",on?"1":"");mxWords();if(on)sheet(false);else sheetLow();fit();};
   if(btn&&btn.addEventListener&&byId("map").appendChild){byId("map").appendChild(say);btn.addEventListener("click",()=>full(!maxed));
     // Escape puts back what is open first (a pop-up, the key, the raised sheet), and only then the header.
     document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!maxed||!small760.matches)return;const p=map._popup,k=lg.getContainer().querySelector("details[open]");
