@@ -1,0 +1,220 @@
+"""A city page's walking list and totals, read from its walking map (made-up data)."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_few_crashes import CORNERS, _city, _outputs, _ranking
+from test_walking_map import LISTED, _opened
+from test_why_here import _Page
+
+from bike_safety_ca.site import build as site
+from bike_safety_ca.site import walking_corners
+from bike_safety_ca.site.walking_corners import Corner
+
+NODE = shutil.which("node")
+needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
+LEFT = "driver turning left; pedestrian in a crosswalk at an intersection"
+
+
+def _crash(si: int, sv: str = "4", inside: bool = True, y: int = 2020) -> dict[str, Any]:
+    return {"si": si, "sv": sv, "la": inside, "y": y, "coll": LEFT, "lt": "A", "cause": ""}
+
+
+def _corner(number: int, crashes: int, few: bool = False) -> dict[str, Any]:
+    held = {
+        "c": number,
+        "si": number,
+        "n": f"{number}th Street / Main Street",
+        "lat": 37.1 + number / 1000,
+        "lon": -122.1,
+        "o": crashes,
+        "w": f"{crashes} pedestrian crashes recorded in 2015–2026, where a similar intersection"
+        " would usually have about 0.4 over those years. Hard to explain by chance.",
+    }
+    return held | ({"f": True} if few else {})
+
+
+def _map(
+    corners: list[dict[str, Any]], crashes: list[dict[str, Any]], years: Any = "2015–2026"
+) -> str:
+    held = {"DATA": crashes, "UNUSUAL": {"y": years, "c": corners}, "CHANGED": []}
+    return "<script>" + "".join(f"const {k}={json.dumps(v)};" for k, v in held.items())
+
+
+class _Sample:
+    id = "sample"
+    name = "Sampletown"
+
+
+CITY: Any = _Sample()
+
+
+def _list(page: str) -> str:
+    assert (html := site._walking_list(CITY, walking_corners.read(page), False))
+    return html
+
+
+def test_totals_are_those_inside_the_city_with_fatal_and_serious_apart() -> None:
+    crashes = [_crash(1, "1"), _crash(1, "2"), _crash(1, "2"), _crash(2), _crash(2, "1", False)]
+    held = walking_corners.read(_map([], crashes))
+    assert (held.crashes, held.fatal, held.serious) == (4, 1, 2)
+    said = site._walking_total(held, (2015, 2026))
+    assert "They recorded <b>4</b> pedestrian injury crashes, 1 fatal and 2 serious." in said
+    assert "Police recorded <b>4</b>" in site._walking_total(held, None)
+    assert walking_corners.how_bad(0, 0) == ""
+
+
+def test_no_crashes_is_said_and_unreadable_crashes_are_not_taken_for_none() -> None:
+    for none in ([], [_crash(1, inside=False)]):
+        held = walking_corners.read(_map([], none, years=0))
+        assert held.crashes == 0
+        assert "They recorded no pedestrian injury crashes.</p>" in site._walking_total(
+            held, (2015, 2026)
+        )
+    unread = walking_corners.read("<script>const UNUSUAL=null;</script>")
+    assert unread.crashes is None and site._walking_total(unread, (2015, 2026)) == ""
+
+
+def test_what_the_map_says_first_is_said_once() -> None:
+    # With a list, with nothing on it, and in a city whose intersections are not ranked.
+    for page in (
+        _map([_corner(1, 5)], [_crash(1)] * 5),
+        _map([], [_crash(1)]),
+        _map([], [_crash(1)], years=0),
+    ):
+        held = walking_corners.read(page + 'const REPORTING=["Few & far.","Told."];')
+        part = site._walking_list(CITY, held, False, {None, "Told."})
+        assert part.count("Few &amp; far.") == 1 and "Told." not in part
+        silent = site._walking_list(CITY, held, False, set(held.notes))
+        assert "Few" not in silent and not re.search(r"<p[^>]*>\s*</p>", silent)
+
+
+@needs_node
+def test_two_corners_that_share_five_places_open_apart() -> None:
+    near: list[dict[str, Any]] = [{**LISTED, "si": n, "c": n, "n": name, "lat": 34.05, "lon": lon}
+            for n, name, lon in ((1, "First", -118.05), (2, "Second", -118.049999))]  # fmt: skip
+    for corner in near:
+        link = site._walking_address(Corner(crashes=2, fatal=0, serious=0, usual="", few=False,
+            beyond_chance=False, number=1, name="", lat=corner["lat"], lon=corner["lon"]))  # fmt: skip
+        assert _opened(link[link.index("?") :], walk=True, corners=near)["said"].startswith(
+            corner["n"]
+        )
+
+
+@needs_node
+def test_a_link_to_a_list_with_no_button_leaves_the_chosen_list_showing() -> None:
+    """The page's switch (``city.js``) at #unusual, for a city whose biking list is empty."""
+    script = (
+        """
+const el=(id,list)=>({id,hidden:false,dataset:{list},at:{},setAttribute(k,v){this.at[k]=v},
+  addEventListener(){},scrollIntoView(){this.seen=true}});
+const L={unusual:el("list-unusual"),model:el("list-model"),walking:el("list-walking")};
+const B=[el("","model"),el("","walking")],T={"":null};
+for(const k in L){T["list-"+k]=L[k];T[k]={...el(k),closest:()=>L[k]};}
+const bar={hidden:true,querySelectorAll:()=>B};
+globalThis.document={querySelector:()=>({querySelector:()=>bar}),addEventListener(){},
+  getElementById:id=>T[id]};
+globalThis.addEventListener=()=>{};globalThis.location={hash:HASH};
+"""
+        + (Path(site.__file__).parent / "city.js").read_text()
+        + ";console.log(JSON.stringify([L.unusual.hidden,L.model.hidden,L.walking.hidden]))"
+    )
+
+    def hidden(address: str) -> list[bool]:
+        text = f"const HASH={json.dumps(address)};" + script
+        out = subprocess.run([str(NODE), "-"], input=text, capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        return json.loads(out.stdout)
+
+    assert hidden("#unusual") == [False, False, True]
+    assert hidden("#walking") == [False, True, False]
+
+
+def test_a_corner_says_why_and_counts_only_the_list_s_years() -> None:
+    crashes = [_crash(1, "1"), *[_crash(1)] * 4, *[_crash(1, "1", y=2012)] * 3]
+    part = _list(_map([_corner(1, 5)], crashes))
+    assert "5 pedestrian crashes, 1 fatal, where similar corners average about 0.4." in part
+    assert "The driver was turning left in all 5." in part
+    assert "how drivers turn left across the crosswalk" in part
+    assert "crash-map-walking.html?view=unusual&amp;corner=37.101000,-122.100000" in part
+    assert "bike crash" not in part
+
+
+def test_corners_on_two_crashes_are_folded_and_get_no_suggestion() -> None:
+    corners = [_corner(1, 5), _corner(2, 2, few=True), _corner(3, 2, few=True)]
+    part = _list(_map(corners, [_crash(1)] * 5 + [_crash(2)] * 2 + [_crash(3)] * 2))
+    table, fold = part.split('<details class="fold">')[:2]
+    assert table.count("Why here:") == 1 and fold.count("Why here:") == 2
+    assert "Show ranks 2 to 3" in fold and "Worth looking at" not in fold
+    assert "Of the 3 on this list, 2 have only 2 pedestrian crashes, too few to be sure" in table
+
+
+def test_a_long_list_is_cut_as_the_biking_one_is() -> None:
+    corners = [_corner(n, 5) for n in range(1, 15)]
+    part = _list(_map(corners, [_crash(n) for n in range(1, 15) for _ in range(5)]))
+    assert part.count("Why here:") == site.STANDOUT_FOLD
+    assert "Show ranks 6 to 10" in part and "See all 14 on the walking map" in part
+
+
+def test_a_city_with_too_few_crashes_says_so_and_ranks_nothing() -> None:
+    held = walking_corners.read(_map([], [_crash(1)] * 9, years=0))
+    assert not held.ranked
+    part = site._walking_list(CITY, held, False)
+    assert "too few pedestrian crashes" in part and "<table" not in part
+    assert "crash-map-walking.html" in part
+    empty = _list(_map([], [_crash(1)] * 9))
+    assert "No intersection in the city has more pedestrian crashes" in empty
+
+
+def test_a_changed_street_is_said() -> None:
+    page = _map([_corner(1, 5)], [_crash(1)] * 5)
+    note = {"lat": 37.101, "lon": -122.1, "n": "1th Street / Main Street", "s": "noted", "t": "x"}
+    assert site.STREET_CHANGED not in _list(page)
+    changed = page.replace("const CHANGED=[]", f"const CHANGED={json.dumps([note])}")
+    assert site.STREET_CHANGED in _list(changed)
+
+
+def test_the_switch_offers_only_lists_that_are_there() -> None:
+    def buttons(*args: Any) -> list[str]:
+        return re.findall(r'data-list="(\w+)"', site._top_lists(*args))
+
+    assert buttons("S", "R", False) == ["unusual", "model"]
+    assert buttons("S", "R", False, "W") == ["unusual", "model", "walking"]
+    assert buttons("S", "R", True, "W") == ["model", "walking"]
+    assert buttons("S", "R", True) == buttons("", "", False, "W") == []
+    # The one line of an empty biking list stays, whichever list is chosen.
+    assert "S" in site._top_lists("S", "R", True, "W").split("</div>")[1]
+
+
+def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> None:
+    plain = (_city(tmp_path / "plain", CORNERS[:2]) / "index.html").read_text()
+    assert "pedestrian injury" not in plain and "Biking:" not in plain and "Walking:" not in plain
+
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton"
+    _ranking(CORNERS[:2]).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    rides = [{"si": None, "y": 2020, "sv": "2", "la": True}] * 13
+    shell = "<html><head></head><body>map{}<script>const BWHERE={};</script></body></html>"
+    (folder / "exampleton-crash-map.html").write_text(
+        shell.format(f"<script>const DATA={json.dumps(rides)};</script>", '"biking"')
+    )
+    (folder / "exampleton-crash-map-walking.html").write_text(
+        shell.format(
+            _map([_corner(1, 5)], [_crash(1, "1")] + [_crash(1)] * 4) + "</script>", '"walking"'
+        )
+    )
+    site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+    built = tmp_path / "site" / "exampleton"
+    page = (built / "index.html").read_text()
+    assert "<b>13</b> bike injury crashes" in page and "13 serious" in page
+    assert "They recorded <b>5</b> pedestrian injury crashes, 1 fatal." in page
+    assert site.IN_BOTH in page
+    assert page.index('id="list-model"') < page.index('id="list-walking"')
+    assert "Biking: risky intersections" in page
+    assert 'href="#walking"' in page and "walking" in _Page(page).ids
+    assert (built / site.WALKING_MAP).is_file()

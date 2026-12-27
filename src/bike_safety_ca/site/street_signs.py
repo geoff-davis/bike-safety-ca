@@ -1,6 +1,6 @@
 """Write ``site/street_signs.json``: the traffic signals and stop signs the street map
 (OpenStreetMap, as the city's route studies read it) shows at each stand-out corner a city
-page lists.
+page lists, for biking and for walking.
 
     uv run python -m bike_safety_ca.site.street_signs --root <folder with output/>
 
@@ -41,16 +41,22 @@ def control(nodes: gpd.GeoDataFrame, lat: float, lon: float) -> str:
 def for_city(city: build.City) -> dict[str, str]:
     """Each listed corner's control, by its name, from the first route study to show one."""
     out: dict[str, str] = {}
-    tables = [t for t in build.standout_page(city) if t is not None]
+    listed = [
+        (ranking.label(row), row.latitude, row.longitude)
+        for table in build.standout_page(city)
+        if table is not None
+        for _, row in build.numbered(table)
+    ]
+    walking = build.on_foot(city)
+    for part in build.walking_shown(walking) if walking else ():
+        listed += [(c.name, c.lat, c.lon) for c in part]
     for folder in getattr(city, "routes", None) or ():
         file = Path(folder).parent / "nodes.parquet"
         if not file.exists():
             continue
         nodes = gpd.read_parquet(file).to_crs(UTM)
-        for table in tables:
-            for _, row in build.numbered(table):
-                name = ranking.label(row)
-                out[name] = out.get(name) or control(nodes, row.latitude, row.longitude)
+        for name, lat, lon in listed:
+            out[name] = out.get(name) or control(nodes, lat, lon)
     return {name: kind for name, kind in out.items() if kind}
 
 

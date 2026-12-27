@@ -64,19 +64,20 @@ def _of(p: Shared) -> str:
     return said + (" were" if p.key == "dark" else "")
 
 
-def count(bike: int, severe: int, fatal: int, similar: str) -> str:
+def count(crashes: int, severe: int, fatal: int, similar: str, kind: str = "bike") -> str:
     """The main reason a corner is listed: "9 bike crashes, 1 serious, where similar
     corners average about 1.7." (``severe`` counts the fatal ones too.)"""
-    said = f"{bike} bike crash{'' if bike == 1 else 'es'}"
+    said = f"{crashes} {kind} crash{'' if crashes == 1 else 'es'}"
     said += "".join(
         f", {n} {word}" for n, word in ((fatal, "fatal"), (severe - fatal, "serious")) if n > 0
     )
     return f"{said}, where similar corners average {similar}."
 
 
-def why(found: Sequence[Shared], students: int = 0) -> str:
-    """What the corner's crashes share, and the students biking through it."""
-    said = "; ".join(SAY[p.key].format(_of(p)) for p in corner_clues.strongest(found))
+def why(found: Sequence[Shared], students: int = 0, say: Mapping[str, str] = SAY) -> str:
+    """What the corner's crashes share, and the students biking through it. ``say`` has the
+    words for each pattern (``walking_corners.SAY`` for pedestrian crashes)."""
+    said = "; ".join(say[p.key].format(_of(p)) for p in corner_clues.strongest(found))
     said = f"{said[0].upper()}{said[1:]}." if said else ""
     if students >= STUDENTS:
         said += f" An estimated {students:,} students a day bike through."
