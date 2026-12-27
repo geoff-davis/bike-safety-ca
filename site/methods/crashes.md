@@ -87,7 +87,7 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 
 The city page's counts come from the same crash tables as the map. The summary tables give injury crashes by year and group, bike crashes by coded cause and by time of day, and cyclists by age band. Possible duplicate reports are left out. A bike crash with no age recorded counts toward all cyclists but not toward the child figures, which cover known ages only.
 
-"In the city" means the city named on the report for these totals. The intersection ranking uses the city outline instead, so the two counts can differ.
+"In the city" means two things for these totals: the report names the city, and the city's map shows the crash. A report that names the city but places the crash beyond its map is left out. One Los Altos report places its crash in Los Altos Hills, for example. The intersection ranking uses the city outline instead, so the two counts can differ.
 
 ## Limits
 

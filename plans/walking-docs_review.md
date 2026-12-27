@@ -74,3 +74,25 @@
 - WD-02 and WD-03 remain resolved. No open findings.
 - The reverse diff check and 20 focused site tests passed.
 - Verdict: accepted
+
+## Loop 2
+
+- Loop ID and round: `walking-docs-2`, round 1 of at most 3. Loop 1 was accepted and pushed as `d62086e`.
+- Reviewer: `bsc-reviewer` (Codex); implementer `bsc-implementer`, as above
+- Expires (UTC): `2026-12-27T19:54:40Z`
+
+## Handoff, walking-docs-2, round 1
+
+- Tree: `c8ec6064ba56c70f941efd4f5098326ec8651cbf`
+- Snapshot: `/tmp/bsc-review/walking-docs-2-r1/`. Its `staged.diff` is this change alone, against `d62086e`.
+- Intended behavior: two pages say how a city's totals are counted once PR 564 is in (the user chose this rule): the report names the city, and the city's map shows the crash (`movement.city_crashes` in PR 564, not in this tree: `ours = crashes[crashes.in_city]; return ours if view is None else ours[ours.geometry.within(view)]`, used by both the summary step and the map).
+- Changed: `site/methods/crashes.md`, `docs/guide.md`. Markdown only.
+- Verification: `make lint` passes; `tests/test_site.py`: 189 passed.
+- Settled: PR 564 merges before this one is published. Naming Los Altos as the example is meant: it is the one city this changes.
+
+## Verdict, walking-docs-2, round 1
+
+- Tree: c8ec6064ba56c70f941efd4f5098326ec8651cbf
+- No findings. Both pages match the supplied PR 564 rule. The report must name the city, and a restricted map excludes crashes beyond its coverage. The guide keeps the wider area summary and ranking separate.
+- The reverse diff check and 20 focused site tests passed. I used the handoff for PR 564’s pending implementation and the Los Altos example. I did not independently verify that PR or the underlying record.
+- Verdict: accepted

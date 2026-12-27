@@ -983,8 +983,9 @@ streets are cut at that edge and crashes beyond it are left off (even one
 whose report names the city: its place on record is what the map can show),
 and the
 area menu's second choice reads "within 300 m of Los Altos" instead of
-"whole area". The model, the rankings and the summaries still use the whole
-area. It needs a city limit.
+"whole area". The city's own summary leaves out the crashes beyond that edge
+too, so the city page and the map count the same ones. The model, the rankings
+and the area summary still use the whole area. It needs a city limit.
 
 A city whose limit runs down the middle of a street (Mountain View along El
 Camino Real) loses the corners on the far side, and the crashes filed by the
@@ -996,7 +997,7 @@ where they happened, whichever city filed them: corners within 30 m of the
 line count for the city on either side, and the rest of the margin feeds the
 model and the area's own figures (the area summary takes every crash in it).
 The city's summary still takes the crashes its table files under the city
-(`CITY`), so a crash just inside the line that the neighbour filed is in the
+(`CITY`) that its map shows, so a crash just inside the line that the neighbour filed is in the
 area's figures and not in the city's.
 
 A city on a county line (Palo Alto, beside San Mateo County) needs both
