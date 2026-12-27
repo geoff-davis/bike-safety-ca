@@ -580,7 +580,7 @@ def slides(
     if a is not None and a.pattern and DIAGRAMS in has:
         shared = (
             f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
-            f'<p class="what">{e(movement.plain(a.pattern[2]))}</p>'
+            f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}</p>'
         )
         out.append(
             _slide(
@@ -669,7 +669,7 @@ def slides(
             _card(
                 2,
                 "What do the crashes have in common?",
-                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain(a.pattern[2]))}",
+                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}",
                 city.name,
                 _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {a.name}")
                 if DIAGRAMS in has

@@ -985,7 +985,7 @@ def unusual_markdown(
         if patterns:
             common = patterns.get((number, name))
             if common:
-                line += f" {common[0]} of {common[1]}: {html.escape(movement.plain(common[2]))} |"
+                line += f" {common[0]} of {common[1]}: {html.escape(movement.plain_at_corner(common[2]))} |"
             elif held is not None and (number, name) not in held:
                 line += " Not available |"
             else:

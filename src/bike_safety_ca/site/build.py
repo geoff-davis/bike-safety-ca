@@ -1569,7 +1569,7 @@ def _unusual(site: Site, city: City, pictured: bool = False) -> str:
         if key not in common:
             return '<td class="sub">None repeated</td>'
         count, of, name = common[key]
-        return f"<td>{count} of {of}: {e(movement.plain(name))}</td>"
+        return f"<td>{count} of {of}: {e(movement.plain_at_corner(name))}</td>"
 
     def row_html(number: int, row: pd.Series, folded: bool) -> str:
         streets = ranking.label(row)

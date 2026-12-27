@@ -869,6 +869,24 @@ def conflict_clause(conflict: str) -> str:
     return f"the crash was of this kind: {conflict}"
 
 
+# Two going straight whose recorded headings are at a right angle. That is a crossing street at
+# an intersection, but between corners it can be a driveway, so only a corner's own lines say
+# "on cross streets" (``AT_CORNER``; the crash map's pop-up swaps the same words).
+RIGHT_ANGLE = "whose paths crossed at a right angle"
+AT_CORNER = "on cross streets"
+CAME = {  # the other party in a crash at a right angle: named, then named again
+    codes.CAR: ("a driver", "the driver"),
+    codes.BICYCLE: ("another cyclist", "the other cyclist"),
+    codes.MOTORCYCLE: ("a motorcyclist", "the motorcyclist"),
+}
+
+
+def plain_at_corner(kind: str) -> str:
+    """``plain`` for a line about one intersection's crashes, where the paths that crossed
+    were on its two streets."""
+    return plain(kind).replace(RIGHT_ANGLE, AT_CORNER)
+
+
 def plain(kind: str) -> str:
     """A crash's pattern (``pattern``) or conflict (``conflict``) as the pages show it, a
     plain clause: "a car or truck was turning right in the same direction as the cyclist",
@@ -904,6 +922,14 @@ def plain(kind: str) -> str:
         if way == "direction not stated":
             if not lost:
                 notes.append("its direction not stated")
+        elif (
+            way.startswith("from the cyclist's")
+            and party in CAME
+            and move == moving == codes.MOVES["B"]
+            and not notes
+        ):
+            who, again = CAME[party]
+            return f"a cyclist and {who} {RIGHT_ANGLE} were both going straight; {again} came {way}"
         elif way.startswith("from the cyclist's"):
             said += f", coming {way}"
         elif way in WAY_WORDS:
@@ -1215,6 +1241,7 @@ def page(
         "/*CITYLINE*/": compact(city_line or []),
         "/*LINE_IS_CITY*/": "true" if line_is_city else "false",
         "/*DATA*/": compact(rows),
+        "/*CROSS*/": compact([RIGHT_ANGLE, AT_CORNER]),
         "/*SAID*/": compact(
             {
                 key: plain(key)
