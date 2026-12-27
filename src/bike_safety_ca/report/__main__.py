@@ -447,7 +447,12 @@ def main() -> None:
     # (``checks.reporting.short_years``): the caution names them.
     short = None if reported is None else reporting.short_years(reported, config.city)
     if "summary" in steps:
-        scopes = {"area": crashes, config.city.lower().replace(" ", "_"): crashes[crashes.in_city]}
+        seen = None
+        if config.map_margin_m is not None and chosen["city_limit"] is not None:
+            seen = read_shapes(chosen["city_limit"]).to_crs(config.crs).union_all()
+            seen = seen.buffer(config.map_margin_m)
+        town = movement.city_crashes(crashes, seen)
+        scopes = {"area": crashes, config.city.lower().replace(" ", "_"): town}
         for scope, rows in scopes.items():
             found = summary.tables(rows, parties, config.child_max_age)
             found = {  # headings follow the config's child age

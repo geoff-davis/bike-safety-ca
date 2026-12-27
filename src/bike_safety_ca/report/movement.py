@@ -482,11 +482,19 @@ def _severity(recorded: Any) -> str:
     return keys.SEVERITY.get(recorded, keys.INJURED if recorded == standard.INJURY else "")
 
 
+def city_crashes(crashes: gpd.GeoDataFrame, view: BaseGeometry | None) -> gpd.GeoDataFrame:
+    """The city's own of the ``crashes`` inside the outline, for its totals on its page and
+    on its map: those recorded in the city, in the part (``view``) the map shows. One
+    recorded there and placed beyond that is likely another town's, and no reader could
+    find it."""
+    ours = crashes[crashes.in_city]
+    return ours if view is None else ours[ours.geometry.within(view)]
+
+
 def in_town(crashes: pd.DataFrame) -> dict[str, int]:
     """How many of the city's ``crashes`` there are of each severity: what its page on the
-    site counts. The map's own list is not quite the same crashes. It adds some placed just
-    outside the outline (``at_edge``), and leaves out any recorded in the city but placed
-    beyond the part the map shows."""
+    site counts: those placed inside the outline and the part the map shows. The map also
+    draws some placed just outside the outline (``at_edge``)."""
     return dict(sorted(Counter(_severity(s) for s in crashes.severity).items()))
 
 
@@ -1545,7 +1553,7 @@ def build(
         walking=walking,
         other=other,
         notes=config.walking_notes if walking else (),
-        town=in_town(cyclists(town)),
+        town=in_town(cyclists(city_crashes(town, view))),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)

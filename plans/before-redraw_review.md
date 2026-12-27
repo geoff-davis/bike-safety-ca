@@ -57,3 +57,29 @@
 - BR-01 (confirmed, nonblocking). In src/bike_safety_ca/report/words/fi.json the existing Finnish test configuration renders, but adding "cause" to its records makes words.translated raise ValueError for six missing pieces, including the new Cause label and menu markup. This combination already lacked the cause popup translation and is outside the current Finnish configuration.
 - The reverse diff check and 470 focused tests passed across test_movement_page.py, test_report.py, test_walking_list.py and test_walking_map.py. I did not repeat the browser, share image or real-city checks.
 - Verdict: accepted
+
+## Loop 2
+
+- Loop ID and round: `before-redraw-2`, round 1 of at most 3. Loop 1 was accepted and pushed as `7ab025e`; this is one more change on top of it.
+- Reviewer: `bsc-reviewer-2` (Codex); implementer `bsc-implementer`, as above
+- Expires (UTC): `2026-12-27T19:43:43Z`
+
+## Handoff, before-redraw-2, round 1
+
+- Tree: `dbf83474f2657bc9b06e548db053679ce4d34b9f`
+- Snapshot: `/tmp/bsc-review/before-redraw-2-r1/`. Its `staged.diff` is this change alone, against `7ab025e`.
+- Intended behavior and acceptance criteria: a city's page and its map use one rule for the total, fatal and serious counts: recorded in the city, placed inside the outline, and in the part the map shows. Until now a crash recorded in the city but placed beyond the map was in the summary's total and in `TOWN`, and not on the map. `movement.city_crashes` is the one place the rule is written; the summary step and the map both use it.
+- What it changes in the 22 cities: one biking total falls by one crash (166 to 165). The other 21 biking totals and all 22 walking totals are the same.
+- Changed areas: `report/__main__.py` (summary step), `report/movement.py`, a docstring in `site/walking_corners.py`, tests.
+- Verification: `make check`, staged tree, 3,027 passed, 1 skipped.
+- Expected value changed in a test: the count with a near view is now 1, not 2, because the crash outside the view is no longer counted. That is the change.
+- New test: `test_the_summary_and_the_map_count_the_same_crashes_of_the_city` runs the report command on the made-up town with a crash recorded in one city and placed in the next, and compares the summary with the map.
+- Settled: the summary's other tables for the city (cause, hour, age) follow the same rule. The "area" tables are unchanged.
+
+## Verdict, before-redraw-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: dbf83474f2657bc9b06e548db053679ce4d34b9f
+- No blocking findings. The summary and map apply the same city and view filters to crashes inside the outline. Edge-only markers stay out of TOWN, and the area tables and records end date keep their original scope.
+- The reverse diff check and 82 selected tests passed across test_commands.py, test_report.py and test_walking_list.py. Synthetic checks through the site severity reader also returned the expected total, fatal and serious counts with no view limit, a boundary point, a positive buffer and an empty view. I did not verify the reported changes to real city totals or run the full suite.
+- Verdict: accepted

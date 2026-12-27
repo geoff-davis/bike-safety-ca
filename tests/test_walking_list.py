@@ -79,8 +79,7 @@ def test_a_crash_just_outside_the_outline_is_drawn_but_not_counted() -> None:
 
 
 def test_the_city_s_totals_are_the_map_s_own_count_where_it_gives_one() -> None:
-    # Los Altos: one crash is recorded in the city and placed beyond the part the map shows,
-    # so the crashes drawn are not all of the city's.
+    # The map also draws crashes just past the outline, so its own count is the one to use.
     drawn = _map([], [_crash(1, "1"), _crash(2)])
     held = walking_corners.read(drawn + 'const TOWN={"":1,"1":1,"2":3,"4":5};')
     assert (held.crashes, held.fatal, held.serious) == (10, 1, 3)

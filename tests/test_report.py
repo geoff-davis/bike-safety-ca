@@ -21,7 +21,7 @@ from bike_safety_ca.checks import change_files
 from bike_safety_ca.crashes import california
 from bike_safety_ca.network import names
 from bike_safety_ca.report import codes, diagram, movement, summary
-from bike_safety_ca.report.crashes import describe
+from bike_safety_ca.report.crashes import cyclists, describe
 from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT, CAR, CHILD
 
@@ -419,12 +419,12 @@ def test_the_records_last_month_counts_the_crashes_beyond_the_view(
     assert "records to October 2026" in page.read_text()
 
 
-def test_the_map_gives_the_city_s_own_count_whatever_its_view(
+def test_the_map_gives_the_city_s_own_count_of_what_it_shows(
     crashes: gpd.GeoDataFrame, tmp_path: Path
 ) -> None:
     # The city's page reads its fatal and serious crashes from the map, and its total from the
-    # summary: crashes recorded in the city and placed inside the outline. The crashes drawn
-    # were not always those: Los Altos's map leaves out a crash far beyond its view.
+    # summary: crashes recorded in the city and placed inside the outline, where the map
+    # shows them. Los Altos's total had one placed miles beyond its map.
     def count(which: gpd.GeoDataFrame, **kw: Any) -> object:
         page = merged_records.build(which, PARTIES, STREETS, CONFIG, tmp_path / "m.html", **kw)
         return _inline(page.read_text(), "TOWN")
@@ -433,7 +433,11 @@ def test_the_map_gives_the_city_s_own_count_whatever_its_view(
     ours = crashes.assign(in_city=True)
     whole = count(ours)
     assert isinstance(whole, dict) and sum(whole.values()) == 2
-    assert count(ours, view=view) == whole
+    near = count(ours, view=view)
+    # The summary, where the page's total is from, takes the same crashes.
+    town = movement.city_crashes(merged_records.tables(ours, PARTIES)[0], view)
+    assert near == movement.in_town(cyclists(town))
+    assert isinstance(near, dict) and sum(near.values()) == 1
     # One kept only for its corner inside the outline is in no summary.
     edged = ours.assign(at_edge=~ours.geometry.within(view))
     one = count(edged)
