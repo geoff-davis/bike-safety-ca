@@ -77,6 +77,45 @@ DRIVER = {
 }
 
 
+# The two halves of a pedestrian crash's kind (``label``) as clauses of a sentence. What the
+# report records is said, and no more: neither half says who was at fault.
+ACTION_CLAUSE = {
+    ACTION["B"]: "crossing in the crosswalk",
+    ACTION["C"]: "crossing in a crosswalk away from an intersection",
+    ACTION["D"]: ACTION["D"],
+    ACTION["E"]: ACTION["E"],
+    ACTION["F"]: ACTION["F"],
+    ACTION["G"]: "near a school bus",
+}
+DRIVER_CLAUSE = {
+    DRIVER["parked"]: "a vehicle was parked",
+    DRIVER["stopped"]: "a vehicle was stopped",
+    "driver making another or unstated movement": "a driver's movement was another kind or not "
+    "recorded",
+    "more than one parked or stopped vehicle": "more than one vehicle was parked or stopped",
+    "more than one moving vehicle": "more than one vehicle was moving",
+    "no motor vehicle recorded": "no motor vehicle was recorded",
+}
+
+
+def clause(kind: str) -> str:
+    """A pedestrian crash's kind (``label``'s) as a plain clause a sentence can end with:
+    "a driver was turning left and a person was crossing in the crosswalk"."""
+    head, _, other = kind.partition("; ")
+    if head in DRIVER_CLAUSE:
+        driver = DRIVER_CLAUSE[head]
+    elif head in DRIVER.values():
+        driver = f"a driver was {head.removeprefix('driver ')}"
+    else:
+        driver = head
+    action = other.removeprefix("pedestrian ")
+    if not action:
+        return driver
+    if action in ACTION_CLAUSE:
+        return f"{driver} and a person was {ACTION_CLAUSE[action]}"
+    return f"{driver} and what the person was doing was not recorded"
+
+
 def reword(text: str) -> str:
     """The page's prose, about pedestrian crashes."""
     for old, new in WORDS:
@@ -109,12 +148,13 @@ def mixed_up(walks: bool, own: Path | None, other: Path | None, allowed: bool) -
 NONE: dict[str, list[str]] = {"risk": [], "unusual": []}
 
 
-def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict[str, list[str]]:
+def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict[str, Any]:
     """The corners on each list of the other map, by their place to six decimals: two corners
     can be the same to five. Its list leaves out the corners still watched or cleared after a
     change, decided from its changed corners as they are now (``changes_file``), as when it
     is drawn: the states an earlier run wrote beside the biking ranking may be of older ones.
-    Without ``changes_file`` those states are read, where there are any."""
+    Without ``changes_file`` those states are read, where there are any. ``n`` has the
+    crashes recorded at each, in the same order."""
     # They read the map's module, which reads this one.
     from bike_safety_ca.report import changed, corner_states, ranking
 
@@ -130,7 +170,9 @@ def both(ranking_file: Path, top: int, changes_file: Path | None = None) -> dict
         "risk": ranking.markers(ranking.top(ranking_file, top, states), None),
         "unusual": odd["c"],
     }
-    return {name: [f"{k['lat']:.6f},{k['lon']:.6f}" for k in rows] for name, rows in lists.items()}
+    return {
+        name: [f"{k['lat']:.6f},{k['lon']:.6f}" for k in rows] for name, rows in lists.items()
+    } | {"n": {name: [k["o"] for k in rows] for name, rows in lists.items()}}
 
 
 # The kinds of street change that alter a street for people walking, whatever they were for.

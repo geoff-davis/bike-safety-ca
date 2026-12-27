@@ -30,7 +30,7 @@ from bike_safety_ca import config as settings
 from bike_safety_ca import links
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.crashes import describe
-from bike_safety_ca.report.movement import plain
+from bike_safety_ca.report.movement import conflict_clause, plain
 from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT
 
@@ -771,16 +771,14 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     # A corner's pop-up gives its record in the page's words, what its crashes on the map
     # share if two or more share a pattern with another party, and its place among the
     # risky intersections if it has one; and it leads to the crashes themselves.
-    assert popup == (
-        "More crashes than similar intersections, 1 of 2 A / B 3 bike crashes recorded, where a similar"
-        " intersection would usually have about 0.4."
-        f" 3 of its 3 bike crashes on this map: {plain(RIGHT_TURN)}. See this intersection's crashes"
+    # (It gave these in one run of sentences before the card.)
+    assert popup.startswith(
+        "A / B Stand-out, 1 of 2 3 bike crashes since 2019. None serious or fatal."
+        " This corner 3 Similar corners less than 1"
+        f" Most common: {conflict_clause(RIGHT_TURN)} (3 of 3). See the 3 crashes"
     )
-    assert other == (
-        "More crashes than similar intersections, 2 of 2 C / D 2 bike crashes recorded, where a similar"
-        " intersection would usually have about 0.3."
-        " Also rank 1 among the risky intersections. See this intersection's crashes"
-    )
+    assert "About these numbers 3 bike crashes recorded, where a similar intersection" in popup
+    assert other.startswith("C / D Stand-out, 2 of 2 ") and "Also on the Risky list, 1 of" in other
     # The panel lists them in the list's order, and the key says what the circles mean.
     assert "More crashes than similar intersections: 2" in seen["panel"]
     assert (
@@ -791,7 +789,6 @@ def test_the_corners_with_unusually_many_crashes_have_a_view_of_their_own() -> N
     assert seen["panel"].index("1 , hard to explain by chance A / B 3 0.4") < seen["panel"].index(
         "2 C / D 2 under 0.1"
     )
-    assert f"3 of its 3 bike crashes on this map: {plain(RIGHT_TURN)}." in popup
     # What a circle is, with its caution, is said once, at the head of the list; it used
     # to be in the key as well, so the key was expected to hold "not a finding".
     assert "hard to explain by chance" in seen["key"] and "not a finding" not in seen["key"]
@@ -872,7 +869,7 @@ def test_what_a_corner_s_crashes_share_is_worked_out_when_the_page_is_made() -> 
     held = page[page.index("const UNUSUAL=") + len("const UNUSUAL=") :]
     found, _ = json.JSONDecoder().raw_decode(held)
     assert found["c"] == [
-        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, RIGHT_TURN]},
+        {"c": 1, "si": 7, "n": "A / B", "p": [3, 6, RIGHT_TURN], "m": conflict_clause(RIGHT_TURN)},
         {"c": 2, "si": 8, "n": "C / D"},
     ]
     assert "p" not in corners["c"][0]  # the caller's corners are left as they were
@@ -2243,14 +2240,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04",
             "",
             [34.06, -118.04, 16],
-            "Rank 1 of the model's top 3 C / D why See",
+            "C / D Risky, 1 of 3 1 bike crash since 2019.",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         (
             "?view=unusual&corner=34.05,-118.05",
             "",
             [34.05, -118.05, 16],
-            "More crashes than similar intersections, 1 of 1 A / B 3 bike",
+            "A / B Stand-out, 1 of 1 2 bike crashes since 2019.",
             f"?view=unusual&{HERE}",
         ),
         # A ranked corner with no estimate and no crash; and one a few feet from another.
@@ -2258,14 +2255,14 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.07,-118.03",
             "",
             [34.07, -118.03, 16],
-            "Rank 2 of the model's top 3 E / F why not No",
+            "E / F Risky, 2 of 3 No bike crash at this intersection is on this map.",
             "?view=risk&corner=34.07000,-118.03000",
         ),
         (
             "?view=risk&corner=34.06001,-118.04001",
             "",
             [34.06001, -118.04001, 16],
-            "Rank 3 of the model's top 3 G / H",
+            "G / H Risky, 3 of 3",
             "?view=risk&corner=34.06001,-118.04001",
         ),
         # With a place of its own, the address keeps it, and the pop-up is opened there.
@@ -2274,7 +2271,7 @@ HERE = "corner=34.05000,-118.05000"
             "?view=risk&corner=34.06,-118.04&open=1",
             "#34.058,-118.042,15",
             [34.058, -118.042, 15],
-            "Rank 1 of the model's top 3",
+            "C / D Risky, 1 of 3",
             "?view=risk&corner=34.06000,-118.04000",
         ),
         # Among the recorded crashes a corner alone is a place come to for its crashes:
@@ -2434,13 +2431,20 @@ PRINTED = {
     "a crash's dot": ("", "", AWAY_AT.format(16) + ITS_MARK, (34.03, -118.07), "Main", ""),
     "a diagram": ("", "", AWAY_AT.format(18) + ITS_MARK, (34.03, -118.07), "Main", ""),
     "a corner come to": ("", "", COME, (34.05, -118.05), "", f"who=adult&{HERE}#"),
-    "a risky corner's row": ("?view=risk", "", "row('rk',1,1);", (34.06, -118.04), "Rank 1", THERE),
+    "a risky corner's row": (
+        "?view=risk",
+        "",
+        "row('rk',1,1);",
+        (34.06, -118.04),
+        "C / D Risky, 1 of 3",
+        THERE,
+    ),
     "a risky corner in the address": (
         "?view=risk&corner=34.06,-118.04",
         "#34.062,-118.042,16",
         "",
         (34.06, -118.04),
-        "Rank 1",
+        "C / D Risky, 1 of 3",
         THERE,
     ),
     "a corner the risky view has not": (
@@ -2456,7 +2460,7 @@ PRINTED = {
         "",
         "row('un',1,1);",
         (34.05, -118.05),
-        "More crashes than similar intersections, 1 of 1 A",
+        "A / B Stand-out, 1 of 1",
         HERE,
     ),
     "a risky corner's row, at a place": (
@@ -2464,7 +2468,7 @@ PRINTED = {
         "#34.06,-118.04,15",
         "row('rk',1,1);",
         (34.06, -118.04),
-        "Rank 1",
+        "C / D Risky, 1 of 3",
         THERE,
     ),
     "an unusual corner's row, at a place": (
@@ -2472,7 +2476,7 @@ PRINTED = {
         "#34.05,-118.05,15",
         "row('un',1,1);",
         (34.05, -118.05),
-        "More crashes than similar intersections, 1 of 1 A",
+        "A / B Stand-out, 1 of 1",
         HERE,
     ),
 }
@@ -2698,8 +2702,9 @@ def test_a_model_corner_s_pop_up_closes_when_its_corner_leaves_the_window(
     assert far["went"] == [["put", [34.3, -118.3], 15], ["put", [float(lat), float(lon)], 15]]
     assert far["url"] == f"{named}{lat}000,{lon}000,15"
     # With the corner in its window, the pop-up is put where it fits and the map is not
-    # moved to fit it: the page stays at its address.  (A link with no place still opens
-    # the map on the corner, and may move it for the pop-up.)
+    # moved to fit it: the page stays at its address.  (A link with no place opens the map
+    # on the corner.  Leaflet moved the map for its pop-up, once; the card is placed by the
+    # page itself, seatCard, and Leaflet's own panning is off.)
     north = round(float(lat) + 0.002, 5)
     near = _places(
         f"?view={view}&corner={corner}", f"#{north},{lon},16", "out.pans=T_.map._popup.pans;"
@@ -2708,7 +2713,7 @@ def test_a_model_corner_s_pop_up_closes_when_its_corner_leaves_the_window(
     assert near["went"] == [["put", [north, float(lon)], 16]]
     assert near["url"] == f"{named}{north:.5f},{lon}000,16"
     plain = _places(f"?view={view}&corner={corner}", then="out.pans=T_.map._popup.pans;")
-    assert plain["pop"] == found["open"]["pop"] and plain["pans"] == 1
+    assert plain["pop"] == found["open"]["pop"] and plain["pans"] == 0
 
 
 def test_a_pop_up_from_a_list_keeps_the_focus_while_it_stays_and_the_map_has_it_when_it_goes() -> (
@@ -2831,7 +2836,8 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
         "const n=T_.went.length;T_.ids.allhere.fire('click');out.moved=T_.went.length-n;"
         "out.focus=document.activeElement===T_.ids.map;",
     )
-    assert f'<a href="#" data-see="{corner}">See this intersection\'s crashes</a>' in found["pop"]
+    says = "See the crash" if view == "risk" else "See the 2 crashes"
+    assert f'<a href="#" role="button" data-see="{corner}">{says}</a>' in found["pop"]
     # The panel is headed by the corner's name and its crashes (site review 3, M2): the
     # view around it lists other corners' crashes too. The child filter hides some here.
     hidden, said = found["here"]
@@ -2878,7 +2884,8 @@ def test_a_corner_come_to_for_its_crashes_leaves_the_address_when_it_leaves_the_
     assert found["away"] == ["/map.html?who=adult&area=all#34.30000,-118.30000,18", True]
     assert found["back"] == ["/map.html?who=adult&area=all#34.06000,-118.04000,18", True]
     assert found["none"] == (
-        "Rank 2 of the model's top 3 E / F why not No bike crash at this intersection is on this map."
+        "E / F Risky, 2 of 3 No bike crash at this intersection is on this map. About these numbers why not"
+        " The estimate is for comparing corners. It is not a forecast or the risk of one trip."
     )
 
 
@@ -3266,19 +3273,19 @@ def test_a_found_street_is_framed_and_named_on_the_map() -> None:
             "risk",
             "main / oak",
             [34.05, -118.05, 16],
-            "Rank 1 of the model's top 2 Main Street / Oak Road why See this intersection's crashes",
+            "Main Street / Oak Road Risky, 1 of 2 ",
         ),
         (
             "risk",
             "oak & pine",
             [34.08, -118.02, 16],
-            "Oak Road / Pine Lane Our estimate for this intersection: about 0.4 bike crashes per 10 years. No bike crash at this intersection is on this map.",
+            "Oak Road / Pine Lane Not on the Risky list No bike crash at this intersection is on this map. Our estimate: less than 1 bike crash per 10 years.",
         ),
         (
             "unusual",
             "main and oak",
             [34.05, -118.05, 16],
-            "More crashes than similar intersections, 1 of 1 Main Street / Oak Road 3 bike crashes.",
+            "Main Street / Oak Road Stand-out, 1 of 1 ",
         ),
         (
             "unusual",
@@ -3349,6 +3356,8 @@ def test_the_phone_sized_controls_stay_off_paper() -> None:
         end += 1
     phones = style[start:end]
     elsewhere = style[: start - len(opening)] + style[end:]
+    # A corner's card has full-size buttons on every screen, in "@media screen" rules too.
+    elsewhere = re.sub(r"@media screen[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", elsewhere)
     assert "min-height:44px" in phones and "height:44px" in phones
     assert "44px" not in elsewhere
 
@@ -4694,7 +4703,7 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # for printing, which sizes the map itself.
     assert (
         '<button type="button" id="grab" aria-controls="panel" aria-expanded="false" '
-        'aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main>'
+        'aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection">'
         in TEMPLATE
     )
     style = TEMPLATE[: TEMPLATE.index("</style>")]
@@ -5920,8 +5929,10 @@ def test_the_rankings_say_what_they_answer_and_why_their_figures_differ_in_years
     assert '<div class="note screen">${STANDDEF}</div>' in TEMPLATE
     assert "odd()?`<div>${STANDDEF}</div><div>${UNNOTE}</div>`" in TEMPLATE
     assert "not a per-trip risk or a forecast" in TEMPLATE
-    # A ranked corner's pop-up: rank and wider-area rank, then a line for each sentence.
-    assert '(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`)' in TEMPLATE
+    # A ranked corner's card gives its wider-area rank and every sentence of why it ranks.
+    assert "in the wider area.`" in TEMPLATE
+    # (A line each under the rank before; the corner's card keeps them in its fold.)
+    assert '(k.wl||[k.w]).map(esc).join(" ")' in TEMPLATE
 
 
 # A street to study, in two parts, as study_streets.lines gives it.
@@ -6321,7 +6332,7 @@ def test_changed_corners_get_a_tick_or_a_dashed_ring_and_say_why() -> None:
     )
     assert "changed" in found["on"]  # on as the page opens
     assert "Changed corners, still watching (1)" in found["key"]
-    assert "Changed: paint." in found["pop"]
+    assert "<b>Changed:</b> paint.</p>" in found["pop"]
     assert "Changed corner, still watching" in found["watch"] and "Too soon." in found["watch"]
     assert "· changed 2022" in found["table"] and "not in this list: C / D" in found["table"]
 
@@ -6561,7 +6572,7 @@ def test_two_listed_corners_at_one_place_each_have_a_circle() -> None:
     )
     circles, risky, odd, first = found
     assert [c[:2] for c in circles] == [[list(p), True] for p in at]
-    assert ["Rank 1 " in circles[0][2], "Rank 2 " in circles[1][2]] == [True, True]
+    assert ["Risky, 1 of 2" in circles[0][2], "Risky, 2 of 2" in circles[1][2]] == [True, True]
     assert (risky, odd, first) == (2, 2, True)
 
 

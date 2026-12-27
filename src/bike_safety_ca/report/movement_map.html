@@ -141,6 +141,22 @@ main{flex:1;display:flex;min-height:0}
   #fsum{flex:1;min-width:0;font-weight:600;font-size:15px}#fend button{padding:0 14px}#morebox #reset{display:none}
   body.filtering:not(.printing) #count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 #fend{display:none}
+.card{font-family:system-ui,sans-serif;font-size:14px;line-height:1.4;color:var(--ink)}.card p{margin:0 0 7px}.card .cn{font-size:16px;line-height:1.25;margin:0 22px 1px 0}.card .cn:focus{outline:none}
+.card .cwhere{font-size:12.5px;color:#5d646c;margin-bottom:6px}.card .big{font-size:16px;font-weight:700;line-height:1.3}
+.card .cmp{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;font-size:13px;margin:0 0 7px}.card .cmp i{display:inline-block;height:11px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.card .go{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.card .go a{flex:1 1 130px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:4px 8px;border:1.5px solid #14633a;border-radius:8px;color:#14633a;background:#fff;font-weight:600;font-size:14.5px;line-height:1.15;text-align:center;text-decoration:none}
+.card .go:empty{display:none}.card .go a[data-see]{background:#14633a;color:#fff}.card .go a:focus-visible,.card summary:focus-visible,#card .x:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+.card .tl{margin:4px 0 7px}.card .tl svg{max-width:100%}.card .tl-key i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid;margin:0 4px 0 0}.card .tl-key span{margin-right:8px}
+.card .abt{border-top:1px solid var(--line);margin-top:8px}.card .abt summary{box-sizing:border-box;cursor:pointer;color:#14633a;font-weight:600;font-size:14px}.card .abt p,.card .abt div{font-size:13px}
+.leaflet-popup.beside .leaflet-popup-tip-container{display:none}.leaflet-popup.beside{margin-bottom:0}.leaflet-popup.sheeted{display:none!important}
+@media screen{.card .go a,.card .abt summary{min-height:44px}.card .abt summary{padding:11px 0}}
+#card{display:none}
+@media screen{body.carded:not(.printing) #card{display:block;position:absolute;right:0;bottom:0;height:64%;overflow:auto;overscroll-behavior:contain;z-index:1003;background:var(--panel);padding:12px 16px 16px;box-sizing:border-box}
+  body.carded:not(.printing):not(.sided) #card{left:0;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.25)}
+  body.sided:not(.printing) main{position:relative}body.sided:not(.printing) #card{width:var(--side);height:100%;border-left:1px solid var(--line)}
+  body.carded:not(.printing) :is(#panel,#grab){visibility:hidden}
+  #card .leaflet-popup-content{margin:0;width:auto!important;max-height:none!important;height:auto!important;overflow:visible!important;font-size:inherit}#card .card{font-size:15px}#card .cn{font-size:17px;margin-right:44px}#card .big{font-size:17px}
+  #card .x{position:sticky;float:right;top:0;width:44px;height:44px;margin:-8px -12px 0 0;border:0;background:var(--panel);color:#5d646c;font-size:24px;line-height:1;z-index:1;cursor:pointer}}
 @media screen and (max-width:480px){
   body:not(.printing){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;--peek:170px}
   body:not(.printing) main{flex:1;min-height:0;position:relative;display:block}
@@ -219,7 +235,6 @@ body.printing #pkey .markk input{display:none}body.printing #pkey .markk label[d
 .bwmode button{min-height:30px;border:3px double #1d2126;border-radius:8px;background:#fff;color:#1d2126;font:600 13px inherit;padding:0 8px;cursor:pointer}.bwmode button[aria-pressed=true]{background:#1d2126;color:#fff}
 .leaflet-top.leaflet-left .bwmode{position:absolute;left:48px;top:0;width:max-content;max-width:calc(100vw - 130px)}@media(max-width:500px){.bwmode>b span{display:none}}@media print{.bwmode>b span{display:inline}}
 .bwp{display:none}@media print{.bwp{display:inline;background:#fff;font-size:12px;padding:2px 5px}.bwp[hidden]{display:none}}
-.sim summary{cursor:pointer;text-decoration:underline;color:#0b57a4}
 @media(max-width:760px){#bwsw{display:flex;width:100%}#bwsw a{min-width:0;min-height:40px}}@media print{#bwsw,.bwmode button{display:none!important}}
 .bwk1{display:none}
 /* On a phone the switch above names the mode, "Both" waits in the key and is on the map only while it is on (a tap turns it
@@ -264,7 +279,7 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <span id="count" role="status"></span>
 <span id="here" hidden></span><span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside></main><div id="said" class="vh" role="status" data-hi=""></div>
+<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection"><button type="button" class="x" aria-label="Close and show the list">×</button></div></main><div id="said" class="vh" role="status" data-hi=""></div>
 <footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
@@ -274,7 +289,6 @@ const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;co
 /*/walking*//*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
 // "18 bike crashes since 2015. Similar corners average about 10.", then what the list adds.
 for(const k of UNUSUAL.c)k.w=`${k.o.toLocaleString("en-US")} bike crash${k.o===1?"":"es"} since ${UNUSUAL.y.slice(0,4)}. Similar corners average ${k.t<.05?"under 0.1":"about "+(k.t<9.95?k.t.toFixed(1):Math.round(k.t))}.`+k.w.replace(/^.*? would usually have (under|about) [\d.]+( over those years)?\./,"");
-const SIMILAR=`<details class="sim"><summary>What’s similar?</summary>/*?walking*/Similar in its car crashes, the size of its roads, the pedestrian crashes along its streets, and the shops, services and bus stops nearby, which partly stand in for how many people walk there. It is not a measure of risk per person./*/walking*//*!walking*/Similar in its car crashes, the size of its roads and the bike crashes along its streets. It is not a measure of risk per person./*/walking*/</details>`;
 /*/switch*/const SITE={};for(const s of SITES)SITE[s.i]=s;
 const COL={"bicycle":"--bicycle","car or truck":"--car","motorcycle":"--moto","pedestrian":"--ped","bus or other":"--other"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -671,15 +685,16 @@ L_.Popup.include({update(){if(this._map)Object.assign(this.options,popSize(this)
 // if it closes with the focus in it, the focus goes to the map (see shut): not to the top of the page.
 // Not for the change of size that printing makes (saved): the pop-up waits as it is for the screen to come back.
 map.on("resize",()=>{const p=map._popup;if(saved||!p||!p._map)return;
-  const el=p.getElement(),had=!!el&&el.contains(document.activeElement),key=p.key,keyed=key!==undefined;
-  if(!p.again){p.update();if(keyed)hold(p,key,had);}
+  const el=p.getElement(),had=!!el&&(el.contains(document.activeElement)||!!p._contentNode&&p._contentNode.contains(document.activeElement)),key=p.key,keyed=key!==undefined;
+  if(p.options.card){p.update();seatCard(p,true);if(keyed)hold(p,key,had);}
+  else if(!p.again){p.update();if(keyed)hold(p,key,had);}
   else if(map.getBounds().contains(p.getLatLng())){const q=p.again();if(keyed)hold(q,key,had);}
   else shut(p);});
 // A pop-up that the page closes by itself (its corner gone from the window, a closer zoom, a filter, a change of size), not the
 // reader: if the focus was in it, the focus goes to the map, where the reader was at work and its keys still move and zoom. Not to
 // the row or the search field it was chosen in (see refocus), which the reader left: the page would scroll to the row, and a
 // phone would raise its keyboard for the field.
-const shut=p=>{const el=p.getElement(),had=!!el&&el.contains(document.activeElement);map.closePopup(p);if(had)byId("map").focus({preventScroll:true});};
+const shut=p=>{const el=p.getElement(),had=!!el&&(el.contains(document.activeElement)||!!p._contentNode&&p._contentNode.contains(document.activeElement));map.closePopup(p);if(had)byId("map").focus({preventScroll:true});};
 const STREETS=/*STREETS*/,LABELS=/*LABELS*/;
 // Street lines are whole numbers: each point is the step from the one before, in 1/100000 of a degree, carried on from line to line.
 const streetLines=ls=>{let y=0,x=0;return ls.map(a=>{const o=[];for(let i=0;i+1<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5]);}return o;});};
@@ -899,11 +914,11 @@ const see=(la,lo)=>crashesAt(at(la,lo)).length?`<br><a href="#" data-see="${la},
 // one row each, so spans that overlap stay readable. It draws; it claims nothing about a trend. Dots too close to sit side by side stack,
 // the worst injury lowest (the map's order, no injury and none stated last). The line runs on to a crash the corner has after the
 // city's records end (one beyond the city line, at_edge). T is TIMELINE; fill and stroke colour a dot.
-function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mon=s=>{const [y,m]=s.split("-").map(Number);return y*12+m-1;},of=r=>{const [m,y]=String(r.ym||"").split(" "),i=M.indexOf(m);return i<0||!(+y)?null:+y*12+i;},RANK={"1":0,"2":1,"3":2,"4":3,/*?injured*/"5":3,/*/injured*/"0":4},rank=r=>r.sv in RANK?RANK[r.sv]:5,W=260,P=6,R=4,G=8.5,BAR=4,ROW=7,C={covid:"#8f969c",low:"#d9a400",drop:"#d4622a",stop:"#7a1f1f",ccrs:"#3d7cc9"},K={covid:"COVID-19",low:"unusually few reports",drop:"police reporting fell",stop:"an agency stopped filing",ccrs:"reports still coming in"},EVC="#2e7d4f";
+function timeline(rs,T,fill,stroke,ev,parts){ev=ev||[];const M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mon=s=>{const [y,m]=s.split("-").map(Number);return y*12+m-1;},of=r=>{const [m,y]=String(r.ym||"").split(" "),i=M.indexOf(m);return i<0||!(+y)?null:+y*12+i;},RANK={"1":0,"2":1,"3":2,"4":3,/*?injured*/"5":3,/*/injured*/"0":4},rank=r=>r.sv in RANK?RANK[r.sv]:5,W=260,P=6,R=4,G=8.5,BAR=4,ROW=7,C={covid:"#8f969c",low:"#d9a400",drop:"#d4622a",stop:"#7a1f1f",ccrs:"#3d7cc9"},K={covid:"COVID-19",low:"unusually few reports",drop:"police reporting fell",stop:"an agency stopped filing",ccrs:"reports still coming in"},EVC="#2e7d4f";
   // The changes here, listed under the chart with their sources, each numbered as it is on the chart. The map says nothing of what any did.
   const fm=s=>{const [y,m]=s.split("-");return `${/*?own*/MONTHS/*/own*//*!own*/M/*/own*/[+m-1]} ${y}`;},list=ev.length?`<div class="tl-key">Changes here, from ${ev.some(e=>e[5])?"public records and ":""}local knowledge (the map does not judge what any change did):</div><ol class="tl-ev">${ev.map(e=>`<li>${fm(e[2])}${e[3]&&e[3]!==e[2]?`–${fm(e[3])}`:e[3]?" (within the month)":""}: ${esc(e[4])}${e[5]?` (<a href="${esc(e[5])}" target="_blank" rel="noopener">source</a>)`:""}</li>`).join("")}</ol>`:"";
-  if(!T)return list?`<div class="tl">${list}</div>`:"";
-  const ds=rs.map(r=>({r,m:of(r)})).filter(d=>d.m!==null&&d.m>=mon(T.a));if(!ds.length)return list?`<div class="tl">${list}</div>`:"";
+  const none=()=>parts?{svg:"",bars:"",list}:list?`<div class="tl">${list}</div>`:"";if(!T)return none();
+  const ds=rs.map(r=>({r,m:of(r)})).filter(d=>d.m!==null&&d.m>=mon(T.a));if(!ds.length)return none();
   const a=mon(T.a),b=Math.max(mon(T.b),...ds.map(d=>d.m))+1,px=m=>P+(m-a)/(b-a)*(W-2*P),f=v=>v.toFixed(1);
   // Worst first. A dot goes above every worse dot it overlaps, so a milder crash never sits under a worse one it touches,
   // even where the worse one clears a dot further along (CT-01); above that, in the lowest row where it overlaps no dot
@@ -933,13 +948,16 @@ function timeline(rs,T,fill,stroke,ev){ev=ev||[];const M=["Jan","Feb","Mar","Apr
   const by={};for(const d of [...ds].sort((p,q)=>p.m-q.m)){const y=Math.floor(d.m/12);by[y]=(by[y]||0)+1;}
   const said=`Bike crashes at this intersection by year: ${Object.entries(by).map(([y,c])=>`${y}: ${c}`).join("; ")}.${ev.length?` ${ev.length===1?"One change":ev.length+" changes"} here, listed below.`:""}`;
   const kinds=[...new Set(spans.map(s=>s[2]))],key=kinds.map(k=>`<span><i style="background:${C[k]}"></i>${K[k]}</span>`).join(" ");
-  return `<div class="tl"><svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg><div class="tl-key">Each dot is one bike crash here, by month/*?worst*/, colored by its worst injury/*/worst*/./*?deaths*/${ds.some(d=>d.r.sv==="1")?" Black: someone died.":""}/*/deaths*/${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
+  const svg=`<svg width="${W}" height="${f(H)}" viewBox="0 0 ${W} ${f(H)}" role="img" aria-label="${said}"><line x1="${P}" x2="${W-P}" y1="${f(y0)}" y2="${f(y0)}" stroke="#8a9096"/>${ticks}${dots}${marks}${bars}</svg>`;if(parts)return {svg,bars:key,list};
+  return `<div class="tl">${svg}<div class="tl-key">Each dot is one bike crash here, by month/*?worst*/, colored by its worst injury/*/worst*/./*?deaths*/${ds.some(d=>d.r.sv==="1")?" Black: someone died.":""}/*/deaths*/${key?" Bars under the years, across the city: "+key:""}</div>${list}</div>`;}
 // A corner on the city line, tagged as the city pages tag it: "City line · Mountain View".
 const lineTag=k=>k.l?`<span class="tag line">${esc(k.l.length?"On the boundary with "+k.l.join(" and "):"On the city boundary")}</span>`:"";
 const lineAt=new Map((CIRCLES.l||[]).map(([la,lo,l])=>[at(la,lo),l]));for(const [k,had] of MOVED)if(lineAt.has(had))lineAt.set(k,lineAt.get(had));
 // A ranked corner's pop-up gives its rank (and its rank in the wider area), its name and city line, then a line each for
 // its roads, its crashes recorded, the estimate (also over the count's years) and why the estimate tops the count (#308).
-const riskPop=(n,e,k,la,lo)=>`${k?`<div class="pm">Rank ${k.c} of the model's top ${RANKED.length}${GAPS?` · ${k.r} in the wider area`:""}</div>`:""}<b>${esc(n)}</b>${lineTag({l:k&&k.l||lineAt.get(at(la,lo))})}${k?(k.wl||[k.w]).map(s=>`<div class="pl">${esc(s)}</div>`).join(""):`<div class="pl">Our estimate for this intersection: about ${/*?own*/one(e)/*/own*//*!own*/e.toFixed(1)/*/own*/} bike crashes ${esc(PER)}.</div>`}${k?rkLine(at(la,lo)):""}${k?timeline(crashesAt(at(la,lo)),TIMELINE,sevc,edge,EV.get(at(la,lo))):""}${see(la,lo)}`;
+// A corner's card is placed by hand (seatCard), not by Leaflet's own panning, which measures it before the map has settled.
+const CARDED={card:true,autoPan:false};
+const riskPop=(n,e,k,la,lo)=>cornerCard({v:"risk",n,e,k,la,lo});
 // Each model corner's circle by the corner's place (rkAt, unAt), for a corner named in the address and for the search; the circle knows its place too (see sel).
 // rkAll and unAll have every circle, the lowest first, two at one place included.
 const rkAt=new Map(),unAt=new Map(),rkAll=[],unAll=[],cornered=(c,la,lo,m,all)=>{c.corner=at(la,lo);m.set(c.corner,c);all.push(c);return c;};
@@ -953,7 +971,7 @@ const ranks=new Map(),estAt=new Map();for(const c of CIRCLES.c){const key=at(c[0
   for(const k of rest)if(!take(k,()=>true))ranks.set([k.lat,k.lon,0,k.n],k);}
 const rankOver=c=>ranks.has(c)?1/ranks.get(c).c:0;
 for(const est of [...new Set([...CIRCLES.c,...ranks.keys()])].sort((a,b)=>rankOver(a)-rankOver(b)||b[2]-a[2])){const [la,lo,e,n]=est,k=ranks.get(est),
-  c=cornered(L_.circleMarker([la,lo],{renderer:corners,radius:e?rr(e):6,color:k?css("--ink"):"#fff",weight:k?1.8:1.2,...(e?{fillColor:riskCol(e),fillOpacity:k?.95:.85}:{fill:false})}).bindPopup(()=>riskPop(n,e,k,la,lo)).addTo(rkLayer),la,lo,rkAt,rkAll);
+  c=cornered(L_.circleMarker([la,lo],{renderer:corners,radius:e?rr(e):6,color:k?css("--ink"):"#fff",weight:k?1.8:1.2,...(e?{fillColor:riskCol(e),fillOpacity:k?.95:.85}:{fill:false})}).bindPopup(()=>riskPop(n,e,k,la,lo),CARDED).addTo(rkLayer),la,lo,rkAt,rkAll);
   c.est=e;c.rank=k?k.c:0;if(k){circleOf.set(k.c,c);if(e)numC.set(k.c,riskCol(e));}}
 const byId=id=>document.getElementById(id); // $ is defined further down
 // Corners with unusually many bike crashes (UNUSUAL.c, the most extra crashes first, those with too few crashes after the others): a third thing to show.
@@ -962,7 +980,6 @@ const unLayer=L_.layerGroup(),UMAX=UNUSUAL.c.reduce((m,k)=>Math.max(m,k.x),0),UC
 const ur=x=>Math.max(13.5,24*Math.sqrt(Math.max(0,x)/(UMAX||1))); // never under 13.5px, so two digits fit inside
 // What the corner's crashes on this map have in common: the conflict that the most share (the other party and its movement, or no other party), if two or more do.
 // What a corner's crashes on this map share: worked out when the page is made (movement.shared), so that the city's page on the site says the same.
-const shared=k=>k.p?`${k.p[0]} of its ${k.p[1]} bike crashes on this map: ${inWords(k.p[2])}.`:"";
 // Corners where one kind of crash stands out (report.kinds): the same test and list as the city's report, its crashes
 // the ranking's years at the ranking's corners in the city. A diamond marks each; its pop-up leads to the crashes counted.
 const KCOL="#0f7b6c",kindBy=new Map(KINDS.map(k=>[at(k.lat,k.lon),k]));
@@ -971,12 +988,49 @@ const kindSee=k=>`<a href="#" data-kind="${k.c}">See these ${k.x} crashes</a>`;
 const kindPop=k=>`<div class="pm">One kind of crash unusually common, ${k.c} of ${KINDS.length}</div><b>${esc(k.n)}</b><div class="pl">${kindLine(k)}</div>${kindSee(k)}`;
 const plainSt=n=>n.replace(/^(North|South|East|West|N|S|E|W)\.? (?=\S)/,"").toLowerCase(),streetNote=k=>{if(!k.sn)return"";const s=STUDY.find(x=>plainSt(x.name)===plainSt(k.sn[0]));
   return `<div class="pl sn">${esc(k.sn[1])} ${esc(k.sn[2])}${s?` <a href="?view=streets&amp;find=${encodeURIComponent(s.name)}">See ${esc(k.sn[0])} in Streets to study</a>`:""}</div>`;};
-const unPop=k=>{const s=shared(k),top=rankAt.get(at(k.lat,k.lon)),kd=kindBy.get(at(k.lat,k.lon));return `<div class="pm">More crashes than similar intersections, ${k.c} of ${UNUSUAL.c.length}</div><b>${esc(k.n)}</b>${lineTag(k)}<div class="pl">${esc(k.w)}</div>/*?switch*/${SIMILAR}/*/switch*/${streetNote(k)}${chLine(k.lat,k.lon)}${s?`<div class="pl">${esc(s)}</div>`:""}${top?`<div class="pl">Also rank ${top.c} among the risky intersections.</div>`:""}${kd?`<div class="pl">${kindLine(kd)} ${kindSee(kd)}</div>`:""}${timeline(crashesAt(at(k.lat,k.lon)),TIMELINE,sevc,edge,EV.get(at(k.lat,k.lon)))}${see(k.lat,k.lon)}`;};
+const unPop=k=>cornerCard({v:"unusual",n:k.n,k,la:k.lat,lo:k.lon});
+// The pop-up of a corner on either list, biking or walking: one card, in the order a reader asks. Which corner; how many crashes and
+// how bad; whether that is many; what kind is most common; what changed; where to go next; when; and, folded, how it is known.
+// Its count, its injuries and its dots are of the same crashes (crashesAt), so they always agree.
+const SINCE=String(TIMELINE&&TIMELINE.a||UNUSUAL.y||CIRCLES.y||"").slice(0,4),isAre=(n,one,many)=>n===1?one:many;
+const MODE=/*?switch*//*?walking*/" for walking"/*/walking*//*!walking*/" for biking"/*/walking*//*/switch*//*!switch*/""/*/switch*/;
+const whole=x=>x<1?"less than 1":`about ${Math.round(x)}`;
+const crashN=n=>`${n} bike crash${isAre(n,"","es")}`;
+// How bad: the serious and the fatal, and plainly how many have no injury recorded. A place that records deaths alone says no more.
+function howBad(rs){const n=rs.length,f=rs.filter(r=>r.sv==="1").length,s=rs.filter(r=>r.sv==="2").length,u=rs.filter(r=>!SEV[r.sv]||r.sv==="0"/*?injured*/||r.sv==="5"/*/injured*/).length;if(!n)return "";
+  const lost=u?` ${isAre(u,"One crash has","Some crashes have")} no injury level recorded (${u} of ${n}).`:"";
+  if(!SEV["2"])return (f?`${f} ${isAre(f,"was","were")} fatal.`:u?"":"None fatal.")+lost;
+  if(n===1&&(f||s))return f?"It was fatal.":"It was serious.";
+  if(!f&&!s)return (u===n?"":n===1?"It was not serious or fatal.":u?"None is recorded as serious or fatal.":"None serious or fatal.")+lost;
+  // With an injury not known, nothing is said of the rest.
+  if(u&&!(f&&s))return (s?`${s} ${isAre(s,"was","were")} serious.`:`${f} ${isAre(f,"was","were")} fatal.`)+lost;
+  return (f&&s?`${s} ${isAre(s,"was","were")} serious and ${f} ${isAre(f,"was","were")} fatal.`:s?`${s} ${isAre(s,"was","were")} serious, none fatal.`:`${f} ${isAre(f,"was","were")} fatal, no others serious.`)+lost;}
+const sevKey=rs=>/*?worst*/[...new Set(rs.map(r=>SEV[r.sv]?String(r.sv):"0"))].sort((a,b)=>(a==="0")-(b==="0")||a-b).map(v=>`<span><i style="background:${sevc(v)};border-color:${edge(v)}"></i>${esc(SEV[v]||"injury not recorded")}</span>`).join(" ")/*/worst*//*!worst*/""/*/worst*/;
+function cornerCard({v,n,e,k,la,lo}){const key=at(la,lo),odd=v==="unusual",rs=crashesAt(key),N=rs.length,ev=k&&EV.get(key)||[],T=k?timeline(rs,TIMELINE,sevc,edge,ev,true):{},
+  mate=odd?rankAt.get(key):unBy.get(key),kd=kindBy.get(key),ch=odd?chNoted(key):rkCh.get(key),few=odd&&!!k.f,est=k?k.e:e,p=k&&k.p,
+  tag=odd?`Stand-out, ${k.c} of ${UNUSUAL.c.length}`:k?`Risky, ${k.c} of ${RANKED.length}`:"Not on the Risky list",
+  rest=odd?k.w.replace(/^.*?\. (?=[A-Z])/,""):"",last=ev[ev.length-1],top=Math.max(N,odd?k.t:0,1),bar=(x,c)=>`<i style="width:${Math.max(2,Math.round(x/top*100))}px;background:${c}"></i>`;
+  // One dated line, the latest change; the fold lists every one with its source.
+  const changed=last?`${last[4]} (${monthOf(last[2])}${last[3]&&last[3]!==last[2]?`–${monthOf(last[3])}`:""})`:ch?ch.t.replace(/^Changed: /,""):"";
+  const fold=[odd&&!few?esc(rest):"",odd?/*?walking*/"Similar corners have about the same car crashes, road sizes, shops, services and bus stops nearby, and pedestrian crashes along their streets."/*/walking*//*!walking*/"Similar corners have about the same car crashes, road sizes and bike crashes along their streets."/*/walking*/:"",
+    !odd&&k?(k.wl||[k.w]).map(esc).join(" "):"",!odd&&k&&GAPS?`Number ${k.r} in the wider area.`:"",odd?"It is not a measure of risk per person.":"The estimate is for comparing corners. It is not a forecast or the risk of one trip.",
+    T.bars?`Bars under the years, across the city: <span class="tl-key">${T.bars}</span>`:""].filter(Boolean).map(s=>`<p>${s}</p>`).join("");
+  return `<div class="card" data-card="${key}"${few?` data-few="1"`:""}><h3 class="cn" tabindex="-1">${esc(n)}</h3><div class="cwhere">${tag}${k?MODE:""}${lineTag({l:k&&k.l||lineAt.get(key)})}</div>
+<p class="big">${N?`${crashN(N)}${SINCE?` since ${SINCE}`:""}.`:"No bike crash at this intersection is on this map."}<br>${howBad(rs)}</p>${ch&&ch.s==="risky"?`<p>${esc(ch.t)}</p>`:""}${
+few?`<p><b>Too few to be sure.</b> It is listed because similar corners usually have fewer.</p>`:odd&&N?`<div class="cmp"><span>This corner</span><span>${bar(N,UCOL[1])}${N}</span><span>Similar corners</span><span>${bar(k.t,"#9aa5aa")}${whole(k.t)}</span></div>`:
+est?`<p>Our estimate: ${whole(est)} ${isAre(est<1?1:Math.round(est),"bike crash","bike crashes")} ${esc(PER)}.</p>`:""}${
+p&&N?`<p><b>Most common:</b> ${esc(k.m||inWords(p[2]))} (${p[0]} of ${p[1]}).</p>`:""}${changed&&!(ch&&ch.s==="risky")?`<p><b>Changed:</b> ${esc(changed)}${/[.]$/.test(changed)?"":"."}</p>`:""}<div class="stu">${few&&k.sd?`<p>${esc(k.w.split(/\. (?=[A-Z])/).pop())}</p>`:""}</div><div class="go">${
+N?`<a href="#" role="button" data-see="${la},${lo}">${isAre(N,"See the crash",`See the ${N} crashes`)}</a>`:""}</div>${T.svg?`<div class="tl">${T.svg}<div class="tl-key">${sevKey(rs)}</div></div>`:""}${
+/*?switch*/alsoThere(v,la,lo)/*/switch*//*!switch*/""/*/switch*/}${mate?`<p>${odd?`Also on the Risky list, ${mate.c} of ${RANKED.length}.`:`Also a stand-out, ${mate.c} of ${UNUSUAL.c.length}.`}</p>`:""}
+<details class="abt"><summary>About these numbers</summary>${fold}${odd?streetNote(k):""}${kd?`<p>${kindLine(kd)} ${kindSee(kd)}</p>`:""}<div class="stf"></div>${T.list||""}</details></div>`;}
+const monthOf=s=>{const [y,m]=s.split("-"),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return m?`${/*?own*/MONTHS/*/own*//*!own*/M/*/own*/[+m-1]} ${y}`:y;};
+/*?switch*/const alsoThere=(v,la,lo)=>{const i=(OTHER[v]||[]).indexOf(`${la.toFixed(6)},${lo.toFixed(6)}`),n=i<0?0:(OTHER.n&&OTHER.n[v]||[])[i],kind=/*?walking*/"bike"/*/walking*//*!walking*/"pedestrian"/*/walking*/,by=/*?walking*/"biking"/*/walking*//*!walking*/"walking"/*/walking*/;
+  return i<0?"":`<p>${v==="risk"?"Also on the Risky list":"Also a stand-out"} for ${by}${n?`: ${n} ${kind} ${isAre(n,"crash","crashes")}`:""}.</p>`;};/*/switch*/
 // Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
 const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
 // The first in the list on top. The pop-up is made when it opens.
-for(const k of [...UNUSUAL.c].sort((a,b)=>b.c-a.c)){const c=cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k)).addTo(unLayer),k.lat,k.lon,unAt,unAll);c.rank=k.c;unOf.set(k.c,c);}
+for(const k of [...UNUSUAL.c].sort((a,b)=>b.c-a.c)){const c=cornered(L_.circleMarker([k.lat,k.lon],{renderer:corners,radius:ur(k.x),color:"#fff",weight:1.8,fillColor:UCOL[UTIER(k)],fillOpacity:.95}).bindPopup(()=>unPop(k),CARDED).addTo(unLayer),k.lat,k.lon,unAt,unAll);c.rank=k.c;unOf.set(k.c,c);}
 // The model views' circles too are drawn at one share (modelK) of full size, for the map and the zoom, so that a dense city's do not cover one
 // another: small zoomed out, full size zoomed in. A city with a short list of stand-out corners has room for them at every zoom, and so
 // has a report's picture of one. A report's picture numbers its own places whatever the size (REPORTED). Paper keeps full size.
@@ -1258,6 +1312,37 @@ function fitPop(p,html){
   const kr=lg.getContainer().getBoundingClientRect(),r=el.getBoundingClientRect(),right=byId("map").getBoundingClientRect().right-E;
   if(kr.width&&r.left<kr.right&&r.right>kr.left&&r.top<kr.bottom&&r.bottom>kr.top&&kr.right+E+r.width<=right)shift(p,el,dx+Math.round(kr.right+E-r.left),under?h+33:7);
   uncover();return p;}
+// A listed corner's card (cornerCard), put where all of it can be read. On a phone it is a sheet over the map's foot, in place of the
+// lists, which wait under it as they were, and the corner is moved into the map left above it. On a wider screen it is above its corner
+// where it fits, else beside it, inside the map and clear of the key and the buttons; a card taller than the map scrolls inside,
+// its top in view. Leaflet keeps the content's element (_contentNode) wherever it is, so new words reach it in either place.
+const cardBox=()=>byId("card"),unseat=p=>{const b=cardBox(),w=p&&p._contentNode;if(!b||!w)return;document.body.classList.remove("carded","sided");b.onkeydown=null;if(w&&b.contains(w)&&p._wrapper)p._wrapper.appendChild(w);const el=p&&p.getElement();if(el)el.classList.remove("sheeted","beside");};
+function seatCard(p,again){const el=p.getElement(),w=p._contentNode,b=cardBox();if(!el||!w||!b||inPrint)return;const src=p.getLatLng(),mr=byId("map").getBoundingClientRect();
+  const sheet=()=>{el.classList.add("sheeted");if(!b.contains(w)){b.appendChild(w);b.scrollTop=0;}document.body.classList.add("carded");};
+  document.body.classList.remove("sided");if(phone()){sheet();
+    const br=b.getBoundingClientRect(),q=map.latLngToContainerPoint(src),tops=[...byId("map").querySelectorAll(".leaflet-top .leaflet-control")].reduce((m,c)=>{const r=c.getBoundingClientRect();return r.height&&r.height<120?Math.max(m,r.bottom-mr.top):m;},0),
+      free=br.top-mr.top,to=[mr.width/2,Math.max(24,Math.min(free-24,(tops<free-90?tops+free:free)/2))];
+    map.panBy([Math.round(q.x-to[0]),Math.round(q.y-to[1])],{animate:false});return;}
+  if(b.contains(w))unseat(p);p.options.offset=[0,7];p.update();
+  const E=6,size=map.getSize(),W=el.offsetWidth,H=el.querySelector(".leaflet-popup-content-wrapper").offsetHeight,keep=[lg.getContainer(),map.attributionControl.getContainer(),...byId("map").querySelectorAll(".leaflet-top .leaflet-control")].map(c=>c.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>({l:r.left-mr.left,t:r.top-mr.top,r:r.right-mr.left,b:r.bottom-mr.top})),
+    r0=p._source&&p._source.getRadius?p._source.getRadius():10,GAP=r0+6,clash=(x,y)=>keep.some(k=>x<k.r+2&&x+W>k.l-2&&y<k.b+2&&y+H>k.t-2);
+  const tries=q=>{const ys=[...new Set([q.y-H/2,E,size.y-E-H,...keep.flatMap(k=>[k.b+4,k.t-4-H])])].map(y=>Math.round(Math.max(E,Math.min(size.y-E-H,y)))),out=[];
+    const xa=Math.round(Math.max(E,Math.min(size.x-E-W,q.x-W/2)));if(q.y-20-H>=E)out.push([xa,Math.round(q.y-20-H),1]);
+    for(const x of [q.x+GAP,q.x-GAP-W])if(x>=E&&x+W<=size.x-E)for(const y of ys)out.push([Math.round(x),y,0]);return out.filter(c=>c[1]>=E&&!clash(c[0],c[1]))[0];};
+  let q=map.latLngToContainerPoint(src),at_=tries(q);
+  // No room at its place: the map moves until the corner has the card at its right, or, on a map too narrow for both, under its middle.
+  if(!at_){const x=Math.max(GAP+E,size.x-E-W-GAP-4),y=Math.max(40,Math.min(size.y-40,q.y));map.panBy([Math.round(q.x-x),Math.round(q.y-y)],{animate:false});q=map.latLngToContainerPoint(src);at_=tries(q);}
+  // Nor there, as on a tablet or a phone on its side: over the list beside the map, the corner in the map's clear part.
+  const pr=byId("panel").getBoundingClientRect();if(!at_&&pr.left>=mr.right-2){document.body.style.setProperty("--side",`${Math.round(byId("map").parentNode.getBoundingClientRect().right-pr.left)}px`);document.body.classList.add("sided");sheet();
+    const kr=lg.getContainer().getBoundingClientRect(),from=kr.height>size.y/3?kr.right-mr.left:0;map.panBy([Math.round(q.x-(from+size.x)/2),Math.round(q.y-size.y*.6)],{animate:false});uncover();return;}
+  if(!at_){at_=[Math.round(Math.max(E,size.x-E-W)),Math.round(Math.max(E,(size.y-H)/2)),0];}
+  const [x,y,above]=at_;el.classList.toggle("beside",!above);
+  if(above)shift(p,el,Math.round(x-(q.x-W/2)),0);else{p.options.offset=[0,0];p.update();const r=el.getBoundingClientRect(),o=el.querySelector(".leaflet-popup-content-wrapper").getBoundingClientRect();p.options.offset=[Math.round(x+mr.left-o.left),Math.round(y+mr.top-o.top)];p.update();}
+  uncover();}
+map.on("popupopen",e=>{if(e.popup.options.card)seatCard(e.popup);}).on("popupclose",e=>{if(e.popup.options.card)unseat(e.popup);});
+const closeCard=()=>{const p=map._popup,key=p&&p.key;map.closePopup();if(key)refocus(key,true);else byId("map").focus({preventScroll:true});};
+{const b=cardBox(),x=b&&b.querySelector(".x");if(x)x.onclick=closeCard;}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("carded")&&!e.defaultPrevented)closeCard();});
 function shift(p,el,dx,dy){ // a pop-up dx sideways, its tip kept on its corner as near as its width allows
   const reach=Math.max(0,el.offsetWidth/2-24);el.querySelector(".leaflet-popup-tip-container").style.marginLeft=(Math.max(-reach,Math.min(reach,-dx))-20)+"px";
   p.options.offset=[dx,dy];p.update();}
@@ -1295,9 +1380,9 @@ const refocus=(key,still)=>{if(key==="find"){byId("q").focus({preventScroll:stil
 // Escape, or its cross, closes it and goes back to its row. `hold` gives a pop-up its row's key and those ways back and,
 // with `take`, the focus: at the choosing, and again for the pop-up that takes its place when the map changes size.
 // The cross of a pop-up found in the search, taken with a pointer or a finger (e.detail), leaves the focus on the map: in the field, a phone would raise its keyboard.
-const hold=(p,key,take)=>{const el=p&&p.getElement&&p.getElement(),w=el&&el.querySelector(".leaflet-popup-content");if(!w)return;
+const hold=(p,key,take)=>{const el=p&&p.getElement&&p.getElement(),w=el&&(p._contentNode||el.querySelector(".leaflet-popup-content"));if(!w)return;
   p.key=key;w.tabIndex=-1;if(take)w.focus({preventScroll:true});
-  el.onkeydown=k=>{if(k.key!=="Escape")return;k.stopPropagation();map.closePopup(p);refocus(key);};
+  el.onkeydown=k=>{if(k.key!=="Escape")return;k.stopPropagation();map.closePopup(p);refocus(key);};if(p.options.card&&cardBox())cardBox().onkeydown=el.onkeydown;
   const x=el.querySelector(".leaflet-popup-close-button");if(x)x.onclick=e=>{if(key==="find"&&e&&e.detail)byId("map").focus({preventScroll:true});else refocus(key);};};
 const read=(e,p,key)=>{if(!e.detail)hold(p,key,true);};
 // Where a crash is drawn at this zoom: its corner's dot or its own, or the crash point of its collision diagram.
@@ -1308,8 +1393,8 @@ byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.cl
 // A row of "Crashes in view" opens its crash's pop-up where the crash is drawn, as a row of the list of intersections does: the map stays where it is.
 byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("[data-cr]"):null;if(!tr||shown()!=="crashes")return;e.preventDefault();
   const r=DATA[+tr.dataset.cr];if(!r)return;toMap();read(e,listPopup(drawnAt(r),popup(r),undefined,r),"cr:"+tr.dataset.cr);});
-byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
-byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16));c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
+byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-rk]"):null;if(!tr||!risk())return;e.preventDefault();const c=circleOf.get(+tr.dataset.rk);if(!c)return;if(!phone())toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16),{animate:false});c.openPopup();read(e,c.getPopup(),"rk:"+tr.dataset.rk);});
+byId("panel").addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("tr[data-un]"):null;if(!tr||!odd())return;e.preventDefault();const c=unOf.get(+tr.dataset.un);if(!c)return;if(!phone())toMap();/*?calm*/reach(c);/*/calm*/map.setView(c.getLatLng(),Math.max(map.getZoom(),16),{animate:false});c.openPopup();read(e,c.getPopup(),"un:"+tr.dataset.un);});
 // A view chosen with "Show" is framed as its address opens it, so that what its list names is on the map: a view of the model's
 // corners on its listed corners, each time it is chosen; the recorded crashes where they were last left, or on the city's crashes
 // if they have not been shown yet. A place given in the address (#lat,lon,zoom) is for the view the page opens on, as it opens:
@@ -2129,10 +2214,10 @@ $("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contai
 
 // The address's corner has its pop-up open (see CAME, OPEN): its circle's in a view of the model's corners; among the recorded
 // crashes, only where the address says so, what a pop-up there now says (see cornerSays). Where the address gave the map's
-// place, the pop-up is put where it fits (see listPopup), not the map moved to fit it: the page stays at its address.
-if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"",f=c&&HASHED?c.getPopup().getContent():"";
+// place, the pop-up is put where it fits (see listPopup, seatCard), not the map moved to fit it: the page stays at its address.
+if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"";
   if(!c){if(says)listPopup(siteAt(CK)||{lat:CLL[0],lon:CLL[1]},says,CK);}
-  else if(HASHED)listPopup({lat:CLL[0],lon:CLL[1]},typeof f==="function"?f(c):f,CK)/*?calm*/,reach(c)/*/calm*/;else /*?calm*/reach(c),/*/calm*/c.openPopup();}
+  else /*?calm*/reach(c),/*/calm*/c.openPopup();}
 
 // An address from the home page's search names a street (?find=), by its name as the map writes it. The name is looked up whole among
 // all the streets first, before the field's own reading of "and", "&" or "/" and its limit on the list: one street of the name is gone
