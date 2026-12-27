@@ -146,7 +146,9 @@ main{flex:1;display:flex;min-height:0}
 .card .cmp{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;font-size:13px;margin:0 0 7px}.card .cmp i{display:inline-block;height:11px;border-radius:2px;vertical-align:-1px;margin-right:6px}
 .card .go{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.card .go a{flex:1 1 130px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:4px 8px;border:1.5px solid #14633a;border-radius:8px;color:#14633a;background:#fff;font-weight:600;font-size:14.5px;line-height:1.15;text-align:center;text-decoration:none}
 .card .go:empty{display:none}.card .go a[data-see]{background:#14633a;color:#fff}.card .go a:focus-visible,.card summary:focus-visible,#card .x:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
-.card .tl{margin:4px 0 7px}.card .tl svg{max-width:100%}.card .tl-key i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid;margin:0 4px 0 0}.card .tl-key span{margin-right:8px}
+/*?switch*/.card .bwj{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;padding:4px 12px;border:1.5px solid #1d2126;border-radius:8px;color:#1d2126;background:#fff;font-weight:600;font-size:14px;line-height:1.2;text-decoration:none}.card .bwj::after{content:"\203A";font-size:20px;line-height:1}
+.card .bwj:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}@media screen{.card .bwj{min-height:44px}}@media print{.card .bwj{border:0;padding:0;font-weight:400}.card .bwj::after{content:"."}}
+/*/switch*/.card .tl{margin:4px 0 7px}.card .tl svg{max-width:100%}.card .tl-key i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid;margin:0 4px 0 0}.card .tl-key span{margin-right:8px}
 .card .abt{border-top:1px solid var(--line);margin-top:8px}.card .abt summary{box-sizing:border-box;cursor:pointer;color:#14633a;font-weight:600;font-size:14px}.card .abt p,.card .abt div{font-size:13px}
 .leaflet-popup.beside .leaflet-popup-tip-container{display:none}.leaflet-popup.beside{margin-bottom:0}.leaflet-popup.sheeted{display:none!important}
 @media screen{.card .go a,.card .abt summary{min-height:44px}.card .abt summary{padding:11px 0}}
@@ -886,7 +888,10 @@ const at=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
 // with no crash has no intersection in SITES, and still has its number. A link written with the key an intersection had
 // (WASAT) still opens it.
 const siteBy=new Map(),WASAT=new Map(),MOVED=[];
-{const near=(s,la,lo)=>Math.abs(s.lat-la)<2e-6&&Math.abs(s.lon-lo)<2e-6,was=new Map(),own=new Map(),
+/*?switch*/// Between the two maps a corner goes by its own place, to six decimals, as it was before any move here: HERE6 has the
+// key it got on this map, and SIX the place that a key stands for.
+const six=(la,lo)=>la.toFixed(6)+","+lo.toFixed(6),FIRST=[...RANKED,...UNUSUAL.c,...SITES].map(k=>[k,six(k.lat,k.lon)]),HERE6=new Map(),SIX=new Map();
+/*/switch*/{const near=(s,la,lo)=>Math.abs(s.lat-la)<2e-6&&Math.abs(s.lon-lo)<2e-6,was=new Map(),own=new Map(),
    listed=[...RANKED,...UNUSUAL.c],used=new Set([...SITES,...listed,...CHANGED,...DATA].map(k=>at(k.lat,k.lon)).concat([...CIRCLES.c,...EVENTS].map(c=>at(c[0],c[1])))),
    take=(s,la,lo)=>{was.set(s,at(s.lat,s.lon));s.lat=la;s.lon=lo;siteBy.set(at(la,lo),s);};
  for(const k of listed){if(k.si===null||k.si===undefined)continue;
@@ -900,6 +905,7 @@ const siteBy=new Map(),WASAT=new Map(),MOVED=[];
  for(const [la,lo] of CIRCLES.c){const k=at(la,lo),s=keys.has(k)||siteBy.has(k)?null:SITES.find(s=>!own.has(s.i)&&near(s,la,lo));if(s)take(s,la,lo);}
  for(const s of SITES)if(!own.has(s.i)&&!siteBy.has(at(s.lat,s.lon)))siteBy.set(at(s.lat,s.lon),s);
  for(const [s,k] of was)if(!siteBy.has(k)&&!WASAT.has(k))WASAT.set(k,at(s.lat,s.lon));}
+/*?switch*/for(const [k,p] of FIRST){const key=at(k.lat,k.lon);if(!HERE6.has(p))HERE6.set(p,key);if(!SIX.has(key))SIX.set(key,p);}/*/switch*/
 const crashesAt=key=>{const s=siteBy.get(key);return DATA.filter(s?r=>r.si===s.i:r=>{const w=where(r);return at(w[0],w[1])===key;});};
 const rankAt=new Map([...RANKED].reverse().map(k=>[at(k.lat,k.lon),k])),circleOf=new Map();
 // (Two listed corners can share a place at 5 decimals: the place then stands for the first in the list, and circleOf has both.)
@@ -999,7 +1005,7 @@ const crashN=n=>`${n} bike crash${isAre(n,"","es")}`;
 // How bad: the serious and the fatal, and plainly how many have no injury recorded. A place that records deaths alone says no more.
 function howBad(rs){const n=rs.length,f=rs.filter(r=>r.sv==="1").length,s=rs.filter(r=>r.sv==="2").length,u=rs.filter(r=>!SEV[r.sv]||r.sv==="0"/*?injured*/||r.sv==="5"/*/injured*/).length;if(!n)return "";
   const lost=u?` ${isAre(u,"One crash has","Some crashes have")} no injury level recorded (${u} of ${n}).`:"";
-  if(!SEV["2"])return (f?`${f} ${isAre(f,"was","were")} fatal.`:u?"":"None fatal.")+lost;
+  if(!SEV["2"])return f?`${f} ${isAre(f,"was","were")} fatal.`:"None fatal.";
   if(n===1&&(f||s))return f?"It was fatal.":"It was serious.";
   if(!f&&!s)return (u===n?"":n===1?"It was not serious or fatal.":u?"None is recorded as serious or fatal.":"None serious or fatal.")+lost;
   // With an injury not known, nothing is said of the rest.
@@ -1024,8 +1030,28 @@ N?`<a href="#" role="button" data-see="${la},${lo}">${isAre(N,"See the crash",`S
 /*?switch*/alsoThere(v,la,lo)/*/switch*//*!switch*/""/*/switch*/}${mate?`<p>${odd?`Also on the Risky list, ${mate.c} of ${RANKED.length}.`:`Also a stand-out, ${mate.c} of ${UNUSUAL.c.length}.`}</p>`:""}
 <details class="abt"><summary>About these numbers</summary>${fold}${odd?streetNote(k):""}${kd?`<p>${kindLine(kd)} ${kindSee(kd)}</p>`:""}<div class="stf"></div>${T.list||""}</details></div>`;}
 const monthOf=s=>{const [y,m]=s.split("-"),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return m?`${/*?own*/MONTHS/*/own*//*!own*/M/*/own*/[+m-1]} ${y}`:y;};
-/*?switch*/const alsoThere=(v,la,lo)=>{const i=(OTHER[v]||[]).indexOf(`${la.toFixed(6)},${lo.toFixed(6)}`),n=i<0?0:(OTHER.n&&OTHER.n[v]||[])[i],kind=/*?walking*/"bike"/*/walking*//*!walking*/"pedestrian"/*/walking*/,by=/*?walking*/"biking"/*/walking*//*!walking*/"walking"/*/walking*/;
-  return i<0?"":`<p>${v==="risk"?"Also on the Risky list":"Also a stand-out"} for ${by}${n?`: ${n} ${kind} ${isAre(n,"crash","crashes")}`:""}.</p>`;};/*/switch*/
+/*?switch*/// A corner on a list of the other map too: a link to its pop-up there. The same list first, and then the other one.
+const BWHAT=/*?walking*/"biking"/*/walking*//*!walking*/"walking"/*/walking*/,alsoThere=(v,la,lo,k6=SIX.get(at(la,lo))||six(la,lo))=>{const kind=/*?walking*/"bike"/*/walking*//*!walking*/"pedestrian"/*/walking*/;
+  for(const o of v==="risk"?["risk","unusual"]:["unusual","risk"]){const i=(OTHER[o]||[]).indexOf(k6),n=i<0?0:(OTHER.n&&OTHER.n[o]||[])[i];if(i<0)continue;
+    return `<p class="bwp1"><a class="bwj" href="${esc(bwHref(o,k6))}" data-o="${o}" data-c="${k6}">${o==="risk"?"Also on the Risky list":"Also a stand-out"} for ${BWHAT}${n?`: ${n} ${kind} ${isAre(n,"crash","crashes")}`:""}</a></p>`;}
+  return "";};
+// The other map's address, for its view v and its corner k where they are given, and otherwise as this map is: the view, the filters
+// both maps have, the corner whose pop-up is open and the place on the map (docs/walking_model.md).
+const bwHref=(v,k)=>{const keep=new Set(["view","who","y0","y1","area","from","to","sev","com","dk","bg","corner","open"]),c=map.getCenter(),
+    q=state().filter(([n])=>keep.has(n)&&!(v&&["view","corner","open"].includes(n))).map(([n,x])=>[n,n==="corner"&&SIX.get(x)||x]).concat(v?[["view",v],["corner",k]]:[]);
+  return BWFILE+(q.length?"?"+q.map(([n,x])=>n+"="+encodeURIComponent(x).replace(/%2C/g,",")).join("&"):"")+"#"+BWHAT+","+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()];};
+// A corner that this map has on no list in view, come to from the other map or by a link made there: the pop-up of the list it
+// is on here, or else its crashes here in a line. Its name is this map's or, where this map has nothing there, the other's.
+const nameThere=p=>{for(const o of ["unusual","risk"]){const i=(OTHER[o]||[]).indexOf(p);if(i>=0&&OTHER.s&&OTHER.s[o][i])return OTHER.s[o][i];}return "";};
+const farName=k=>{const s=siteBy.get(k)||sIndex().corners.find(e=>at(e.la,e.lo)===k);return s&&s.n||nameThere(farAt(k).map(x=>x.toFixed(6)).join())||"This intersection";};
+const farCard=k=>{const u=unBy.get(k),m=rankAt.get(k),[la,lo]=k.split(",").map(Number),rs=crashesAt(k),N=rs.length;
+  if(u)return unPop(u);if(m)return riskPop(m.n,(rkAt.get(k)||{}).est||0,m,m.lat,m.lon);
+  return `<div class="card" data-card="${k}"><h3 class="cn" tabindex="-1">${esc(farName(k))}</h3>
+<p class="big">${N?`${crashN(N)} here${RANKED.length||UNUSUAL.c.length?", not on a /*?walking*/walking/*/walking*//*!walking*/biking/*/walking*/ list":""}.`:"No bike crashes recorded here."}${N?`<br>${howBad(rs)}`:""}</p><div class="stu"></div><div class="go">${
+    N?`<a href="#" role="button" data-see="${la},${lo}">${isAre(N,"See the crash",`See the ${N} crashes`)}</a>`:""}</div>${alsoThere("unusual",...farAt(k),six(...farAt(k)))}<div class="stf"></div></div>`;};
+// The place the other map's lists give a corner, to six decimals: its key here has five.
+const farAt=k=>{const x=SIX.get(k)||[...(OTHER.unusual||[]),...(OTHER.risk||[])].find(x=>at(...x.split(",").map(Number))===k);return (x||k).split(",").map(Number);};
+const farPopup=k=>{const s=siteBy.get(k),[la,lo]=k.split(",").map(Number);L_.popup({...CARDED,corner:k,far:true}).setLatLng(s?[s.lat,s.lon]:[la,lo]).setContent(farCard(k)).openOn(map);};/*/switch*/
 // Underneath, every recorded bike crash on the map as a faint grey dot, for context: where the crashes are, and where these corners stand among them.
 const unContext=L_.layerGroup().addTo(unLayer);{const g=unContext,seenAt=new Set();for(const r of DATA){const key=at(r.lat,r.lon);if(seenAt.has(key))continue;seenAt.add(key);
   L_.circleMarker([r.lat,r.lon],{radius:3,stroke:false,fillColor:CONTEXT,fillOpacity:.38,interactive:false}).addTo(g);}}
@@ -1638,7 +1664,7 @@ const wholeYear=v=>/^\d+$/.test(v)&&inYears(+v),spotted=()=>spot&&shown()==="cra
 const unspot=()=>{if(!saved&&!spotted())spot="";};
 const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.push(["view",v]);
   for(const [i,was] of START){const now=asIs(i);if(now===was)continue;if(BOXES.includes(i))out.push([i,"1"]);else if(i[0]!=="y"||wholeYear(now))out.push([i,now]);}
-  if(hi)out.push(["pattern",/*?langs*/KINDKEYS[KINDWORDS.indexOf(hi)]||/*/langs*/hi]);if(k){out.push(["corner",k]);if(sel&&v==="crashes")out.push(["open","1"]);}
+  if(hi)out.push(["pattern",/*?langs*/KINDKEYS[KINDWORDS.indexOf(hi)]||/*/langs*/hi]);if(k){out.push(["corner",/*?switch*/!HERE6.has(SIX.get(k))&&SIX.get(k)||/*/switch*/k]);if(sel&&v==="crashes")out.push(["open",/*?switch*/map._popup&&map._popup.options.far?"2":/*/switch*/"1"]);}
   if(pick&&v==="crashes")out.push(["crash",pick]);if(map.hasLayer(osm))out.push(["bg","osm"]);
   const mk=[...marked].sort().join(",");if(mk!==MARKS0().sort().join(","))out.push(["marks",mk||"none"]);/*?calm*/if(everyOne)out.push(["all","1"]);/*/calm*/return out;};
 /*?langs*/for(const b of document.querySelectorAll("#langs button"))b.addEventListener("click",()=>{if(!window.MAPLANG||b.lang===MAPLANG.code)return;
@@ -2067,9 +2093,26 @@ if(DATA.some(r=>r.pk&&r.pk===ASK.get("pattern")))hi=ASK.get("pattern");
 // is open (open=1); without it the corner is the place the reader came to see, as "See this corner's crashes" leaves it (see seeAt).
 // With no place of its own in the address (#lat,lon,zoom), the map opens on the corner: with its surroundings where its pop-up is
 // to open, and otherwise close enough for the collision diagrams. A corner come to that the address's place leaves out of the window is let go (see unspot).
-const CK=(v=>{const k=v.length===2&&v.every(isFinite)?at(v[0],v[1]):"";return WASAT.get(k)||k;})((ASK.get("corner")||"").split(",").map(Number)),CLL=CK.split(",").map(Number),
+/*?switch*/// The two maps can put one corner a last decimal apart (see MOVED): a key this map lacks is read as the one right beside it.
+const nearKey=k=>{if(!k||siteBy.has(k)||rkAt.has(k)||unAt.has(k))return "";const [a,b]=k.split(",").map(Number);
+  return [...siteBy.keys(),...rkAt.keys(),...unAt.keys()].find(x=>{const [c,d]=x.split(",").map(Number);return Math.abs(a-c)<1.5e-5&&Math.abs(b-d)<1.5e-5;})||"";},
+  // From the other map the place has six decimals: the corner of that very place, or the one right beside it unless the other map
+  // gives this place another name. Then it is a corner that this map lacks, and has a key of its own beside the one here.
+  beside=v=>{if(!(v.length===2&&v.every(isFinite)))return v;const k=at(v[0],v[1]),p=six(v[0],v[1]),all=/\.\d{6},-?\d+\.\d{6}$/.test(ASK.get("corner")),was=all?HERE6.get(p):"";
+    if(was)return was.split(",").map(Number);const n=nearKey(k)||(siteBy.has(k)||rkAt.has(k)||unAt.has(k)?k:""),nm=all?nameThere(p):"",here=n&&(siteBy.get(n)||rankAt.get(n)||unBy.get(n));
+    if(nm&&here&&here.n!==nm){let lo=v[1];while(siteBy.has(at(v[0],lo))||rkAt.has(at(v[0],lo))||unAt.has(at(v[0],lo)))lo+=1e-5;SIX.set(at(v[0],lo),p);return [v[0],lo];}
+    if(all&&!n&&!SIX.has(k))SIX.set(k,p); // no corner here at all: the place given is still the one meant, whichever others round to it
+    return n&&!WASAT.has(k)?n.split(",").map(Number):v;};
+/*/switch*/const CK=(v=>{const k=v.length===2&&v.every(isFinite)?at(v[0],v[1]):"";return WASAT.get(k)||k;})(/*?switch*/beside/*/switch*/((ASK.get("corner")||"").split(",").map(Number))),CLL=CK.split(",").map(Number),
   CAME=!!CK&&(risk()?rkAt.has(CK):odd()?unAt.has(CK):rkAt.has(CK)||unAt.has(CK)||siteBy.has(CK)),OPEN=CAME&&shown()==="crashes"&&ASK.get("open")==="1";
-// A link to a crash copied when a map with a margin opened on the whole area writes no area (CLN-03): a crash it names beyond the
+/*?switch*/// The address's corner where the view shown has no pop-up of its own for it (see farCard): it is on no list in view, it has no crash
+// here, or this map lacks the list asked for. Among the recorded crashes such a pop-up is open=2 in the address. Only within the reach of the map, its streets, its crashes and the two maps' corners, with every corner the
+// other map's ranking has (OTHER.b: their extent) or, where it has none, 0.02 degrees round it: anywhere else the corner is passed over.
+const LOST=shown()==="crashes"&&["risk","unusual"].includes(ASKED),
+  FAR=!!CK&&!stv()&&(LOST||(shown()==="crashes"?ASK.get("open")==="2"||ASK.get("open")==="1"&&!crashesAt(CK).length:!CAME))&&(()=>{
+    const all=[...DATA.map(r=>[r.lat,r.lon]),...[...(OTHER.risk||[]),...(OTHER.unusual||[])].map(x=>x.split(",").map(Number)),...Object.values(STREETS).flatMap(streetLines).flat(),...(OTHER.b||[])],E=OTHER.b?1e-4:.02,span=i=>all.reduce(([a,b],p)=>[Math.min(a,p[i]),Math.max(b,p[i])],[1e9,-1e9]);
+    return [0,1].every(i=>{const [a,b]=span(i);return CLL[i]>=a-E&&CLL[i]<=b+E;});})();
+/*/switch*/// A link to a crash copied when a map with a margin opened on the whole area writes no area (CLN-03): a crash it names beyond the
 // city line, still in the margin, is shown with the margin's crashes rather than hidden by the city's.
 // Set here, before the key and the header are drawn, so they describe the margin (CLN-03).
 if(shown()==="crashes"&&ASK.get("crash")&&!ASK.has("area")&&$("area").value==="la"&&DATA.some(r=>r.k===ASK.get("crash")&&!r.la))$("area").value="all";
@@ -2215,7 +2258,7 @@ $("find").addEventListener("focusout",e=>{if(!e.relatedTarget||!$("find").contai
 // The address's corner has its pop-up open (see CAME, OPEN): its circle's in a view of the model's corners; among the recorded
 // crashes, only where the address says so, what a pop-up there now says (see cornerSays). Where the address gave the map's
 // place, the pop-up is put where it fits (see listPopup, seatCard), not the map moved to fit it: the page stays at its address.
-if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"";
+/*?switch*/if(FAR){if(!HASHED||!inWin(CK))putAt([CLL,HASHED?map.getZoom():16]);farPopup(CK);}else /*/switch*/if(CAME){const c=risk()?rkAt.get(CK):odd()?unAt.get(CK):null,says=!c&&OPEN?cornerSays(CK):"";
   if(!c){if(says)listPopup(siteAt(CK)||{lat:CLL[0],lon:CLL[1]},says,CK);}
   else /*?calm*/reach(c),/*/calm*/c.openPopup();}
 
@@ -2245,11 +2288,13 @@ document.addEventListener("click",function(e){var el=e.target.closest&&e.target.
 document.addEventListener("scroll",hide,true);})();/*?switch*/
 
 // Biking and walking: each has its own map, and this is the way between the two (docs/walking_model.md).
-// What the other map can use goes along: the view, the filters both have, and the place on the map.
-const BWKEEP=new Set(["view","who","y0","y1","area","from","to","sev","com","dk","bg"]);
-for(const a of document.querySelectorAll("#bwsw a:not([aria-current])")){const to=()=>{const c=map.getCenter(),q=new URLSearchParams(state().filter(([k])=>BWKEEP.has(k)));
-  a.href=BWFILE+(String(q)?"?"+q:"")+"#"+a.dataset.m.replace("b","biking").replace("w","walking")+","+[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()];};
-  for(const e of ["pointerenter","pointerdown","focus","click"])a.addEventListener(e,to);}
+// What the other map can use goes along (see bwHref), with the corner whose pop-up is open. Each link is written afresh as it is used.
+const bwSet=a=>{a.href=a.dataset.o?bwHref(a.dataset.o,a.dataset.c):bwHref();};
+for(const e of ["pointerover","pointerdown","focusin","click"])document.addEventListener(e,ev=>{const a=ev.target&&ev.target.closest?ev.target.closest("#bwsw a:not([aria-current]),a.bwj"):null;if(!a)return;bwSet(a);
+  // Worked by keyboard (a click with no pointer), the way over keeps the keyboard's place: the switch again, or the pop-up's name.
+  if(e==="click"&&!ev.detail)try{sessionStorage.setItem("bwfocus",a.dataset.o?"card":"switch");}catch(x){}},true);
+{let f="";try{f=sessionStorage.getItem("bwfocus")||"";sessionStorage.removeItem("bwfocus");}catch(x){}
+  const el=f&&(f==="card"&&document.querySelector(".card .cn")||document.querySelector("#bwsw a[aria-current]"));if(el)el.focus({preventScroll:true});}
 document.querySelector("#bwsw a[aria-current]").addEventListener("click",e=>e.preventDefault());
 // A corner on the same list of the other map has a second border. The key and the chip can turn it off or show those corners alone.
 const BWBOTH={risk:[],unusual:[]};let bwRings=true,bwOnly=false;

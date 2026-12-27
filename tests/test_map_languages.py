@@ -91,12 +91,21 @@ def test_no_english_is_left_on_the_page(both: dict[str, str]) -> None:
         "document.title||'',byId('count').textContent||'');}"
         "const here=DATA.filter(r=>r.si!==null);out.push(...DATA.map(popup),sitePopup(SITE[here[0].si],here),"
         "timeline(here,TIMELINE,sevc,edge),calmNote(),...Object.values(TIPS));"
+        # A corner's card on each list: its count since a year, its estimate and its shared kind.
+        "const s=SITE[here[0].si],k={c:1,r:1,n:s.n,lat:s.lat,lon:s.lon,o:3,t:2.4,x:1,e:2.3,w:'',wl:[],p:[2,3,here[0].pk]};"
+        "const cards=[riskPop(k.n,2.3,k,k.lat,k.lon),unPop(k)];if(!cards.every(c=>/class=.big.>.*\\d{4}/.test(c)))throw Error(cards);out.push(...cards);"
         "console.log(JSON.stringify(out.map(String)));",
     )
     body = both["fi"][both["fi"].index("<body") : both["fi"].rindex("<script>")]
     names = {"Suomi", "English", "Långa", "gatan", "Kirkkokatu", "OpenStreetMap", "ODbL"}
     names |= {"github", "com", "geoff", "davis", "bike", "safety", "ca", "bikesafetyca", "org"}
-    names |= {"es", "is", "are"}  # plurals, in the values that a translation leaves out
+    names |= {
+        "es",
+        "is",
+        "are",
+        "was",
+        "were",
+    }  # plurals, in the values that a translation leaves out
     left = set()
     for text in [body, *found]:
         said = " ".join(re.findall(r'(?:aria-label|title|placeholder)="([^"]*)"', text))
@@ -108,6 +117,24 @@ def test_no_english_is_left_on_the_page(both: dict[str, str]) -> None:
     assert left == set(), [
         t[max(0, t.find(w) - 80) : t.find(w) + 30] for w in left for t in found if w in t
     ]
+
+
+def test_a_risky_corner_s_kind_of_crash_is_translated() -> None:
+    data = words.Data({WANTED: "жж"}, _language(PLACE))
+    corner = {"n": "Ash", "wl": [], "p": [2, 3, WANTED]}
+    assert data.ranked([corner])[0]["p"] == [2, 3, "жж"]
+    assert "p" not in data.ranked([{"n": "Ash", "wl": []}])[0]
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_place_that_records_deaths_alone_says_nothing_of_other_injuries(
+    both: dict[str, str],
+) -> None:
+    said = _node(
+        _inner(both["en"]),
+        "console.log(JSON.stringify([['5','2'],['1','5']].map(v=>howBad(v.map(sv=>({sv}))))));",
+    )
+    assert said == ["None fatal.", "1 was fatal."]
 
 
 def test_the_english_page_is_the_english_place_s(both: dict[str, str]) -> None:

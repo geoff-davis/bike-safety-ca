@@ -213,6 +213,12 @@ publishes both or neither. An address may start with the word: `#walking` or
 `#walking,37.80,-122.26,15` opens the walking map from either file, and an address
 without it opens the crash map as before.
 
+Biking and Walking keep the reader where they are: the view, the filters both maps have,
+the place, and the corner whose pop-up is open. A pop-up for a corner on a list of the
+other map has a link to its pop-up there. A corner that has no pop-up of its own in the
+view it is opened in gets the one of the list it is on or, on no list, a short one that
+gives its recorded crashes; among the recorded crashes its address says `open=2`.
+
 The walking map has no collision diagrams, since reports do not say which leg of
 the intersection a pedestrian was crossing. Its timelines leave out bike projects,
 except those that also changed the street for people walking.

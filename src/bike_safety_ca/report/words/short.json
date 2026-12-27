@@ -13,6 +13,8 @@
  " in {1}",
  "{1} years",
  "about ",
+ "about {1}",
+ " since {1}",
  "gives",
  "{1}, at {2}",
  "<span class=\"mut\"> · changed {1}</span>",
