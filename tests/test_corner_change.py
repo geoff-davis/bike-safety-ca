@@ -352,7 +352,11 @@ def test_the_lists_with_el_camino_real_and_later_sf_projects_load() -> None:
         changes = [c for item in items if item["city"] == slug for c in item.get("changes", [])]
         assert changes and len(events.load(folder / name, city=city_name)) == len(changes)
         if city_name == "San Francisco":
-            assert min(str(c["month"]) for c in changes) >= "2022-07"
+            # Later than the quick-build list, but for three projects that list lacks.
+            early = {str(c["map_label"]).split(" (")[0] for c in changes if c["month"] < "2022-07"}
+            assert early == {
+                "2nd Street", "4th Street at Berry: no left turn northbound", "Divisadero Street"
+            }  # fmt: skip
             continue
         rebuilt = [c for c in changes if c["map_label"].startswith("El Camino Real rebuilt")]
         assert rebuilt and {str(c["month"]) for c in rebuilt} == {"2025-10"}
