@@ -1242,6 +1242,30 @@ def test_the_report_command_writes_the_summaries_and_the_map(
     ]
 
 
+def test_the_summary_and_the_map_count_the_same_crashes_of_the_city(
+    town: Town, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Every crash's record names Alder here, the cyclist's hit in Birch too. That one is
+    # beyond a map drawn to the city line, so neither the summary nor the map counts it.
+    crashes = shutil.copytree(town.crashes, tmp_path / "crashes")
+    file = crashes / f"crashes_merged_{CRS[5:]}.parquet"
+    gpd.read_parquet(file).assign(CITY="ALDER").to_parquet(file)
+    monkeypatch.chdir(town.root)
+
+    def counts(name: str, **changes: object) -> tuple[int, int]:
+        out, settings = tmp_path / name, _settings(tmp_path / f"{name}_settings", **changes)
+        where = ["--processed", town.processed, "--crashes", crashes, "--out", out]
+        _run(monkeypatch, report_command.main, "--config", settings, *where)
+        years = pd.read_csv(out / "summary" / "alder_crashes_by_year.csv", index_col=0)
+        cyclists = years.loc[["All years"], ["Cyclist 15 or under", "Cyclist over 15"]]
+        held = re.search(r"\bTOWN=(\{.*?\})", (out / "crash_movement_map.html").read_text())
+        assert held is not None
+        return int(cyclists.to_numpy().sum()), sum(json.loads(held[1]).values())
+
+    assert counts("whole") == (3, 3)
+    assert counts("line", map_margin_m=0) == (2, 2)
+
+
 def test_the_report_command_runs_one_step_on_the_callers_own_area(
     town: Town, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

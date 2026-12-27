@@ -296,7 +296,9 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <span id="more"><button id="moretog" type="button" aria-expanded="false" aria-controls="morebox">More filters</button><span id="morebox" hidden>
 /*?commute*/<span class="f"><label><input type="checkbox" id="com"> school commute hours only</label><button type="button" class="def" data-term="commute" aria-label="What school commute hours means">?</button></span>
 /*/commute*//*!commute*/<input type="checkbox" id="com" hidden disabled>
-/*/commute*//*?directions*/<span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
+/*/commute*//*?cause*/<span class="f"><label for="cause">Cause</label><button type="button" class="def" data-term="cause" aria-label="What cause means">?</button><select id="cause"><option value="">any cause</option></select></span>
+/*/cause*//*!cause*/<select id="cause" hidden><option value="">any cause</option></select>
+/*/cause*//*?directions*/<span class="f"><label for="mv">Other party</label><button type="button" class="def" data-term="other" aria-label="What other party means">?</button><select id="mv"><option value="">any movement</option><option value="turn">turning</option><option value="straight">going straight</option><option value="still">stopped or parked</option><option value="solo">no other party</option></select></span>
 /*/directions*//*!directions*/<select id="mv" hidden><option value="">any movement</option></select><select id="ws" hidden><option value="">any</option></select>
 /*/directions*//*?directions*/<span class="f"><label for="ws">Wrong side</label><button type="button" class="def" data-term="wrong" aria-label="What wrong side means">?</button><select id="ws"><option value="">any</option><option value="coded">the report says the cyclist</option><option value="inf">the directions suggest the cyclist</option><option value="either">either of those</option>/*?cited*/<option value="unclear">cited, but not against the cyclist</option>/*/cited*/</select></span>
 /*/directions*/<span class="f"><label><input type="checkbox" id="dk"> after dark only</label><button type="button" class="def" data-term="dark" aria-label="What after dark means">?</button></span>
@@ -309,13 +311,13 @@ bwGo();addEventListener("hashchange",bwGo);</script>
 <span id="count" role="status"></span>
 <span id="here" hidden></span><span id="fon" hidden><span id="fonsay"></span><button id="allhere" type="button">Show every crash here</button></span>
 </header>
-<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"><span id="gline" aria-hidden="true"></span></button><button type="button" id="gmin" aria-label="Make the list smaller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection"><button type="button" class="x" aria-label="Close and show the list">×</button></div></main><div id="said" class="vh" role="status" data-hi=""></div>
-<footer id="credits" tabindex="-1">Data: Streets &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
+<main><a href="#panel" id="skipmap" class="screen">Skip the map to the lists</a><div id="map" role="region" aria-label="Map. Arrow keys move it, plus and minus zoom. The lists after it hold the same crashes and intersections, to reach by keyboard."></div><div id="pside"><div id="pkey"></div><div id="ppats"></div></div><div id="pfoot"><p id="pwarn"></p><p>/*SHORT*/ All sources are on page 2.</p><p id="pwhere"></p></div><div id="pcred"><p><b>Sources.</b> Streets/*?walking*/, shops and bus stops/*/walking*/ &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</p></div><button type="button" id="grab" aria-controls="panel" aria-expanded="false" aria-label="Show the lists"><span id="gline" aria-hidden="true"></span></button><button type="button" id="gmin" aria-label="Make the list smaller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><aside id="panel" aria-label="Lists"></aside><div id="card" role="region" aria-label="Intersection"><button type="button" class="x" aria-label="Close and show the list">×</button></div></main><div id="said" class="vh" role="status" data-hi=""></div>
+<footer id="credits" tabindex="-1">Data: Streets/*?walking*/, shops and bus stops/*/walking*/ &copy; OpenStreetMap contributors (ODbL). /*CREDIT*//*TO*/. Source code: <a href="/*REPO*/">github.com/geoff-davis/bike-safety-ca</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
 let inPrint=false; // while the page is laid out for printing: no "zoom in" on paper
 // CROSS: "whose paths crossed at a right angle" is "on cross streets" in a line about one intersection.
-const DATA=/*DATA*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k,CROSS=/*CROSS*/,atCorner=t=>t.replace(...CROSS);const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
+const DATA=/*DATA*/;const TOWN=/*TOWN*/;const REPORTING=/*REPORTING*/;const TIMELINE=/*TIMELINE*/;const EVENTS=/*EVENTS*/;const EVENTS_FROM=/*EVENTS_FROM*/;const RANKED=/*RANKED*/;const STUDY=/*STUDY*/;const KINDS=/*KINDS*/;const SAID=/*SAID*/,inWords=k=>Object.hasOwn(SAID,k)?SAID[k]:k,CROSS=/*CROSS*/,atCorner=t=>t.replace(...CROSS);const CIRCLES=/*CIRCLES*/;const UNUSUAL=/*UNUSUAL*/;const CHANGED=/*CHANGED*/;const MOVE=/*MOVE*/;const SITES=/*SITES*/;const SEV=/*SEVERITY*/;const LIGHT=/*LIGHT*/;const DARK=/*DARK*/;
 /*?walking*/const NOTES=/*NOTES*/; // the first of REPORTING, which are the city's own
 /*/walking*//*?switch*/const OTHER=/*OTHER*/; // the corners on each list of the other map (the walking map's here, the biking map's there)
 // "18 bike crashes since 2015. Similar corners average about 10.", then what the list adds.
@@ -735,7 +737,7 @@ const SW_NEAR={S:"#e1e5e7",L:"#e1e5e7",T:"#cdd3d7",M:"#cdd3d7"};
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(streetLines(STREETS[k]),{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]);
 // On a narrow map the credits ran to five lines, over the scale bar: there the map carries one short line, which leads to the whole credits under the lists.
-map.attributionControl.addAttribution('<span class="cw">Streets &copy; OpenStreetMap contributors | /*CREDIT*//*TO*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
+map.attributionControl.addAttribution('<span class="cw">Streets/*?walking*/, shops and bus stops/*/walking*/ &copy; OpenStreetMap contributors | /*CREDIT*//*TO*/ | <a href="/*REPO*/" target="_blank" rel="noopener">source code</a></span><span class="cs">&copy; OpenStreetMap | <a href="#credits">Data credits</a></span>');
 const osm=L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:""});
 (ASK.get("bg")==="osm"?osm:builtin).addTo(map); // the background the address names (bg=osm), else the built-in streets
 const bg=L_.control.layers({"Built-in streets":builtin,[location.protocol==="file:"?"OpenStreetMap (needs a web server)":"OpenStreetMap"]:osm},null,{position:"topright",collapsed:innerWidth<=760||map.getSize().x<500}).addTo(map); // on a narrow map, a button that opens the choice
@@ -1564,7 +1566,10 @@ const inCity=([la,lo])=>{let k=false;for(const g of cityRings)for(let i=0,j=g.le
 const beyond=ll=>!!MARGIN&&LINE_IS_CITY&&cityRings.length>0&&!inCity(ll);
 const markAt=r=>{if(level()<2)return where(r);const p=map.containerPointToLatLng(drawnPx(r));return [p.lat,p.lng];};
 const outside=r=>!!MARGIN&&beyond(markAt(r));
-const FILTERS=["who","area","y0","y1","com","mv","ws","dk"],BOXES=["com","dk"],asIs=i=>BOXES.includes(i)?$(i).checked:String($(i).value),START=FILTERS.map(i=>[i,asIs(i)]);
+// The causes on record here, the commonest first and those not known or without a name last.
+/*?cause*/{const n=new Map(),last=c=>c==="Other / unknown"?1:0;for(const r of DATA)if(r.cause)n.set(r.cause,(n.get(r.cause)||0)+1);
+$("cause").innerHTML=`<option value="">any cause</option>`+[...n].sort((a,b)=>last(a[0])-last(b[0])||b[1]-a[1]).map(([c])=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");}
+/*/cause*/const FILTERS=["who","area","y0","y1","com","cause","mv","ws","dk"],BOXES=["com","dk"],asIs=i=>BOXES.includes(i)?$(i).checked:String($(i).value),START=FILTERS.map(i=>[i,asIs(i)]);
 $("reset").addEventListener("click",()=>{for(const [i,v] of START){if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}hi="";hk=null;draw();legend();}); // the key's city line words follow the area
 // "Show every crash here" (see seeAt): every filter but Area as the page opens with it, and no picked pattern; the map stays where it
 // is. The button goes with the filters it put back, so the focus goes to the map: not to the top of the page.
@@ -1575,8 +1580,8 @@ let mxWords=()=>{}; // the whole-screen map's words for its view (see mxsay), to
 const seg=()=>{for(const v of Object.keys(VIEWS)){const b=$("v-"+v);if(b)b.setAttribute("aria-pressed",String(v===shown()));}mxWords();};
 $("seg").addEventListener("click",e=>{const b=e.target.closest?e.target.closest("button[data-v]"):null;if(!b||b.dataset.v===shown())return;
   $("view").value=b.dataset.v;spot="";showView(shown());}); // as the Show menu's change does
-// More filters: the four less used crash filters in a menu, its button saying how many are set; Escape or a click elsewhere closes it.
-const MORE=["com","mv","ws","dk"],moreOpen=open=>{$("morebox").hidden=!open;$("moretog").setAttribute("aria-expanded",String(open));};
+// More filters: the less used crash filters in a menu, its button saying how many are set; Escape or a click elsewhere closes it.
+const MORE=["com","cause","mv","ws","dk"],moreOpen=open=>{$("morebox").hidden=!open;$("moretog").setAttribute("aria-expanded",String(open));};
 // Open as a pop-up, it is moved left where it would run past the window's right edge: when it opens, and again whenever the
 // window changes size or its button's label changes while it is open (narrowed, or turned into the in-place menu of a narrow screen, which needs no move).
 function placeMore(){const b=$("morebox");b.style.left="";if(b.hidden||!b.getBoundingClientRect||getComputedStyle(b).position!=="absolute")return;
@@ -1620,6 +1625,7 @@ function passes(r,anyArea){
   if(y0===""||y1===""||!inYears(+y0)||!inYears(+y1)||r.y<+y0||r.y>+y1)return false; // years at fault are not applied: see yearFault
   if($("com").checked&&!r.com)return false;
   if($("dk").checked&&!dark(r))return false;
+  if($("cause").value&&r.cause!==$("cause").value)return false;
   const v=$("ws").value,sd=side(r);if(v==="coded"&&sd!=="coded"||v==="inf"&&sd!=="suggested"||v==="either"&&sd!=="coded"&&sd!=="suggested"||v==="unclear"&&sd!=="unclear")return false;
   if(m){const o=r.p.filter(p=>p.k!=="bicycle");
     if(m==="solo")return r.pk.endsWith(SOLO); // as the panel counts them: one cyclist and nobody else, not a crash with no party records
@@ -1915,6 +1921,7 @@ function filters(){if(shown()!=="crashes")return ""; // the model's corners: no 
   const n=DATA.filter(r=>keep(r)).length;
   const t=[`${num(n)} bike crash${n===1?"":"es"} recorded by police`,`${$("y0").value}–${$("y1").value}`/*?ages*/,$("who").selectedOptions[0].text==="all ages"?"cyclists of all ages":"cyclists "+$("who").selectedOptions[0].text/*/ages*/,$("area").selectedOptions[0].text];
   if($("com").checked)t.push("school commute hours only");if($("dk").checked)t.push("after dark only");
+  if($("cause").value)t.push("cause: "+$("cause").selectedOptions[0].text);
   if($("mv").value)t.push("other party: "+$("mv").selectedOptions[0].text);if($("ws").value)t.push("wrong side: "+$("ws").selectedOptions[0].text);
   if(hi)t.push("/*?directions*/pattern/*/directions*//*!directions*/kind of crash/*/directions*/: "+hi);
   if(marked.size)t.push(alsoShown());
