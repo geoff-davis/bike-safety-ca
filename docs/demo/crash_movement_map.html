@@ -763,7 +763,7 @@ main{flex:1;display:flex;min-height:0}
 .rkn .pill{position:absolute;height:18px;line-height:18px;border-radius:9px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;text-align:center;white-space:nowrap}
 .rkn .lead{position:absolute;left:0;top:0;overflow:visible}.rkn .lead line{stroke:var(--ink);stroke-width:1}
 .cr:focus{outline:none}.cr:focus-visible .hit{stroke:var(--link);stroke-width:3}
-.says{background:none;border:none;pointer-events:none;font-size:12px;line-height:15px;color:#14202b}.says div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}.says b{font-weight:700}.says.l{text-align:right}
+.says{background:none;border:none;pointer-events:none;font-size:12px;line-height:15px;color:#14202b}.says div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}.says b{font-weight:700}.says.l{text-align:right}.says .more{pointer-events:auto;cursor:help}
 .pop .ones{list-style:none;margin:6px 0 0;padding:0;max-height:170px;overflow-y:auto}.pop .ones li{padding:2px 0;font-size:12.5px}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:6px}.pop td{padding:2px 8px 2px 0;vertical-align:top;font-size:12.5px}
 .pop .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
@@ -1262,6 +1262,8 @@ function sitePopup(s,rs){
 const ones=(rs,say=()=>"")=>`<ul class="ones">${rs.slice().sort((a,b)=>when(b)-when(a)).map(r=>`<li><span class="sevdot" style="background:${sevc(r.sv)}"></span><a href="#" data-one="${IDX.get(r)}">${esc(r.ym)}, ${hour(r)}</a>${say(r)}</li>`).join("")}</ul>`;
 const briefly=k=>up(inWords(k)); // a kind of crash as it is written beside an intersection's circle
 const more=n=>`+${n} more`;
+// What that line says under the mouse: the crashes there of none of the kinds written above it (see repeats).
+const moreSays=n=>n===1?"1 more crash here, of another kind. Click the circle to list them all.":`${n} more crashes here, of other kinds. Click the circle to list them all.`;
 // Whether an intersection is drawn as its numbered circle at diagram zoom (see cornerGroups), in the layout last made.
 const shutAt=si=>{const g=GROUPS.get(si);return !!g&&g[0].t==="c";};
 // What the mark of several crashes drawn as one says: how many, what they have in common, and each of them.
@@ -1273,9 +1275,16 @@ function morePopup(s,g){const once=g.once,und=g.n-once;
     (once?`<div class="meta"><b>${once} left out for room.</b> At a busy intersection only the diagrams that repeat most are drawn, ${FOLDED} at most. <a href="#" role="button" data-faint="${s.i}">${faintAt===s.i?"Hide them again":once===1?"Show it faintly":"Show them faintly"}</a></div>`:"")+
     (und?`<div class="meta"><b>${und} cannot be drawn.</b> The report gives no direction for the cyclist, or the movements as reported do not meet.</div>`:"")+
     `<div class="meta">Choose a crash for its details.</div>${ones(g.rs,r=>r.pk?": "+esc(inWords(r.pk)):"")}</div>`;}
+// What the count's mark says under the mouse: how many, and why they are not drawn, in short (morePopup says it in full).
+const whyNot=g=>{const und=g.n-g.once,n=`${g.n} ${g.once?"more ":""}crash${g.n===1?"":"es"} here`;
+  return (g.once&&und?`${n} are not drawn: ${g.once} left out for room, ${und} that cannot be drawn.`
+    :g.once?`${n} ${g.n===1?"is":"are"} not drawn, for room: only the diagrams that repeat most are drawn.`
+    :`${n} cannot be drawn: the report gives no direction for the cyclist, or the movements do not meet.`)+(g.n===1?" Click for its details.":" Click to list them.");};
 // The marks of an intersection's groups at diagram zoom (see cornerGroups).
-const pin=(x,y,half,hit,g)=>L_.divIcon({className:"cr",iconSize:[2*half,2*half],iconAnchor:[half-x,half-y],popupAnchor:[x,y-6], // the pop-up opens at the mark, not at the middle of the intersection
-  html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"><circle class="hit" r="${hit}" fill="transparent"/>${g}</svg>`});
+// `tip`: what the mark says at once under the mouse or the keyboard's focus, in the box of a term's meaning (see the end of the script),
+// where the browser's own slow title would not do. Such a mark is named by `name` and its tip; a click opens its pop-up (data-hover).
+const pin=(x,y,half,hit,g,tip,name)=>L_.divIcon({className:"cr",iconSize:[2*half,2*half],iconAnchor:[half-x,half-y],popupAnchor:[x,y-6], // the pop-up opens at the mark, not at the middle of the intersection
+  html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"${tip?` role="img" aria-label="${esc(name+": "+tip)}" data-hover="1" data-tip="${esc(tip)}"`:""}><circle class="hit" r="${hit}" fill="transparent"/>${g}</svg>`});
 // A count on a circle in the color of the worst injury among its crashes, as the neighborhood view draws an intersection.
 function tally(n,R,rs){const sv=worst(rs),w="12".includes(sv||"-");
   return `<circle r="${R.toFixed(1)}" fill="${sevc(sv)}" stroke="${inPrint?"#111":w?"#fff":edge(sv)}" stroke-width="${w?2:1.2}"/><text y="4.3" text-anchor="middle" font-size="12.5" font-weight="700" fill="${w?"#fff":"#1a1a1a"}">${n}</text>`;}
@@ -1298,12 +1307,12 @@ function cornerMarks(si,gs,pane){
   for(const g of gs.filter(g=>g.t!=="f").sort((a,b)=>(a.t==="d")-(b.t==="d")||a.n-b.n)){const r=g.rs[0];
     if(g.t==="c"){const R=radius(g.n);
       out.push({t:"c",m:L_.marker(ll,{...o,icon:pin(0,0,Math.ceil(R+5),R+2,tally(g.n,R,g.rs)+(g.rs.some(x=>x.child)?`<circle r="${(R+2.5).toFixed(1)}" fill="none" stroke="${css("--child")}" stroke-width="2"/>`:"")),title:`${name}, ${crashes(g.n)}`,opacity:dim(g)}),of:s,html:()=>sitePopup(s,g.rs)});
-      if(g.at)out.push({t:"l",m:L_.marker(ll,{...o,interactive:false,keyboard:false,opacity:dim(g),icon:L_.divIcon({className:g.at.dx+g.at.w<0?"says l":"says",iconSize:[g.at.w,g.at.h],iconAnchor:[-g.at.dx,-g.at.dy],html:g.lines.map(t=>`<div>${esc(t).replace(/^(\d+) /,"<b>$1</b> ")}</div>`).join("")})})});}
+      if(g.at)out.push({t:"l",m:L_.marker(ll,{...o,interactive:false,keyboard:false,opacity:dim(g),icon:L_.divIcon({className:g.at.dx+g.at.w<0?"says l":"says",iconSize:[g.at.w,g.at.h],iconAnchor:[-g.at.dx,-g.at.dy],html:g.lines.map((t,i)=>`<div${g.says.rest&&i===g.says.c.length?` class="more" data-tip="${esc(moreSays(g.says.rest))}"`:""}>${esc(t).replace(/^(\d+) /,"<b>$1</b> ")}</div>`).join("")})})});}
     else if(g.n===1&&g.t==="d")out.push({t:g.t,m:L_.marker(ll,{...o,icon:pin(g.x,g.y,16,15,dotOf(r)+blanks(r,11)),title:named(r),opacity:dim(g)}),of:r,html:()=>popup(r)});
     else if(g.t==="d"){const R=badge(g.n)-1.5;
       out.push({t:"d",m:L_.marker(ll,{...o,icon:pin(g.x,g.y,Math.ceil(R+11),R+2,tally(g.n,R,g.rs)+blanks(r,R+6)),title:`${name}: ${g.n} crashes drawn as one`,opacity:dim(g)}),of:r,many:true,rs:g.rs,html:()=>likePopup(s,g.rs)});}
     else{const t=(g.once?"+":"")+g.n,W=5+3.6*t.length; // a box, not a circle: a ring round an intersection (a corner the city changed, one that stands out) can be dashed too
-      out.push({t:"m",m:L_.marker(ll,{...o,icon:pin(0,0,Math.ceil(W+3),Math.max(W,10)+2,`<rect x="${-W}" y="-8.5" width="${2*W}" height="17" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="4" text-anchor="middle" font-size="11.5" font-weight="700" fill="#333">${t}</text>`),title:`${name}: ${g.n} ${g.once?"more ":""}crash${g.n===1?"":"es"} not drawn`,opacity:dim(g)}),of:r,many:true,rs:g.rs,html:()=>morePopup(s,g)});}
+      out.push({t:"m",m:L_.marker(ll,{...o,icon:pin(0,0,Math.ceil(W+3),Math.max(W,10)+2,`<rect x="${-W}" y="-8.5" width="${2*W}" height="17" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="4" text-anchor="middle" font-size="11.5" font-weight="700" fill="#333">${t}</text>`,whyNot(g),name),opacity:dim(g)}),of:r,many:true,rs:g.rs,html:()=>morePopup(s,g)});}
   }
   return out;
 }
@@ -3055,17 +3064,21 @@ if(ASK.get("find")){const t=ASK.get("find").trim(),same=sIndex().streets.filter(
   else sOffer();}
 // A term's meaning on hover or keyboard focus, as in walkbike-routes' reports, and on a tap or a click: a touch screen has no hover.
 // A filter's term has a button of its own beside the filter's label. Inside the label, a tap on the term changed the filter.
-(function(){var t=document.getElementById("tip"),held=null;
+// A mark on the map says its meaning the same way (data-hover: see pin), to the mouse and the keyboard only: a click or a tap opens its
+// pop-up, which says it in full, so the tip goes, and stays away until the mouse has left the mark. It goes when the map moves under it too.
+// The keyboard's focus only (:focus-visible): a tap focuses the mark as well, and the page puts the focus back on a mark it has redrawn.
+(function(){var t=document.getElementById("tip"),held=null,quiet=null;
 document.querySelectorAll("[data-term]").forEach(function(e){e.dataset.tip=TIPS[e.dataset.term];e.setAttribute("aria-label",e.getAttribute("aria-label")+": "+TIPS[e.dataset.term]);});
-function show(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(!el)return;
+function show(e){var el=e.target.closest&&(e.target.closest("[data-tip]")||e.type==="focusin"&&e.target.matches(":focus-visible")&&e.target.querySelector(":scope>[data-hover]"));if(!el||el===quiet)return;
 t.textContent=el.dataset.tip;t.hidden=false;var r=el.getBoundingClientRect();
 t.style.left=Math.max(8,Math.min(r.left,innerWidth-t.offsetWidth-8))+"px";
 t.style.top=tipTop(r,t.offsetHeight,innerHeight)+"px";}
 // Below the term if it fits, else above; a tip too tall for either side, as in a short phone held sideways, is kept on
 // the screen, over the term if need be (it takes no clicks), from the top edge if it is taller than the window.
 function tipTop(r,h,H){if(r.bottom+6+h<=H-8)return r.bottom+6;if(r.top-6-h>=8)return r.top-6-h;return Math.max(8,H-h-8);}
-function hide(){t.hidden=true;held=null;}
-document.addEventListener("click",function(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(el&&held!==el){show(e);held=el;}else hide();});
+function hide(e){t.hidden=true;held=null;if(quiet&&e&&e.type==="mouseout"&&!quiet.contains(e.relatedTarget))quiet=null;}
+document.addEventListener("click",function(e){var el=e.target.closest&&e.target.closest("[data-tip]");if(el&&el.dataset.hover){hide();quiet=el;}else if(el&&held!==el){show(e);held=el;}else hide();});
+["movestart","zoomstart","popupopen"].forEach(function(n){map.on(n,function(){hide();});});
 ["mouseover","focusin"].forEach(function(n){document.addEventListener(n,show);});
 ["mouseout","focusout"].forEach(function(n){document.addEventListener(n,hide);});
 document.addEventListener("scroll",hide,true);})();</script></body></html>

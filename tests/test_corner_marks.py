@@ -38,7 +38,9 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 # pop-up, and a click on one of a pop-up's links.
 HELP = (
     "const marks_=()=>T_.crashes().map(m=>({of:m.of===SITE[7]?'corner':DATA.indexOf(m.of),"
-    "rs:m.rs?m.rs.map(r=>DATA.indexOf(r)):null,title:m.o.title,icon:m.o.icon.html}));"
+    "rs:m.rs?m.rs.map(r=>DATA.indexOf(r)):null,title:m.o.title,icon:m.o.icon.html,"
+    'tip:(m.o.icon.html.match(/ data-hover="1" data-tip="([^"]*)"/)||[])[1],'
+    'name:(m.o.icon.html.match(/ role="img" aria-label="([^"]*)"/)||[])[1]}));'
     "const groups_=()=>(GROUPS.get(7)||[]).map(g=>g.t+g.n).join(' ');"
     "const said_=()=>{const p=T_.map._popup;return p&&p.open?T_.text(String(p.said)):null;};"
     "const click_=(q,d)=>T_.doc.click.forEach(f=>f({detail:1,preventDefault(){},"
@@ -136,7 +138,18 @@ def test_a_busy_intersection_counts_what_it_does_not_draw() -> None:
     assert found["groups"] == "d2 m6"
     count = found["marks"][0]
     assert count["rs"] == [2, 3, 4, 5, 6, 7]
-    assert count["title"] == "A / B: 6 more crashes not drawn"
+    # Under the mouse the count says how many and why, in short, and what a click does, at
+    # once and in the box of a term's meaning.  (It was the browser's own title, "A / B: 6
+    # more crashes not drawn", which takes a second to show and gave no reason; the pop-up
+    # says why in full.)  The mark is named by the intersection and the same words.
+    assert "title" not in count
+    assert count["tip"] == (
+        "6 more crashes here are not drawn, for room: only the diagrams that repeat most "
+        "are drawn. Click to list them."
+    )
+    assert count["name"] == "A / B: " + count["tip"]
+    # The other marks keep the browser's title, and no such box.
+    assert [("tip" in m, "title" in m) for m in found["marks"][1:]] == [(False, True)] * 2
     assert ">+6</text>" in count["icon"] and "<rect" in count["icon"]  # a dashed box
     assert found["count"].startswith("9 bike crashes match the filters")
     assert found["more"].startswith(
@@ -155,6 +168,70 @@ def test_a_busy_intersection_counts_what_it_does_not_draw() -> None:
     assert found["back"] == "d2 m6"
 
 
+def test_a_count_of_both_kinds_says_how_many_of_each_under_the_mouse() -> None:
+    # Six drawings left out for room and two crashes that cannot be drawn, in one count.
+    rows = [
+        hook(k="a"),
+        hook(k="b"),
+        *[other(i) for i in range(6)],
+        hook(k="none", p=[_bike("B", None), _car("D", 0)]),  # type: ignore[arg-type]
+        hook(k="unmet", fit="nomeet"),
+    ]
+    found = _page(rows, "T_.view(18);console.log(JSON.stringify({m:marks_(),g:groups_()}));")
+    assert found["g"] == "d2 m8"
+    assert found["m"][0]["tip"] == (
+        "8 more crashes here are not drawn: 6 left out for room, 2 that cannot be drawn. "
+        "Click to list them."
+    )
+
+
+def test_a_count_s_words_show_under_the_mouse_and_go_when_its_pop_up_opens() -> None:
+    """The page's box for a term's meaning serves a mark too.  A mark's own picture carries
+    the words; the mouse over any part of it or the keyboard's focus on the mark shows them.
+    A click opens the mark's pop-up, so the words go, and stay away until the mouse has left
+    the mark; they go when the map moves under them.  A term's meaning still opens on a
+    click, as a touch screen needs."""
+    found = _page(
+        [hook(k="a"), AWAY],
+        "{const box_=T_.ids.tip,fire=(n,e)=>T_.doc[n].forEach(f=>f({type:n,...e}));"
+        "const box={dataset:{tip:'Why',hover:'1'},contains(e){return e===part;},"
+        "getBoundingClientRect(){return {left:10,top:10,right:30,bottom:30};}};"
+        "const part={closest:q=>q==='[data-tip]'?box:null};"
+        "const mark={closest:()=>null,keys:true,matches(q){return q===':focus-visible'&&this.keys;},"
+        "querySelector:q=>q===':scope>[data-hover]'?box:null};"
+        "const term={dataset:{tip:'Meaning'},getBoundingClientRect:box.getBoundingClientRect};"
+        "const word={closest:q=>q==='[data-tip]'?term:null};"
+        "const out={};const now=()=>box_.hidden?null:box_.textContent;"
+        "fire('mouseover',{target:part});out.over=now();"
+        "fire('click',{target:part});out.click=now();"
+        "fire('mouseout',{target:part,relatedTarget:part});fire('mouseover',{target:part});"
+        "out.within=now();"
+        "fire('mouseout',{target:part,relatedTarget:null});fire('mouseover',{target:part});"
+        "out.back=now();"
+        "T_.map._on.zoomstart.filter(f=>/hide\\(\\)/.test(f)).forEach(f=>f());out.moved=now();"
+        "fire('focusin',{target:mark});out.focus=now();"
+        "T_.map._on.popupopen.filter(f=>/hide\\(\\)/.test(f)).forEach(f=>f());out.opened=now();"
+        "mark.keys=false;fire('focusin',{target:mark});out.tapped=now();"
+        "fire('focusin',{target:{closest:()=>null,matches:()=>true,querySelector:()=>null}});"
+        "out.plain=now();"
+        "fire('click',{target:word});out.term=now();fire('click',{target:word});out.shut=now();"
+        "console.log(JSON.stringify(out));}",
+    )
+    assert found == {
+        "over": "Why",
+        "click": None,
+        "within": None,
+        "back": "Why",
+        "moved": None,
+        "focus": "Why",
+        "opened": None,
+        "tapped": None,  # the focus a tap or the page itself gives a mark shows nothing
+        "plain": None,
+        "term": "Meaning",
+        "shut": None,
+    }
+
+
 def test_crashes_that_cannot_be_drawn_are_one_count_in_the_middle() -> None:
     rows = [
         hook(k="a"),
@@ -169,7 +246,10 @@ def test_crashes_that_cannot_be_drawn_are_one_count_in_the_middle() -> None:
     )
     assert found["groups"] == "d1 m2"
     count = found["marks"][0]
-    assert count["title"] == "A / B: 2 crashes not drawn"
+    assert count["tip"] == (  # the hover text: see the busy intersection's test
+        "2 crashes here cannot be drawn: the report gives no direction for the cyclist, or "
+        "the movements do not meet. Click to list them."
+    )
     assert ">2</text>" in count["icon"] and "<rect" in count["icon"]
     assert found["more"].startswith(
         "2 crashes here are not drawn 2 cannot be drawn. The report gives no direction for the "
@@ -194,7 +274,10 @@ def test_one_crash_that_cannot_be_drawn_is_a_count_too() -> None:
     assert found["groups"] == "d1 m1"
     count, drawn = found["marks"]
     assert (count["of"], count["rs"], drawn["of"], drawn["rs"]) == (1, [1], 0, None)
-    assert count["title"] == "A / B: 1 crash not drawn"
+    assert count["tip"] == (  # the hover text: see the busy intersection's test
+        "1 crash here cannot be drawn: the report gives no direction for the cyclist, or "
+        "the movements do not meet. Click for its details."
+    )
     assert ">1</text>" in count["icon"] and 'stroke-dasharray="2.5 2"' in count["icon"]
     assert "<rect" not in drawn["icon"] and drawn["title"] == "Main Street, Mar 2022"
     assert found["more"].startswith(
@@ -225,13 +308,16 @@ def test_drawings_left_out_for_room_can_repeat_too() -> None:
     rows = [x for i in range(7) for x in (other(i), other(i) | {"k": f"p{i}"})]
     found = _page(
         rows,
-        "T_.view(18);const out={groups:groups_(),box:marks_().find(m=>/not drawn/.test(m.title))};"
+        "T_.view(18);const out={groups:groups_(),box:marks_().find(m=>/not drawn/.test(m.tip))};"
         "layer.getLayers().find(m=>m.many&&m.rs.length===4).openPopup();out.more=said_();"
         "click_('a[data-faint]',{faint:'7'});out.shown=groups_();"
         "console.log(JSON.stringify(out));",
     )
     assert found["groups"] == "d2 d2 d2 d2 d2 m4"
-    assert found["box"]["title"] == "A / B: 4 more crashes not drawn"
+    assert found["box"]["tip"] == (  # the hover text: see the busy intersection's test
+        "4 more crashes here are not drawn, for room: only the diagrams that repeat most "
+        "are drawn. Click to list them."
+    )
     assert ">+4</text>" in found["box"]["icon"]
     assert found["more"].startswith(
         "4 more crashes here are not drawn 4 left out for room. At a busy intersection only "
@@ -253,7 +339,7 @@ def test_a_models_view_shows_and_hides_the_folded_drawings() -> None:
         LAYERS,
         _page_script(rows, sites=[CORNER], ranked=RANKED, unusual=UNUSUAL),
         HELP,
-        "const box_=()=>ovDia._items.find(m=>m.many&&/not drawn/.test(m.o.title)),"
+        "const box_=()=>ovDia._items.find(m=>m.many&&/not drawn/.test(m.o.icon.html)),"
         "open_=()=>ovDia._items.filter(m=>m.isPopupOpen&&m.isPopupOpen()),"
         "now_=()=>{const o=open_(),s=o.length?o[0]._pop.said:'';"
         'return [groups_(),ovDia._items.filter(m=>m.o.icon&&/opacity="\\.7"/.test(m.o.icon.html)).length,'
@@ -388,6 +474,7 @@ def test_a_map_with_no_directions_writes_what_repeats_beside_the_circle(kind: st
         "layer.getLayers().find(m=>m.of===SITE[7]).openPopup();out.pop=said_();"
         'out.links=String(T_.map._popup.said).match(/data-one="\\d+"/g).length;'
         "click_('a[data-one]',{one:'5'});out.one=said_();out.url=T_.url;"
+        "out.raw=layer.getLayers().find(m=>m.o.icon&&/^says/.test(m.o.icon.className||'')).o.icon.html;"
         "T_.view(15);out.far=lines_().length;console.log(JSON.stringify(out));",
         **NO_DIRECTIONS[kind],
     )
@@ -406,6 +493,14 @@ def test_a_map_with_no_directions_writes_what_repeats_beside_the_circle(kind: st
         else f"3 {LEFT[0].upper()}{LEFT[1:]} | 2 {RIGHT[0].upper()}{RIGHT[1:]} | +2 more |"
     )
     assert lines["side"] == "says" and lines["at"] == [34.05, -118.05]
+    # Under the mouse or a tap, the last line says what it counts, in the box of a term's
+    # meaning; the lines of kinds say nothing more.
+    assert re.findall(r'<div( class="more" data-tip="[^"]*")?>', found["raw"]) == [
+        "",
+        "",
+        ' class="more" data-tip="2 more crashes here, of other kinds. '
+        'Click the circle to list them all."',
+    ]
     assert lines["anchor"][0] < 0 and lines["size"][1] == 47  # three lines of 15 pixels, and 2
     assert "A numbered circle is an intersection with that many crashes; beside it" in found["key"]
     # The circle's pop-up lists every crash with its kind, and each opens its own.
@@ -414,6 +509,20 @@ def test_a_map_with_no_directions_writes_what_repeats_beside_the_circle(kind: st
     assert found["one"].startswith("Main Street Mar 2022, 8 am") and "crash=odd" in found["url"]
     # Farther out the neighborhood view draws the intersection, with no words.
     assert found["far"] == 0
+
+
+def test_one_more_crash_beside_a_circle_is_said_as_one() -> None:
+    rows = [hook(pk=LEFT, k="a"), hook(pk=LEFT, k="b"), hook(pk=ODD, k="c")]
+    found = _page(
+        rows,
+        "T_.view(18);console.log(JSON.stringify(layer.getLayers().find(m=>m.o.icon&&"
+        "/^says/.test(m.o.icon.className||'')).o.icon.html));",
+        **NO_DIRECTIONS["walking"],
+    )
+    assert found.count("<div") == 2 and found.endswith(
+        '<div class="more" data-tip="1 more crash here, of another kind. '
+        'Click the circle to list them all.">+1 more</div>'
+    )
 
 
 def test_one_kind_of_crash_once_each_has_no_words() -> None:
