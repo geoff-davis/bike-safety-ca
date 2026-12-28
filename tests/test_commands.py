@@ -1286,6 +1286,43 @@ def test_the_report_command_runs_one_step_on_the_callers_own_area(
     assert years.loc["All years"].sum() == 1
 
 
+def test_the_map_marks_a_pedestrian_the_record_puts_off_the_road(
+    town: Town, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Two cyclists' crashes are made to be with a pedestrian: one the record says was not
+    # in the road (PED_ACTION F), one in it (E).  The map marks the first pedestrian, and
+    # nobody else, to be drawn at the street's edge.
+    crashes = shutil.copytree(town.crashes, tmp_path / "crashes")
+    file = crashes / f"crashes_merged_{CRS[5:]}.parquet"
+    merged = gpd.read_parquet(file)
+    merged.assign(PED_ACTION=merged.CASE_ID.map({"80000101": "F", "80000102": "E"})).to_parquet(
+        file
+    )
+    parties = pd.read_parquet(crashes / "parties_merged.parquet")
+    second = parties.CASE_ID.isin(["80000101", "80000102"]) & parties.PARTY_NUMBER.astype(str).eq(
+        "2"
+    )
+    assert second.sum() == 2
+    parties.loc[second, ["PARTY_TYPE", "STWD_VEHICLE_TYPE", "MOVE_PRE_ACC"]] = ["2", "N", "B"]
+    parties.to_parquet(crashes / "parties_merged.parquet")
+    monkeypatch.chdir(town.root)
+
+    def off_road(name: str) -> dict[str, list[tuple[object, object]]]:
+        out = tmp_path / name
+        where = ["--processed", town.processed, "--crashes", crashes, "--out", out]
+        _run(monkeypatch, report_command.main, "map", "--config", town.settings, *where)
+        rows: list[dict[str, Any]] = _map_rows((out / "crash_movement_map.html").read_text())
+        return {str(row["st"]): [(p["k"], p.get("e", False)) for p in row["p"]] for row in rows}
+
+    found = off_road("kept")
+    assert found["Badger Street / Lychee Avenue"] == [("bicycle", False), ("pedestrian", True)]
+    assert found["Capybara Street / Quince Avenue"] == [("bicycle", False), ("pedestrian", False)]
+    assert not any(e for parties in found.values() for _, e in parties[:1])
+    # A table built before the pedestrian's action was kept: nobody is marked.
+    gpd.read_parquet(file).drop(columns="PED_ACTION").to_parquet(file)
+    assert not any(e for parties in off_road("older").values() for _, e in parties)
+
+
 def test_the_report_command_draws_the_streets_alone_with_no_crashes(
     town: Town, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

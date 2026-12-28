@@ -34,6 +34,10 @@ OPTIONAL_DETAIL = ["LIGHTING", "source", "PED_ACTION"]
 # whether it was in school-commute hours, is in the city, or lies outside the area shown and
 # is there for its intersection's sake.
 MAP_COLUMNS = ["group", "commute", "in_city", "at_edge"]
+# A column the map reads when its crashes have it (``movement.crash_rows``): the record puts
+# the crash's pedestrian off the road, so the diagram draws them at the street's edge.
+OFF_ROAD = "walker_off_road"
+NOT_IN_ROAD = "F"  # SWITRS PED_ACTION, "not in the road" in ``walking.ACTION``
 
 Day = tuple[int, int]
 
@@ -75,6 +79,19 @@ def load(
     extra = [name for name in OPTIONAL_DETAIL if name in pq.read_schema(path).names]
     detail = pd.read_parquet(path, columns=[*DETAIL, *extra])
     return describe(crashes, detail, config)
+
+
+def off_road(crashes: pd.DataFrame) -> pd.Series | None:
+    """For each crash, whether its record puts the pedestrian off the road (``OFF_ROAD``).
+
+    ``None`` for a table built before the pedestrian's action was kept: nothing is then
+    known of any pedestrian's place, and the map draws them as it did.
+    """
+    if "PED_ACTION" not in crashes:
+        return None
+    return (
+        crashes.PED_ACTION.astype("string").str.strip().eq(NOT_IN_ROAD).fillna(False).astype(bool)
+    )
 
 
 def cyclists(crashes: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

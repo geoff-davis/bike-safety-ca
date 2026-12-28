@@ -20,7 +20,8 @@ from bike_safety_ca import config as settings
 from bike_safety_ca.checks import change_files
 from bike_safety_ca.crashes import california
 from bike_safety_ca.network import names
-from bike_safety_ca.report import codes, diagram, movement, summary
+from bike_safety_ca.report import codes, diagram, movement, summary, walking
+from bike_safety_ca.report import crashes as crash_table
 from bike_safety_ca.report.crashes import cyclists, describe
 from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT, CAR, CHILD
@@ -949,3 +950,45 @@ def test_every_kind_of_crash_is_shown_in_plain_words_of_its_own() -> None:
         "a car or truck was going straight across the cyclist's path"
     )
     assert movement.plain("words of another kind") == "words of another kind"
+
+
+def test_the_record_s_not_in_the_road_is_read_for_each_crash() -> None:
+    # SWITRS PED_ACTION, one letter a crash: F is the pedestrian "not in the road", as the
+    # walking map's own words for it say.
+    assert walking.ACTION[crash_table.NOT_IN_ROAD] == "not in the road"
+    actions = pd.DataFrame({"PED_ACTION": ["F", " F ", "E", "B", "-", None, float("nan")]})
+    found = crash_table.off_road(actions)
+    assert found is not None and found.dtype == bool
+    assert found.tolist() == [True, True, False, False, False, False, False]
+    # A table built before the column was kept says nothing of any pedestrian's place.
+    assert crash_table.off_road(pd.DataFrame({"CASE_ID": ["a"]})) is None
+
+
+@pytest.mark.parametrize(
+    ("party_type", "vehicle", "kind", "marked"),
+    [
+        ("2", "N", "pedestrian", True),
+        ("4", "L", "bicycle", False),
+        ("1", "A", "car or truck", False),
+    ],
+)
+def test_only_a_pedestrian_is_marked_off_the_road(
+    party_type: str, vehicle: str, kind: str, marked: bool
+) -> None:
+    # The record's word is the crash's, so every party of the crash is offered it: only a
+    # pedestrian's entry takes it, and no entry has the key otherwise.
+    party = pd.Series(
+        {
+            "PARTY_TYPE": party_type,
+            "STWD_VEHICLE_TYPE": vehicle,
+            "DIR_OF_TRAVEL": "N",
+            "MOVE_PRE_ACC": "B",
+            "PARTY_AGE": 30,
+            "AT_FAULT": "N",
+        }
+    )
+    plain = merged_records.party_entry(party, [], 18)
+    offered = merged_records.party_entry(party, [], 18, 4, codes.BICYCLE, True)
+    assert plain["k"] == kind and "e" not in plain
+    assert ("e" in offered, offered.get("e", False)) == (marked, marked)
+    assert {k: v for k, v in offered.items() if k != "e"} == plain

@@ -31,6 +31,8 @@ STILL = {"A", "O"}
 KERB = {"L": "out", "K": "in"}
 DRIFT = {"J", "P"}
 ROAD, RUN, CLOSE = 10.0, 60.0, 5.0
+# A pedestrian the record puts off the road walks this far outside the street's edge.
+OFF_ROAD = 0.5
 # Slack in the geometry tests, so a path that ends exactly on another, or two candidate
 # points that tie, sort the same way whatever the compass bearing.
 EDGE = 1e-6
@@ -80,8 +82,14 @@ def half(legs: Legs, b: float, along: bool) -> float:
     return max(hs) if hs else ROAD
 
 
-def lane(kind: str, move: str, h: float) -> float:
-    """Distance of a party's path from the centre line of a street of half width ``h``."""
+def lane(kind: str, move: str, h: float, off_road: bool = False) -> float:
+    """Distance of a party's path from the centre line of a street of half width ``h``.
+
+    ``off_road``: the record puts this pedestrian off the road (``Party``'s ``e``), so their
+    path is just outside the street's edge and not in a traffic lane.
+    """
+    if off_road and kind == "pedestrian":
+        return h + OFF_ROAD
     turn = TURN.get(move)
     if kind == "bicycle":
         o = h - 1.5
@@ -106,6 +114,26 @@ def against(p: Party, wrong_suggested: bool) -> bool:
     it.  A wrong-side code moves only the cyclist it belongs to.
     """
     return p["m"] in ("Q", "N") or (p["k"] == "bicycle" and (bool(p.get("wr")) or wrong_suggested))
+
+
+def off_road(p: Party) -> bool:
+    """Whether the record puts this party, a pedestrian, off the road."""
+    return p["k"] == "pedestrian" and bool(p.get("e"))
+
+
+def beside(p: Party, o: float, bike: Party, bike_offset: float) -> float:
+    """The offset of a pedestrian off the road, ``o`` from the centre line.
+
+    A report says that a pedestrian was not in the road, never on which side of it.  One
+    walking along the cyclist's street is put on the cyclist's side of it, whichever way
+    they were walking: a pedestrian has no side to keep to, so their heading says nothing
+    of the cyclist's.  Walking across the cyclist's street, they keep their own right.
+    """
+    c = math.cos(math.radians(p["b"] - bike["b"]))
+    if abs(c) < math.cos(math.pi / 6) - EDGE:
+        return o
+    side = _sign(bike_offset) or 1
+    return o * side if c > 0 else -o * side
 
 
 def route(p: Party, o: float, legs: Legs) -> list[Point]:
@@ -256,7 +284,9 @@ def fit(
     others = [p for p in parties if p is not bike and p["b"] is not None]
 
     def offset(p: Party) -> float:
-        o = lane(p["k"], p["m"], half(legs, p["b"], True))
+        o = lane(p["k"], p["m"], half(legs, p["b"], True), off_road(p))
+        if off_road(p):
+            return beside(p, o, bike, offset(bike))
         return -o if against(p, wrong_suggested) else o
 
     routes = [(p, route(p, offset(p), legs)) for p in others]
