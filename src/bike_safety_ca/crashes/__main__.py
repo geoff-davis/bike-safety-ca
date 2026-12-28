@@ -5,6 +5,11 @@ hand-made TIMS exports), ``merge`` (combine the two and place crashes that
 have no coordinates), ``standard`` (write the merged tables again in the
 standard layout, ``crashes.standard``).  With no step named, the last three run.
 
+``streets`` is for tables merged before the street each party was on was carried: it adds
+that one column to the merged party table from the CCRS files (``merge.add_party_streets``,
+the same join a new merge makes) and makes nothing else again.  Run ``standard`` after it:
+``python -m bike_safety_ca.crashes streets standard --config ... --raw ... --out ...``.
+
 Placing crashes from their street names uses ``--centerlines`` when given.
 Otherwise it uses the street table and Census city outlines that
 ``python -m bike_safety_ca.network`` writes, when they are where that command
@@ -43,7 +48,9 @@ def street_lines(config: Config, streets: Path, boundaries: Path) -> gpd.GeoData
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "steps", nargs="*", help="download, tims, merge, standard (default: all but download)"
+        "steps",
+        nargs="*",
+        help="download, tims, merge, standard, streets (default: tims, merge and standard)",
     )
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--raw", type=Path, default=Path("data/raw/crashes"))
@@ -52,11 +59,18 @@ def main() -> None:
     parser.add_argument("--streets", type=Path, help="street table (default: beside --out)")
     parser.add_argument("--boundaries", type=Path, help="Census outlines (default: beside --raw)")
     parser.add_argument("--overwrite", action="store_true", help="download every year again")
+    parser.add_argument(
+        "--ccrs",
+        type=Path,
+        action="append",
+        help="for streets: a CCRS download to read (default: the one in --raw; repeat for "
+        "tables combined from several merges)",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     config = settings.load(args.config)
     made = ["tims", "merge", "standard"]
-    steps = chosen_steps(parser, args.steps, ["download", *made], made)
+    steps = chosen_steps(parser, args.steps, ["download", *made, "streets"], made)
     if "merge" in steps and args.centerlines is not None and not args.centerlines.exists():
         parser.error(f"--centerlines {args.centerlines} does not exist")
     if "download" in steps:
@@ -75,6 +89,11 @@ def main() -> None:
             )
         if not merge.build(args.raw / "ccrs", args.out, config, args.centerlines, lines):
             raise SystemExit(1)
+    if "streets" in steps:
+        # For tables merged before the party's street was carried: the one column is added
+        # to the merged party table from the CCRS files, and nothing else is made again.
+        added = merge.add_party_streets(args.out, args.ccrs or [args.raw / "ccrs"], config.crs)
+        logging.info("party streets: %s", added)
     if "standard" in steps:
         done = california.build(args.out, config)
         logging.info(

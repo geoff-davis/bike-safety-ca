@@ -97,6 +97,8 @@ def party_table(parties: pd.DataFrame) -> pd.DataFrame:
     age = np.ceil(age.where(age.between(0, groups.MAX_AGE).fillna(False)))
     fault = _code(parties, "AT_FAULT").map({"Y": True, "N": False})
     parked = _code(parties, "PARTY_TYPE").eq(PARKED).fillna(False)
+    # The officer's street for the party: in tables merged since the merge step carried it.
+    street = {"street": _words(parties, "PARTY_STREET")} if "PARTY_STREET" in parties else {}
     return pd.DataFrame(
         {
             "crash_id": parties.CASE_ID,
@@ -110,9 +112,10 @@ def party_table(parties: pd.DataFrame) -> pd.DataFrame:
             .mask(parked, "parked"),
             "heading": _code(parties, "DIR_OF_TRAVEL").map(codes.BEARINGS),
             "at_fault": fault,
+            **street,
         },
         index=parties.index,
-    ).astype(standard.PARTY_COLUMNS)
+    ).astype(standard.PARTY_COLUMNS | {name: standard.PARTY_OPTIONAL[name] for name in street})
 
 
 def standard_tables(
@@ -141,9 +144,12 @@ def standard_tables(
             "cause": _code(crashes, "PCF_VIOL_CATEGORY").map(codes.CAUSES),
             "municipality": _words(crashes, "CITY"),
             "source": _words(crashes, "source"),
+            "placed_toward": _words(crashes, "DIRECTION").where(
+                _code(crashes, "DIRECTION").isin(list(codes.BEARINGS))
+            ),
         },
         index=crashes.index,
-    ).astype(standard.CRASH_COLUMNS)
+    ).astype(standard.CRASH_COLUMNS | {"placed_toward": "string"})
     people = party_table(parties)
     points = gpd.GeoDataFrame(table, geometry=crashes.geometry, crs=crashes.crs)
     return points.reset_index(drop=True), people.reset_index(drop=True)

@@ -27,7 +27,7 @@ What is missing:
 
 - **Crashes nobody reported to the police.** Most falls are among them.
 - **Crashes with no injury.** TIMS holds injury crashes only. CCRS also holds property-damage-only crashes, but the counts here use injury crashes so that the two sources are compared like for like.
-- **Lanes.** Reports give a compass direction and a movement, not which lane anyone was in.
+- **Lanes and streets.** Reports give a compass direction and a movement, not which lane anyone was in, and often not which street.
 - **Some ages.** Records found only in CCRS often lack the cyclist's age.
 
 When two reports describe one crash, for example from two agencies, they are flagged as possible duplicates and left out of every count. Nothing is deleted, and the pairs are kept for checking.
@@ -73,7 +73,39 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 
 ## Movement and wrong-side categories
 
-**Movement.** Each party's arrow shows its recorded movement: going straight, turning left or right, turning with the side not recorded, stopped or parked, backing, or movement not stated. The direction is the officer's north, south, east or west, turned to the nearest street. A pattern is relative ("same direction", "opposite direction", "from the cyclist's left or right"), so the same conflict from any approach counts once.
+**Movement.** Each party's arrow shows its recorded movement: going straight, turning left or right, turning with the side not recorded, stopped or parked, backing, or movement not stated. The direction is the officer's north, south, east or west, along the street the person was on, which [often has to be worked out](#which-street-each-person-was-on). A pattern is relative ("same direction", "opposite direction", "from the cyclist's left or right"), so the same conflict from any approach counts once.
+
+### Which street each person was on
+
+A report gives each person's direction as north, south, east or west. Few streets run exactly that way. Where two streets cross at a slant, both can be about as near to "north", and the word alone does not say which one the person was on. The map settles it in this order:
+
+1. **The street the report names for that person**, if it is one of the streets there. Many reports leave it blank, and Oakland police reports always do.
+2. **The street that police agency usually describes with that word.** Officers tend to use one pair of words for a street along its whole length: Market Street in San Francisco runs northeast, and reports call it east and west. The usual pair is learned from the same agency's other reports, first those within 800 meters and then all of them, and is used only where they lean clearly one way. One agency's habit is never used for another's reports.
+3. **The street nearest to the direction**, if neither of those settles it. This was the only rule before December 2026.
+
+Away from an intersection, a person is drawn along the street the report names for them, or else along the crash's own street.
+
+Whether two people were going the same way, opposite ways or crossing is then read from the streets they were put on. Where step 2 puts someone on a street that is not the nearest one, the crash's pop-up says the street was worked out and may be wrong. The choice changes how a crash is drawn and described. It does not change where it is or which crashes an intersection's ranking counts.
+
+**How it was tested.** Where a report does name the person's street, we hid the name, let the rule choose, and compared.
+
+| Reports tested | People | On the right street before | On the right street now | Moved to the right street | Moved off it |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6 cities the rule was designed on | 1,276 | 557 | 939 | 417 | 35 |
+| 16 other cities | 21,388 | 14,475 | 17,847 | 3,546 | 174 |
+| San Francisco, against the city's own records | 6,848 | 4,883 | 5,918 | 1,061 | 26 |
+
+A person near two cities can be counted for both. The rest of those moved went from one wrong street to another.
+
+**Where it fell short.** Before the test we set marks it had to reach: no city worse than before, at least 8 of every 10 people moved landing on the right street, and at most 1 in 10 moved off it. Three results missed, and we chose to use the rule anyway, because over all the cities, and in Oakland too, it puts several people right for each one it puts wrong:
+
+- **Cupertino** got slightly worse: 110 of 143 people on the right street, from 113. Four people in two crashes at one intersection were moved wrongly, because one agency's habit for a street had been learned from only six crashes, none of them nearby.
+- **Oakland, reports that name the street:** 492 of 716 people on the right street, from 412. Of 141 people moved, 106 went to the right street and 26 were moved off it. These reports are by other agencies, not by Oakland police.
+- **Oakland police reports** never name the person's street, so the rule cannot be checked on them at intersections. We could only check people away from intersections, where the crash's own street is the likely answer: 1,275 of 1,664 on the right street, from 786. Of 754 people moved, 583 went to the right street and 94 were moved off it.
+
+So Oakland is where a person's street is least certain. Even with the rule, a good share of people there may be drawn on the wrong street, and a single diagram should be checked against the original report before anything rests on it.
+
+### Wrong-side riding
 
 **Wrong-side riding** is riding against the flow of traffic. A crash falls into one of three categories at most, named as in the **Wrong side** filter, the pop-ups and the streets table:
 
@@ -94,6 +126,7 @@ The city page's counts come from the same crash tables as the map. The summary t
 - **Under-reporting.** These are police records, not all crashes. Crashes never reported, most falls among them, are not seen.
 - **Reporting changes by department and year.** A fall in reports looks like a fall in crashes. Departments change records systems, stop filing some kinds of report, or file under another agency's code, most likely around the move to CCRS. Over 2015 to 2025, in 19 of the 28 cities checked at least one agency's yearly count settled at a new level (26 agencies in all), most often a fall in "complaint of pain" crashes, the least serious grade. CCRS's newer injury grades mean counts by severity are not comparable across an agency's change of system.
 - **The latest year is partial.** It is unfinished, TIMS lags CCRS, and later reports keep arriving. In 2026 so far, 43% of injury crashes in the studied cities are in CCRS only, and those often lack the cyclist's age, so child counts are low.
+- **The street a person was on** is often worked out from a compass word and can be wrong, most of all in Oakland. See [which street each person was on](#which-street-each-person-was-on).
 - **Coding errors.** The records are not an official record. They are corrected after the fact, points can be wrong (some early CCRS points are many miles off), and a direction or movement can be wrong. Nothing here checks a crash against the original report.
 - **Not an engineering judgment.** The map points to places worth a closer look. Deciding what to change is for a qualified engineer who has looked.
 

@@ -33,11 +33,13 @@ from bike_safety_ca.report import (
     corner_states,
     movement,
     ranking,
+    street_choice,
     study_streets,
     summary,
     walking,
 )
 from bike_safety_ca.report import crashes as crash_table
+from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import age_label
 from crash_corners.io import crs_tag, read_shapes
 
@@ -598,6 +600,7 @@ def main() -> None:
             margin_m=config.map_margin_m if view is not None else None,
             line=city if city is not None else outline,
             line_is_city=city is not None,
+            chooser=street_choice.chooser(args.crashes, config.crs, CALIFORNIA.names),
             # The site's one sentence on the reporting first (``short_caution``, else ``caution``),
             # then the check's detail, its years the caution's (``reporting.notes``).
             warnings=[] if drops is None else reporting.notes(drops, short, config.city),

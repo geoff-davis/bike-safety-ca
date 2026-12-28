@@ -106,6 +106,9 @@ CRASH_OPTIONAL = {
     "type_label": "string",  # the kind of crash, where the place has its own list of kinds
     "spot": "string",  # the part of the road, such as a crossing or a cycle path
     "control": "string",  # what controlled the traffic there
+    # The compass word that places the crash from its cross street, as in "50 feet east of
+    # 5th Street": N, S, E or W.  It is said of the crash's own street.
+    "placed_toward": "string",
 }
 PARTY_COLUMNS = {
     "crash_id": "string",
@@ -117,6 +120,10 @@ PARTY_COLUMNS = {
     "movement": "string",
     "heading": "Float64",  # degrees clockwise from north, as reported
     "at_fault": "boolean",
+}
+# A column a place's party table may add.
+PARTY_OPTIONAL = {
+    "street": "string",  # the street the report says this party was on, in the place's own spelling
 }
 CRASH_NEEDED = ("crash_id", "severity", "bicycle", "pedestrian")
 PARTY_NEEDED = ("crash_id", "kind")
@@ -170,7 +177,8 @@ def check(crashes: gpd.GeoDataFrame, parties: pd.DataFrame) -> None:
             found.append(f"duplicate_of names no kept crash in {int(astray.sum())} rows")
     if crashes.crs is None:
         found.append("the points have no coordinate system")
-    of_parties = _problems(parties, PARTY_COLUMNS, PARTY_NEEDED, PARTY_VALUES)
+    added = {name: kind for name, kind in PARTY_OPTIONAL.items() if name in parties}
+    of_parties = _problems(parties, PARTY_COLUMNS | added, PARTY_NEEDED, PARTY_VALUES)
     if not of_parties:
         turned = ~parties.heading.dropna().between(0, 360, inclusive="left")
         if turned.any():

@@ -85,7 +85,7 @@ from bike_safety_ca.crashes.tims import (
     reporting_agency,
 )
 from bike_safety_ca.network.names import CALIFORNIA
-from crash_corners.io import CRS_WGS84, write_dual, write_table
+from crash_corners.io import CRS_WGS84, crs_tag, write_dual, write_table
 
 RESUBMISSION_MAX_DAYS = 60
 ATTRIBUTE_MAX_MINUTES = 20
@@ -126,6 +126,8 @@ DEGREE_TO_SEVERITY = {"1": 1, "2": 2, "5": 2, "3": 3, "6": 3, "4": 4, "7": 4}
 
 # Columns the merge reads from the party and injured-person files: an empty
 # download still has to give tables with these columns.
+READ_ROWS = 200_000  # rows read at a time when only some collisions are wanted
+
 PARTY_COLUMNS = [
     "PartyId",
     "CollisionId",
@@ -136,6 +138,7 @@ PARTY_COLUMNS = [
     "StatedAge",
     "SobrietyDrugPhysicalCode1",
     "DirectionOfTravel",
+    "StreetOrHighwayName",
     "MovementPrecCollCode",
     "Vehicle1TypeId",
     "Vehicle1Year",
@@ -193,9 +196,17 @@ def manifest_files(root: Path, config: Config | None = None) -> set[str] | None:
 
 
 def _read(
-    table: str, root: Path, listed: set[str] | None = None, columns: list[str] | None = None
+    table: str,
+    root: Path,
+    listed: set[str] | None = None,
+    columns: list[str] | None = None,
+    only: set[int] | None = None,
 ) -> pd.DataFrame:
-    """Every yearly file of ``table``; only those in ``listed`` when a list is given."""
+    """Every yearly file of ``table``; only those in ``listed`` when a list is given.
+
+    With ``only``, just the rows of those Collision Ids, read a piece at a time so that
+    files holding far more than one city's crashes fit in memory.
+    """
     frames = []
     for path in sorted(root.glob(f"{table}_*.csv")):
         if listed is not None and path.name not in listed:
@@ -203,7 +214,18 @@ def _read(
             continue
         if path.stat().st_size == 0:
             continue
-        frame = pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
+        how: dict[str, Any] = {"dtype": str, "keep_default_na": False, "na_values": [""]}
+        if only is None:
+            frame = pd.read_csv(path, **how)
+        else:
+            pieces = [
+                piece[_int(piece[_collision_column(piece)]).isin(only)]
+                for read in pd.read_csv(path, chunksize=READ_ROWS, **how)
+                for piece in [read.rename(columns=str.strip)]
+            ]
+            frame = pd.concat(pieces, ignore_index=True)
+        # The state's bulk yearly files pad some column names with a tab or a space.
+        frame.columns = frame.columns.str.strip()
         frame["ccrs_file"] = path.stem
         frames.append(frame)
     out = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -430,6 +452,11 @@ def ccrs_crash_columns(
     return out.reset_index(drop=True)
 
 
+def _collision_column(rows: pd.DataFrame) -> str:
+    """The Collision Id column: the crash files spell it with a space."""
+    return "Collision Id" if "Collision Id" in rows.columns else "CollisionId"
+
+
 def _file_year(names: pd.Series) -> pd.Series:
     return names.astype(str).str.rsplit("_", n=1).str[-1]
 
@@ -544,6 +571,154 @@ def stwd_by_chp_code(
         if len(group) >= 3 and shares.iloc[0] >= 0.9:
             mapping[str(code)] = str(shares.index[0])
     return mapping
+
+
+def _street(written: pd.Series) -> pd.Series:
+    """A street as written, without the spaces around it, and missing where nothing is."""
+    street = written.astype("string").str.strip()
+    return street.mask(street.eq("").fillna(False))
+
+
+def ccrs_party_streets(parties: pd.DataFrame) -> pd.DataFrame:
+    """The street the officer wrote for each CCRS party, by collision and party number.
+
+    ``parties`` are raw CCRS party rows, already cut to each person's latest row.
+    """
+    return pd.DataFrame(
+        {
+            "ccrs_collision_id": _int(parties.CollisionId),
+            "PARTY_NUMBER": _int(parties.PartyNumber).astype(str),
+            "PARTY_TYPE": parties.PartyType.map(PARTY_TYPE).fillna("-"),
+            "PARTY_STREET": _street(parties.StreetOrHighwayName),
+        }
+    )
+
+
+def with_party_streets(
+    parties: pd.DataFrame, crashes: pd.DataFrame, ccrs_streets: pd.DataFrame
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """The merged party table with ``PARTY_STREET``: the street the officer wrote for a party.
+
+    Only CCRS records it (``ccrs_streets``, from ``ccrs_party_streets``).  A party row that
+    came from CCRS is given its own row's street.  A party row that came from TIMS is given
+    the street of the same party number in the CCRS report its crash was linked to
+    (``crashes``: the merged crash table's ``merged_id``, ``source`` and
+    ``ccrs_collision_id``), and only where the two sources agree on that crash's parties:
+    the same party numbers, each once, and no party whose type differs.  Where they do not
+    agree every party of the crash is left without a street: a street on the wrong party
+    would draw that party on the wrong road.  A CCRS report that repeats a party number
+    gives no streets at all.
+
+    This is the only place the street is joined, for a new merge (``build``) and for tables
+    merged before it was carried (``add_party_streets``), so the two cannot differ.  The
+    column is put last, replacing one already there.  Returns the table and counts for the
+    merge report.
+    """
+    key = ["ccrs_collision_id", "PARTY_NUMBER"]
+    theirs = ccrs_streets[ccrs_streets.ccrs_collision_id.notna()]
+    repeated = set(theirs.ccrs_collision_id[theirs.duplicated(key, keep=False)])
+    theirs = theirs[~theirs.ccrs_collision_id.isin(repeated)]
+    rows = pd.DataFrame(
+        {
+            "row": np.arange(len(parties)),
+            "CASE_ID": parties.CASE_ID.astype("string").to_numpy(),
+            "PARTY_NUMBER": parties.PARTY_NUMBER.astype(str).to_numpy(),
+            "PARTY_TYPE": parties.PARTY_TYPE.astype("string").to_numpy(),
+            "tims": parties.source.eq("tims").to_numpy(),
+        }
+    )
+    # A crash's link, where the crash table gives it one report and no more.
+    linked = crashes[crashes.source.eq("tims") & crashes.ccrs_collision_id.notna()]
+    reports = linked.groupby(linked.merged_id.astype("string")).ccrs_collision_id.agg(
+        ["first", "nunique"]
+    )
+    links = reports.loc[reports["nunique"].eq(1), "first"]
+    own = (
+        pd.Series(parties.ccrs_collision_id.to_numpy(), index=rows.index)
+        if "ccrs_collision_id" in parties
+        else pd.Series(pd.NA, index=rows.index)
+    )
+    rows["ccrs_collision_id"] = (
+        own.astype("Int64").where(~rows.tims, rows.CASE_ID.map(links).astype("Int64"))
+    ).astype("Int64")
+    found = rows[rows.ccrs_collision_id.notna()].merge(
+        theirs.astype({"ccrs_collision_id": "Int64"}), on=key, how="left", suffixes=("", "_ccrs")
+    )
+    ours = found[found.tims]
+    crash = ours.groupby("CASE_ID").agg(
+        ours=("row", "size"),
+        matched=("PARTY_TYPE_ccrs", "count"),
+        numbers=("PARTY_NUMBER", "nunique"),
+        report=("ccrs_collision_id", "first"),
+    )
+    crash["theirs"] = crash.report.map(theirs.groupby("ccrs_collision_id").size()).fillna(0)
+    absent = set(crash.index[crash.theirs.eq(0)])
+    numbers_differ = (
+        set(
+            crash.index[
+                crash.ours.ne(crash.matched)
+                | crash.ours.ne(crash.theirs)
+                | crash.ours.ne(crash.numbers)
+            ]
+        )
+        - absent
+    )
+    stated = ours.PARTY_TYPE.fillna("-").ne("-") & ours.PARTY_TYPE_ccrs.fillna("-").ne("-")
+    types_differ = (
+        set(ours.CASE_ID[stated & ours.PARTY_TYPE.ne(ours.PARTY_TYPE_ccrs)])
+        - numbers_differ
+        - absent
+    )
+    agreed = found[
+        ~(found.tims & found.CASE_ID.isin(absent | numbers_differ | types_differ))
+        & found.PARTY_STREET.notna()
+    ]
+    streets = pd.Series(pd.NA, index=parties.index, dtype="string")
+    streets.iloc[agreed.row.to_numpy()] = agreed.PARTY_STREET.to_numpy()
+    out = parties.drop(columns="PARTY_STREET", errors="ignore").assign(PARTY_STREET=streets)
+    from_tims = pd.Series(rows.tims.to_numpy(), index=parties.index)
+    return out, {
+        "tims_crashes_linked": len(crash),
+        "tims_crashes_whose_report_has_no_party_rows": len(absent),
+        "tims_crashes_where_party_numbers_differ": len(numbers_differ),
+        "tims_crashes_where_party_types_differ": len(types_differ),
+        "ccrs_reports_repeating_a_party_number": len(repeated),
+        "tims_parties_given_a_street": int((streets.notna() & from_tims).sum()),
+        "ccrs_parties_with_a_street": int((streets.notna() & ~from_tims).sum()),
+    }
+
+
+def ccrs_people(root: Path, listed: set[str] | None, only: set[int] | None = None) -> pd.DataFrame:
+    """Each party's latest raw row among the CCRS files under ``root``, as ``build`` reads them.
+
+    With ``only``, the parties of those Collision Ids alone.
+    """
+    kept = clean_crashes(_read("Crashes", root, listed, only=only))[0]
+    raw = _read("Parties", root, listed, PARTY_COLUMNS, only=only)
+    return latest_rows(raw, [["PartyId"], ["CollisionId", "PartyNumber"]], kept)
+
+
+def add_party_streets(out: Path, roots: list[Path], crs: str) -> dict[str, int]:
+    """Give merged tables made before the party's street was carried their ``PARTY_STREET``.
+
+    ``out`` holds the merged tables; ``roots`` are the CCRS downloads they were merged from
+    (one for each county merge behind a combined table).  Only ``parties_merged`` is
+    written again, with the one new column; nothing is linked, placed or dropped afresh.
+    The standard tables are made from it by the ``standard`` step, as after any merge.
+    A download folder is used whatever cities its list names: the crashes are looked up by
+    their Collision Ids, and a folder fetched for other cities has none of them.
+    """
+    crashes = pd.read_parquet(
+        out / f"crashes_merged_{crs_tag(crs)}.parquet",
+        columns=["merged_id", "source", "ccrs_collision_id"],
+    )
+    parties = pd.read_parquet(out / "parties_merged.parquet")
+    wanted = set(crashes.ccrs_collision_id.dropna().astype(int))
+    people = [ccrs_people(root, manifest_files(root), wanted) for root in roots]
+    streets = pd.concat([ccrs_party_streets(rows) for rows in people], ignore_index=True)
+    parties, counts = with_party_streets(parties, crashes, streets)
+    write_table(parties, out, "parties_merged")
+    return counts
 
 
 # --- 2. TIMS to CCRS links ----------------------------------------------------------------
@@ -1215,6 +1390,7 @@ def build(
     parties = pd.concat(
         [tims_parties.assign(source="tims"), c_parties.assign(source="ccrs")], ignore_index=True
     )
+    parties, street_counts = with_party_streets(parties, merged, ccrs_party_streets(raw_parties))
     victims = pd.concat(
         [tims_victims.assign(source="tims"), c_victims.assign(source="ccrs")], ignore_index=True
     )
@@ -1267,6 +1443,7 @@ def build(
             },
             "rows_flagged_possible_duplicate": int(merged.possible_duplicate_of.notna().sum()),
             "repeated_party_rows_dropped": read[0] - len(raw_parties),
+            "party_streets": street_counts,
             "repeated_injured_rows_dropped": read[1] - len(raw_injured),
             "tims_crashes_left_unlinked_as_ambiguous": int(
                 links.link_method.eq("attributes_ambiguous").sum()
