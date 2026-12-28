@@ -8,7 +8,9 @@ Two stages:
     projects, spot improvements, walkways, bikeways, Safe Routes to School items
     and problem spots residents named, from every table and list. Each item's
     quote is checked against the text of the page it cites; an item whose quote
-    is not there is set aside in ``dropped`` with the reason. The items go to
+    is not there is set aside in ``dropped`` with the reason, and so is one that does
+    not say what it is (a project, a resident's words, finished work, a problem or
+    something else): a report calls only a project the city's plan. The items go to
     ``data/plans/<city_id with underscores>_plan_items.json`` with the PDF's
     SHA-256, so the plan is read again only when the PDF changes (or with
     ``--force``). It costs money: the estimate is printed first, and nothing is
@@ -74,6 +76,7 @@ CHUNK_CHARS = 50_000  # page text asked about per call, so the answer stays shor
 MIN_QUOTE_WORDS = 4
 FIELDS = (
     "id",
+    "what",
     "type",
     "kind",
     "street",
@@ -86,6 +89,10 @@ FIELDS = (
     "table",
     "quote",
 )
+
+# What an item is in its plan. Only a project is something the city proposes, so only a
+# project is ever called the city's plan for a place (``proposed``).
+WHAT = ("project", "resident", "finished", "problem", "other")
 
 PageReader = Callable[[Path], list[str]]
 
@@ -182,6 +189,14 @@ table counts as much as a bikeway table. Skip items with no street or place.
 
 For each item give:
 - id: the plan's own id as printed (e.g. "B52", "PP7", "#34"), else "".
+- what: what the plan says the item is, one of:
+  "project" (something the city proposes, recommends or has scheduled, and has not
+  finished), "resident" (what a resident or other person asked for or said, in a survey,
+  workshop, open house, web map or letter, even where it asks for a project),
+  "finished" (already built or completed), "problem" (a barrier, a high-crash street or
+  another problem the plan lists without proposing a project there) or "other" (counts,
+  studies, other plans, anything else). Where the plan does not say it is a project,
+  it is not one.
 - type: "bike", "walk" or "both" (who it serves; a sidewalk or walkway is "walk").
 - kind: "spot" (one intersection or point), "segment" (a stretch of one street
   between two limits) or "area" (a district, a school area, a network).
@@ -199,8 +214,8 @@ For each item give:
   paraphrase, no words joined from different pages.
 
 Answer with one JSON object only, no prose around it:
-{{"items": [{{"id": "", "type": "", "kind": "", "street": "", "cross_a": "",
-"cross_b": "", "priority": "", "cost": "", "status": "", "page": 0, "table": "",
+{{"items": [{{"id": "", "what": "", "type": "", "kind": "", "street": "",
+"cross_a": "", "cross_b": "", "priority": "", "cost": "", "status": "", "page": 0, "table": "",
 "quote": ""}}]}}
 If no item starts on these pages, answer {{"items": []}}."""
 
@@ -291,6 +306,7 @@ def verify(
             page = 0
         item["page"] = page
         quote = norm(item["quote"])
+        item["what"] = item["what"].lower()
         reason = ""
         if not 1 <= page <= len(pages):
             reason = f"page {raw.get('page')!r} is not in the PDF"
@@ -303,6 +319,8 @@ def verify(
                 if elsewhere
                 else ""
             )
+        elif item["what"] not in WHAT:
+            reason = f"what it is, {item['what']!r}, is not one of {', '.join(WHAT)}"
         if reason:
             dropped.append({**item, "reason": reason})
             continue
@@ -465,6 +483,7 @@ def table_items(table: Mapping[str, Any], root: Path) -> list[dict[str, Any]]:
             out.append(
                 {
                     "id": ident,
+                    "what": "project",
                     "type": str(spec.get("type") or table.get("type") or "both"),
                     "kind": kind,
                     "street": on,
@@ -730,6 +749,7 @@ def place(
 def _ref(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": item.get("id", ""),
+        "what": item.get("what", ""),
         "type": item.get("type", ""),
         "walking_only": item.get("type") == "walk",
         "kind": item.get("kind", ""),
@@ -901,7 +921,8 @@ def _confirmed(found: Mapping[str, Any], confirm: Sequence[Mapping]) -> set[tupl
     return sure
 
 
-# A plan's own lists of what it proposes, by the heading an item was read under.
+# A plan's own lists of what it proposes, by the heading an item was read under: for the
+# items saved before each said what it is (``WHAT``).
 ASKS = re.compile(
     r"recommend|projec\w* list|projects list|priorit|project ranking|tier [12]\b|north star"
     r"|proposed bikeway|improvement plan|near-term|longer-term|corridor stud|cutsheet"
@@ -921,7 +942,11 @@ def proposed(item: Mapping[str, Any]) -> bool:
     """Whether a plan item is from one of the plan's lists of what it proposes. A plan's
     saved items are every place it names, and it also names those of residents' comments,
     finished projects and barriers: a page must not call one of these the city's plan for
-    the place. "Complete Streets" is a kind of project, not a finished one."""
+    the place. An item says what it is (``WHAT``); one saved before items did is judged by
+    the heading it was read under, where "Complete Streets" is a kind of project and not a
+    finished one."""
+    if what := item.get("what"):
+        return bool(what == "project")
     table = re.sub(r"complete streets?", "", str(item.get("table") or ""), flags=re.IGNORECASE)
     return bool(ASKS.search(table)) and not OTHERWISE.search(table)
 
@@ -931,9 +956,13 @@ def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) ->
     and a nearer look ("near plan", "needs a human look") only once a person lists it
     under its city in ``config/plans/plan_confirm.yaml``. Unconfirmed, an item on one of
     a place's streets that gives no limits at all is given under ``street``, for a place
-    the plan does not otherwise name: the plan names its street, not where along it."""
+    the plan does not otherwise name: the plan names its street, not where along it.
+    Only what the plan proposes counts (``proposed``). ``mentioned`` has the places the
+    plan names in some other way alone, such as in a resident's comment: a report cannot
+    say the plan does not name them."""
     entries: dict[str, list[dict]] = {}
     seen: dict[str, set] = {}
+    other: set[str] = set()
     # PL-01: a corridor has one finding for each of its corners, all under its id, so
     # the items of every corner are gathered under the one entry.
     sure = _confirmed(found, confirm)
@@ -945,14 +974,17 @@ def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) ->
             if key in had or not (m.get("tag") == "in plan" or (i, key) in sure):
                 continue
             had.add(key)
-            shown.append(m)
+            if proposed(m):
+                shown.append(m)
+            else:
+                other.add(f["id"])
     # A place the plan does not name is given the nearest item within the near distance,
     # with how far off it is, so a reader can look at it.
     nearest: dict[str, dict] = {}
     for f in found["findings"]:
         if entries[f["id"]]:
             continue
-        for m in f["items"]:
+        for m in filter(proposed, f["items"]):
             if "metres" in m and m["metres"] < nearest.get(f["id"], {}).get("metres", NEAR_M + 1):
                 nearest[f["id"]] = m
     # A place the plan does not name, on a street the plan names with no limits: the
@@ -964,7 +996,7 @@ def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) ->
             continue
         held = street.setdefault(f["id"], [])
         known = {_identity(m) for m in held}
-        for m in f["needs_a_human_look"]:
+        for m in filter(proposed, f["needs_a_human_look"]):
             # Only an item with no limits at all: one whose limits could not be placed
             # still needs a person to look (they may put it elsewhere on the street).
             if m.get("cross_a") or m.get("cross_b") or not m.get("same_street"):
@@ -977,6 +1009,7 @@ def report_lines(found: dict[str, Any], confirm: Sequence[Mapping[str, Any]]) ->
         "entries": entries,
         "nearest": {k: v for k, v in nearest.items() if not entries[k]},
         "street": {k: v for k, v in street.items() if v},
+        "mentioned": sorted(k for k in other if not entries[k]),
     }
 
 
