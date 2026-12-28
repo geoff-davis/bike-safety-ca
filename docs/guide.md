@@ -695,8 +695,15 @@ city: injury crashes by year and group, bike crashes by coded cause and by
 time of day, and cyclists by age band. `map` writes
 `output/crash_movement_map.html`, a single page that opens from disk. It draws
 each bike crash with one arrow per party: the direction of travel the
-officer recorded, turned to the nearest street, the movement before the crash,
-and a colour for the kind of road user. Where no mapped street runs the
+officer recorded, along the street the party was on, the movement before the
+crash, and a colour for the kind of road user. The street is the one the report
+gives the party, else the one the reporting agency usually describes with that
+direction, else the nearest (`report.street_choice`; `site/methods/crashes.md` has
+the test and its misses, and `python -m bike_safety_ca.checks.street_choice
+--by-agency` repeats it). That needs the party's street in the standard party table,
+which the merge step writes; for tables made before it did, add it with
+`python -m bike_safety_ca.crashes streets standard`, or the map uses the nearest street
+alone. Where no mapped street runs the
 recorded way, the arrow keeps the bare compass direction and the pop-up says
 so; a crash shown at a corner only because its report gave no direction is
 marked too. At a corner, arrows turn to the streets that actually leave it,

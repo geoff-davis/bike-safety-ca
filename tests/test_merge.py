@@ -1,5 +1,7 @@
 """CCRS cleaning, TIMS linkage and duplicate-report checks (crashes.merge)."""
 
+from pathlib import Path
+
 import geopandas as gpd
 import pandas as pd
 import pytest
@@ -1101,3 +1103,86 @@ def test_a_centerline_file_that_does_not_exist_is_an_error(tmp_path):
     config = settings.load("config/los_altos.yaml")
     with pytest.raises(FileNotFoundError, match="nowhere.parquet"):
         ccrs.build(tmp_path, tmp_path, config, centerlines=tmp_path / "nowhere.parquet")
+
+
+def _street_tables(tims_parties, links, ccrs_parties):
+    """A merged party table, its crashes and the CCRS streets, for ``with_party_streets``."""
+    parties = pd.DataFrame(tims_parties, columns=["CASE_ID", "PARTY_NUMBER", "PARTY_TYPE"])
+    parties = parties.assign(
+        source="tims", ccrs_collision_id=pd.array([pd.NA] * len(parties), "Int64")
+    )
+    crashes = pd.DataFrame(
+        {
+            "merged_id": list(links),
+            "source": "tims",
+            "ccrs_collision_id": pd.array(list(links.values()), "Int64"),
+        }
+    )
+    raw = pd.DataFrame(
+        ccrs_parties, columns=["CollisionId", "PartyNumber", "PartyType", "StreetOrHighwayName"]
+    )
+    return parties, crashes, ccrs.ccrs_party_streets(raw)
+
+
+def test_a_tims_party_takes_its_street_only_where_both_sources_agree_on_the_parties():
+    """A street on the wrong party would draw that party on the wrong road, so a crash whose
+    party numbers or kinds differ between the sources gives no streets at all."""
+    parties, crashes, streets = _street_tables(
+        [
+            ("A", 1, "4"), ("A", 2, "1"),  # agrees: both parties named
+            ("B", 1, "1"), ("B", 2, "1"),  # CCRS has a third party
+            ("C", 1, "1"), ("C", 2, "4"),  # CCRS has the cyclist as party 1
+            ("D", 1, "1"),  # not linked to any report
+            ("E", 1, "-"), ("E", 2, "1"),  # a kind not stated on one side is no disagreement
+            ("F", 1, "1"),  # its report repeats a party number
+            ("G", 1, "1"),  # its report has no party rows
+        ],
+        {"A": 10, "B": 20, "C": 30, "E": 50, "F": 60, "G": 70},
+        [
+            (10, 1, "Bicyclist", " OAK ST "), (10, 2, "Driver", "ELM ST"),
+            (20, 1, "Driver", "OAK ST"), (20, 2, "Driver", "OAK ST"), (20, 3, "Driver", "ELM ST"),
+            (30, 1, "Bicyclist", "OAK ST"), (30, 2, "Driver", "ELM ST"),
+            (50, 1, "Driver", "OAK ST"), (50, 2, "Driver", None),
+            (60, 1, "Driver", "OAK ST"), (60, 1, "Driver", "ELM ST"),
+        ],
+    )  # fmt: skip
+    out, counts = ccrs.with_party_streets(parties, crashes, streets)
+    assert out.PARTY_STREET.fillna("").tolist() == [
+        "OAK ST", "ELM ST", "", "", "", "", "", "OAK ST", "", "", "",
+    ]  # fmt: skip
+    assert list(out.columns)[-1] == "PARTY_STREET"
+    assert counts == {
+        "tims_crashes_linked": 6,
+        "tims_crashes_whose_report_has_no_party_rows": 2,  # F's report is set aside whole, and G's
+        "tims_crashes_where_party_numbers_differ": 1,
+        "tims_crashes_where_party_types_differ": 1,
+        "ccrs_reports_repeating_a_party_number": 1,
+        "tims_parties_given_a_street": 3,
+        "ccrs_parties_with_a_street": 0,
+    }
+    # Two links for one crash are no link: nothing says which report is its own.
+    twice = pd.concat([crashes, crashes.assign(ccrs_collision_id=pd.array([20] * 6, "Int64"))])
+    again, _ = ccrs.with_party_streets(parties, twice[twice.merged_id.eq("A")], streets)
+    assert again.PARTY_STREET.isna().all()
+
+
+def test_only_the_wanted_collisions_are_read_from_files_with_padded_column_names(tmp_path):
+    """The state's bulk yearly files hold every city and pad some column names."""
+    (tmp_path / "Parties_2024.csv").write_text(
+        "PartyId,CollisionId,\tPartyNumber, StreetOrHighwayName\n1,7,1,OAK ST\n2,8,1,ELM ST\n"
+    )
+    rows = ccrs._read("Parties", tmp_path, None, ccrs.PARTY_COLUMNS, only={8})
+    assert rows[["CollisionId", "PartyNumber", "StreetOrHighwayName"]].values.tolist() == [
+        ["8", "1", "ELM ST"]
+    ]
+    assert len(ccrs._read("Parties", tmp_path, None, ccrs.PARTY_COLUMNS)) == 2
+
+
+@pytest.mark.parametrize("header", ["Collision Id ", "CollisionId\t"])
+def test_some_rows_of_a_file_with_padded_column_names_can_be_read(tmp_path: Path, header: str):
+    """The state's bulk files pad some names; the ``streets`` step reads only some crashes."""
+    (tmp_path / "parties_2020.csv").write_text(f"{header},Other\n1,a\n2,b\n")
+    whole = ccrs._read("parties", tmp_path)
+    some = ccrs._read("parties", tmp_path, only={1})
+    assert list(some.columns) == list(whole.columns)
+    assert some.Other.tolist() == ["a"]
