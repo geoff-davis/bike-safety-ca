@@ -170,6 +170,17 @@ class Bearings:
             found.setdefault(b, set()).add(street_of(name, self.rules) if name else "")
         return {b: (min(keys) or None) if len(keys) == 1 else None for b, keys in found.items()}
 
+    def names_at(self, point: Point, radius: float = 35.0) -> dict[str, list[str]]:
+        """The names the map writes for the streets near ``point``, by their key, which drops a
+        common ending (``street_of``)."""
+        found: dict[str, list[str]] = {}
+        for i in sorted(self.tree.query(point, predicate="dwithin", distance=radius)):
+            if isinstance(self.names[i], str):
+                written = found.setdefault(street_of(self.names[i], self.rules), [])
+                if self.names[i] not in written:
+                    written.append(self.names[i])
+        return found
+
     def near_streets(self, point: Point, radius: float = 35.0) -> list[tuple[float, str | None]]:
         """``near(point)`` with the street each bearing runs along (its key, None if unnamed)."""
         found: list[tuple[float, str | None]] = []
@@ -263,14 +274,15 @@ def party_entry(
     the crash's record puts its pedestrian off the road; a pedestrian's entry then has ``e``
     (see ``diagram.lane``), which no other entry has.  ``chosen``: the direction of travel
     ``street_choice.Chooser`` settled on and how, in place of the nearest street's; an entry
-    whose street was worked out from the agency's habit, and is not the nearest, has ``u``."""
-    direction, bearing, along_street, worked_out = "", None, False, False
+    whose street the report does not name, and is not the nearest, has ``u``: how it was chosen."""
+    direction, bearing, along_street, worked_out = "", None, False, ""
     if pd.notna(party.heading):
         heading = float(party.heading)
         direction = keys.compass(heading, compass_points)
         turned, along_street = snap(heading, street_bearings)
         if chosen[0] is not None:
-            worked_out = chosen[1] == "habit" and chosen[0] != turned
+            if chosen[1] != "report" and chosen[0] != turned:
+                worked_out = chosen[1]
             turned, along_street = chosen[0], True
         bearing = round(turned, 1)
     band = ""
@@ -293,7 +305,7 @@ def party_entry(
     if off_road and party.kind == codes.PEDESTRIAN:
         entry["e"] = True  # drawn at the street's edge, not in a lane
     if worked_out:
-        entry["u"] = True  # the report does not name the street: the pop-up says so
+        entry["u"] = worked_out  # the report does not name the street: the pop-up says so
     return entry
 
 
@@ -620,12 +632,14 @@ def crash_rows(
             if chooser is not None:
                 if not legs:
                     ways = bearings.near_streets(crash.geometry)
-                    choose = partial(chooser.choose, crash, ways, None)
+                    choose = partial(
+                        chooser.choose, crash, ways, None, bearings.names_at(crash.geometry)
+                    )
                 elif site_points is not None:
                     middle = cast(Point, site_points.loc[int(cast(Any, site))])
                     at = bearings.leg_streets(middle)
                     ways = [((b + 180) % 360, name) for b, name in at.items()]
-                    choose = partial(chooser.choose, crash, ways, middle)
+                    choose = partial(chooser.choose, crash, ways, middle, bearings.names_at(middle))
             people = list(in_order(found).itertuples())
             chosen = [choose(p) if choose is not None else (None, "") for p in people]
             settled = any(way is not None for way, _ in chosen)

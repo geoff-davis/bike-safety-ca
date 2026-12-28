@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point, box
@@ -283,7 +284,7 @@ def _rows(agency: str | None, said: str | None = None) -> dict[str, dict[str, An
 
 
 def _of(row: dict[str, Any]) -> list[tuple[float, bool]]:
-    return [(p["b"], p.get("u", False)) for p in row["p"]]
+    return [(p["b"], "u" in p) for p in row["p"]]
 
 
 def test_the_map_puts_each_party_on_the_street_their_agency_means():
@@ -429,3 +430,118 @@ def test_only_a_page_with_the_rule_says_a_street_was_worked_out(
     if applies:
         assert "Street worked out, and may be wrong:" in with_rule
         assert "turned to the nearest street" not in with_rule
+
+
+def _settled(heading: float, legs: list, habit: dict, doing: str | None = "straight") -> tuple:
+    return choice.settled(heading, legs, "", habit.get, doing)
+
+
+def test_a_party_stays_on_the_street_the_habits_pick_though_it_ends_there():
+    """Elm runs only north from Oak, so its one way in is south.  Oak is east and west."""
+    legs = [(190.0, "Elm"), (80.0, "Oak"), (260.0, "Oak"), (5.0, None)]
+    habit = {"Elm": choice.NORTH_SOUTH, "Oak": choice.EAST_WEST}
+    assert _settled(0.0, legs, habit) == (10.0, "ended", "Elm")  # out of the intersection
+    assert _settled(180.0, legs, habit) == (190.0, "habit", "Elm")
+    assert _settled(0.0, legs, habit, "backing") == (10.0, "ended", "Elm")  # whatever they did
+    # The report names the street that ends: the same way along it, and no note is due.
+    assert choice.settled(0.0, legs, "Elm", habit.get, None) == (10.0, "report", "Elm")
+    # The street the report names comes first.
+    assert choice.settled(90.0, legs, "Oak", habit.get, None) == (80.0, "report", "Oak")
+
+
+def test_a_named_street_is_taken_before_an_unnamed_way():
+    legs = [(20.0, "Elm"), (200.0, "Elm"), (90.0, "Oak"), (270.0, "Oak"), (5.0, None)]
+    assert _settled(0.0, legs, {}) == (20.0, "named", "Elm")
+    assert _settled(0.0, legs, {}, None) == (20.0, "named", "Elm")
+    for doing in ("entering traffic", "backing", "parking"):  # perhaps out of a driveway
+        assert _settled(0.0, legs, {}, doing) == (None, "", None)
+    # The nearest has a name: left to the caller, as before.
+    assert _settled(180.0, legs, {}) == (None, "", None)
+    # No way within 50 degrees, one within 75; then none within 75.
+    assert _settled(0.0, [(60.0, "Elm")], {}) == (60.0, "named", "Elm")
+    assert _settled(0.0, [(80.0, "Elm"), (5.0, None)], {}) == (None, "", None)
+    assert _settled(0.0, [], {}) == (None, "", None)
+
+
+def test_a_tie_between_streets_does_not_depend_on_their_order():
+    legs = [(60.0, "Elm"), (300.0, "Oak")]
+    for given in (legs, legs[::-1]):
+        assert _settled(0.0, given, {}) == (300.0, "named", "Oak")
+    # The same tie from the map's own legs, in the map's order and in the check's.
+    rays = [
+        LineString([(X, Y), (X + 200 * np.sin(np.radians(b)), Y + 200 * np.cos(np.radians(b)))])
+        for b in (120, 240)
+    ]
+    streets = gpd.GeoDataFrame(
+        {"name": ["Market Street", "7th Street"], "highway": "residential"},
+        geometry=rays, crs=_diagonal().crs,
+    )  # fmt: skip
+    out = movement.Bearings(streets, NAMES).leg_streets(Point(X, Y))
+    ways = [((b + 180) % 360, name) for b, name in out.items()]
+    sorted_ways = [((b + 180) % 360, out[b]) for b in sorted(out)]
+    assert _settled(0.0, ways, {}) == _settled(0.0, sorted_ways, {}) == (300.0, "named", MARKET)
+
+
+def test_the_nearest_street_is_taken_as_near_as_the_map_takes_it():
+    from bike_safety_ca.report import movement
+
+    assert movement.SNAP_WITHIN_DEG == choice.NEAREST_WITHIN_DEG
+    assert choice.FROM_A_DRIVEWAY <= set(standard.MOVEMENTS)
+
+
+def test_the_pop_up_says_how_each_street_was_chosen():
+    """An entry whose street the report does not name keeps how it was chosen, and the pop-up
+    gives that reason, by the road user's number."""
+    from test_movement_page import _node, _page_script
+
+    party = pd.Series(
+        {"kind": "car or truck", "heading": 0.0, "movement": "straight", "at_fault": False,
+         "age_min": None, "age_max": None}
+    )  # fmt: skip
+
+    def entry(way: float, how: str) -> dict[str, Any]:
+        return movement.party_entry(party, [0.0, 90.0], 18, chosen=(way, how))
+
+    assert "u" not in entry(20.0, "report")
+    assert "u" not in entry(0.0, "ended")  # the nearest street all the same: no note
+    row = _rows(OAKLAND)["corner"]
+    row["p"] = [entry(20.0, "ended"), entry(30.0, "named"), entry(40.0, "habit"), entry(9, "habit")]
+    script = _page_script([row], sites=[], usual=True)
+    said = _node(script, "console.log(JSON.stringify(popup(DATA[0])));")
+    notes = said.split("Street worked out, and may be wrong:</b> ")[1:]
+    assert [n.split(". The report")[0] for n in notes] == [
+        "3. car or truck and 4. car or truck",
+        "1. car or truck",
+        "2. car or truck",
+    ]
+    assert "not the one nearest it on the map" in notes[0]
+    assert "may end here or be one-way" in notes[1]
+    assert "nearest street with a name" in notes[2]
+
+
+def test_the_map_keeps_a_party_on_a_street_that_ends():
+    """The chooser with a report's own spelling, and with a street that has no way in."""
+    ways = [(180.0, "ELM"), (100.0, "OAK"), (280.0, "OAK"), (5.0, None)]
+    votes = pd.DataFrame(
+        [
+            (s, ns, 0.0, 0.0, f"{s}{i}")
+            for s, ns in (("ELM", True), ("OAK", False))
+            for i in range(5)
+        ],
+        columns=["street", "ns", "x", "y", "crash_id"],
+    )
+    wrote = {str(c): OAKLAND for c in votes.crash_id} | {"new": OAKLAND}
+    crash = pd.Series({"crash_id": "new", "street": "OAK ST"})
+
+    def choose(street: str | None, doing: str | None, habits: bool = True) -> tuple:
+        party = pd.Series({"heading": 0.0, "street": street, "movement": doing})
+        evidence = votes if habits else votes[:0]
+        return choice.Chooser(evidence, wrote, NAMES).choose(crash, ways, Point(0, 0), {}, party)
+
+    assert choose(None, "straight") == (0.0, "ended")
+    assert choose(None, None, habits=False) == (None, "")  # Oak is 80 from north, Elm 180
+    ways = [(180.0, "ELM"), (60.0, "OAK"), (240.0, "OAK"), (5.0, None)]
+    assert choose(None, None, habits=False) == (60.0, "named")
+    assert choose(None, "backing", habits=False) == (None, "")
+    ways = [(180.0, "ELM"), (60.0, "3RD"), (5.0, None)]
+    assert choose("THIRD ST", "backing", habits=False) == (60.0, "report")

@@ -698,7 +698,8 @@ each bike crash with one arrow per party: the direction of travel the
 officer recorded, along the street the party was on, the movement before the
 crash, and a colour for the kind of road user. The street is the one the report
 gives the party, else the one the reporting agency usually describes with that
-direction, else the nearest (`report.street_choice`; `site/methods/crashes.md` has
+direction (even where it has no way in, because it ends there or is one-way), else the
+nearest, a named one first (`report.street_choice`; spellings, `report.street_match`; `site/methods/crashes.md` has
 the test and its misses, and `python -m bike_safety_ca.checks.street_choice
 --by-agency` repeats it). That needs the party's street in the standard party table,
 which the merge step writes; for tables made before it did, add it with
