@@ -36,7 +36,7 @@ from bike_safety_ca.network import __main__ as network_command
 from bike_safety_ca.network import area, streets
 from bike_safety_ca.report import __main__ as report_command
 from bike_safety_ca.report import movement
-from crash_corners import CAR
+from crash_corners import CAR, standard
 from crash_corners import holdout as scoring
 
 # pandas announces what it will stop accepting as a warning first; a new one
@@ -588,6 +588,10 @@ def _write_ccrs(
         ],
     )
     parties["Vehicle1TypeId"] = parties.PartyType.map({"Driver": "1", "Bicyclist": "4"})
+    # The street the officer wrote for each party: the driver of 302 has none.
+    parties["StreetOrHighwayName"] = ("STREET " + parties.PartyId.astype(str)).where(
+        parties.PartyId.ne(8)
+    )
     parties = parties[parties.CollisionId.ne(leave_out)].reindex(columns=merge.PARTY_COLUMNS)
     parties.to_csv(out / "Parties_2024.csv", index=False)
     injured = pd.DataFrame(_CCRS_INJURED, columns=merge.INJURED_COLUMNS)
@@ -736,6 +740,48 @@ def _copy_tims_tables(town: Town, out: Path) -> None:
     out.mkdir(parents=True)
     for name in ("crashes_4326.parquet", "parties.parquet", "victims.parquet"):
         (out / name).write_bytes((town.crashes / name).read_bytes())
+
+
+def test_the_streets_step_gives_an_older_table_what_a_new_merge_gives(
+    town: Town, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Tables merged before the party's street was carried gain it from the CCRS files, by
+    the join a new merge makes: the upgraded party table is the freshly merged one."""
+    fresh = pd.read_parquet(town.crashes / "parties_merged.parquet")
+    by_party = fresh.set_index(["CASE_ID", "PARTY_NUMBER"]).PARTY_STREET
+    # A CCRS party has its own row's street, and one written with none has none.
+    alone = fresh[fresh.source.eq("ccrs")].set_index(["ccrs_collision_id", "PARTY_NUMBER"])
+    assert alone.PARTY_STREET.loc[(302, "1")] == "STREET 7"
+    assert pd.isna(alone.PARTY_STREET.loc[(302, "2")])
+    # A TIMS party has the street of the same party number in the report its crash is linked to.
+    assert by_party.loc[("80000101", "1")] == "STREET 1"
+    assert by_party.loc[("80000101", "2")] == "STREET 2"
+    report = json.loads((town.crashes / "crashes_merge_report.json").read_text())
+    assert report["party_streets"]["tims_parties_given_a_street"] == int(
+        fresh.PARTY_STREET[fresh.source.eq("tims")].notna().sum()
+    )
+
+    out = tmp_path / "older" / "crashes"
+    out.mkdir(parents=True)
+    for file in town.crashes.iterdir():
+        if file.is_file():
+            (out / file.name).write_bytes(file.read_bytes())
+    fresh.drop(columns="PARTY_STREET").to_parquet(out / "parties_merged.parquet", index=False)
+    monkeypatch.chdir(tmp_path)
+    arguments = ["--config", town.settings, "--raw", town.raw / "crashes", "--out", out]
+    _run(monkeypatch, crashes_command.main, "streets", "standard", *arguments)
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "parties_merged.parquet"), fresh)
+    # Run again on a table that has the column, it changes nothing.
+    _run(monkeypatch, crashes_command.main, "streets", *arguments)
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "parties_merged.parquet"), fresh)
+    # The standard party table carries it as ``street``, row for row.
+    people = pd.read_parquet(out / f"{standard.PARTIES}.parquet")
+    assert people.street.fillna("").tolist() == fresh.PARTY_STREET.fillna("").tolist()
+    # A CCRS download named in place of the one beside the tables does the same.
+    fresh.drop(columns="PARTY_STREET").to_parquet(out / "parties_merged.parquet", index=False)
+    named = ["--ccrs", town.raw / "crashes" / "ccrs", "--raw", tmp_path / "none", "--out", out]
+    _run(monkeypatch, crashes_command.main, "streets", "--config", town.settings, *named)
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "parties_merged.parquet"), fresh)
 
 
 @pytest.mark.parametrize("absent", ["victims.parquet", "parties.parquet"])

@@ -27,6 +27,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
+from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import Any, cast
@@ -50,6 +51,7 @@ from bike_safety_ca.report import walking as foot
 from bike_safety_ca.report import words as wording
 from bike_safety_ca.report.crashes import OFF_ROAD, cyclists
 from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
+from bike_safety_ca.report.street_choice import Chooser
 from crash_corners import ADULT, CHILD, junctions, standard
 from crash_corners.io import CRS_WGS84
 from crash_corners.junctions import assign_crashes
@@ -120,6 +122,7 @@ class Bearings:
 
     def __init__(self, streets: gpd.GeoDataFrame, rules: StreetKeys = CALIFORNIA.names) -> None:
         roads = streets[streets.highway.astype(str).str.contains("|".join(STREET_CLASSES.values()))]
+        self.rules = rules
         self.geoms = roads.geometry.to_numpy()
         self.half = half_widths(roads, rules).to_numpy(dtype=float) if len(roads) else np.array([])
         self.tree = STRtree(self.geoms)
@@ -154,7 +157,31 @@ class Bearings:
         way only, so at a T or an offset junction there is no leg where no
         street goes.
         """
-        found = set()
+        return [
+            list(leg) for leg in sorted({(b, half) for b, half, _ in self._legs(point, radius)})
+        ]
+
+    def leg_streets(self, point: Point, radius: float = 35.0) -> dict[float, str | None]:
+        """The street each leg in ``legs(point)`` is part of, by the leg's bearing: its key
+        (``street_of``), or None for a way with no name and for a bearing that two streets
+        of different names share."""
+        found: dict[float, set[str]] = {}
+        for b, _, name in self._legs(point, radius):
+            found.setdefault(b, set()).add(street_of(name, self.rules) if name else "")
+        return {b: (min(keys) or None) if len(keys) == 1 else None for b, keys in found.items()}
+
+    def near_streets(self, point: Point, radius: float = 35.0) -> list[tuple[float, str | None]]:
+        """``near(point)`` with the street each bearing runs along (its key, None if unnamed)."""
+        found: list[tuple[float, str | None]] = []
+        for ahead, behind, i, _, _ in self._near(point, radius):
+            name = self.names[i]
+            key = (street_of(name, self.rules) or None) if isinstance(name, str) else None
+            found += [(ahead, key), (behind, key)]
+        return found
+
+    def _legs(self, point: Point, radius: float) -> list[tuple[float, float, str | None]]:
+        """Each way a street leaves ``point``: bearing, half width and the street's name."""
+        found = []
         ways_here = self.tree.query(point, predicate="dwithin", distance=radius)
         for ahead, behind, j, before, after in self._near(point, radius, joined=True):
             name = self.joined_names[j]
@@ -170,9 +197,8 @@ class Bearings:
             ways = ([ahead] if after > LEG_STUB_M else []) + (
                 [behind] if before > LEG_STUB_M else []
             )
-            for b in ways:
-                found.add((round(b, 1), round(half, 1)))
-        return [list(leg) for leg in sorted(found)]
+            found += [(round(b, 1), round(half, 1), name) for b in ways]
+        return found
 
     def near(self, point: Point, radius: float = 35.0) -> list[float]:
         found = []
@@ -230,16 +256,22 @@ def party_entry(
     compass_points: int = 4,
     about: str = codes.BICYCLE,
     off_road: bool = False,
+    chosen: tuple[float | None, str] = (None, ""),
 ) -> dict[str, Any]:
     """One row of the standard party table as the page holds it.  ``about`` is the kind of
     party the map's crashes are grouped by, the only kind whose age is given.  ``off_road``:
     the crash's record puts its pedestrian off the road; a pedestrian's entry then has ``e``
-    (see ``diagram.lane``), which no other entry has."""
-    direction, bearing, along_street = "", None, False
+    (see ``diagram.lane``), which no other entry has.  ``chosen``: the direction of travel
+    ``street_choice.Chooser`` settled on and how, in place of the nearest street's; an entry
+    whose street was worked out from the agency's habit, and is not the nearest, has ``u``."""
+    direction, bearing, along_street, worked_out = "", None, False, False
     if pd.notna(party.heading):
         heading = float(party.heading)
         direction = keys.compass(heading, compass_points)
         turned, along_street = snap(heading, street_bearings)
+        if chosen[0] is not None:
+            worked_out = chosen[1] == "habit" and chosen[0] != turned
+            turned, along_street = chosen[0], True
         bearing = round(turned, 1)
     band = ""
     # The same ages as the crash's group, so the pop-up and the filter agree.
@@ -260,6 +292,8 @@ def party_entry(
     }
     if off_road and party.kind == codes.PEDESTRIAN:
         entry["e"] = True  # drawn at the street's edge, not in a lane
+    if worked_out:
+        entry["u"] = True  # the report does not name the street: the pop-up says so
     return entry
 
 
@@ -338,14 +372,28 @@ def street_names(streets: gpd.GeoDataFrame, names: StreetKeys = CALIFORNIA.names
     return kept
 
 
-def _angle(party: dict[str, Any], other: dict[str, Any]) -> int:
+ALONG_WITHIN = 300  # tenths of a degree: the diagram too reads headings this near as one street
+
+
+def _angle(party: dict[str, Any], other: dict[str, Any], placed: bool = False) -> int:
     """How far clockwise ``party`` was heading from ``other``: 0, 90, 180 or 270.
 
     From the four compass letters where the record gives those.  With eight, two directions
     can be 45 degrees apart, and the streets the two were turned to settle it.  Exactly 45
     counts as along the same line, whichever side it is on, so that a crash and its mirror
     image, or the two parties the other way round, are read alike.
+
+    ``placed``: the parties' streets were settled one by one (``street_choice``), so their
+    bearings say more than the letters.  Two parties the report has heading north and east
+    may be on one diagonal street, going the same way.
     """
+    if placed:
+        off = (round(party["b"] * 10) - round(other["b"] * 10)) % 3600
+        if min(off, 3600 - off) <= ALONG_WITHIN:
+            return 0
+        if abs(off - 1800) <= ALONG_WITHIN:
+            return 180
+        return 90 if off < 1800 else 270
     if {party["d"], other["d"]} <= set(codes.BEARINGS):
         return int(codes.BEARINGS[party["d"]] - codes.BEARINGS[other["d"]]) % 360
     # In whole tenths of a degree, as the bearings are kept: 64.4 - 19.4 is a hair over 45.
@@ -366,12 +414,15 @@ ON_LEFT = {
 }
 
 
-def wrong_side_pattern(parties: list[dict[str, Any]], on_left: bool = False) -> str:
+def wrong_side_pattern(
+    parties: list[dict[str, Any]], on_left: bool = False, placed: bool = False
+) -> str:
     """Movements that suggest the cyclist rode against traffic or on the sidewalk.
 
     Only for a crash with two parties, one cyclist and one motor vehicle, with both
     directions recorded.  With anyone else in the crash (a pedestrian, say) the pair's
     movements do not show that the cyclist's own side meets nobody, so nothing is suggested.
+    ``placed`` is as in ``_angle``.
     """
     if on_left:
         letter = {
@@ -386,7 +437,7 @@ def wrong_side_pattern(parties: list[dict[str, Any]], on_left: bool = False) -> 
         }
         seen, _ = diagram.mirrored(parties, [])
         return ON_LEFT.get(
-            wrong_side_pattern([p | {"d": letter.get(p["d"], "")} for p in seen]), ""
+            wrong_side_pattern([p | {"d": letter.get(p["d"], "")} for p in seen], placed=placed), ""
         )
     bikes = [p for p in parties if p["k"] == codes.BICYCLE]
     motors = [p for p in parties if p["k"] in MOTOR]
@@ -394,7 +445,7 @@ def wrong_side_pattern(parties: list[dict[str, Any]], on_left: bool = False) -> 
     if not (pair and bikes[0]["d"] and motors[0]["d"]):
         return ""
     bike, motor = bikes[0], motors[0]
-    turn = _angle(bike, motor)
+    turn = _angle(bike, motor, placed)
     if bike["m"] == "D" and motor["m"] == "B" and turn == 0:
         return "cyclist turned right across a car going the same way"
     if motor["m"] == "D" and bike["m"] == "B" and turn == 270:
@@ -417,7 +468,7 @@ RELATION = {
 }
 
 
-def pattern(parties: list[dict[str, Any]]) -> str:
+def pattern(parties: list[dict[str, Any]], placed: bool = False) -> str:
     """The crash's pattern: the cyclist's direction and movement and the other party's.
 
     For example "cyclist going straight; car or truck right turn, same
@@ -425,7 +476,7 @@ def pattern(parties: list[dict[str, Any]]) -> str:
     along a street in both directions, is one pattern; the compass direction
     stays in the crash's own entry (see ``approach``).  Crashes with the same
     pattern are the repeats an engineer looks for.  Empty unless there is one
-    cyclist.
+    cyclist.  ``placed`` is as in ``_angle``.
     """
     bikes = [p for p in parties if p["k"] == codes.BICYCLE]
     if len(bikes) != 1:
@@ -441,7 +492,7 @@ def pattern(parties: list[dict[str, Any]]) -> str:
     other = others[0]
     relation = "direction not stated"
     if bike["d"] and other["d"]:
-        relation = RELATION[_angle(other, bike)]
+        relation = RELATION[_angle(other, bike, placed)]
     return f"{head}; {other['k']} {codes.MOVES[other['m']]}, {relation}"
 
 
@@ -513,6 +564,8 @@ def crash_rows(
     site_legs: dict[int, list[list[float]]] | None = None,
     location: Place = CALIFORNIA,
     about: str = codes.BICYCLE,
+    chooser: Chooser | None = None,
+    site_points: gpd.GeoSeries | None = None,
 ) -> list[dict[str, Any]]:
     """One entry per bike crash, with its parties, for the page.  On the walking map the
     crashes are pedestrian ones and ``about`` is the pedestrian (``party_entry``).
@@ -529,6 +582,10 @@ def crash_rows(
 
     A crash whose ``walker_off_road`` column (``report.crashes.OFF_ROAD``, where the table
     has it) is true has its pedestrians marked as off the road (``party_entry``).
+
+    ``chooser`` picks the street each party was on (``street_choice.Chooser``); at an
+    intersection it needs ``site_points``, the intersections' points by id.  Where it settles
+    nothing, and without it, a party is on the street nearest their compass word.
 
     For a place without directions (``Place.records``), ``pk``, the pattern crashes are
     grouped by, is the kind of crash, and no arrow or wrong-side reading is worked out.
@@ -551,6 +608,7 @@ def crash_rows(
     for i, crash in enumerate(records):
         found = by_crash.get(crash.crash_id)
         entries = []
+        settled = False  # someone's street was settled by the chooser, not the nearest taken
         site = sites.get(crash.crash_id) if sites is not None else None
         legs = (site_legs or {}).get(int(site)) if site is not None and pd.notna(site) else None
         if found is not None:
@@ -558,9 +616,22 @@ def crash_rows(
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
             # The record's word for where the pedestrian was is the crash's, not a party's.
             off_road = bool(getattr(crash, OFF_ROAD, False))
+            choose: Callable[[Any], tuple[float | None, str]] | None = None
+            if chooser is not None:
+                if not legs:
+                    ways = bearings.near_streets(crash.geometry)
+                    choose = partial(chooser.choose, crash, ways, None)
+                elif site_points is not None:
+                    middle = cast(Point, site_points.loc[int(cast(Any, site))])
+                    at = bearings.leg_streets(middle)
+                    ways = [((b + 180) % 360, name) for b, name in at.items()]
+                    choose = partial(chooser.choose, crash, ways, middle)
+            people = list(in_order(found).itertuples())
+            chosen = [choose(p) if choose is not None else (None, "") for p in people]
+            settled = any(way is not None for way, _ in chosen)
             entries = [
-                party_entry(p, near, child_max_age, location.compass_points, about, off_road)
-                for p in in_order(found).itertuples()
+                party_entry(p, near, child_max_age, location.compass_points, about, off_road, way)
+                for p, way in zip(people, chosen, strict=True)
             ]
             entries = [_recorded(entry, location) for entry in entries]
         cause = _text(crash.cause) if "cause" in location.records else ""
@@ -575,7 +646,7 @@ def crash_rows(
         row: dict[str, Any] = {
             # Not for a crash that cites the wrong side with the party unclear: nothing then
             # puts the cyclist against traffic, and the crash is not counted as suggested too.
-            "ws": "" if unclear else wrong_side_pattern(entries, location.drives_on_left),
+            "ws": "" if unclear else wrong_side_pattern(entries, location.drives_on_left, settled),
             "wc": bool(coded),
             "wu": bool(unclear),
             "lat": round(float(where.y.iloc[i]), 6),
@@ -601,7 +672,7 @@ def crash_rows(
             "p": entries,
             "sv": severity if severity in location.severity else "",
             "lt": keys.LIGHT.get(_text(crash.light), ""),
-            "pk": pattern(entries) if directed else kind,
+            "pk": pattern(entries, settled) if directed else kind,
             "pd": approach(entries) if directed else "",
             # The streets the crash counts for: both at an intersection, else the one it was on
             # (a report names the nearest cross street for a mid-block crash too).
@@ -678,9 +749,20 @@ def place(
     an entry for each intersection with a crash: id, position, street names and
     the streets meeting there (``Bearings.legs``).
     """
+    at, entries, _ = _placed(crashes, streets, area, names)
+    return at, entries
+
+
+def _placed(
+    crashes: gpd.GeoDataFrame,
+    streets: gpd.GeoDataFrame,
+    area: BaseGeometry,
+    names: StreetKeys,
+) -> tuple[pd.Series, list[dict[str, Any]], gpd.GeoSeries | None]:
+    """``place``, with the intersections' points by id in the streets' own coordinates."""
     sites, at_site = junctions.build_junctions(streets, area, names=names)
     if sites.empty:
-        return pd.Series(dtype="int64"), []
+        return pd.Series(dtype="int64"), [], None
     hits = assign_crashes(cyclists(crashes), sites.geometry, at_site, names=names)
     used = sites.loc[sorted(set(hits.site))]
     where = used.geometry.to_crs(CRS_WGS84)
@@ -697,7 +779,7 @@ def place(
             used.index, where.y, where.x, used.name, used.geometry, strict=True
         )
     ]
-    return hits.site.astype("int64"), entries
+    return hits.site.astype("int64"), entries, used.geometry
 
 
 STEP = 100_000  # street points are kept to 1/100,000 of a degree, about a metre
@@ -1131,6 +1213,7 @@ def for_place(
     own: bool = False,
     switch: bool = False,
     walking: bool = False,
+    usual: bool = False,
 ) -> str:
     """The page's template with only the parts for what ``location`` records.
 
@@ -1143,7 +1226,8 @@ def for_place(
     ``left``, traffic keeping left, ``eight``, directions in eight compass points,
     ``own``, a page in a language other than English, and ``langs``, one of several.
     ``switch`` is a map with another beside it, for biking or walking, and ``walking`` the
-    one of the two about people on foot (``report.walking``).
+    one of the two about people on foot (``report.walking``).  ``usual`` is a map whose
+    streets were chosen with a ``street_choice.Chooser``.
     """
     has = {name: name in location.records for name in RECORDS} | {
         "feet": location.feet,
@@ -1154,6 +1238,7 @@ def for_place(
         "langs": len(location.languages) > 1,
         "switch": switch,
         "walking": walking,
+        "usual": usual,
         "injured": keys.INJURED in location.severity,
         "worst": bool(set(location.severity) - {FATAL}),
         "deaths": set(location.severity) == {FATAL},
@@ -1198,6 +1283,7 @@ def page(
     other: dict[str, Any] | None = None,
     notes: Sequence[str] = (),
     town: dict[str, int] | None = None,
+    usual: bool = False,
 ) -> str:
     """Fill the page template.
 
@@ -1298,7 +1384,8 @@ def page(
 
     def filled(code: str) -> str:
         language = None if code == wording.ENGLISH else wording.load(code)
-        text = for_place(template, location, language is not None, other is not None, walking)
+        own = language is not None
+        text = for_place(template, location, own, other is not None, walking, usual)
         mine = dict(fills)
         if walking:
             mine["/*MODEL_DOC*/"] = links.WALKING_DOC
@@ -1427,6 +1514,7 @@ def build(
     location: Place = CALIFORNIA,
     walking: bool = False,
     other: dict[str, Any] | None = None,
+    chooser: Chooser | None = None,
 ) -> Path:
     """Write the map of ``crashes`` to ``out``.
 
@@ -1466,6 +1554,9 @@ def build(
     """
     if walking:
         location = foot.place(location)
+    # The rule reads four compass words, and is of use only where a party's direction is shown.
+    if location.compass_points != 4 or "directions" not in location.records:
+        chooser = None
     # The records' last month is read from every crash in the area, before the view keeps
     # the city and its margin, as the city's page counts it (the area's summary): not the
     # city's last crash, which can be months before the records end, and not one outside
@@ -1506,11 +1597,23 @@ def build(
     bike = cyclists(crashes)
     at: pd.Series | None = None
     sites: list[dict[str, Any]] = []
+    points: gpd.GeoSeries | None = None
     if area is not None and len(bike):
-        at, sites = place(bike, streets, area, location.names)
+        at, sites, points = _placed(bike, streets, area, location.names)
     legs = {s["i"]: s["w"] for s in sites}
     rows = (
-        crash_rows(bike, parties, streets, config.child_max_age, at, legs, location, about)
+        crash_rows(
+            bike,
+            parties,
+            streets,
+            config.child_max_age,
+            at,
+            legs,
+            location,
+            about,
+            chooser,
+            points,
+        )
         if len(bike)
         else []
     )
@@ -1563,6 +1666,7 @@ def build(
         location=location,
         walking=walking,
         other=other,
+        usual=chooser is not None,
         notes=config.walking_notes if walking else (),
         town=in_town(cyclists(city_crashes(town, view))),
     )
