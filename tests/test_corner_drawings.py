@@ -15,6 +15,22 @@ const map={setView(){}};function scale(){return 4}
 function layout(rows){rows.forEach((r,i)=>{r.ox=i;r.plan=true})}
 function diagram(r){if(r.n==="bad")throw Error("no");return {options:{html:"<svg>"+r.n+"</svg>"}}}
 </script></body></html>"""
+# A made-up map that groups an intersection's crashes, as the map does now: two drawn as one,
+# one drawn alone, and a count of three more (two left out for room, one that cannot be drawn).
+# The second intersection is still a numbered circle.
+GROUPED = """<html><body><script>
+const SITES=[{i:0,lat:37.1,lon:-122.1,w:[[0,6]]},{i:1,lat:37.2,lon:-122.2,w:[]}];
+const DATA=[{si:0,y:2020},{si:0,y:2021},{si:0,y:2012},{si:1,y:2021},{si:1,y:2022}];
+const map={setView(){}};function scale(){return 4}
+let GROUPS=new Map();
+function layout(rows){GROUPS=new Map([[rows[0].si,rows[0].si?[{t:"c",n:rows.length}]:
+  [{t:"d",n:rows.length,x:5,y:-7},{t:"d",n:1,x:-3,y:2},{t:"m",n:3,once:2},{t:"f",n:1}]]])}
+function diagram(){throw Error("an intersection's crashes are not drawn one by one")}
+const icon=(size,anchor,html)=>({options:{icon:{options:{iconSize:size,iconAnchor:anchor,html}}}});
+function cornerMarks(si,gs){return [{t:"a",m:icon([0,0],[0,0],"<svg>arrows</svg>")},
+  {t:"f",m:icon([20,20],[9,9],"<svg>faint</svg>")},{t:"m",m:icon([32,32],[16,16],"<svg>+3</svg>")},
+  ...gs.filter(g=>g.t==="d").map(g=>({t:"d",m:icon([40,40],[20-g.x,20-g.y],"<svg>"+g.n+"</svg>")}))]}
+</script></body></html>"""
 BROWSER = any(shutil.which(b) for b in pdf.BROWSERS)
 A, B = (37.1, -122.1), (37.2, -122.2)
 
@@ -29,6 +45,35 @@ def test_the_maps_own_drawings_are_taken_for_each_corner(tmp_path: Path) -> None
         B: {"k": 4, "w": [], "g": [[0, 0, True, False, "<svg><b>other</b></svg>"]]},
     }
     assert [p.name for p in tmp_path.iterdir()] == ["map.html"]
+
+
+@pytest.mark.skipif(not BROWSER, reason="needs Chrome")
+def test_grouped_drawings_are_taken_with_their_counts(tmp_path: Path) -> None:
+    page = tmp_path / "map.html"
+    page.write_text(GROUPED)
+    found = corner_drawings.drawn(page, [A, B], (2015, 2024))
+    # The arrows and the drawings' dots, each where the map puts it; neither the count of the
+    # crashes not drawn nor a faint drawing.  Of the two crashes in the years, both are drawn
+    # as one, and that one and the single drawing are counted (3).
+    assert found[A] == {
+        "k": 4,
+        "w": [[0, 6]],
+        "drawn": 3,
+        "once": 2,
+        "aside": 1,
+        "many": True,
+        "marks": [[0, 0, "<svg>arrows</svg>"], [5, -7, "<svg>2</svg>"], [-3, 2, "<svg>1</svg>"]],
+    }
+    # An intersection the map still shows as a circle has nothing drawn.
+    assert found[B] == {
+        "k": 4,
+        "w": [],
+        "drawn": 0,
+        "once": 0,
+        "aside": 2,
+        "many": False,
+        "marks": [],
+    }
 
 
 @pytest.mark.skipif(not BROWSER, reason="needs Chrome")

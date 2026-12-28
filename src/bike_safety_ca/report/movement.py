@@ -48,7 +48,7 @@ from bike_safety_ca.report import codes, diagram, keys
 from bike_safety_ca.report import events as local
 from bike_safety_ca.report import walking as foot
 from bike_safety_ca.report import words as wording
-from bike_safety_ca.report.crashes import cyclists
+from bike_safety_ca.report.crashes import OFF_ROAD, cyclists
 from bike_safety_ca.report.places import CALIFORNIA, RECORDS, Place
 from crash_corners import ADULT, CHILD, junctions, standard
 from crash_corners.io import CRS_WGS84
@@ -229,9 +229,12 @@ def party_entry(
     child_max_age: int,
     compass_points: int = 4,
     about: str = codes.BICYCLE,
+    off_road: bool = False,
 ) -> dict[str, Any]:
     """One row of the standard party table as the page holds it.  ``about`` is the kind of
-    party the map's crashes are grouped by, the only kind whose age is given."""
+    party the map's crashes are grouped by, the only kind whose age is given.  ``off_road``:
+    the crash's record puts its pedestrian off the road; a pedestrian's entry then has ``e``
+    (see ``diagram.lane``), which no other entry has."""
     direction, bearing, along_street = "", None, False
     if pd.notna(party.heading):
         heading = float(party.heading)
@@ -245,7 +248,7 @@ def party_entry(
             band = f"{child_max_age} or under"
         elif party.age_min > child_max_age:
             band = "adult"
-    return {
+    entry = {
         "k": party.kind,
         "b": bearing,
         "d": direction,
@@ -255,6 +258,9 @@ def party_entry(
         # False: no mapped street runs that way, so the arrow is the bare compass direction.
         "s": bool(along_street),
     }
+    if off_road and party.kind == codes.PEDESTRIAN:
+        entry["e"] = True  # drawn at the street's edge, not in a lane
+    return entry
 
 
 def wrong_side_coded(cited: bool, parties: list[dict[str, Any]]) -> tuple[bool, bool]:
@@ -521,6 +527,9 @@ def crash_rows(
     collision diagram is drawn on them, rather than to streets near the
     reported point.
 
+    A crash whose ``walker_off_road`` column (``report.crashes.OFF_ROAD``, where the table
+    has it) is true has its pedestrians marked as off the road (``party_entry``).
+
     For a place without directions (``Place.records``), ``pk``, the pattern crashes are
     grouped by, is the kind of crash, and no arrow or wrong-side reading is worked out.
     """
@@ -547,8 +556,10 @@ def crash_rows(
         if found is not None:
             # A party travelling one way comes from the leg the other way.
             near = [(b + 180) % 360 for b, _ in legs] if legs else bearings.near(crash.geometry)
+            # The record's word for where the pedestrian was is the crash's, not a party's.
+            off_road = bool(getattr(crash, OFF_ROAD, False))
             entries = [
-                party_entry(p, near, child_max_age, location.compass_points, about)
+                party_entry(p, near, child_max_age, location.compass_points, about, off_road)
                 for p in in_order(found).itertuples()
             ]
             entries = [_recorded(entry, location) for entry in entries]

@@ -38,15 +38,15 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
 ![The crash map of the demo city, with a circle at each intersection that has crashes and a purple ring round the ones on the stand-out list](../images/how-to/crash-map.png)
 
-1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark to see how many crashes were recorded there, in which years, how badly people were hurt and the most common kinds of collision. A bigger circle has more crashes, and as you zoom in the circles grow and show their counts. Zoom in further for a diagram of each collision.
+1. Open the city's **crash map** and zoom to the place, or type a street's name in **Find a street or intersection** and choose from the list. Click a mark to see how many crashes were recorded there, in which years, how badly people were hurt and the most common kinds of collision. A bigger circle has more crashes, and as you zoom in the circles grow and show their counts. Zoom in further for the collision diagrams. Crashes that happened the same way at an intersection are drawn once, with their count on the dot. At a busy intersection only the drawings that repeat most are shown, five at most, and a dashed box counts the rest: click it for the list. An intersection with too many drawings for the zoom stays a numbered circle, and its pop-up zooms to where they fit.
 
     ![The crash map zoomed to a neighborhood, with one intersection's pop-up open](../images/how-to/corner.png)
 
     In the picture, the pop-up for Miramar Avenue / North Mills Avenue counts 6 bike crashes. In 5 of them a car or truck turned right across a cyclist going straight the same way. The purple ring round the intersection means it is on the stand-out list, and the pop-up says it is second there and 20th among the risky intersections.
 
-    ![The crash map zoomed to one intersection, with a diagram of each collision](../images/how-to/diagrams.png)
+    ![The crash map zoomed to one intersection, with its collision diagrams](../images/how-to/diagrams.png)
 
-    Zoomed in, each crash is drawn with a line for each party, up to where they met. The cyclist's line is red and a car's or truck's is blue. In the picture, 5 of the 6 crashes look the same: a cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, 5 times, is something to show an engineer.
+    Zoomed in, each crash is drawn with a line for each party, up to where they met. The cyclist's line is red and a car's or truck's is blue. In the picture, 5 of the 6 crashes happened the same way, so they are one drawing with a 5 on its dot: a cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, 5 times, is something to show an engineer.
 
 2. Narrow the crashes with the filters: choose the cyclist's age group, the area and the years. **More filters** adds school commute hours, after dark, the cause the officer recorded, what the other party was doing, and whether the cyclist may have been riding on the wrong side, and its button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means. The one beside the years gives the month the records run to, because the latest year is partial.
 3. The map opens on **Recorded crashes**. Press **Risky intersections**, beside it at the left of the controls, to see how the crash model rates the intersections nearby.
@@ -74,7 +74,7 @@ The same kind of collision from the same direction, again and again, is what to 
 
 The **Biking** and **Walking** buttons at the top of a crash map switch between two maps of the same city. The walking map shows the injury crashes involving a pedestrian. It works like the biking one, with these differences:
 
-- There are no collision diagrams. Reports do not say which side of the intersection the person was crossing.
+- There are no collision diagrams. Reports do not say which side of the intersection the person was crossing. Zoomed in, an intersection with more than one crash is a circle with its count, and beside it are the kinds of crash that happened there more than once.
 - Its lists come from [a version of the crash model for walking](../methods/walking-intersections.html), which also counts nearby shops and bus stops.
 - **Streets** shows the streets with the most pedestrian crashes recorded, not an estimate.
 - A city with too few pedestrian crashes has recorded crashes and streets only. The map says so.

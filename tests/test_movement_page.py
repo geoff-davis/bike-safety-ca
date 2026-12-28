@@ -29,7 +29,8 @@ from shapely.geometry import LineString, Point
 from bike_safety_ca import config as settings
 from bike_safety_ca import links
 from bike_safety_ca.report import codes, movement
-from bike_safety_ca.report.crashes import describe
+from bike_safety_ca.report import crashes as crash_table
+from bike_safety_ca.report.crashes import NOT_IN_ROAD, describe
 from bike_safety_ca.report.movement import conflict_clause, plain
 from bike_safety_ca.report.places import CALIFORNIA
 from crash_corners import ADULT
@@ -269,8 +270,13 @@ CYCLIST_NORTH = ("4", "N", "N", "B", "L")
 DRIVER_TURNING = ("1", "Y", "S", "D", "A")  # southbound, turning right, at fault
 
 
-def _records(crashes: list[tuple[str, list[tuple[Any, ...]]]]) -> list[dict[str, Any]]:
-    """Map rows for made-up crashes on Oak Avenue, each ``(cause code, parties)``."""
+def _records(
+    crashes: list[tuple[str, list[tuple[Any, ...]]]], off_road: list[bool] | None = None
+) -> list[dict[str, Any]]:
+    """Map rows for made-up crashes on Oak Avenue, each ``(cause code, parties)``.
+
+    ``off_road``: for each crash, whether its record says the pedestrian was not in the road.
+    """
     ids = [f"m{i}" for i in range(len(crashes))]
     table = gpd.GeoDataFrame(
         {
@@ -312,8 +318,15 @@ def _records(crashes: list[tuple[str, list[tuple[Any, ...]]]]) -> list[dict[str,
             "STWD_VEHICLE_TYPE",
         ],
     ).assign(ccrs_collision_id=None, source="tims")
+    if off_road is not None:
+        detail["PED_ACTION"] = [NOT_IN_ROAD if off else "E" for off in off_road]
     described = describe(table, detail, CONFIG)
-    return merged_records.crash_rows(described, parties, STREETS, CONFIG.child_max_age)
+    points, people = merged_records.tables(described, parties)
+    if off_road is not None:  # as the report step does for the bike map
+        marks = crash_table.off_road(described)
+        assert marks is not None
+        points[crash_table.OFF_ROAD] = marks.to_numpy(bool)
+    return movement.crash_rows(points, people, STREETS, CONFIG.child_max_age)
 
 
 # After the page has drawn the collision diagrams around the rows: for each crash, the side
@@ -349,6 +362,57 @@ def test_wrong_side_cited_with_the_cyclist_not_at_fault_leaves_the_cyclist_with_
     # The same movements with another cause are suggested by the movements, drawn dotted.
     (other,) = _records([(UNSAFE_SPEED, [cyclist, DRIVER_TURNING])])
     assert other["ws"] and movement.wrong_side(other) == "suggested"
+
+
+@pytest.mark.parametrize("walking", ["N", "S"], ids=["the same way", "toward the cyclist"])
+def test_a_pedestrian_not_in_the_road_is_said_so_and_suggests_no_wrong_side(walking: str) -> None:
+    # Cyclist northbound, pedestrian walking along the same street.  Marked as the report
+    # step marks them (``report.crashes.off_road``), the pedestrian is beside the cyclist
+    # whichever way they walk: the movements fit and no wrong-side riding is suggested.
+    walker = ("2", "N", walking, "B", "N")
+
+    def rows(off_road: bool) -> list[dict[str, Any]]:
+        (row,) = _records([(UNSAFE_SPEED, [CYCLIST_NORTH, walker])], off_road=[off_road])
+        return [row]
+
+    (row,) = rows(True)
+    assert [(p["k"], p.get("e", False)) for p in row["p"]] == [
+        ("bicycle", False),
+        ("pedestrian", True),
+    ]
+    assert (row["fit"], row["ws"], movement.wrong_side(row)) == ("fits", "", "")
+    found = _run([row], DRAWN)
+    assert found["sides"] == [[1]] and found["side"] == [""]
+    said = found["popup"][0]
+    assert "going straight, not in the road" in said
+    assert "Pedestrian drawn at the street's edge: the report says the pedestrian was not" in said
+    assert "so they are drawn on the cyclist's side" in said
+    assert "traffic going their way" not in said
+    # In the road, the pop-up says neither, and a pedestrian walking toward the cyclist
+    # still reads as an oncoming party would.
+    (inside,) = rows(False)
+    assert all("e" not in p for p in inside["p"])
+    assert inside["fit"] == ("fits" if walking == "N" else "against")
+    said = _run([inside], DRAWN)["popup"][0]
+    assert "not in the road" not in said and "street's edge" not in said
+
+
+@pytest.mark.parametrize("walking", ["E", "W"])
+def test_a_pedestrian_not_in_the_road_who_crosses_is_not_said_to_be_on_the_cyclist_s_side(
+    walking: str,
+) -> None:
+    # Cyclist northbound, pedestrian walking across the cyclist's street.  They are drawn
+    # beside the cross street on the side traffic going their way keeps to, and the pop-up
+    # says that: it said "on the cyclist's side" for every pedestrian off the road.
+    walker = ("2", "N", walking, "B", "N")
+    (row,) = _records([(UNSAFE_SPEED, [CYCLIST_NORTH, walker])], off_road=[True])
+    assert [p.get("e", False) for p in row["p"]] == [False, True]
+    assert row["fit"] == "fits"
+    said = _run([row], DRAWN)["popup"][0]
+    assert "going straight, not in the road" in said
+    assert "Pedestrian drawn at the street's edge: the report says the pedestrian was not" in said
+    assert "so they are drawn on the side that traffic going their way keeps to" in said
+    assert "cyclist's side" not in said
 
 
 def test_only_the_cyclist_at_fault_for_the_wrong_side_is_drawn_against_traffic() -> None:
@@ -2013,13 +2077,13 @@ MOVES = (
 )
 # The page as a reader finds it: its address, what is shown, the filters, where the map
 # is, the open pop-up's words, the line about filters at a corner, and the crashes that
-# are drawn each as a mark of its own (by their place in the page's data).
+# are drawn, each as a mark of its own or several drawn as one (by their place in the page's data).
 READ = (
     "const page_=()=>{const c=T_.map.getCenter(),p=T_.map._popup;return {url:T_.url,view:shown(),"
     "count:T_.count(),ftog:T_.ids.ftog.innerHTML.replace(/<[^>]*>/g,''),filters:FILTERS.map(asIs),hi,zoom:T_.map.getZoom(),"
     "centre:[+c.lat.toFixed(5),+c.lng.toFixed(5)],went:T_.went.slice(),"
     "pop:p&&p.open?T_.text(p.said):'',fon:T_.ids.fon.hidden?'':T_.ids.fonsay.textContent,"
-    "drawn:T_.crashes().map(m=>DATA.indexOf(m.of)).filter(i=>i>=0).sort()};};"
+    "drawn:T_.crashes().flatMap(m=>m.rs||[m.of]).map(r=>DATA.indexOf(r)).filter(i=>i>=0).sort()};};"
 )
 # Two crashes at the corner A / B, the one corner with unusually many; one at C / D, the
 # model's first corner, outside the city; two away from any corner.  The model's second
@@ -4100,7 +4164,7 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         "dots:all.filter(m=>m.of&&m.kind==='circle').map(m=>[m.at,m.o.radius,m.o.fillColor,m.o.fillOpacity]),"
         "counts:all.filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct'))"
         ".map(m=>[m.at,m.o.icon.html,m.o.icon.className]),"
-        "diagrams:all.filter(m=>m.of&&m.kind==='marker').length};}"
+        "diagrams:all.filter(m=>m.of&&m.kind==='marker').map(m=>(m.rs||[m.of]).length)};}"
         "out.radius=[1,2,3].map(radius);console.log(JSON.stringify(out));",
     )
     # A few crashes: the dots are full size at both zooms (see the tests of a crowded map).
@@ -4115,14 +4179,16 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         ]
         # White on a dark colour, dark on a light one; no number on a single crash.
         assert near["counts"] == [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
-        assert near["diagrams"] == 0
+        assert near["diagrams"] == []
     # The city view keeps its circles, without counts; closer in there are only diagrams.
+    # Crashes at one intersection whose reports give the same movements are one drawing
+    # with their count (this used to be a mark for each of the seven, fanned out).
     assert sorted(d[1] for d in found["14"]["dots"]) == [
         4.5,
         *(pytest.approx(r) for r in found["radius"]),
     ]
     assert found["14"]["counts"] == found["17"]["counts"] == found["17"]["dots"] == []
-    assert found["17"]["diagrams"] == len(SIZED)
+    assert sorted(found["17"]["diagrams"]) == [1, 1, 2, 3] and len(SIZED) == 7
 
 
 def _grid(
@@ -4321,8 +4387,9 @@ def test_a_crash_s_pop_up_reaches_its_diagram_when_the_map_changes_size_too() ->
 
 
 def test_a_shared_crash_s_pop_up_follows_its_diagram_when_a_filter_moves_it() -> None:
-    # Without the crash before it at the same point, a diagram is drawn nearer its corner.
-    rows = [_crash(si=7, k="one", y=2021), _crash(si=7, k="two")]
+    # Two drawings that would lie on one another are set side by side; without the other
+    # (a rear end here, so not drawn as one with it), a diagram is at its own crash point.
+    rows = [_crash(si=7, k="one", y=2021, coll="rear end"), _crash(si=7, k="two")]
     found = _node(
         "location.search='?crash=two';location.hash='#34.05,-118.05,15';",
         _page_script(rows, sites=[CORNER]),

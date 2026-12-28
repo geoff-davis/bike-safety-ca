@@ -82,6 +82,12 @@ def car(move: str, bearing: float | None) -> dict:
     return {"k": "car or truck", "m": move, "b": bearing}
 
 
+def walker(move: str, bearing: float | None, off_road: bool = False) -> dict:
+    """A pedestrian; ``off_road``: the record says they were not in the road."""
+    entry = {"k": "pedestrian", "m": move, "b": bearing}
+    return {**entry, "e": True} if off_road else entry
+
+
 def test_right_hook_meets_with_both_keeping_right():
     assert _place([bike("B", 0), car("D", 0)])["fit"] == "fits"
 
@@ -304,6 +310,89 @@ def test_a_car_pulls_out_across_a_cyclist_riding_against_traffic_on_its_side():
     assert abs(bx - cx) + abs(by - cy) < 0.5  # the car's pull-out reaches the drawn cyclist
 
 
+def test_a_pedestrian_off_the_road_walks_just_outside_the_street_s_edge():
+    # In the road, a pedestrian going straight has the lane any other party has; off it,
+    # half a metre outside the edge of the street, whatever its width.
+    assert diagram.lane("pedestrian", "B", 5.8) == pytest.approx(1.9)
+    assert diagram.lane("pedestrian", "B", 5.8, True) == pytest.approx(6.3)
+    assert diagram.lane("pedestrian", "B", 11.9, True) == pytest.approx(12.4)
+    # Only a pedestrian is ever off the road: the record's word is about them.
+    assert diagram.lane("car or truck", "B", 5.8, True) == diagram.lane("car or truck", "B", 5.8)
+    assert diagram.lane("bicycle", "B", 5.8, True) == diagram.lane("bicycle", "B", 5.8)
+    assert not diagram.off_road({**car("B", 0), "e": True})
+    assert diagram.off_road(walker("B", 0, True)) and not diagram.off_road(walker("B", 0))
+
+
+@pytest.mark.parametrize("walking", [0, 180], ids=["the same way", "toward the cyclist"])
+def test_a_pedestrian_off_the_road_does_not_put_the_cyclist_against_traffic(walking):
+    # A pedestrian in the road walking toward the cyclist meets them only with the cyclist on
+    # the other side, as an oncoming car would.  One off the road has no side to keep to: the
+    # cyclist keeps right and the pedestrian is beside them, so nothing is suggested.
+    off = [bike("B", 0), walker("B", walking, True)]
+    assert diagram.fit(off, [], False) == "fits"
+    assert _place(off)["fit"] == "fits"
+    in_road = [bike("B", 0), walker("B", walking)]
+    assert diagram.fit(in_road, [], False) == ("fits" if walking == 0 else "against")
+
+
+@pytest.mark.parametrize("zoom", [1, 2, 4, 8])
+@pytest.mark.parametrize("walking", [0, 180], ids=["the same way", "toward the cyclist"])
+@pytest.mark.parametrize("half", [5.8, 11.9])
+def test_a_pedestrian_off_the_road_is_drawn_outside_the_cyclist_on_the_cyclist_s_side(
+    zoom, walking, half
+):
+    # Northbound cyclist, keeping right: east of the centre line (x > 0).  The pedestrian is
+    # drawn east of the cyclist whichever way they walk, clear of the cyclist's arrow at every
+    # zoom (GAP + BESIDE pixels at least) and never inside the street's edge.
+    legs = [[b, half] for b in (0, 90, 180, 270)]
+    drawn = _drawn([bike("B", 0), walker("B", walking, True)], k=zoom, w=legs)
+    (bx, _), (px, _) = drawn["p"][0]["tip"], drawn["p"][1]["tip"]
+    assert bx > 0
+    assert px - bx >= 9 - 1e-6
+    assert px >= (half + 0.5) * zoom - 1e-6
+    # In the road, the same pedestrian is drawn in a lane, inside the cyclist.
+    inside = _drawn([bike("B", 0), walker("B", 0)], k=zoom, w=legs)
+    assert 0 < inside["p"][1]["tip"][0] < inside["p"][0]["tip"][0]
+
+
+@pytest.mark.parametrize("zoom", [1, 2, 4, 8])
+@pytest.mark.parametrize("walking", [160, 200, 20, 340])
+def test_a_pedestrian_off_the_road_stays_clear_of_the_cyclist_where_the_street_bends(zoom, walking):
+    # The street bends at the intersection: the cyclist heads north and the pedestrian is on
+    # its other leg, 20 degrees off the cyclist's line, walking toward them (160, 200) or the
+    # same way (20, 340).  Still along the cyclist's street, and the movements fit.  Drawn at
+    # their own heading, the pedestrian's arrow ran into the cyclist's (tips under half a
+    # pixel apart at 4 pixels a metre); they are drawn parallel to the cyclist, outside them.
+    leg = walking if walking in (160, 200) else (walking + 180) % 360
+    legs = [[b, 10] for b in (0, leg, 90, 270)]
+    parties = [bike("B", 0), walker("B", walking, True)]
+    assert diagram.fit(parties, legs, False) == "fits"
+    drawn = _drawn(parties, k=zoom, w=legs)
+    (bx, _), (px, _) = drawn["p"][0]["tip"], drawn["p"][1]["tip"]
+    assert bx > 0
+    assert px - bx >= 9 - 1e-6
+    assert px >= 10.5 * zoom - 1e-6
+
+
+def test_a_pedestrian_off_the_road_is_drawn_beside_a_cyclist_coded_on_the_wrong_side():
+    # Southbound cyclist coded on the wrong side: drawn east of the centre line, against
+    # traffic.  The pedestrian off the road is put on that side too, outside the cyclist.
+    parties = [{**bike("B", 180), "wr": True}, walker("B", 0, True)]
+    assert diagram.fit(parties, [], False, infer=False) == "fits"
+    drawn = _drawn(parties, wc=True)
+    (bx, _), (px, _) = drawn["p"][0]["tip"], drawn["p"][1]["tip"]
+    assert px - bx >= 9 - 1e-6 and bx > 0
+
+
+def test_a_pedestrian_off_the_road_crossing_the_cyclist_s_street_keeps_their_own_side():
+    # Walking east across a northbound cyclist's street: beside the cross street, on their
+    # own right (south of it), and the paths cross where the cyclist reaches them.
+    parties = [bike("B", 0), walker("B", 90, True)]
+    placed = _place(parties)
+    assert placed["fit"] == "fits" and diagram.fit(parties, [], False) == "fits"
+    assert placed["y"] == pytest.approx(10.5)  # ROAD + half a metre south of the centre
+
+
 # The page's sorting and diagram.fit must agree: the map shows the stored value.
 PARITY = [
     ([bike("B", 0), car("D", 0)], {}),
@@ -345,6 +434,25 @@ PARITY = [
     ([bike("J", 45), car("L", 45)], {}),
     ([bike("J", 45), car("K", 225)], {}),
     ([bike("P", 200), car("F", 200)], {}),
+    # A pedestrian in the road, and one the record puts off it, on several bearings.
+    ([bike("B", 0), walker("B", 0)], {}),
+    ([bike("B", 0), walker("B", 180)], {}),
+    ([bike("B", 0), walker("B", 0, True)], {}),
+    ([bike("B", 0), walker("B", 180, True)], {}),
+    ([bike("B", 0), walker("B", 180, True)], {"w": [[0, 5.8], [90, 5.8], [180, 5.8], [270, 5.8]]}),
+    ([bike("B", 0), walker("B", 90, True)], {}),
+    ([bike("B", 0), walker("B", 270, True)], {}),
+    ([bike("B", 33), walker("B", 213, True)], {}),
+    ([bike("B", 0), walker("B", 200, True)], {}),
+    ([bike("B", 0), walker("B", 220, True)], {}),
+    ([bike("D", 0), walker("B", 0, True)], {}),
+    ([bike("E", 0), walker("B", 180, True)], {}),
+    ([{**bike("B", 180), "wr": True}, walker("B", 0, True)], {"wc": True}),
+    ([bike("B", 0), walker("B", 180, True)], {"wu": True}),
+    ([bike("B", 0), car("D", 0), walker("B", 180, True)], {}),
+    ([bike("B", 180), car("D", 270), walker("B", 0, True)], {}),
+    ([bike("B", 0), walker("A", 0, True)], {}),
+    ([bike("B", 90), walker("B", 0, True), walker("B", 270, True)], {}),
 ]
 
 
