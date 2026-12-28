@@ -53,6 +53,7 @@ from bike_safety_ca.report import crashes as crash_table
 from bike_safety_ca.report import movement, street_choice
 from bike_safety_ca.report.places import CALIFORNIA
 from bike_safety_ca.report.street_choice import HIGHWAY_PATROL, NO_AGENCY
+from bike_safety_ca.report.street_match import same_street
 from crash_corners import junctions, standard
 from crash_corners.io import read_shapes
 
@@ -92,16 +93,17 @@ def scored(
     names = CALIFORNIA.names
     rows = []
     legs_at: dict[int, list[tuple[float, str | None]]] = {}
+    mapped_at: dict[int, dict[str, list[str]]] = {}
     held = people[
         people.crash_id.isin(sites.index) & people.heading.map(street_choice.axis).notna()
     ]
     records: list[Any] = list(held.itertuples())
     for party in records:
-        truth = street_choice.key_of(party.street, names)
         site = int(sites[party.crash_id])
         if site not in legs_at:
             # A party travelling one way comes in on the leg the other way.  In the map's own
             # order (``Bearings.legs``), which settles a tie between two streets.
+            mapped_at[site] = bearings.names_at(cast(Point, points.loc[site]))
             legs_at[site] = [
                 ((b + 180) % 360, name)
                 for b, name in sorted(
@@ -110,7 +112,11 @@ def scored(
                 )
             ]
         legs = legs_at[site]
-        if not truth or truth not in {name for _, name in legs}:
+        there = [name for _, name in legs]
+        truth = same_street(
+            party.street, street_choice.key_of(party.street, names), there, names, mapped_at[site]
+        )
+        if not truth:
             continue
         street = dict(legs)
         heading = float(party.heading)
@@ -122,8 +128,9 @@ def scored(
         # the votes are keyed by agency and street (``city``), and no other agency's are read.
         wrote = None if agency is None else agency.get(str(party.crash_id), NO_AGENCY)
         habit = own if wrote is None else (lambda name, w=wrote, o=own: o(f"{w}|{name}"))
-        way, how = street_choice.at_corner(heading, legs, "", habit)
-        new = street[way] if way is not None else today
+        doing = None if pd.isna(party.movement) else str(party.movement)
+        way, how, on = street_choice.settled(heading, legs, "", habit, doing)
+        new = on if way is not None else today
         slant = max(min(b % 90, 90 - b % 90) for b, _ in legs)
         rows.append(
             {
@@ -193,8 +200,14 @@ def mid_block(
         if parties is None:
             continue
         ways = bearings.near_streets(crash.geometry)
-        own = street_choice.key_of(crash.street, names)
-        if not own or own not in {name for _, name in ways}:
+        own = same_street(
+            crash.street,
+            street_choice.key_of(crash.street, names),
+            [name for _, name in ways],
+            names,
+            bearings.names_at(crash.geometry),
+        )
+        if not own:
             found["street_not_near"] += len(parties)
             continue
         for heading in parties.heading.astype(float):

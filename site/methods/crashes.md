@@ -79,17 +79,19 @@ The filters apply to the recorded crashes, the view the map opens on. The count 
 
 A report gives each person's direction as north, south, east or west. Few streets run exactly that way. Where two streets cross at a slant, both can be about as near to "north", and the word alone does not say which one the person was on. The map settles it in this order:
 
-1. **The street the report names for that person**, if it is one of the streets there. Many reports leave it blank, and Oakland police reports always do.
-2. **The street that police agency usually describes with that word.** Officers tend to use one pair of words for a street along its whole length: Market Street in San Francisco runs northeast, and reports call it east and west. The usual pair is learned from the same agency's other reports, first those within 800 meters and then all of them, and is used only where they lean clearly one way. One agency's habit is never used for another's reports.
-3. **The street nearest to the direction**, if neither of those settles it. This was the only rule before December 2026.
+1. **The street the report names for that person**, if it is one of the streets there. Spelling may differ ("Third St" for 3rd Street), but a different ending does not match: Alma Street is not Alma Lane. Many reports leave it blank, and Oakland police reports always do.
+2. **The street that police agency usually describes with that word.** Officers tend to use one pair of words for a street along its whole length: Market Street in San Francisco runs northeast, and reports call it east and west. The usual pair is learned from the same agency's other reports, first those within 800 meters and then all of them, and is used only where they lean clearly one way. One agency's habit is never used for another's reports. The person stays on that street even if the map has no way into the intersection along it in that direction, because it ends there or is one-way.
+3. **The street nearest to the direction**, if neither of those settles it. This was the only rule before December 2026. If the nearest road has no name on the map, or none is near the direction, the nearest named street is used. That is not done for someone entering traffic, backing or parking, who may have come out of a driveway.
 
 Away from an intersection, a person is drawn along the street the report names for them, or else along the crash's own street.
 
-Whether two people were going the same way, opposite ways or crossing is then read from the streets they were put on. Where step 2 puts someone on a street that is not the nearest one, the crash's pop-up says the street was worked out and may be wrong. The choice changes how a crash is drawn and described. It does not change where it is or which crashes an intersection's ranking counts.
+Whether two people were going the same way, opposite ways or crossing is then read from the streets they were put on. Where step 2 or 3 puts someone on a street that is not the nearest one, the crash's pop-up says the street was worked out, how, and that it may be wrong. Someone kept on a street that ends there is drawn along its line, heading the way the report says, so the arrow can start where the map has no street. It shows the direction, not a road. The choice changes how a crash is drawn and described. It does not change where it is or which crashes an intersection's ranking counts.
 
 **How it was tested.** Where a report does name the person's street, we hid the name, let the rule choose, and compared.
 
-| Reports tested | People | On the right street before | On the right street now | Moved to the right street | Moved off it |
+The first test was of the first two steps, with the nearest street after them:
+
+| Reports tested | People | On the right street before | On the right street with these steps | Moved to the right street | Moved off it |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 6 cities the rule was designed on | 1,276 | 557 | 939 | 417 | 35 |
 | 16 other cities | 21,388 | 14,475 | 17,847 | 3,546 | 174 |
@@ -104,6 +106,18 @@ A person near two cities can be counted for both. The rest of those moved went f
 - **Oakland police reports** never name the person's street, so the rule cannot be checked on them at intersections. We could only check people away from intersections, where the crash's own street is the likely answer: 1,275 of 1,664 on the right street, from 786. Of 754 people moved, 583 went to the right street and 94 were moved off it.
 
 So Oakland is where a person's street is least certain. Even with the rule, a good share of people there may be drawn on the wrong street, and a single diagram should be checked against the original report before anything rests on it.
+
+**Two later rules.** Keeping a person on a street that ends, and preferring a named street, were added after looking at people the first steps still got wrong. They were designed on half of the crashes and tested once on the other half. "Before" here is the first two steps:
+
+| Reports tested | People | On the right street before | On the right street with both rules | Moved to the right street | Moved off it |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 22 cities | 11,257 | 9,318 | 9,857 | 639 | 100 |
+| San Francisco, against the city's own records | 3,395 | 2,922 | 3,018 | 104 | 8 |
+
+They passed the marks set for this test. They miss the marks of the first test: only 68% of the people they moved in the 22 cities landed on the right street, where that test asked for 80%, and 11% were moved off it, where it asked for at most 10%. Most of the rest went from one wrong street to another. Their weak spots:
+
+- **Small side streets that end at a through road.** In Pleasanton the rules moved 11 people off the right street and 4 to it. Nearly all of the 11 were on the through road, and the rule kept them on the side street.
+- **Unnamed roads.** A name in the report is the only answer we can check against, and an unnamed road has none. So the test cannot show how often someone really was on a driveway, a path or an alley when the rule puts them on a named street.
 
 ### Wrong-side riding
 

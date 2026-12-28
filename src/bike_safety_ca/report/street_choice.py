@@ -8,9 +8,10 @@ in San Francisco runs northeast and reports call it east and west.
 So a street's habit is learned from the records themselves, without knowing any party's
 street beforehand (``votes``), and read near the place in question, since streets bend
 (``Habits.habit``).  At an intersection the party is put on the one street whose habit has
-their word (``by_habit``), then on that street's leg nearest the word (``leg``).  Where the
-evidence does not single out a street, nothing is chosen here and the caller keeps the
-nearest street, as before.
+their word (``by_habit``), then on that street's leg nearest the word (``leg``), and stays on it where
+no leg is near the word.  Where the evidence does not single out a street, a named street is
+taken before an unnamed way (``settled``); else nothing is chosen here and the caller keeps
+the nearest street.
 
 The rule is for places whose reports give four compass points.  ``checks.street_choice``
 scores it against the street the officer wrote, where the records have one.
@@ -18,7 +19,7 @@ scores it against the street the officer wrote, where the records have one.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import Point
 
+from bike_safety_ca.report.street_match import same_street
 from crash_corners import standard
 from crash_corners.io import crs_tag
 from crash_corners.names import StreetKeys, StreetNames
@@ -35,6 +37,9 @@ NORTH_SOUTH, EAST_WEST = "NS", "EW"
 WITHIN_M = 800.0  # a street's habit at a place is read from the votes this near
 LEAN = 1.2  # how far the votes must lean one way: (ns - ew) / sqrt(ns + ew + 1)
 LEG_WITHIN_DEG = 75.0  # a party is put on a leg of the chosen street only this near their word
+NEAREST_WITHIN_DEG = 50.0  # the nearest street is taken this near (``movement.SNAP_WITHIN_DEG``)
+# A party doing one of these may have come out of a driveway or a lot: left on an unnamed way.
+FROM_A_DRIVEWAY = frozenset({"entering traffic", "backing", "parking"})
 WORDS = {"N": 0.0, "E": 90.0, "S": 180.0, "W": 270.0}
 
 
@@ -181,7 +186,8 @@ def at_corner(
     """A party's direction of travel into an intersection, and what decided it.
 
     ``legs`` are the directions of travel into the intersection, with each one's street.
-    ``said`` is the key of the street the report gives the party ("" for none).  In order:
+    ``said`` is the key here of the street the report gives the party, however the report
+    writes it (``street_match.same_street``; "" for none).  In order:
     that street, if it is one of the streets there (``"report"``); the street the habits
     single out (``"habit"``); else nothing (``None, ""``), and the caller keeps the nearest
     street.  A street none of whose legs is within ``LEG_WITHIN_DEG`` of the heading
@@ -201,6 +207,52 @@ def at_corner(
         if way is not None:
             return way, "habit"
     return None, ""
+
+
+def settled(
+    heading: float,
+    legs: Sequence[tuple[float, str | None]],
+    said: str,
+    habit: Callable[[str], str | None],
+    doing: str | None,
+) -> tuple[float | None, str, str | None]:
+    """``at_corner`` and two rules for what it leaves to the nearest street, with the key of
+    the street decided on.
+
+    A tie goes to the first way by the leg's bearing out of the intersection, whatever the
+    order of ``legs``.
+
+    ``"ended"``: the habits single out a street, but no way into the intersection along it is
+    near the word, mostly because it ends there or is one-way.  The party stays on it, going
+    the way along it nearest the word, which is then most often out of the intersection.
+    Where it is the street the report gives them, that is what decided it: ``"report"``.
+
+    ``"named"``: the nearest way has no name (a driveway, an alley), or no way is near enough
+    to be taken.  The party is put on the nearest named street within ``LEG_WITHIN_DEG``,
+    unless ``doing``, the recorded movement, is one of ``FROM_A_DRIVEWAY``.
+    """
+    way, how = at_corner(heading, legs, said, habit)
+    word = axis(heading)
+    if way is not None or word is None or not legs:
+        return way, how, dict(legs).get(way) if way is not None else None
+    legs = sorted(legs, key=lambda leg: (leg[0] + 180) % 360)
+    picked = by_habit(word, [name for _, name in legs if name], habit)
+    if picked is not None:
+        along = [w for w, name in legs if name == picked]
+        both = along + [(w + 180) % 360 for w in along]
+        return (
+            min(both, key=lambda w: off(w, heading)),
+            "report" if picked == said else "ended",
+            picked,
+        )
+    apart, nearest = min(((off(w, heading), name) for w, name in legs), key=lambda leg: leg[0])
+    if (nearest and apart <= NEAREST_WITHIN_DEG) or doing in FROM_A_DRIVEWAY:
+        return None, "", None
+    named = [(w, name) for w, name in legs if name and off(w, heading) <= LEG_WITHIN_DEG]
+    if not named:
+        return None, "", None
+    way, street = min(named, key=lambda leg: off(leg[0], heading))
+    return way, "named", street
 
 
 def mid_block(
@@ -261,27 +313,37 @@ class Chooser:
         crash: Any,
         ways: Sequence[tuple[float, str | None]],
         corner: Point | None,
+        mapped: Mapping[str, Sequence[str]],
         party: Any,
     ) -> tuple[float | None, str]:
-        """The direction of travel (None: not settled) and what decided it, ``"report"`` or
-        ``"habit"``.  ``ways`` are the directions of travel at the crash with each one's
+        """The direction of travel (None: not settled) and what decided it, ``"report"``,
+        ``"habit"``, ``"ended"`` or ``"named"`` (``settled``).  ``ways`` are the directions of travel at the crash with each one's
         street, and ``corner`` is the intersection's point (None away from one): a habit is
-        read near it, as the check does."""
+        read near it, as the check does.  ``mapped``: the names the map writes for those
+        streets (``Bearings.names_at``)."""
         if axis(party.heading) is None:
             return None, ""
-        heading, said = float(party.heading), key_of(getattr(party, "street", None), self.names)
+        heading, there = float(party.heading), [name for _, name in ways]
+
+        def here(raw: Any) -> str:
+            return same_street(raw, key_of(raw, self.names), there, self.names, mapped)
+
+        said = here(getattr(party, "street", None))
         if corner is None:
-            way = mid_block(heading, ways, [said, key_of(crash.street, self.names)])
+            way = mid_block(heading, ways, [said, here(crash.street)])
             return way, "" if way is None else "report"
         wrote, at = self.agency.get(str(crash.crash_id), NO_AGENCY), corner
-        return at_corner(
+        doing = getattr(party, "movement", None)
+        way, how, _ = settled(
             heading,
             ways,
             said,
             lambda name: self.habits.habit(
                 f"{wrote}|{name}", at.x, at.y, without=str(crash.crash_id)
             ),
+            None if pd.isna(doing) else str(doing),
         )
+        return way, how
 
 
 def chooser(folder: Path, crs: str, names: StreetKeys) -> Chooser | None:
