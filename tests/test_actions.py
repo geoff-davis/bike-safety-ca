@@ -2871,7 +2871,10 @@ def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None
     # model ranks, none of them named either).
     others = sum(1 for r in held.get("modelled_risk") or [] if not r.get("listed"))
     assert page.count("The city's plan does not name this place.") == len(rest) + others
-    assert f"The Made-up Active Plan names 1 of the {len(rest) + 1} places listed here." in page
+    assert (
+        f"The Made-up Active Plan lists projects at 1 of the {len(rest) + 1} places listed here."
+        in page
+    )
     # PL-04: a plan whose url plan_sources.yaml does not mark as opening the PDF itself
     # (a landing page) is linked without a page number.
     plan |= {"url": "https://example.org/plan", "page_links": False}
@@ -2883,7 +2886,7 @@ def test_each_place_says_what_the_citys_plan_names_there(tmp_path: Path) -> None
     held["plan_lines"]["nearest"] = {rest[0]: {**item, "street": "Oak Street", "metres": 113}}
     near = city_report.body(held, "December 2026")
     assert (
-        "The city's plan does not name this place. The nearest item in the plan is"
+        "The city's plan does not name this place. The nearest project in the plan is"
         " about 370 feet away: Oak Street, Oak Street to Elm Road (cycling, priority High),"
         ' <a href="https://example.org/plan.pdf#page=12">page 12</a>.'
     ) in near
@@ -2927,9 +2930,9 @@ def test_a_place_on_a_street_the_plan_names_without_limits() -> None:
     two = cr._in_plan(facts, {"id": "corner.2"})
     assert "does not name this place" not in two
     # 64 m is 210 feet.
-    assert "The nearest item in the plan is about 210 feet away: Pine, A to B" in two
+    assert "The nearest project in the plan is about 210 feet away: Pine, A to B" in two
     assert cr._plan_note(facts, ["corner.1"]) == (
-        f' <span class="plan">The city\'s plan names this street but not where along it: {said}.</span>'
+        f' <span class="plan">The city\'s plan names this street but does not say where along it: {said}.</span>'
     )
     # The count of places the plan names is not raised by a street named without limits.
     # "none of the 2", not "0 of the 2" (report-wording pass, 2026-12-20): the count is the same.
@@ -2972,9 +2975,9 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     # A list of one is "the one" or "no" (report-wording pass, 2026-12-20: "1 of the 1
     # places" and "0 of the 1 intersections" did not read); the counts are as before.
     assert cr.plan_summary(facts) == (
-        '<p class="plan">The Made-up Plan names the one place listed here. It also names no'
-        " intersection where the model expects the most bike crashes (not counting the"
-        " places listed here) and 1 of the 3 route-study findings.</p>"
+        '<p class="plan">The Made-up Plan lists projects at the one place listed here. It'
+        " also lists projects at no intersection where the model expects the most bike"
+        " crashes (not counting the places listed here) and 1 of the 3 route-study findings.</p>"
     )
     # RRF-04: with no main list (and so none of the model's corners left out), no note
     # points back to one.
@@ -2983,8 +2986,8 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
     assert "not counting" not in said_bare and "places listed here" not in said_bare
     # The model's section leads now that no places to watch come before it.
     assert (
-        "names no intersection where the model expects the most bike crashes. It also"
-        " names 1 of the 3"
+        "lists projects at no intersection where the model expects the most bike crashes. It"
+        " also lists projects at 1 of the 3"
     ) in said_bare
     link = '<a href="https://example.org/p.pdf#page=7">page 7</a>'
     said = f"Oak St, A to B (cycling, no priority given), {link}"
@@ -2996,7 +2999,7 @@ def test_route_findings_and_every_section_are_set_against_the_plan() -> None:
         ' <span class="plan">The city\'s plan does not name it.</span>'
     )
     assert cr._plan_note(facts, [route_id(barrier)]) == (
-        ' <span class="plan">The city\'s plan does not name it. The nearest item in the plan is'
+        ' <span class="plan">The city\'s plan does not name it. The nearest project in the plan is'
         f" about 210 feet away: {said.replace('Oak St', 'Pine')}.</span>"
     )
     # Every section says a plan item the same way: a place's line and a route finding's
@@ -4016,7 +4019,7 @@ def test_a_findings_deck_shows_the_plan_check_as_dots_each_with_its_page(
     # The claim names the plan and its page, linked to that page.
     # Each place's page is linked to it; the plan is named once, above the dots.
     assert 'href="https://example.org/plan.pdf#page=12">page 12</a>' in dots
-    assert "Made-up Active Plan names 1 of the" in page
+    assert "Made-up Active Plan lists projects at 1 of the" in page
     # No pictures: no figure, and the report's draft label on the cover.
     assert "<img" not in page
     assert '<span class="draft">Draft</span>' in page
@@ -4089,7 +4092,7 @@ def test_a_findings_plan_slide_counts_the_places_past_its_dots(tmp_path: Path) -
     item = {"id": "B1", "type": "bike", "street": "Oak", "priority": "High", "page": 7}
     held["plan_lines"] = {"plan": plan, "entries": {"p10": [item]}, "street": {}}
     page = findings_deck.page(_findings_site(city), held, {}, {}, "briefing.html", [])
-    assert "Places 11 to 11 are in the full report: the plan names 1 of them." in page
+    assert "Places 11 to 11 are in the full report: the plan lists projects at 1 of them." in page
 
 
 def test_a_listed_place_s_link_opens_its_corner_s_collision_diagrams() -> None:

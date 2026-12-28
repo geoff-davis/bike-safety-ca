@@ -362,8 +362,13 @@ def _plan_line(facts: cr.Facts, entry: Mapping[str, Any]) -> str:
     street = cr._distinct((lines.get("street") or {}).get(entry["id"], []))
     if street:
         return (
-            f'<p class="plan">{named} names this street but does not say where along it'
+            f'<p class="plan">{named} {cr._street_named(lines, [entry["id"]])}'
             f" ({_where_in(plan, street[0])}).</p>"
+        )
+    if entry["id"] in (lines.get("mentioned") or ()):
+        return (
+            f'<p class="plan">{named} mentions this place, but not among the projects it'
+            " proposes.</p>"
         )
     return f'<p class="plan">{named} does not name this place.</p>'
 
@@ -379,14 +384,18 @@ def _plan(facts: cr.Facts) -> str:
     for x in facts.held["entries"][: cr.BRIEF_PLACES]:
         items = lines["entries"].get(x["id"]) or []
         street = cr._distinct((lines.get("street") or {}).get(x["id"]) or [])
+        noted = x["id"] in (lines.get("mentioned") or ())
         if items:
             first = items[0]
             kind, said = "named", _where_in(plan, first)
         elif street:
             kind, said = (
                 "street",
-                f"Street named, not where along it ({_where_in(plan, street[0])})",
+                ("Mentioned; a project on its street" if noted else "Street named")
+                + f", not where along it ({_where_in(plan, street[0])})",
             )
+        elif noted:
+            kind, said = "none", "Mentioned, but with no project"
         else:
             kind, said = "none", "Not named"
         rows.append(
@@ -399,7 +408,7 @@ def _plan(facts: cr.Facts) -> str:
     beyond = sum(1 for x in rest if lines["entries"].get(x["id"]))
     after = (
         f'<p class="note">Places {cr.BRIEF_PLACES + 1} to {cr.BRIEF_PLACES + len(rest)}'
-        f" are in the full report: the plan names {beyond} of them.</p>"
+        f" are in the full report: the plan lists projects at {beyond} of them.</p>"
         if rest
         else ""
     )
@@ -410,7 +419,7 @@ def _plan(facts: cr.Facts) -> str:
         '<p class="key"><span class="named"><span class="dot"></span>Named, with its page or'
         " table row</span>"
         '<span class="street"><span class="dot"></span>Street named</span>'
-        '<span class="none"><span class="dot"></span>Not named</span></p>',
+        '<span class="none"><span class="dot"></span>No project named</span></p>',
         "The city's plan",
     )
 

@@ -24,6 +24,7 @@ PAGES = [
 
 GOOD = {
     "id": "B1",
+    "what": "project",
     "type": "bike",
     "kind": "segment",
     "street": "Maple Avenue",
@@ -33,7 +34,7 @@ GOOD = {
     "cost": "$1.2M",
     "status": "proposed",
     "page": 2,
-    "table": "Table 9: Bikeway Projects",
+    "table": "Table 9: Project List",
     "quote": "B1 Maple Avenue Oak Street to Elm Road Class IV separated bikeway",
 }
 BAD = dict(GOOD, id="B2", quote="Maple Avenue gets a cycle track from end to end")
@@ -363,6 +364,113 @@ def test_a_report_shows_items_in_plan_and_only_confirmed_nearer_looks() -> None:
     assert PI.report_lines(found, [far])["entries"]["corner.2"] == []
     other = _sure("Birch Lane / Pine Street", (37.41, -122.105), dict(SIDEWALK, cross_b="Elm"))
     assert PI.report_lines(found, [other])["entries"]["corner.2"] == []
+
+
+def test_an_item_that_does_not_say_what_it_is_is_set_aside(town: Path) -> None:
+    unsaid = {k: v for k, v in GOOD.items() if k != "what"}
+    answer = [dict(GOOD, what="Resident"), unsaid, dict(GOOD, what="a comment")]
+    out = _extract(town, FakeClient([{"items": answer}]), yes=True)
+    assert out is not None
+    held = json.loads(out.read_text())
+    assert [i["what"] for i in held["items"]] == ["resident"]
+    assert [i["reason"][:17] for i in held["dropped"]] == ["what it is, '', i", "what it is, 'a co"]
+    assert all(f'"{what}"' in PI.PROMPT for what in PI.WHAT)
+
+
+# What the reports, briefing and deck say of a place the plan has a project at.
+IN_PLAN = ("In the city's plan: ", "In the plan: ", "page 2")
+
+
+@pytest.mark.parametrize("street", [GOOD, dict(GOOD, cross_a="", cross_b="", street="Birch Lane")])
+@pytest.mark.parametrize(
+    "said",
+    [
+        *({"what": what, "table": "Table 9: Project List"} for what in PI.WHAT),
+        # Saved before an item said what it is: judged by its heading.
+        {"what": "", "table": "Table 9: Project List"},
+        {"what": "", "table": "Sample of What We Heard - Open House"},
+        {"what": "", "table": "Notable Projects Built Since 2017"},
+    ],
+)
+def test_only_a_project_is_called_the_citys_plan(
+    said: dict[str, str], street: dict[str, Any]
+) -> None:
+    # Geoff, 2026-12-27: residents' comments and finished projects were printed as "In the
+    # city's plan". Every page that says what the plan has at a place, for an item at the
+    # place and for one that names its street alone.
+    from bike_safety_ca.site import city_report as cr
+    from bike_safety_ca.site import findings_deck
+
+    is_project = said["what"] == "project" or said == {"what": "", "table": GOOD["table"]}
+    at_place = bool(street["cross_a"])
+    lines = PI.report_lines(PI.match(_facts(), RANKING, _items({**street, **said})), [])
+    where = "corner.1" if at_place else "corner.2"
+    held = {"city": {"id": "town"}, "numbers": {}, "entries": [{"id": where}], "plan_lines": lines}
+    facts, entry = cr.Facts(held), {"id": where}
+    pages = {
+        "report": cr._in_plan(facts, entry),
+        "briefing": cr._brief_facts(facts, entry),
+        "table": cr._plan_cell(facts, entry),
+        "route study": cr._plan_note(facts, [where]),
+        "deck": findings_deck._plan_line(facts, entry),
+    }
+    mentions = "mention" if at_place else "not name"
+    for page, text in pages.items():
+        assert ("page 2" in text) is is_project or page == "briefing", (page, text)
+        assert is_project or not any(x in text for x in IN_PLAN), (page, text)
+        if not is_project and page not in ("table", "briefing"):
+            assert mentions in text, (page, text)
+    if not is_project:
+        assert pages["table"] == ("No project" if at_place else "Not named")
+        assert ("mentions this place, but not" in pages["briefing"]) is at_place
+        assert "lists projects at no" in cr.plan_summary(facts) or not cr.plan_summary(facts)
+
+
+def test_a_comment_at_a_place_and_a_project_elsewhere_are_told_apart() -> None:
+    from bike_safety_ca.site import city_report as cr
+    from bike_safety_ca.site import findings_deck
+
+    # PF-01: a comment at Ash and Maple, and the nearest project a block away.
+    ranking = RANKING.assign(longitude=[-122.106, -122.105, -122.100, -122.105])
+    heard = dict(SPOT, street="Ash Way", cross_a="Maple Ave", what="resident")
+
+    def pages(ranking: pd.DataFrame, *items: dict[str, Any]) -> list[str]:
+        lines = PI.report_lines(PI.match(_facts(), ranking, _items(*items)), [])
+        entry = {"id": "corner.1", "place": 1, "name": "Ash Way"}
+        held = {"city": {"id": "town"}, "numbers": {}, "entries": [entry], "plan_lines": lines}
+        facts = cr.Facts(held)
+        return [
+            cr._in_plan(facts, entry),
+            cr._plan_note(facts, ["corner.1"]),
+            cr._brief_facts(facts, entry),
+            findings_deck._plan_line(facts, entry),
+            findings_deck._plan(facts),
+            cr._plan_cell(facts, entry),
+        ]
+
+    report, note, *_ = pages(ranking, heard, SPOT)
+    for text in (report, note):
+        assert "not among the projects it proposes. The nearest project in the plan is" in text
+        assert "nearest item" not in text
+    # PF-02: a comment there, and a project on its street with no limits: both are said.
+    whole = dict(GOOD, id="P9", street="Birch Lane", cross_a="", cross_b="")
+    *said, dots, cell = pages(RANKING, heard, whole)
+    for text in said:
+        assert "mentions this place, but not among the projects it proposes. It also" in text
+        assert "lists a project on this street but does not say where along it" in text
+    assert "Mentioned; a project on its street, not where along it (" in dots
+    assert cell.startswith("Project on its street: ")
+    *said, dots, cell = pages(RANKING, whole)
+    assert all("names this street but does not say where along it" in text for text in said)
+    assert "Street named, not where along it (" in dots
+    assert cell.startswith("Street only: ")
+
+
+def test_a_place_is_not_given_a_comment_as_its_nearest_item() -> None:
+    heard = dict(SPOT, street="Ash Way", cross_a="Maple Ave", what="resident")
+    lines = PI.report_lines(PI.match(_facts(), RANKING, _items(heard)), [])
+    assert lines["nearest"] == {} and lines["street"] == {}
+    assert "corner.1" in lines["mentioned"]
 
 
 def test_a_report_says_the_plan_names_a_street_with_no_limits() -> None:

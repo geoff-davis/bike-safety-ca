@@ -757,7 +757,9 @@ def _brief_facts(facts: Facts, entry: Mapping[str, Any]) -> str:
             said = f"Named in {_the(lines['plan']['plan'])}."
         elif (lines.get("street") or {}).get(entry["id"]):
             # As the full report says it: the street, with no limits (``_in_plan``).
-            said = f"{plan} names this street but does not say where along it."
+            said = f"{plan} {_street_named(lines, [entry['id']])}."
+        elif entry["id"] in (lines.get("mentioned") or ()):
+            said = f"{plan} mentions this place, but not among the projects it proposes."
         else:
             said = f"Not named in {_the(lines['plan']['plan'])}."
         out.append(("City plan", said))
@@ -1809,6 +1811,23 @@ def _plan_item(item: Mapping[str, Any]) -> str:
     return street
 
 
+# A place the plan names only in a resident's comment, a list of finished projects or the
+# like (``plan_items.proposed``).
+MENTIONED = "The city's plan mentions this place, but not among the projects it proposes."
+
+
+def _street_named(lines: Mapping[str, Any], ids: Sequence[str]) -> str:
+    """What the plan does at a place it proposes nothing at, where it lists a project on the
+    place's street with no limits: "names this street ...", or, where it also mentions the
+    place itself in another way (a resident's comment, say), both (PF-02)."""
+    if any(i in (lines.get("mentioned") or ()) for i in ids):
+        return (
+            "mentions this place, but not among the projects it proposes. It also lists a"
+            " project on this street but does not say where along it"
+        )
+    return "names this street but does not say where along it"
+
+
 def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
     """What the city's own plan names at this place (``plan_items.report_lines``): each
     item with its page, or plainly that the plan does not name the place."""
@@ -1825,22 +1844,23 @@ def _in_plan(facts: Facts, entry: Mapping[str, Any]) -> str:
         # Where the plan names the place's street with no limits, it is not "not named"
         # (Geoff, 2026-12-14), though weaker than an item placed at the place.
         said = (
-            "The city's plan names this street but does not say where along it:"
-            f" {_capped(plan, street, room)}."
+            f"The city's plan {_street_named(lines, [entry['id']])}: {_capped(plan, street, room)}."
             if street
+            else MENTIONED
+            if entry["id"] in (lines.get("mentioned") or ())
             else "The city's plan does not name this place."
         )
         if not near:
             return f'<p class="plan">{said}</p>'
         return (
-            f'<p class="plan">{said} The nearest item in the plan is about'
+            f'<p class="plan">{said} The nearest project in the plan is about'
             f" {_feet(near['metres'])} away: {_plan_said(plan, near)}.</p>"
         )
     return f'<p class="plan">In the city\'s plan: {_capped(plan, _distinct(items))}.</p>'
 
 
 def plan_summary(facts: Facts) -> str:
-    """How many of the report's places the city's plan names."""
+    """At how many of the report's places the city's plan lists a project."""
     lines = facts.held.get("plan_lines")
     if not lines:
         return ""
@@ -1877,9 +1897,9 @@ def plan_summary(facts: Facts) -> str:
         if groups
     ]
     # One count a sentence: the places listed here first, then the other lists.
-    told = f"{_the(lines['plan']['plan'], True)} names {said[0]}." if said else ""
+    told = f"{_the(lines['plan']['plan'], True)} lists projects at {said[0]}." if said else ""
     if len(said) > 1:
-        told += f" It also names {_and(said[1:])}."
+        told += f" It also lists projects at {_and(said[1:])}."
     return f'<p class="plan">{told}</p>' if told else ""
 
 
@@ -1896,7 +1916,7 @@ def _of(n: int, total: int, what: str, one: str) -> str:
 
 def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
     """A short plan reference after a route-study finding: the plan items there, each
-    with its page, or that the plan names none (and the nearest item, if one is near).
+    with its page, or that the plan names none (and the nearest project, if one is near).
     ``mode``: the finding's (walk or bike); where every item there is for the other
     mode only, the finding is near the plan's project of that kind, not one for it
     (Geoff, 2026-12-14)."""
@@ -1924,18 +1944,20 @@ def _plan_note(facts: Facts, ids: Sequence[str], mode: object = None) -> str:
         said = "; ".join(_plan_said(plan, m) for m in street[:2]) + (
             f"; and {len(street) - 2} more in the plan" if len(street) > 2 else ""
         )
-        return (
-            ' <span class="plan">The city\'s plan names this street but not where'
-            f" along it: {said}.</span>"
-        )
+        return f' <span class="plan">The city\'s plan {_street_named(lines, ids)}: {said}.</span>'
+    said = (
+        "The city's plan mentions it, but not among the projects it proposes."
+        if any(i in (lines.get("mentioned") or ()) for i in ids)
+        else "The city's plan does not name it."
+    )
     near = [n for i in ids if (n := (lines.get("nearest") or {}).get(i))]
     if near:
         m = min(near, key=lambda n: n["metres"])
         return (
-            ' <span class="plan">The city\'s plan does not name it. The nearest'
-            f" item in the plan is about {_feet(m['metres'])} away: {_plan_said(plan, m)}.</span>"
+            f' <span class="plan">{said} The nearest'
+            f" project in the plan is about {_feet(m['metres'])} away: {_plan_said(plan, m)}.</span>"
         )
-    return ' <span class="plan">The city\'s plan does not name it.</span>'
+    return f' <span class="plan">{said}</span>'
 
 
 def _also(risky: Sequence[Mapping[str, Any]], names: Mapping[str, str]) -> str:
@@ -2709,7 +2731,7 @@ def _plan_cell(facts: Facts, entry: Mapping[str, Any], most: int = PLAN_CAP) -> 
     street = _distinct((lines.get("street") or {}).get(entry["id"], []))
     refs = list(dict.fromkeys((x.get("page"), str(x.get("row") or "")) for x in items or street))
     if not refs:
-        return "Not named"
+        return "No project" if entry["id"] in (lines.get("mentioned") or ()) else "Not named"
     # A project table's rows are one link to that table, its name said once: "proposed
     # bikeway projects, ID 82 and 83".
     tables: dict[str, list[str]] = {}
@@ -2725,7 +2747,9 @@ def _plan_cell(facts: Facts, entry: Mapping[str, Any], most: int = PLAN_CAP) -> 
         for table, numbers in tables.items()
     ]
     more = f" and {len(refs) - most} more" if len(refs) > most else ""
-    return ("" if items else "Street only: ") + ", ".join([*said, *pages]) + more
+    noted = entry["id"] in (lines.get("mentioned") or ())
+    where = "" if items else "Project on its street: " if noted else "Street only: "
+    return where + ", ".join([*said, *pages]) + more
 
 
 def places_table(

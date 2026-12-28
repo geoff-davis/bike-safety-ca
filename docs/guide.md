@@ -1655,7 +1655,13 @@ The PDF and its address come from the city's `pdf` and `url` in
 `config/plans/plan_sources.yaml`. The model lists every item tied to a place,
 from every table and list: projects, spot improvements, bikeways, walkways
 and sidewalk gaps, Safe Routes to School items, and problem spots residents
-named. Each item has its street and limits as written, its kind (spot,
+named. Each item says what it is (a project, a resident's words, finished work, a
+problem or something else), and one that does not is dropped: reports and corner
+pages call only a project the city's plan. Of a place the plan names in another
+way alone, a report says that the plan mentions it, but not among the projects it
+proposes; a corner page says nothing of the plan. Items saved
+before 2026-12-27 do not say, and are judged by the heading they were read under
+(`plan_items.proposed`). Each item has its street and limits as written, its kind (spot,
 segment or area), who it serves (bike, walk or both), priority, cost, status,
 PDF page, table and a quote of 5 to 30 words. Every quote is checked against
 the text of the page it cites; an item whose quote is not there goes to
