@@ -442,9 +442,18 @@ def _far(gap: float) -> str:
 def diagrams(drawn: Mapping[str, Any], years: tuple[int, int]) -> str:
     """The biking map's own collision diagrams at a corner, in one drawing: ``drawn`` is
     the map's scale (``k``), the bearings and half widths of the roads that meet (``w``),
-    and each crash's place, whether it could be drawn, and its picture (``g``),
-    for the crashes of ``years``."""
-    held = [(x, y, svg) for x, y, planned_, _, svg in drawn["g"] if planned_]
+    and what the map draws there for the crashes of ``years`` (``marks``: each piece's place
+    and picture), with how many crashes that is (``drawn``), how many it leaves out for
+    room at a busy corner (``once``) and how many cannot be drawn
+    (``aside``); ``many`` says that some drawing stands for several crashes.  A map drawn
+    before crashes were grouped gives each crash's place, whether it could be drawn, and its
+    picture (``g``) instead."""
+    if "marks" in drawn:
+        held = [(x, y, svg) for x, y, svg in drawn["marks"]]
+        shown, once, left_out = drawn["drawn"], drawn["once"], drawn["aside"]
+    else:
+        held = [(x, y, svg) for x, y, planned_, _, svg in drawn["g"] if planned_]
+        shown, once, left_out = len(held), 0, len(drawn["g"]) - len(held)
     if not held:
         return ""
     room, least = 110, 230
@@ -466,16 +475,24 @@ def diagrams(drawn: Mapping[str, Any], years: tuple[int, int]) -> str:
         f'<g transform="translate({x},{y})">{re.sub(r"</?svg[^>]*>|<circle class=.hit.[^>]*>", "", svg)}</g>'
         for x, y, svg in held
     )
-    left_out = len(drawn["g"]) - len(held)
+    counted = (
+        " A number on a dot is that many crashes with the same reported movements, drawn once"
+        " with heavier arrows."
+        if drawn.get("many")
+        else ""
+    )
     rest = (
+        f" {once} more {'is' if once == 1 else 'are'} left out to keep the drawing readable, as a busy"
+        " intersection shows only the drawings that repeat most: the crash map lists them."
+        if once
+        else ""
+    ) + (
         f" {left_out} more {'is' if left_out == 1 else 'are'} not drawn, because the recorded"
         " movements don’t show how the paths met."
         if left_out
         else ""
     )
-    said = (
-        f"{len(held)} bike crash{'' if len(held) == 1 else 'es'} drawn where the reported paths met"
-    )
+    said = f"{shown} bike crash{'' if shown == 1 else 'es'} drawn where the reported paths met"
     return (
         '<h3>How the crashes happened</h3><figure class="diagrams">'
         f'<svg viewBox="{left} {top} {right - left} {bottom - top}" role="img" aria-label="{said}">'
@@ -483,7 +500,7 @@ def diagrams(drawn: Mapping[str, Any], years: tuple[int, int]) -> str:
         f' stroke-dasharray="12 10">{lines}</g>{marks}</svg>'
         '<figcaption><span class="cyclist">Red</span> is the cyclist’s path and'
         ' <span class="driver">blue</span> a car or truck’s. The dot is where they met: darker'
-        f" is a worse injury, and a ring means after dark. Crashes of {years[0]}–{years[1]}."
+        f" is a worse injury, and a ring means after dark.{counted} Crashes of {years[0]}–{years[1]}."
         " These are sketches from the directions"
         f" police recorded, not reconstructions.{rest}</figcaption></figure>"
     )

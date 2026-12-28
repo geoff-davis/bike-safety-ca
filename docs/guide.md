@@ -745,7 +745,12 @@ picture at the top of a city's report is sized in the same way, but every place 
 numbers keeps its number. Zoomed in to a corner, the crashes there
 become a collision diagram: each crash shows the paths of the cyclist and the
 other party up to where they met, with its injury and whether it was after
-dark; crashes at about the same point fan out around it.
+dark. Crashes there with the same reported movements are one drawing with their
+count; at a busy intersection only the drawings that repeat most are shown, five at
+most, and a dashed box counts the rest; and an intersection with more drawings than the zoom has
+room for stays a numbered circle (`cornerGroups` in the page's script). On a map
+with no directions, such as the walking map, an intersection with several crashes
+is a numbered circle with the kinds of crash that repeat written beside it.
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
 such as a cyclist going straight and a car turning right the same way. On a

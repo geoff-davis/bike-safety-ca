@@ -97,6 +97,8 @@ main{flex:1;display:flex;min-height:0}
 .rkn .pill{position:absolute;height:18px;line-height:18px;border-radius:9px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;text-align:center;white-space:nowrap}
 .rkn .lead{position:absolute;left:0;top:0;overflow:visible}.rkn .lead line{stroke:var(--ink);stroke-width:1}
 .cr:focus{outline:none}.cr:focus-visible .hit{stroke:var(--link);stroke-width:3}
+.says{background:none;border:none;pointer-events:none;font-size:12px;line-height:15px;color:#14202b}.says div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}.says b{font-weight:700}.says.l{text-align:right}
+.pop .ones{list-style:none;margin:6px 0 0;padding:0;max-height:170px;overflow-y:auto}.pop .ones li{padding:2px 0;font-size:12.5px}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:6px}.pop td{padding:2px 8px 2px 0;vertical-align:top;font-size:12.5px}
 .pop .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .pop .meta{color:var(--muted);font-size:12.5px}.leaflet-popup-content .pl{margin-top:4px}.sn{background:#eef3ee;border-left:3px solid #17643a;padding:4px 8px}.chtick{background:#2e7d4f;color:#fff;border:1.5px solid #fff;border-radius:50%;font:700 10px/13px system-ui,sans-serif;text-align:center;box-sizing:border-box}.leaflet-popup-content .pm{color:var(--muted);font-size:12.5px}
@@ -524,20 +526,22 @@ function plan(r,k=scale(),side){
   if(back)paths.set(back,short(paths.get(back),BEHIND));
   return {x:end[0],y:end[1],paths,k,inferred};
 }
-function arrow(p,pts,x0,y0,dotted=false){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped)
+function arrow(p,pts,x0,y0,dotted=false,f=1,blame=!!p.f){ // a party's path as an SVG polyline ending in an arrowhead (or a bar if stopped); f times as wide for a drawing of several crashes (see heavy); blame: a dot on its tail, for at fault
   // Wide lines with a 2.5px white casing on each side, so a diagram reads on top of a road and a street name.
-  const c=css(COL[p.k]||"--other"),w=p.k==="bicycle"?4.5:3.9,q=pts.map(([x,y])=>[x-x0,y-y0]);
+  const c=css(COL[p.k]||"--other"),w=Math.round((p.k==="bicycle"?4.5:3.9)*f*10)/10,q=pts.map(([x,y])=>[x-x0,y-y0]);
   if(q.length<2)return ""; // a path with no length (the crash point is where the party's path begins) has no way to point: nothing is drawn for it. An arrowhead was asked of it, and the error stopped the whole map's drawing, leaving it empty.
   const d="M"+q.map(([x,y])=>x.toFixed(1)+","+y.toFixed(1)).join(" L"),[a,b]=[q[q.length-2],q[q.length-1]];
   const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dash=p.m==="G"?' stroke-dasharray="4 3"':dotted?' stroke-dasharray="0.1 5" stroke-linecap="round"':"";
-  const head=TURN[p.m]==="T"?`<path d="M-12,0 L-4,0 M-4,0 Q0,0 2,-7 M-4,0 Q0,0 2,7" stroke="${c}" stroke-width="${w}" fill="none" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`
-    :STILL[p.m]||p.m==="-"?`<rect x="-3" y="-6" width="5" height="12" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`
-    :`<path d="M-9,-5 L1,0 L-9,5 Z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})"/>`;
-  const fault=p.f?`<circle cx="${q[0][0].toFixed(1)}" cy="${q[0][1].toFixed(1)}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:"";
-  return `<path d="${d}" stroke="#fff" stroke-width="${w+5}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"${dash}/>${head}${fault}`;
+  const at=`transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)}) rotate(${ang.toFixed(0)})${f===1?"":` scale(${Math.pow(f,.7).toFixed(2)})`}"`; // the head grows with the line, less than in proportion
+  const head=TURN[p.m]==="T"?`<path d="M-12,0 L-4,0 M-4,0 Q0,0 2,-7 M-4,0 Q0,0 2,7" stroke="${c}" stroke-width="${w}" fill="none" ${at}/>`
+    :STILL[p.m]||p.m==="-"?`<rect x="-3" y="-6" width="5" height="12" rx="1" fill="${c}" stroke="#fff" stroke-width="1.2" ${at}/>`
+    :`<path d="M-9,-5 L1,0 L-9,5 Z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" ${at}/>`;
+  const fault=blame?`<circle cx="${q[0][0].toFixed(1)}" cy="${q[0][1].toFixed(1)}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1.2"/>`:"";
+  return `<path d="${d}" stroke="#fff" stroke-width="${+(w+5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"${dash}/>${head}${fault}`;
 }
-function diagram(r){ // one crash: each party's path up to the crash point, its severity there and a ring if after dark
-  const ring=dark(r)?`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/>`:"",dot=`<circle r="4.2" fill="${sevc(r.sv)}" stroke="/*?directions*/#fff/*/directions*//*!directions*/${r.child?css("--child"):"#fff"}/*/directions*/" stroke-width="2.5"/>`;
+// A crash's dot: its severity, and a ring if after dark.
+const dotOf=r=>{const ring=dark(r)?`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/>`:"",dot=`<circle r="4.2" fill="${sevc(r.sv)}" stroke="/*?directions*/#fff/*/directions*//*!directions*/${r.child?css("--child"):"#fff"}/*/directions*/" stroke-width="2.5"/>`;return ring+dot;};
+function diagram(r){ // one crash away from an intersection (for those at one, see cornerGroups): each party's path up to the crash point, and its dot there
   let g="",half=48;
   if(r.plan){const keep=TRAIL;
     for(const [p,pts] of r.plan.paths)g+=arrow(p,trail(pts,keep),r.plan.x,r.plan.y,r.plan.inferred&&p.k==="bicycle");
@@ -549,7 +553,7 @@ function diagram(r){ // one crash: each party's path up to the crash point, its 
   if(r.plan)r.p.filter(p=>p.b===null).forEach((p,i,a)=>{const t=i*2*Math.PI/Math.max(a.length,1);half=Math.max(half,24);g+=`<circle cx="${(11*Math.cos(t)).toFixed(1)}" cy="${(11*Math.sin(t)).toFixed(1)}" r="4.5" fill="#fff" stroke="${css(COL[p.k]||"--other")}" stroke-width="2.4"/>`;});
   return L_.divIcon({className:"cr",iconSize:[2*half,2*half],iconAnchor:[half-(r.ox||0),half-(r.oy||0)],popupAnchor:[r.ox||0,(r.oy||0)-6], // the pop-up opens at the drawn crash point, not the corner centre
 
-    html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"><circle class="hit" r="15" fill="transparent"/>${g}${ring}${dot}</svg>`});
+    html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"><circle class="hit" r="15" fill="transparent"/>${g}${dotOf(r)}</svg>`});
 }
 /*?own*/const one=x=>x.toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});/*/own*/const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // Distances as the site's pages give them, the metric figure beside: "about 490 feet (150 m)", to the nearest 10 feet (100 from
@@ -608,7 +612,7 @@ function popup(r){
     unclear:"The cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.",
     suggested:"The report does not say so"+(r.ws?`, but the movements point to it: ${esc(r.ws)}.`:", but the reported movements meet only with the cyclist on the wrong side.")}[s];
   const ws=s?`<div class="meta"><b>Wrong side: ${SIDE[s]}.</b> ${why}</div>`:"";
-  const caveats=(r.nomeet?'<div class="meta"><b>Movements as reported do not meet:</b> each party is drawn beside the intersection in its reported direction, and the dot shows /*?worst*/the injury/*/worst*//*!worst*/the crash/*/worst*/, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>':"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the curb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.ap?'<div class="meta"><b>Shown at the intersection:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the center line. This is not counted as wrong-side riding.</div>':"");
+  const caveats=(r.nomeet?/*?directions*/`<div class="meta"><b>Movements as reported do not meet:</b> ${r.si!==null&&SITE[r.si]?"no path is drawn, and the crash is in the count at the middle of the intersection":"each party is drawn in its reported direction, and the dot shows /*?worst*/the injury/*/worst*//*!worst*/the crash/*/worst*/"}, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>`/*/directions*//*!directions*/'<div class="meta"><b>Movements as reported do not meet:</b> each party is drawn beside the intersection in its reported direction, and the dot shows /*?worst*/the injury/*/worst*//*!worst*/the crash/*/worst*/, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>'/*/directions*/:"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the curb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.ap?'<div class="meta"><b>Shown at the intersection:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the center line. This is not counted as wrong-side riding.</div>':"");
   return `<div class="pop"><h3>${esc(r.st||"Location not named")}</h3>${out}<div class="meta">${esc(/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/)}, ${hour(r)}${r.com?" (school commute hours)":""}</div>${sv}<table>${rows||"<tr><td>No party records matched</td></tr>"}</table>${fault}<div class="meta">Collision type: ${tip(esc(r.coll),COLLTIP[r.coll])}/*?cause*/. ${tip("Cause recorded by police",TIPS.cause)}: ${esc(r.cause)}/*/cause*/.</div>/*?spot*/${r.sp?`<div class="meta">Part of the road: ${esc(r.sp)}.</div>`:""}/*/spot*//*?control*/${r.ct?`<div class="meta">Traffic control: ${esc(r.ct)}.</div>`:""}/*/control*/${ws}/*?directions*/<div class="meta"><b>The ${tip("collision diagram",TIPS.diagram)}</b>${level()<2?" (zoom in)":""} is a sketch from the reported directions and movements: where the paths meet is an estimate.</div>/*/directions*/${caveats}</div>`;
 }
 // Worst known injury; "0" (no injury) only if recorded, "" if no crash has a severity.
@@ -633,7 +637,61 @@ const modelSays=key=>{const u=unBy.get(key),k=rankAt.get(key),s=[];if(u)s.push(`
   if(k)s.push(`<div class="meta"><b>Risky intersection, rank ${k.c}.</b>${Number.isFinite(k.e)?` Our estimate for this intersection: ${abt(k.e)} bike crashes ${esc(PER)}.`:""}</div>`+rkLine(key,"meta"));return s.join("");};
 function sitePopup(s,rs){
   const ys=rs.map(r=>r.y),/*?worst*/sev=counted(rs,r=>r.sv&&SEV[r.sv]),/*/worst*//*?deaths*/died=rs.filter(r=>r.sv==="1").length,/*/deaths*/pats=counted(rs,r=>r.pk).slice(0,3),nd=rs.filter(dark).length;
-  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div>/*?worst*/<div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>/*/worst*//*?deaths*/${died?`<div class="meta"><b>${rs.length===1?"Someone died":`Someone died in ${died} of them`}</b></div>`:""}/*/deaths*/${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(up(atCorner(inWords(k))))}</td></tr>`).join("")}</table>`:""}${modelSays(at(s.lat,s.lon))}${level()<2?`<div class="meta zoom"><a href="#" data-zoom="${s.lat},${s.lon}">/*?directions*/Zoom in to its collision diagrams/*/directions*//*!directions*/Zoom in to its crashes/*/directions*/</a></div>`:""}</div>`;
+  return `<div class="pop"><h3>${esc(s.n||"Intersection")}</h3><div class="meta">${rs.length} bike crash${rs.length===1?"":"es"}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div>/*?worst*/<div class="meta">${sev.map(([k,n])=>`${esc(k)}: ${n}`).join("; ")}</div>/*/worst*//*?deaths*/${died?`<div class="meta"><b>${rs.length===1?"Someone died":`Someone died in ${died} of them`}</b></div>`:""}/*/deaths*/${pats.length?`<table>${pats.map(([k,n])=>`<tr><td class="n">${n}</td><td>${esc(up(atCorner(inWords(k))))}</td></tr>`).join("")}</table>`:""}${modelSays(at(s.lat,s.lon))}${level()<2/*?directions*/||shutAt(s.i)/*/directions*/?`<div class="meta zoom"><a href="#" data-zoom="${s.lat},${s.lon}">/*?directions*/Zoom in to its collision diagrams/*/directions*//*!directions*/Zoom in to its crashes/*/directions*/</a></div>`:/*?directions*/""/*/directions*//*!directions*/ones(rs,r=>r.pk?": "+esc(briefly(r.pk)):"")/*/directions*/}</div>`;
+}
+// A list of crashes in a pop-up, the newest first: each opens that crash's own pop-up where its mark is (see the click on data-one).
+const ones=(rs,say=()=>"")=>`<ul class="ones">${rs.slice().sort((a,b)=>when(b)-when(a)).map(r=>`<li><span class="sevdot" style="background:${sevc(r.sv)}"></span><a href="#" data-one="${IDX.get(r)}">${esc(/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/)}, ${hour(r)}</a>${say(r)}</li>`).join("")}</ul>`;
+/*?walking*/// Beside an intersection's circle a kind of pedestrian crash is written short: the driver's movement, then where the pedestrian was
+// (walking.kinds). A kind with other words is written as the lists write it.
+const DROVE={"driver turning left":"Left turn","driver turning right":"Right turn","driver going straight":"Straight","driver backing up":"Backing up","vehicle parked":"Parked vehicle","vehicle stopped":"Stopped vehicle","driver making another or unstated movement":"Other movement","more than one moving vehicle":"Several vehicles","more than one parked or stopped vehicle":"Several stopped vehicles","no motor vehicle recorded":"No vehicle"},
+  WALKED={"in a crosswalk at an intersection":"in crosswalk","in a crosswalk away from an intersection":"mid-block crosswalk","crossing outside a crosswalk":"outside crosswalk","in the road or on its shoulder":"in the road","not in the road":"off the road","by a school bus":"by a school bus","action not stated":""};
+const briefly=k=>{const [d,w]=String(k).split("; pedestrian ");return w!==undefined&&d in DROVE&&w in WALKED?DROVE[d]+(WALKED[w]?", "+WALKED[w]:""):up(inWords(k));};
+/*/walking*//*!walking*/const briefly=k=>up(inWords(k)); // a kind of crash as it is written beside an intersection's circle
+/*/walking*/const more=n=>`+${n} more`;
+// Whether an intersection is drawn as its numbered circle at diagram zoom (see cornerGroups), in the layout last made.
+const shutAt=si=>{const g=GROUPS.get(si);return !!g&&g[0].t==="c";};
+/*?directions*/// What the mark of several crashes drawn as one says: how many, what they have in common, and each of them.
+function likePopup(s,rs){const ys=rs.map(r=>r.y),nd=rs.filter(dark).length,pk=rs.every(r=>r.pk===rs[0].pk)?rs[0].pk:"";
+  return `<div class="pop"><h3>${rs.length} crashes like this</h3><div class="meta">${esc(s.n||"Intersection")}, ${Math.min(...ys)}${Math.max(...ys)>Math.min(...ys)?"–"+Math.max(...ys):""}${nd?`; ${nd} after dark`:""}</div>${pk?`<div class="meta">${esc(up(atCorner(inWords(pk))))}</div>`:""}<div class="meta">Their reports give the same directions and movements, so they are drawn once. Choose a crash for its details.</div>${ones(rs)}</div>`;}
+// What the count of the crashes not drawn says: why they are not, a way to see those left out for room, and each of them.
+function morePopup(s,g){const once=g.once,und=g.n-once;
+  return `<div class="pop"><h3>${g.n} ${once?"more ":""}${g.n===1?"crash here is":"crashes here are"} not drawn</h3>`+
+    (once?`<div class="meta"><b>${once} left out for room.</b> At a busy intersection only the diagrams that repeat most are drawn, ${FOLDED} at most. <a href="#" role="button" data-faint="${s.i}">${faintAt===s.i?"Hide them again":once===1?"Show it faintly":"Show them faintly"}</a></div>`:"")+
+    (und?`<div class="meta"><b>${und} cannot be drawn.</b> The report gives no direction for the cyclist, or the movements as reported do not meet.</div>`:"")+
+    `<div class="meta">Choose a crash for its details.</div>${ones(g.rs,r=>r.pk?": "+esc(inWords(r.pk)):"")}</div>`;}
+/*/directions*/// The marks of an intersection's groups at diagram zoom (see cornerGroups).
+const pin=(x,y,half,hit,g)=>L_.divIcon({className:"cr",iconSize:[2*half,2*half],iconAnchor:[half-x,half-y],popupAnchor:[x,y-6], // the pop-up opens at the mark, not at the middle of the intersection
+  html:`<svg width="${2*half}" height="${2*half}" viewBox="${-half} ${-half} ${2*half} ${2*half}"><circle class="hit" r="${hit}" fill="transparent"/>${g}</svg>`});
+// A count on a circle in the color of the worst injury among its crashes, as the neighborhood view draws an intersection.
+function tally(n,R,rs){const sv=/*?worst*/worst(rs)/*/worst*//*!worst*/""/*/worst*/,w=/*?worst*/"12".includes(sv||"-")/*/worst*//*!worst*/false/*/worst*/;
+  return `<circle r="${R.toFixed(1)}" fill="${sevc(sv)}" stroke="${inPrint?"#111":w?"#fff":edge(sv)}" stroke-width="${w?2:1.2}"/>/*?deaths*/${worst(rs)==="1"?`<circle cx="${(-R*.71).toFixed(1)}" cy="${(-R*.71).toFixed(1)}" r="3" fill="${sevc("1")}"/>`:""}/*/deaths*/<text y="4.3" text-anchor="middle" font-size="12.5" font-weight="700" fill="${w?"#fff":"#1a1a1a"}">${n}</text>`;}
+// The parties of a drawing with no direction recorded: a ring each beside its dot, R from its middle.
+const blanks=(r,R)=>r.p.filter(p=>p.b===null).map((p,i,a)=>{const t=i*2*Math.PI/Math.max(a.length,1);return `<circle cx="${(R*Math.cos(t)).toFixed(1)}" cy="${(R*Math.sin(t)).toFixed(1)}" r="4.5" fill="#fff" stroke="${css(COL[p.k]||"--other")}" stroke-width="2.4"/>`;}).join("");
+// In the order they are drawn, each as {m}, with what it is (t: a group's letter, "a" for the arrows, "l" for written lines) and, for a mark with a pop-up, the crash or the intersection it stands for (of), what
+// the pop-up says (html) and whether it stands for several crashes (many: `of` is then the first of them, rs). `pane`: for a view of
+// the model's corners, which draws them in a pane of its own (see ovDiagrams).
+function cornerMarks(si,gs,pane){
+  const s=SITE[si],ll=[s.lat,s.lon],out=[],o=pane?{pane}:{},name=s.n||"Intersection",dim=g=>g.rs.every(faded)?.2:g.rs.every(outside)?.75:1,
+    named=r=>`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`;
+/*?directions*/  // Every arrow is under every dot, the commonest drawing's over the others'; a folded drawing shown on request is thin and faint.
+  // An arrow stops at the edge of a count. A party's dot on the tail says at fault only where every crash of the drawing has it so.
+  const keep=arrowLen(),arrows=gs.filter(g=>g.t==="d"||g.t==="f").sort((a,b)=>(a.t==="f"?0:a.n)-(b.t==="f"?0:b.n)).map(g=>{const q=g.rs[0].plan,back=g.t==="d"&&g.n>1?badge(g.n)-3.5:0;
+    return `<g transform="translate(${g.x},${g.y})" opacity="${g.t==="f"?.35:dim(g)}">${[...q.paths].map(([p,pts])=>arrow(p,trail(short(pts,back),keep),q.x,q.y,q.inferred&&p.k==="bicycle",g.t==="f"?.6:heavy(g.n),g.t==="d"&&(g.n>1?g.rs.every(r=>r.p.some(x=>x.k===p.k&&x.b===p.b&&x.m===p.m&&x.f)):!!p.f))).join("")}</g>`;}).join("");
+  // The arrows' picture is a block: left in a line of text, a picture this small sits on the line's baseline, some 12 pixels below the dots.
+  if(arrows)out.push({t:"a",m:L_.marker(ll,{...o,interactive:false,keyboard:false,zIndexOffset:-5000,icon:L_.divIcon({className:"cr",iconSize:[0,0],iconAnchor:[0,0],html:`<svg width="1" height="1" style="display:block">${arrows}</svg>`})})});
+  for(const g of gs)if(g.t==="f"){const r=g.rs[0],m=L_.marker(ll,{...o,icon:pin(g.x,g.y,10,9,`<circle r="3" fill="${sevc(r.sv)}" stroke="#fff" stroke-width="1" opacity=".7"/>`),title:named(r)});
+    m.on("click",()=>listPopup(drawnAt(r),g.n>1?likePopup(s,g.rs):popup(r),undefined,g.n>1?undefined:r));out.push({t:"f",m});}
+/*/directions*/  for(const g of gs.filter(g=>g.t!=="f").sort((a,b)=>(a.t==="d")-(b.t==="d")||a.n-b.n)){const r=g.rs[0];
+    if(g.t==="c"){const R=radius(g.n);
+      out.push({t:"c",m:L_.marker(ll,{...o,icon:pin(0,0,Math.ceil(R+5),R+2,tally(g.n,R,g.rs)+(g.rs.some(x=>x.child)?`<circle r="${(R+2.5).toFixed(1)}" fill="none" stroke="${css("--child")}" stroke-width="2"/>`:"")),title:`${name}, ${crashes(g.n)}`,opacity:dim(g)}),of:s,html:()=>sitePopup(s,g.rs)});
+      if(g.at)out.push({t:"l",m:L_.marker(ll,{...o,interactive:false,keyboard:false,opacity:dim(g),icon:L_.divIcon({className:g.at.dx+g.at.w<0?"says l":"says",iconSize:[g.at.w,g.at.h],iconAnchor:[-g.at.dx,-g.at.dy],html:g.lines.map(t=>`<div>${esc(t).replace(/^(\d+) /,"<b>$1</b> ")}</div>`).join("")})})});}
+/*?directions*/    else if(g.n===1&&g.t==="d")out.push({t:g.t,m:L_.marker(ll,{...o,icon:pin(g.x,g.y,16,15,dotOf(r)+blanks(r,11)),title:named(r),opacity:dim(g)}),of:r,html:()=>popup(r)});
+    else if(g.t==="d"){const R=badge(g.n)-1.5;
+      out.push({t:"d",m:L_.marker(ll,{...o,icon:pin(g.x,g.y,Math.ceil(R+11),R+2,tally(g.n,R,g.rs)+blanks(r,R+6)),title:`${name}: ${g.n} crashes drawn as one`,opacity:dim(g)}),of:r,many:true,rs:g.rs,html:()=>likePopup(s,g.rs)});}
+    else{const t=(g.once?"+":"")+g.n,W=5+3.6*t.length; // a box, not a circle: a ring round an intersection (a corner the city changed, one that stands out) can be dashed too
+      out.push({t:"m",m:L_.marker(ll,{...o,icon:pin(0,0,Math.ceil(W+3),Math.max(W,10)+2,`<rect x="${-W}" y="-8.5" width="${2*W}" height="17" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="4" text-anchor="middle" font-size="11.5" font-weight="700" fill="#333">${t}</text>`),title:`${name}: ${g.n} ${g.once?"more ":""}crash${g.n===1?"":"es"} not drawn`,opacity:dim(g)}),of:r,many:true,rs:g.rs,html:()=>morePopup(s,g)});}
+/*/directions*/  }
+  return out;
 }
 const L_=window.L;
 /*?langs*/// Where the page stood in the other language, when the toggle brought us here; else the address says.
@@ -687,7 +745,7 @@ const drawnOf=(g,m)=>new Map([...m].filter(([,c])=>g.getLayers().includes(c))),/
 // words about it go (see head); so does that corner leaving the window (see draw). inWin: the corner is in the window.
 let sel="",selMark=null,spot="",pick=""; // pick: the key (k) of the crash whose pop-up is open; selMark: the mark the pop-up is bound to, if it is one
 const inWin=k=>map.getBounds().contains(k.split(",").map(Number));
-map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;selMark=s&&s.corner?s:null;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&(p.options.of||o&&SITE[o.i]!==o&&o||{}).k||"";if(sel&&spot){spot="";draw();}else if(sel)renumber();address();});
+map.on("popupopen",e=>{const p=e.popup,s=p._source,o=s&&s.of;selMark=s&&s.corner?s:null;sel=p.options.corner||(s&&s.corner)||(o&&SITE[o.i]===o?at(o.lat,o.lon):"");pick=!sel&&(p.options.of||o&&SITE[o.i]!==o&&!s.many&&o||{}).k||"";if(sel&&spot){spot="";draw();}else if(sel)renumber();address();});
 map.on("popupclose",()=>{sel="";selMark=null;pick="";address();setTimeout(()=>{/*?calm*/trim();/*/calm*/renumber();});});/*?calm*/ // its circle goes too, if not one of the first, once the pop-up is off the map (and its number: see named)/*/calm*/
 // The circle of a model view whose pop-up is open: the mark itself, as two can share a place at 5 decimals. Of a pop-up opened from an
 // address alone, the first listed there. openRank: its number in the view's list, if it has one.
@@ -1263,16 +1321,21 @@ const drawnR=(m,key)=>m.has(key)?m.get(key).getRadius():6;
 // window are drawn, and kept while the map moves at one zoom; a diagram whose pop-up is open stays, and a new zoom gives its
 // pop-up to the diagram of the same crash.
 {const dp=map.createPane("ovd");dp.style.zIndex=445;} // above the model's circles (corners, 440), below the marks' lines (455)
-const ovDia=L_.layerGroup(),ovOf=new Map();let ovZ=null;
+const ovDia=L_.layerGroup(),ovOf=new Map();let ovZ=null,ovF=null; // ovF: the intersection whose folded drawings the marks were made showing (see faintAt)
 function ovDiagrams(on){
   if(!on){ovDia.remove();ovDia.clearLayers();ovOf.clear();ovZ=null;return;}
-  ovDia.addTo(map);layout(DATA);const z=map.getZoom(),size=map.getSize();let pop=null,popR=null;
-  if(z!==ovZ){ovZ=z;for(const [r,m] of ovOf)if(m.isPopupOpen()){pop=m.getPopup();popR=r;m.unbindPopup();}ovDia.clearLayers();ovOf.clear();}
-  const near=r=>{const q=drawnPx(r);return q.x>=-80&&q.y>=-80&&q.x<=size.x+80&&q.y<=size.y+80;};
-  for(const [r,m] of ovOf)if(!near(r)&&!m.isPopupOpen()){ovDia.removeLayer(m);ovOf.delete(r);}
-  for(const r of DATA)if(!ovOf.has(r)&&(r===popR||near(r)))
-    ovOf.set(r,L_.marker(where(r),{pane:"ovd",icon:diagram(r),title:`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`}).bindPopup(()=>popup(r)).addTo(ovDia));
-  if(pop){const m=ovOf.get(popR);pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(popup(popR));pop.options.autoPan=true;}}
+  ovDia.addTo(map);layout(DATA);const z=map.getZoom(),size=map.getSize(),open=ms=>ms.find(m=>m.of&&m.isPopupOpen());let pop=null,was=null;
+  if(z!==ovZ||faintAt!==ovF){ovZ=z;ovF=faintAt;for(const ms of ovOf.values()){const m=open(ms);if(m){pop=m.getPopup();was=m;m.unbindPopup();}}ovDia.clearLayers();ovOf.clear();}
+  // Kept by what they are of: a crash away from an intersection, or an intersection (all its marks: see cornerMarks).
+  const near=q=>q.x>=-80&&q.y>=-80&&q.x<=size.x+80&&q.y<=size.y+80,nearby=k=>SITE[k.i]===k?near(map.latLngToContainerPoint([k.lat,k.lon])):near(drawnPx(k));
+  const put=(k,ms)=>ovOf.set(k,ms.map(x=>{if(x.of){x.m.of=x.of;x.m.many=!!x.many;x.m.html=x.html;x.m.bindPopup(x.html);}return x.m.addTo(ovDia);}));
+  for(const [k,ms] of ovOf)if(!nearby(k)&&!open(ms)){for(const m of ms)ovDia.removeLayer(m);ovOf.delete(k);}
+  for(const r of DATA)if(!r.g&&!ovOf.has(r)&&(was&&was.of===r||nearby(r)))
+    put(r,[{m:L_.marker(where(r),{pane:"ovd",icon:diagram(r),title:`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`}),of:r,html:()=>popup(r)}]);
+  for(const [si,gs] of GROUPS){const s=SITE[si];if(!ovOf.has(s)&&(was&&(was.of===s||gs.some(g=>g.rs.includes(was.of)))||nearby(s)))put(s,cornerMarks(si,gs,"ovd"));}
+  // The pop-up that was open goes to the mark that now stands for the same crash, crashes or intersection; with none, it closes.
+  if(pop){const m=[...ovOf.values()].flat().find(m=>m.of===was.of&&!m.many===!was.many);
+    if(m){pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(m.html);pop.options.autoPan=true;}else map.closePopup(pop);}}
 function drawMarks(){sizeModel();const v=shown(),lv=level(),crash=v!=="crashes"&&marked.has("crashes");
   stDraw();if(crash&&lv<2&&v!=="streets"){makeOv();ovCrash.addTo(map);}else ovCrash.remove();
   ovDiagrams(crash&&lv===2);
@@ -1431,12 +1494,13 @@ document.addEventListener("focusin",uncover);
 function listPopup(s,html,corner,of){const p=L_.popup({autoPan:false,corner,of}).setLatLng([s.lat,s.lon]);p.zoom=map.getZoom();p.spot=s; // where it is and the zoom it was placed at: one crash's is placed again at another (see draw)
   p.again=()=>{const q=listPopup(p.spot,p.html,corner,of);q.zoom=p.zoom;return q;};return fitPop(p,html);}
 // What a corner's pop-up says among the recorded crashes: its crashes that match the filters or, where none does, that none does.
-// Nothing ("") where it has no pop-up: among the collision diagrams, which show its crashes themselves; out of the window; and while
+// Nothing ("") where it has no pop-up: among the collision diagrams, where its crashes are drawn themselves (not while it is
+// still its numbered circle there: see cornerGroups); out of the window; and while
 // a year is at fault, when the header gives the reason that no crash is shown. A pop-up opens with these words, however it is opened,
 // keeps to them at each drawing and closes when there are none (see draw): so a page opened at its address says the same.
 const noneHere=n=>`<b>${esc(n)}</b><br>No bike crash here matches the filters.`;
 const siteAt=k=>siteBy.get(k);
-const cornerSays=k=>{if(level()>1||yearFault().says||!inWin(k))return "";
+const cornerSays=k=>{if(level()>1&&!(siteAt(k)&&shutAt(siteAt(k).i))||yearFault().says||!inWin(k))return "";
   const s=siteAt(k),rs=s?DATA.filter(keep).filter(r=>r.si===s.i):[];if(rs.length)return sitePopup(s,rs);
   const x=s||sIndex().corners.find(e=>at(e.la,e.lo)===k);return x?noneHere(x.n||"Intersection")+(MARGIN&&$("area").value==="la"&&(rs=>rs.length>0&&rs.every(r=>!r.la))(crashesAt(k))?"<br>Its crashes are beyond the city boundary. Choose the wider Area to see them.":"")+modelSays(k):"";};
 // Each row of a list holds a button, reached by Tab and worked by Enter or Space, with a key (data-f) by which it is found
@@ -1483,18 +1547,31 @@ byId("view").addEventListener("change",()=>{spot="";showView(shown());});
 // A corner's pop-up leads to its crashes: the recorded crashes at that place, close enough for the collision diagrams. The reader is
 // not to arrive at an empty map: where the Area filter would hide any of the corner's crashes, Area is widened to all the map holds.
 // The other filters stay as they were, and while any is on the header says so beside the count, with a way to every crash there (see head).
-const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";spot=key;showView("crashes",[ll,18]);};
+// openZoom: the zoom at which an intersection's crashes are drawn (see opensAt), as close as the map goes: of the crashes that match
+// the filters, or of all of them (`every`), which a view of the model's corners draws.
+const openZoom=(k,every=shown()!=="crashes")=>{const s=siteBy.get(k),rs=s?DATA.filter(r=>r.si===s.i&&(every||keep(r))):[];
+  return Math.min(map.getMaxZoom?map.getMaxZoom():20,DIRECTED&&rs.length?opensAt(rs,scale()*Math.pow(2,17-map.getZoom()),pinned):17);};
+const seeAt=ll=>{const key=at(ll[0],ll[1]);if($("area").value==="la"&&crashesAt(key).some(r=>!r.la))$("area").value="all";spot=key;showView("crashes",[ll,Math.max(18,openZoom(key,false))]);};
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-see]"):null;if(!a)return;e.preventDefault();seeAt(a.dataset.see.split(",").map(Number));});
 // A kind that stands out at a corner: its crashes, with the others drawn faint.
 // One pick at a time: the kind's takes the place of a picked pattern. The filters go back to the start where they would
 // hide any of its crashes, so the pick is never empty (KM-02); Area is widened as for any corner (seeAt).
 const seeKind=c=>{const k=KINDS.find(x=>x.c===c);if(!k)return;hi="";
   if(k.ix.some(i=>DATA[i]&&!keep(DATA[i])))for(const [i,v] of START){if(i==="area")continue;if(BOXES.includes(i))$(i).checked=v;else $(i).value=v;}
-  seeAt([k.lat,k.lon]);hk=new Set(k.ix.map(i=>DATA[i]).filter(Boolean));hkName=`${inWords(k.k)}, at ${k.n}`;draw();};
+  seeAt([k.lat,k.lon]);hk=new Set(k.ix.map(i=>DATA[i]).filter(Boolean));hkName=`${inWords(k.k)}, at ${k.n}`;
+  {const z=openZoom(at(k.lat,k.lon),false);if(z>map.getZoom())putAt([[k.lat,k.lon],z]);} // the kind's crashes are never folded away (see drawings): they may take more room
+  draw();};
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-kind]"):null;if(!a)return;e.preventDefault();seeKind(+a.dataset.kind);});
-// An intersection's pop-up goes straight to its collision diagrams: the map centred on it at the first diagram zoom (see level).
+// An intersection's pop-up goes straight to its collision diagrams: the map centred on it at the first zoom that draws them (see openZoom).
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-zoom]"):null;if(!a)return;e.preventDefault();
-  map.closePopup();byId("map").focus({preventScroll:true});map.setView(a.dataset.zoom.split(",").map(Number),Math.max(map.getZoom(),17));});
+  const ll=a.dataset.zoom.split(",").map(Number);map.closePopup();byId("map").focus({preventScroll:true});map.setView(ll,Math.max(map.getZoom(),openZoom(at(ll[0],ll[1]))));});
+// A crash chosen from a list in a pop-up (see ones) opens its own pop-up where it is drawn, as a row of "Crashes in view" does.
+// Chosen by keyboard, the pop-up takes the focus, so that it is read out.
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-one]"):null;if(!a)return;e.preventDefault();
+  const r=DATA[+a.dataset.one];if(!r)return;const p=listPopup(drawnAt(r),popup(r),undefined,r),w=!e.detail&&p._contentNode;if(w){w.tabIndex=-1;w.focus({preventScroll:true});}});
+/*?directions*/// The count of the crashes not drawn shows those left out for room, drawn faint, or puts them away: one intersection's at a time (see cornerGroups).
+document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest("a[data-faint]"):null;if(!a)return;e.preventDefault();faintAt=faintAt===+a.dataset.faint?null:+a.dataset.faint;draw();});
+/*/directions*/
 // The short credit line of a narrow map leads to the whole credits, without changing the address.
 document.addEventListener("click",e=>{const a=e.target&&e.target.closest?e.target.closest('a[href="#credits"]'):null;if(!a)return;e.preventDefault();sheet(true); // on a phone the credits are under the raised sheet
   byId("credits").scrollIntoView({block:"end"});byId("credits").focus({preventScroll:true});});
@@ -1654,23 +1731,128 @@ const dotK=(z=map.getZoom())=>Math.max(fitted(DOTS,z<=14.5?.35:.17,z),z<=12.5?.3
 const dotR=n=>dotK()*radius(n),midR=r=>Math.max(1.5,dotK()*MIDR(r));
 // The count is on a dot of the neighborhood view that it fits in; COUNTS: the fewest crashes that have it at this zoom.
 const withCount=(lv,n)=>lv===1&&n>1&&dotR(n)>=8,COUNTS=()=>{let n=2;while(!withCount(1,n))n++;return n;};
-function layout(rows){ // collision diagrams: each crash at its crash point (see plan)
-  const seen={},queue={},arms={};
-  for(const r of rows){r.plan=null;r.nomeet=false;
-    if(r.si!==null&&SITE[r.si]){
-      const bike=r.p.find(p=>p.k==="bicycle"),b=bike&&bike.b!==null?bike.b:null;
-      if(b===null){const n=queue[r.si]=(queue[r.si]||0)+1;const a=(n-1)*1.1;r.ox=Math.round(22*Math.cos(a)+Math.floor((n-1)/6)*14*Math.cos(a));r.oy=Math.round(22*Math.sin(a)+Math.floor((n-1)/6)*14*Math.sin(a));continue;}
-      // At its crash point; repeats at about the same point fan out around it, each about a
-      // diagram's width from the others however many there are (a sunflower's spacing: the
-      // distance grows with the square root of the count), so that each can be told apart.
-      r.plan=fit(r)==="nomeet"?{nomeet:true}:plan(r,scale(),fit(r)==="against");
-      if(r.plan&&r.plan.nomeet){r.plan=null;r.nomeet=true;const n=queue[r.si]=(queue[r.si]||0)+1;const a=(n-1)*1.1;r.ox=Math.round(22*Math.cos(a)+Math.floor((n-1)/6)*14*Math.cos(a));r.oy=Math.round(22*Math.sin(a)+Math.floor((n-1)/6)*14*Math.sin(a));continue;}
-      const key=r.si+":"+Math.round(r.plan.x/10)+","+Math.round(r.plan.y/10),m=arms[key]=(arms[key]||0)+1,a=(m-1)*2.4,sp=m>1?22*Math.sqrt(m):0;
-      r.ox=Math.round(r.plan.x+sp*Math.cos(a));r.oy=Math.round(r.plan.y+sp*Math.sin(a));continue;}
-    r.plan=fit(r)==="nomeet"?{nomeet:true}:fit(r)===null?null:plan(r,scale(),fit(r)==="against"); // away from an intersection: drawn at the recorded point, lanes as at a corner
-    if(r.plan&&r.plan.nomeet){r.plan=null;r.nomeet=true;}
-    const k=Math.round(r.lat*8000)+","+Math.round(r.lon*6500),n=seen[k]=(seen[k]||0)+1; // fan out mid-block crashes at one point
+// Collision diagrams at an intersection. An intersection is read for what repeats there, so:
+//  - crashes that would be drawn alike (alike) are one drawing with their count on its dot, its arrows the heavier the more there are;
+//  - where there are more than FOLD different drawings, some of them repeated, the repeated ones alone are drawn (FOLDED at most,
+//    the commonest first). The others, and the crashes that cannot be drawn (no direction for the cyclist, or movements that do
+//    not meet), are one count at the middle of the intersection, whose pop-up lists them and can show them faintly;
+//  - the drawings are there only while the map has room for them (ROOM, by zoom): until then the intersection is the numbered
+//    circle of the neighborhood view, and its pop-up zooms to where it opens (opensAt);
+//  - drawings that would lie on one another are set side by side (sideBySide), and none is moved further than that takes.
+// A map with no directions has nothing to draw: there an intersection with several crashes is its numbered circle with, beside
+// it, the kinds of crash that repeat there (repeats), where there is room to write them (seat).
+const DIRECTED=/*?directions*/true/*/directions*//*!directions*/false/*/directions*/; // whether the records give the directions that a collision diagram is drawn from
+const FOLD=6,FOLDED=5,ROOM={17:3,18:6,19:14},APART=9.5,ALONG=.94,LINEW=330,LINEH=15; // APART: pixels between two arrows side by side, at the usual width; ALONG: the cosine of 20 degrees, within which two arrows run the same way; LINEW, LINEH: the most room a written line takes
+function heavy(n){return n>1?1+.3*Math.sqrt(n-1):1;} // a drawing of n crashes: how many times wider its arrows are
+function badge(n){return n>1?6+2.4*Math.sqrt(n):6;} // and the room its dot takes, with its count
+function hurt(r){return r.sv&&r.sv!=="0"?+r.sv:r.sv==="0"?8:9;} // the worst injury first; none after any, not stated last
+function alike(r){ // what makes two crashes at an intersection one drawing: how their paths were made to meet, and each party's kind, heading, movement and side
+  const rear=r.coll==="rear end",bike=r.p.find(p=>p.k==="bicycle"&&p.b!==null),say=p=>[p.k,p.b,p.m,p.wr?1:0,rear&&p.f?1:0].join(",");
+  return [fit(r),r.ws?1:0,r.wc?1:0,r.wu?1:0,rear?1:0,bike?say(bike):"",...r.p.filter(p=>p!==bike).map(say).sort()].join("|");
+}
+// An intersection's crashes at k pixels a metre, sorted: those drawn (ds: each drawing's crashes, the commonest drawing first, and
+// in each the worst injury, then the newest, first), those folded away, and those that cannot be drawn (aside). `pinned` says which
+// crashes the reader has picked (a pattern, a kind): a drawing with one is never folded away. plans: each crash's plan, if it has one;
+// unmet: the crashes whose reported movements do not meet.
+function drawings(rs,k,pinned=()=>false){
+  const by=new Map(),plans=new Map(),unmet=new Set(),aside=[];
+  for(const r of rs){const bike=r.p.find(p=>p.k==="bicycle"),f=DIRECTED&&bike&&bike.b!==null?fit(r):null,q=f&&f!=="nomeet"?plan(r,k,f==="against"):null;
+    if(!q||q.nomeet){if(f==="nomeet"||q)unmet.add(r);aside.push(r);continue;}
+    plans.set(r,q);const key=alike(r);if(!by.has(key))by.set(key,[]);by.get(key).push(r);}
+  let ds=[...by.values()].map(d=>d.sort((a,b)=>hurt(a)-hurt(b)||when(b)-when(a))).sort((a,b)=>b.length-a.length||hurt(a[0])-hurt(b[0])||when(b[0])-when(a[0])),folded=[];
+  if(ds.length>FOLD&&(ds[0].length>1||ds.some(d=>d.some(pinned)))){const stays=new Set(ds.filter((d,i)=>d.length>1&&i<FOLDED||d.some(pinned)));folded=ds.filter(d=>!stays.has(d));ds=ds.filter(d=>stays.has(d));}
+  return {ds,folded,aside,plans,unmet};
+}
+// The first of the diagram zooms at which an intersection's crashes are drawn (see cornerGroups): where its pop-up's link takes the
+// map. k17: the pixels a metre at zoom 17.
+function opensAt(rs,k17,pinned){
+  for(let z=17;z<20;z++){const {ds,folded,aside}=drawings(rs,k17*Math.pow(2,z-17),pinned);if(ds.length+(folded.length||aside.length?1:0)<=ROOM[z])return z;}
+  return 20;
+}
+function repeats(rs){ // the kinds of crash that repeat among an intersection's crashes, the commonest first and three at most, and how many crashes are of none of them
+  const c=counted(rs,r=>r.pk).filter(([,n])=>n>1).slice(0,3);return {c,rest:rs.length-c.reduce((t,[,n])=>t+n,0)};
+}
+// Drawings (gs: each with its place x, y, its dot's room r, its count n and where its arrows end and head: ends) set side by side
+// where they would lie on one another. `fixed`, the count at the middle, stays where it is; `reach` is the length of an arrow.
+function sideBySide(gs,fixed,reach){
+  const all=[...(fixed?[{x:0,y:0,r:fixed.r,n:1,fixed:true,ends:[]}]:[]),...gs];
+  for(let turn=0;turn<120;turn++){let moved=false;
+    for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const a=all[i],b=all[j],wa=a.fixed?0:b.n/(a.n+b.n),wb=a.fixed?1:a.n/(a.n+b.n);let mx=0,my=0; // the drawing of fewer crashes gives way more
+      // Arrows that run the same way on top of each other: side by side, just far enough apart to tell them apart.
+      for(const pa of a.ends)for(const pb of b.ends){const c=pa.hx*pb.hx+pa.hy*pb.hy;if(Math.abs(c)<ALONG)continue;
+        const dx=b.x+pb.ex-(a.x+pa.ex),dy=b.y+pb.ey-(a.y+pa.ey),along=dx*pa.hx+dy*pa.hy,across=-dx*pa.hy+dy*pa.hx;
+        const lo=c>0?along-reach:along,hi=c>0?along:along+reach; // b's arrow along a's line, where a's runs from -reach to 0
+        if(Math.min(hi,0)-Math.max(lo,-reach)<.25*reach)continue; // together for under a quarter of their length
+        const need=APART*(pa.w+pb.w)/2;if(Math.abs(across)>=need)continue;
+        const push=(need-Math.abs(across))*(Math.abs(across)>.05?Math.sign(across):1)*.5;mx+=-pa.hy*push;my+=pa.hx*push;}
+      // One drawing's arrow does not run under another's dot, where the two run the same way.
+      if(!a.fixed){const clear=(m,o)=>{let vx=0,vy=0;
+          for(const po of o.ends){const dx=m.x-(o.x+po.ex),dy=m.y-(o.y+po.ey),along=dx*po.hx+dy*po.hy,across=-dx*po.hy+dy*po.hx;
+            if(along>-(o.r+2)||along<-reach-2||!m.ends.some(pm=>Math.abs(pm.hx*po.hx+pm.hy*po.hy)>=ALONG))continue;
+            const need=m.r+2+2.6*po.w;if(Math.abs(across)>=need)continue;
+            const push=(need-Math.abs(across))*(Math.abs(across)>.05?Math.sign(across):1)*.5;vx+=-po.hy*push;vy+=po.hx*push;}
+          return [vx,vy];},va=clear(a,b),vb=clear(b,a);mx+=vb[0]-va[0];my+=vb[1]-va[1];}
+      // The dots and counts themselves never touch.
+      {const need=a.r+b.r+2;let dx=b.x+mx-a.x,dy=b.y+my-a.y,d=Math.hypot(dx,dy);
+        if(d<need){if(d<.01){const t=(i*7+j)*2.4;dx=Math.cos(t);dy=Math.sin(t);d=1;}const push=(need-d)/d*.6;mx+=dx*push;my+=dy*push;}}
+      if(Math.abs(mx)+Math.abs(my)<.05)continue;
+      a.x-=mx*wa;a.y-=my*wa;b.x+=mx*wb;b.y+=my*wb;moved=true;}
+    if(!moved)break;}
+}
+// One intersection's crashes (rs, as the filters leave them) at k pixels a metre, with room for `room` drawings whose arrows are
+// `reach` pixels long: the groups its marks are drawn from. Each crash is given its plan, its group (g) and where its mark is,
+// from the middle of the intersection (ox, oy). A group is a drawing ("d": one crash, or several drawn alike), the count of the
+// crashes not drawn ("m": once of them were folded away), an intersection with no room for its drawings or nothing to draw
+// ("c") or, where the reader asked to see them (`shown`), a folded drawing drawn faint ("f").
+function cornerGroups(rs,k,room,reach,pinned,shown){
+  const {ds,folded,aside,plans,unmet}=drawings(rs,k,pinned),rest=[...folded.flat(),...aside];
+  for(const r of rs){r.plan=plans.get(r)||null;r.nomeet=unmet.has(r);r.g=null;r.ox=0;r.oy=0;}
+  if(!DIRECTED&&rs.length<2)return []; // one crash and nothing to draw: its own dot, as away from an intersection
+  if(!DIRECTED||ds.length+(rest.length?1:0)>room){const g={t:"c",rs,n:rs.length,x:0,y:0,says:DIRECTED?null:repeats(rs)};for(const r of rs)r.g=g;return [g];}
+  const ends=q=>[...q.paths.values()].filter(pts=>pts.length>1).map(pts=>{const [a,e]=pts.slice(-2),d=Math.hypot(e[0]-a[0],e[1]-a[1])||1;return {ex:e[0]-q.x,ey:e[1]-q.y,hx:(e[0]-a[0])/d,hy:(e[1]-a[1])/d};});
+  const gs=ds.map(d=>({t:"d",rs:d,n:d.length,x:d[0].plan.x,y:d[0].plan.y,r:badge(d.length),ends:ends(d[0].plan).map(e=>({...e,w:heavy(d.length)}))}));
+  const m=rest.length?{t:"m",rs:rest,n:rest.length,x:0,y:0,r:folded.length?14.5:10.5,once:folded.flat().length}:null;
+  sideBySide(gs,m,reach);
+  for(const g of gs){g.x=Math.round(g.x);g.y=Math.round(g.y);for(const r of g.rs){r.g=g;r.ox=g.x;r.oy=g.y;}}
+  if(m)for(const r of m.rs)r.g=m;
+  // Asked for, the folded drawings are drawn faint where their paths met: each one's pop-up, opened from the count's list, is there.
+  const fs=m&&shown?folded.map(d=>({t:"f",rs:d,n:d.length,x:Math.round(d[0].plan.x),y:Math.round(d[0].plan.y)})):[];
+  for(const f of fs)for(const r of f.rs){r.ox=f.x;r.oy=f.y;}
+  return [...gs,...(m?[m]:[]),...fs];
+}
+// Where each intersection's lines are written (a map with no directions: see cornerGroups): beside its circle, on the first side
+// (right, left, below, above) where they cover nothing in `taken` (boxes as [left, top, right, bottom]: the circles, the dots of
+// single crashes) and no other intersection's lines, the busiest choosing first; nowhere (at: null) with no room, and the circle
+// alone says how many. cs: each with its place x, y, its circle's radius r, the lines' width w and height h, and its count n.
+function seat(cs,taken){
+  const CELL=200,grid=new Map(),cells=(b,f)=>{for(let i=Math.floor(b[0]/CELL);i<=Math.floor(b[2]/CELL);i++)for(let j=Math.floor(b[1]/CELL);j<=Math.floor(b[3]/CELL);j++)if(f(i+","+j))return true;return false;};
+  const put=b=>{cells(b,q=>{if(!grid.has(q))grid.set(q,[]);grid.get(q).push(b);});},hit=b=>cells(b,q=>(grid.get(q)||[]).some(o=>b[0]<o[2]&&o[0]<b[2]&&b[1]<o[3]&&o[1]<b[3]));
+  for(const b of taken)put(b);
+  for(const c of cs.slice().sort((a,b)=>b.n-a.n||a.si-b.si)){const r=c.r+5;
+    c.at=[[r,-c.h/2],[-r-c.w,-c.h/2],[-c.w/2,r],[-c.w/2,-r-c.h]].map(([dx,dy])=>({dx:Math.round(dx),dy:Math.round(dy)})).find(o=>!hit([c.x+o.dx,c.y+o.dy,c.x+o.dx+c.w,c.y+o.dy+c.h]))||null;
+    if(c.at)put([c.x+c.at.dx,c.y+c.at.dy,c.x+c.at.dx+c.w,c.y+c.at.dy+c.h]);}
+}
+let GROUPS=new Map(),faintAt=null; // each intersection's groups in the last layout (see cornerGroups), by its number; faintAt: the intersection whose folded drawings the reader asked to see
+// The room for drawings at a zoom. The closest zoom the map has opens every intersection (with the OpenStreetMap background, 19).
+const roomAt=z=>z>=Math.min(20,map.getMaxZoom?map.getMaxZoom():20)?Infinity:ROOM[Math.min(19,Math.max(17,Math.floor(z)))],arrowLen=()=>map.getZoom()<19?38:TRAIL; // an arrow at an intersection is shorter until the streets are drawn wide
+const pinned=r=>!!(hi&&r.pk===hi||hk&&hk.has(r)),lineWide=new Map(),lineWidth=t=>{if(!lineWide.has(t))lineWide.set(t,Math.min(LINEW,Math.ceil(textWidth(t,12,400))+16));return lineWide.get(t);};
+function layout(rows){ // collision diagrams: each crash at its crash point (see plan), an intersection's crashes in its groups (see cornerGroups)
+  const seen={},at=new Map(),k=scale(),z=map.getZoom();GROUPS=new Map();
+  for(const r of rows){r.g=null;
+    if(r.si!==null&&SITE[r.si]){if(!at.has(r.si))at.set(r.si,[]);at.get(r.si).push(r);continue;}
+    r.plan=fit(r)==="nomeet"?{nomeet:true}:fit(r)===null?null:plan(r,k,fit(r)==="against"); // away from an intersection: drawn at the recorded point, lanes as at an intersection
+    r.nomeet=false;if(r.plan&&r.plan.nomeet){r.plan=null;r.nomeet=true;}
+    const c=Math.round(r.lat*8000)+","+Math.round(r.lon*6500),n=seen[c]=(seen[c]||0)+1; // fan out mid-block crashes at one point
     if(n>1){const a=(n-2)*2.4;r.ox=Math.round(44*Math.cos(a));r.oy=Math.round(44*Math.sin(a));}else{r.ox=0;r.oy=0;}}
+  for(const [si,rs] of at){const gs=cornerGroups(rs,k,roomAt(z),arrowLen(),pinned,faintAt===si);if(gs.length)GROUPS.set(si,gs);}
+  if(DIRECTED)return;
+  // The lines beside the circles, placed over the whole map and not the window alone, so that they stay where they are as the map is moved.
+  const C=256*Math.pow(2,z)/360,px=(la,lo)=>[lo*C,-Math.log(Math.tan(Math.PI/4+la*Math.PI/360))*C*180/Math.PI],cs=[],taken=[];
+  for(const [si,[g]] of GROUPS){const [x,y]=px(SITE[si].lat,SITE[si].lon),R=radius(g.n)+2;taken.push([x-R,y-R,x+R,y+R]);g.at=null;
+    g.lines=[...g.says.c.map(([kind,n])=>n+" "+briefly(kind)),...(g.says.c.length&&g.says.rest?[more(g.says.rest)]:[])];
+    if(g.lines.length)cs.push({g,si,x,y,r:radius(g.n),n:g.n,w:Math.max(...g.lines.map(lineWidth)),h:LINEH*g.lines.length+2});}
+  for(const r of rows)if(!r.g){const [x,y]=px(...where(r));taken.push([x-8,y-8,x+8,y+8]);}
+  seat(cs,taken);for(const c of cs)c.g.at=c.at&&{...c.at,w:c.w,h:c.h};
 }
 const crashes=n=>/*?own*/`${num(n)} crash${n===1?"":"es"}`/*/own*//*!own*/num(n)+" crash"+(n===1?"":"es")/*/own*/;
 // The header for the view in hand, given how many crashes match the filters and the level of the map.
@@ -1727,12 +1909,16 @@ const state=()=>{const out=[],v=shown(),k=sel||spotted();if(v!=="crashes")out.pu
 const mark=(m,of,html)=>{m.of=of;m.html=html;return m.bindPopup(html).addTo(layer);};
 // drawnAt in pixels from the window's corner, as the in-view count reads it (see draw): the address's crash uses it too.
 const drawnPx=r=>{const lv=level();const p=map.latLngToContainerPoint(where(r));return lv===2?p.add([r.ox,r.oy]):p;};
-// Whether a crash is drawn within its corner's dot in the neighborhood view, so with no mark of its own there.
-const cornerDot=r=>level()===1&&r.si!==null&&!!SITE[r.si];
+// Whether a crash has no mark of its own: in the neighborhood view it is within its corner's dot, and among the collision diagrams
+// it may be within its intersection's circle, one of several drawn as one, or among those counted and not drawn (see cornerGroups).
+// standIn: what the mark that it is in stands for (a mark's `of`), and markAgain: the mark of this drawing that stands for what a mark of the last one did.
+const cornerDot=r=>level()===1?r.si!==null&&!!SITE[r.si]:level()===2&&!!r.g&&(r.g.t==="c"||r.g.t==="m"||r.g.n>1),
+  standIn=r=>!cornerDot(r)?r:level()===2&&r.g.t!=="c"?r.g.rs[0]:SITE[r.si],markAgain=old=>layer.getLayers().find(m=>m.of===old.of&&!m.many===!old.many);
 function draw(){
   if(sizing)return; // the map, told its size by a drawing in hand: that drawing goes on, with the new size. Or the map being framed: it is drawn once the framing is done (see fitTo)
   unspot();
   const lv=level(),all=DATA.filter(keep);head(all.length,lv); // first: what is in view depends on the map's size
+  if(lv<2)faintAt=null;
 /*?calm*/  trim();
 /*/calm*/  renumber();
   // A drawing replaces every mark, and a mark that goes closes its pop-up: so a pop-up that the map had moved to fit in
@@ -1754,7 +1940,7 @@ function draw(){
   let more=0;
   if(MARGIN&&$("area").value==="la"){const wider=DATA.filter(r=>passes(r,true)),wide=wider.filter(r=>!r.la);
     if(wide.length){if(lv===2)layout(wider);more=wide.filter(r=>within(r,0,0)).length;if(lv===2)layout(all);}}
-  const seen=all.filter(r=>within(r,0,0));inViewN=[seen.length,all.length];const rows=lv===0?all:all.filter(r=>r===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
+  const seen=all.filter(r=>within(r,0,0));inViewN=[seen.length,all.length];const rows=lv===0?all:all.filter(r=>r===stay||stay&&lv===2&&SITE[r.si]===stay||(lv===2?within(r,80,80):within(r,.15*size.x,.15*size.y)));
   if(lv<2){
 /*?calm*/    const z=map.getZoom(),wasCalm=calmed;calmed=lv===0&&!inPrint&&small()&&crowded(seen,calmed&&calmZoom===z?SPARSE*.7:SPARSE);calmZoom=z;if(calmed!==wasCalm){legendLevel=-1;legend();} // the key says what is left out
     const left=(o,rs)=>calmed&&(o===null||rs.length<CALMN)&&!(rs.some(r=>r.sv==="1")||old&&(old.of===o||old.of===rs[0])||hi&&rs.some(r=>r.pk===hi)||hk&&rs.some(r=>hk.has(r)));
@@ -1782,20 +1968,22 @@ function draw(){
     for(const s of Object.values(bySite(rows)).map(rs=>SITE[rs[0].si]))
       L_.circleMarker([s.lat,s.lon],{renderer:dots,radius:5,color:"#555",weight:1,fillColor:"#fff",fillOpacity:.9,interactive:false}).addTo(layer);
     // A diagram is reached by Tab and opened by Enter, named by its street and date. (Leaflet gives circles and dots no such way: the lists are theirs.)
-    for(const r of rows)mark(L_.marker(where(r),{icon:diagram(r),title:`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`,opacity:faded(r)?.2:outside(r)?.75:1}),r,()=>popup(r));
+    // An intersection's crashes are drawn in its groups (see cornerGroups), all of them or none: every intersection with a crash within the drawing's reach.
+    for(const si of new Set(rows.filter(r=>r.g).map(r=>r.si)))for(const k of cornerMarks(si,GROUPS.get(si))){if(k.of){k.m.many=!!k.many;k.m.rs=k.rs;mark(k.m,k.of,k.html);}else k.m.addTo(layer);}
+    for(const r of rows)if(!r.g)mark(L_.marker(where(r),{icon:diagram(r),title:`${r.st||"Location not named"}, ${/*?own*/ym(r.ym)/*/own*//*!own*/r.ym/*/own*/}`,opacity:faded(r)?.2:outside(r)?.75:1}),r,()=>popup(r));
   }
   // The focus goes to the new diagram of the same crash, or to the map if that crash is no longer drawn: never back to the top of the page.
-  if(held){const m=layer.getLayers().find(m=>m.of===held.of),el=m&&m.getElement&&m.getElement();(el||byId("map")).focus({preventScroll:true});}
+  if(held){const m=markAgain(held),el=m&&m.getElement&&m.getElement();(el||byId("map")).focus({preventScroll:true});}
   // The pop-up that was open goes to the new mark of its crash or corner, there and saying what that mark's would, and stays
   // open; the map is not moved for it a second time. With no such mark any more (a filter, another zoom level) it closes.
   // A corner's pop-up (k: its place) is open only while it has something to say (see cornerSays): where no crash there matches the
   // filters any more its circle has gone, and a pop-up in its place says so, as one opened there now would.
-  if(pop){const m=layer.getLayers().find(m=>m.of===old.of),o=old.of,k=SITE[o.i]===o?at(o.lat,o.lon):"",says=k&&!saved?cornerSays(k):"";
+  if(pop){const m=markAgain(old),o=old.of,k=SITE[o.i]===o?at(o.lat,o.lon):"",says=k&&!saved?cornerSays(k):"";
     if(m&&(!k||saved||says)){pop.options.autoPan=false;m.bindPopup(pop);pop.setLatLng(m.getLatLng()).setContent(m.html);pop.options.autoPan=true;
       if(m instanceof L_.Marker)m.on("preclick",L_.DomEvent.stopPropagation);} // as on a diagram whose pop-up was opened by a click: the next click on it closes the pop-up
     else{shut(pop);if(says)listPopup(o,says,k);
-      // One crash's, zoomed out from its diagram to its corner's dot, goes on at the corner, as its address opens it (see PICK).
-      else if(!k&&cornerDot(o)&&keep(o))listPopup(drawnAt(o),popup(o),undefined,o);}}
+      // One crash's, zoomed out from its diagram to its corner's dot (or to a mark it shares: see cornerDot), goes on there, as its address opens it (see PICK).
+      else if(!k&&!old.many&&cornerDot(o)&&keep(o))listPopup(drawnAt(o),popup(o),undefined,o);}}
   drawMarks();panel(lv,seen,all,more);
   // A pop-up placed by hand (see listPopup) has no mark to go with. A corner's is given what it now says, where it now fits; one crash's
   // stays while its crash matches the filters. Closed with the focus in it, it gives the focus to the map, as at a change of size (see shut).
@@ -1856,7 +2044,7 @@ function panel(lv,rows,all=rows,more=0){
     const line=(f,text)=>f(all)?`<tr><td class="n">${num(f(rows))}</td><td class="n">${num(f(all))}</td><td>${text}</td></tr>`:"";
     if(inf(all)||nm(all)||un(all))h+=`<h2>${tip("Diagram check",TIPS.check)}</h2><table class="note"><tr><th class="n">In view</th><th class="n">All matching</th><th></th></tr>`+
       line(inf,"Cyclist drawn against traffic (dotted). The reported movements meet only that way.")+
-      line(nm,"Reported movements do not meet. Drawn beside the intersection; the dot is not where they met.")+
+      line(nm,/*?directions*/"Reported movements do not meet. Not drawn where they met: at an intersection they are in its count of crashes not drawn."/*/directions*//*!directions*/"Reported movements do not meet. Drawn beside the intersection; the dot is not where they met."/*/directions*/)+
       line(un,"Wrong side cited, but not against the cyclist. No cyclist is drawn against traffic.")+"</table>";}
   const chk=piece(at);at=h.length;
 /*?calm*/  if(calmed&&!inPrint)h+=`<div class="note">${calmNote()}</div>`;
@@ -2013,7 +2201,7 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=l
   if(lv===2){
 /*?directions*/    d.innerHTML=MISSED+"<b>Who was moving</b>"+`<div class="row">${party.join("")}</div>`+
     /*?worst*/tip("<b>Worst injury, at the arrowhead</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).sort(([a],[b])=>(a==="0")-(b==="0")).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
-    `<div class="mut">Arrows show each movement before the crash. /*?fault*/A dot on the tail: at fault. /*/fault*/Dotted cyclist: drawn against traffic. A ring round the /*?worst*/injury /*/worst*/dot: after dark. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
+    `<div class="mut">Arrows show each movement before the crash. /*?fault*/A dot on the tail: at fault. /*/fault*/Dotted cyclist: drawn against traffic. A ring round the /*?worst*/injury /*/worst*/dot: after dark. A number on a dot: that many crashes alike, drawn as one. A dashed box: crashes not drawn. <button type="button" class="lk" id="howto" aria-expanded="false" aria-controls="howtobox">How to read a diagram</button></div>`+
     `<div class="howto" id="howtobox" hidden>`+
     `<div>${a(`<circle r="6.6" fill="none" stroke="${css("--dark")}" stroke-width="2.4"/><circle r="4.2" fill="${sevc("3")}"/>`)}ring: after dark</div>`+
   tip("<b>Movement before the crash</b>",TIPS.movement)+
@@ -2026,12 +2214,15 @@ function legendBody(){const lv=shown()==="crashes"?level():shown();const drawn=l
   `<div>${a(`<circle r="4.5" fill="#fff" stroke="${c}" stroke-width="2.4"/>`)}direction not stated</div>`+
 /*?fault*/  `<div>${a(`<circle cx="-7" r="3.6" fill="${c}"/><path d="M-7,0 L5,0" stroke="${c}" stroke-width="2.4"/><path d="M4,-5 L12,0 L4,5 Z" fill="${c}"/>`)}dot on the tail: at fault</div>`+
 /*/fault*/  `<div>${a(`<path d="M-9,0 L5,0" stroke="${css("--bicycle")}" stroke-width="3" stroke-dasharray="0.1 5" stroke-linecap="round"/><path d="M4,-5 L12,0 L4,5 Z" fill="${css("--bicycle")}"/>`)}dotted cyclist: drawn against traffic, where the movements meet</div>`+
+  `<div>${a(`<circle r="8" fill="${sevc("3")}" stroke="${edge("3")}" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a">3</text>`)}number on a dot: that many crashes with the same reported directions and movements, drawn once with heavier arrows</div>`+
+  `<div>${a(`<rect x="-11" y="-8" width="22" height="16" rx="4" fill="#fff" stroke="#555" stroke-width="1.4" stroke-dasharray="2.5 2"/><text y="3.8" text-anchor="middle" font-size="10" font-weight="700" fill="#333">+4</text>`)}dashed box: crashes not drawn. A + means some were left out for room: an intersection with more than ${FOLD} different diagrams shows only those that repeat most, ${FOLDED} at most. The others have no direction recorded for the cyclist, or movements that do not meet</div>`+
+  `<div>${a(`<circle r="8" fill="${sevc("4")}" stroke="${edge("4")}" stroke-width="1.2"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1a1a">8</text>`)}numbered circle with no arrows: an intersection with more diagrams than fit at this zoom. Zoom in</div>`+
   "<div style='margin-top:4px;color:#5d646c'>Each road user is drawn keeping /*?left*/left/*/left*//*!left*/right/*/left*/, a cyclist near the curb, and the crash where their paths meet. Reports do not give lanes: a party is drawn on the other side only where its report says traveling wrong way or crossed into the opposing lane, or a cyclist's wrong-side riding is coded or suggested by the movements. At an intersection the crash is placed by these paths, not where it was recorded. Directions are the officer's /*?eight*/eight compass points/*/eight*//*!eight*/N/S/E/W/*/eight*/, turned to the nearest street; a turning party's is taken as its heading before the turn.</div>"+
   `<div><a href="/*CRASH_DOC*/#a-worked-example" target="_blank" rel="noopener">A worked example: one crash, from its report to its diagram</a></div>`+"</div>";
     const hb=d.querySelector("#howto"),hx=d.querySelector("#howtobox");
     hb.onclick=()=>{const o=hx.hidden;hx.hidden=!o;hb.setAttribute("aria-expanded",String(o));hb.textContent=o?"Hide how to read a diagram":"How to read a diagram";keyRoom();};/*/directions*//*!directions*/    box.querySelector(".k1").innerHTML="";
     d.innerHTML=MISSED+/*?worst*/tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
-    `<div class="mut">Each dot is a crash. Those at an intersection are spread out around it. A ring round a dot: after dark.</div>`/*?ages*/+child("")/*/ages*/;/*/directions*/
+    `<div class="mut">Each dot is a crash. A numbered circle is an intersection with that many crashes; beside it, each kind of crash that happened there more than once, with its count. A ring round a dot: after dark.</div>`/*?ages*/+child("")/*/ages*/;/*/directions*/
     return;}
   d.innerHTML=MISSED+/*?worst*/tip("<b>Worst injury</b>",TIPS.worst)+`<div class="row">${Object.entries(SEV).map(([k,v])=>`<span><span class="sevdot" style="background:${sevc(k)}"></span>${tip(esc(v),SEVTIP[k])}</span>`).join("")}</div>`+/*/worst*//*?deaths*/DIED+/*/deaths*/
   (lv===0?`<div><svg width="50" height="30" viewBox="-9 -15 50 30"><circle r="${dotR(1).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/><circle cx="26" r="${dotR(10).toFixed(1)}" fill="${sevc("3")}" stroke="#fff"/></svg>1 and 10 crashes</div>`+
@@ -2186,16 +2377,18 @@ lg.addTo(map);map.on("zoomend",legend);$("area").addEventListener("change",legen
 // (A mark is drawn a margin beyond the window: one there is not on the screen, and counts as no mark. Where the crash is on the screen is
 // where it is drawn (drawnPx): a collision diagram is set off from its corner, so the corner can be in the window and the crash not.)
 const PICK=shown()==="crashes"&&ASK.get("crash")&&DATA.find(r=>r.k&&r.k===ASK.get("crash")&&keep(r))||null,
-  pickMark=()=>{const q=PICK&&drawnPx(PICK),z=map.getSize();return q&&q.x>=0&&q.y>=0&&q.x<=z.x&&q.y<=z.y?layer.getLayers().find(m=>m.of===(cornerDot(PICK)?SITE[PICK.si]:PICK)):null;};
-if(PICK&&!HASHED)putAt([where(PICK),18]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?18:16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(refitSt())fitSt();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
+  pickMark=()=>{const q=PICK&&drawnPx(PICK),z=map.getSize();return q&&q.x>=0&&q.y>=0&&q.x<=z.x&&q.y<=z.y?layer.getLayers().find(m=>m.of===standIn(PICK)):null;},
+  // A crash at an intersection is shown at the zoom that draws the intersection's collision diagrams (see openZoom), so that its own is there.
+  pickZoom=()=>{const s=PICK.si!==null&&SITE[PICK.si];return s?Math.max(18,openZoom(at(s.lat,s.lon),false)):18;};
+if(PICK&&!HASHED)putAt([where(PICK),pickZoom()]);else if(CAME&&!HASHED)putAt([CLL,shown()==="crashes"&&!OPEN?Math.max(18,openZoom(CK,false)):16]);else if(CAME&&!inWin(CK)&&(shown()!=="crashes"||OPEN&&level()<2))putAt([CLL,map.getZoom()]);else if(refit())fitRanked();else if(refitOdd())fitOdd();else if(refitSt())fitSt();else if(!HASHED&&shown()==="crashes"&&CITYSPOTS.length)fitCity();
 // A city with no crash inside its limit opens where the map starts, unframed: that view, untouched, is its citywide view too,
 // and a print of it is framed on every crash the filters keep (CPF-01).
 else if(!HASHED&&shown()==="crashes"&&!PICK&&!CAME)cityAt=[map.getCenter(),map.getZoom()];
 draw();
-if(PICK&&!pickMark()){putAt([where(PICK),18]);draw();}
+if(PICK&&!pickMark()){putAt([where(PICK),pickZoom()]);draw();}
 // At a crowded corner a diagram can be drawn far from the corner, beyond a narrow window centred there: the map is then centred on
 // the crash as drawn (drawnAt, once the diagrams at this zoom are laid out).
-if(PICK&&!pickMark()){const q=drawnAt(PICK);putAt([[q.lat,q.lon],18]);draw();}
+if(PICK&&!pickMark()){const q=drawnAt(PICK);putAt([[q.lat,q.lon],pickZoom()]);draw();}
 if(PICK&&pickMark()){if(cornerDot(PICK))listPopup(drawnAt(PICK),popup(PICK),undefined,PICK);else pickMark().openPopup();}
 
 // A box hung under a control of the header (the search's matches, the word on a copied link) is moved sideways, if need be, to stay on the screen.
