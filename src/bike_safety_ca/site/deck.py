@@ -10,6 +10,9 @@ crash map's own lists, the route study's export, the county's hospital report), 
 every picture is taken from the city's maps by the build (``pictures``), never added by
 hand. A slide whose figures or pictures the city lacks is left out.
 
+Where the city has its walking map, the slides are those of ``deck_both`` instead: the
+same tour with walking beside biking.
+
 The page is plain HTML and CSS: one slide at a time on a wide screen (arrow keys, clicks
 or the buttons), every slide one under the other on a phone, and one slide to a page
 when printed.
@@ -28,7 +31,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from bike_safety_ca.report import movement, ranking
-from bike_safety_ca.site import build, share
+from bike_safety_ca.site import build, corner_pages, corner_parts, share, walking_corners
 
 e = html.escape
 
@@ -44,7 +47,15 @@ STAND_OUT = "stand-out.webp"
 RISKY = "risky.webp"
 CORNER = "corner.webp"
 DIAGRAMS = "diagrams.webp"
+# The same of the walking map (``build.WALKING_MAP``), where the city has one.
+WALK_ALL = "crash-map-walking.webp"
+WALK_STAND_OUT = "stand-out-walking.webp"
+WALK_RISKY = "risky-walking.webp"
+# The deck's own route map in each way of getting there.
+ROUTES_WALK = "routes-walking.webp"
+ROUTES_BIKE = "routes-biking.webp"
 DIAGRAM_ZOOM = 19  # the crash map's zoom where each crash is its collision diagram
+LOOKED = 10  # corners from the top of each list looked through for the one shown up close
 SHOWN = 3  # stand-out intersections compared in bars
 # The city page's own pictures the deck shows, as ``slides`` is told they were taken:
 # the crash map's, and each route study's by its slug after this.
@@ -108,6 +119,43 @@ class Facts:
     opens_corner: bool = False  # the crash map's address can open a corner's pop-up
     study: Study | None = None
     hospital: Hospital | None = None
+    # Walking, from the city's walking map and its corner pages (``add_walking``).
+    foot: walking_corners.Walking | None = None  # None: the city has no walking map
+    first: int | None = None  # the year the counts of both begin
+    fatal: int = 0  # bike crashes, as the city's page counts them
+    serious: int = 0
+    walk_risky: int = 0  # intersections the walking map ranks
+    walk_corners: list[walking_corners.Corner] = field(default_factory=list)  # surest first
+    walk_shared: Pattern | None = None
+    up_close: UpClose | None = None
+
+
+@dataclass(frozen=True)
+class Pattern:
+    """What many of a walking corner's crashes have in common, well above the city's other
+    intersections by the corner pages' own rule (``corner_parts.well_above``)."""
+
+    corner: walking_corners.Corner
+    label: str
+    has: int
+    known: int  # its crashes where that is on record
+    crashes: int
+    here: float
+    elsewhere: float
+    page: str  # the corner's own page, from the city's folder
+
+
+@dataclass(frozen=True)
+class UpClose:
+    """The words of the corner pages shown on a slide: one corner's two sides or, where no
+    corner is on both lists, the first corner of each."""
+
+    walk: tuple[str, str, str] | None  # name, the page's address in the city, its words
+    bike: tuple[str, str, str] | None
+
+    @property
+    def one(self) -> bool:
+        return bool(self.walk and self.bike and self.walk[1] == self.bike[1])
 
 
 def _number(value: object) -> TypeGuard[float]:
@@ -116,6 +164,125 @@ def _number(value: object) -> TypeGuard[float]:
 
 def _count(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _place(name: str, lat: float, lon: float) -> tuple[str, float, float]:
+    return name, round(float(lat), 5), round(float(lon), 5)
+
+
+def _tells(side: tuple[str, str, str] | None) -> bool:
+    """Whether a corner page's side says more than its figures: it has a heading of its own."""
+    return side is not None and "<h3" in side[2]
+
+
+def add_walking(
+    found: Facts,
+    site: build.Site,
+    city: build.City,
+    map_text: str,
+    read: tuple[corner_pages.Known, list[dict[str, Any]]] | None = None,
+) -> Facts:
+    """The walking half of the deck: the walking map's own list and counts, and the corner
+    pages' own words (``corner_pages.read``)."""
+    foot = build.on_foot(city)
+    if foot is None:
+        return found
+    about, corners = read or corner_pages.read(site, city)
+    found.foot = foot
+    # Two crashes are not a pattern, as the corner pages have it (``corner_clues.shared``).
+    inside = (c for c in found.corners if not c.boundary and _alike(c))
+    found.alike = next((c for c in inside if c.pattern and c.pattern[0] >= 3), None)
+    counted = build.glance(city).years  # the span the city's page gives both counts
+    found.first = counted[0] if counted else None
+    found.walk_risky = ranked_count(map_text)
+    found.walk_corners = [c for c in foot.corners if not c.few]
+    paged = {_place(c["name"], c["lat"], c["lon"]): c for c in corners if not c.get("kept")}
+    walks = [(c, paged.get(_place(c.name, c.lat, c.lon))) for c in found.walk_corners]
+    more = about.more
+    for c, page in walks:
+        if page is None or more is None:
+            continue
+        spot = ("walk", corner_pages._spot(page))
+        usual, above = more.usual.get(spot, {}), more.above.get(spot, set())
+        for p in c.shared:
+            # A slide on how crashes happened: when they happened is no answer.
+            if p.key in above and p.key in usual and p.key != "dark" and p.known:
+                label = corner_parts.WORDS["walk"][p.key]
+                found.walk_shared = Pattern(
+                    c,
+                    label,
+                    p.has,
+                    p.known,
+                    p.crashes,
+                    p.has / p.known,
+                    usual[p.key],
+                    f"{corner_pages.FOLDER}/{page['slug']}/index.html",
+                )
+                break
+        if found.walk_shared:
+            break
+    bikes = [
+        (c, paged[at])
+        for c in found.corners
+        if not c.boundary and (at := _place(c.name, c.lat, c.lon)) in paged
+    ]
+
+    def words(page: dict[str, Any], foot_corner: walking_corners.Corner | None) -> Any:
+        said = (
+            corner_pages.walk_words(site, city, page, foot_corner, about)
+            if foot_corner is not None
+            else corner_pages.bike_words(site, city, page, about)
+        )
+        return (
+            (page["name"], f"{corner_pages.FOLDER}/{page['slug']}/index.html", said.said)
+            if said
+            else None
+        )
+
+    on_foot = {page["slug"]: (c, page) for c, page in walks if page is not None}
+    # A corner near the top of both lists, or the first of each list. Of these, the first
+    # whose page says what its crashes have in common or what to look at.
+    first_walks = {s: c for s, (c, _) in list(on_foot.items())[:LOOKED]}
+    first_bikes = [(n, page) for n, (_, page) in enumerate(bikes[:LOOKED])]
+    order = list(first_walks)
+    shared = sorted(
+        (max(n, order.index(page["slug"])), n + order.index(page["slug"]), page["slug"], page)
+        for n, page in first_bikes
+        if page["slug"] in first_walks
+    )
+    pairs = [
+        UpClose(words(page, first_walks[slug]), words(page, None)) for *_, slug, page in shared
+    ]
+    pairs = [pair for pair in pairs if pair.one]
+    alone = UpClose(
+        max((words(on_foot[s][1], c) for s, c in first_walks.items()), key=_tells, default=None),
+        max((words(page, None) for _, page in first_bikes), key=_tells, default=None),
+    )
+    found.up_close = max(
+        [*pairs, alone] if pairs else [alone], key=lambda x: _tells(x.walk) + _tells(x.bike)
+    )
+    return found
+
+
+def walking_views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
+    """``views`` for the walking map."""
+    if found.foot is None:
+        return {}
+    shots = {WALK_ALL: ("", build.CITY_MAP)}
+    if found.walk_corners:
+        shots[WALK_STAND_OUT] = ("?view=unusual", WINDOW)
+    if found.walk_risky:
+        shots[WALK_RISKY] = ("?view=risk", WINDOW)
+    return shots
+
+
+def route_views(page: Path) -> dict[str, tuple[str, tuple[int, int]]]:
+    """The route map on ``page`` in walking and in biking, where it holds both: its address
+    can open it in either."""
+    text = page.read_text() if build.fills_mode(page) else ""
+    if not all(re.search(rf'"mode": ?"{mode}"', text) for mode in ("walk", "bike")):
+        return {}
+    return {ROUTES_WALK: ("#walking", WINDOW), ROUTES_BIKE: ("#biking", WINDOW)}
 
 
 def held_corners(text: str) -> list[Corner]:
@@ -265,6 +432,11 @@ def facts(site: build.Site, city: build.City, map_text: str) -> Facts:
     look = build.glance(city)
     found = Facts(city.name)
     if look.years:
+        if build.on_foot(city) is not None:
+            # As the city's page has it: said only where the map holds the same crashes.
+            held, fatal, serious = walking_corners.severities(map_text)
+            if held == look.cyclist:
+                found.fatal, found.serious = fatal, serious
         found.period = f"{look.years[0]} to {look.to or look.years[1]}"
         found.cyclist, found.child, found.child_label = look.cyclist, look.child, look.child_label
     found.risky = ranked_count(map_text)
@@ -289,23 +461,33 @@ def views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
     shots = {STAND_OUT: ("?view=unusual", WINDOW)} if found.corners else {}
     if found.risky:
         shots[RISKY] = ("?view=risk", WINDOW)
-    if found.close:
+    # With walking, the corner's own page is shown instead of its pop-up.
+    if found.close and found.foot is None:
         lat, lon = build.as_the_map(found.close.lat), build.as_the_map(found.close.lon)
         if found.opens_corner:
             shots[CORNER] = (f"?view=unusual&corner={lat},{lon}", POPUP_WINDOW)
     if found.alike:
         lat, lon = build.as_the_map(found.alike.lat), build.as_the_map(found.alike.lon)
-        shots[DIAGRAMS] = (f"#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
+        # With the margin (``area=all``): a corner by the city line can have its crashes past
+        # it, which the map opens without, and the picture would show none of them.
+        area = "?area=all" if found.foot is not None else ""
+        shots[DIAGRAMS] = (f"{area}#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
     return shots
 
 
-def pictures(crash_map: Path, folder: Path, found: Facts) -> set[str]:
+def pictures(
+    crash_map: Path,
+    folder: Path,
+    found: Facts,
+    shots: dict[str, tuple[str, tuple[int, int]]] | None = None,
+) -> set[str]:
     """Take the deck's pictures of the crash map (``views``) into ``folder``, before the
-    map is dressed for the site, so they show the map alone. The names of those taken;
+    map is dressed for the site, so they show the map alone (``shots``: others than
+    ``views``, such as ``walking_views`` of the walking map). The names of those taken;
     none without a browser."""
     folder.mkdir(parents=True, exist_ok=True)
     taken = set()
-    for name, (view, window) in views(found).items():
+    for name, (view, window) in (views(found) if shots is None else shots).items():
         if build.small_map(
             crash_map, folder / name, view=view, window=f"{window[0]},{window[1]}", size=window
         ):
@@ -464,6 +646,17 @@ def _figure(low: float, high: float) -> str:
 
 
 def slides(
+    site: build.Site, city: build.City, found: Facts, taken: Sequence[str], base: str = ""
+) -> list[str]:
+    """The city's slides: walking beside biking where the city has its walking map."""
+    if found.foot is None:
+        return bike_slides(site, city, found, taken, base)
+    from bike_safety_ca.site import deck_both  # it imports this module
+
+    return deck_both.slides(site, city, found, taken, base)
+
+
+def bike_slides(
     site: build.Site, city: build.City, found: Facts, taken: Sequence[str], base: str = ""
 ) -> list[str]:
     """The deck's slides, each only where the city has its figures. ``taken`` names the
@@ -825,7 +1018,7 @@ nav.deck a{color:var(--accent)}
   .slide{width:100%;aspect-ratio:auto;margin:0 0 12px;box-shadow:none}
   .inner{flex-direction:column;align-items:stretch;padding:28px 20px;gap:20px}
   .words{flex:none}
-  h1{font-size:30px}h2{font-size:22px}.kicker{font-size:12px}.sub{font-size:16px}
+  h1{font-size:30px}h2{font-size:22px}.kicker{font-size:13px}.sub{font-size:16px}
   .big{font-size:48px}.big.second{font-size:34px}.what{font-size:15px}
   .note,.small,.open,.q .say{font-size:13px}.q .ask{font-size:16px}
   .qs{grid-template-columns:1fr}.evidence{font-size:14px}.q .at{font-size:11px}.uses{font-size:17px}.link{font-size:18px}
@@ -848,6 +1041,54 @@ nav.deck a{color:var(--accent)}
 }
 """
 
+# Walking beside biking (``deck_both``).
+STYLE += """
+.collage{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;min-width:0}
+.collage a{position:relative;display:block;color:#fff;text-decoration:none}
+.collage img{display:block;width:100%;height:auto;border-radius:.6cqw;
+border:1px solid var(--line);background:#fff}
+.collage span{position:absolute;left:.8cqw;bottom:.8cqw;font-size:1.3cqw;font-weight:700;
+background:rgba(15,63,37,.85);padding:.2cqw .7cqw;border-radius:.4cqw}
+.mode{font-size:1.7cqw;font-weight:700;margin:0 0 .8cqw;padding:.35cqw 1cqw;border-radius:.5cqw;
+color:#fff;align-self:flex-start;width:max-content}
+.mode.w{background:#7a4208}.mode.b{background:#0f5f59}
+.inner:has(.two){gap:1.3cqw;padding:3cqw 5cqw}.inner:has(.two) h2{margin-bottom:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1cqw 4cqw;min-height:0}
+.two.lone{grid-template-columns:minmax(0,1fr);max-width:52cqw}
+main:has(.mode) .q .at{display:block}.q img{height:auto}
+.inner:has(.tiles) .note{margin:0;font-size:1.35cqw}
+.inner:has(.from):has(.two){gap:1cqw;padding:2cqw 5cqw}.inner:has(.two) .from{margin-bottom:.5cqw}
+.inner:has(.from) .col figure img,.slide .lone .col figure img{aspect-ratio:2/1}
+.two~.note{margin:0;font-size:1.35cqw}
+.col{display:flex;flex-direction:column;min-width:0}
+.col .big{font-size:4.2cqw}.col .what{margin-bottom:1cqw}
+.col figure{flex:none}.col figure img{aspect-ratio:16/9;object-fit:cover}
+.tall .col figure img{aspect-ratio:3/2}
+.col .where,.paper .where{font-size:1.6cqw;font-weight:700;margin:0 0 .5cqw}
+.col .bars{flex:none;gap:1.3cqw}.col .track{height:1.8cqw}
+.col .bar{grid-template-columns:1fr 11cqw;gap:1cqw;margin:.3cqw 0}
+.col .share{margin:2cqw 0 0}.col .share .track{height:3.4cqw}
+.col .share .bar{grid-template-columns:1fr 19cqw;margin:1cqw 0;font-size:1.5cqw}
+.papers{gap:2cqw}
+.paper{background:#fff;border:1px solid var(--line);border-radius:.8cqw;padding:1.4cqw 1.8cqw;
+font-size:1.4cqw;line-height:1.35;min-width:0}
+.paper p,.paper ul,.paper dl,.paper dd{margin:0 0 .7cqw}.paper ul{padding-left:1.3em}
+.paper p.big{font-size:1.6cqw;line-height:1.3;color:var(--fg)}
+.paper h3,.paper dt{font-size:1.4cqw;font-weight:700;margin:0 0 .2cqw}
+.collage.one{grid-template-columns:1fr;max-width:33cqw;margin-left:auto}
+.collage.one img{aspect-ratio:3/2;object-fit:cover}
+@media STACKED{
+  .inner:has(.two){padding:28px 20px;gap:18px}
+  .two,.two.lone{grid-template-columns:minmax(0,1fr);gap:28px;max-width:none}.papers{gap:14px}
+  .mode{font-size:16px;padding:4px 12px;border-radius:5px;margin-bottom:10px}
+  .col .big{font-size:40px}.col .what{margin-bottom:12px}.two~.note,.inner:has(.tiles) .note{font-size:14px}main:has(.mode) .q .at{font-size:13px}
+  .col .where,.paper .where{font-size:16px}.col .bars{gap:14px}
+  .col .track{height:14px}.col .bar{grid-template-columns:1fr 104px}
+  .col .share .track{height:20px}.col .share .bar{grid-template-columns:1fr 120px;font-size:14px}
+  .paper{font-size:14px;padding:14px}.paper p,.paper ul,.paper dl,.paper dd{margin-bottom:8px}
+  .paper p.big{font-size:16px}.paper h3,.paper dt{font-size:14px}.collage.one{max-width:none}.collage span{font-size:13px}
+}
+"""
 STYLE = STYLE.replace("STACKED", STACKED)
 
 # One slide at a time on a wide screen: arrow keys, Page Up and Down, the space bar, a
@@ -892,8 +1133,9 @@ def tour(site: build.Site) -> str:
 def page(site: build.Site, city: build.City, found: Facts, taken: Sequence[str]) -> str:
     """The city's deck as a page of the site, two folders below its root."""
     title = f"What the maps show for {city.name}"
+    maps = "walking and biking maps" if found.foot is not None else "maps"
     described = (
-        f"{tour(site)}: what its maps show for {city.name} and how to use them, for"
+        f"{tour(site)}: what its {maps} show for {city.name} and how to use them, for"
         " introducing the site to someone."
     )
     body = "".join(slides(site, city, found, taken))
@@ -975,6 +1217,22 @@ EXAMPLES = (
     ("Routes", ("palo-alto", "los-altos", "cupertino")),
     ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
 )
+# The same where the site has walking maps: the slides of ``deck_both``.
+EXAMPLES_BOTH = (
+    ("The crash maps", ("oakland", "berkeley", "san-francisco")),
+    ("Stand-out corners", ("berkeley", "oakland", "palo-alto")),
+    ("One corner up close", ("mountain-view", "san-francisco", "oakland")),
+    ("Risky corners", ("mountain-view", "san-francisco", "fremont")),
+    ("Routes", ("palo-alto", "berkeley", "cupertino")),
+    ("Bike injuries treated in hospital", ("mountain-view", "berkeley", "san-francisco")),
+)
+# The cities whose answers the last slide gives, first those whose maps read best.
+ANSWERS = (
+    (1, ("san-francisco", "oakland", "berkeley")),
+    (2, ("san-francisco", "oakland", "berkeley")),
+    (3, ("palo-alto", "berkeley", "cupertino")),
+)
+COVERS = ("oakland", "mountain-view", "san-francisco", "berkeley")  # walking, biking, and so on
 COLLAGE = 4  # stand-out maps on the cover
 TILE_COLUMNS = 8  # the cities' tiles, as many more as keep them to three rows
 
@@ -1004,10 +1262,12 @@ def examples(site: build.Site, decks: Sequence[CityDeck]) -> list[tuple[str, Cit
             )
         return made[d.city.id]
 
+    both = [d for d in decks if d.found.foot is not None]
+    decks = both or decks
     by_id = {d.city.id: d for d in decks}
     used: set[str] = set()
     out = []
-    for label, liked in EXAMPLES:
+    for label, liked in EXAMPLES_BOTH if both else EXAMPLES:
         order = [by_id[i] for i in liked if i in by_id] + [
             d for d in decks if d.city.id not in liked
         ]
@@ -1043,24 +1303,37 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     for d in named:
         if STAND_OUT in d.taken and d not in collage:
             collage.append(d)
-    collage = collage[:COLLAGE]
+    # Each picture on the cover: its city, its file and what it is of.
+    covers = [(d, STAND_OUT, "") for d in collage[:COLLAGE]]
+    feet = [d.found.foot for d in shown if d.found.foot is not None]
+    if feet:
+        by_id = {d.city.id: d for d in shown}
+        order = [by_id[i] for i in COVERS if i in by_id]
+        order += [d for d in shown if d not in order]
+        covers = []
+        for turn in range(COLLAGE):
+            shot, mode = ((WALK_STAND_OUT, "walking"), (STAND_OUT, "biking"))[turn % 2]
+            used = [d for d, _, _ in covers]
+            free = [d for d in order if shot in d.taken and d not in used]
+            if free:
+                covers.append((free[0], shot, f", {mode}"))
     out = [
         _slide(
             f'<div class="words"><p class="kicker">{e(tour(site))}</p>'
             "<h1>What the maps show for your city</h1>"
-            f'<p class="sub">Free · built from public crash records · {len(shown)}'
+            f'<p class="sub">{"Walking and biking · free" if feet else "Free"} · built from public crash records · {len(shown)}'
             f" cit{'ies' if len(shown) != 1 else 'y'} so far</p></div>"
             + (
                 '<div class="collage">'
                 + "".join(
                     f'<a href="../{d.city.id}/index.html"><img src="../{d.city.id}/{FOLDER}/'
-                    f'{STAND_OUT}" width="{WINDOW[0]}" height="{WINDOW[1]}" alt="Map of'
-                    f' {e(d.city.name)} with its stand-out corners" loading="lazy">'
-                    f"<span>{e(d.city.name)}</span></a>"
-                    for d in collage
+                    f'{shot}" width="{WINDOW[0]}" height="{WINDOW[1]}" alt="Map of'
+                    f' {e(d.city.name)} with its stand-out corners{mode}" loading="lazy">'
+                    f"<span>{e(d.city.name)}{mode}</span></a>"
+                    for d, shot, mode in covers
                 )
                 + "</div>"
-                if collage
+                if covers
                 else ""
             ),
             "cover",
@@ -1075,10 +1348,15 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     )
     # At most three rows of tiles, so the slide holds them as cities are added (GD-03).
     columns = max(TILE_COLUMNS, -(-len(shown) // 3))
+
+    def tile(d: CityDeck) -> str:
+        """The city's small map: the walking one where it was taken."""
+        return f"{FOLDER}/{WALK_ALL}" if WALK_ALL in d.taken else "crash-map.webp"
+
     tiles = "".join(
         f'<a href="../{d.city.id}/index.html">'
         + (
-            f'<img src="../{d.city.id}/crash-map.webp" width="{build.CITY_MAP[0]}"'
+            f'<img src="../{d.city.id}/{tile(d)}" width="{build.CITY_MAP[0]}"'
             f' height="{build.CITY_MAP[1]}" alt="" loading="lazy">'
             if CRASH_SHOT in d.taken
             else '<span class="blank"></span>'
@@ -1086,23 +1364,53 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
         + f"<span>{e(d.city.name)}</span></a>"
         for d in shown
     )
-    out.append(
-        _slide(
-            '<div class="words"><h2>Every city on the site has its own crash map</h2>'
-            '<div class="stats">'
-            f'<p><b class="big">{len(shown)}</b><span class="what">cities</span></p>'
-            f'<p><b class="big">{len(counties)}</b><span class="what">counties</span></p>'
-            f'<p><b class="big">{total:,}</b><span class="what">bike crashes recorded'
-            f"{f' since {first}' if first else ''}{missing}</span></p>"
+    grid = f'<div class="tiles" style="grid-template-columns:repeat({columns},1fr)">{tiles}</div>'
+
+    def stat(count: str, what: str) -> str:
+        return f'<p><b class="big">{count}</b><span class="what">{what}</span></p>'
+
+    since = f" since {first}" if first else ""
+    routed = f"with routes to school{'' if feet else ' mapped'}"
+    if feet:
+        # The home page's own totals (``build.home_page``).
+        walked = sum(f.crashes or 0 for f in feet)
+        everyone = len(feet) == len(shown)
+        head = (
+            "Every city has a walking map and a biking map"
+            if everyone
+            else "Every city has a biking map, and most a walking map"
+            if 2 * len(feet) > len(shown)
+            else "Every city has a biking map, and some a walking map"
+        )
+        areas = f"{len(counties)} count{'ies' if len(counties) != 1 else 'y'}"
+        stats = (
+            stat(f"{len(shown)}", f"cit{'ies' if len(shown) != 1 else 'y'} in {areas}")
+            + stat(f"{walked:,}", f"pedestrian crashes{since}")
+            + stat(f"{total:,}", f"bike crashes{since}")
+        )
+        note = (
+            ("Pictured: the walking maps. " if everyone else "")
+            + "A crash between a cyclist and a person walking is in both counts."
             + (
-                f'<p><b class="big">{with_routes}</b><span class="what">with routes to'
-                " school mapped</span></p>"
-                if with_routes
+                f" {build.MISSING[0].upper()}{build.MISSING[1:]} in {short}"
+                f" cit{'ies' if short != 1 else 'y'}."
+                if short
                 else ""
             )
-            + "</div></div>"
-            f'<div class="tiles" style="grid-template-columns:repeat({columns},1fr)">'
-            f"{tiles}</div>",
+        )
+        grid += f'<p class="note">{note}</p>'
+    else:
+        head = "Every city on the site has its own crash map"
+        stats = (
+            stat(f"{len(shown)}", "cities")
+            + stat(f"{len(counties)}", "counties")
+            + stat(f"{total:,}", f"bike crashes recorded{since}{missing}")
+        )
+    if with_routes:
+        stats += stat(f"{with_routes}", routed)
+    out.append(
+        _slide(
+            f'<div class="words"><h2>{head}</h2><div class="stats">{stats}</div></div>{grid}',
             "wide",
             "The cities",
         )
@@ -1122,10 +1430,19 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
     by_label = {label: d for label, d, _ in picked}
     cards = []
     # Each card from the first of its example cities that has it (DQ-02).
-    for n, labels in ((1, (3,)), (2, (3,)), (3, (4, 0))):
-        for source in (by_label.get(EXAMPLES[i][0]) for i in labels):
-            if source is None:
-                continue
+    if feet:
+        walking = [d for d in shown if d.found.foot is not None]
+        sources = []
+        for n, liked in ANSWERS:
+            best = [x for i in liked for x in walking if x.city.id == i]
+            sources.append((n, best + [x for x in walking if x not in best]))
+    else:
+        sources = [
+            (n, [by_label[EXAMPLES[i][0]] for i in labels if EXAMPLES[i][0] in by_label])
+            for n, labels in ((1, (3,)), (2, (3,)), (3, (4, 0)))
+        ]
+    for n, having in sources:
+        for source in having:
             last = slides(
                 site,
                 source.city,
@@ -1144,7 +1461,8 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
             '<p class="small">Find your city on the home page. Free and open source, from'
             " public crash records. Police reports miss many crashes, so a finding is a"
             f" place to look, not a design.{contact}</p>"
-            f'<p class="small">{e(build.CRASH_CREDIT)} {e(build.OSM_CREDIT)}'
+            f'<p class="small">{e(build.CRASH_CREDIT)}'
+            f" {e(build.OSM_WALKING if feet else build.OSM_CREDIT)}"
             + (f" {e(build.HOSPITAL_CREDIT)}" if hospital else "")
             + "</p></div>",
             "cover end",
@@ -1155,13 +1473,9 @@ def site_slides(site: build.Site, decks: Sequence[CityDeck]) -> list[str]:
 
 
 SITE_STYLE = """
-.collage{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;min-width:0}
-.collage a{position:relative;display:block;color:#fff;text-decoration:none}
-.collage img,.tiles img{display:block;width:100%;height:auto;border-radius:.6cqw;
-border:1px solid var(--line);background:#fff}
-.collage span{position:absolute;left:.8cqw;bottom:.8cqw;font-size:1.3cqw;font-weight:700;
-background:rgba(15,63,37,.85);padding:.2cqw .7cqw;border-radius:.4cqw}
 .stats{display:flex;gap:4cqw;flex-wrap:wrap}
+.tiles img{display:block;width:100%;height:auto;border-radius:.6cqw;
+border:1px solid var(--line);background:#fff}
 .stats p{margin:0}.stats .big{display:block;font-size:4.6cqw}
 .tiles{display:grid;gap:.8cqw 1cqw}
 .tiles a{display:block;text-decoration:none;font-size:1.05cqw;line-height:1.2;color:var(--fg)}
@@ -1171,7 +1485,7 @@ border:1px solid var(--line)}
 .from{font-size:1.2cqw;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
 margin:0 0 1cqw}
 @media STACKED{
-  .collage span,.tiles a,.from{font-size:12px}.stats .big{font-size:34px}
+  .tiles a,.from{font-size:13px}.stats .big{font-size:34px}
   .tiles{grid-template-columns:repeat(3,1fr)!important;gap:8px}
 }
 """.replace("STACKED", STACKED)
@@ -1180,8 +1494,10 @@ margin:0 0 1cqw}
 def site_page(site: build.Site, decks: Sequence[CityDeck]) -> str:
     """The site's deck as a page of the site, one folder below its root."""
     title = "What the maps show for your city"
+    walks = any(d.found.foot is not None for d in decks)
+    maps = "walking and biking crash maps" if walks else "crash maps"
     described = (
-        f"{tour(site)}: how its crash maps, corners to look at first, routes to school"
+        f"{tour(site)}: how its {maps}, corners to look at first, routes to school"
         " and hospital figures work, with examples from its cities."
     )
     return _page(

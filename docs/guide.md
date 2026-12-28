@@ -1414,6 +1414,36 @@ phone Share opens the phone's own share sheet instead of the menu. A corner's
 own page has no such message: one about a single corner can read as a
 complaint.
 
+### The tour decks
+
+Each city has a short slide deck at `<city>/deck/` and the site has one of its
+own at `deck/`, for introducing the site to someone (`site/deck.py`). The build
+writes them all, with nothing kept by hand. A deck is a tour of the tools: it
+does not name the printable reports, and says how to read the maps rather than
+what to build.
+
+Where a city has its walking map, its deck shows walking beside biking
+(`site/deck_both.py`): both crash maps with their counts, the top stand-out
+corners of each list against a similar corner, a top corner's own page, how the
+crashes happened, the risky corners, the walking and biking routes, the
+county's hospital figures (bike injuries only) and three questions. The counts
+are those of the city's page, the pictures are taken of the city's own maps in
+that build, and the words on a corner are its corner page's. Pedestrian and
+bike crashes are never added together. The site's deck shows the same slides
+from several cities.
+
+A city short of something shows less, rather than something else:
+
+- too few pedestrian crashes at intersections to rank them: the stand-out and
+  risky slides say so beside the biking side, and the corner is a biking one;
+- fewer than three stand-out corners: fewer bars;
+- no corner on both lists: the first walking corner's page and the first biking
+  corner's, side by side;
+- no walking corner whose pages call a pattern well above the city's other
+  intersections (`corner_parts.well_above`): how the crashes happened is biking
+  only;
+- no route study: no routes slide, and the last question is another.
+
 ### Redrawing every city
 
 After a change to how the maps or the reports look, `make redraw` makes everything
