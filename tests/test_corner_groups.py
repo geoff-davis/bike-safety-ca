@@ -17,7 +17,7 @@ from importlib.resources import files
 from typing import Any
 
 import pytest
-from test_movement_diagram import NODE, _script, bike, car
+from test_movement_diagram import NODE, _script, bike, car, walker
 
 from bike_safety_ca.report import movement
 from bike_safety_ca.report.places import CALIFORNIA, Place
@@ -102,6 +102,17 @@ def test_crashes_with_the_same_reported_movements_are_one_drawing() -> None:
     found = _run(rows, SORTED)
     assert found["ds"] == [[1, 2, 0], [3]]
     assert found["folded"] == [] and found["aside"] == []
+
+
+def test_a_pedestrian_off_the_road_is_not_one_drawing_with_one_in_it() -> None:
+    # The same headings and movements, drawn differently: at the street's edge, or in a lane.
+    def with_walker(off_road: bool, **record: Any) -> dict[str, Any]:
+        return _crash([bike("B", 0), walker("B", 0, off_road)], **record)
+
+    rows = [with_walker(True), with_walker(False), with_walker(True, y=2012, sv="2")]
+    found = _run(rows, "console.log(JSON.stringify(rs.map(alike)))")
+    assert found[0] != found[1] and found[0] == found[2]
+    assert _run(rows, SORTED)["ds"] == [[2, 0], [1]]
 
 
 def test_a_drawing_is_the_directions_movements_kinds_and_sides() -> None:

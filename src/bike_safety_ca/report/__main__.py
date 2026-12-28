@@ -571,6 +571,9 @@ def main() -> None:
         points, people = california.map_tables(shown, parties)
         if args.walking:
             points["type_label"] = walking.label(points, shown, people)
+        elif (off_road := crash_table.off_road(shown)) is not None:
+            # The bike map draws a pedestrian the record puts off the road at the street's edge.
+            points[crash_table.OFF_ROAD] = off_road.to_numpy(bool)
         written = movement.build(
             points,
             people,

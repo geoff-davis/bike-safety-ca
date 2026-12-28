@@ -992,7 +992,7 @@ function glyph(p,i,n){ // a party drawn from its direction alone: the same width
 // opposing lane" is drawn across the centre line and is not wrong-side riding.
 // The crash is drawn where the cyclist's path first meets the other party's. Lanes are
 // assumed, not recorded. Sizes are metres from the centre.
-const ROAD=10,RUN=60,TRAIL=46,CLOSE=5,GAP=4,BESIDE=5,BEHIND=7,EDGE=1e-6; // ROAD: half width where no street is mapped; GAP: pixels between a drawn cyclist and the lane they are given; BESIDE: pixels (plus GAP) between a cyclist and a road user making the same movement the same way; BEHIND: pixels a rear-ending party's arrow stops short of the one it hit; CLOSE: parallel paths this near meet (rear end, sideswipe, door), or anywhere in the same half of a wider road; EDGE: slack in the geometry tests, so a path ending exactly on another, or two points that tie, sort the same way on every compass bearing
+const ROAD=10,RUN=60,TRAIL=46,CLOSE=5,GAP=4,BESIDE=5,BEHIND=7,EDGE=1e-6,OFFROAD=.5; // OFFROAD: metres outside the street's edge that a pedestrian the record puts off the road is drawn; ROAD: half width where no street is mapped; GAP: pixels between a drawn cyclist and the lane they are given; BESIDE: pixels (plus GAP) between a cyclist and a road user making the same movement the same way; BEHIND: pixels a rear-ending party's arrow stops short of the one it hit; CLOSE: parallel paths this near meet (rear end, sideswipe, door), or anywhere in the same half of a wider road; EDGE: slack in the geometry tests, so a path ending exactly on another, or two points that tie, sort the same way on every compass bearing
 const scale=()=>Math.pow(2,map.getZoom())/(156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); // pixels per metre
 function legs(r){return r.si!==null&&r.si!==undefined&&SITE[r.si]?SITE[r.si].w||[]:r.w||[];}
 function half(W,b,along){ // half width of the street a party on bearing b travels along (or crosses)
@@ -1002,12 +1002,22 @@ function half(W,b,along){ // half width of the street a party on bearing b trave
   const hs=W.filter(([lb])=>along?sep(lb)<=30:sep(lb)>30&&sep(lb)>=most-30).map(([,h])=>h);
   return hs.length?Math.max(...hs):ROAD;
 }
-function lane(k,m,h){ // distance of a party's path from the centre line of a street of half width h
+function lane(k,m,h,e){ // distance of a party's path from the centre line of a street of half width h; e: a pedestrian the record puts off the road, who walks just outside the street's edge and not in a lane
+  if(e&&k==="pedestrian")return h+OFFROAD;
   const o=k==="bicycle"?h-1.5:m==="O"?h-1:TURN[m]==="R"?h-3.5:TURN[m]==="L"?1.7:(h-2)/2;
   return Math.max(1.5,Math.min(o,h-0.5));
 }
 function against(p,r){return p.m==="Q"||p.m==="N"||(p.k==="bicycle"&&(!!p.wr||!!r.ws));}
-function offset(p,r){const o=lane(p.k,p.m,half(legs(r),p.b,true));return against(p,r)?-o:o;}
+const alongBike=(p,bike)=>Math.abs(Math.cos((p.b-bike.b)*Math.PI/180))>=Math.cos(Math.PI/6)-EDGE; // walking along the cyclist's street, either way: within 30 degrees of the cyclist's heading or of its reverse
+const offRoad=(r,along)=>{const bike=r.p.find(q=>q.k==="bicycle"&&q.b!==null);return !!bike&&r.p.some(p=>p.e&&p.k==="pedestrian"&&p.b!==null&&alongBike(p,bike)===along);}; // a pedestrian off the road, walking along the cyclist's street (along) or across it: the pop-up says which side they are drawn on
+function offset(p,r){const o=lane(p.k,p.m,half(legs(r),p.b,true),p.e);
+  // A pedestrian off the road (p.e): a report says so, never on which side. One walking along the cyclist's street is put on the
+  // cyclist's side of it, whichever way they walked: a pedestrian has no side to keep to, so their heading says nothing of the
+  // cyclist's. Walking across the cyclist's street, they keep their own right.
+  if(p.e&&p.k==="pedestrian"){const bike=r.p.find(q=>q.k==="bicycle"&&q.b!==null);if(!bike)return o;
+    const c=Math.cos((p.b-bike.b)*Math.PI/180);if(Math.abs(c)<Math.cos(Math.PI/6)-EDGE)return o;
+    const s=Math.sign(offset(bike,r))||1;return c>0?o*s:-o*s;}
+  return against(p,r)?-o:o;}
 function route(p,o,k,W,shift=0,exit=null,kerb=null){ // the party's path as points [x,y], screen pixels from the intersection centre; k pixels per metre
   // Drawing only: shift moves the exit lane out (metres), exit sets it, kerb sets the kerb line (default h-1).
   const t=p.b*Math.PI/180,f=[Math.sin(t),-Math.cos(t)],rt=[Math.cos(t),Math.sin(t)];
@@ -1093,13 +1103,19 @@ function plan(r,k=scale(),side){ // the crash point, from the intersection centr
   const others=r.p.filter(p=>p!==bike&&p.b!==null),t=bike.b*Math.PI/180;
   const W=legs(r),drawn=side===undefined?null:(side?-1:1)*offset(bike,r);
   const lift=p=>{ // drawing only: a road user making the same movement the same way as the cyclist rides just beside them
-    const o=offset(p,r);if(drawn===null||TURN[p.m]!==TURN[bike.m]||STILL[p.m]||KERB[p.m]||DRIFT[p.m]||Math.cos((p.b-bike.b)*Math.PI/180)<Math.cos(Math.PI/6)||Math.sign(o)!==Math.sign(drawn))return o;
+    const o=offset(p,r),c=Math.cos((p.b-bike.b)*Math.PI/180);
+    // a pedestrian off the road, along the cyclist's street: outside the cyclist as drawn, on the side the cyclist is drawn, and clear of their arrow at any zoom
+    if(drawn!==null&&p.e&&p.k==="pedestrian"&&Math.abs(c)>=Math.cos(Math.PI/6)-EDGE)return (c>0?1:-1)*Math.sign(drawn)*Math.max(Math.abs(o),Math.abs(drawn)+(2*GAP+BESIDE)/k);
+    if(drawn===null||TURN[p.m]!==TURN[bike.m]||STILL[p.m]||KERB[p.m]||DRIFT[p.m]||Math.cos((p.b-bike.b)*Math.PI/180)<Math.cos(Math.PI/6)||Math.sign(o)!==Math.sign(drawn))return o;
     return Math.sign(o)*Math.max(Math.abs(o),Math.abs(drawn)-BESIDE/k);};
   const sameWay=p=>drawn!==null&&Math.cos((p.b-bike.b)*Math.PI/180)>=Math.cos(Math.PI/6)&&Math.sign(offset(p,r))===Math.sign(drawn);
   const routes=new Map(others.map(p=>{const o=lift(p),moved=o!==offset(p,r),box=half(W,p.b,false); // beside the cyclist through the turn too
     const c=Math.cos((p.b-bike.b)*Math.PI/180),sameSide=drawn!==null&&Math.abs(c)>=Math.cos(Math.PI/6)&&(Math.sign(offset(p,r))===Math.sign(drawn))===(c>0); // same side of the road, either way; exact for parties snapped to one street, while a skewed compass heading may miss and fall back to the nearest approach
     const kerb=sameSide?Math.max(half(W,p.b,true)-1,Math.abs(drawn)+(GAP+BESIDE)/k):null; // a kerb outside the drawn cyclist
-    return [p,route(p,o,k,W,0,moved?Math.max(lane(p.k,"B",box),lane("bicycle","B",box)-BESIDE/k):null,kerb)];}));
+    // drawing only: a pedestrian off the road along the cyclist's street is drawn parallel to the cyclist, also where the street bends between them
+    // (their headings differ by up to 30 degrees): at their own heading their arrow would run into the cyclist's
+    const q=drawn!==null&&p.e&&p.k==="pedestrian"&&alongBike(p,bike)?{...p,b:(bike.b+(c>0?0:180))%360}:p;
+    return [p,route(q,o,k,W,0,moved?Math.max(lane(p.k,"B",box),lane("bicycle","B",box)-BESIDE/k):null,kerb)];}));
   const turns=p=>["R","L","U"].includes(TURN[p.m]),reach=Math.max(CLOSE,half(W,bike.b,true)-1);
   const attempt=o=>{ // the cyclist at lane offset o: their path and where it first meets another's
     const B=route(bike,o,k,W,Math.abs(o)-Math.abs(offset(bike,r))),a=half(W,bike.b,false)+4,near=[(-Math.sin(t)*a+Math.cos(t)*o)*k,(Math.cos(t)*a+Math.sin(t)*o)*k];
@@ -1221,7 +1237,7 @@ const SIDE={coded:"the report says the cyclist",suggested:"the directions sugges
 // recorded, labelled as theirs (fault is the officer's view, the cause as recorded); then its wrong-side category; and
 // last what the drawing is, with any caveat that holds for this crash.
 function popup(r){
-  const rows=r.p.map((p,i)=>`<tr><td><span class="dot" style="background:${css(COL[p.k]||"--other")}"></span>${i+1}. ${esc(p.k)}${p.a?" ("+esc(p.a)+")":""}</td><td>${DIRN[p.d]?DIRN[p.d]+(p.s?"":" (compass direction; no mapped street runs that way)"):"direction not stated"}, ${esc(MOVE[p.m])}</td></tr>`).join("");
+  const rows=r.p.map((p,i)=>`<tr><td><span class="dot" style="background:${css(COL[p.k]||"--other")}"></span>${i+1}. ${esc(p.k)}${p.a?" ("+esc(p.a)+")":""}</td><td>${DIRN[p.d]?DIRN[p.d]+(p.s?"":" (compass direction; no mapped street runs that way)"):"direction not stated"}, ${esc(MOVE[p.m])}${p.e?", not in the road":""}</td></tr>`).join("");
   // Fault follows every party's movement, so that a party at fault is never read as one movement's: the officer's view, by party number.
   const at=r.p.map((p,i)=>p.f?`${i+1}. ${esc(p.k)}`:"").filter(Boolean),fault=at.length?`<div class="meta">${tip("<b>At fault</b> in the officer's view",TIPS.fault)}: ${at.join(" and ")}.</div>`:"";
   const sv=`<div class="meta">${r.sv?`<span class="sevdot" style="background:${sevc(r.sv)}"></span>Worst injury: ${tip(esc(SEV[r.sv]),SEVTIP[r.sv])}`:"Worst injury not stated"}${r.lt?"; "+esc(LIGHT[r.lt]):""}</div>`;
@@ -1231,7 +1247,7 @@ function popup(r){
     unclear:"The cause is wrong side of road, but the cyclist is not the party recorded at fault. No cyclist is drawn against traffic.",
     suggested:"The report does not say so"+(r.ws?`, but the movements point to it: ${esc(r.ws)}.`:", but the reported movements meet only with the cyclist on the wrong side.")}[s];
   const ws=s?`<div class="meta"><b>Wrong side: ${SIDE[s]}.</b> ${why}</div>`:"";
-  const caveats=(r.nomeet?`<div class="meta"><b>Movements as reported do not meet:</b> ${r.si!==null&&SITE[r.si]?"no path is drawn, and the crash is in the count at the middle of the intersection":"each party is drawn in its reported direction, and the dot shows the injury"}, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>`:"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the curb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.ap?'<div class="meta"><b>Shown at the intersection:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the center line. This is not counted as wrong-side riding.</div>':"");
+  const caveats=(r.nomeet?`<div class="meta"><b>Movements as reported do not meet:</b> ${r.si!==null&&SITE[r.si]?"no path is drawn, and the crash is in the count at the middle of the intersection":"each party is drawn in its reported direction, and the dot shows the injury"}, not where they met, because no lane placement makes their paths meet. A direction or movement on the report may be wrong.</div>`:"")+(r.plan&&r.plan.inferred?'<div class="meta"><b>Cyclist drawn against traffic (dotted):</b> the reported movements cross only with the cyclist on that side, so the cyclist was probably riding against traffic, on the sidewalk or in the crosswalk. The report does not say which.</div>':"")+(r.p.some(p=>p.k!=="bicycle"&&KERB[p.m])?'<div class="meta"><b>Drawn to or from the curb:</b> entering traffic or parking, from or into a parking space or a driveway. The report does not say which.</div>':"")+(r.plan&&offRoad(r,true)?`<div class="meta"><b>Pedestrian drawn at the street's edge:</b> the report says the pedestrian was not in the road. It does not say on which side of the street, so they are drawn on the cyclist's side.</div>`:"")+(r.plan&&offRoad(r,false)?`<div class="meta"><b>Pedestrian drawn at the street's edge:</b> the report says the pedestrian was not in the road. It does not say on which side of the street, so they are drawn on the side that traffic going their way keeps to.</div>`:"")+(r.ap?'<div class="meta"><b>Shown at the intersection:</b> the report gave a distance from it and no direction.</div>':"")+(r.p.some(p=>p.m==="N")?'<div class="meta"><b>Crossed into the opposing lane:</b> that party is drawn across the center line. This is not counted as wrong-side riding.</div>':"");
   return `<div class="pop"><h3>${esc(r.st||"Location not named")}</h3>${out}<div class="meta">${esc(r.ym)}, ${hour(r)}${r.com?" (school commute hours)":""}</div>${sv}<table>${rows||"<tr><td>No party records matched</td></tr>"}</table>${fault}<div class="meta">Collision type: ${tip(esc(r.coll),COLLTIP[r.coll])}. ${tip("Cause recorded by police",TIPS.cause)}: ${esc(r.cause)}.</div>${ws}<div class="meta"><b>The ${tip("collision diagram",TIPS.diagram)}</b>${level()<2?" (zoom in)":""} is a sketch from the reported directions and movements: where the paths meet is an estimate.</div>${caveats}</div>`;
 }
 // Worst known injury; "0" (no injury) only if recorded, "" if no crash has a severity.
@@ -2305,7 +2321,7 @@ function heavy(n){return n>1?1+.3*Math.sqrt(n-1):1;} // a drawing of n crashes: 
 function badge(n){return n>1?6+2.4*Math.sqrt(n):6;} // and the room its dot takes, with its count
 function hurt(r){return r.sv&&r.sv!=="0"?+r.sv:r.sv==="0"?8:9;} // the worst injury first; none after any, not stated last
 function alike(r){ // what makes two crashes at an intersection one drawing: how their paths were made to meet, and each party's kind, heading, movement and side
-  const rear=r.coll==="rear end",bike=r.p.find(p=>p.k==="bicycle"&&p.b!==null),say=p=>[p.k,p.b,p.m,p.wr?1:0,rear&&p.f?1:0].join(",");
+  const rear=r.coll==="rear end",bike=r.p.find(p=>p.k==="bicycle"&&p.b!==null),say=p=>[p.k,p.b,p.m,p.wr?1:0,rear&&p.f?1:0,p.e?1:0].join(",");
   return [fit(r),r.ws?1:0,r.wc?1:0,r.wu?1:0,rear?1:0,bike?say(bike):"",...r.p.filter(p=>p!==bike).map(say).sort()].join("|");
 }
 // An intersection's crashes at k pixels a metre, sorted: those drawn (ds: each drawing's crashes, the commonest drawing first, and
