@@ -178,6 +178,7 @@ class UpClose:
     walk: tuple[str, str, str] | None  # name, the page's address in the city, its words
     bike: tuple[str, str, str] | None
     on_line: bool = False  # the biking corner is on the city line (``ON_LINE``)
+    walk_line: bool = False  # and the walking one
 
     @property
     def one(self) -> bool:
@@ -227,7 +228,7 @@ def add_walking(
     paged = {_place(c["name"], c["lat"], c["lon"]): c for c in corners if not c.get("kept")}
     walks = [(c, paged.get(_place(c.name, c.lat, c.lon))) for c in found.walk_corners]
     more = about.more
-    for c, page in walks:
+    for c, page in sorted(walks, key=lambda w: w[0].boundary):
         if page is None or more is None:
             continue
         spot = ("walk", corner_pages._spot(page))
@@ -267,7 +268,10 @@ def add_walking(
             else None
         )
 
-    on_foot = {page["slug"]: (c, page) for c, page in walks if page is not None}
+    walks_paged = [(c, page) for c, page in walks if page is not None]
+    walks_inside = [w for w in walks_paged if not w[0].boundary]
+    walk_line = not walks_inside and bool(walks_paged)
+    on_foot = {page["slug"]: (c, page) for c, page in walks_inside or walks_paged}
     # A corner near the top of both lists, or the first of each list. Of these, the first
     # whose page says what its crashes have in common or what to look at.
     first_walks = {s: c for s, (c, _) in list(on_foot.items())[:LOOKED]}
@@ -279,7 +283,7 @@ def add_walking(
         if page["slug"] in first_walks
     )
     pairs = [
-        UpClose(words(page, first_walks[slug]), words(page, None), on_line)
+        UpClose(words(page, first_walks[slug]), words(page, None), on_line, walk_line)
         for *_, slug, page in shared
     ]
     pairs = [pair for pair in pairs if pair.one]
@@ -287,6 +291,7 @@ def add_walking(
         max((words(on_foot[s][1], c) for s, c in first_walks.items()), key=_tells, default=None),
         max((words(page, None) for _, page in first_bikes), key=_tells, default=None),
         on_line,
+        walk_line,
     )
     found.up_close = max(
         [*pairs, alone] if pairs else [alone], key=lambda x: _tells(x.walk) + _tells(x.bike)
@@ -346,7 +351,7 @@ def held_corners(text: str) -> list[Corner]:
     return found
 
 
-def _inside_first(corners: Sequence[Corner]) -> list[Corner]:
+def _inside_first[C: (Corner, walking_corners.Corner)](corners: Sequence[C]) -> list[C]:
     """The city's own corners, then those on its line: a deck shows one of those only where
     no other will do, and says so (``ON_LINE``)."""
     return sorted(corners, key=lambda c: c.boundary)

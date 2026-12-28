@@ -768,14 +768,41 @@ def line_note(site: Site, city: City, view: str, number: int, name: str) -> str:
     held = {n: (named, sides, at) for n, named, sides, at in _listed(city, deep=True)[view]}
     if number not in held or held[number][0] != name or not held[number][1]:
         return ""
-    _, sides, (lat, lon) = held[number]
+    _, sides, at = held[number]
+    return _line_tag(site, city, sides, at, lambda other: _listed(other)[view])
+
+
+def walking_line_note(site: Site, city: City, corner: Corner) -> str:
+    """``line_note`` for a corner of the walking list, from its map: the rank there is the
+    neighbour's walking list's."""
+    if corner.across is None:
+        return ""
+
+    def listed(other: City) -> list[tuple[int, str, list[str], tuple[float, float]]]:
+        foot = on_foot(other)
+        corners = foot.corners[:TOP] if foot else ()
+        return [(c.number, c.name, list(c.across or ()), (c.lat, c.lon)) for c in corners]
+
+    return _line_tag(site, city, corner.across, (corner.lat, corner.lon), listed)
+
+
+def _line_tag(
+    site: Site,
+    city: City,
+    sides: Sequence[str],
+    at: tuple[float, float],
+    theirs: Callable[[City], list[tuple[int, str, list[str], tuple[float, float]]]],
+) -> str:
+    """The tag of ``line_note``: the cities across (``sides``) from the corner ``at``, each
+    with the corner's rank in its own list (``theirs``) where it is there."""
+    lat, lon = at
     others = {c.name: c for c in site.cities if c.id != city.id}
     named = []
     for across in sides:
         if not across:
             continue
         other = others.get(across)
-        listed = _listed(other)[view] if other is not None else []
+        listed = theirs(other) if other is not None else []
         rank = _same_corner(listed, lat, lon)
         there = f" (#{rank} there)" if rank is not None else ""
         named.append(f"{e(across)}{there}")
@@ -1872,6 +1899,7 @@ def _walking_heading(held: walking_corners.Walking) -> str:
 
 
 def _walking_list(
+    site: Site,
     city: City,
     held: walking_corners.Walking,
     pictured: bool,
@@ -1906,11 +1934,12 @@ def _walking_list(
         why = f"{why} {why_here.why(c.shared, say=walking_corners.SAY)}".strip()
         look = walking_corners.look(c, controls.get(c.name, ""))
         unsuggested = unsuggested or not look
-        changed = f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
-        changed += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
+        also = walking_line_note(site, city, c)
+        also += f'<span class="sub">{STREET_CHANGED}</span>' if c.changed else ""
+        also += corner_pages.link_at(pages(), c.name, c.lat, c.lon)
         return (
             f'<tr><td class="n">{c.number}</td><td><a href="{e(_walking_address(c))}"'
-            f' title="Open this intersection on the walking map">{e(c.name)}</a>{changed}</td>'
+            f' title="Open this intersection on the walking map">{e(c.name)}</a>{also}</td>'
             f'<td class="why"><b>Why here:</b> {e(why)}{_look_html(look)}</td></tr>'
         )
 
@@ -1932,7 +1961,7 @@ def _walking_list(
     )
     fold = _fold(_ranks(folded[0].number, folded[-1].number), rows(folded)) if folded else ""
     more = [
-        f'<li><a href="{to}">#{c.number} {e(c.name)}</a></li>'
+        f'<li><a href="{to}">#{c.number} {e(c.name)}</a>{walking_line_note(site, city, c)}</li>'
         for c in held.corners[len(table) + len(folded) :]
         if (to := corner_pages.href_at(pages(), c.name, c.lat, c.lon))
     ]
@@ -2880,6 +2909,7 @@ def city_page(
     standout = _unusual(site, city, "unusual" in pictures, walked is not None) if top else ""
     walking = (
         _walking_list(
+            site,
             city,
             walked,
             "walking" in pictures,

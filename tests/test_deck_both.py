@@ -452,6 +452,27 @@ def test_a_closing_card_naming_a_corner_on_the_line_says_so(
     assert reused and all((deck.ON_LINE in card) is line for card in reused)
 
 
+def test_walking_corners_on_the_line_come_last_and_say_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    line = dataclasses.replace(foot(1, "Line / Main", 0.01, (left(9, 10, 17),)), across=())
+    own = foot(2, "Own / Main", 0.02, (left(9, 10, 16),))
+    for corners, name, noted in (
+        ((line, own), "Own / Main", False),
+        ((line,), "Line / Main", True),
+    ):
+        s, found = city_facts(monkeypatch, tmp_path, corners, {"left"})
+        assert found.walk_shared and found.walk_shared.corner.name == name
+        assert found.up_close and found.up_close.walk and found.up_close.walk[0] == name
+        assert found.up_close.walk_line is noted
+        out = deck.slides(s, s.cities[0], found, [])
+        card = next(m[0] for m in deck.CARD.finditer("".join(out)) if "Which corners" in m[0])
+        assert name in card and (deck.ON_LINE in card) is noted
+        for label in ("One corner up close", "How the crashes happened"):
+            slide = next(x for x in out if deck._labelled(x, label))
+            assert name in slide and (deck.ON_LINE in slide) is noted
+
+
 def test_a_small_usual_count_is_not_about_under_one() -> None:
     assert [deck.about(x) for x in ("under 1", "under 0.1", "4")] == [
         "under 1",
