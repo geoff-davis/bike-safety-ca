@@ -1280,7 +1280,9 @@ the city page or the crash map changes:
 uv run --locked python scripts/guide_screenshots.py
 ```
 
-It needs Chrome or Chromium. It builds the demo city's tables, ranking, crash
+It needs Chrome or Chromium. It also retakes the README's two pictures of the
+demo map in `docs/demo/`, which is rebuilt first when the map has changed. It
+builds the demo city's tables, ranking, crash
 map and a one-city site in a temporary folder, photographs them, and prints
 the corner and the figures the guide quotes from the pictures, to check
 against the guide's words. The route maps' own guide, with its pictures, is

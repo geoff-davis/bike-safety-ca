@@ -44,6 +44,23 @@ g:rows.map(r=>[r.ox||0,r.oy||0,!!r.plan,!!r.nomeet,diagram(r).options.html])}]);
 const said=encodeURIComponent(JSON.stringify({out,failed}));
 document.documentElement.innerHTML='<body><pre id="drawn">'+said+'</pre></body>';});</script>
 """
+# Which of a corner's crashes the map draws at a zoom, by their patterns (``pk``): one list a
+# drawing, and none for those it only counts. A map drawn before the groups draws each crash
+# whose paths it could make meet by itself.
+_KINDS = """
+<script>addEventListener("load",()=>{const out=[],failed=[];
+for(const [lat,lon] of __SPOTS__){try{
+const s=SITES.find(s=>Math.abs(s.lat-lat)<2e-5&&Math.abs(s.lon-lon)<2e-5);if(!s)continue;
+map.setView([lat,lon],__ZOOM__,{animate:false});
+const rows=DATA.filter(r=>r.si===s.i);if(!rows.length)continue;
+layout(rows);
+const grouped=typeof cornerGroups==="function";
+out.push([lat,lon,{grouped,drawn:(grouped?(GROUPS.get(s.i)||[]).filter(g=>g.t==="d").map(g=>g.rs)
+:rows.filter(r=>r.plan&&!r.nomeet).map(r=>[r])).map(rs=>rs.map(r=>r.pk||""))}]);
+}catch(e){failed.push([lat,lon,String(e)])}}
+const said=encodeURIComponent(JSON.stringify({out,failed}));
+document.documentElement.innerHTML='<body><pre id="drawn">'+said+'</pre></body>';});</script>
+"""
 _ANSWER = re.compile(r'<pre id="drawn">([^<]*)</pre>')
 
 
@@ -51,6 +68,19 @@ def drawn(page: Path, spots: list[Spot], years: tuple[int, int]) -> dict[Spot, d
     """What the map on ``page`` draws at each of ``spots``, for ``corner_parts.diagrams``:
     its crashes in ``years``. Empty, with a warning, when there is no browser or the page
     gives no answer: the corner pages then say the rest without the drawings."""
+    script = _SCRIPT.replace("__FROM__", str(int(years[0]))).replace("__TO__", str(int(years[1])))
+    return _asked(page, spots, script)
+
+
+def kinds(page: Path, spots: list[Spot], zoom: int) -> dict[Spot, dict[str, Any]]:
+    """Which crashes the map on ``page`` draws at each of ``spots`` at ``zoom``, with every
+    year shown: ``drawn``, the crashes' patterns, one list for each drawing, and ``grouped``,
+    whether the map draws crashes alike as one. Empty as ``drawn`` is."""
+    return _asked(page, spots, _KINDS.replace("__ZOOM__", str(int(zoom))))
+
+
+def _asked(page: Path, spots: list[Spot], script: str) -> dict[Spot, dict[str, Any]]:
+    """``script``'s answer for each of ``spots``, from a copy of the map on ``page``."""
     text = page.read_text()
     end = text.rfind("</body>")
     if not spots or end < 0 or "function diagram(" not in text:
@@ -59,11 +89,7 @@ def drawn(page: Path, spots: list[Spot], years: tuple[int, int]) -> dict[Spot, d
     if browser is None:
         logging.warning("corner pages: no browser, so no crash drawings")
         return {}
-    script = (
-        _SCRIPT.replace("__SPOTS__", json.dumps([list(s) for s in spots]))
-        .replace("__FROM__", str(int(years[0])))
-        .replace("__TO__", str(int(years[1])))
-    )
+    script = script.replace("__SPOTS__", json.dumps([list(s) for s in spots]))
     with tempfile.TemporaryDirectory(prefix="chrome-", ignore_cleanup_errors=True) as home:
         copy = Path(home) / "map.html"
         copy.write_text(text[:end] + script + text[end:])
