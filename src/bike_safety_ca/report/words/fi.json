@@ -351,6 +351,8 @@
   "<div>{1}outlined dot: cyclist /*CHILD*/{2}</div>": "<div>{1}reunustettu piste: pyöräilijä /*CHILD*/{2}</div>",
   "<div class=\"mut\">Each dot is a crash. A numbered circle is an intersection with that many crashes; beside it, each kind of crash that happened there more than once, with its count. A ring round a dot: after dark.</div>": "<div class=\"mut\">Jokainen piste on onnettomuus. Numeroitu ympyrä on risteys, jossa on sattunut sen verran onnettomuuksia; sen vieressä ovat onnettomuustyypit, joita siellä on sattunut useammin kuin kerran, ja niiden määrät. Rengas pisteen ympärillä: pimeällä.</div>",
   "+{1} more": "+{1} {1?muu|muuta}",
+  "1 more crash here, of another kind. Click the circle to list them all.": "Täällä on 1 muu onnettomuus, eri tyyppiä. Napsauta ympyrää, niin näet ne kaikki.",
+  "{1} more crashes here, of other kinds. Click the circle to list them all.": "Täällä on {1} muuta onnettomuutta, eri tyyppejä. Napsauta ympyrää, niin näet ne kaikki.",
   "<div><svg width=\"50\" height=\"30\" viewBox=\"-9 -15 50 30\"><circle r=\"{1}\" fill=\"{2}\" stroke=\"#fff\"/><circle cx=\"26\" r=\"{3}\" fill=\"{4}\" stroke=\"#fff\"/></svg>1 and 10 crashes</div>": "<div><svg width=\"50\" height=\"30\" viewBox=\"-9 -15 50 30\"><circle r=\"{1}\" fill=\"{2}\" stroke=\"#fff\"/><circle cx=\"26\" r=\"{3}\" fill=\"{4}\" stroke=\"#fff\"/></svg>1 ja 10 onnettomuutta</div>",
   "A small dot may also be one crash away from an intersection.": "Pieni piste voi olla myös yksittäinen onnettomuus risteysten ulkopuolella.",
   "<div style='color:#5d646c'>Circles are intersections, sized by their crashes. {1}</div>": "<div style='color:#5d646c'>Ympyrät ovat risteyksiä, ja koko kertoo onnettomuuksien määrän. {1}</div>",

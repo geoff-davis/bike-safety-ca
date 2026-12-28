@@ -751,6 +751,9 @@ most, and a dashed box counts the rest; and an intersection with more drawings t
 room for stays a numbered circle (`cornerGroups` in the page's script). On a map
 with no directions, such as the walking map, an intersection with several crashes
 is a numbered circle with the kinds of crash that repeat written beside it.
+Under the mouse the dashed box says how many crashes it counts and why they are
+not drawn, and the words "+N more" beside a circle say what they count, at once
+and in the box of a term's meaning (`pin`'s `tip` and `data-tip` in the page's script).
 Crashes are placed at intersections by the same rules as the hold-out check.
 The side panel lists the crashes in view and the repeated patterns among them,
 such as a cyclist going straight and a car turning right the same way. On a
