@@ -1,0 +1,165 @@
+# What a plan's saved items are where the heading they were read under does not tell, by
+# city id: checked by a person or Claude on the plan's own pages, 2026-12-27. ``what`` is one of
+# ``plan_items.WHAT``; only a "project" is called the city's plan. An entry covers every
+# item under its heading, or, with ``rows``, those with this page, street and limits. An
+# item that says itself what it is keeps that.
+#
+# Three kinds of list read as the plan's projects and are not: a network's index, with
+# the streets it leaves as they are; an appendix written by another group; and a review
+# of other plans. The other lists still in use were read on two pages or more each (a
+# list of one page on that page) and are the plan's own: Berkeley's funded projects,
+# Table 11, Table 15 and cutsheets; Cupertino's Tables 5 and 10; Los Altos's school plans,
+# corridor studies and Tables 6, 7 and 16 to 18; Menlo Park's Tier 1 and 2 lists; Mountain
+# View's Tables 1, 6 and 9, cutsheets and recommended improvements; Palo Alto's project
+# lists; San Mateo's Tables 4.4 and 6.3; Sunnyvale's Tables 9, 10, 22, 24 and 26, school
+# plans and Appendices A to D. Oakland's come from the city's own project spreadsheet.
+
+cupertino:
+  - table: "Plan 1: Vision Zero Action Plan - Projects"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 5: Bollinger Road Corridor Safety Study - Projects"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 10: Parks and Recreation Master Plan - Projects"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 11: Santa Clara County Active Transportation Plan - Recommendations near Cupertino"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 12 Countywide Bicycle Plan – Priority Cross-County Bicycle Corridors in Cupertino"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 13 VTA Bicycle Superhighway Implementation Plan – Projects"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+  - table: "Plan 14 VTA Valley Transportation Plan – Projects (Homestead Rd SR2S improvements)"
+    what: other
+    why: "A review of earlier and other agencies' plans, not this plan's projects."
+
+los-altos:
+  - table: "Regional Connectors"
+    what: project
+    why: "The plan recommends these bikeways, with other agencies (page 172)."
+
+mountain-view:
+  - table: "Table 1: Identified Priority Projects"
+    what: other
+    why: "The table's notes say these were removed."
+    rows:
+      - [100, "Amphitheater Parkway", "Garcia Avenue", "Bill Graham Parkway"]
+      - [101, "The Americana", "El Camino Real", "Continental Circle"]
+
+palo-alto:
+  - table: "Project List - Notes"
+    what: finished
+    why: "Built, and removed from the list."
+
+san-francisco:
+  - table: "Infrastructure Recommendations: Connectivity — Mission"
+    what: other
+    why: "A community action plan's recommendations, printed in the appendix (pages 9 to 14)."
+  - table: "Infrastructure Recommendations: Connectivity — Excelsior"
+    what: other
+    why: "A community action plan's recommendations, printed in the appendix (pages 9 to 14)."
+  - table: "Proposition K Expenditure Plan & 5-Year Prioritization Program (5-YPP) - Relevant Projects"
+    what: other
+    why: "Another agency's funding program, in a review of other plans."
+  - table: "Appendix L • North Star Index"
+    what: other
+    why: "The index gives the whole network; these rows are neither new nor an upgrade."
+    rows:
+      - [369, "4th St", "16th St", "Mariposa"]
+      - [369, "5th Ave", "Lincoln", "Hugo"]
+      - [369, "6th Ave", "Lincoln", "Kirkham"]
+      - [369, "7th St", "Market", "16th St"]
+      - [369, "8th St", "Market", "Townsend"]
+      - [369, "12th Ave", "Lincoln", "Lawton"]
+      - [369, "15th Ave", "Lake", "Cabrillo"]
+      - [369, "17th St", "Sanchez", "Church"]
+      - [369, "17th St", "Valencia", "Harrison"]
+      - [369, "17th St", "Harrison", "Bryant"]
+      - [369, "17th St", "Bryant", "Potrero"]
+      - [369, "20th Ave", "Lincoln", "Wawona"]
+      - [369, "20th St", "Shotwell", "Potrero"]
+      - [369, "23rd Ave", "Lake", "Cabrillo"]
+      - [369, "30th Ave", "El Camino Del Mar", "Clement"]
+      - [369, "30th Ave", "Cabrillo", "Fulton"]
+      - [369, "34th Ave", "Clement", "Cabrillo"]
+      - [369, "36th Ave", "Cabrillo", "Fulton"]
+      - [369, "42nd Ave", "Clement", "Point Lobos"]
+      - [369, "43rd Ave", "Cabrillo", "Fulton"]
+      - [369, "47th Ave", "Cabrillo", "Fulton"]
+      - [370, "Balboa", "La Playa", "Great Highway"]
+      - [370, "Ballpark Path", "Embarcadero", "3rd St"]
+      - [370, "Bay", "Fillmore", "Laguna"]
+      - [370, "Berry", "3rd St", "4th St"]
+      - [370, "Brannan", "8th St", "7th St"]
+      - [370, "Cabrillo", "45th Ave", "23rd Ave"]
+      - [370, "Cabrillo", "La Playa", "Great Highway"]
+      - [370, "Cargo", "3rd St", "Jennings"]
+      - [370, "Cayuga", "Naglee", "Rousseau"]
+      - [370, "Clay", "Arguello", "Steiner"]
+      - [370, "Clement", "48th Ave", "30th Ave"]
+      - [370, "Clipper", "Douglass", "Sanchez"]
+      - [371, "Division", "Folsom", "Townsend"]
+      - [371, "Duboce", "Sanchez", "Church"]
+      - [371, "Duboce Path", "Church", "Market"]
+      - [371, "El Camino del Mar", "Lands End", "Presidio"]
+      - [371, "Euclid", "Arguello", "Presidio"]
+      - [371, "Eureka", "17th St", "23rd St"]
+      - [371, "Existing GGP Paths", "", ""]
+      - [371, "Fell", "Stanyan", "Scott"]
+      - [371, "Fort Mason Path", "Laguna", "Van Ness"]
+      - [371, "Funston", "Cabrillo", "Fulton"]
+      - [371, "Glen Canyon Path", "Bosworth", "Elk"]
+      - [371, "Golden Gate", "Parker", "Divisadero"]
+      - [371, "Golden Gate", "Polk", "Market"]
+      - [371, "Hearst", "Ridgewood", "Baden"]
+      - [372, "Kansas", "23rd St", "26th St"]
+      - [372, "Kezar", "Lincoln", "Stanyan"]
+      - [372, "La Playa", "Balboa", "Fulton"]
+      - [372, "Lake", "28th Ave", "Arguello"]
+      - [372, "Lake", "30th Ave", "28th Ave"]
+      - [372, "Lakeshore", "Sloat", "Sunset"]
+      - [372, "Lyell", "Arlington", "Alemany"]
+      - [372, "Lyon", "Turk", "Haight"]
+      - [372, "Marina Blvd Path", "Mason", "Laguna"]
+      - [372, "Masonic", "Geary", "Page"]
+      - [372, "Middle", "Martin Luther King Jr", "Metson"]
+      - [372, "Minnesota", "Mariposa", "22nd St"]
+      - [373, "Other GGP connections", "", ""]
+      - [373, "Overlook", "Middle", "Transverse"]
+      - [373, "Page", "Stanyan", "Market"]
+      - [373, "Panhandle Path", "Stanyan", "Baker"]
+      - [373, "Parnassus", "7th Ave", "Clayton"]
+      - [373, "Point Lobos", "46th Ave", "42nd Ave"]
+      - [373, "Point Lobos", "48th Ave", "46th Ave"]
+      - [373, "Polk", "Market", "Pine"]
+      - [373, "Polk", "Green", "Beach"]
+      - [373, "Post", "Van Ness", "Market"]
+      - [374, "Sanchez", "23rd St", "30th St"]
+      - [374, "Santa Clara", "Portola", "Monterey"]
+      - [374, "SF State", "", ""]
+      - [374, "Shotwell", "14th St", "Cesar Chavez"]
+      - [374, "Sloat", "Skyline", "21st Ave"]
+      - [374, "Somerset", "Karen", "Silver"]
+      - [374, "Taraval", "Dewey", "Forest Side"]
+      - [374, "Terry A Francois", "3rd St", "Illinois"]
+      - [374, "Turk", "Polk", "Market"]
+      - [374, "Washington", "Embarcadero", "Drumm"]
+      - [372, "Middle", "Metson", "Overlook"]
+      - [370, "Cesar Chavez / I-280 Underpass", "", ""]
+      - [374, "Twin Peaks", "", ""]
+      - [374, "St Mary's Park Path + Pedestrian Bridge over Alemany", "Benton", "Cambridge"]
+
+sunnyvale:
+  - table: "Appendix G: Modifications Proposed by BPAC to Final Draft ATP"
+    what: project
+    why: "Asked for by the committee and taken into the plan."
+    rows:
+      - [321, "Kifer Road", "Commercial Street", "the proposed East Channel Trail"]
+      - [321, "Wolfe Road", "Evelyn Avenue", "Old San Francisco Road"]
+      - [321, "Marion Way", "Oriole Avenue", "Norman Drive"]
+      - [324, "Maude Avenue", "Bayview Avenue", "Wolfe Road"]
+      - [324, "California Avenue", "Mary Avenue", "Sunnyvale Avenue"]

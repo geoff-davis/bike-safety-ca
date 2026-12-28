@@ -921,6 +921,9 @@ def _confirmed(found: Mapping[str, Any], confirm: Sequence[Mapping]) -> set[tupl
     return sure
 
 
+# What saved items are where their heading does not tell, checked on the plans' pages.
+CORRECTIONS = Path("config/plans/plan_corrections.yaml")
+
 # A plan's own lists of what it proposes, by the heading an item was read under: for the
 # items saved before each said what it is (``WHAT``).
 ASKS = re.compile(
@@ -936,6 +939,32 @@ OTHERWISE = re.compile(
     r"|challeng|barrier|scoring|support|bpac",
     re.IGNORECASE,
 )
+
+
+def _where(item: Mapping[str, Any]) -> tuple[str, ...]:
+    return tuple(str(item.get(k) or "") for k in ("page", "street", "cross_a", "cross_b"))
+
+
+def corrected(
+    items: Iterable[Mapping[str, Any]], corrections: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """The saved items, each that a city's corrections cover (``CORRECTIONS``) saying what
+    it is: every item under a correction's heading, or only its ``rows`` (page, street and
+    limits). An item that says so itself keeps that. A correction with a ``what`` that is
+    not one of ``WHAT`` is an error."""
+    said: dict[tuple[str, tuple[str, ...] | None], str] = {}
+    for c in corrections:
+        if c["what"] not in WHAT:
+            raise ValueError(f"{CORRECTIONS}: {c['what']!r} is not one of {', '.join(WHAT)}")
+        for row in c.get("rows") or [None]:
+            key = None if row is None else tuple(str(v) for v in row)
+            said[c["table"], key] = c["what"]
+    out = []
+    for item in items:
+        table = str(item.get("table") or "")
+        what = item.get("what") or said.get((table, _where(item))) or said.get((table, None))
+        out.append({**item, "what": what} if what else dict(item))
+    return out
 
 
 def proposed(item: Mapping[str, Any]) -> bool:
