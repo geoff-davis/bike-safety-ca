@@ -558,6 +558,16 @@ def test_the_site_reads_items_from_the_data_root_and_confirmations_from_config(
     assert [m["id"] for m in lines["entries"]["corner.1"]] == ["B1"]
     assert [m["id"] for m in lines["entries"]["corner.2"]] == ["W4"]
     assert lines["plan"]["page_links"] is True
+    # What config says a list is takes its items off the page.
+    plain = {k: v for k, v in SIDEWALK.items() if k != "what"}
+    saved.write_text(json.dumps(dict(_items(GOOD, plain), **edition)))
+    fixes = repo / "config" / "plans" / "plan_corrections.yaml"
+    fixes.write_text(
+        yaml.safe_dump({"made-up-town": [{"table": SIDEWALK["table"], "what": "other"}]})
+    )
+    lines = build.plan_lines(made, city, _facts())  # type: ignore[arg-type]
+    assert lines is not None and "W4" not in str(lines["entries"])
+    fixes.unlink()
     # PL-04: the url is plan_sources.yaml's as it is now, not the one saved with the
     # items when they were extracted, so the page flag and the link agree.
     saved.write_text(
@@ -1005,3 +1015,55 @@ def test_first_page_not_a_page_number_stops(raw: object) -> None:
 
 def test_first_page_defaults_to_the_first() -> None:
     assert PI.first_page({}, "made-up-town") == 1
+
+
+INDEX = "Appendix L • North Star Index"
+
+
+@pytest.mark.parametrize(
+    ("correction", "item", "asks"),
+    [
+        # A network's index has the streets it leaves as they are beside those it changes.
+        (
+            {"table": INDEX, "what": "other", "rows": [[7, "Birch Lane", "Oak St", "Elm St"]]},
+            {"page": "7", "street": "Birch Lane", "cross_a": "Oak St", "cross_b": "Elm St"},
+            False,
+        ),
+        (
+            {"table": INDEX, "what": "other", "rows": [[7, "Birch Lane", "Oak St", "Elm St"]]},
+            {"page": "7", "street": "Birch Lane", "cross_a": "Elm St", "cross_b": "Fir St"},
+            True,
+        ),
+        # An appendix another group wrote.
+        ({"table": "Recommendations: Connectivity", "what": "other"}, {}, False),
+        # A review of another agency's plan.
+        ({"table": "Plan 14 County Plan – Projects", "what": "other"}, {}, False),
+        # What a note says is built and off the list.
+        ({"table": "Project List - Notes", "what": "finished"}, {}, False),
+        # A list of the plan's own whose heading does not say so.
+        ({"table": "Regional Connectors", "what": "project"}, {}, True),
+        # What the item says of itself is kept.
+        ({"table": "Tier 1 Project List", "what": "other"}, {"what": "project"}, True),
+    ],
+)
+def test_a_correction_says_what_a_list_is(
+    correction: dict[str, Any], item: dict[str, Any], asks: bool
+) -> None:
+    saved = {"table": correction["table"], "page": 3, "street": "Birch Lane", **item}
+    (now,) = PI.corrected([saved], [correction])
+    assert PI.proposed(now) is asks
+    assert {k: v for k, v in now.items() if k != "what"} == {
+        k: v for k, v in saved.items() if k != "what"
+    }
+
+
+def test_the_corrections_file_is_well_formed() -> None:
+    held = yaml.safe_load((Path(__file__).parent.parent / PI.CORRECTIONS).read_text())
+    for city, corrections in held.items():
+        PI.corrected([], corrections)
+        for c in corrections:
+            assert c["table"] and c["why"], city
+            for row in c.get("rows", []):
+                assert len(row) == 4 and isinstance(row[0], int) and row[1], (city, row)
+    with pytest.raises(ValueError, match="not one of"):
+        PI.corrected([], [{"table": "T", "what": "projects"}])

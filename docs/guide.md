@@ -1369,7 +1369,8 @@ A page also has these parts, each only where there is something to say
 - **In the city's plan**: what the plan proposes there, with the page or row. A plan's
   saved items are every place it names, so residents' comments, finished projects and
   lists of barriers are left out (`plan_items.proposed`, by the heading each was read
-  under), as is an item that only names the street.
+  under, or `config/plans/plan_corrections.yaml` where the heading misleads), as is an
+  item that only names the street.
 - **Routes** through it in the city's route studies, with links to the route maps.
 - **The streets around it**: a small drawing, and the other listed corners on the same
   streets.
@@ -1661,7 +1662,10 @@ pages call only a project the city's plan. Of a place the plan names in another
 way alone, a report says that the plan mentions it, but not among the projects it
 proposes; a corner page says nothing of the plan. Items saved
 before 2026-12-27 do not say, and are judged by the heading they were read under
-(`plan_items.proposed`). Each item has its street and limits as written, its kind (spot,
+(`plan_items.proposed`). Where that misleads, `config/plans/plan_corrections.yaml` says
+what a list, or some of its rows, is: a network index has streets it leaves as they
+are, an appendix can be another group's, and a review tells of other plans. Read two
+pages of a new plan's every list before its items are used. Each item has its street and limits as written, its kind (spot,
 segment or area), who it serves (bike, walk or both), priority, cost, status,
 PDF page, table and a quote of 5 to 30 words. Every quote is checked against
 the text of the page it cites; an item whose quote is not there goes to
