@@ -6467,6 +6467,10 @@ def plan_lines(site: Site, city: City, held: dict[str, Any]) -> dict[str, Any] |
     confirm = (
         (yaml.safe_load(sure.read_text()) or {}).get(city.id, []) if sure and sure.exists() else []
     )
+    fixes = site.repo / plan_items.CORRECTIONS if site.repo else None
+    if fixes and fixes.exists():
+        given = (yaml.safe_load(fixes.read_text()) or {}).get(city.id) or []
+        plan["items"] = plan_items.corrected(plan["items"], given)
     found = plan_items.match(held, pd.read_csv(ranking), plan)
     lines = plan_items.report_lines(found, confirm)
     lines["plan"]["page_links"] = False
