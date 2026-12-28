@@ -4380,6 +4380,10 @@ def test_the_map_numbers_a_reports_places_by_its_numbers() -> None:
 
 
 def test_a_corner_on_a_state_highway_or_county_expressway_says_so(tmp_path: Path) -> None:
+    from unittest import mock
+
+    from bike_safety_ca.site import corner_pages
+
     # Site review 3 (M6): city staff want to know who runs the road before they act.
     assert site.road_owner("ELM STREET; RT 82") == "On a state highway"
     assert site.road_owner("LAWRENCE EXPRESSWAY; OAK AVENUE") == "On a county expressway"
@@ -4405,6 +4409,17 @@ def test_a_corner_on_a_state_highway_or_county_expressway_says_so(tmp_path: Path
     # Another corner's name at that number, or a number past the list: nothing.
     assert site.road_note(alpha, "risk", 1, "Oak Avenue / Main Street") == ""
     assert site.road_note(alpha, "risk", 9, "Elm Street / Lawrence Expressway") == ""
+    # On the corner's own page the note follows the city's name, set apart from it; a
+    # corner without a note ends at the name.
+    with mock.patch.object(corner_pages.build, "line_note", return_value=""):
+        lines = [
+            corner_pages._bike_ranks(mock.Mock(), alpha, {"risk": n, "name": name})
+            for n, name in enumerate(
+                ("Elm Street / Lawrence Expressway", "Oak Avenue / Main Street"), 1
+            )
+        ]
+    assert f"</strong> in Alpha · {note}</li>" in lines[0]
+    assert "</strong> in Alpha</li>" in lines[1]
 
 
 def test_the_residents_report_lists_the_places_the_plan_lines_name(
