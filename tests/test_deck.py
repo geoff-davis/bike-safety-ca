@@ -122,7 +122,7 @@ def test_the_pictures_are_taken_of_the_map_alone_at_the_corner_up_close(
             ("?view=unusual", "1200,800"),
             ("?view=risk", "1200,800"),
             ("?view=unusual&corner=37.00100,-122.00100", "720,560"),
-            ("#37.00100,-122.00100,19", "720,480"),
+            ("?area=all#37.00100,-122.00100,19", "720,480"),
         ]
     )
     # A map whose address cannot open a corner gives no pop-up picture; no browser, none.
@@ -333,7 +333,10 @@ def test_a_deck_shows_only_what_the_city_has_and_never_the_reports(tmp_path: Pat
             "../crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
             "example.org/exampleton/crash-map.html?view=unusual&amp;corner=37.00100,-122.00100",
         ),
-        ("../crash-map.html#37.00000,-122.00000,19", "example.org/exampleton/crash-map.html#37"),
+        (
+            "../crash-map.html?area=all#37.00000,-122.00000,19",
+            "example.org/exampleton/crash-map.html?area=all#37",
+        ),
         (
             "../routes-exampleton-schools/map.html",
             "example.org/exampleton/routes-exampleton-schools/map.html",

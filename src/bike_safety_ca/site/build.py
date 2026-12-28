@@ -6652,6 +6652,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             deck.add_walking(shown, site, city, on_foot_map.read_text())
         taken = set()
         if thumbnails:
+            deck.pick_sketch(shown, out / city.id / "crash-map.html")
             taken = deck.pictures(
                 out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown
             )

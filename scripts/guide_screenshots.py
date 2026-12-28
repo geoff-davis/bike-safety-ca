@@ -1,4 +1,4 @@
-"""Retake the pictures in site/how-to.md from the demo city: real streets, made-up crashes.
+"""Retake the pictures in site/how-to.md and the README's of the demo map: made-up crashes.
 
     uv run --locked python scripts/guide_screenshots.py [--routes SITE]
 
@@ -9,6 +9,9 @@ map says so in a band across its top, and the pictures of the city's page carry 
 same words. Run it again after the city page or the crash map changes, look at the
 pictures, check the corner and the figures the guide quotes from them (printed at
 the end), and commit them.
+
+The README's two pictures (``docs/images/``) are of the demo map committed in
+``docs/demo/``: rebuild that first when the map has changed (``docs/demo/README.md``).
 
 The route maps are walkbike-routes' and have no demo here, so their two pictures are
 of a published route page (a decision in #72): with ``--routes``, the school page
@@ -35,6 +38,10 @@ from bike_safety_ca.site import build as site
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config" / "demo_claremont.yaml"
 IMAGES = ROOT / "site" / "images" / "how-to"
+# The README's pictures, and the map they are of: the whole city, and one corner close up.
+README_IMAGES = ROOT / "docs" / "images"
+README_MAP = ROOT / "docs" / "demo" / "crash_movement_map.html"
+README_CORNER = "#34.12873,-117.70672,19"
 
 # The one-city site the pictures are taken from. Its summary tables carry the name of
 # the demo's real street map; the page is headed "Demo city".
@@ -145,13 +152,14 @@ def shot(
     view: str = "",
     script: str = "",
     trim: bool = False,
+    folder: Path | None = None,
 ) -> None:
     """Photograph ``page`` at ``view`` after ``script`` has run in it; ``trim`` cuts the
     white below the last thing on a page."""
     copy = page.with_name(f".{page.stem}-shot.html")  # beside the page, so its files are found
     before, end, after = page.read_text().rpartition("</body>")
     copy.write_text(f"{before}<style>{STILL}</style><script>{RUN % script}</script>{end}{after}")
-    target = IMAGES / f"{name}.png"
+    target = (folder or IMAGES) / f"{name}.png"
     try:
         if not site.thumbnail(copy, target, view, f"{size[0]},{size[1]}"):
             raise SystemExit("no Chrome or Chromium found")
@@ -197,12 +205,24 @@ def route_pictures(built: Path) -> None:
     shot(page, "route-danger", (WIDE, 800), "", ROUTE_ON)
 
 
+def readme_pictures() -> None:
+    """The README's pictures of the committed demo map."""
+    if SYNTHETIC not in README_MAP.read_text():
+        raise SystemExit(f"{README_MAP} does not say its crashes are made up")
+    with tempfile.TemporaryDirectory() as folder:
+        page = Path(folder) / README_MAP.name
+        page.write_text(README_MAP.read_text())
+        shot(page, "demo_crash_map", (1400, 900), folder=README_IMAGES)
+        shot(page, "demo_collision_diagram", (1400, 820), README_CORNER, folder=README_IMAGES)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--routes", type=Path, help="a site built with the real config")
     routes = parser.parse_args().routes
     if routes:
         route_pictures(routes)
+    readme_pictures()
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         tables, out = work / "data" / "processed", work / "out"

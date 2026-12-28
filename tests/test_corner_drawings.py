@@ -98,3 +98,29 @@ def test_no_browser_or_no_drawings_on_the_map_gives_none(
     with caplog.at_level(logging.WARNING):
         assert corner_drawings.drawn(page, [A], (2015, 2024)) == {}
     assert "no browser" in caplog.text
+
+
+@pytest.mark.skipif(not BROWSER, reason="needs Chrome")
+def test_the_crashes_drawn_at_a_corner_are_told_by_their_patterns(tmp_path: Path) -> None:
+    page = tmp_path / "map.html"
+    # The map as it is now: two drawings; the counted and the faint are not among them.
+    page.write_text(
+        """<html><body><script>const SITES=[{i:0,lat:37.1,lon:-122.1},{i:1,lat:37.2,lon:-122.2}];
+const DATA=["a","a","b","c"].map(pk=>({si:0,pk})).concat({si:1,pk:"a"});let GROUPS,zoom;
+const map={setView(at,z){zoom=z}};function diagram(){}function cornerGroups(){}
+function layout(rows){GROUPS=new Map(zoom!==19?[]:rows[0].si?[[1,[{t:"c",rs:rows}]]]:
+[[0,[{t:"d",rs:rows.slice(0,2)},{t:"d",rs:[rows[2]]},{t:"m",rs:[rows[3]]},{t:"f",rs:[rows[3]]}]]])}
+</script></body></html>"""
+    )
+    assert corner_drawings.kinds(page, [A, B], 19) == {
+        A: {"grouped": True, "drawn": [["a", "a"], ["b"]]},
+        B: {"grouped": True, "drawn": []},
+    }
+    # A map from before the groups: each crash whose paths meet is drawn by itself.
+    page.write_text(
+        """<html><body><script>const SITES=[{i:0,lat:37.1,lon:-122.1}];
+const DATA=["a","a","b"].map(pk=>({si:0,pk}));const map={setView(){}};function diagram(){}
+function layout(rows){rows.forEach((r,i)=>{r.plan=i?{}:null;r.nomeet=i===2})}
+</script></body></html>"""
+    )
+    assert corner_drawings.kinds(page, [A], 19) == {A: {"grouped": False, "drawn": [["a"]]}}
