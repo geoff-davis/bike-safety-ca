@@ -73,10 +73,11 @@ and cause that repeat most along the street. Tables of totals by year,
 cause, time of day and age come with it.
 
 Zoom in on a corner and each crash is drawn as the movements of the people
-in it. At this demo corner, five of six crashes are the same right hook: a
+in it. Crashes with the same reported movements are drawn once, with their
+count. At this demo corner, five of six crashes are the same right hook: a
 cyclist going straight north and a car turning right across them.
 
-![A collision diagram at one demo corner, showing five right-hook crashes drawn as arrows](docs/images/demo_collision_diagram.png)
+![A collision diagram at one demo corner: five right-hook crashes drawn once, as one pair of arrows with the count 5 on the dot, and one left-turn crash beside them](docs/images/demo_collision_diagram.png)
 
 [Open the demo map](https://geoff-davis.github.io/bike-safety-ca/demo/crash_movement_map.html) in a browser. It is one file,
 [`docs/demo/crash_movement_map.html`](docs/demo/crash_movement_map.html) in

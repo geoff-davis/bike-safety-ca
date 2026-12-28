@@ -179,6 +179,43 @@ def test_only_crashes_whose_paths_meet_are_drawn() -> None:
     assert parts.diagrams({**drawn, "g": [[9, 9, False, True, svg]]}, (2015, 2024)) == ""
 
 
+def test_grouped_drawings_say_what_a_number_is_and_what_is_left_out() -> None:
+    svg = '<svg width="9"><circle class="hit" r="15" fill="none"/><path d="M0,0"/></svg>'
+    drawn = {
+        "k": 8.0,
+        "w": [[0, 5], [90, 5]],
+        "drawn": 23,
+        "once": 16,
+        "aside": 4,
+        "many": True,
+        "marks": [[0, 0, svg], [5, 5, svg], [-40, 300, svg]],
+    }
+    said = parts.diagrams(drawn, (2015, 2024))
+    assert said.count('<path d="M0,0"/>') == 3 and 'class="hit"' not in said
+    assert 'aria-label="23 bike crashes drawn where the reported paths met"' in said
+    assert 'transform="translate(-40,300)"' in said and 'viewBox="-230 -230 460 640"' in said
+    assert (
+        "A number on a dot is that many crashes with the same reported movements, drawn once"
+        " with heavier arrows. Crashes of 2015–2024." in said
+    )
+    assert (
+        "16 more are left out to keep the drawing readable, as a busy intersection shows only the"
+        " drawings that repeat most: the crash map lists them. 4 more are not drawn, because"
+        in said
+    )
+    # Every crash drawn singly, and none left out: no more is said than before.
+    plain = parts.diagrams(
+        {**drawn, "drawn": 2, "once": 0, "aside": 0, "many": False}, (2015, 2024)
+    )
+    assert "A number on a dot" not in plain and "left out" not in plain
+    assert "not drawn" not in plain
+    one = parts.diagrams({**drawn, "once": 1, "aside": 1}, (2015, 2024))
+    assert "1 more is left out to keep the drawing readable, as a busy" in one
+    assert "1 more is not drawn" in one
+    # Nothing drawn (the map has the intersection as a circle, or no crash can be drawn).
+    assert parts.diagrams({**drawn, "marks": [], "drawn": 0}, (2015, 2024)) == ""
+
+
 @pytest.mark.parametrize("first", ["plan_items", "actions.facts", "site.corner_parts"])
 def test_the_page_parts_load_whichever_module_is_first(first: str) -> None:
     subprocess.run([sys.executable, "-c", f"import bike_safety_ca.{first}"], check=True)

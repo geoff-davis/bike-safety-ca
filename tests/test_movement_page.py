@@ -2013,13 +2013,13 @@ MOVES = (
 )
 # The page as a reader finds it: its address, what is shown, the filters, where the map
 # is, the open pop-up's words, the line about filters at a corner, and the crashes that
-# are drawn each as a mark of its own (by their place in the page's data).
+# are drawn, each as a mark of its own or several drawn as one (by their place in the page's data).
 READ = (
     "const page_=()=>{const c=T_.map.getCenter(),p=T_.map._popup;return {url:T_.url,view:shown(),"
     "count:T_.count(),ftog:T_.ids.ftog.innerHTML.replace(/<[^>]*>/g,''),filters:FILTERS.map(asIs),hi,zoom:T_.map.getZoom(),"
     "centre:[+c.lat.toFixed(5),+c.lng.toFixed(5)],went:T_.went.slice(),"
     "pop:p&&p.open?T_.text(p.said):'',fon:T_.ids.fon.hidden?'':T_.ids.fonsay.textContent,"
-    "drawn:T_.crashes().map(m=>DATA.indexOf(m.of)).filter(i=>i>=0).sort()};};"
+    "drawn:T_.crashes().flatMap(m=>m.rs||[m.of]).map(r=>DATA.indexOf(r)).filter(i=>i>=0).sort()};};"
 )
 # Two crashes at the corner A / B, the one corner with unusually many; one at C / D, the
 # model's first corner, outside the city; two away from any corner.  The model's second
@@ -4100,7 +4100,7 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         "dots:all.filter(m=>m.of&&m.kind==='circle').map(m=>[m.at,m.o.radius,m.o.fillColor,m.o.fillOpacity]),"
         "counts:all.filter(m=>(m.o.icon||{}).className&&m.o.icon.className.startsWith('ct'))"
         ".map(m=>[m.at,m.o.icon.html,m.o.icon.className]),"
-        "diagrams:all.filter(m=>m.of&&m.kind==='marker').length};}"
+        "diagrams:all.filter(m=>m.of&&m.kind==='marker').map(m=>(m.rs||[m.of]).length)};}"
         "out.radius=[1,2,3].map(radius);console.log(JSON.stringify(out));",
     )
     # A few crashes: the dots are full size at both zooms (see the tests of a crowded map).
@@ -4115,14 +4115,16 @@ def test_the_neighborhood_view_draws_one_sized_dot_for_each_intersection() -> No
         ]
         # White on a dark colour, dark on a light one; no number on a single crash.
         assert near["counts"] == [[[34.05, -118.05], "3", "ct w"], [[34.07, -118.07], "2", "ct"]]
-        assert near["diagrams"] == 0
+        assert near["diagrams"] == []
     # The city view keeps its circles, without counts; closer in there are only diagrams.
+    # Crashes at one intersection whose reports give the same movements are one drawing
+    # with their count (this used to be a mark for each of the seven, fanned out).
     assert sorted(d[1] for d in found["14"]["dots"]) == [
         4.5,
         *(pytest.approx(r) for r in found["radius"]),
     ]
     assert found["14"]["counts"] == found["17"]["counts"] == found["17"]["dots"] == []
-    assert found["17"]["diagrams"] == len(SIZED)
+    assert sorted(found["17"]["diagrams"]) == [1, 1, 2, 3] and len(SIZED) == 7
 
 
 def _grid(
@@ -4321,8 +4323,9 @@ def test_a_crash_s_pop_up_reaches_its_diagram_when_the_map_changes_size_too() ->
 
 
 def test_a_shared_crash_s_pop_up_follows_its_diagram_when_a_filter_moves_it() -> None:
-    # Without the crash before it at the same point, a diagram is drawn nearer its corner.
-    rows = [_crash(si=7, k="one", y=2021), _crash(si=7, k="two")]
+    # Two drawings that would lie on one another are set side by side; without the other
+    # (a rear end here, so not drawn as one with it), a diagram is at its own crash point.
+    rows = [_crash(si=7, k="one", y=2021, coll="rear end"), _crash(si=7, k="two")]
     found = _node(
         "location.search='?crash=two';location.hash='#34.05,-118.05,15';",
         _page_script(rows, sites=[CORNER]),

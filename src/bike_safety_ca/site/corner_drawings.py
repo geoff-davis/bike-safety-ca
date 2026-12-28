@@ -21,6 +21,11 @@ Spot = tuple[float, float]
 
 # Every corner asked for, drawn at the map's closest zoom, and the answer alone left on the
 # page. A corner the map does not have is left out; one that fails is named, not hidden.
+# The map draws a corner's crashes in groups (its ``cornerGroups``): crashes with the same
+# reported movements once with their count, and at a busy corner only those that repeat most.
+# What it draws is taken as it stands: the arrows, and each drawing's dot or count, with
+# how many crashes they stand for and how many are left out. A map drawn before the groups
+# has one picture for each crash instead (``g``).
 _SCRIPT = """
 <script>addEventListener("load",()=>{const out=[],failed=[];
 for(const [lat,lon] of __SPOTS__){try{
@@ -28,7 +33,12 @@ const s=SITES.find(s=>Math.abs(s.lat-lat)<2e-5&&Math.abs(s.lon-lon)<2e-5);if(!s)
 map.setView([lat,lon],20,{animate:false});
 const rows=DATA.filter(r=>r.si===s.i&&r.y>=__FROM__&&r.y<=__TO__);if(!rows.length)continue;
 layout(rows);
-out.push([lat,lon,{k:scale(),w:s.w,
+if(typeof cornerMarks==="function"){const gs=GROUPS.get(s.i)||[],m=gs.find(g=>g.t==="m"),shut=gs.some(g=>g.t==="c");
+out.push([lat,lon,{k:scale(),w:s.w,drawn:gs.filter(g=>g.t==="d").reduce((n,g)=>n+g.n,0),
+once:m?m.once:0,aside:shut?rows.length:m?m.n-m.once:0,many:gs.some(g=>g.t==="d"&&g.n>1),
+marks:shut?[]:cornerMarks(s.i,gs).filter(x=>x.t==="a"||x.t==="d").map(x=>{const o=x.m.options.icon.options;
+return [o.iconSize[0]/2-o.iconAnchor[0],o.iconSize[1]/2-o.iconAnchor[1],o.html];})}]);}
+else out.push([lat,lon,{k:scale(),w:s.w,
 g:rows.map(r=>[r.ox||0,r.oy||0,!!r.plan,!!r.nomeet,diagram(r).options.html])}]);
 }catch(e){failed.push([lat,lon,String(e)])}}
 const said=encodeURIComponent(JSON.stringify({out,failed}));

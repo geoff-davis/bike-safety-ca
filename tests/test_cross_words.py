@@ -44,6 +44,8 @@ def test_only_lines_about_one_corner_say_cross_streets() -> None:
     same = "cyclist going straight; car or truck going straight, same direction"
     assert movement.plain_at_corner(same) == movement.plain(same)
     # The map's list of kinds and a single crash keep the shared words; an intersection's
-    # card and the table of intersections swap them.
+    # card, the table of intersections and the pop-up of several crashes drawn as one at an
+    # intersection (all of them there, so a line about one intersection) swap them.
     page = (Path(movement.__file__).parent / "movement_map.html").read_text()
-    assert page.count("atCorner(inWords(") == 2 and page.count("atCorner(") == 2
+    assert page.count("atCorner(inWords(") == 3 and page.count("atCorner(") == 3
+    assert "function likePopup(s,rs)" in page and "esc(up(atCorner(inWords(pk))))" in page
