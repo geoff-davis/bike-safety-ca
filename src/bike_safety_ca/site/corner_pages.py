@@ -569,7 +569,8 @@ def _bike_ranks(site: build.Site, city: build.City, corner: dict[str, Any]) -> s
         if view not in corner:
             continue
         note = build.line_note(site, city, view, corner[view], corner["name"])
-        note += build.road_note(city, view, corner[view], corner["name"])
+        if road := build.road_note(city, view, corner[view], corner["name"]):
+            note += f" · {road}"  # it runs on from the city's name
         ranks.append(f"<li><strong>{words} #{corner[view]}</strong> in {e(city.name)}{note}</li>")
     return f'<ul class="corner-facts">{"".join(ranks)}</ul>' if ranks else ""
 
