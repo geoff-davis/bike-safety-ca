@@ -443,6 +443,30 @@ link without the word on Oakland's study at 390 and 1200 px; a crash map pop-up'
 to the route map and the link back; and 154 report, briefing, slides and findings deck
 addresses returning 404. `site/published-corners.txt` is unchanged by this publish.
 
+Published on 2026-12-28 at 03:47 UTC, from main `60c87f2`: deployment `a7a0a46b`;
+the one before it, `15b39c3f`, is the rollback. Walking goes live in all 22 cities
+together (PRs 551 to 570): a walking crash map beside each biking map with a Biking /
+Walking switch, walking lists and totals on the city and front pages, "Why here" and
+"Worth looking at" lines, and corner pages that cover both ways of travelling, with
+what the city's plan proposes there and a link to send an update. The 22 cities' maps,
+biking and walking, were redrawn on 2026-12-27 (folders `_2026-12-27`), and the
+guide's pictures and the shared-link picture were retaken. Plan lines leave out items
+that are not the city's own open projects (`config/plans/plan_corrections.yaml`).
+1,098 pages. 495 corner pages are new, all for walking, which makes 749; the new
+addresses are in `site/published-corners.txt`. Built again from the merged main and
+checked before the upload: no report, briefing or findings files
+(`site/publishable.py`); `noindex` in `_headers`; all 254 corner addresses published
+before and all 579 addresses of the live sitemap present; and no broken link among
+21,630 between pages. Uploaded once, with the `wrangler` command of `make publish`.
+Checked live: 1,457 files load, send `noindex` and match the build, apart from
+Cloudflare's email hiding, its analytics and white space; the front page, two city
+pages, three corner pages, the guide and the methods page at 390 and 1280 px, with no
+picture missing and nothing past the edge; Oakland's biking and walking maps and San
+Francisco's walking map at both widths, and the switch both ways on Oakland's, which
+keeps the place; and 154 report, briefing, slides and deck addresses returning 404.
+Known flaw: on 20 corner pages a space is missing before "On a state highway" or "On a
+county expressway".
+
 ## Goal
 
 One public place where city staff, Safe Routes to School teams and advocates
