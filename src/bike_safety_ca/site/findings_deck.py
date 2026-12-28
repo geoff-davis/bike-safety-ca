@@ -31,8 +31,8 @@ DIAGRAM_SIZE = (720, 480)
 
 def diagram_view(entry: Mapping[str, Any]) -> str:
     """The crash map's address part for a place's collision diagrams: the map's own
-    framing of the place (``city_report.picture``) at the zoom where each crash is drawn
-    as its diagram (``deck.DIAGRAM_ZOOM``)."""
+    framing of the place (``city_report.picture``) at the zoom where crashes are drawn
+    as collision diagrams (``deck.DIAGRAM_ZOOM``)."""
     first = entry["corners"][0]
     return cr.picture(entry) + cr.view(first["lat"], first["lon"], deck.DIAGRAM_ZOOM)
 
@@ -284,7 +284,7 @@ def _place(facts: cr.Facts, entry: Mapping[str, Any], diagrams: Mapping[str, str
         else f"Collision diagrams of the bike crashes at {entry['name']}"
     )
     figure = (
-        _picture(src, shown, _map_at(facts, entry), "See each crash on the crash map")
+        _picture(src, shown, _map_at(facts, entry), "See these crashes on the crash map")
         if src
         else ""
     )

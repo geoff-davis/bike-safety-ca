@@ -272,11 +272,7 @@ def slides(
                 '<div class="words"><h2>How the crashes happened</h2></div>'
                 f'<div class="two{"" if len(sides) == 2 else " lone"}">{"".join(sides)}</div>'
                 '<p class="note">From the directions police recorded, where they did.'
-                + (
-                    " The biking map draws each crash as a sketch, not a reconstruction."
-                    if drawn
-                    else ""
-                )
+                + (" The biking map’s drawings are sketches, not reconstructions." if drawn else "")
                 + "</p>",
                 "wide",
                 "How the crashes happened",
