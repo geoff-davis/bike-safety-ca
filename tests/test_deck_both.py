@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from test_deck import MAP, _site
 
+from bike_safety_ca.report import movement
 from bike_safety_ca.report.corner_clues import Shared
 from bike_safety_ca.site import build as site
 from bike_safety_ca.site import corner_pages, deck, deck_both, walking_corners
@@ -316,3 +317,81 @@ def test_a_route_map_is_pictured_in_each_mode_only_where_it_opens_in_both(tmp_pa
     page.write_text(r'runs=[{"mode":"bike"}];/\{mode\}/')
     assert deck.route_views(page) == {}
     assert deck.route_views(tmp_path / "none.html") == {}
+
+
+RIGHT = "cyclist going straight; car or truck right turn, same direction"
+LEFT = "cyclist going straight; car or truck left turn, opposite direction"
+
+
+@pytest.mark.parametrize(
+    ("grouped", "drawn", "shown"),
+    [
+        (True, [[RIGHT, RIGHT], [RIGHT]], True),
+        (True, [[RIGHT, RIGHT, LEFT], [RIGHT]], True),  # a drawing of two kinds
+        (True, [[RIGHT, RIGHT]], False),  # two of the four that share it: the rest are counted
+        (True, [[RIGHT], [RIGHT], [RIGHT], [RIGHT]], False),  # drawn, but nothing repeats
+        (True, [[LEFT, LEFT, LEFT]], False),
+        (True, [], False),  # still a numbered circle
+        (False, [[RIGHT], [RIGHT], [RIGHT], [LEFT]], True),  # a map that draws each by itself
+        (False, [[RIGHT], [RIGHT], [LEFT]], False),
+    ],
+)
+def test_a_corner_is_sketched_only_where_the_map_draws_its_pattern(
+    grouped: bool, drawn: list[list[str]], shown: bool
+) -> None:
+    pattern = (4, 7, movement.conflict(RIGHT))
+    corner = deck.Corner(1, "A / B", 37.1, -122.1, 7, 2.0, pattern)
+    assert deck.pattern_drawn(corner, {"grouped": grouped, "drawn": drawn}) is shown
+
+
+def test_the_first_corner_whose_pattern_is_drawn_is_sketched_or_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corners = [
+        deck.Corner(
+            n, f"Street {n} / Main", 37 + n / 10, -122.1, 7, 2.0, (4, 7, movement.conflict(RIGHT))
+        )
+        for n in (1, 2, 3)
+    ]
+    found = deck.Facts("Exampleton", alike=corners[0], could_sketch=corners)
+    held: dict[Any, Any] = {
+        (37.1, -122.1): {"grouped": True, "drawn": [[RIGHT, RIGHT]]},
+        (37.3, -122.1): {"grouped": True, "drawn": [[RIGHT] * 4]},
+    }  # the map says nothing of the second
+    asked = []
+
+    def kinds(page: Path, spots: list[Any], zoom: int) -> dict[Any, Any]:
+        asked.append((page, spots, zoom))
+        return {s: held[s] for s in spots if s in held}
+
+    monkeypatch.setattr(deck.corner_drawings, "kinds", kinds)
+    page = tmp_path / "crash-map.html"
+    deck.pick_sketch(found, page)
+    assert found.alike is corners[2]
+    assert asked == [(page, [(37.1, -122.1), (37.2, -122.1), (37.3, -122.1)], deck.DIAGRAM_ZOOM)]
+    del held[(37.3, -122.1)]
+    deck.pick_sketch(found, page)
+    assert found.alike is None and deck.DIAGRAMS not in deck.views(found)
+
+
+@pytest.mark.parametrize("walks", [True, False])
+def test_with_no_corner_to_sketch_the_walking_half_is_shown_or_no_slide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, walks: bool
+) -> None:
+    shares = (left(7, 13, 14),) if walks else ()
+    s, found = city_facts(
+        monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01, shares),), {"left"}
+    )
+    found.alike = None
+    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    assert ("How the crashes happened" in text) is walks
+    assert "sketches" not in text and deck.DIAGRAMS not in text
+
+
+def test_a_biking_only_deck_sketches_the_crashes_past_the_city_line_too() -> None:
+    # ``pick_sketch`` counts every crash at the corner, so the picture and its link have the
+    # margin's as well, which the map otherwise opens without (DSC-01).
+    corner = deck.Corner(1, "A / B", 37.1, -122.1, 4, 1.0, (4, 4, movement.conflict(RIGHT)))
+    found = deck.Facts("Exampleton", corners=[corner], alike=corner)
+    assert found.foot is None
+    assert deck.views(found)[deck.DIAGRAMS][0] == "?area=all#37.10000,-122.10000,19"

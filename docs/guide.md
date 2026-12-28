@@ -698,7 +698,8 @@ each bike crash with one arrow per party: the direction of travel the
 officer recorded, along the street the party was on, the movement before the
 crash, and a colour for the kind of road user. The street is the one the report
 gives the party, else the one the reporting agency usually describes with that
-direction, else the nearest (`report.street_choice`; `site/methods/crashes.md` has
+direction (even where it has no way in, because it ends there or is one-way), else the
+nearest, a named one first (`report.street_choice`; spellings, `report.street_match`; `site/methods/crashes.md` has
 the test and its misses, and `python -m bike_safety_ca.checks.street_choice
 --by-agency` repeats it). That needs the party's street in the standard party table,
 which the merge step writes; for tables made before it did, add it with
@@ -1287,7 +1288,9 @@ the city page or the crash map changes:
 uv run --locked python scripts/guide_screenshots.py
 ```
 
-It needs Chrome or Chromium. It builds the demo city's tables, ranking, crash
+It needs Chrome or Chromium. It also retakes the README's two pictures of the
+demo map in `docs/demo/`, which is rebuilt first when the map has changed. It
+builds the demo city's tables, ranking, crash
 map and a one-city site in a temporary folder, photographs them, and prints
 the corner and the figures the guide quotes from the pictures, to check
 against the guide's words. The route maps' own guide, with its pictures, is

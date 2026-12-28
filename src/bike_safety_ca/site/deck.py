@@ -24,14 +24,21 @@ import html
 import json
 import posixpath
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypeGuard
 
 from bike_safety_ca.report import movement, ranking
-from bike_safety_ca.site import build, corner_pages, corner_parts, share, walking_corners
+from bike_safety_ca.site import (
+    build,
+    corner_drawings,
+    corner_pages,
+    corner_parts,
+    share,
+    walking_corners,
+)
 
 e = html.escape
 
@@ -54,7 +61,7 @@ WALK_RISKY = "risky-walking.webp"
 # The deck's own route map in each way of getting there.
 ROUTES_WALK = "routes-walking.webp"
 ROUTES_BIKE = "routes-biking.webp"
-DIAGRAM_ZOOM = 19  # the crash map's zoom where each crash is its collision diagram
+DIAGRAM_ZOOM = 19  # the crash map's zoom where a corner's crashes are its collision diagrams
 LOOKED = 10  # corners from the top of each list looked through for the one shown up close
 SHOWN = 3  # stand-out intersections compared in bars
 # The city page's own pictures the deck shows, as ``slides`` is told they were taken:
@@ -116,6 +123,7 @@ class Facts:
     corners: list[Corner] = field(default_factory=list)
     close: Corner | None = None  # the one shown up close
     alike: Corner | None = None  # the one whose crashes are shown to have something in common
+    could_sketch: list[Corner] = field(default_factory=list)  # those it is picked from, in order
     opens_corner: bool = False  # the crash map's address can open a corner's pop-up
     study: Study | None = None
     hospital: Hospital | None = None
@@ -190,8 +198,10 @@ def add_walking(
     about, corners = read or corner_pages.read(site, city)
     found.foot = foot
     # Two crashes are not a pattern, as the corner pages have it (``corner_clues.shared``).
-    inside = (c for c in found.corners if not c.boundary and _alike(c))
-    found.alike = next((c for c in inside if c.pattern and c.pattern[0] >= 3), None)
+    found.could_sketch = [
+        c for c in found.corners if not c.boundary and _alike(c) and c.pattern and c.pattern[0] >= 3
+    ]
+    found.alike = found.could_sketch[0] if found.could_sketch else None
     counted = build.glance(city).years  # the span the city's page gives both counts
     found.first = counted[0] if counted else None
     found.walk_risky = ranked_count(map_text)
@@ -323,6 +333,39 @@ def _alike(corner: Corner) -> bool:
     return corner.pattern is not None and 2 * corner.pattern[0] >= corner.pattern[1] > 0
 
 
+def pattern_drawn(corner: Corner, held: Mapping[str, Any]) -> bool:
+    """Whether the crash map's drawings at ``corner`` (``corner_drawings.kinds``) show what
+    its crashes share: at least three quarters of the crashes that share it are drawn, and,
+    where the map draws crashes alike as one, some drawing of it stands for two or more. The
+    slide says the count beside the picture, so a picture without them would not bear it out."""
+    if corner.pattern is None:
+        return False
+    count, _, shared = corner.pattern
+    drawings = [
+        n for kinds in held["drawn"] if (n := sum(movement.conflict(k) == shared for k in kinds))
+    ]
+    return 4 * sum(drawings) >= 3 * count and (not held["grouped"] or max(drawings) > 1)
+
+
+def pick_sketch(found: Facts, crash_map: Path) -> None:
+    """Take as the corner whose crashes are sketched (``found.alike``) the first of the
+    stand-out ones that could be whose shared pattern the map draws (``pattern_drawn``). With
+    none, the deck has no sketch: its walking half still says what a corner's crashes share."""
+    could = found.could_sketch[:LOOKED]
+    spots = {c: (build.as_the_map(c.lat), build.as_the_map(c.lon)) for c in could}
+    held = corner_drawings.kinds(
+        crash_map, [(float(lat), float(lon)) for lat, lon in spots.values()], DIAGRAM_ZOOM
+    )
+    found.alike = next(
+        (
+            c
+            for c, (lat, lon) in spots.items()
+            if (drawn := held.get((float(lat), float(lon)))) and pattern_drawn(c, drawn)
+        ),
+        None,
+    )
+
+
 def ranked_count(text: str) -> int:
     """How many risky intersections a crash map's page lists (``RANKED``)."""
     at = build.MAP_RANKED.search(text)
@@ -447,7 +490,8 @@ def facts(site: build.Site, city: build.City, map_text: str) -> Facts:
     # Up close: the first that is not on the city line, so its crashes are the city's own.
     inside = [c for c in found.corners if not c.boundary]
     found.close = inside[0] if inside else None
-    found.alike = next((c for c in inside if _alike(c)), None)
+    found.could_sketch = [c for c in inside if _alike(c)]
+    found.alike = found.could_sketch[0] if found.could_sketch else None
     found.opens_corner = build._Links(map_text).corner
     found.study = _study(city)
     county = site.counties.get(city.county)
@@ -469,9 +513,9 @@ def views(found: Facts) -> dict[str, tuple[str, tuple[int, int]]]:
     if found.alike:
         lat, lon = build.as_the_map(found.alike.lat), build.as_the_map(found.alike.lon)
         # With the margin (``area=all``): a corner by the city line can have its crashes past
-        # it, which the map opens without, and the picture would show none of them.
-        area = "?area=all" if found.foot is not None else ""
-        shots[DIAGRAMS] = (f"{area}#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
+        # it, which the map opens without. The picture would then show fewer than the slide
+        # counts and than ``pick_sketch`` was told are drawn.
+        shots[DIAGRAMS] = (f"?area=all#{lat},{lon},{DIAGRAM_ZOOM}", CLOSE_WINDOW)
     return shots
 
 
@@ -778,8 +822,8 @@ def bike_slides(
         out.append(
             _slide(
                 f'<div class="words"><h2>How the crashes at {e(a.name)} happened</h2>{shared}'
-                '<p class="note">Zoom in and each crash is drawn from the police report: who'
-                " was going which way. A sketch, not a reconstruction.</p></div>"
+                '<p class="note">Zoom in and the map sketches crashes from the police'
+                " reports: who was going which way. Sketches, not reconstructions.</p></div>"
                 + pic(DIAGRAMS, CLOSE_WINDOW, f"Collision diagrams at {a.name}", on_map(DIAGRAMS)),
                 label="How the crashes happened",
             )
