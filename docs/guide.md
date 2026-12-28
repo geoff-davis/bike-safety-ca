@@ -484,6 +484,11 @@ does and does not tell you" in `docs/where_the_ranking_helps.md`.
 uv run python -m bike_safety_ca.model --config config/los_altos.yaml
 ```
 
+It needs the Census place outlines (`--boundaries`, `data/raw/boundaries` unless
+given) to name the city across the line at a corner on it, and stops without them;
+`--no-neighbours` goes on with none named. `python -m bike_safety_ca.model.line_names`
+adds the names to a ranking already made. The ranking
+
 ranks every intersection in the area from all years of crashes, placed as the
 hold-out check places them. It prints the method used and the number of
 crashes the ranking was built from, and writes two files to `output/ranking/`

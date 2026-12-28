@@ -43,7 +43,7 @@ def small_area(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, processed: Path, *arguments: object) -> None:
-    argv = ["model", "--config", CONFIG, "--processed", processed]
+    argv = ["model", "--no-neighbours", "--config", CONFIG, "--processed", processed]
     argv += ["--crashes", processed / "crashes", *arguments]
     monkeypatch.setattr(sys, "argv", [str(argument) for argument in argv])
     command.main()
@@ -375,7 +375,16 @@ def test_a_missing_input_stops_with_a_message_naming_it(
     assert not (tmp_path / "out").exists()
 
     # The street table is there and the crash tables are not: only those are named.
-    argv = ["model", "--config", CONFIG, "--processed", processed, "--crashes", tmp_path / "no"]
+    argv = [
+        "model",
+        "--no-neighbours",
+        "--config",
+        CONFIG,
+        "--processed",
+        processed,
+        "--crashes",
+        tmp_path / "no",
+    ]
     monkeypatch.setattr(sys, "argv", [str(argument) for argument in argv])
     with pytest.raises(SystemExit) as stopped:
         command.main()
@@ -391,7 +400,9 @@ def test_built_outlines_that_are_absent_are_named(tmp_path: Path) -> None:
 
 def test_the_command_runs_as_a_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert command.__file__ is not None
-    monkeypatch.setattr(sys, "argv", ["model", "--config", str(CONFIG), "--processed", "x"])
+    monkeypatch.setattr(
+        sys, "argv", ["model", "--no-neighbours", "--config", str(CONFIG), "--processed", "x"]
+    )
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit) as stopped:
         runpy.run_path(command.__file__, run_name="__main__")
