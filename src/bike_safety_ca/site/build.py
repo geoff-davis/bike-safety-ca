@@ -2860,7 +2860,8 @@ def city_page(
                 f"A quick tour, in {slides} slides",
                 # What the deck is for, not what is on each slide: a deck leaves out a slide
                 # it has no figures for. An introduction to the tools, not the city's findings.
-                f"What this site's maps show for {city.name}, and how to use them. Good for"
+                f"What this site's {'walking and biking maps' if walked else 'maps'} show for"
+                f" {city.name}, and how to use them. Good for"
                 " introducing the site to someone.",
                 cover,
             )
@@ -4234,7 +4235,8 @@ def home_page(site: Site, slides: int = 0, cover: str = "") -> str:
             deck_card(
                 "deck/index.html",
                 f"New here? Take a quick tour in {slides} slides",
-                "How the site's maps and tools work, with examples from its cities.",
+                f"How the site's {'walking and biking maps' if both else 'maps'} and tools work,"
+                " with examples from its cities.",
                 cover,
             )
             if slides
@@ -6645,13 +6647,22 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
         # dressed for the site, so they show the map alone.
 
         shown = deck.facts(site, city, (out / city.id / "crash-map.html").read_text())
-        taken = (
-            deck.pictures(out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown)
-            if thumbnails
-            else set()
-        )
+        on_foot_map = out / city.id / WALKING_MAP
+        if walks:
+            deck.add_walking(shown, site, city, on_foot_map.read_text())
+        taken = set()
+        if thumbnails:
+            taken = deck.pictures(
+                out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown
+            )
+            views = deck.walking_views(shown)
+            taken |= deck.pictures(on_foot_map, out / city.id / deck.FOLDER, shown, views)
         taken |= {deck.CRASH_SHOT} if thumb else set()
         taken |= {deck.ROUTES_SHOT + slug for slug in routes}
+        if walks and shown.study and shown.study.slug in routes:
+            on_routes = out / city.id / f"routes-{shown.study.slug}" / "map.html"
+            views = deck.route_views(on_routes)
+            taken |= deck.pictures(on_routes, out / city.id / deck.FOLDER, shown, views)
         slides = deck.page(site, city, shown, sorted(taken))
         page(f"{city.id}/{deck.FOLDER}/index.html", slides)
         count, cover = deck_shape(slides)

@@ -4928,6 +4928,9 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
     ):
         none = corner_pages.Known({}, {})
         body = corner_pages.page(Site(), Town(), corner, none)  # type: ignore[arg-type]
+        # The slide decks show these same words (``deck.add_walking``).
+        words = corner_pages.bike_words(Site(), Town(), corner, none)  # type: ignore[arg-type]
+        assert words is not None and "<p" in words.said and words.said in body
         # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
         assert 'crash-map.html?corner=37.00000,-122.00000"' in body
         assert "on record here" not in body  # a map without crashes is not taken for none

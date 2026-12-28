@@ -662,24 +662,23 @@ def _so_far(about: Known, corner: dict[str, Any], mode: str) -> str:
     return f"<p>{len(rows):,} {kind} on record since {since}{bad}.</p>"
 
 
-def _bike_side(
-    site: build.Site,
-    city: build.City,
-    corner: dict[str, Any],
-    about: Known,
-    events: list[dict[str, Any]],
-) -> str:
+@dataclass(frozen=True)
+class Words:
+    """What a corner's page says of one way of getting about, in the page's own HTML. The
+    slide decks show ``said`` as it is, so a slide cannot differ from the page."""
+
+    said: str  # its places on the lists, its record, what its crashes share, what to look at
+    beside: str = ""  # the comparison with similar intersections and our estimate
+    how: str = ""  # how its crashes happened
+
+
+def bike_words(
+    site: build.Site, city: build.City, corner: dict[str, Any], about: Known
+) -> Words | None:
+    """The biking words of a corner on a biking list; None for any other."""
     said = _said(corner)
-    opens = _bike_opens(city, corner)
     if not said:
-        where = ""
-        if not corner.get("kept"):
-            listed = _where_listed(city, corner)
-            where = f"It is not on {e(city.name)}'s biking lists."
-            where = f"<p>{_still_listed(city, corner) if listed else where}</p>"
-        how = about.more.drawings.get(_spot(corner), "") if about.more else ""
-        said_ = _so_far(about, corner, "bike") + where
-        return _side("bike", about, corner, events, opens, said_, how=how)
+        return None
     years = build.ranked_years(city)
     rows = corner_history.crashes(about.bike, corner) if _drawn(about.bike) else []
     if years is not None:
@@ -692,8 +691,52 @@ def _bike_side(
     # The comparison has its own account of the estimate.
     told = {str(corner.get("why"))} if beside else set()
     before += "".join(f"<p>{e(line)}</p>" for line in said[1:] if line not in told)
-    before += common + _clues("" if common else why_here.why(shared), look) + beside
-    return _side("bike", about, corner, events, opens, before, how=how)
+    before += common + _clues("" if common else why_here.why(shared), look)
+    return Words(before, beside, how)
+
+
+def walk_words(
+    site: build.Site,
+    city: build.City,
+    corner: dict[str, Any],
+    listed: walking_corners.Corner,
+    about: Known,
+) -> Words:
+    """The walking words of a corner on the walking list (``listed``, its entry there)."""
+    control = why_here.controls(getattr(city, "id", "")).get(listed.name, "")
+    common, beside, how = _said_more(site, city, about, corner, "walk", listed.shared)
+    before = (
+        '<ul class="corner-facts"><li><strong>More pedestrian crashes than similar'
+        f" intersections #{listed.number}</strong> in {e(city.name)}</li></ul>"
+        f'<p class="big">{e(listed.words)}</p>'
+        + common
+        + _clues(
+            "" if common else why_here.why(listed.shared, say=walking_corners.SAY),
+            walking_corners.look(listed, control),
+        )
+    )
+    return Words(before, beside, how)
+
+
+def _bike_side(
+    site: build.Site,
+    city: build.City,
+    corner: dict[str, Any],
+    about: Known,
+    events: list[dict[str, Any]],
+) -> str:
+    words = bike_words(site, city, corner, about)
+    opens = _bike_opens(city, corner)
+    if words is None:
+        where = ""
+        if not corner.get("kept"):
+            listed = _where_listed(city, corner)
+            where = f"It is not on {e(city.name)}'s biking lists."
+            where = f"<p>{_still_listed(city, corner) if listed else where}</p>"
+        how = about.more.drawings.get(_spot(corner), "") if about.more else ""
+        said_ = _so_far(about, corner, "bike") + where
+        return _side("bike", about, corner, events, opens, said_, how=how)
+    return _side("bike", about, corner, events, opens, words.said + words.beside, how=words.how)
 
 
 def _walk_side(
@@ -720,21 +763,9 @@ def _walk_side(
         before = _so_far(about, corner, "walk") + f"<p>{why}</p>"
         opens = f"../../{build.WALKING_MAP}{_near_place(corner)}"
         return _side("walk", about, corner, events, opens, before, notes)
-    control = why_here.controls(getattr(city, "id", "")).get(listed.name, "")
-    common, beside, how = _said_more(site, city, about, corner, "walk", listed.shared)
-    before = (
-        '<ul class="corner-facts"><li><strong>More pedestrian crashes than similar'
-        f" intersections #{listed.number}</strong> in {e(city.name)}</li></ul>"
-        f'<p class="big">{e(listed.words)}</p>'
-        + common
-        + _clues(
-            "" if common else why_here.why(listed.shared, say=walking_corners.SAY),
-            walking_corners.look(listed, control),
-        )
-        + beside
-    )
+    words = walk_words(site, city, corner, listed, about)
     opens = f"../../{build._walking_address(listed)}"
-    return _side("walk", about, corner, events, opens, before, notes, how)
+    return _side("walk", about, corner, events, opens, words.said + words.beside, notes, words.how)
 
 
 def _lead(city: build.City, corner: dict[str, Any], walk: walking_corners.Corner | None) -> str:
@@ -1073,11 +1104,18 @@ def _tell(site: build.Site, city: build.City, corner: dict[str, Any]) -> str:
     )
 
 
-def pages(site: build.Site, city: build.City) -> dict[str, str]:
-    """The city's corner pages (``every``), by their path under the city's folder."""
+def read(site: build.Site, city: build.City) -> tuple[Known, list[dict[str, Any]]]:
+    """What the city's corner pages are written from, and the corners with one: read once,
+    for the pages and for the slide deck."""
     about = known(site, city)
     corners = every(site, city, about.foot)
     about = replace(about, students=_students(city, corners), more=more(site, city, about, corners))
+    return about, corners
+
+
+def pages(site: build.Site, city: build.City) -> dict[str, str]:
+    """The city's corner pages (``every``), by their path under the city's folder."""
+    about, corners = read(site, city)
     return {
         f"{FOLDER}/{corner['slug']}/index.html": page(site, city, corner, about)
         for corner in corners
