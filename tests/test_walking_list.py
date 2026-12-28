@@ -13,7 +13,7 @@ from test_walking_map import LISTED, _opened
 from test_why_here import _Page
 
 from bike_safety_ca.site import build as site
-from bike_safety_ca.site import walking_corners
+from bike_safety_ca.site import corner_pages, walking_corners
 from bike_safety_ca.site.walking_corners import Corner
 
 NODE = shutil.which("node")
@@ -118,7 +118,7 @@ def test_two_corners_that_share_five_places_open_apart() -> None:
     near: list[dict[str, Any]] = [{**LISTED, "si": n, "c": n, "n": name, "lat": 34.05, "lon": lon}
             for n, name, lon in ((1, "First", -118.05), (2, "Second", -118.049999))]  # fmt: skip
     for corner in near:
-        link = site._walking_address(Corner(crashes=2, fatal=0, serious=0, usual="", few=False,
+        link = site._walking_address(Corner(crashes=2, fatal=0, serious=0, words="", usual="", few=False,
             beyond_chance=False, number=1, name="", lat=corner["lat"], lon=corner["lon"]))  # fmt: skip
         assert _opened(link[link.index("?") :], walk=True, corners=near)["said"].startswith(
             corner["n"]
@@ -299,3 +299,121 @@ def test_a_built_city_page_with_and_without_a_walking_map(tmp_path: Path) -> Non
     credits = (tmp_path / "site" / "credits" / "index.html").read_text()
     assert site.OSM_WALKING in page and "Streets, shops and bus stops ©" in credits
     assert "shops and bus stops ©" not in plain
+
+
+def _walkers(tmp_path: Path, walking: list[tuple[int, int, bool]], published: str = "") -> Path:
+    """The built city with corners 1 to 14, the first five on its risky list, and a walking
+    list of the corners in ``walking`` (corner, crashes, too few)."""
+    config = _outputs(tmp_path)
+    folder = tmp_path / "out" / "exampleton"
+    names = [(n, f"{n}th Street / Main Street", 1, 3 - n / 10, 0.1) for n in range(1, 15)]
+    _ranking(names).to_csv(folder / "ranking" / "intersection_ranking.csv", index=False)
+    span = {"a": "2015-01", "b": "2026-06"}
+    change = [37.013, -122.013, "2021-05", None, "New signal", "https://example.org/s"]
+    places = [{"i": n, "lat": 37 + n / 1000, "lon": -122 - n / 1000} for n in range(1, 15)]
+
+    def page(crashes: list[dict[str, Any]], mode: str, corners: str = "") -> str:
+        held = {"DATA": crashes, "TIMELINE": span, "EVENTS": [change], "SITES": places}
+        said = "".join(f"const {k}={json.dumps(v)};" for k, v in held.items())
+        return (
+            f"<html><head></head><body>map<script>{said}{corners}const BWHERE="
+            f'"{mode}";</script></body></html>'
+        )
+
+    rides = [_crash(12) | {"ym": "Mar 2018"}, _crash(1, "2") | {"ym": "Mar 2019"}]
+    # Eleven more away from any corner: the sample city's summary counts 13.
+    rides += [_crash(0) | {"si": None, "lat": 0.0, "lon": 0.0, "ym": "Mar 2020"}] * 11
+    (folder / "exampleton-crash-map.html").write_text(page(rides, "biking"))
+    crashes = [_crash(n) | {"ym": "Jun 2020"} for n, count, _ in walking for _ in range(count)]
+    listed = [
+        _corner(place, count, few)
+        | {
+            "si": n,
+            "n": f"{n}th Street / Main Street",
+            "lat": 37 + n / 1000,
+            "lon": -122 - n / 1000,
+        }
+        for place, (n, count, few) in enumerate(walking, start=1)
+    ]
+    held = f"const UNUSUAL={json.dumps({'y': '2015–2026', 'c': listed})};const CHANGED=[];"
+    (folder / "exampleton-crash-map-walking.html").write_text(page(crashes, "walking", held))
+    (config.parent / site.PUBLISHED_CORNERS).write_text(published)
+    site.build(site.load(config, tmp_path), tmp_path / "site", thumbnails=False)
+    return tmp_path / "site" / "exampleton"
+
+
+def test_a_corner_page_covers_walking_and_biking(tmp_path: Path) -> None:
+    built = _walkers(tmp_path, [(1, 6, False), (12, 5, False), (13, 4, False), (14, 2, True)])
+    pages = {p.parent.name: p.read_text() for p in built.glob("corner/*/index.html")}
+    # The five risky corners, and the two walking ones past them; not the one on 2 crashes.
+    assert set(pages) == {f"{n}th-street-main-street" for n in (*range(1, 6), 12, 13)}
+
+    both = pages["1th-street-main-street"]
+    assert both.index("<h2>Biking</h2>") < both.index("<h2>Walking</h2>")
+    assert (
+        "In Exampleton, this intersection is #1 among risky intersections for biking and #1"
+        " among intersections with more pedestrian crashes than similar ones.</p>"
+    ) in both
+    assert "<title>1th Street / Main Street, Exampleton: walking and biking crashes | " in both
+    assert "Pedestrian crashes at this intersection by year: 2020: 6" in both
+    assert "Bike crashes at this intersection by year: 2019: 1" in both
+    assert "<li>The driver was turning left: all 6." in both
+    assert "is in both counts, so don't add them together" in both
+
+    walk = pages["12th-street-main-street"]
+    assert walk.index("<h2>Walking</h2>") < walk.index("<h2>Biking</h2>")
+    assert "<title>12th Street / Main Street, Exampleton: pedestrian crashes | " in walk
+    assert '<meta name="description" content="5 pedestrian crashes recorded in 2015–2026' in walk
+    assert "1 bike crash on record since 2015." in walk
+    assert "It is not on Exampleton's biking lists." in walk
+    assert 'crash-map-walking.html?view=unusual&amp;corner=37.012000,-122.012000"' in walk
+    assert "no longer" not in walk
+    assert site.OSM_WALKING in walk
+
+    quiet = pages["13th-street-main-street"]
+    assert "No bike crash is on record here." in quiet
+    assert quiet.count("</strong> New signal") == 1  # on both maps, said once
+
+    biking = pages["2th-street-main-street"]
+    assert "<title>2th Street / Main Street, Exampleton | " in biking
+    assert "It is not on Exampleton's list of intersections with more pedestrian" in biking
+
+    rows = (built / "index.html").read_text().split('id="list-walking"')[1]
+    assert 'href="corner/12th-street-main-street/index.html">Page for this' in rows
+    assert "corner/14th-street" not in rows
+
+
+def test_walking_corners_past_the_fold_are_linked_together(tmp_path: Path) -> None:
+    built = _walkers(tmp_path, [(n, 20 - n, False) for n in range(1, 13)])
+    page = (built / "index.html").read_text()
+    more = page.split("more-pages")[1].split("</details>")[0]
+    assert "Pages for 2 more intersections on this list" in more
+    assert re.findall(r">#(\d+) ", more) == ["11", "12"]
+
+
+def test_a_published_walking_page_is_kept(tmp_path: Path) -> None:
+    """Off the walking list, or down to too few crashes to get a page of its own."""
+    had = "exampleton/corner/12th-street-main-street\nexampleton/corner/14th-street-main-street\n"
+    built = _walkers(tmp_path, [(13, 4, False), (14, 2, True)], had)
+    gone = (built / "corner" / "12th-street-main-street" / "index.html").read_text()
+    assert "This intersection is no longer on Exampleton's lists" in gone
+    assert "The page stays here because its address may have been shared." in gone
+    assert "No pedestrian crash is on record here." in gone
+    few = (built / "corner" / "14th-street-main-street" / "index.html").read_text()
+    assert "#2 among intersections with more pedestrian crashes" in few
+    assert "no longer" not in few and "Worth looking at" not in few
+
+
+def test_a_corner_only_the_walking_ranking_has_is_found_once_published(tmp_path: Path) -> None:
+    table = _ranking([(20, "Oak Street / Main Street", 1, 1.0, 0.1)])
+    folder = tmp_path / "ranking"
+    folder.mkdir()
+    table.assign(streets="Elm Street / Main Street", latitude=37.5).to_csv(
+        folder / "intersection_ranking.csv", index=False
+    )
+    table.to_csv(folder / "intersection_ranking_walking.csv", index=False)
+    city: Any = type("C", (), {"id": "c", "name": "C", "files": "c", "folder": tmp_path})()
+    found = corner_pages._slugs(city)
+    tag = corner_pages._at(37.02, -122.02)
+    assert found[f"oak-street-main-street-{tag}"]["name"] == "Oak Street / Main Street"
+    assert found["elm-street-main-street"]["lat"] == 37.5

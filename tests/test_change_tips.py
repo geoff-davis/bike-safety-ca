@@ -100,13 +100,32 @@ def test_a_built_site_asks_on_its_city_corner_and_kept_pages_and_its_map(
         (f"exampleton/corner/{kept}", "Pine Street / Main Street, Exampleton", "../../../"),
     ):
         said = (out / page / "index.html").read_text()
-        assert said.count(change_tips.ASK) == 1, page
-        lines = re.findall(r'<p class="tell">.*?</p>', said)
-        assert len(lines) == 1
+        corner = "/corner/" in page
+        if corner:  # its own box, and a short link to it near the top
+            lines = re.findall(r'<section class="tell update".*?</section>', said)
+            assert said.count(f'href="#{change_tips.UPDATE_AT}"') == 1
+            assert said.index("#send-an-update") < said.index("<h2>") < said.index(lines[0])
+            assert TO in re.sub(r"<[^>]+>", "", lines[0])  # for a reader with no mail app
+        else:
+            assert said.count(change_tips.ASK) == 1, page
+            lines = re.findall(r'<p class="tell">.*?</p>', said)
+        assert len(lines) == 1, page
         to, subject, body = _mail(lines[0])
-        assert to == TO and subject == f"Street change: {place}"
+        assert to == TO
+        assert subject == f"{'Corner update' if corner else 'Street change'}: {place}"
         assert body.startswith(f"{place}\r\nhttps://example.org/{page}/")
         assert (f'href="{up}{change_tips.RULES_AT}"' in lines[0]) is guide
+    # Every corner page has it, each naming its own corner, city and address.
+    pages = list((out / "exampleton" / "corner").glob("*/index.html"))
+    assert len(pages) >= 2
+    for made in pages:
+        said = made.read_text()
+        name = html.unescape(re.findall(r"<h1>(.*?)</h1>", said)[0])
+        box = re.findall(r'<section class="tell update".*?</section>', said)
+        assert len(box) == 1, made
+        _, subject, body = _mail(box[0])
+        assert subject == f"Corner update: {name}, Exampleton"
+        assert f"/exampleton/corner/{made.parent.name}/" in body
     crash_map = (out / "exampleton" / "crash-map.html").read_text()
     assert crash_map.count(json.dumps(change_tips.ASK)) == 1
     assert (f'"rules": "../{change_tips.RULES_AT}"' in crash_map) is guide

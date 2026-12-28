@@ -1,13 +1,12 @@
 """What a corner page shows of the corner's crash record, all of it read from the city's
-crash map, so the page and the map's pop-up agree:
+crash maps, so the page and each map's pop-up agree:
 
-- the pop-up's timeline of the corner's bike crashes, drawn here as a static picture,
-  with the city-wide spans in which counts read low and the changes recorded at the
-  corner (``timeline`` in ``report/movement_map.html``);
-- for each change, the corner's bike crashes before it and since, a year at a time,
-  with no range and no verdict: a few crashes either way say little;
-- what the corner's crashes have in common, by the pop-up's rule (``movement.shared``)
-  and the same rule for the other things a crash record says.
+- the pop-up's timeline of the corner's crashes, drawn here as a static picture, with the
+  city-wide spans in which counts read low and the changes recorded at the corner
+  (``timeline`` in ``report/movement_map.html``);
+- the street changes recorded there, dated, with their sources.
+
+The biking map and the walking map embed the same values, so each gives its own part.
 
 The map embeds each value as ``const NAME=<json>;``. A map without them gives the
 page none of this, and the page says only what it said before.
@@ -25,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from bike_safety_ca.checks import change_files
-from bike_safety_ca.report import codes, events, movement
+from bike_safety_ca.report import events
 
 NAMES = ("DATA", "TIMELINE", "EVENTS", "SITES")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -54,11 +53,11 @@ UNSAID = (None, "", "not stated", "other")  # collision kinds that say nothing i
 CHANGE = "#2e7d4f"  # the map's colour for a change on the timeline (EVC)
 
 
-def map_data(text: str) -> dict[str, Any]:
+def map_data(text: str, names: tuple[str, ...] = NAMES) -> dict[str, Any]:
     """The values a crash map page embeds, by name; those it lacks are left out."""
     held: dict[str, Any] = {}
-    for name in NAMES:
-        start = re.search(rf"\bconst {name}=", text)
+    for name in names:
+        start = re.search(rf"(?:\bconst |[\]}}],){name}=", text)
         if start is None:
             continue
         try:
@@ -200,7 +199,7 @@ def _near(lat: Any, lon: Any, corner: dict[str, Any]) -> bool:
 
 
 def crashes(held: dict[str, Any], corner: dict[str, Any]) -> list[dict[str, Any]]:
-    """The bike crashes the map draws at the corner: at its intersection's place where
+    """The crashes the map draws at the corner: at its intersection's place where
     the crash has one (``where`` in the map), else at its own."""
     sites = {s.get("i"): s for s in held.get("SITES") or [] if isinstance(s, dict)}
     found = []
@@ -266,7 +265,9 @@ def _touch(g: tuple[float, float, list[int]], h: tuple[float, float, list[int]])
     return _mid(h) - _mid(g) < width + 2
 
 
-def picture(rows: list[dict[str, Any]], span: Any, events: list[dict[str, Any]]) -> str:
+def picture(
+    rows: list[dict[str, Any]], span: Any, events: list[dict[str, Any]], whose: str = "bike"
+) -> str:
     """The pop-up's timeline as an SVG: a dot a crash at its month, worst on top and
     coloured by severity, a dashed line at each change, and bars for changes that took
     time and the city-wide spans in which counts read low. "" with nothing to draw."""
@@ -363,7 +364,7 @@ def picture(rows: list[dict[str, Any]], span: Any, events: list[dict[str, Any]])
             f'fill="{SEVERITY_FILL[sv]}" stroke="{SEVERITY_EDGE.get(sv, "#fff")}" stroke-width="1"/>'
         )
     by_year = Counter(m // 12 for _, m in dated)
-    said = "Bike crashes at this intersection by year: " + "; ".join(
+    said = f"{whose.capitalize()} crashes at this intersection by year: " + "; ".join(
         f"{y}: {n}" for y, n in sorted(by_year.items())
     )
     return (
@@ -389,94 +390,22 @@ def key(rows: list[dict[str, Any]], span: Any) -> str:
     return f'<p class="tl-key">{" ".join(items)}</p>'
 
 
-def _years(months: int) -> str:
-    years = months / 12
-    return f"{years:.1f}".removesuffix(".0") + (" year" if years == 1 else " years")
-
-
-def common(rows: list[dict[str, Any]]) -> list[str]:
-    """What two or more of the corner's crashes have in common, in plain lines: the
-    conflict most of them share (``movement.shared``'s rule), the kind of collision most
-    share, and those with a serious or fatal injury, with a child, or in the dark. No
-    line splits them before and since a change (Geoff, 2026-12-18)."""
-    total = len(rows)
-    lines: list[tuple[str, list[dict[str, Any]]]] = []
-    conflicts = Counter(c for r in rows if (c := movement.conflict(r.get("pk") or "")))
-    if conflicts:
-        top, n = min(conflicts.items(), key=lambda kv: (-kv[1], kv[0]))
-        if n > 1:
-            these = [r for r in rows if movement.conflict(r.get("pk") or "") == top]
-            lines.append((f"{n} of the {total}: {movement.conflict_clause(top)}", these))
-    kinds = Counter(str(r.get("coll")) for r in rows if r.get("coll") not in UNSAID)
-    if kinds:
-        top, n = min(kinds.items(), key=lambda kv: (-kv[1], kv[0]))
-        if n > 1:
-            these = [r for r in rows if str(r.get("coll")) == top]
-            lines.append((f"{n} of the {total} were {top} collisions", these))
-    for words, test in (
-        (
-            "In {n} of the {total}, someone was killed or seriously injured",
-            lambda r: str(r.get("sv")) in ("1", "2"),
-        ),
-        ("{n} of the {total} involved a child", lambda r: bool(r.get("child"))),
-        ("{n} of the {total} happened in the dark", lambda r: r.get("lt") in codes.DARK),
-    ):
-        these = [r for r in rows if test(r)]
-        if len(these) > 1:
-            lines.append((words.format(n=len(these), total=total), these))
-    return [line + "." for line, _ in lines]
-
-
-def section(held: dict[str, Any], corner: dict[str, Any], crash_map: str) -> str:
-    """The corner page's crash history: the timeline, the dated changes, and what the
-    crashes have in common. "" when the map gives the corner no crash and no change.
-    ``crash_map`` is the map's address from the page."""
-    # Without the map's crashes, their timeline and their places, the page would say
-    # there are none: it says nothing instead (CH-02).
-    if not (
-        isinstance(held.get("DATA"), list)
-        and isinstance(held.get("TIMELINE"), dict)
-        and isinstance(held.get("SITES"), list)
-    ):
+def changes_section(events: list[dict[str, Any]]) -> str:
+    """The street changes recorded at the corner (``changes``), dated, with their sources;
+    "" without one."""
+    if not events:
         return ""
-    rows, events = crashes(held, corner), changes(held, corner)
-    if not rows and not events:
-        return ""
-    span = held.get("TIMELINE")
-    html = ["<h2>Crash history</h2>"]
-    drawn = picture(rows, span, events)
-    if drawn:
-        html.append(f'<figure class="corner-history">{drawn}{key(rows, span)}</figure>')
-    if rows:
-        by_year = Counter(m // 12 for r in rows if (m := _month(str(r.get("ym")))) is not None)
-        html.append(
-            "<p>Bike crashes at this intersection by year: "
-            + "; ".join(f"{y}: {n}" for y, n in sorted(by_year.items()))
-            + ".</p>"
-        )
-    else:
-        html.append("<p>No bike crash at this intersection is on the crash map.</p>")
-    if events:
-        html.append('<h2>Changes here</h2><ol class="corner-changes">')
-        for c in events:
-            when = _said_month(c["start"])
-            if c["range"] and c["end"] != c["start"]:
-                when += f"–{_said_month(c['end'])}"
-            link = f' (<a href="{e(c["source"])}" rel="noopener">source</a>)' if c["source"] else ""
-            html.append(f"<li><strong>{e(when)}:</strong> {e(c['label'])}{link}</li>")
-        known = "public records and " if any(c["source"] for c in events) else ""
-        html.append(
-            f'</ol><p class="sub">We know of these changes from {known}local knowledge. A few'
-            " crashes more or fewer can't show whether a change worked, so we don't give"
-            " before-and-after counts.</p>"
-        )
-    lines = common(rows)
-    if lines:
-        html.append("<h2>What the crashes have in common</h2><ul>")
-        html += [f"<li>{e(line)}</li>" for line in lines]
-        html.append("</ul>")
+    html = ['<h2>Street changes here</h2><ol class="corner-changes">']
+    for c in events:
+        when = _said_month(c["start"])
+        if c["range"] and c["end"] != c["start"]:
+            when += f"–{_said_month(c['end'])}"
+        link = f' (<a href="{e(c["source"])}" rel="noopener">source</a>)' if c["source"] else ""
+        html.append(f"<li><strong>{e(when)}:</strong> {e(c['label'])}{link}</li>")
+    known = "public records and " if any(c["source"] for c in events) else ""
     html.append(
-        f'<p><a href="{e(crash_map)}">See each crash on the crash map</a>, with its collision'
-        " diagram.</p>"
+        f'</ol><p class="sub">We know of these changes from {known}local knowledge. A few'
+        " crashes more or fewer can't show whether a change worked, so we don't give"
+        " before-and-after counts.</p>"
     )
     return "".join(html)

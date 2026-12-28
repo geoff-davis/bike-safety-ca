@@ -4816,13 +4816,22 @@ def test_each_listed_corner_has_its_own_page_linked_from_the_city_page(tmp_path:
     pages = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("index.html"))
     assert pages == ["elm-street-main-street/index.html", "oak-avenue-main-street/index.html"]
     elm = (folder / "elm-street-main-street" / "index.html").read_text()
-    # On both lists: one page, both ranks, the stand-out sentence leading.
+    # On both lists: one page, both ranks said first, then the stand-out sentence. The
+    # sample city has no walking map, so the page has no walking part.
     assert "<h1>Elm Street / Main Street</h1>" in elm
     assert "<strong>Risky intersection #" in elm and "<strong>More crashes than similar" in elm
-    assert "<p>What the estimate is based on: " in elm
+    # The estimate beside the count, with what it is based on closed under it, said once.
+    assert "<summary>What the estimate is based on</summary>" in elm
+    assert elm.count("What the estimate is based on") == 1
     # No message to city staff on a corner's page: that is the city page's alone.
     assert "share-letter" not in elm and "share-staff" not in elm
-    assert '<p class="lead">3 bike crashes recorded in 2019–2020, where a similar' in elm
+    assert re.search(
+        r'<p class="lead">In Exampleton, this intersection is #\d among intersections with more'
+        r" bike crashes than similar ones and #\d among risky intersections for biking\.</p>",
+        elm,
+    )
+    assert '<p class="big">3 bike crashes recorded in 2019–2020, where a similar' in elm
+    assert "<h2>Biking</h2>" in elm and "<h2>Walking</h2>" not in elm
     assert "<title>Elm Street / Main Street, Exampleton | " in elm
     assert '<meta name="description" content="3 bike crashes recorded' in elm
     # The recorded crashes, close on the corner (this map has no pin for it to name).
@@ -4899,17 +4908,20 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
         mock.patch.object(corner_pages.build, "map_places", return_value=held),
         mock.patch.object(corner_pages.build, "line_note", return_value=""),
         mock.patch.object(corner_pages.build, "road_note", return_value=""),
+        mock.patch.object(corner_pages.build, "ranked_years", return_value=None),
         mock.patch.object(corner_pages.build, "shell", side_effect=lambda *a, **k: a[2]),
     ):
-        body = corner_pages.page(Site(), Town(), corner, {})  # type: ignore[arg-type]
+        none = corner_pages.Known({}, {})
+        body = corner_pages.page(Site(), Town(), corner, none)  # type: ignore[arg-type]
         # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
         assert 'crash-map.html?corner=37.00000,-122.00000"' in body
-        # The crash history's link goes there too (CH-01).
+        assert "on record here" not in body  # a map without crashes is not taken for none
         crash = {"ym": "Jun 2016", "sv": "3", "si": None, "lat": 37.0, "lon": -122.0}
-        mapped = {"DATA": [crash], "TIMELINE": {"a": "2015-01", "b": "2024-12"}, "SITES": []}
+        span = {"a": "2015-01", "b": "2024-12"}
+        mapped = corner_pages.Known({"DATA": [crash], "TIMELINE": span, "SITES": []}, {})
         body = corner_pages.page(Site(), Town(), corner, mapped)  # type: ignore[arg-type]
-        assert body.count('href="../../crash-map.html?corner=37.00000,-122.00000"') == 2
-        assert "See each crash on the crash map" in body
+        assert body.count('href="../../crash-map.html?corner=37.00000,-122.00000"') == 1
+        assert "See its crashes on the biking map" in body
         # A changed corner's page gives what was changed and when, and no crash figures
         # before and since it (Geoff, 2026-12-18).
         from bike_safety_ca.report import changed
@@ -4923,7 +4935,7 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
             "word": "fewer",
             "history": [],
         }
-        for shown in (mapped, {}):
+        for shown in (mapped, none):
             now = corner | {"change": changed.note(state)}
             body = corner_pages.page(Site(), Town(), now, shown)  # type: ignore[arg-type]
             assert "Changed, still watching: Protected bike lane, August 2022.</p>" in body
@@ -4931,12 +4943,12 @@ def test_a_corner_page_opens_the_map_where_either_list_pins_it() -> None:
         # A risky pin of the same number and streets somewhere else is another corner's,
         # from a map made before the ranks moved: the stand-out pin is used.
         held["risk"] = {(2, "Elm St / Main St"): "37.10000,-122.00100"}
-        body = corner_pages.page(Site(), Town(), corner, {})  # type: ignore[arg-type]
+        body = corner_pages.page(Site(), Town(), corner, none)  # type: ignore[arg-type]
         # The recorded crashes' view (no view=), on the corner: its collision diagrams show.
         assert 'crash-map.html?corner=37.00000,-122.00000"' in body
         # With no pin in the right place, the map opens close on the corner, naming none.
         held["unusual"] = {(1, "Elm St / Main St"): "37.10000,-122.00100"}
-        body = corner_pages.page(Site(), Town(), corner, {})  # type: ignore[arg-type]
+        body = corner_pages.page(Site(), Town(), corner, none)  # type: ignore[arg-type]
         assert 'crash-map.html#37.00000,-122.00000,18"' in body
         assert "corner=" not in body
 

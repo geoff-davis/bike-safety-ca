@@ -985,3 +985,34 @@ p.example { background: var(--soft); border-radius: 8px; padding: .9rem 1rem; ma
 .toplist table.corners tbody td.why::before { content: none !important; }
 .toplist table.corners tbody tr > td.why { display: block; }
 td.why .look { display: block; }
+
+/* A corner's page: a biking part and a walking part, each with its own map (corner_pages.py). */
+.corner-side { border-top: 3px solid var(--accent); margin: 1.6rem 0 0; padding-top: .2rem; }
+.corner-side h2 { margin: .5rem 0 .3rem; }
+.corner-side .big { font-size: 1.1rem; font-weight: 600; margin: .3rem 0 .7rem; }
+dl.clues { margin: 0; }
+dl.clues dt { font-weight: 700; }
+dl.clues dd { margin: 0 0 .6rem; }
+details.more-pages summary { padding: .7rem 0; }
+details.more-pages ul { columns: 18rem; column-gap: 2.5rem; padding-left: 1.2rem; }
+details.more-pages li { margin: .4rem 0; break-inside: avoid; }
+.corner-side h3 { margin: 1.2rem 0 .3rem; font-size: 1.05rem; }
+ul.common { margin: .3rem 0 .9rem; padding-left: 1.2rem; }
+ul.common li { margin: .3rem 0; }
+table.compared { width: auto; border-collapse: collapse; margin: .3rem 0 .7rem; }
+table.compared caption { text-align: left; color: var(--muted); font-size: .92rem; padding-bottom: .2rem; }
+table.compared th { text-align: left; font-weight: 400; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--fg); padding: .35rem 1.2rem .35rem 0; border-bottom: 1px solid var(--hair); }
+table.compared td { text-align: right; font-weight: 700; white-space: nowrap; padding: .35rem 0; border-bottom: 1px solid var(--hair); }
+details.based summary { padding: .6rem 0; color: var(--accent); }
+.update { background: var(--soft); border-left: 4px solid var(--accent); padding: .3rem 1rem .5rem; margin: 1.6rem 0; }
+.update h2 { margin: .5rem 0 .2rem; font-size: 1.2rem; }
+.update p { margin: .5rem 0; overflow-wrap: anywhere; }
+figure.around { margin: .5rem 0 1rem; max-width: 640px; }
+figure.around svg { display: block; width: 100%; height: auto; background: #f6f8f7; border: 1px solid var(--line); border-radius: 6px; }
+figure.around text { font: 600 15px "Public Sans", sans-serif; fill: #3c4a54; stroke: #fff; stroke-width: 4px; paint-order: stroke; text-anchor: middle; dominant-baseline: middle; }
+figure.around .here { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+figure.around .other { fill: #fff; stroke: var(--accent); stroke-width: 3; }
+figure.diagrams { margin: .5rem 0 1rem; max-width: 460px; }
+figure.diagrams svg { display: block; width: 100%; height: auto; background: #f6f8f7; border: 1px solid var(--line); border-radius: 6px; }
+.cyclist { color: #b52a1f; font-weight: 700; }
+.driver { color: #2563c9; font-weight: 700; }
