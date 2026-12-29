@@ -46,7 +46,9 @@ document.documentElement.innerHTML='<body><pre id="drawn">'+said+'</pre></body>'
 """
 # Which of a corner's crashes the map draws at a zoom, by their patterns (``pk``): one list a
 # drawing, and none for those it only counts. A map drawn before the groups draws each crash
-# whose paths it could make meet by itself.
+# whose paths it could make meet by itself. ``onward``: a turn cut off at the crash goes on as a
+# dashed line, 8 pixels of it or more clear of the count and the other arrows. ``straight``: a turn's arrow is drawn too straight to show it (its last
+# bend is under the arrowhead, 9 pixels long and growing with the line), and has no line.
 _KINDS = """
 <script>addEventListener("load",()=>{const out=[],failed=[];
 for(const [lat,lon] of __SPOTS__){try{
@@ -55,8 +57,22 @@ map.setView([lat,lon],__ZOOM__,{animate:false});
 const rows=DATA.filter(r=>r.si===s.i);if(!rows.length)continue;
 layout(rows);
 const grouped=typeof cornerGroups==="function";
-out.push([lat,lon,{grouped,all:rows.map(r=>[r.pk||"",r.sv||""]),drawn:(grouped?(GROUPS.get(s.i)||[]).filter(g=>g.t==="d").map(g=>g.rs)
-:rows.filter(r=>r.plan&&!r.nomeet).map(r=>[r])).map(rs=>rs.map(r=>r.pk||""))}]);
+const held=grouped?(GROUPS.get(s.i)||[]).filter(g=>g.t==="d"):rows.filter(r=>r.plan&&!r.nomeet).map(r=>({n:1,rs:[r]}));
+const cut=(a,n)=>n&&typeof short==="function"?short(a,n):a,size=typeof arrowLen==="function"?arrowLen():0;
+let more=false,straight=false;
+const bend=a=>{let t=0,was=null;for(let j=1;j<a.length;j++){const w=Math.atan2(a[j][1]-a[j-1][1],a[j][0]-a[j-1][0])*180/Math.PI;
+if(was!==null)t+=(w-was+540)%360-180;was=w;}return Math.abs(t);};
+const off=([x,y],a)=>{let m=1e9;for(let j=1;j<a.length;j++){const [[u,v],[w,z]]=[a[j-1],a[j]],l=(w-u)**2+(z-v)**2,
+k=l?Math.max(0,Math.min(1,((x-u)*(w-u)+(y-v)*(z-v))/l)):0;m=Math.min(m,Math.hypot(x-u-k*(w-u),y-v-k*(z-v)));}return m;};
+const clear=(a,over,q,R)=>{let n=0;for(let j=1;j<a.length;j++){const [b,c]=[a[j-1],a[j]],d=Math.hypot(c[0]-b[0],c[1]-b[1]);
+for(let i=.5;i<d;i++){const t=[b[0]+i/d*(c[0]-b[0]),b[1]+i/d*(c[1]-b[1])];if(Math.hypot(t[0]-q.x,t[1]-q.y)>R&&over.every(o=>off(t,o)>6))n++;}}return n;};
+for(const g of held){const q=g.rs[0].plan,back=g.n>1?badge(g.n)-3.5:0;
+if(q&&q.paths)for(const [p,pts] of q.paths){if(!["R","L","U"].includes(TURN[p.m]))continue;
+const seen=size?trail(cut(pts,back),size):cut(pts,back);
+const rest=q.after?onward(q.after.get(p),seen,back&&badge(g.n),q.x,q.y):[];
+if(rest.length>1&&clear(rest,[...q.paths].filter(o=>o[0]!==p).map(o=>o[1]),q,back&&badge(g.n))>=8)more=true;
+else if(bend(cut(seen,9*(g.n>1?heavy(g.n):1)**.7))<30)straight=true;}}
+out.push([lat,lon,{grouped,onward:more,straight,all:rows.map(r=>[r.pk||"",r.sv||""]),drawn:held.map(g=>g.rs.map(r=>r.pk||""))}]);
 }catch(e){failed.push([lat,lon,String(e)])}}
 const said=encodeURIComponent(JSON.stringify({out,failed}));
 document.documentElement.innerHTML='<body><pre id="drawn">'+said+'</pre></body>';});</script>
@@ -75,8 +91,10 @@ def drawn(page: Path, spots: list[Spot], years: tuple[int, int]) -> dict[Spot, d
 def kinds(page: Path, spots: list[Spot], zoom: int) -> dict[Spot, dict[str, Any]]:
     """Which crashes the map on ``page`` draws at each of ``spots`` at ``zoom``, with every
     year shown: ``drawn``, the crashes' patterns, one list for each drawing; ``grouped``,
-    whether the map draws crashes alike as one; and ``all``, each of the corner's crashes, drawn
-    or not, as its pattern and its worst injury's code ("1" fatal, "2" serious). Empty as ``drawn`` is."""
+    whether the map draws crashes alike as one; ``onward``, whether a dashed line carries on a
+    turn; ``straight``, whether one looks straight with no such line; and ``all``, each of the
+    corner's crashes, drawn or not, as its pattern and its worst injury's code ("1" fatal, "2"
+    serious). Empty as ``drawn`` is."""
     return _asked(page, spots, _KINDS.replace("__ZOOM__", str(int(zoom))))
 
 
