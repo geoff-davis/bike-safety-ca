@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from test_site import _kept_town
 
-from bike_safety_ca.site import build, change_tips
+from bike_safety_ca.site import advocate_report, build, change_tips
 
 TO = "info@example.org"
 PLACE = "O'Hara St / 1st Ave & Elm, Madeup"
@@ -141,3 +141,70 @@ def test_a_city_page_says_there_is_no_change_list_only_where_there_is_none(tmp_p
     said = {c.id: build._tell(site, c) for c in site.cities}
     assert change_tips.NO_LIST not in said["exampleton"] and change_tips.ASK in said["exampleton"]
     assert said["plainville"].startswith(f'<p class="tell">{change_tips.NO_LIST} {change_tips.ASK}')
+
+
+def test_the_step_before_a_meeting_is_true_of_the_city(tmp_path: Path) -> None:
+    site = build.load(_kept_town(tmp_path, ""), tmp_path)
+    site = dataclasses.replace(site, contact=TO, repo=tmp_path, url="https://example.org")
+    streets = tmp_path / "config" / "streets"
+    streets.mkdir(parents=True, exist_ok=True)
+    (streets / "one.yaml").write_text("[]\n")
+    (streets / "change_files.yaml").write_text("exampleton: [one.yaml]\n")
+    more = "so your check matters even more here."
+    for city in site.cities:
+        page = build.city_page(site, city, False)
+        step = page[page.index('<h2 id="meeting">') :]
+        step = step[: step.index("<h3")]
+        years = build.ranked_years(city) or build.glance(city).years
+        since = f"go back to {years[0]}" if years else "cover several years"
+        assert f"Crash records {since}, so a place on these lists" in step
+        assert (more in step) is (city.id == "plainville")
+        assert "is planned, tell us, and ask the city" in step
+        assert step.count("mailto:") == 1 and 'class="tell act"' in step
+        to, subject, body = _mail(step)
+        assert (to, subject) == (TO, f"Street change: {city.name}")
+        assert body.startswith(f"{city.name}\r\nhttps://example.org/{city.id}/")
+        # No address: the step stays, and asks for nothing that cannot be sent.
+        alone = dataclasses.replace(site, contact="")
+        step = build.check_changes(alone, city, "on these lists")
+        assert "is planned, ask the city" in step and "tell us" not in step
+        assert change_tips.REPORT not in build.city_page(alone, city, False)
+
+
+def test_the_steps_first_year_is_the_ranked_lists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site = build.load(_kept_town(tmp_path, ""), tmp_path)
+    monkeypatch.setattr(build, "ranked_years", lambda _: (2017, 2026))
+    assert "go back to 2017," in build.check_changes(site, site.cities[0], "on these lists")
+    assert "cover several years, so" in change_tips.check(None, True, TO, "on these lists")
+
+
+def test_the_guide_begins_an_email_that_asks_which_intersection() -> None:
+    raw = (Path(__file__).parent.parent / "site" / "how-to.md").read_text()
+    made = change_tips.guide(raw, TO)
+    link = re.findall(rf"\[{change_tips.REPORT}\]\((mailto:[^)]*)\)", made)
+    assert len(link) == 1
+    to, subject, body = _mail(f'<a href="{link[0]}">')
+    assert (to, subject) == (TO, "Street change")
+    assert body.startswith("Intersection and city:\r\n\r\n1. ")
+    assert body.partition("1. ")[2] == change_tips.BODY.partition("1. ")[2].replace("\n", "\r\n")
+    assert f"**{change_tips.UPDATE}**" in made
+    without = change_tips.guide(raw, "")
+    assert change_tips.REPORT not in without and change_tips.UPDATE not in without
+    assert "local walking or biking group.\n- **Print a map.**" in without
+
+
+def test_the_residents_report_starts_with_the_same_step() -> None:
+    words = change_tips.check(2015, True, TO, "in this report")
+    step = advocate_report.check(words, TO, "Exampleton", "https://example.org/x/", "../../")
+    assert "<strong>Before you go, check what's changed.</strong> Crash records go back" in step
+    printed = re.sub(r'<p class="tell.*?</p>', "", step)
+    assert (
+        f"To tell us, write to {TO} and name the intersection." in printed
+        and "mailto:" not in printed
+    )
+    assert _mail(step)[1] == "Street change: Exampleton"
+    assert f'href="../../{change_tips.RULES_AT}"' in step
+    bare = change_tips.check(2015, True, "", "in this report")
+    assert advocate_report.check(bare, "", "X", "x", None).endswith("when it's due.</li>")

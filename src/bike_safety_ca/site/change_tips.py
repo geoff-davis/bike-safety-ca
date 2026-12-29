@@ -46,6 +46,15 @@ UPDATE_BODY = """{place}
 
 3. Is there a link to a document or news story? If not, a photo helps.
 """
+# Before a meeting with the city, a look at what has changed since the crashes (Geoff,
+# 2026-12-29), on the city's page and in the residents' report alike.
+CHECK = "Before you go, check what’s changed."
+REPORT = "Tell us about a change"
+# The guide's link is for no one place, so its email asks which. In the guide's text it is a
+# plain link to the address, which ``guide`` begins for the sender.
+GUIDE_SUBJECT = "Street change"
+GUIDE_BODY = BODY.replace("{place}\n{address}\n", "Intersection and city:\n")
+GUIDE_LINK = re.compile(rf"\[{REPORT}\]\(mailto:[^)]*\)")
 MODES = {"biking": "biking map", "walking": "walking map"}
 
 
@@ -72,6 +81,45 @@ def line(contact: str, place: str, address: str, root: str | None, before: str =
         f' aria-label="{e(f"{TELL} about a change at {place}, by email")}">{TELL}</a>'
         f" at {e(contact)}.{rules}</p>"
     )
+
+
+def check(first: int | None, lists: bool, contact: str, where: str) -> str:
+    """The step's words, as HTML. ``first`` is the first year of the city's crash records;
+    ``lists``, whether we have a list of its street changes; ``where``, the places meant
+    ("on these lists"). It asks for word of a change only where there is an address."""
+    since = f"go back to {first}" if first else "cover several years"
+    tell = "tell us, and ask" if EMAIL.fullmatch(contact) else "ask"
+    said = (
+        f"Crash records {since}, so a place {where} may already have been improved. Visit the"
+        " intersections you plan to raise, and look for them on the city’s project pages. If"
+        f" something has been built or is planned, {tell} the city how it’s working or when"
+        " it’s due."
+    )
+    if not lists:
+        said += f" {NO_LIST.removesuffix('.')}, so your check matters even more here."
+    return f"<strong>{CHECK}</strong> {said}"
+
+
+def button(contact: str, place: str, address: str, root: str | None) -> str:
+    """The step's button, an email begun for the sender, and the link to what is done with
+    it; "" where the site has no email address. Paper has neither."""
+    if not EMAIL.fullmatch(contact):
+        return ""
+    e = html.escape
+    rules = f' <a href="{e(root + RULES_AT)}">{RULES}</a>' if root is not None else ""
+    return (
+        f'<p class="tell act"><a class="button quiet" href="{e(href(contact, place, address))}"'
+        f' aria-label="{e(f"{REPORT} in {place}, by email")}">{REPORT}</a>{rules}</p>'
+    )
+
+
+def guide(text: str, contact: str) -> str:
+    """The guide's Markdown with its link begun for the sender, or without the words asking
+    for word of a change where the site has no email address."""
+    if not EMAIL.fullmatch(contact):
+        return re.sub(rf" If we've missed something, .*?{GUIDE_LINK.pattern}\.", "", text)
+    link = f"[{REPORT}]({href(contact, '', '', GUIDE_SUBJECT, GUIDE_BODY)})"
+    return GUIDE_LINK.sub(lambda _: link, text)
 
 
 def jump(contact: str) -> str:
