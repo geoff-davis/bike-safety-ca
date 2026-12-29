@@ -14,6 +14,8 @@ from bike_safety_ca.report import corner_clues
 from bike_safety_ca.report.corner_clues import Shared, Source
 
 STUDENTS = 50  # fewer a day than this are not said
+SIGNALS = Path("site/signals.json")  # ``site.signals``
+AERIAL = "Esri World Imagery"  # what ``site.signals``'s aerial pictures were
 SIGNS = Path("site/street_signs.json")  # written by ``site.street_signs``
 _DATA = re.compile(r"\bconst\s+DATA\s*=\s*")
 SAY = {
@@ -42,12 +44,37 @@ def patterns(page: str, years: tuple[int, int] | None = None) -> dict[int, list[
     return {si: corner_clues.shared(crashes) for si, crashes in by.items()}
 
 
-def controls(city: str, path: Path = SIGNS) -> dict[str, str]:
-    """ "signal" or "stops" for each corner of a city, by name, where the street map shows it
-    and nobody has found the map doubtful there."""
+def controls(city: str, path: Path = SIGNS, signals: Path = SIGNALS) -> dict[str, str]:
+    """ "signal", "none" (no signal) or "stops", or "none+stops", for each corner of a city,
+    by name. "signal" and "stops" are from the street map, where nobody has found it doubtful
+    (``SIGNS``); "signal" and "none" from the signal lists (``SIGNALS``), which say "none"
+    only where two sources agree. A corner the two files, or the lists' own two sources
+    ("unsure"), differ on has neither."""
     held = json.loads(path.read_text()) if path.exists() else {}
     doubtful = held.get("doubtful", {}).get(city, {})
-    return {k: v for k, v in held.get("corners", {}).get(city, {}).items() if k not in doubtful}
+    found = {k: v for k, v in held.get("corners", {}).get(city, {}).items() if k not in doubtful}
+    listed = json.loads(signals.read_text()) if signals.exists() else {}
+    for name, state in listed.get("corners", {}).get(city, {}).items():
+        before = found.get(name)
+        if state == "signal":
+            found[name] = "signal"
+        elif before == "signal":
+            del found[name]
+        elif state == corner_clues.NO_SIGNAL:
+            found[name] = f"{state}+stops" if before else state
+    return found
+
+
+def signal_credit(city: str, none: bool, path: Path = SIGNALS) -> str:
+    """Who to credit for what a page of the city says of a traffic signal: the street map,
+    the city's own list, and aerial pictures where the page says there is no signal
+    (``none``) or the city has no list."""
+    held = json.loads(path.read_text()).get("sources", {}) if path.exists() else {}
+    second = held.get("cities", {}).get(city, {}).get("credit")
+    credits = ["© OpenStreetMap contributors (ODbL)"]
+    credits += [second] if second else []
+    credits += [f"aerial pictures, {AERIAL}"] if none or not second else []
+    return f"Traffic signals: {'; '.join(credits)}."
 
 
 def _of(p: Shared) -> str:
