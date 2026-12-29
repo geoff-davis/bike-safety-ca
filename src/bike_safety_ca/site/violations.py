@@ -116,9 +116,10 @@ def note(city: str, corner: str, found: Violation, path: Path = NOTES) -> str:
 
 
 def line(found: Violation, city: str, rate: str, said: str = "") -> str:
-    """The list item: ``rate`` is the city's share in words, ``said`` the corner's ``note``."""
+    """The list item: ``rate`` is the city's share in words, ``said`` the corner's ``note``.
+    The crashes are said to be those with a driver: the page's own count has the others too."""
     of = f"all {found.has}" if found.has == found.crashes else f"{found.has} of {found.crashes}"
     return (
-        f"<li>Police recorded {WORDS[found.cause, found.side]} in {of} crashes."
+        f"<li>Police recorded {WORDS[found.cause, found.side]} in {of} crashes with a driver."
         f" At {e(city)}’s other intersections it is {rate}.{said}</li>"
     )

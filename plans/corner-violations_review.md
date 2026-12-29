@@ -67,3 +67,18 @@
 - CV-02 resolved. Synthetic parties passed through california.party_table and movement.party_entry excluded a parked car without fault from both tallies, retained an at-fault door opening and counted the cyclist at fault when a driver was present.
 - The reverse diff check and all 154 tests in test_violations.py, test_corner_parts.py, test_report.py and test_standard.py passed. I did not verify the real-city results or rebuild maps.
 - Verdict: accepted
+
+## Handoff, corner-violations-2, round 1
+
+- Tree: `62d7ca9e3b6c2b917b4bdbea9ae738c323cbce1b`; base commit `ee91a57` (the accepted change, pull request 599); snapshot `/tmp/bsc-review/corner-violations-r3/`; expires (UTC) 2026-12-29T21:37:15Z
+- One change of words, asked for after the pull request opened: the line says "in N of M crashes with a driver", since the page's own count above it has crashes with no driver too. Nothing is counted differently.
+- Verification: `make check` is running on this tree and must pass before the commit.
+- Same terms as before: append the verdict here and send no prompt.
+
+## Verdict, corner-violations-2, round 1
+
+- Reviewer: bsc-reviewer-2
+- Tree: 62d7ca9e3b6c2b917b4bdbea9ae738c323cbce1b
+- No findings. Both “N of M” and “all N” now specify “crashes with a driver” for the existing denominator. The diff leaves crash selection, counts and comparison shares unchanged.
+- The reverse diff check and all 50 tests in test_violations.py and test_corner_parts.py passed. I did not rerun the full suite.
+- Verdict: accepted

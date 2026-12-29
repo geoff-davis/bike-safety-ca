@@ -119,13 +119,13 @@ def test_every_cause_has_words_or_is_known_to_name_no_violation() -> None:
 def test_the_line_says_who_and_the_city_s_share() -> None:
     said = corner_parts.common([], "bike", "Exampleton", {}, set(), Violation(TURN, DRIVER, 27, 40, 0.17))  # fmt: skip
     assert (
-        "<li>Police recorded an improper turn by the driver in 27 of 40 crashes."
+        "<li>Police recorded an improper turn by the driver in 27 of 40 crashes with a driver."
         " At Exampleton’s other intersections it is 17%.</li>"
     ) in said
     said = corner_parts.common([], "bike", "Exampleton", {}, set(), Violation(codes.DOOR, DRIVER, 4, 4, 0.004))  # fmt: skip
     assert (
         "Police recorded a driver or passenger opening a door into the cyclist’s path"
-        " in all 4 crashes. At Exampleton’s other intersections it is under 1%."
+        " in all 4 crashes with a driver. At Exampleton’s other intersections it is under 1%."
     ) in said
 
 
@@ -134,7 +134,10 @@ def test_running_a_light_is_said_once() -> None:
     ran = Violation(SIGNAL, CYCLIST, 8, 10, 0.11)
     said = corner_parts.common(found, "bike", "X", {}, set(), ran)
     assert "Someone ran a light" not in said and "After dark" in said
-    assert "Police recorded the cyclist running a light or stop sign in 8 of 10 crashes." in said
+    assert (
+        "Police recorded the cyclist running a light or stop sign in 8 of 10 crashes with a driver."
+        in said
+    )
     # Another violation leaves the line; so does none.
     for other in (Violation(TURN, DRIVER, 5, 10, 0.1), None):
         assert "Someone ran a light" in corner_parts.common(found, "bike", "X", {}, set(), other)
@@ -199,7 +202,9 @@ def test_a_page_off_the_biking_lists_says_its_violation(monkeypatch: pytest.Monk
         corner_pages._bike_side(cast(Any, None), city, corner, corner_pages.Known({}, {}, more=m), [])
         for m in (found, corner_pages.More(), None)
     ]  # fmt: skip
-    assert "Police recorded an improper turn by the driver in 4 of 5 crashes." in said[0]
+    assert (
+        "Police recorded an improper turn by the driver in 4 of 5 crashes with a driver." in said[0]
+    )
     assert not any("have in common" in page for page in said[1:])
 
 
