@@ -216,16 +216,14 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
         '<p class="lead">Police recorded <b>13</b> bike injury crashes from 2020 to 2021.'
         " <b>3</b> involved a cyclist 18 or under.</p>"
     ) in city
-    # The two main ways in as buttons under the figures; the briefing only where built.
-    lead = city[city.index('<p class="buttons lead-actions">') :]
-    assert lead.startswith(
-        '<p class="buttons lead-actions"><a class="button" href="crash-map.html">Open the'
-        " crash map</a></p>"
-    )
-    assert city.index("lead-actions") < city.index('<nav class="actions" id="sections"')
+    # The crash map's button is in its own section alone, not a second time above the list
+    # of sections; the briefing's is there only where one is built.
+    assert "lead-actions" not in city
+    assert city.count("Open the crash map</a>") == 1
+    assert city.index('<h2 id="crashes">') < city.index('<p class="buttons map-buttons">')
     # Under each section below the list of sections, the way back to it (#313), styled by
     # a class of its own: a reading page's "back" link keeps its own rules (CA-01).
-    assert city.count(site.BACK) == 3 and 'class="to-sections"' in site.BACK
+    assert city.count(site.BACK) == 4 and 'class="to-sections"' in site.BACK
     style = (Path(site.__file__).parent / "style.css").read_text()
     assert "\np.to-sections { display: none; }" in style
     # The reading pages' own rule is the only one for p.back, as before.
@@ -258,25 +256,18 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     order = ["model", "crashes", "routes", "hospital"]
     at = [city.index(f'<h2 id="{section}">') for section in order]
     assert at == sorted(at)
-    nav = city.index('<nav class="actions"')
+    nav = city.index('<nav class="on-page" id="sections"')
+    assert city.index('class="deck-card"') < nav < at[0]  # both ahead of the lists
     buttons = city[nav : city.index("</nav>", nav)]
-    assert [buttons.index(f'href="#{s}"') for s in order] == sorted(
-        buttons.index(f'href="#{s}"') for s in order
-    )
+    assert re.findall(r'href="#([^"]+)"', buttons) == ["crashes", "routes", "hospital", "meeting"]
     assert "Ranked corner" not in city  # saved framings are named by place
     assert "Elm Street / Oak Avenue" in city and '<span class="draft">Draft</span>' in city
     assert "Sources for this study" in city and "Exampleton Public Works, sidewalks" in city
-    # Near the top, the way to a meeting: what to print, how to credit, the guide (#228),
-    # folded, one action a line (#313).
-    meeting = city[city.index('<details class="meeting">') :]
-    meeting = meeting[: meeting.index("</details>")]
-    assert meeting.startswith(
-        '<details class="meeting"><summary>Preparing for a meeting</summary><ul><li>'
-    )
-    assert '<li><a href="#cite">Credit this page: a line to paste</a></li>' in meeting
+    # What to take to a meeting is one section, last: what to print, then how to credit.
+    meeting = city[city.index('<h2 id="meeting">Take it to a meeting</h2>') :]
     assert "briefing" not in meeting and "report/index.html" not in meeting  # none built
-    assert city.index('<details class="meeting">') < city.index('<h2 id="crashes"')
-    assert '<h2 id="cite">Credit this page</h2>' in city
+    assert city.index('<h2 id="hospital"') < city.index('<h2 id="meeting"')
+    assert meeting.index('<h3 id="prints">') < meeting.index('<h3 id="cite">Credit this page</h3>')
     credits = (out / "credits" / "index.html").read_text()
     assert (
         "<summary>Exampleton: Exampleton schools (1 source)</summary><ul>"
@@ -286,7 +277,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert '<a href="https://data.ca.gov/dataset/ccrs">CCRS</a>' in credits
     assert site.CRASH_CREDIT in city
     # Links to the page's sections, each to a heading that is there.
-    for section in ("crashes", "routes", "hospital", "prints"):
+    for section in ("crashes", "routes", "hospital", "meeting", "prints"):
         assert f'href="#{section}"' in city and f'id="{section}"' in city
     # What "draft" means is said once, where the studies start.
     assert city.count("A study marked draft is not final") == 1
@@ -296,10 +287,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     assert re.search(
         r'>Map of Elm Street / Oak Avenue</a> <span class="sub">PDF, [\d,.]+ (KB|MB)</span>', city
     )
-    assert (
-        '<h2 id="prints">Printable maps and lists</h2><p>PDFs to print or hand out at a meeting.</p><ul class="prints">'
-        in city
-    )
+    assert '<h3 id="prints">Printable maps and lists</h3><ul class="prints">' in city
     assert "Map: old town" in city and "Map: night, risky intersections" in city
     plain = (out / "plainville" / "index.html").read_text()
     # A city with no route study has no routes section, button or clause in its lead.
@@ -458,7 +446,7 @@ def test_the_site_has_a_page_per_city_and_copies_only_named_files(tmp_path: Path
     ):
         assert f':not([href="{start}"])' in rule
         assert all(f':not([href^="{start}{c}"])' in rule for c in "/?#")
-    assert "header, div.crumbs, nav.actions { display: none; }" in (out / "style.css").read_text()
+    assert "header, div.crumbs, nav.on-page { display: none; }" in (out / "style.css").read_text()
     # A report with only its Markdown points to its PDF for the chart.
     assert (
         '<em>This chart is in the <a href="example-county-bike-injuries.pdf">PDF</a>.</em>'
@@ -787,11 +775,7 @@ def test_each_kind_of_content_has_its_picture_wherever_it_is_named(tmp_path: Pat
         "routes": "Walking and cycling routes",
     }
     for section, name in names.items():
-        # On the button that jumps to the section, and on the section's heading.
-        assert re.search(
-            rf'<a href="#{section}" title="[^"<>]+">{re.escape(site._icon(section) + name)}</a>',
-            city,
-        )
+        # On the section's heading.
         assert f'<h2 id="{section}">{site._icon(section, 22)}{name}</h2>' in city
     # A picture beside its own name: hidden from a screen reader, in the page's colour.
     for section in names:
@@ -1511,6 +1495,10 @@ def test_routes_list_walking_and_cycling_apart_each_worst_first() -> None:
     assert "Walk 0" in walking and f"Walk {site.TOP - 1}" in walking
     assert f"Walk {site.TOP}" not in walking and "Bike" not in walking
     assert "Bike 0" in cycling and f"Bike {site.TOP}" not in cycling
+    # The first three show; the rest are folded, numbered on from them.
+    shown, folded = walking.split('<details class="fold"><summary>Show 2 more</summary>')
+    assert shown.count("<li>") == site.SHOWN == 3 and folded.startswith('<ol start="4"><li>')
+    assert folded.count("<li>") == site.TOP - site.SHOWN
     assert site._priorities([]) == []
 
 
@@ -3575,6 +3563,7 @@ def test_a_city_page_warns_of_a_lasting_fall_in_police_reports(tmp_path: Path) -
         and "<details" not in city[city.index("<h1>") : short]
     )
     assert '<a href="#reporting">See which years</a>' in city
+    assert '<details class="fold"><summary>Which years have missing reports</summary>' + why in city
     assert city.index(why) < city.index("</figure>") < city.index(warning)
     # A quiet note under the crash map's way in (issue #148), not a warning over it.
     assert city.index("Open the crash map</a>") < city.index(why)
@@ -3637,9 +3626,12 @@ def test_a_city_page_whose_police_stopped_filing_says_so_where_its_records_end(
     site.build(site.load(config, tmp_path), out, thumbnails=False)
     city = (out / "exampleton" / "index.html").read_text()
     assert (
-        'records to March 2021 (<a href="#crashes">one police agency stopped reporting</a>)'
+        'records to March 2021 (<a href="#reporting">one police agency stopped reporting</a>)'
         " · built" in city
     )
+    # The link is into a fold, which the script opens, with a switch between lists or not.
+    assert city.index("<summary>Which years have missing reports") < city.index('id="reporting"')
+    assert city.count(f'<script src="../{site.CITY_SCRIPT}" defer>') == 1
     assert (
         "One police agency appears to have stopped filing crash reports in Exampleton by early"
         " 2021." in city
@@ -3652,6 +3644,8 @@ def test_a_city_page_whose_police_stopped_filing_says_so_where_its_records_end(
     assert site.chart_to(plainville, "December 2021") == "December 2021"
     plain = (out / "plainville" / "index.html").read_text()
     assert "records to December 2021 · built" in plain and "stopped reporting" not in plain
+    assert "data-switch" not in plain
+    assert plain.count(f'<script src="../{site.CITY_SCRIPT}" defer>') == 1
     assert (
         "One police agency appears to have stopped filing crash reports in Plainville by early"
         " 2021." in plain
@@ -3945,12 +3939,12 @@ def test_stand_out_rows_put_each_figure_on_its_own_line_on_a_phone() -> None:
     assert phone.count('attr(data-label) ": "') == phone.count("attr(data-label)") >= 3
 
 
-def test_city_page_chips_wrap_on_a_phone_rather_than_scroll() -> None:
-    # #229: at 390 px the chips scrolled sideways and the third was cut off.
+def test_the_city_page_s_links_to_its_sections_wrap_rather_than_scroll() -> None:
+    # #229: at 390 px a row that scrolled sideways cut its third link off.
     style = (Path(site.__file__).parent / "style.css").read_text()
-    phone = style[style.index("nav.actions { gap: .5rem; }") :]
-    assert "nav.actions { flex-wrap: nowrap; overflow-x: auto;" not in style
-    assert phone.startswith("nav.actions { gap: .5rem; }\n  nav.actions a { flex: 0 1 auto;")
+    row = style[style.index("nav.on-page {") :]
+    assert "flex-wrap: wrap;" in row[: row.index("}")]
+    assert style.count("\n  nav.on-page {") == 0  # no other rule for a phone
 
 
 def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
@@ -3987,15 +3981,16 @@ def test_a_city_report_is_written_only_when_switched_on_and_asked_for(
     assert 'href="report/index.html"' in (out / "plainville" / "index.html").read_text()
     assert "report/index.html" not in (out / "exampleton" / "index.html").read_text()
     # Its reports in a box near the top, the residents' version with them; the meeting
-    # list points to the box, and the printable list starts with the full report.
+    # row of sections points to the box, and the printable list starts with the full report.
     city = (out / "plainville" / "index.html").read_text()
     box = city[city.index('<section class="reports"') : city.index("</section>")]
     assert '<a href="report/index.html">Full report</a>' in box
     assert '<a href="report/advocate.html">For residents</a>' in box
     # No slides written (the stand-in report has none), none offered.
     assert "slides" not in box
-    assert city.index('class="reports"') < city.index('id="sections"')
-    assert '<li><a href="#reports">The reports on where to start</a>' in city
+    assert city.index('id="sections"') < city.index('class="reports"')
+    assert city.index('class="reports"') < city.index('<h2 id="crashes"')
+    assert '<a href="#reports">Reports</a>' in city
     prints = city[city.index('id="prints"') :]
     assert "Printable reports, maps and lists" in prints
     assert prints.index("Full report on where to start") < prints.index(".pdf")
@@ -4054,7 +4049,11 @@ def test_a_city_page_offers_the_two_page_briefing(
     # #303: the briefing's page where no browser printed it, its PDF where one did; a
     # print past two pages stops the build.
     config = _outputs(tmp_path)
-    config.write_text(CONFIG.replace("summary: plainville}", "summary: plainville, report: true}"))
+    config.write_text(
+        CONFIG.replace("summary: plainville}", "summary: plainville, report: true}").replace(
+            "config: exampleton.yaml}", "config: exampleton.yaml, report: true}"
+        )
+    )
     loaded = site.load(config, tmp_path)
     credit = f"<p>{site.e(site.CRASH_CREDIT)}</p>"
 
@@ -4066,9 +4065,13 @@ def test_a_city_page_offers_the_two_page_briefing(
     site.build(loaded, out, thumbnails=False, reports=True)
     text = (out / "plainville" / "index.html").read_text()
     assert '<a class="button quiet" href="report/briefing.html">Print the two-page briefing' in text
-    # The meeting list points to the reports box rather than repeating its links.
+    # The row of sections points to the reports box.
     assert "Print the two-page briefing on its priority" not in text
-    assert '<li><a href="#reports">The reports on where to start</a>' in text
+    assert '<a href="#reports">Reports</a>' in text
+    # Its button is right under the lists, as it was, and the row of sections ahead of them.
+    city = (out / "exampleton" / "index.html").read_text()
+    order = ('id="sections"', 'class="toplists"', "lead-actions", 'class="reports"', 'id="crashes"')
+    assert sorted(order, key=city.index) == list(order)
     # No residents' version written, none offered; the briefing's page is in the box
     # and first among the prints, as a page to print.
     assert "advocate.html" not in text
@@ -4760,7 +4763,7 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     page = (out / "exampleton" / "index.html").read_text()
     text = (out / "exampleton" / "deck" / "index.html").read_text()
     count = text.count('<section class="slide')
-    # A card under the page's buttons, before the reports; no longer a meeting link.
+    # A card above the list of sections, before the reports; no longer a meeting link.
     card = re.search(r'<a class="deck-card" href="deck/index\.html">.*?</a>', page)
     assert card and f"A quick tour, in {count} slides" in card.group()
     assert "What this site&#x27;s maps show for Exampleton" in card.group()
@@ -4769,7 +4772,7 @@ def test_the_city_page_links_its_deck_and_the_build_writes_it(tmp_path: Path) ->
     other = (out / "plainville" / "index.html").read_text()
     plain = re.search(r'<a class="deck-card".*?</a>', other)
     assert plain and "stand out" not in plain.group()
-    assert page.index("lead-actions") < card.start()
+    assert card.start() < page.index('<nav class="on-page" id="sections"')
     assert "A short slide deck to show city staff" not in page
     home = (out / "index.html").read_text()
     whole = (out / "deck" / "index.html").read_text().count('<section class="slide')
