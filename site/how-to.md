@@ -48,7 +48,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     Zoomed in, each crash is drawn with a line for each party, up to where they met. The cyclist's line is red and a car's or truck's is blue. In the picture, 5 of the 6 crashes happened the same way, so they are one drawing with a 5 on its dot: a cyclist rides north and a car beside them turns right across their path. The same collision from the same direction, 5 times, is something to show an engineer.
 
-2. Narrow the crashes with the filters: choose the cyclist's age group, the area and the years. **More filters** adds school commute hours, after dark, the cause the officer recorded, what the other party was doing, and which side of the road the cyclist was on, and its button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means. The one beside the years gives the month the records run to, because the latest year is partial.
+2. Narrow the crashes with the filters. Press **Filters** to open them above the map, and again to put them away as you set them. The button says how many are set. Choose the cyclist's age group, the area and the years. **More filters** adds school commute hours, after dark, the cause the officer recorded, what the other party was doing, and which side of the road the cyclist was on, and its button counts the ones set. A crash whose report gives no age is counted under **all ages** only, never as a child's or an adult's. **School commute hours** is a rough flag: weekdays outside the summer break, 7:00 to 8:59 am and 2:00 to 4:59 pm. Other school holidays and each school's own hours are not known. The **?** beside a filter says what it means. The one beside the years gives the month the records run to, because the latest year is partial.
 3. The map opens on **Recorded crashes**. Press **Risky intersections**, beside it at the left of the controls, to see how the crash model rates the intersections nearby.
 
     ![The crash map's controls, with the three view buttons boxed](../images/how-to/show-controls.png)
@@ -61,7 +61,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     ![The crash map showing More crashes than similar intersections, with one intersection's pop-up open](../images/how-to/unusual.png)
 
-    In these two views only the **years** stay. They choose which recorded crashes are drawn, when **Recorded crashes** is ticked under **Layers**. They do not change the ranks, the rings or the lists. While the years leave crashes out, a line beside them says so, and **Every year** brings them all back. The other filters come back as you left them when you return to **Recorded crashes**. The green button on an intersection's card is the exception: it clears a filter that would hide any of the crashes it counts.
+    In these two views the button is **Years**, and only the years stay under it. They choose which recorded crashes are drawn, when **Recorded crashes** is ticked under **Layers**. They do not change the ranks, the rings or the lists. While the years leave crashes out, a line beside them says so, and **Every year** brings them all back. The other filters come back as you left them when you return to **Recorded crashes**. The green button on an intersection's card is the exception: it clears a filter that would hide any of the crashes it counts.
 
     In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. The button that counts its crashes (**See the 6 crashes**) goes to the collision diagrams.
 
@@ -100,7 +100,7 @@ The route maps have their own guide, with a picture of each layer: [How to use t
     ![The same map with the layer on: the streets and crossings marked on the map and listed beside it](../images/how-to/route-danger.png)
 
 4. Tick **Barriers**, where the map offers it, to see where one change, such as a sidewalk, a marked crosswalk, a signal or a protected bike lane, would make many routes better.
-5. Then open the city's crash map, choose **18 or under** for the cyclists and, under **More filters**, tick **school commute hours only**, and look at the same streets.
+5. Then open the city's crash map, press **Filters**, choose **18 or under** for the cyclists and, under **More filters**, tick **school commute hours only**, and look at the same streets.
 
 The lines on a route map are potential trips. They show where trips would go if people took the routes that research says people prefer, and they are not counts of people.
 

@@ -40,6 +40,18 @@ def _phone(steps: str, width: int = 390, kept: dict[str, str] | None = None, at:
     )
 
 
+def test_the_filters_button_leaves_the_list_where_it_is_beside_the_map() -> None:
+    # On a wide screen the panel is no sheet: opening or closing the filters keeps its place,
+    # and the map is told its new height at once. On a phone the sheet steps down, to its top.
+    press = (
+        "T_.ids.panel.scrollTop=400;let told=0;T_.map.invalidateSize=()=>{told++;return T_.map;};"
+        "for(let i=0;i<2;i++){told=0;T_.ids.ftog.fire('click');"
+        "say([T_.ids.filters.classList.contains('open'),T_.ids.panel.scrollTop,told>0]);}"
+    )
+    assert _phone(press, width=1280)[0][1:] == [[True, 400, True], [False, 400, True]]
+    assert [row[:2] for row in _phone(press)[0][1:]] == [[True, 0], [False, 0]]
+
+
 def test_search_copy_link_and_print_wait_behind_one_button() -> None:
     press = "T_.ids.tools.fire('click');say();say(T_.ids.tools.attrs['aria-expanded']);"
     said, kept = _phone(press + press)
