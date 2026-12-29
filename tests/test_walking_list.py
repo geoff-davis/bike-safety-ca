@@ -458,7 +458,7 @@ def test_a_corner_page_covers_walking_and_biking(tmp_path: Path) -> None:
     assert "It is not on Exampleton's biking lists." in walk
     assert 'crash-map-walking.html?view=unusual&amp;corner=37.012000,-122.012000"' in walk
     assert "no longer" not in walk
-    assert site.OSM_WALKING in walk
+    assert corner_pages._licensed(site.OSM_WALKING) in walk
 
     quiet = pages["13th-street-main-street"]
     assert "No bike crash is on record here." in quiet

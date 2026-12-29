@@ -849,6 +849,15 @@ def _lead(city: build.City, corner: dict[str, Any], walk: walking_corners.Corner
     return f"In {city.name}, this intersection is {several}."
 
 
+def _licensed(credit: str) -> str:
+    """A credit, escaped, with links to who made the street map and to its license."""
+    linked = (
+        '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        ' (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>)'
+    )
+    return e(credit).replace("OpenStreetMap contributors (ODbL)", linked)
+
+
 def page(
     site: build.Site, city: build.City, corner: dict[str, Any], about: Known | None = None
 ) -> str:
@@ -885,9 +894,8 @@ def page(
         if about.foot is not None or (held_ is not None and held_.streets)
         else ""
     )
-    told = {k for k, said in corner_clues.SIGNAL_SAID.items() if any(said in s for s in sides)}
-    if told:
-        osm += f" {why_here.signal_credit(city.id, corner_clues.NO_SIGNAL in told)}"
+    if any(said in s for said in corner_clues.SIGNAL_SAID.values() for s in sides):
+        osm += f" {why_here.signal_credit(city.id)}"
     plan = routes = near = ""
     if held_ is not None:
         plan = corner_parts.planned(held_.plan, corner["slug"], events)
@@ -927,7 +935,7 @@ def page(
         + "<p>A rank marks a place worth a closer look, not a finding. What is wrong at an"
         " intersection, and what to change, is for an engineer who has looked at it.</p>"
         + f'<p><a href="../../index.html">More about {e(city.name)}</a></p>'
-        f'<p class="sub">{e(build.CRASH_CREDIT)}{osm}</p>'
+        f'<p class="sub">{e(build.CRASH_CREDIT)}{_licensed(osm)}</p>'
     )
     trail = [(city.name, "../../index.html"), (corner["name"], None)]
     about_ = "walking and biking crashes" if _said(corner) else "pedestrian crashes"

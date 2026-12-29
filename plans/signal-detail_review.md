@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: complete (round 2 accepted)
+- Status: complete (`signal-detail-2`, round 2 accepted)
 - Next action: none; the merge waits for the user
-- Base commit: `41fa13d` (`main`); snapshot: `/tmp/bsc-review/signal-detail-r2/`
-- Open findings: SD-01 to SD-03, fixed in round 2
+- Base commit: `41fa13d` (`main`); snapshot: `/tmp/bsc-review/signal-detail-2-r2/`
+- Open findings: SD-04, fixed in round 2
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `signal-detail-1`, round 2 of at most 3
+- Loop ID and round: `signal-detail-2`, round 2 of at most 3 (loop 1 was accepted in round 2, on an earlier tree)
 - Implementer: `bsc-violations` (Claude), a remote session with no Herdr pane, worktree `/home/geoff/Projects/personal/bike-safety-ca-signals`. **Append the verdict to this file and send no Herdr prompt**: the implementer polls the file.
 - Reviewer: `bsc-reviewer` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-29T22:43:22Z`
+- Expires (UTC): `2026-12-29T23:18:40Z`
 
 ## Handoff, round 1
 
@@ -56,5 +56,44 @@
 - SD-02 resolved. Three straight and five stopped vehicles now give 3 of 8 for straight, below the threshold. The left and turn denominators remain unchanged.
 - SD-03 resolved. The credit includes Esri World Imagery for negative claims and for cities without lists, retaining applicable municipal credits.
 - Verification: 108 focused tests and the reverse patch check passed. I checked the committed source metadata for all 22 cities. The original observations are outside the snapshot, so I could not independently verify each intersection.
+- No blocking findings remain.
+- Verdict: accepted
+
+## Handoff, signal-detail-2, round 1
+
+- Tree: `5343f0e4936450f6044828b33233ff225137ea5c`
+- Tier: Standard
+- Why again: the terms of some of the lists, and of the aerial pictures, did not clearly allow our use. The staged diff is the whole change against `main`; what follows is what differs from the tree accepted in loop 1. Loop 1's text above, on aerial pictures and ten vetoed cities, no longer describes the code.
+- Intended behavior and acceptance criteria:
+  - `site/signals.json` holds only what OpenStreetMap says of each corner ("signal", "near", "none") and carries the ODbL notice. `site/signal_lists.json` holds only what five cities' own lists say (Berkeley, Menlo Park, Mountain View, Oakland, San Francisco), each with its terms and credit, and nothing from OpenStreetMap. `site/signals.py` works each out alone; `why_here.controls` puts them together only as a page is written (`why_here.settle`).
+  - Nothing from the lists of Concord, Cupertino, Pleasanton, San Mateo or Santa Rosa, from Caltrans or from aerial pictures is in the files or credited. Four corners are under `leave_out` and say nothing of a signal.
+  - No page says "This intersection has no traffic signal." The rule stays in the code for a list marked `complete`; none is, pending a decision, and the lines and suggestions for it are kept with their tests.
+  - The credit on a corner page names the city's list only where we use it, and links "OpenStreetMap contributors" and "ODbL" (`corner_pages._licensed`), for the streets credit too.
+- Verification: `make check`: 3476 passed, 1 skipped; lint and types clean. The corner pages of all 22 cities were written with `main`, with the head accepted in loop 1 and with this tree, and compared: 357 of 749 differ from `main` in words (others only by the links); "has a traffic signal" 241 times (258 in loop 1), "no traffic signal" 0 (78).
+- An expected value changed: `tests/test_walking_list.py` looks for the streets credit with its links, as the page now has them.
+- Condition inventory: `tests/test_signal_detail.py`.
+- Settled decisions (do not re-report): which lists are used and which corners are left out; that nothing says "no signal" for now while the rule stays; the wording of lines and suggestions; the straight line, unchanged since loop 1.
+- Known limitations and out of scope: a signal put in or taken out after the sources' dates; the input files of `signals.py` are not committed; `site/street_signs.json`, already on `main`, has no license notice; publishing.
+
+## Verdict, signal-detail-2, round 1
+
+- Tree: 5343f0e4936450f6044828b33233ff225137ea5c
+- No blocking findings. The generator computes the street-map and municipal results separately. I checked 749 street-map entries across 22 cities and 402 municipal entries across the five named cities. No city returns a no-signal control. All four city-specific exclusions suppress the signal. The credit links and source metadata match the revised scope.
+- SD-04 (suspected, nonblocking) `site/signal_lists.json:leave_out` and `site/why_here.py:controls`. Hollenbeck Avenue / North Stelling Road / West Homestead Road is excluded in Cupertino but returns “signal” in Sunnyvale. I treated the exclusions as city-specific. If the exclusion is meant to cover the physical intersection across city pages, check the Sunnyvale entry too. The snapshot does not establish whether its page has a qualifying pattern.
+- Verification: 131 focused tests passed. Both diffs passed reverse patch checks. I checked the committed files and generator logic. The raw inputs and generated city pages were outside the snapshot.
+- Verdict: accepted
+
+## Handoff, signal-detail-2, round 2
+
+- Tree: `5de9ba8392f05e44f0062bb9aac449e89f5c1541`
+- SD-04 confirmed and fixed: the Sunnyvale page did say the corner has a signal. The exclusion is of the physical intersection, so `leave_out` now has it under Sunnyvale too; no other excluded corner has a page in a second city (checked by position). The test of the files in use looks for each excluded name in every city.
+- Now 240 signal lines, and 356 of 749 pages differ from `main` in words.
+- Verification on this tree: lint and types clean; `tests/test_signal_detail.py`, `tests/test_why_here.py` and `tests/test_walking_list.py`, 77 passed. The full `make check` runs again before the commit.
+
+## Verdict, signal-detail-2, round 2
+
+- Tree: 5de9ba8392f05e44f0062bb9aac449e89f5c1541
+- SD-04 resolved. The shared Hollenbeck Avenue / North Stelling Road / West Homestead Road intersection now returns no control in both Sunnyvale and Cupertino. I checked all four excluded names across 22 cities. All five matching entries suppress the signal, and no city returns a no-signal claim.
+- Verification: 131 focused tests passed. Both diffs passed reverse patch checks. I verified the snapshot files and control logic. The source coordinates and generated pages were outside the snapshot.
 - No blocking findings remain.
 - Verdict: accepted

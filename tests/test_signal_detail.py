@@ -55,25 +55,41 @@ def test_the_signal_is_a_line_under_what_the_crashes_share() -> None:
     assert corner_parts.common([], "walk", "Here", {}, set(), signal="x") == ""
 
 
-def test_the_two_files_together(tmp_path: Path) -> None:
-    signs, lists = tmp_path / "signs.json", tmp_path / "signals.json"
-    old = {"a": "signal", "b": "stops", "c": "signal", "d": "signal", "e": "signal"}
-    new = {"b": "none", "c": "none", "d": "none", "f": "signal", "g": "none"}
-    old |= {"h": "signal", "i": "stops"}
+def _write(folder: Path, street: dict[str, str], own: dict[str, Any]) -> tuple[Path, Path]:
+    files = folder / "signals.json", folder / "signal_lists.json"
+    files[0].write_text(json.dumps({"corners": {"here": street}}))
+    files[1].write_text(json.dumps(own))
+    return files
+
+
+def test_the_files_are_put_together_as_a_page_is_written(tmp_path: Path) -> None:
+    signs = tmp_path / "signs.json"
+    old = dict.fromkeys("acdeh", "signal") | {"b": "stops", "i": "stops"}
     signs.write_text(json.dumps({"corners": {"here": old}, "doubtful": {"here": {"d": "why"}}}))
-    new |= {"h": "unsure", "i": "unsure"}
-    lists.write_text(json.dumps({"corners": {"here": new}}))
-    assert why_here.controls("here", signs, lists) == {
+    street = {"a": "signal", "b": "none", "c": "signal", "d": "signal", "f": "none", "g": "none"}
+    street |= {"h": "signal", "i": "near", "j": "signal"}
+    listed = {"b": "none", "c": "none", "d": "near", "f": "signal", "g": "none", "i": "none"}
+    own: dict[str, Any] = {"cities": {"here": {}}, "corners": {"here": listed}}
+    own["leave_out"] = {"here": ["h", "j"]}
+    said = {
         "a": "signal",  # only the street map
-        "b": "none+stops",
+        "b": "stops",
         # c: they differ, so nothing is said
-        "d": "none",  # the map was doubtful there
+        # d: the map was doubtful there, and the list does not settle it
         "e": "signal",
-        "f": "signal",
-        "g": "none",
-        # h: the lists' own two sources differ
+        "f": "signal",  # only the list
+        # h, j: left out by hand
         "i": "stops",
     }
+    assert why_here.controls("here", signs, *_write(tmp_path, street, own)) == said
+    own["cities"]["here"]["complete"] = True
+    said |= {"b": "none+stops", "g": "none"}
+    assert why_here.controls("here", signs, *_write(tmp_path, street, own)) == said
+
+
+def test_a_city_with_no_list_never_says_there_is_no_signal(tmp_path: Path) -> None:
+    files = _write(tmp_path, {"a": "none", "b": "signal", "c": "near"}, {"leave_out": {}})
+    assert why_here.controls("here", tmp_path / "no.json", *files) == {"b": "signal"}
 
 
 def test_going_straight_is_known_only_where_the_record_says() -> None:
@@ -92,63 +108,60 @@ def test_a_still_vehicle_was_not_going_straight(kind: str) -> None:
     assert [cc.walking_flags({"coll": k})["straight"] for k in unknown] == [None] * 3
 
 
-def _second(state: str, source: str = "list") -> dict[str, str]:
-    return {"state": state, "source": source}
-
-
 @pytest.mark.parametrize(
-    ("mapped", "second", "state"),
+    ("mapped", "listed", "doubtful", "complete", "state"),
     [
-        ("none", _second("none", "list and imagery"), "none"),
-        ("none", _second("none"), None),  # a list alone is not enough
-        ("none", _second("none", "imagery"), None),  # nor a picture where there is a list
-        ("none", _second("signal"), "signal"),  # the map lacks it
-        ("none", _second("signal", "imagery"), "unsure"),
-        ("none", None, None),  # one source is not enough
-        ("unsure", _second("none"), None),
-        ("unsure", _second("signal", "imagery"), "signal"),
-        ("signal", _second("none"), "unsure"),  # a neighbour's or the state's
-        ("signal", None, "signal"),
-        ("signal", _second("unsure"), "signal"),
+        ("none", "none", False, True, "none"),
+        ("none", "none", False, False, ""),  # the list is not known to be good enough
+        ("none", "", False, True, ""),  # one source is not enough
+        ("none", "near", False, True, ""),
+        ("near", "none", False, True, ""),
+        ("none", "signal", False, False, "signal"),  # the map lacks it
+        ("signal", "none", False, True, "unsure"),  # a neighbour's or the state's
+        ("signal", "", False, False, "signal"),
+        ("signal", "near", False, False, "signal"),
+        ("signal", "near", True, False, ""),  # a doubted signal needs the list
+        ("signal", "signal", True, False, "signal"),
     ],
 )
-def test_no_signal_needs_both_sources(mapped: str, second: Any, state: str | None) -> None:
-    assert signals.settle(mapped, second) == state
+def test_what_the_two_sources_settle(
+    mapped: str, listed: str, doubtful: bool, complete: bool, state: str
+) -> None:
+    assert why_here.settle(mapped, listed, doubtful, complete) == state
 
 
-def test_a_city_with_a_poor_check_never_says_there_is_no_signal() -> None:
-    seen = _second("none", "list and imagery")
-    assert signals.settle("none", seen, none=False) is None
-    assert signals.settle("none", _second("none", "imagery"), none=False, has_list=False) is None
+def test_the_credit_names_the_list_we_use(tmp_path: Path) -> None:
+    path = tmp_path / "lists.json"
+    path.write_text(json.dumps({"cities": {"here": {"credit": "City of Here"}}}))
+    assert why_here.signal_credit("here", path).endswith("(ODbL); City of Here.")
+    assert why_here.signal_credit("there", path).endswith("contributors (ODbL).")
 
 
-def test_a_city_with_no_list_says_no_signal_from_the_map_and_a_picture() -> None:
-    assert signals.settle("none", _second("none", "imagery"), has_list=False) == "none"
-    assert signals.settle("none", None, has_list=False) is None
-    assert signals.settle("unsure", _second("none", "imagery"), has_list=False) is None
+def test_the_credit_links_to_the_license() -> None:
+    said = corner_pages._licensed("Signals: © OpenStreetMap contributors (ODbL); A & B.")
+    assert '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap' in said
+    assert '(<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>); A &amp; B.' in said
 
 
-def test_a_doubted_signal_on_the_map_needs_the_second_look() -> None:
-    assert signals.settle("signal", None, doubtful=True) is None
-    assert signals.settle("signal", _second("unsure"), doubtful=True) is None
-    assert signals.settle("signal", _second("signal", "imagery"), doubtful=True) == "signal"
-
-
-def test_the_credit_names_the_second_source(tmp_path: Path) -> None:
-    path = tmp_path / "signals.json"
-    path.write_text(json.dumps({"sources": {"cities": {"here": {"credit": "City of Here"}}}}))
-    credit = why_here.signal_credit
-    assert credit("here", False, path).endswith("(ODbL); City of Here.")
-    seen = "; aerial pictures, Esri World Imagery."
-    assert credit("here", True, path).endswith("(ODbL); City of Here" + seen)
-    assert credit("there", False, path).endswith("(ODbL)" + seen)
-    assert credit("there", True, path).endswith("(ODbL)" + seen)
+def test_the_files_in_use_stay_apart_and_say_their_terms() -> None:
+    street, own = (json.loads(p.read_text()) for p in (why_here.SIGNALS, why_here.SIGNAL_LISTS))
+    assert "Open Database License" in street["license"]["notice"]
+    assert set(street) == {"license", "source", "corners"}
+    assert own["cities"].keys() == own["corners"].keys()
+    assert all(c["terms"] and c["credit"] and c["url"] for c in own["cities"].values())
+    for city, names in own["leave_out"].items():
+        assert set(names) <= street["corners"][city].keys()
+        for other in street["corners"]:  # the next city can have a page for it too
+            assert "signal" not in {why_here.controls(other).get(name) for name in names}, city
 
 
 def test_a_signal_near_but_not_at_the_corner_settles_nothing() -> None:
     assert signals.on_map([]) == "none"
     assert signals.on_map([4]) == signals.on_map([12, 14, 15, 80]) == "signal"
-    assert signals.on_map([25]) == signals.on_map([59]) == "unsure"
+    assert signals.on_map([25]) == signals.on_map([59]) == "near"
+    assert [signals.on_list([m]) for m in (30, 31, 61)] == ["signal", "near", "none"]
+    assert signals.on_list([26, 90], poles=True) == "near"
+    assert signals.on_list([]) == "none"
 
 
 @pytest.mark.parametrize(

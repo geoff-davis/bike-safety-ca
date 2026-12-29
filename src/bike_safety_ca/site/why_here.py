@@ -14,8 +14,8 @@ from bike_safety_ca.report import corner_clues
 from bike_safety_ca.report.corner_clues import Shared, Source
 
 STUDENTS = 50  # fewer a day than this are not said
-SIGNALS = Path("site/signals.json")  # ``site.signals``
-AERIAL = "Esri World Imagery"  # what ``site.signals``'s aerial pictures were
+SIGNALS = Path("site/signals.json")  # the street map's, by ``site.signals``
+SIGNAL_LISTS = Path("site/signal_lists.json")  # and the cities' own, kept apart from it
 SIGNS = Path("site/street_signs.json")  # written by ``site.street_signs``
 _DATA = re.compile(r"\bconst\s+DATA\s*=\s*")
 SAY = {
@@ -44,37 +44,52 @@ def patterns(page: str, years: tuple[int, int] | None = None) -> dict[int, list[
     return {si: corner_clues.shared(crashes) for si, crashes in by.items()}
 
 
-def controls(city: str, path: Path = SIGNS, signals: Path = SIGNALS) -> dict[str, str]:
+def settle(mapped: str, listed: str, doubtful: bool = False, complete: bool = False) -> str:
+    """Whether a corner has a signal, from the street map and the city's own list: "signal",
+    "none", "unsure" where they differ, or "" where they do not settle it. ``doubtful``:
+    somebody has doubted the street map there, so that the list must agree. ``complete``: the
+    list is known to be good enough to say, with the street map, that there is no signal."""
+    if listed == "signal":  # a city lists its own signals, which the map can lack
+        return "signal"
+    if mapped == "signal":
+        return "unsure" if listed == "none" else "" if doubtful else "signal"
+    return corner_clues.NO_SIGNAL if complete and mapped == listed == "none" else ""
+
+
+def controls(
+    city: str, path: Path = SIGNS, signals: Path = SIGNALS, lists: Path = SIGNAL_LISTS
+) -> dict[str, str]:
     """ "signal", "none" (no signal) or "stops", or "none+stops", for each corner of a city,
-    by name. "signal" and "stops" are from the street map, where nobody has found it doubtful
-    (``SIGNS``); "signal" and "none" from the signal lists (``SIGNALS``), which say "none"
-    only where two sources agree. A corner the two files, or the lists' own two sources
-    ("unsure"), differ on has neither."""
-    held = json.loads(path.read_text()) if path.exists() else {}
-    doubtful = held.get("doubtful", {}).get(city, {})
-    found = {k: v for k, v in held.get("corners", {}).get(city, {}).items() if k not in doubtful}
-    listed = json.loads(signals.read_text()) if signals.exists() else {}
-    for name, state in listed.get("corners", {}).get(city, {}).items():
+    by name. "stops" is from the street map (``SIGNS``), where nobody has found it doubtful;
+    "signal" from there, from its signals (``SIGNALS``) or from the city's own list
+    (``SIGNAL_LISTS``), which are only put together here. A corner they differ on, or that is
+    to be left out, has no signal and no lack of one."""
+    signs, street, own = (json.loads(p.read_text()) if p.exists() else {} for p in (path, signals, lists))  # fmt: skip
+    doubtful = signs.get("doubtful", {}).get(city, {})
+    found = {k: v for k, v in signs.get("corners", {}).get(city, {}).items() if k not in doubtful}
+    mapped, listed = (held.get("corners", {}).get(city, {}) for held in (street, own))
+    complete = bool(own.get("cities", {}).get(city, {}).get("complete"))
+    left_out = own.get("leave_out", {}).get(city, [])
+    for name in mapped.keys() | listed.keys() | set(left_out):
         before = found.get(name)
+        state = settle(mapped.get(name, ""), listed.get(name, ""), name in doubtful, complete)
+        if name in left_out:
+            state = "unsure"
         if state == "signal":
             found[name] = "signal"
-        elif before == "signal":
+        elif state and before == "signal":
             del found[name]
         elif state == corner_clues.NO_SIGNAL:
             found[name] = f"{state}+stops" if before else state
     return found
 
 
-def signal_credit(city: str, none: bool, path: Path = SIGNALS) -> str:
-    """Who to credit for what a page of the city says of a traffic signal: the street map,
-    the city's own list, and aerial pictures where the page says there is no signal
-    (``none``) or the city has no list."""
-    held = json.loads(path.read_text()).get("sources", {}) if path.exists() else {}
-    second = held.get("cities", {}).get(city, {}).get("credit")
-    credits = ["© OpenStreetMap contributors (ODbL)"]
-    credits += [second] if second else []
-    credits += [f"aerial pictures, {AERIAL}"] if none or not second else []
-    return f"Traffic signals: {'; '.join(credits)}."
+def signal_credit(city: str, lists: Path = SIGNAL_LISTS) -> str:
+    """Who to credit for what a page of the city says of a traffic signal: the street map
+    and, where we use it, the city's own list."""
+    held = json.loads(lists.read_text()).get("cities", {}) if lists.exists() else {}
+    own = held.get(city, {}).get("credit")
+    return f"Traffic signals: © OpenStreetMap contributors (ODbL){f'; {own}' if own else ''}."
 
 
 def _of(p: Shared) -> str:
