@@ -58,8 +58,10 @@ city-check: ## the figures for a city's site files, without refitting (same argu
 # from are not in the repository. PROJECT is the Cloudflare Pages project, made
 # once with: npx wrangler pages project create <name> --production-branch main
 # The branch is always named: left out, wrangler takes the git branch checked
-# out, and anything but the project's production branch is a preview.
+# out, and anything but the project's production branch is a preview. What is
+# uploaded is a copy whose links skip Cloudflare's redirects (site/upload.py).
 SITE := output/site
+UPLOAD := $(SITE)_upload
 WRANGLER ?= npx wrangler@4
 narrative: ## draft a city report's written passages with Claude: make narrative CITY=los-altos
 	uv run --locked python -m bike_safety_ca.actions.narrative $(CITY) --root .
@@ -76,9 +78,11 @@ preview: ## build the site and upload it to a preview address: make preview PROJ
 	@test -n "$(PROJECT)" || { echo 'usage: make preview PROJECT=<Cloudflare Pages project>'; exit 2; }
 	$(MAKE) site
 	uv run --locked python -m bike_safety_ca.site.publishable $(SITE)
-	$(WRANGLER) pages deploy $(SITE) --project-name $(PROJECT) --branch preview --commit-dirty=true
+	uv run --locked python -m bike_safety_ca.site.upload $(SITE) $(UPLOAD)
+	$(WRANGLER) pages deploy $(UPLOAD) --project-name $(PROJECT) --branch preview --commit-dirty=true
 publish: ## build the site and put it at the project's main address: make publish PROJECT=name
 	@test -n "$(PROJECT)" || { echo 'usage: make publish PROJECT=<Cloudflare Pages project>'; exit 2; }
 	$(MAKE) site
 	uv run --locked python -m bike_safety_ca.site.publishable $(SITE)
-	$(WRANGLER) pages deploy $(SITE) --project-name $(PROJECT) --branch main --commit-dirty=true
+	uv run --locked python -m bike_safety_ca.site.upload $(SITE) $(UPLOAD)
+	$(WRANGLER) pages deploy $(UPLOAD) --project-name $(PROJECT) --branch main --commit-dirty=true

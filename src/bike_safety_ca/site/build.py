@@ -6239,13 +6239,18 @@ def _copy(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
-def address(url: str, rel: str) -> str:
-    """Where Cloudflare Pages serves the file ``rel``: it drops ``.html``, and serves a
-    folder's ``index.html`` at the folder (asking for either name redirects there)."""
+def page_path(rel: str) -> str:
+    """The path Cloudflare Pages serves the file ``rel`` at: it drops ``.html``, and serves
+    a folder's ``index.html`` at the folder (asking for either name redirects there)."""
     path = rel.removesuffix(".html")
     if path == "index" or path.endswith("/index"):
         path = path.removesuffix("index")
-    return f"{url}/{quote(path)}"
+    return path
+
+
+def address(url: str, rel: str) -> str:
+    """Where Cloudflare Pages serves the file ``rel`` (``page_path``) of the site at ``url``."""
+    return f"{url}/{quote(page_path(rel))}"
 
 
 def sitemap(out: Path, url: str) -> str:
@@ -6311,7 +6316,7 @@ def add_share(out: Path, url: str) -> None:
         page.write_text(filled)
 
 
-def _fresh(out: Path) -> None:
+def empty(out: Path) -> None:
     """Empty ``out`` for a new build, refusing a folder this build did not make."""
     if out.exists() and any(out.iterdir()):
         if not (out / MARKER).exists():
@@ -6671,7 +6676,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     ``reports``, also each city's printable report where cities.yaml switches it on."""
     _STATES.clear()  # one build's: the next reads the route studies again (SK-03)
     check_change_lists(site)
-    _fresh(out)
+    empty(out)
     written: list[Path] = []
 
     def page(path: str, text: str) -> None:
