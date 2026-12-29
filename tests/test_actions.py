@@ -4428,6 +4428,11 @@ def test_each_place_gives_its_number_on_the_sites_list(tmp_path: Path) -> None:
     assert page.count(said) == 1
     resident = advocate_report.body(held, "December 2026", {"name": "Exampleton"})
     assert resident.count(said) == 1 and "[site " not in resident
+    # What to check before a meeting comes ahead of the other steps.
+    checked = advocate_report.body(
+        held, "December 2026", {"name": "Exampleton", "council": "council"}, check="<li>Look</li>"
+    )
+    assert "<ol><li>Look</li><li><strong>Speak at a council meeting." in checked
     # Every one-corner place numbered as on the site: the line, and no notes.
     singles = [x for x in held["entries"] if x["kind"] != "corridor"]
     for x in singles:

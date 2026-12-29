@@ -24,6 +24,7 @@ from typing import Any
 import yaml
 
 from bike_safety_ca.actions import narrative as nv
+from bike_safety_ca.site import change_tips
 from bike_safety_ca.site import city_report as cr
 
 CONTACTS = "config/reports/advocate.yaml"
@@ -222,15 +223,25 @@ def _on_line_places(held: Mapping[str, Any]) -> tuple[str, int]:
     return (cr._places(listed) if listed else ""), len(listed)
 
 
+def check(words: str, contact: str, place: str, address: str, root: str | None) -> str:
+    """The first step: what has changed since the crashes, in the city page's ``words``
+    (``change_tips.check``), with its button and, for paper, the address to write to."""
+    if button := change_tips.button(contact, place, address, root):
+        words += f" To tell us, write to {e(contact)} and name the intersection."
+    # This report's apostrophes are straight.
+    return f"<li>{words}{button}</li>".replace("’", "'")
+
+
 def _raise(
     facts: cr.Facts,
     who: Mapping[str, Any],
     plans: Mapping[str, Mapping[str, Any]],
     plan_source: Mapping[str, Any] | None,
+    check: str = "",
 ) -> str:
     held = facts.held
     city = e(str(held["city"]["name"]))
-    steps = []
+    steps = [check] if check else []
     committee = who.get("committee") or {}
     if committee:
         steps.append(
@@ -344,11 +355,13 @@ def body(
     credits: Sequence[str] | None = None,
     draft: str | None = None,
     links: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+    check: str = "",
 ) -> str:
     """The residents' page body from the city's facts. ``who``: the city's entry in
     ``advocate.yaml``. ``plans``: the places in the city's plan (``plan_refs``);
     ``plan_source``: the plan's name and address (``narrative.plan_sources``); ``draft``:
-    as for ``city_report.body``; ``links``: likewise."""
+    as for ``city_report.body``; ``links``: likewise; ``check``: the
+    first step (``check``), what has changed."""
     held = residents_facts(held)
     facts = cr.Facts(held)
     city = e(held["city"]["name"])
@@ -373,7 +386,7 @@ def body(
         + cr.places_table(facts, entries)
         + f'<p class="map-address">Every place listed here is on the crash map:'
         f' <a href="{e(printed)}">{e(printed.removeprefix("https://"))}</a></p>'
-        f"{_raise(facts, who, plans or {}, plan_source)}"
+        f"{_raise(facts, who, plans or {}, plan_source, check)}"
         f"<h2>The places: {cr.LIST_NAME}</h2><p>{cr.order(facts)} {cr._covers(facts)} Each place name links"
         f" to the crash map there.{cr.site_numbers_said(facts)}</p>"
         f'{cr._plan_para(facts)}<ol class="corners">{listed}</ol>'
