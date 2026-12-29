@@ -41,3 +41,22 @@ Tree: 7b2b09f7aa5eb3dec437f0660b1198b2986cfd7f
 - No blocking findings. The parsed YAML contains 22 distinct cities and 22 unique folders. Every folder matches its previous path with only the suffix changed from `_2026-12-28c` to `_2026-12-29`. No other configuration line changed.
 - Verification: The full reverse patch check passed. I checked the snapshot configuration only. The external maps and PDFs were outside the review scope.
 - Verdict: accepted
+
+### Round 2 request
+
+Requested 2026-12-29T19:58:33Z, with 60 minutes from then. The user has asked for this pull request
+to be merged. Base: 83538c7. Snapshot: /tmp/bsc-review/map-pages-1229-r2
+
+GitHub had merged main (83538c7, #594) into the branch by request, outside the merge script, which
+therefore did not accept the new head. The config change is the one accepted in round 1, unchanged.
+`staged.diff` is the branch against 83538c7. Checks: CI passed on the updated commit (3a8e5fd),
+`make lint` and `make typecheck` pass, and a full site build and upload copy from it passed.
+
+Tree: ae12e9ab4b1c1f543d12a4e69fbf68c97fd958ea
+
+## Verdict, map-pages-1229, round 2
+
+- Tree: ae12e9ab4b1c1f543d12a4e69fbf68c97fd958ea
+- No blocking findings. The diff against 83538c7 preserves the round 1 change. Apart from the review record, only the 22 folder suffixes change from `_2026-12-28c` to `_2026-12-29`.
+- Verification: The full reverse patch check passed. I parsed the YAML and verified that all 22 distinct folder paths match the expected replacements in order. External maps and PDFs were outside the snapshot.
+- Verdict: accepted
