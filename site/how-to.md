@@ -61,7 +61,7 @@ The crash map is the record of what police wrote down, crash by crash. It shows 
 
     ![The crash map showing More crashes than similar intersections, with one intersection's pop-up open](../images/how-to/unusual.png)
 
-    In these two views the filters are put away, with a note that they do not apply. Filters choose among recorded crashes and do not change what the model shows. They come back as you left them when you return to **Recorded crashes**.
+    In these two views only the **years** stay. They choose which recorded crashes are drawn, when **Recorded crashes** is ticked under **Layers**. They do not change the ranks, the rings or the lists. While the years leave crashes out, a line beside them says so, and **Every year** brings them all back. The other filters come back as you left them when you return to **Recorded crashes**. The green button on an intersection's card is the exception: it clears a filter that would hide any of the crashes it counts.
 
     In the picture, a bigger circle is an intersection with more extra crashes, and the excess is more certain at a dark purple circle than at a light purple one. The panel numbers them in the same colors. The pop-up for Miramar Avenue / North Mills Avenue gives its record and what its crashes share. A green diamond marks an intersection where one kind of crash is unusually common. The button that counts its crashes (**See the 6 crashes**) goes to the collision diagrams.
 

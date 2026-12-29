@@ -75,7 +75,7 @@ T_.el=id=>({id,value:"",checked:false,textContent:"",_h:"",_kids:{},_rows:{},lis
       this._rows[sel]=out;}
     return this._rows[sel];}});
 for(const id of ["morepats","morealone","morecr","widen","warnmore","allrk","allun","lyr","lyrbox","who","area","y0","y1","com","cause","mv","ws","dk","view","rkw","print","count","panel","pkey","pfilters","ptitleh","psite","ppats","pwarn","pwhere","map","filters","title","ftog","reset",
-  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","nofilt","more","moretog","morebox","skipmap","said",
+  "find","q","fbox","fsay","hits","link","lkb","linked","linkf","here","fon","fonsay","allhere","tip","seg","v-crashes","v-risk","v-unusual","yrs","yrsay","yrgo","more","moretog","morebox","skipmap","said",
   "fend","fsum","freset","fdone"])T_.ids[id]=T_.el(id);
 T_.ids.who.value="all";T_.ids.area.value="all";
 globalThis.document={documentElement:{},body:T_.el("body"),title:"",get activeElement(){return T_.focused||null;},
@@ -774,7 +774,7 @@ def _unusual_page(asked: str = "") -> Any:
         # The map is framed, and told to measure itself again, with the header as it then
         # is; as in Leaflet, a map that finds its size changed says that it has moved.
         "T_.map.fits=[];T_.map.fitBounds=function(b,o){this.fits.push(o.maxZoom||0);"
-        "this.framed=[!T_.ids.filters.hidden,T_.sized.length];return this;};"
+        "this.framed=[!T_.ids.filters.classList.contains('yo'),T_.sized.length];return this;};"
         "T_.sized=[];T_.map.invalidateSize=function(){"
         "T_.sized.push([!T_.ids.filters.hidden,T_.count()]);this.fire('moveend');return this;};"
         "T_.map.closePopup=function(){};"
@@ -884,16 +884,16 @@ def test_the_crash_filters_are_put_away_in_the_views_of_the_model_s_corners() ->
     # (The stand-in map then says it has moved, as Leaflet does: were that to start a
     # second drawing inside the first, this page would not have run to its end.)
     assert sized == [shown, count]
-    # #224: the sentence above the map says the filters do not apply; the count line
+    # #224: the sentence above the map says what the years do; the count line
     # no longer says it a second time.
     note = ""
-    assert TEMPLATE.count("filters do not apply to this view") == 1
+    assert TEMPLATE.count("The years choose which recorded crashes are drawn.") == 1
     for view, line in (
         ("risk", "the model's top 1 intersection listed"),
         ("unusual", "2 intersections with more crashes than similar ones"),
     ):
         [(shown, count, printed, sized)] = bar[view]
-        assert not shown and count == line + note and sized == [shown, count]
+        assert shown and count == line + note and sized == [shown, count]
         # A print of the view names no filter either: none had a part in it, so the
         # line is empty (redesign 17 moved the date to the foot).
         assert printed == ""
@@ -1501,8 +1501,8 @@ def test_on_a_phone_the_filters_wait_behind_a_button() -> None:
         "Filters (2 set)",
         *[False] * 2,
     ]
-    # No filter bears on the model's corners: there the button is put away with them.
-    assert risk[3:] == [True, True]
+    # Of the filters only the years act on the model's views (#593), and the button names them.
+    assert risk[2] == "Years" and risk[3:] == [False, False]
     button = '<button id="ftog" type="button" aria-expanded="false" aria-controls="filters">'
     assert button in TEMPLATE
     assert "#ftog{display:inline-block}#filters:not(.open){display:none}" in PHONE
@@ -1845,7 +1845,7 @@ def test_the_view_buttons_say_what_each_view_shows_and_that_the_filters_are_for_
     assert "More crashes than similar intersections" in odd and "Risky intersections" in odd
     assert 'id="v-risk" data-v="risk"' in TEMPLATE  # the button that is not optional
     # The button is inside the view switch, so it is hidden with it where there is none.
-    rkw = TEMPLATE[TEMPLATE.index('<span id="rkw"') : TEMPLATE.index('<span id="nofilt"')]
+    rkw = TEMPLATE[TEMPLATE.index('<span id="rkw"') : TEMPLATE.index('<span class="f" id="yf"')]
     assert 'data-term="views" aria-label="What each view shows"' in rkw
 
 
@@ -2935,6 +2935,8 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
         f"?view={view}",
         then=f"T_.set('view','crashes');T_.set('who','child');T_.set('dk',true);T_.set('view','{view}');"
         f"row('{kind}',1,1);out.pop=T_.map._popup.said;T_.see({corner});out.there=page_();"
+        # At the crashes, filters chosen again hide them all, which the page says.
+        "T_.set('who','child');T_.set('dk',true);out.hid=page_();"
         "out.here=[T_.ids.here.hidden,T_.ids.here.innerHTML];"
         "const n=T_.went.length;T_.ids.allhere.fire('click');out.moved=T_.went.length-n;"
         "out.focus=document.activeElement===T_.ids.map;",
@@ -2951,9 +2953,14 @@ def test_a_model_corner_leads_to_its_crashes_and_not_to_an_empty_map(view: str) 
     there = found["there"]
     assert there["view"] == "crashes" and there["pop"] == ""
     assert there["centre"] + [there["zoom"]] == [*map(float, corner.split(",")), 18]
-    # Area is widened only where it would hide a crash of the corner; the other filters
-    # stay, and the header says that they are on.
+    # Area is widened only where it would hide a crash of the corner. The other filters are
+    # put away in the model's view, whose link counts the crashes whatever they were left at:
+    # so where they would hide one of those crashes they go back to the start (YF-01).
     area = "all" if view == "risk" else "la"
+    assert there["filters"] == ["all", area, "2020", "2024", False, "", "", "", False]
+    assert there["fon"] == "" and there["drawn"] == crashes
+    # Filters chosen there stay, and the header says that they are on.
+    there = found["hid"]
     assert there["filters"] == ["child", area, "2020", "2024", False, "", "", "", True]
     assert there["fon"] == "2 filters are on: crashes here may be hidden." and there["drawn"] == []
     lat, lon = corner.split(",")
@@ -3681,7 +3688,7 @@ def test_the_model_s_colours_follow_the_redesign() -> None:
         "const rk=rkLayer._items.map(c=>[c.o.fillColor,c.o.color,c.o.weight]);"
         "const inside=rkNums._items.map(m=>m.o.icon.html).find(h=>h.includes('nin'));"
         "const un=unLayer._items.filter(c=>c.kind==='circle').map(c=>[c.o.fillColor,c.o.color,c.o.weight]);"
-        "const ctx=unContext._items.map(c=>[c.o.fillOpacity,c.o.interactive,c.o.stroke]);"
+        "T_.set('view','unusual');const ctx=unContext._items.map(c=>[c.o.fillOpacity,c.o.interactive,c.o.stroke]);"
         "console.log(JSON.stringify({rk,inside,un,ctx}));",
     )
     # The listed corner is drawn over the others, so last.
@@ -3793,26 +3800,26 @@ def test_a_number_finds_the_clear_patch_between_two_circles_drawn_over_its_own()
 def test_the_view_switch_is_three_buttons_and_the_filters_say_when_they_do_not_apply() -> None:
     # Redesign: one switch selects the view; the Show menu, out of sight, keeps the
     # view as before.  A button press is a change of view; the pressed button follows
-    # the view however it changed.  In the model's views the crash filters are put away
-    # and a sentence says they do not apply.
+    # the view however it changed.  In the model's views only the years are left of the
+    # crash filters, and a sentence says what they do.
     unusual = {"y": "2019–2024", "c": [ODD | {"w": "."}]}
     found = _node(
         LAYERS,
         _page_script([AWAY], ranked=RANKED, unusual=unusual),
         "const press=v=>T_.ids.seg.listeners.click.forEach(f=>f({target:{closest:()=>({dataset:{v}})}}));"
         "const now=()=>[shown(),['crashes','risk','unusual'].map(v=>T_.ids['v-'+v].getAttribute('aria-pressed')),"
-        "T_.ids.nofilt.hidden,T_.ids.filters.hidden];"
+        "T_.ids.yrs.hidden,T_.ids.filters.hidden];"
         "const out=[now()];press('risk');out.push(now());T_.set('view','unusual');out.push(now());"
         "press('crashes');out.push(now());console.log(JSON.stringify({out}));",
     )
     assert found["out"] == [
         ["crashes", ["true", "false", "false"], True, False],
-        ["risk", ["false", "true", "false"], False, True],
-        ["unusual", ["false", "false", "true"], False, True],
+        ["risk", ["false", "true", "false"], False, False],
+        ["unusual", ["false", "false", "true"], False, False],
         ["crashes", ["true", "false", "false"], True, False],
     ]
     assert 'id="v-unusual"' in TEMPLATE  # its button is added only where the view exists
-    assert "The crash filters do not apply to this view." in TEMPLATE
+    assert "#filters.yo>:not(#yf):not(#fend){display:none}" in TEMPLATE
 
 
 def test_more_filters_hold_the_four_less_used_filters_and_count_those_set() -> None:
@@ -4103,7 +4110,7 @@ def test_openstreetmap_tiles_are_lighter_and_carry_their_own_street_names() -> N
 def test_the_two_years_wrap_as_one() -> None:
     # "Years 2014" and "to 2025" were split across the toolbar's rows at 1100 px.
     assert (
-        '<span class="f"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
+        '<span class="f" id="yf"><label>Years <input type="number" id="y0" aria-label="From year"></label>'
         '<label>to <input type="number" id="y1" aria-label="To year"></label>' in TEMPLATE
     )
 
@@ -4552,15 +4559,11 @@ def test_on_a_phone_the_view_buttons_say_one_word_and_share_a_row() -> None:
     # MPH-01: a filter set made "Filters (1 set)" wide enough to push Print off the
     # row. On a phone the button says "Filters (1)", and Print moves to the end of the
     # Filters panel (MPH-02): shown, and reachable, whenever the panel is open.
-    # The two model views hide Filters (the panel carries hidden), so there Print stays
-    # in the row.
-    assert (
-        '$("ftog").innerHTML="Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");'
-        in TEMPLATE
-    )
+    # The model views have only the years behind the button (yo), and there Print stays in the row.
+    assert ':"Filters"+(set?` (${set}<span class="fx"> set</span>)`:"");' in TEMPLATE
     assert (
         "#ftog .fx{display:none}#print{order:1}"
-        "#filters:not(.open):not([hidden])~#print{display:none}\n" in phone
+        "#filters:not(.open):not([hidden]):not(.yo)~#print{display:none}\n" in phone
     )
     # #224: in the model views Print sat alone on a row under the search field. It
     # comes after Copy link, before the count line, and the field gives up room for
@@ -4858,7 +4861,7 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     # MPS-06: the sheet steps aside only while Filters is open and shown: the model
     # views hide Filters, and their lists stay reachable.
     assert (
-        'document.body.classList.toggle("filtering",shown()==="crashes"&&'
+        'document.body.classList.toggle("filtering",!$("filters").hidden&&'
         '$("filters").classList.contains("open"));' in TEMPLATE
     )
     # MPS-02: the handle's 44 px target lies inside the sheet, clear of the map's credits.
@@ -6222,6 +6225,20 @@ def test_a_street_with_no_match_is_drawn_plain_and_the_key_says_so() -> None:
     assert "gray" not in seen["at"]["14.5"]["key"] + seen["at"]["14.5"]["layers"]
 
 
+def test_the_streets_view_s_dots_of_other_years_do_not_come_back_with_the_layer() -> None:
+    # YF-02: a dot of a year left out is taken from the group, not only off the map.
+    rows = [_crash(34.03 + i / 100, -118.05) | {"y": y} for i, y in enumerate((2020, 2023))]
+    found = _node(
+        'location.search="?view=streets";T_.map.options.zoomSnap=0;',
+        _page_script(rows, study=[STREET | {"past": 0, "c": []}]),
+        "const n=()=>stDots._items.filter(m=>m.kind==='circle').length,out=[];"
+        "T_.view(14.5);drawMarks();out.push(n());T_.set('y0','2023');drawMarks();out.push(n());"
+        "marked.delete('crashes');drawMarks();marked.add('crashes');drawMarks();out.push(n(),stDotsOf.length);"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found == [2, 1, 1, 1]
+
+
 def test_every_crash_is_drawn_in_the_streets_view_on_a_crowded_map() -> None:
     # SS-01: 1,400 crashes close together give small dots, and none is left out where
     # the box says every one is drawn: a gray dot is never under 1.35 px.
@@ -6558,7 +6575,7 @@ def test_the_model_s_circles_as_drawn_at_each_zoom() -> None:
         "o=c=>[c.o.radius,c.o.weight,c.o.fillOpacity],out={};"
         "const say=()=>({k:modelK(),listed:o(rkAt.get(at(34.05,-118.05))),pale:o(rkAt.get(at(CIRCLES.c[40][0],CIRCLES.c[40][1]))),"
         "least:o(rkAt.get(at(CIRCLES.c[399][0],CIRCLES.c[399][1]))),"
-        "odd:o(unOf.get(1)),grey:unContext.getLayers()[0].o.radius,rr:[rr(8),rr(2),rr(.02),ur(60)],"
+        "odd:o(unOf.get(1)),grey:(unContext.getLayers()[0]||{o:{}}).o.radius,rr:[rr(8),rr(2),rr(.02),ur(60)],"
         "key:lg.getContainer().querySelector('.kb').innerHTML});"
         "for(const v of ['risk','unusual']){T_.set('view',v);T_.view(12);out[v+12]=say();T_.view(18);out[v+18]=say();"
         "T_.view(12);toPrint();out[v+'paper']=say();fromPrint();out[v+'back']=say();}"
@@ -6744,3 +6761,86 @@ def test_no_word_on_the_page_calls_a_worked_out_side_likely() -> None:
         assert text not in page, text
     # The key and its box say how the dotted cyclist is drawn.
     assert page.count("otted cyclist: drawn riding toward oncoming traffic") == 2
+
+
+def test_a_card_s_link_opens_the_crashes_it_counts() -> None:
+    # YF-01: "See the 2 crashes from 2020–2022" with the dark filter left on, which hides them
+    # all; "See all 4 crashes" with none in the years. Both open what they say.
+    rows = [AWAY | {"y": y, "dk": False} for y in (2019, 2021, 2021, 2023)]
+    click = (
+        'const follow=()=>{const key=(w=>at(w[0],w[1]))(where(DATA[0])),h=yrGo(key),d={see:h.match(/data-see="([^"]*)/)[1]};'
+        "if(h.includes('data-every'))d.every='1';"
+        "T_.doc.click.forEach(f=>f({preventDefault(){},target:{closest:q=>q==='a[data-see]'?{dataset:d}:null}}));"
+        "return [h.replace(/<[^>]*>/g,'|').replace(/\\|+/g,'|').split('|').at(-2),shown(),DATA.filter(keep).length,T_.ids.dk.checked,T_.ids.y0.value];};"
+    )
+    found = _node(
+        LAYERS,
+        _page_script(rows, ranked=RANKED),
+        click + "T_.set('dk',true);T_.set('view','risk');"
+        "T_.set('y0','2020');T_.set('y1','2022');const out=[follow()];"
+        "T_.set('dk',true);T_.set('view','risk');T_.set('y0','2022');out.push(follow());"
+        # Left as they are where they hide none of the crashes counted.
+        "T_.set('cause','');T_.set('who','adult');T_.set('view','risk');out.push([follow()[2],T_.ids.who.value]);"
+        "console.log(JSON.stringify(out));",
+    )
+    assert found[0] == ["See the 2 crashes from 2020–2022", "crashes", 2, False, "2020"]
+    assert found[1][:4] == ["See all 4 crashes", "crashes", 4, False]
+    assert found[2] == [4, "adult"]
+
+
+def test_the_years_choose_the_crashes_drawn_in_the_model_s_views() -> None:
+    # #593: the years act on the recorded crashes drawn there and on nothing else; no other
+    # filter does, whatever was left in it.
+    rows = [AWAY | {"y": y, "dk": False} for y in (2019, 2021, 2021, 2023)]
+    rows.append(_crash(34.04, -118.06) | {"y": 2018, "dk": False})
+    unusual = {"y": "2019–2024", "c": [ODD | {"w": "."}]}
+    found = _node(
+        LAYERS,
+        _page_script(rows, ranked=RANKED, unusual=unusual),
+        "const press=v=>T_.ids.seg.listeners.click.forEach(f=>f({target:{closest:()=>({dataset:{v}})}}));"
+        "const key=(w=>at(w[0],w[1]))(where(DATA[0])),now=()=>({say:T_.ids.yrsay.textContent,go:T_.ids.yrgo.hidden?'':T_.ids.yrgo.textContent,"
+        "n:yrRows().length,card:yrGo(key).replace(/<[^>]*>/g,'|').replace(/\\|+/g,'|'),all:yrGo(key).includes('data-every'),key:yrLayer(),"
+        "of:DATA.length,made:ovMade,ranked:RANKED.length});"
+        "T_.ids.dk.checked=true;press('risk');const out={off:now()};T_.ids.yrgo.fire('click');out.on=now();"
+        "T_.set('y0','2020');T_.set('y1','2022');out.cut=now();T_.set('y0','2022');out.none=now();T_.set('y0','x');out.bad=now();"
+        "T_.ids.yrgo.fire('click');out.back=now();T_.set('y0','2021');press('unusual');out.odd=now();"
+        # The stand-out view's gray dots are recorded crashes too: they follow the years, and the sentence counts them as drawn.
+        "const gray=()=>({...now(),dots:unContext._items.length,shown:unContext.on,paper:(onPaper(),T_.ids.pfilters.innerHTML)});"
+        "marked.clear();draw();out.gray=gray();yrBack();out.grayAll=gray();"
+        "T_.set('y0','2022');T_.set('y1','2022');out.grayNone=gray();press('crashes');out.hidden=T_.ids.yrs.hidden;"
+        "console.log(JSON.stringify(out));",
+    )
+    off, on, cut, none, bad = (found[k] for k in ("off", "on", "cut", "none", "bad"))
+    assert (
+        off["say"].startswith("The years act on recorded crashes, which are not shown")
+        and off["go"] == "Show them"
+    )
+    assert (on["n"], on["go"], on["card"]) == (5, "", "|See the 4 crashes|")
+    assert on["say"].startswith("The years choose which") and "every one on this map" in on["key"]
+    assert cut["say"] == "Crashes drawn: 2020–2022 only. Ranks, rings and lists stay the same."
+    assert (cut["n"], cut["go"], cut["made"], cut["key"]) == (
+        *(2, "Every year", "2020-2022"),
+        "Recorded crashes (2020–2022 only)",
+    )
+    # The card counts what its link opens, and with none of its crashes in the years the link puts every year back.
+    assert (
+        cut["card"] == "|2 of 4 crashes here are from 2020–2022.|See the 2 crashes from 2020–2022|"
+        and not cut["all"]
+    )
+    assert (
+        none["card"] == "|None of the 4 crashes here is from 2022.|See all 4 crashes|"
+        and none["all"]
+    )
+    # A wrong year is said, not left as an empty map.
+    assert (
+        bad["n"] == 0
+        and bad["say"].endswith("No recorded crash is drawn.")
+        and "not a number" in bad["say"]
+    )
+    assert found["back"] == on and (found["odd"]["n"], found["hidden"]) == (3, True)
+    gray = found["gray"]
+    assert gray["shown"] and gray["dots"] == 1 and gray["go"] == "Every year"
+    assert gray["say"].startswith("Crashes drawn: 2021–2023 only.")
+    assert gray["paper"] == "crashes drawn: 2021–2023 only"
+    assert (found["grayAll"]["dots"], found["grayNone"]["dots"]) == (2, 0)
+    assert {found[k]["ranked"] for k in ("off", "cut", "bad")} == {len(RANKED)}

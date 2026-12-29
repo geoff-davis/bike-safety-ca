@@ -135,7 +135,12 @@ LISTED = {**CORNER, "si": 7, "n": "A / B", "lat": 34.05, "lon": -118.05}
 
 
 def _opened(
-    search: str, walk: bool = False, listed: bool = False, other: Any = None, corners: Any = None
+    search: str,
+    walk: bool = False,
+    listed: bool = False,
+    other: Any = None,
+    corners: Any = None,
+    more: Any = (),
 ) -> dict[str, str]:
     """What a map with a switch shows at an address, and where its ways to the other map go."""
     head = (
@@ -145,7 +150,7 @@ def _opened(
         + f";globalThis.BWHERE='{'walking' if walk else 'biking'}';globalThis.BWFILE='other.html';"
     )
     script = _page_script(
-        [_crash(si=7), _crash(si=7)],
+        [_crash(si=7), _crash(si=7), *more],
         sites=[SITE_],
         unusual={"y": "2015 to 2025", "c": corners or [LISTED if listed else {**LISTED, "si": None, "lat": 34.02}]},
         location=walking.place(CALIFORNIA) if walk else CALIFORNIA,
@@ -179,6 +184,13 @@ def test_a_corner_on_no_list_here_still_says_what_is_recorded() -> None:
     bike = _opened("?view=unusual&corner=34.05000,-118.05000")
     assert "A / B 2 bike crashes here, not on a biking list." in bike["said"]
     assert "See the 2 crashes" in bike["said"]
+    # With years that leave its crashes out, the card says so and its link brings them back (YF-03).
+    few = _opened(
+        "?view=unusual&corner=34.05000,-118.05000&y0=2021&y1=2021",
+        more=[_crash(34.03, -118.07) | {"y": 2021}],
+    )
+    assert "None of the 2 crashes here is from 2021. See all 2 crashes" in few["said"]
+    assert 'data-every="1"' in few["html"] and 'data-go="34.05000,-118.05000"' in few["html"]
     # The site's own script writes in these two places of every card.
     assert all(f'<div class="{name}"></div>' in bike["html"] for name in ("stu", "stf"))
     # Its address opens it again.
