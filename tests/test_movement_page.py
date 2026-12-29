@@ -1506,7 +1506,9 @@ def test_on_a_phone_the_filters_wait_behind_a_button() -> None:
     button = '<button id="ftog" type="button" aria-expanded="false" aria-controls="filters">'
     assert button in TEMPLATE
     assert "#ftog{display:inline-block}#filters:not(.open){display:none}" in PHONE
-    assert "#ftog,#credits,.cs{display:none}" in TEMPLATE.replace(PHONE, "")  # not on a wide screen
+    assert "#ftog,#credits,.cs{display:none}" in TEMPLATE.replace(
+        PHONE, ""
+    )  # the paper has no button
     # The Show control and the count are outside what the button puts away.
     bar = TEMPLATE[TEMPLATE.index("<header>") : TEMPLATE.index("</header>")]
     put_away = bar[bar.index('<span id="filters">') : bar.index('</span>\n<button id="print"')]
@@ -4869,7 +4871,10 @@ def test_on_a_phone_the_panel_is_a_sheet_over_the_maps_foot() -> None:
     assert "padding-top:40px;" in block and "#grab{--g:44px}" in style
     # MPS-04: with Filters open the sheet steps aside, leaving the filters reachable.
     assert "body.filtering:not(.printing){--peek:0px}" in block
-    assert 'document.body.classList.toggle("filtering",open);if(open)sheet(false);' in TEMPLATE
+    assert (
+        'document.body.classList.toggle("filtering",open);if(phone()||maxed){if(open)sheet(false);}'
+        "else draw();" in TEMPLATE
+    )
     # MPS-03: the map is told when its box changes with no window resize.
     assert (
         "if(inPrint||sizing||!phone()&&!maxed)return;map.invalidateSize({animate:false});draw();})"
@@ -6761,6 +6766,33 @@ def test_no_word_on_the_page_calls_a_worked_out_side_likely() -> None:
         assert text not in page, text
     # The key and its box say how the dotted cyclist is drawn.
     assert page.count("otted cyclist: drawn riding toward oncoming traffic") == 2
+
+
+def test_the_filters_wait_behind_their_button_at_every_width() -> None:
+    # #593: the room is the map's. Closed until asked for, the button bold while something is
+    # set, and the years' sentence in sight while it has something to say.
+    css = TEMPLATE.split("<body>")[0]
+    assert "@media screen{#ftog{display:inline-block}" in css
+    assert "#filters:not(.open),#filters:not(.open)~#yrs:not(.on){display:none}" in css
+    found = _node(
+        LAYERS,
+        _page_script([AWAY | {"y": y} for y in (2019, 2021, 2023)], ranked=RANKED),
+        "const f=T_.ids.filters,b=T_.ids.ftog,out=[],say=()=>out.push([f.classList.contains('open'),b.classList.contains('on'),"
+        "b.innerHTML.replace(/<[^>]*>/g,''),T_.ids.yrs.hidden,T_.ids.yrs.classList.contains('on')]);"
+        "const esc_=()=>f.fire('keydown',{key:'Escape'});T_.ids.fdone.click=()=>T_.ids.fdone.fire('click');b.click=()=>b.fire('click');"
+        "say();T_.set('dk',true);say();T_.set('dk',false);T_.set('view','risk');say();marked.add('crashes');T_.set('y0','2021');say();"
+        "T_.set('y0','x');say();b.fire('click');$('morebox').hidden=false;esc_();say();$('morebox').hidden=true;esc_();say();"
+        "out.push(document.activeElement===b);console.log(JSON.stringify(out));",
+    )
+    start, dark, risk, cut, bad, more, away, focus = found
+    assert start == [False, False, "Filters", True, False]
+    assert dark[:3] == [False, True, "Filters (1 set)"]
+    assert risk == [False, False, "Years", False, False]
+    assert cut == [False, True, "Years (2021–2023)", False, True]
+    # A wrong year is said though the filters are put away.
+    assert bad[0] is False and bad[4] is True
+    # Escape puts More filters away first (its own listener), then the filters, on any screen.
+    assert more[0] is True and away[0] is False and focus is True
 
 
 def test_a_card_s_link_opens_the_crashes_it_counts() -> None:
