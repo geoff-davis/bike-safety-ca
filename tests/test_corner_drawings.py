@@ -173,6 +173,25 @@ function layout(rows){{GROUPS=new Map([[0,[{{t:"d",n:1,rs:rows}}]]])}}
 
 
 @pytest.mark.skipif(not BROWSER, reason="needs Chrome")
+@pytest.mark.parametrize(("other", "seen"), [("[[-60,2],[0,2]]", False), ("[[60,0],[0,0]]", True)])
+def test_a_dashed_line_under_another_arrow_does_not_show_the_turn(
+    tmp_path: Path, other: str, seen: bool
+) -> None:
+    page = tmp_path / "map.html"
+    page.write_text(
+        f"""<html><body><script>const SITES=[{{i:0,lat:37.1,lon:-122.1}}],TURN={{D:"R"}};
+const car={{m:"D"}},bike={{m:"B"}},plan={{x:0,y:0,paths:new Map([[bike,{other}],[car,[[0,-50],[0,0]]]]),
+after:new Map([[car,[[0,0],[-30,0]]]])}};
+const DATA=[{{si:0,pk:"a",plan}}],map={{setView(){{}}}};let GROUPS;
+function diagram(){{}}function cornerGroups(){{}}function onward(all){{return all}}
+function layout(rows){{GROUPS=new Map([[0,[{{t:"d",n:1,rs:rows}}]]])}}
+</script></body></html>"""
+    )
+    found = corner_drawings.kinds(page, [A], 19)[A]
+    assert (found["onward"], found["straight"]) == (seen, not seen)
+
+
+@pytest.mark.skipif(not BROWSER, reason="needs Chrome")
 @pytest.mark.parametrize(
     ("nomeet", "path", "said"),
     [

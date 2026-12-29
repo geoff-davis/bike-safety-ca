@@ -440,6 +440,27 @@ def test_the_sketch_says_the_worst_injuries_its_marks_and_the_city_line(
     assert "Arrows end at the crash, so a turn can look straight." in text
 
 
+def test_the_city_line_note_names_the_cities_across_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    held = deck.held_corners(MAP)[0]
+    assert (held.boundary, held.across) == (True, ("Nextown",))
+    s, found = city_facts(monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01),))
+    corner = dataclasses.replace(sketchable(1, True), across=("Nextown",))
+    seen = picked(monkeypatch, [corner], held_at(1, FITS))
+    found.alike, found.sketch = seen.alike, seen.sketch
+    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    said = "On the city line with Nextown, so a fix may need both cities."
+    assert text.count(said) >= 2 and deck.ON_LINE not in text  # the slide, and its closing card
+    assert "with A &amp; B, C and D, so a fix may need all" in deck.on_line(
+        True, ("A & B", "C", "D")
+    )
+    found.alike = dataclasses.replace(corner, across=("East <Valley>",))
+    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    assert "East <Valley>" not in text and text.count("with East &lt;Valley&gt;, so") >= 2
+    assert deck.on_line(False, ("Nextown",)) == deck.line_said(False, ("Nextown",)) == ""
+
+
 @pytest.mark.parametrize("line", [True, False])
 @pytest.mark.parametrize("walks", [True, False])
 def test_a_closing_card_naming_a_corner_on_the_line_says_so(

@@ -250,7 +250,7 @@ def slides(
                 f'<p class="big">{w_shared.has} of {w_shared.known}</p><p class="what">'
                 f"{e(w_shared.label[0].lower() + w_shared.label[1:])}"
                 f"{'' if w_shared.known == w_shared.crashes else ', of the crashes where that is on record'}</p>"
-                f"{deck.on_line(w_shared.corner.boundary)}"
+                f"{deck.on_line(w_shared.corner.boundary, w_shared.corner.across)}"
                 '<div class="bars share">'
                 + "".join(
                     f'<div class="bar"><span class="track"><span class="{kind}" style="width:{share:.0%}">'
@@ -269,7 +269,7 @@ def slides(
                 f'<div class="col"><p class="mode b">Biking</p><p class="where">{e(a.name)}</p>'
                 f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
                 f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}'
-                f"{deck.worst(found)}</p>{deck.on_line(a.boundary)}"
+                f"{deck.worst(found)}</p>{deck.on_line(a.boundary, a.across)}"
                 + pic(deck.DIAGRAMS, f"Collision diagrams at {a.name}", "", deck.CLOSE_WINDOW)
                 + "</div>"
             )
@@ -362,7 +362,7 @@ def slides(
                 1,
                 "Which corners first?",
                 f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(usual_of(c.usual)))} is usual"
-                + deck.line_said(c.boundary),
+                + deck.line_said(c.boundary, c.across),
                 "walking",
                 thumb(deck.WALK_STAND_OUT, f"Stand-out corners for walking in {city.name}"),
             )
@@ -374,7 +374,7 @@ def slides(
                 1,
                 "Which corners first?",
                 f"{e(b_.name)}: {b_.recorded} bike crashes where {deck.about(whole(b_.usual))} is usual"
-                + deck.line_said(b_.boundary),
+                + deck.line_said(b_.boundary, b_.across),
                 "biking",
                 thumb(deck.STAND_OUT, f"Stand-out corners for biking in {city.name}"),
             )
@@ -385,7 +385,7 @@ def slides(
                 2,
                 "What do the crashes have in common?",
                 f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}"
-                + deck.line_said(a.boundary),
+                + deck.line_said(a.boundary, a.across),
                 "biking",
                 thumb(deck.DIAGRAMS, f"Collision diagrams at {a.name}"),
             )

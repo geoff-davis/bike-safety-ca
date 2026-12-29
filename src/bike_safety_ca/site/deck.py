@@ -85,6 +85,7 @@ class Corner:
     # How many of its crashes on the map share a conflict, of how many, and the conflict.
     pattern: tuple[int, int, str] | None = None
     boundary: bool = False  # on the city line, shared with a neighbour
+    across: tuple[str, ...] = ()  # the cities across it, where the map names them
 
 
 # Under a corner on the city line, shown only where the city has none inside it to show.
@@ -348,7 +349,17 @@ def held_corners(text: str) -> list[Corner]:
             else None
         )
         found.append(
-            Corner(number, name, float(lat), float(lon), seen, float(usual), pattern, "l" in c)
+            Corner(
+                number,
+                name,
+                float(lat),
+                float(lon),
+                seen,
+                float(usual),
+                pattern,
+                "l" in c,
+                tuple(x for x in c.get("l") or () if isinstance(x, str) and x),
+            )
         )
     return found
 
@@ -649,13 +660,22 @@ def about(usual: str) -> str:
     return usual if usual.startswith("under") else f"about {usual}"
 
 
-def on_line(boundary: bool) -> str:
-    return f'<p class="line">{ON_LINE}</p>' if boundary else ""
+def _line(across: Sequence[str] | None) -> str:
+    """``ON_LINE``, with the cities across the line where they are named."""
+    if not across:
+        return ON_LINE
+    whose = ", ".join(across[:-1]) + " and " + across[-1] if len(across) > 1 else across[0]
+    need = "both cities" if len(across) == 1 else "all of them"
+    return f"On the city line with {whose}, so a fix may need {need}."
 
 
-def line_said(boundary: bool) -> str:
+def on_line(boundary: bool, across: Sequence[str] | None = None) -> str:
+    return f'<p class="line">{html.escape(_line(across))}</p>' if boundary else ""
+
+
+def line_said(boundary: bool, across: Sequence[str] | None = None) -> str:
     """The same at the end of a closing card's words, which can be shown without the slide."""
-    return f". {ON_LINE}" if boundary else ""
+    return f". {html.escape(_line(across))}" if boundary else ""
 
 
 def worst(found: Facts) -> str:
@@ -924,7 +944,7 @@ def bike_slides(
                 f'<div class="words"><h2>Click any corner: {e(c.name)}</h2>'
                 f'<p class="big">{c.recorded}</p><p class="what">bike crashes{over}, where a'
                 f" similar corner would usually have {_usual(c.usual)}</p>"
-                + on_line(c.boundary)
+                + on_line(c.boundary, c.across)
                 + '<p class="note">Its crashes year by year, colored by the worst injury.</p></div>'
                 + pic(CORNER, POPUP_WINDOW, f"The crash map's pop-up for {c.name}", on_map(CORNER)),
                 label="One intersection up close",
@@ -935,7 +955,7 @@ def bike_slides(
         shared = (
             f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
             f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}{worst(found)}</p>'
-            + on_line(a.boundary)
+            + on_line(a.boundary, a.across)
         )
         out.append(
             _slide(
@@ -1014,7 +1034,7 @@ def bike_slides(
                 1,
                 "Which corners first?",
                 f"{e(c.name)}: {c.recorded} bike crashes where {about(_usual(c.usual))} is usual"
-                + line_said(c.boundary),
+                + line_said(c.boundary, c.across),
                 city.name,
                 _thumb(at(STAND_OUT), on_map(STAND_OUT)[0], f"Stand-out corners in {city.name}")
                 if STAND_OUT in has
@@ -1027,7 +1047,7 @@ def bike_slides(
                 2,
                 "What do the crashes have in common?",
                 f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}"
-                + line_said(a.boundary),
+                + line_said(a.boundary, a.across),
                 city.name,
                 _thumb(at(DIAGRAMS), on_map(DIAGRAMS)[0], f"Collision diagrams at {a.name}")
                 if DIAGRAMS in has
