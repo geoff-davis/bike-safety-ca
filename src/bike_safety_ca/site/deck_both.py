@@ -73,12 +73,15 @@ def bad(kind: str, count: int, fatal: int, serious: int, since: str) -> str:
     )
 
 
-def on_paper(words: tuple[str, str, str], mode: str, named: bool, link: str) -> str:
+def on_paper(
+    words: tuple[str, str, str], mode: str, named: bool, link: str, on_line: bool = False
+) -> str:
     """A side of a corner's page, in the page's own words."""
     said = re.sub(r"</?a\b[^>]*>", "", words[2])  # its links are on the page itself
     name = f'<p class="where">{e(words[0])}</p>' if named else ""
     return (
-        f'<div class="paper"><p class="mode {mode[0].lower()}">{mode}</p>{name}{said}{link}</div>'
+        f'<div class="paper"><p class="mode {mode[0].lower()}">{mode}</p>{name}'
+        f"{deck.on_line(on_line)}{said}{link}</div>"
     )
 
 
@@ -219,6 +222,7 @@ def slides(
                 mode,
                 not close.one,
                 "" if close.one else deck._open(to(side[1]), "Open this page"),
+                close.on_line and mode == "Biking",
             )
             for side, mode in ((close.walk, "Walking"), (close.bike, "Biking"))
             if side
@@ -263,7 +267,8 @@ def slides(
             sides.append(
                 f'<div class="col"><p class="mode b">Biking</p><p class="where">{e(a.name)}</p>'
                 f'<p class="big">{a.pattern[0]} of {a.pattern[1]}</p>'
-                f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}</p>'
+                f'<p class="what">{e(movement.plain_at_corner(a.pattern[2]))}'
+                f"{deck.worst(found)}</p>{deck.on_line(a.boundary)}"
                 + pic(deck.DIAGRAMS, f"Collision diagrams at {a.name}", "", deck.CLOSE_WINDOW)
                 + "</div>"
             )
@@ -272,7 +277,12 @@ def slides(
                 '<div class="words"><h2>How the crashes happened</h2></div>'
                 f'<div class="two{"" if len(sides) == 2 else " lone"}">{"".join(sides)}</div>'
                 '<p class="note">From the directions police recorded, where they did.'
-                + (" The biking map’s drawings are sketches, not reconstructions." if drawn else "")
+                + (
+                    " The biking map’s drawings are sketches, not reconstructions."
+                    + deck.key(found)
+                    if drawn
+                    else ""
+                )
                 + "</p>",
                 "wide",
                 "How the crashes happened",
@@ -350,7 +360,7 @@ def slides(
             (
                 1,
                 "Which corners first?",
-                f"{e(c.name)}: {c.crashes} pedestrian crashes where about {whole(usual_of(c.usual))} is usual",
+                f"{e(c.name)}: {c.crashes} pedestrian crashes where {deck.about(whole(usual_of(c.usual)))} is usual",
                 "walking",
                 thumb(deck.WALK_STAND_OUT, f"Stand-out corners for walking in {city.name}"),
             )
@@ -361,7 +371,8 @@ def slides(
             (
                 1,
                 "Which corners first?",
-                f"{e(b_.name)}: {b_.recorded} bike crashes where about {whole(b_.usual)} is usual",
+                f"{e(b_.name)}: {b_.recorded} bike crashes where {deck.about(whole(b_.usual))} is usual"
+                + deck.line_said(b_.boundary),
                 "biking",
                 thumb(deck.STAND_OUT, f"Stand-out corners for biking in {city.name}"),
             )
@@ -371,7 +382,8 @@ def slides(
             (
                 2,
                 "What do the crashes have in common?",
-                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}",
+                f"{e(a.name)}: {a.pattern[0]} of {a.pattern[1]}, {e(movement.plain_at_corner(a.pattern[2]))}"
+                + deck.line_said(a.boundary),
                 "biking",
                 thumb(deck.DIAGRAMS, f"Collision diagrams at {a.name}"),
             )
