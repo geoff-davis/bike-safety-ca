@@ -5539,10 +5539,12 @@ def print_briefing(page: Path, name: str = "") -> Path:
     return target
 
 
-def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") -> bool:
+def thumbnail(
+    page: Path, target: Path, view: str = "", size: str = "1000,640", scale: int = 1
+) -> bool:
     """A screenshot of a map, at ``view`` ("#lat,lon,zoom" for the crash map) or its
-    opening view, in a ``size`` ("width,height") window; False when no browser is
-    installed."""
+    opening view, in a ``size`` ("width,height") window, with ``scale`` picture points to
+    each of the window's; False when no browser is installed."""
     browser = next((found for b in pdf.BROWSERS if (found := shutil.which(b))), None)
     if browser is None:
         return False
@@ -5555,6 +5557,7 @@ def thumbnail(page: Path, target: Path, view: str = "", size: str = "1000,640") 
                 "--no-first-run",
                 f"--user-data-dir={home}/profile",
                 f"--window-size={size}",
+                f"--force-device-scale-factor={scale}",
                 "--hide-scrollbars",
                 "--virtual-time-budget=8000",
                 f"--screenshot={target}",
@@ -5576,13 +5579,15 @@ def small_map(
     window: str = SMALL_WINDOW,
     size: tuple[int, int] = SMALL_MAP,
     extra: str = "",
+    scale: int = 1,
 ) -> bool:
     """A picture of the map on ``page`` with nothing else of the page in it (no
     controls, lists or credits): a small one for the home page, or with ``window`` and
     ``size`` (``CITY_WINDOW``, ``CITY_MAP``) the one on a city's page. A WebP file, a
     small part of the size of a screenshot. False when no browser is installed or the
     text is not a page (no ``<head>`` and no ``<html>`` tag). ``extra``: more for the
-    copy's head, such as a report's own numbers (``report_marks``).
+    copy's head, such as a report's own numbers (``report_marks``). ``scale``: as in
+    ``thumbnail``, for a small window shown larger.
 
     The browser photographs a copy of the page in which all but the map is hidden; the
     copy sits beside the page, so that anything the page loads from its folder is
@@ -5600,7 +5605,7 @@ def small_map(
         alone.write_text(text[:at] + MAP_ALONE + extra + text[at:])
         with tempfile.TemporaryDirectory() as folder:
             shot = Path(folder) / "map.png"
-            if not thumbnail(alone, shot, view, size=window):
+            if not thumbnail(alone, shot, view, size=window, scale=scale):
                 return False
             with Image.open(shot) as picture:
                 picture.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(
@@ -6582,6 +6587,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
     from bike_safety_ca.site import deck  # it imports this module
 
     decks: list[deck.CityDeck] = []  # each city's deck, for the site's own
+    sketched: set[tuple[str, str]] = set()  # the corners the decks before have sketched
     pictured: dict[str, set[str]] = {}  # which of each city's two lists has its map
     shapes: dict[str, tuple[int, str]] = {}  # each city's deck: slides, cover picture
     for city in site.cities:
@@ -6652,7 +6658,7 @@ def build(site: Site, out: Path, thumbnails: bool = True, reports: bool = False)
             deck.add_walking(shown, site, city, on_foot_map.read_text())
         taken = set()
         if thumbnails:
-            deck.pick_sketch(shown, out / city.id / "crash-map.html")
+            deck.pick_sketch(shown, out / city.id / "crash-map.html", sketched)
             taken = deck.pictures(
                 out / city.id / "crash-map.html", out / city.id / deck.FOLDER, shown
             )

@@ -344,34 +344,120 @@ def test_a_corner_is_sketched_only_where_the_map_draws_its_pattern(
     assert deck.pattern_drawn(corner, {"grouped": grouped, "drawn": drawn}) is shown
 
 
-def test_the_first_corner_whose_pattern_is_drawn_is_sketched_or_none(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    corners = [
-        deck.Corner(
-            n, f"Street {n} / Main", 37 + n / 10, -122.1, 7, 2.0, (4, 7, movement.conflict(RIGHT))
-        )
-        for n in (1, 2, 3)
-    ]
-    found = deck.Facts("Exampleton", alike=corners[0], could_sketch=corners)
-    held: dict[Any, Any] = {
-        (37.1, -122.1): {"grouped": True, "drawn": [[RIGHT, RIGHT]]},
-        (37.3, -122.1): {"grouped": True, "drawn": [[RIGHT] * 4]},
-    }  # the map says nothing of the second
-    asked = []
+def sketchable(n: int, line: bool = False) -> deck.Corner:
+    pattern = (4, 7, movement.conflict(RIGHT))
+    return deck.Corner(n, f"Street {n} / Main", 37 + n / 10, -122.1, 7, 2.0, pattern, line)
 
+
+def held_at(n: int, drawn: list[list[str]], worst: str = "3344") -> dict[Any, Any]:
+    every = [[RIGHT, sv] for sv in worst] + [[LEFT, "1"]] * 3
+    return {(37 + n / 10, -122.1): {"grouped": True, "drawn": drawn, "all": every}}
+
+
+FITS = [[RIGHT] * 4]
+CROWDED = [[RIGHT] * 4, [LEFT], [LEFT], [LEFT]]
+
+
+def picked(
+    monkeypatch: pytest.MonkeyPatch,
+    corners: list[deck.Corner],
+    held: dict[Any, Any],
+    taken: set[tuple[str, str]] | None = None,
+) -> deck.Facts:
     def kinds(page: Path, spots: list[Any], zoom: int) -> dict[Any, Any]:
-        asked.append((page, spots, zoom))
+        assert zoom == deck.DIAGRAM_ZOOM
         return {s: held[s] for s in spots if s in held}
 
     monkeypatch.setattr(deck.corner_drawings, "kinds", kinds)
-    page = tmp_path / "crash-map.html"
-    deck.pick_sketch(found, page)
-    assert found.alike is corners[2]
-    assert asked == [(page, [(37.1, -122.1), (37.2, -122.1), (37.3, -122.1)], deck.DIAGRAM_ZOOM)]
-    del held[(37.3, -122.1)]
-    deck.pick_sketch(found, page)
-    assert found.alike is None and deck.DIAGRAMS not in deck.views(found)
+    found = deck.Facts("Exampleton", alike=corners[0], could_sketch=corners)
+    deck.pick_sketch(found, Path("crash-map.html"), taken)
+    return found
+
+
+def test_the_first_corner_whose_pattern_is_drawn_is_sketched_or_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corners = [sketchable(n) for n in (1, 2, 3)]
+    short = held_at(1, [[RIGHT, RIGHT]])  # the map says nothing of the second
+    assert picked(monkeypatch, corners, short | held_at(3, FITS)).alike is corners[2]
+    none = picked(monkeypatch, corners, short)
+    assert none.alike is None and deck.DIAGRAMS not in deck.views(none)
+    # One with few drawings comes before a crowded one, which is still better than none.
+    both = held_at(1, CROWDED) | held_at(2, FITS)
+    assert picked(monkeypatch, corners, both).alike is corners[1]
+    assert picked(monkeypatch, corners, held_at(1, CROWDED)).alike is corners[0]
+    # Falls say less of a street's design than a conflict does, however plainly drawn.
+    fall = "cyclist going straight" + movement.NO_OTHER
+    falls = dataclasses.replace(corners[1], pattern=(4, 4, movement.conflict(fall)))
+    both = held_at(1, CROWDED) | held_at(2, [[fall] * 4])
+    assert picked(monkeypatch, [corners[0], falls], both).alike is corners[0]
+
+
+def test_a_corner_on_the_city_line_is_sketched_last_and_not_in_two_decks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corners = [sketchable(1, True), sketchable(2, True), sketchable(3)]
+    held = held_at(1, FITS) | held_at(2, FITS) | held_at(3, CROWDED)
+    assert picked(monkeypatch, corners, held).alike is corners[2]
+    taken: set[tuple[str, str]] = set()
+    assert picked(monkeypatch, corners[:2], held, taken).alike is corners[0]
+    assert picked(monkeypatch, corners[:2], held, taken).alike is corners[1]
+    # The same corner again where the second city has no other.
+    assert picked(monkeypatch, corners[:1], held, taken).alike is corners[0]
+
+
+def test_a_corner_on_the_line_is_known_with_no_neighbour_named() -> None:
+    held = MAP.replace('"l": ["Nextown"]', '"l": []', 1)
+    assert held != MAP and deck.held_corners(held)[0].boundary
+
+
+def test_the_sketch_says_the_worst_injuries_its_marks_and_the_city_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    s, found = city_facts(monkeypatch, tmp_path, (foot(1, "First Street / Oak Avenue", 0.01),))
+    # The fatal crashes are of another kind than the one shared, so are not said of it.
+    seen = picked(monkeypatch, [sketchable(1, True)], held_at(1, FITS, "1224"))
+    found.alike, found.sketch = seen.alike, seen.sketch
+    assert seen.sketch == deck.Sketch(1, 2, True, True)
+    both = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    found.foot = None
+    alone = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    for text in (both, alone):
+        assert "a car or truck was turning right: 1 was fatal and 2 were serious</p>" in text
+        assert deck.ON_LINE in text
+        assert "Numbered circle: similar crashes drawn once" in text
+        assert "Dashed box: crashes not drawn" in text and "a turn can look straight" in text
+    seen = picked(monkeypatch, [sketchable(1)], held_at(1, FITS))
+    found.alike, found.sketch = seen.alike, deck.Sketch(0, 0, False, False)
+    text = "".join(deck.slides(s, s.cities[0], found, SHOTS))
+    assert "turning right</p>" in text and deck.ON_LINE not in text
+    assert "Numbered circle" not in text and "Dashed box" not in text
+
+
+@pytest.mark.parametrize("line", [True, False])
+@pytest.mark.parametrize("walks", [True, False])
+def test_a_closing_card_naming_a_corner_on_the_line_says_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, walks: bool, line: bool
+) -> None:
+    s, found = city_facts(monkeypatch, tmp_path, ())
+    found.close = found.alike = sketchable(1, line)
+    if not walks:
+        found.foot = None
+    # No picture was taken, so the cards alone name the corner; the site's deck reuses them.
+    closing = deck.CARD.finditer("".join(deck.slides(s, s.cities[0], found, [])))
+    named = [m[0] for m in closing if "Street 1 / Main" in m[0]]
+    assert len(named) == 2 and all((deck.ON_LINE in card) is line for card in named)
+    site_deck = deck.site_slides(s, [deck.CityDeck(s.cities[0], found, frozenset({deck.CORNER}))])
+    reused = [m[0] for m in deck.CARD.finditer("".join(site_deck)) if "Street 1 / Main" in m[0]]
+    assert reused and all((deck.ON_LINE in card) is line for card in reused)
+
+
+def test_a_small_usual_count_is_not_about_under_one() -> None:
+    assert [deck.about(x) for x in ("under 1", "under 0.1", "4")] == [
+        "under 1",
+        "under 0.1",
+        "about 4",
+    ]
 
 
 @pytest.mark.parametrize("walks", [True, False])
