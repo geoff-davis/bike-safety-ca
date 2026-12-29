@@ -2227,13 +2227,30 @@ def tell_root(site: Site, root: str) -> str | None:
     return root if street_data(site) else None
 
 
+def _has_changes(site: Site, city: City) -> bool:
+    """Whether a street change list names the city."""
+    return bool(site.repo and change_files.of(city.name, site.repo / "config" / "streets"))
+
+
+def _city_address(site: Site, city: City) -> str:
+    return f"{site.url or ''}/{city.id}/index.html".lstrip("/")
+
+
 def _tell(site: Site, city: City) -> str:
     """The city's line asking for a change made or planned (``change_tips``), and, where
     no street change list names the city, that we have none for it yet."""
-    lists = site.repo and change_files.of(city.name, site.repo / "config" / "streets")
-    page = f"{site.url or ''}/{city.id}/index.html".lstrip("/")
-    before = "" if lists else change_tips.NO_LIST
+    before = "" if _has_changes(site, city) else change_tips.NO_LIST
+    page = _city_address(site, city)
     return change_tips.line(site.contact, city.name, page, tell_root(site, "../"), before)
+
+
+def check_changes(site: Site, city: City, where: str) -> str:
+    """The words of the step before a meeting (``change_tips.check``) for this city."""
+    # The lists' own years, which a ranking may start later than the crash summary's.
+    years = ranked_years(city) or glance(city).years
+    return change_tips.check(
+        years[0] if years else None, _has_changes(site, city), site.contact, where
+    )
 
 
 def _years_words(n: int) -> str:
@@ -3195,6 +3212,10 @@ def city_page(
     )
     parts.append(
         '<h2 id="meeting">Take it to a meeting</h2>'
+        f"<p>{check_changes(site, city, 'on these lists')}</p>"
+        + change_tips.button(
+            site.contact, city.name, _city_address(site, city), tell_root(site, "../")
+        )
         + (
             f'<h3 id="prints">Printable {"reports, maps" if report else "maps"} and lists</h3>'
             f'<ul class="prints">{links}</ul>'
@@ -5009,7 +5030,7 @@ def method_page(site: Site, name: str) -> str:
 def guide_page(site: Site) -> str:
     """The guide to using the site, from ``site/how-to.md``."""
     assert site.guide is not None
-    text = localise(site, site.guide.read_text(), "how-to")
+    text = change_tips.guide(localise(site, site.guide.read_text(), "how-to"), site.contact)
     if street_data(site) is None:  # no page to send the guide's task to
         text = re.sub(
             rf"^.*\]\({re.escape(_leaf(STREET_DATA_PAGE))}[)#].*\n?", "", text, flags=re.M
@@ -6485,6 +6506,14 @@ def city_report_page(
         credits=credits,
         draft=draft,
         links=SOURCE_LINKS,
+        check=advocate_report.check(
+            check_changes(site, city, "in this report"),
+            site.contact,
+            city.name,
+            _city_address(site, city),
+            # A whole address, as the report's other links have: copies of it are passed on.
+            tell_root(site, f"{site.url}/" if site.url else "../../"),
+        ),
     )
     return staff, {
         city_report.BRIEFING: brief,
