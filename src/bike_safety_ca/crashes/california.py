@@ -141,7 +141,7 @@ def standard_tables(
             **{c: place[c] for c in ("at_intersection", "street", "cross_street", "off_point_m")},
             "crash_type": _code(crashes, "TYPE_OF_COLLISION").map(CRASH_TYPE),
             "light": _code(crashes, "LIGHTING").map(LIGHT),
-            "cause": _code(crashes, "PCF_VIOL_CATEGORY").map(codes.CAUSES),
+            "cause": codes.causes(crashes),
             "municipality": _words(crashes, "CITY"),
             "source": _words(crashes, "source"),
             "placed_toward": _words(crashes, "DIRECTION").where(

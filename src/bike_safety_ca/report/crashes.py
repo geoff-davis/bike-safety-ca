@@ -11,7 +11,7 @@ from shapely.geometry.base import BaseGeometry
 
 from bike_safety_ca.config import Config
 from bike_safety_ca.crashes import groups
-from bike_safety_ca.report.codes import CAUSES, OTHER_CAUSE
+from bike_safety_ca.report.codes import OTHER_CAUSE, causes
 from crash_corners import CYCLISTS, standard
 from crash_corners.io import crs_tag
 
@@ -27,7 +27,7 @@ DETAIL = [
 ]
 # Read when present: tables built before they were kept lack them.  ``source`` (tims or
 # ccrs) places the latest months that only CCRS has yet (``movement.timeline``).
-OPTIONAL_DETAIL = ["LIGHTING", "source", "PED_ACTION"]
+OPTIONAL_DETAIL = ["LIGHTING", "source", "PED_ACTION", "PCF_VIOLATION"]
 
 
 # What the map needs of a crash beyond the standard table's columns: the ranking's group, and
@@ -61,9 +61,7 @@ def describe(crashes: gpd.GeoDataFrame, detail: pd.DataFrame, config: Config) ->
     out = crashes.join(detail.drop_duplicates("merged_id").set_index("merged_id"), on="merged_id")
     out["date"] = pd.to_datetime(out.collision_date)
     out["hour"] = pd.to_numeric(out.collision_hour, errors="coerce").astype(float)
-    out["cause"] = (
-        out.PCF_VIOL_CATEGORY.astype("string").str.strip().map(CAUSES).fillna(OTHER_CAUSE)
-    )
+    out["cause"] = causes(out).fillna(OTHER_CAUSE)
     out["commute"] = school_commute(out.date, out.hour, config.summer_break)
     out["in_city"] = out.CITY.astype("string").str.upper().eq(config.city.upper()).fillna(False)
     return out

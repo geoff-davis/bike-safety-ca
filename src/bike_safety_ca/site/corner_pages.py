@@ -33,6 +33,7 @@ from bike_safety_ca.site import (
     corner_drawings,
     corner_history,
     corner_parts,
+    violations,
     walking_corners,
     why_here,
 )
@@ -406,6 +407,7 @@ class More:
     streets: dict[str, Any] = field(default_factory=dict)
     labels: list[list[Any]] = field(default_factory=list)
     drawings: dict[Any, str] = field(default_factory=dict)  # its crashes' diagrams
+    violations: dict[Any, violations.Violation] = field(default_factory=dict)  # biking's
 
 
 def _spot(corner: Any) -> tuple[float, float]:
@@ -444,6 +446,7 @@ def more(site: build.Site, city: build.City, about: Known, corners: list[dict[st
     rows: dict[str, dict[Any, pd.Series]] = {}
     usual: dict[tuple[str, Any], dict[str, float]] = {}
     above: dict[tuple[str, Any], set[str]] = {}
+    broken: dict[Any, violations.Violation] = {}
     for mode, name in (("bike", "intersection_ranking.csv"), ("walk", WALKING_RANKING)):
         path = city.folder / "ranking" / name
         if path.exists():
@@ -455,11 +458,18 @@ def more(site: build.Site, city: build.City, about: Known, corners: list[dict[st
         walking = mode == "walk"
         inside = _placed(_within(about.of(mode).get("DATA") or [], _years(about, mode, city)))
         whole = corner_parts.tally(inside, walking)
+        causes = violations.tally(inside)
         tests: dict[Any, tuple[int, int, int, int]] = {}
         for corner in corners:
             counted = _counted(about, corner, mode, city)
             here = corner_parts.tally(_placed(counted), walking)
             spot = (mode, _spot(corner))
+            if not walking and (
+                most := violations.commonest(
+                    violations.tally(counted), causes - violations.tally(_placed(counted))
+                )
+            ):
+                broken[_spot(corner)] = most
             usual[spot] = {}
             # Every pattern with enough crashes to be shown, not only those that are.
             for key, (has, known_) in corner_parts.tally(counted, walking).items():
@@ -490,8 +500,16 @@ def more(site: build.Site, city: build.City, about: Known, corners: list[dict[st
         drawings = {spot: corner_parts.diagrams(seen, years) for spot, seen in found_at.items()}
     return More(
         corners, rows, usual, above, plan, uses, studies,
-        drawn.get("STREETS") or {}, drawn.get("LABELS") or [], drawings,
+        drawn.get("STREETS") or {}, drawn.get("LABELS") or [], drawings, broken,
     )  # fmt: skip
+
+
+def _violation(
+    city: build.City, corner: dict[str, Any], held_: More | None
+) -> tuple[violations.Violation | None, str]:
+    """The corner's most common violation, if one is said, and what is said of it there."""
+    found = held_.violations.get(_spot(corner)) if held_ is not None else None
+    return found, violations.note(city.id, corner["name"], found) if found is not None else ""
 
 
 def _said_more(
@@ -509,6 +527,7 @@ def _said_more(
         city.name,
         held_.usual.get((mode, spot), {}),
         held_.above.get((mode, spot), set()),
+        *(_violation(city, corner, held_) if mode == "bike" else ()),
     )
     years = _years(about, mode, city)
     beside = corner_parts.compared(
@@ -735,7 +754,11 @@ def _bike_side(
             where = f"It is not on {e(city.name)}'s biking lists."
             where = f"<p>{_still_listed(city, corner) if listed else where}</p>"
         how = about.more.drawings.get(_spot(corner), "") if about.more else ""
+        # What its crashes share is said of a listed corner alone, but a violation this far
+        # above the city's share is worth saying on any page.
+        broken = _violation(city, corner, about.more)
         said_ = _so_far(about, corner, "bike") + where
+        said_ += corner_parts.common([], "bike", city.name, {}, set(), *broken)
         return _side("bike", about, corner, events, opens, said_, how=how)
     return _side("bike", about, corner, events, opens, words.said + words.beside, how=words.how)
 
