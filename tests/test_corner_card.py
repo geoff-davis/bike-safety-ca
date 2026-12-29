@@ -81,7 +81,7 @@ def test_a_corner_kept_for_its_school_routes_says_how_many_students_pass_it() ->
 
 
 def test_a_corner_with_no_crash_still_has_a_place_for_route_buttons() -> None:
-    assert '<div class="go"></div>' in _card([])  # CP-02
+    assert re.search(r'<div class="go" data-go="[^"]+"></div>', _card([]))  # CP-02
     assert ".card .go:empty{display:none}" in TEMPLATE
 
 
