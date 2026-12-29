@@ -154,6 +154,9 @@ uv run python -m bike_safety_ca.crashes --config config/los_altos.yaml \
   category TIMS has. The merge takes, for each section, the category TIMS
   gives it in at least 90% of the rows that cite it, and marks those rows
   `cause_category_inferred`. Sections it cannot place stay "Other / unknown".
+  Vehicle Code 22517, opening a door when it is not safe, is shown as a cause of its
+  own, "Opening a door into traffic", since its category is only "Other hazardous
+  violation" (`report.codes.causes`).
 - When two reports from one agency match a TIMS crash equally well, the
   nearer one is linked, and a report more than 1 km away loses to any within
   1 km. A report that shares both street names and has no rival within 1 km
@@ -1389,6 +1392,16 @@ A page also has these parts, each only where there is something to say
   test on every pattern with enough crashes to show, with Benjamini and Hochberg's
   correction at 10% for how many a city's pages look at; a guide to what stands out, not
   a guarantee).
+- **The violation police recorded most** (biking; `site/violations.py`), at most one,
+  with who committed it. Crashes that also involved a driver (a parked vehicle counts
+  only when it is at fault, as for an opened door) are grouped by recorded
+  cause and side at fault, a driver or a cyclist, on the same terms. The largest group is
+  said that has at least 4 crashes and a chance under 1% (one-sided binomial test) of so
+  many at its share at the city's other intersections. Causes that name no violation, and
+  crashes with nobody or both sides at fault, are never said. On signals and signs it
+  takes the place of "Someone ran a light or stop sign". A page off the biking lists has
+  it too. What is said of one corner's violation, with its source, is in
+  `site/violation_notes.json`.
 - **The estimate**: the crashes on record beside what the model expects at a similar
   intersection.
 - **How the crashes happened**: for biking, the crash map's own collision diagrams,

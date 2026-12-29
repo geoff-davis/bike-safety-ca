@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pandas as pd
+
 # Primary collision factor categories (PCF_VIOL_CATEGORY).
 CAUSES = {
     "03": "Unsafe speed",
@@ -17,6 +19,26 @@ CAUSES = {
     "21": "Unsafe starting or backing",
 }
 OTHER_CAUSE = "Other / unknown"
+OTHER_HAZARD = CAUSES["17"]
+# Vehicle Code 22517, opening a car door when it is not safe: its category is "Other hazardous
+# violation", which says nothing of a door, so it is a cause of its own here.
+DOOR = "Opening a door into traffic"
+_DOOR_SECTION = r"(?<!\d)22517(?!\d)"
+
+
+def causes(crashes: pd.DataFrame) -> pd.Series:
+    """Each crash's cause: its category's, but a door's where the record gives that section
+    (tables built before the section was kept lack it); missing where neither says, or the
+    table has neither."""
+    found = pd.Series(pd.NA, index=crashes.index, dtype="string")
+    if "PCF_VIOL_CATEGORY" in crashes:
+        category = crashes.PCF_VIOL_CATEGORY.astype("string").str.strip()
+        found = category.map(CAUSES).astype("string")
+    if "PCF_VIOLATION" not in crashes:
+        return found
+    section = crashes.PCF_VIOLATION.astype("string")
+    return found.mask(section.str.contains(_DOOR_SECTION, regex=True).fillna(False), DOOR)
+
 
 # Movement before the crash (MOVE_PRE_ACC).
 MOVES = {

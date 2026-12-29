@@ -1,0 +1,11 @@
+{
+ "san-francisco": {
+  "Market Street / Octavia Boulevard / Octavia Street": {
+   "cause": "Improper turning",
+   "side": "driver",
+   "says": "Turning right from eastbound Market is banned here.",
+   "source": "SFMTA",
+   "url": "https://www.sfmta.com/getting-around/drive-park/red-light-camera-and-other-automated-enforcement"
+  }
+ }
+}

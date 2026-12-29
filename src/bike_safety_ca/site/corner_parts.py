@@ -16,7 +16,7 @@ from scipy.stats import hypergeom
 from bike_safety_ca.report import corner_clues, ranking
 from bike_safety_ca.report.corner_clues import Shared
 from bike_safety_ca.report.kinds import metres
-from bike_safety_ca.site import corner_history
+from bike_safety_ca.site import corner_history, violations
 
 HOW = {"bike": "risky-intersections", "walk": "walking-intersections"}  # the method pages
 KIND = {"bike": "bike", "walk": "pedestrian"}
@@ -84,26 +84,42 @@ def well_above(tests: Mapping[Any, tuple[int, int, int, int]]) -> set[Any]:
     return {key for _, key in chance[:last]}
 
 
+def _rate(share: float) -> str:
+    return f"{share:.0%}" if share >= 0.01 else "under 1%"
+
+
 def common(
-    found: Sequence[Shared], mode: str, city: str, usual: Mapping[str, float], above: set[str]
+    found: Sequence[Shared],
+    mode: str,
+    city: str,
+    usual: Mapping[str, float],
+    above: set[str],
+    violation: violations.Violation | None = None,
+    note: str = "",
 ) -> str:
     """What a corner's crashes have in common, each beside its share at the city's other
-    intersections."""
+    intersections, then its most common ``violation``, with what is said of it there
+    (``note``). A violation for running a light or stop sign takes the place of the line
+    that someone did: it says the same of the same crashes, and who."""
     items = []
     for p in found:
+        if p.key == "signal" and violation is not None and violation.cause == violations.SIGNALS:
+            continue
         of = f"all {p.has}" if p.has == p.known else f"{p.has} of {p.known}"
         if p.known != p.crashes:
             of += " where that is on record"
         share = usual.get(p.key)
         beside = ""
         if share is not None:
-            rate = f"{share:.0%}" if share >= 0.01 else "under 1%"
+            rate = _rate(share)
             beside = (
                 f" <strong>Well above {e(city)}’s other intersections ({rate}).</strong>"
                 if p.key in above
                 else f" At {e(city)}’s other intersections it is {rate}."
             )
         items.append(f"<li>{WORDS[mode][p.key]}: {of}.{beside}</li>")
+    if violation is not None:
+        items.append(violations.line(violation, city, _rate(violation.share), note))
     if not items:
         return ""
     return f'<h3>What the crashes have in common</h3><ul class="common">{"".join(items)}</ul>'
