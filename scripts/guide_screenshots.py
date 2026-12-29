@@ -259,7 +259,7 @@ def main() -> None:
         shot(
             crash_map, "diagrams", (560, 540), f"#{lat - 0.00006:.5f},{lon + 0.00012:.5f},19", CLOSE
         )
-        # The controls as they are before the change: the two other views put the filters away.
+        # The controls as the page opens: the filters wait behind their button.
         shot(crash_map, "show-controls", (WIDE, BARS), "", BOX)
         shot(crash_map, "risk", (WIDE, 800), "?view=risk", CLEAR)
         # The corner's number in the list is its number on the map (``unOf`` in the page).

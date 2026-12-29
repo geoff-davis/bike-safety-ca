@@ -798,7 +798,8 @@ credits and the panel's tables below the map.
 With `--ranking output/ranking/intersection_ranking.csv` (from the
 intersection ranking, below), the map gains a "Show" switch between recorded
 crashes and risky intersections. The filters choose among recorded crashes
-only. In the other views the page keeps the years, which choose the recorded
+only. They wait behind the "Filters" button, closed until pressed, which says how
+many are set. In the other views the button is "Years": the page keeps the years, which choose the recorded
 crashes drawn there ("Recorded crashes" under "Layers"), and hides the rest; it
 shows them again, as they were left, with the recorded crashes. The years
 change no rank, ring, estimate or list: while they leave crashes out, a line
