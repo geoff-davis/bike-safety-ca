@@ -981,6 +981,8 @@ div.examples p.example { margin: 0; }
 
 /* The line asking for a street change (change_tips.py): an email link, no use on paper. */
 @media print { .tell { display: none; } }
+.tell.act { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+@media print { .tell.act { display: none; } }
 
 /* A stand-out corner's "Why here" and "Worth looking at" lines, which carry their own labels. */
 .toplist table.corners tbody td.why::before { content: none !important; }

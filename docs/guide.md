@@ -1062,6 +1062,7 @@ credits; it, its PDFs and the summary tables may be shared or published (see
 
 City pages, intersection pages and the crash map's cards ask "Know of a change here,
 built or planned? Tell us." (`site/change_tips.py`), an email to the site's `contact`.
+City pages, the guide and the residents' reports ask again in their steps before a meeting.
 Handle each message the same way:
 
 1. Find a public source: a city page, plan, council item or news story. A photo helps
