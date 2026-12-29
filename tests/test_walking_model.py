@@ -151,7 +151,15 @@ def test_the_walking_ranking_counts_pedestrians_and_uses_what_is_nearby(
     text = (ROOT / "config" / "demo_claremont.yaml").read_text()
     settings.write_text(text + "\nwalking: true\n")
     monkeypatch.setattr(command.settings, "load", lambda _: WALKING)
-    argv = ["model", "--config", settings, "--processed", walked["processed"], "--walking"]
+    argv = [
+        "model",
+        "--no-neighbours",
+        "--config",
+        settings,
+        "--processed",
+        walked["processed"],
+        "--walking",
+    ]
     argv += ["--crashes", walked["crashes"], "--out", tmp_path / "out"]
     monkeypatch.setattr(sys, "argv", [str(a) for a in argv])
     command.main()
